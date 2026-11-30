@@ -119,47 +119,27 @@ def test_new_languages_resolve_for_translation():
 
 # --- the account page --------------------------------------------------------
 
-def test_transcription_select_is_filled_from_the_shared_list(make_user):
-    uid = make_user(transcription_language='cs')
+# Owner Q-ACCOUNT-SIMPLE (2026-11-30): the account page no longer shows the
+# interface, transcription and output language lists. The saved values stay
+# and the server keeps handling them (tests below).
+@pytest.mark.parametrize('stored', [
+    dict(transcription_language='cs', output_language='Czech'),
+    dict(transcription_language=None, output_language=None),
+    dict(transcription_language='xx-legacy', output_language='Klingon'),
+])
+def test_account_page_shows_no_language_lists(make_user, stored):
+    uid = make_user(**stored)
     with _client(uid) as client:
         html = client.get('/account').get_data(as_text=True)
-    select = _select(html, 'transcription_language')
-    # Auto-detect and the stored value only: no hardcoded list, no pt-BR entry.
-    assert re.findall(r'<option value="([^"]*)"', select) == ['', 'cs']
-    assert _selected_values(select) == ['cs']
-    assert 'js/asr-languages.js' in html
-    assert 'fillLanguageDropdowns' in html
-
-
-def test_transcription_select_without_a_stored_value_selects_auto_detect(make_user):
-    # SA-27: new accounts default to German, so "no stored value" is set explicitly.
-    uid = make_user(transcription_language=None)
-    with _client(uid) as client:
-        html = client.get('/account').get_data(as_text=True)
-    select = _select(html, 'transcription_language')
-    assert re.findall(r'<option value="([^"]*)"', select) == ['']
-    assert _selected_values(select) == ['']
-
-
-def test_output_select_offers_the_full_list(make_user):
-    uid = make_user(output_language='Czech')
-    with _client(uid) as client:
-        html = client.get('/account').get_data(as_text=True)
-    select = _select(html, 'output_language')
-    values = re.findall(r'<option value="([^"]*)"', select)
-    assert values == [''] + [name for name, _ in OUTPUT_LANGUAGES]
-    assert _selected_values(select) == ['Czech']
-    assert 'data-lang-code="cs"' in select
-
-
-def test_stored_values_outside_the_lists_are_rendered_selected(make_user):
-    uid = make_user(transcription_language='xx-legacy', output_language='Klingon')
-    with _client(uid) as client:
-        html = client.get('/account').get_data(as_text=True)
-    assert _selected_values(_select(html, 'transcription_language')) == ['xx-legacy']
-    output = _select(html, 'output_language')
-    assert _selected_values(output) == ['Klingon']
-    assert output.count('value="Klingon"') == 1
+    for select_id in ('ui_language', 'transcription_language', 'output_language'):
+        assert re.search(r'<select[^>]*id="%s"' % select_id, html) is None
+        assert 'name="%s"' % select_id not in html
+    assert 'js/asr-languages.js' not in html
+    assert 'fillLanguageDropdowns' not in html
+    for value in stored.values():
+        if value:
+            assert 'value="%s"' % value not in html
+    assert 'data-lang-code=' not in html
 
 
 def test_save_keeps_stored_values_outside_the_lists(make_user):

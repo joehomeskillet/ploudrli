@@ -308,9 +308,9 @@ def test_users_see_their_usage(world):
     _login(client, u)
     body = client.get("/api/account/storage").get_json()
     assert body["used_bytes"] == 2 * MB and body["quota_bytes"] == 10 * MB
-    page = client.get("/account")
-    assert page.status_code == 200 and b'id="account-storage"' in page.data
-    me = client.get("/api/v1/users/me").get_json()
+    # The account page no longer shows usage (owner Q-ACCOUNT-SIMPLE); the API stays.
+    assert client.get("/account").status_code == 200
+    me =client.get("/api/v1/users/me").get_json()
     assert me["storage"] == {"used_bytes": 2 * MB, "quota_bytes": 10 * MB, "available_bytes": 8 * MB}
 
 
@@ -328,8 +328,9 @@ def test_the_header_meter_reports_storage_only_with_a_quota(world):
 
 
 def test_storage_figures_follow_the_interface_language(world):
-    """The header meter and the Account page format sizes for the user's
-    interface language (#481): a decimal comma in German."""
+    """The header meter formats sizes for the user's interface language (#481):
+    a decimal comma in German. The account page check left with the usage
+    section (owner Q-ACCOUNT-SIMPLE)."""
     u = world["user"](quota_mb=10)
     u.ui_language = "de"
     db.session.commit()
@@ -338,5 +339,3 @@ def test_storage_figures_follow_the_interface_language(world):
     _login(client, u)
     storage = client.get("/api/user/token-budget").get_json()["storage"]
     assert storage["used_label"] == "1,5 MB" and storage["quota_label"] == "10 MB"
-    page = client.get("/account").get_data(as_text=True)
-    assert '"used": "1,5 MB", "quota": "10 MB"' in page

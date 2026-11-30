@@ -358,12 +358,13 @@ def account():
             # Handle personal information updates only -- language preferences
             # have moved to the Preferences tab and are handled below.
             user_name = request.form.get('user_name')
-            user_job_title = request.form.get('user_job_title')
-            user_company = request.form.get('user_company')
-
             current_user.name = user_name if user_name else None
-            current_user.job_title = user_job_title if user_job_title else None
-            current_user.company = user_company if user_company else None
+            # The account page no longer shows job title and organisation
+            # (owner Q-ACCOUNT-SIMPLE); a form without them leaves them alone.
+            if 'user_job_title' in request.form:
+                current_user.job_title = request.form.get('user_job_title') or None
+            if 'user_company' in request.form:
+                current_user.company = request.form.get('user_company') or None
 
         # Check if this is the preferences form (UI/display + language settings)
         elif 'preferences_form' in request.form:
@@ -397,21 +398,26 @@ def account():
                 sort = request.form.get('default_recording_sort')
                 current_user.default_recording_sort = sort if sort in ('created_at', 'meeting_date') else None
 
+            # The account page no longer shows the language lists (owner
+            # Q-ACCOUNT-SIMPLE): each language is only changed when its field
+            # is posted, so a form without it leaves the saved value alone.
             ui_lang = request.form.get('ui_language')
             transcription_lang = request.form.get('transcription_language')
             output_lang = request.form.get('output_language')
-            current_user.ui_language = ui_lang if ui_lang else default_language()
+            if 'ui_language' in request.form:
+                current_user.ui_language = ui_lang if ui_lang else default_language()
             # Normalize transcription_language so legacy display-name values
             # ("Français", "Deutsch", ...) can't reach the ASR call (issue #256).
             from src.utils.language import normalize_language_code
             normalized_lang = normalize_language_code(transcription_lang)
-            # A stored value outside the list is shown as its own option on
-            # the account page. Posted back unchanged, it is kept (#613);
-            # only a different choice replaces it.
-            if not (normalized_lang is None and transcription_lang
+            # A stored value outside the list posted back unchanged is kept
+            # (#613); only a different choice replaces it.
+            if 'transcription_language' in request.form and not (
+                    normalized_lang is None and transcription_lang
                     and transcription_lang == current_user.transcription_language):
                 current_user.transcription_language = normalized_lang
-            current_user.output_language = output_lang if output_lang else None
+            if 'output_language' in request.form:
+                current_user.output_language = output_lang if output_lang else None
 
             # Timezone for generated titles (#412). Gated on the field being
             # present so tabs that submit 'preferences_form' without it leave the
@@ -579,9 +585,19 @@ def account():
     # Get user's UI language preference
     user_language = current_user.ui_language if current_user.ui_language else default_language()
 
+    # Standard-Sekretariat (owner Q-ACCOUNT-SIMPLE): the staff pools a report from
+    # the author's pool can go to. Saved through /api/clinic/v1/preferences/recipient-default.
+    from src.clinic import app_wiring, pools as clinic_pools
+    author_pool_id = app_wiring.choose_author_pool(current_user.id)
+    secretariat_options = [
+        {'id': pool.id, 'name': pool.name}
+        for pool in (clinic_pools.routable_staff_pools(author_pool_id) if author_pool_id else [])
+        if pool.name
+    ]
 
     return render_template('account.html',
                            title='Account',
+                           secretariat_options=secretariat_options,
                            storage_usage=_storage_usage(current_user),
                            usage_limits=_usage_limits(current_user),
                            default_summary_prompt_text=default_summary_prompt_text,
