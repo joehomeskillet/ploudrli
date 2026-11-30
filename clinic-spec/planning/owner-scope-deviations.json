@@ -1,0 +1,196 @@
+{
+  "version": 1,
+  "status": "register",
+  "purpose": "Consolidated register of explicit owner decisions that narrow the mandatory scope (clinic-spec/CLAUDE.md section 5: a scope waiver needs an explicit new owner change and is kept in one consolidated register). Every entry is an owner_scope_deviation. None of them marks a PAR row or a BT test as passed, and none closes a web gap.",
+  "rules": [
+    "status is always owner_scope_deviation; the affected BT tests are never passed because of an entry here.",
+    "Only the cited clause of a PAR row is waived. The rest of the row stays mandatory.",
+    "All web gaps in planning/web-parity-gaps.json stay open. related_web_gaps only cross-references them.",
+    "parity-matrix.json and tests/acceptance.json are not changed by this register."
+  ],
+  "source": "/root/work/wp-backlog/par-impl/owner_answers.json (orchestrator record, written 2026-11-28T19:02:39Z, Q-PB04 added 2026-11-30); questions in /root/work/wp-backlog/par-impl/OPEN_QUESTIONS.md; package-to-row mapping in /root/work/wp-backlog/par-audit-20261127/plan.json",
+  "deviations": [
+    {
+      "id": "OSD-Q-05",
+      "owner_question": "Q-05",
+      "date": "2026-11-27",
+      "quote": "OWNER SCOPE DECISION: the KIS integration is read-only — given a case (Fall) or patient ID, load the dictations linked to that ID, nothing more. No delivery of released documents to the KIS, no receipt, no reissue or addendum. Switch off / remove the existing MockKIS delivery path behind configuration without deleting audit history; P-078 and every KIS-delivery package are dropped. Record the affected PAR/BT clauses (final KIS signature, delivery receipts) as explicit owner scope deviations, never as passed.",
+      "waived_clause": "Delivery of released documents to the KIS, delivery receipts, external reissue or addendum and the final KIS signature.",
+      "par_ids": ["PAR-WF-011", "PAR-WF-012", "PAR-EXP-001"],
+      "bt_ids": ["BT-WF-011", "BT-WF-012", "BT-EXP-001"],
+      "clause_per_row": {
+        "PAR-WF-011": "KIS delivery as a Weiterverarbeitung option after Fertigstellen (package X-KIS-1 kis-delivery-off).",
+        "PAR-WF-012": "KIS addendum or reissue when a finished case is reopened (package P-078 wf012-kis-addendum-gate).",
+        "PAR-EXP-001": "KIS as one of the export routes per completion (package X-KIS-1 kis-delivery-off)."
+      },
+      "related_clinic_requirements": ["R-019", "R-028", "R-029", "R-030"],
+      "dropped_packages": ["P-078", "P-187"],
+      "related_web_gaps": [],
+      "status": "owner_scope_deviation"
+    },
+    {
+      "id": "OSD-Q-05b",
+      "owner_question": "Q-05b",
+      "date": "2026-11-27",
+      "quote": "The KIS opens Speakr with the case (Fall) ID as URL context (owner: 'url kontext wäre am besten für die fall id'). Speakr reads it once server-side, keeps it in the session, redirects to a clean URL without the ID, audits the hand-off, and shows only the dictations linked to that case that the signed-in user may already see; the URL grants no rights. Nothing is written back to the KIS.",
+      "waived_clause": "The KIS context is only a case ID handed over by URL and read once on the server. No vendor context contract (user, tenant, purpose, expiry, context revision) and no write-back to the KIS.",
+      "par_ids": [],
+      "bt_ids": [],
+      "clause_per_row": {},
+      "mapping_note": "Package X-KIS-2 (kis-case-context-view) builds the case view on PAR-WF-001 and PAR-WF-003, but the quote waives no clause of these rows; both stay mandatory. The deviation concerns the clinic KIS context contract R-027 only.",
+      "related_clinic_requirements": ["R-027"],
+      "dropped_packages": [],
+      "related_web_gaps": [],
+      "status": "owner_scope_deviation"
+    },
+    {
+      "id": "OSD-Q-07",
+      "owner_question": "Q-07",
+      "date": "2026-11-27",
+      "quote": "OWNER CHOICE: in-app notifications only. No mail adapter. The mail clause of BT-WF-014 stays open and must be reported as open, not passed.",
+      "waived_clause": "Notification by mail. Notifications are in-app only.",
+      "par_ids": ["PAR-WF-014"],
+      "bt_ids": ["BT-WF-014"],
+      "clause_per_row": {
+        "PAR-WF-014": "Mail delivery of notifications (BT-WF-014 fixture F-MAIL, mail catcher). The in-app notifications stay mandatory; the mail clause is reported as open."
+      },
+      "related_clinic_requirements": [],
+      "dropped_packages": ["P-089", "P-212"],
+      "related_web_gaps": [],
+      "status": "owner_scope_deviation"
+    },
+    {
+      "id": "OSD-Q-10",
+      "owner_question": "Q-10",
+      "date": "2026-11-27",
+      "quote": "OWNER SCOPE DECISION: document-only cases (a dictation without audio, only a document) shall not exist. Do not build document-only output or release; P-134 and its successors are dropped. Record the affected PAR/BT clauses as an explicit owner scope deviation, never as passed.",
+      "waived_clause": "Document-only cases and their output or release, including copying a manually written document to a chosen path.",
+      "par_ids": ["PAR-EXP-008"],
+      "bt_ids": ["BT-EXP-008"],
+      "clause_per_row": {
+        "PAR-EXP-008": "Copy of the finished written document (package P-134 exp-written-doc-copy-api)."
+      },
+      "related_clinic_requirements": [],
+      "dropped_packages": ["P-134"],
+      "related_web_gaps": [],
+      "status": "owner_scope_deviation"
+    },
+    {
+      "id": "OSD-Q-11",
+      "owner_question": "Q-11",
+      "date": "2026-11-27",
+      "quote": "OWNER SCOPE DECISION: no mail integration at all. No EML download, no mail adapter. WG-EXP-009 stays open-web-gap; P-183 and P-214 are dropped.",
+      "waived_clause": "Hand-over of the recording to a mail draft (EML download or mail program).",
+      "par_ids": ["PAR-EXP-009"],
+      "bt_ids": ["BT-EXP-009"],
+      "clause_per_row": {
+        "PAR-EXP-009": "Mail draft with the original audio (packages P-183 optional-eml-artifact, P-214 exp-original-audio-eml-ui). Saving the recording stays mandatory."
+      },
+      "related_clinic_requirements": [],
+      "dropped_packages": ["P-183", "P-214"],
+      "related_web_gaps": ["WG-EXP-009"],
+      "status": "owner_scope_deviation"
+    },
+    {
+      "id": "OSD-Q-13",
+      "owner_question": "Q-13",
+      "date": "2026-11-27",
+      "quote": "OWNER SCOPE DECISION: no PDF/image attachments and no document import on dictations. P-082, P-182, P-198 and P-225 are dropped; record the affected clauses as owner scope deviation.",
+      "waived_clause": "Import of documents (Office, RTF, TXT, PDF, image) and PDF or image attachments on dictations.",
+      "par_ids": ["PAR-IMP-007"],
+      "bt_ids": ["BT-IMP-007"],
+      "clause_per_row": {
+        "PAR-IMP-007": "Document part of the file and multi-file import (packages P-082, P-182, P-198, P-225). Audio import WAV/DSS/DS2/AMR and multi-file import with kept file names stay mandatory."
+      },
+      "related_clinic_requirements": [],
+      "dropped_packages": ["P-082", "P-182", "P-198", "P-225"],
+      "related_web_gaps": [],
+      "status": "owner_scope_deviation"
+    },
+    {
+      "id": "OSD-Q-15",
+      "owner_question": "Q-15",
+      "date": "2026-11-27",
+      "quote": "OWNER DECISION: one user, one sign-in. A single server-side web entry (one login) — no separate dictation-start and worklist IWA profiles. The historical two-switch difference is an owner scope deviation; real Negotiate evidence still stays not_run. FOLLOW-UP ANSWER: no IWA / Windows SSO at all — only the normal sign-in (local accounts, later Entra). All IWA packages are dropped; PAR-ADM-010 is an owner scope deviation.",
+      "waived_clause": "Windows SSO (IWA/Negotiate) and the separate SSO switches for client and workflow. Only the normal sign-in remains.",
+      "par_ids": ["PAR-ADM-010"],
+      "bt_ids": ["BT-ADM-010"],
+      "clause_per_row": {
+        "PAR-ADM-010": "Whole row, as named in the quote (packages P-023, P-184, P-199, P-227, P-233)."
+      },
+      "related_clinic_requirements": [],
+      "dropped_packages": ["P-023", "P-184", "P-199", "P-227", "P-233"],
+      "related_web_gaps": [],
+      "status": "owner_scope_deviation"
+    },
+    {
+      "id": "OSD-Q-18",
+      "owner_question": "Q-18",
+      "date": "2026-11-27",
+      "quote": "Record negative-vocabulary decoder suppression as capability unavailable and keep the requirement open; post-processing removal does not count (recommended option)",
+      "waived_clause": "Suppression of deleted words inside the local ASR decoder. Recorded as capability unavailable; the requirement stays open and post-processing removal is not counted as suppression.",
+      "par_ids": ["PAR-VOC-003"],
+      "bt_ids": ["BT-VOC-003"],
+      "clause_per_row": {
+        "PAR-VOC-003": "Decoder suppression of deleted words (packages P-185 negative-lexicon-capability, P-236 voc003-negative-lexicon-engine-decision). The requirement stays open, not waived for good."
+      },
+      "capability": "unavailable",
+      "requirement_remains_open": true,
+      "related_clinic_requirements": [],
+      "dropped_packages": [],
+      "related_web_gaps": [],
+      "status": "owner_scope_deviation"
+    },
+    {
+      "id": "OSD-Q-21",
+      "owner_question": "Q-21",
+      "date": "2026-11-27",
+      "quote": "OWNER SCOPE DECISION: no Citrix or RDP — the clinic works locally only. P-188 is dropped; PAR-OPS-010 is an owner scope deviation, never passed.",
+      "waived_clause": "Device control in RDP and ICA (Citrix) sessions.",
+      "par_ids": ["PAR-OPS-010"],
+      "bt_ids": ["BT-OPS-010"],
+      "clause_per_row": {
+        "PAR-OPS-010": "Whole row, as named in the quote (package P-188 remote-device-evidence-not-run)."
+      },
+      "related_clinic_requirements": [],
+      "dropped_packages": ["P-188"],
+      "related_web_gaps": [],
+      "status": "owner_scope_deviation"
+    },
+    {
+      "id": "OSD-Q-EDITOR",
+      "owner_question": "Q-EDITOR",
+      "date": "2026-11-28",
+      "quote": "Owner 2026-11-28 15:5x (emergency): the rich-text document mode in the correction editor (paragraph blocks instead of the word-by-word text with per-word highlighting) was never wanted. Restore and keep the word-aligned editor; drop the rich-text editor packages.",
+      "waived_clause": "Rich-text editing (font, alignment, line spacing, graphics) and a formatted send format. The word-aligned editor stays.",
+      "par_ids": ["PAR-LIVE-005"],
+      "bt_ids": ["BT-LIVE-005"],
+      "clause_per_row": {
+        "PAR-LIVE-005": "Rich-text editing and formatted output (package P-072 cor002-editor-document-adapter, rows PAR-COR-002 and PAR-LIVE-005). Clearing and closing only after a successful hand-over stays mandatory."
+      },
+      "not_affected": {
+        "PAR-COR-002": "The text-audio link is kept by the word-aligned editor; the row stays mandatory.",
+        "PAR-COR-009": "Editing functions and reserving a phrase stay mandatory; only the rich-text package P-155 was dropped."
+      },
+      "related_clinic_requirements": [],
+      "dropped_packages": ["P-072", "P-085", "P-155"],
+      "related_web_gaps": [],
+      "status": "owner_scope_deviation"
+    },
+    {
+      "id": "OSD-Q-PB04",
+      "owner_question": "Q-PB04",
+      "date": "2026-11-30",
+      "quote": "OWNER 2026-11-30: PB-04 (record-autosave-store / recorder options) fallen lassen. dev deckt die Recorder-Optionen mit dem Offline-Recorder ab; PB-04 und seine Abhängigen (PB-05, RD-02) werden nicht weiterverfolgt.",
+      "waived_clause": "Autosave of encrypted recorder chunks while recording and crash recovery built on it (PB-04, PB-05, RD-02). Recorder options are covered by the offline recorder on dev.",
+      "par_ids": [],
+      "bt_ids": [],
+      "clause_per_row": {},
+      "mapping_note": "The plan maps PB-04, PB-05 and RD-02 to no PAR row (PB-04 and PB-05 rows: none; RD-02: owner recorder design 2026-11-28). No PAR or BT clause is waived.",
+      "related_clinic_requirements": [],
+      "dropped_packages": ["PB-04", "PB-05", "RD-02"],
+      "related_web_gaps": [],
+      "status": "owner_scope_deviation"
+    }
+  ]
+}
