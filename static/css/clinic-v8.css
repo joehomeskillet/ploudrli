@@ -1111,3 +1111,11 @@
 .v8-ui .recorder-header .v6-admin summary{background:var(--v8-s2);color:var(--v8-text);border:1px solid var(--line)}
 .v8-ui .v8-usermenu{width:300px;max-height:min(80dvh,calc(100dvh - 90px));overflow-y:auto}
 .v8-ui .v8-usermenu .v8-group{margin:6px 10px 2px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--v8-text-2)}
+/* UX-02 calm Schreibplatz: empty status lines take no room, the set-once Korrekturmodus is a collapsed panel. */
+.v8-ui .clinic-correction-view [data-testid=session-file-status]:empty{margin:0}
+.v8-ui .clinic-correction-view .word-sync-info:empty{min-height:0;padding:0;border-bottom:0}
+.v8-ui .editor-document>.template-meta{margin:0}
+.v8-ui .correction-mode-panel>summary{min-height:48px;box-sizing:border-box;align-content:center;cursor:pointer}
+.v8-ui .correction-mode-panel>summary h2{display:inline;margin:0}
+.v8-ui .correction-mode-panel>summary .hint{margin:0 0 0 12px}
+.v8-ui .correction-mode-panel[open]>summary{margin-bottom:var(--ui-space-2)}

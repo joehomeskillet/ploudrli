@@ -364,6 +364,7 @@ export function createCorrectionViewController(options) {
     let pedal = null;
     let pedalReady = Promise.resolve(null);
     const pedalStatus = ref('');
+    let pedalNoneText = null;
 
     // contract 'v8': shared lease controller, reconcile before a new key, +-5 s step. Without it the pre-V8 behaviour stays.
     const v8 = opts.contract === 'v8';
@@ -1130,6 +1131,7 @@ export function createCorrectionViewController(options) {
         if (opts.pedal === false) return Promise.resolve(null);
         return import('./pedal-ui.js').then((mod) => {
             if (disposed) return null;
+            pedalNoneText = mod.TEXT.none;
             pedal = mod.createPedalController({
                 vue: api,
                 commands: {
@@ -1339,7 +1341,7 @@ export function createCorrectionViewController(options) {
         stepSeconds, togglePlayback,
         leaseRun, leaseButtons,
         asrWait, asrSkipBusy, asrSkipError, asrSkipStatus, skipAsr, ownReportDraft, detailPeople,
-        pedalStatus, pedalReady: () => pedalReady, pedal: () => pedal, setPedalSettings,
+        pedalStatus, pedalMapped: () => Boolean(pedalStatus.value) && pedalStatus.value !== pedalNoneText, pedalReady: () => pedalReady, pedal: () => pedal, setPedalSettings,
         start, setActive, load, save, setText, reloadLatest, keepMine, takeServer, compare: () => saver.compare(), close, finishReport, dispose, syncRevision,
         hasDraft, depart, prepare, switchingUser,
         fileAction, fileMessage, fileError, saveSession, openSession,
@@ -2266,7 +2268,9 @@ export const CorrectionBody = {
         }
         // saveMessage already says "Nicht gespeicherte Änderungen." while dirty; do not repeat it.
         const unsavedSuffix = () => Boolean(e.dirty.value) && !/nicht gespeicherte/i.test(String(s.message.value || ''));
-        const toolStatus = () => (!c.asrWait.value && tbState.value.readOnlyReason) || tbState.value.message || '';
+        // UX-02: the read-only note (#ccv-readonly) already says why the text is locked; do not repeat it here.
+        const readOnlyShown = () => !canEdit.value && !loading.value && !c.asrWait.value;
+        const toolStatus = () => (!c.asrWait.value && !readOnlyShown() && tbState.value.readOnlyReason) || tbState.value.message || '';
         async function startManualWriting() {
             if (!await c.skipAsr()) return;
             await V.nextTick();
@@ -2509,7 +2513,7 @@ export const CorrectionBody = {
         <template v-if="audio.status !== 'ready' && audio.status !== 'idle' && audio.status !== 'loading'">{{ audio.message + ' ' }}</template>
         <span v-if="audioSynced === false">{{ TEXT.audioUnsynced + ' ' }}</span>
         <span v-if="alignmentNotice" data-testid="alignment-notice">{{ alignmentNotice + ' ' }}</span>
-        <span v-if="pedalStatus" data-testid="pedal-status">{{ pedalStatus }}</span>
+        <span v-if="c.pedalMapped()" data-testid="pedal-status">{{ pedalStatus }}</span>
         <span v-if="markerMessage">{{ markerMessage }}</span>
       </p>
 
@@ -2635,6 +2639,9 @@ export const CorrectionBody = {
         <p v-if="choiceNotice" class="template-meta" role="status">{{ choiceNotice }}</p>
         <p v-if="manual && !asrWait && !asrSkipStatus" class="template-meta" role="note">{{ TEXT.manual }}</p>
         <p v-if="toolStatus()" class="template-meta" role="status" data-testid="toolbar-reason">{{ toolStatus() }}</p>
+        <!-- UX-02: one read-only line above the text; the lease bar already offers «Übernehmen und bearbeiten», so that case stays for screen readers only. -->
+        <p v-if="!canEdit && !loading && !asrWait" id="ccv-readonly" class="template-meta" :class="{ 'sr-only': !editAllowed && lease.mayAcquire !== false }"
+           :role="editAllowed ? null : 'status'" style="margin: 0">{{ editAllowed ? fileMessage : (lease.mayAcquire === false ? TEXT.readOnlyAccess : TEXT.readOnly) }}</p>
 
         <div class="writing-surface" :class="{ 'has-word-sync': inlineWord }">
           <p v-if="documentMode" role="status" class="sr-only">{{ documentFeedback }}</p>
@@ -2664,7 +2671,7 @@ export const CorrectionBody = {
             aria-keyshortcuts="Control+Alt+P Meta+Alt+P" @click="addSelectedPhrase()">Markierten Text hinzufügen</button>
           <span role="status">{{ entryNotice }}</span>
         </div>
-        <section v-if="reviewLoaded || reviewMessage" class="panel review-hits" :aria-label="TEXT.reviewTitle" data-testid="review-hits">
+        <section v-if="(reviewLoaded && reviewList.length) || reviewMessage" class="panel review-hits" :aria-label="TEXT.reviewTitle" data-testid="review-hits">
           <div class="panel-header" style="flex-wrap: wrap; margin-bottom: 0">
             <h2>{{ TEXT.reviewTitle }}</h2>
             <span v-if="reviewLoaded" class="hint" role="status" data-testid="review-outstanding">{{ reviewOutstanding ? reviewOutstanding + ' ' + TEXT.reviewOpen.toLowerCase() : TEXT.reviewNone }}</span>
@@ -2688,7 +2695,6 @@ export const CorrectionBody = {
           </ul>
           <p v-if="reviewMessage" role="alert" class="hint" data-testid="review-message">{{ reviewMessage }}</p>
         </section>
-        <p v-if="!canEdit && !loading && !asrWait" id="ccv-readonly" class="template-meta" :role="editAllowed ? null : 'status'" style="margin: 0">{{ editAllowed ? fileMessage : (lease.mayAcquire === false ? TEXT.readOnlyAccess : TEXT.readOnly) }}</p>
         <section class="panel alignment-panel" :aria-label="TEXT.alignment" :data-status="alignStatus" data-testid="alignment">
           <div class="panel-header">
             <h2>{{ TEXT.alignment }}</h2>
@@ -2722,7 +2728,7 @@ export const CorrectionBody = {
            :style="saveState === 'error' || saveState === 'conflict' ? { color: 'var(--danger)' } : {}">
         <span role="status" aria-live="polite"><span class="status-dot" aria-hidden="true"></span>{{ saveMessage }}<template v-if="unsavedSuffix()"> · {{ TEXT.unsaved }}</template></span>
         <span class="editor-status-right">
-          <span role="note">{{ resumeLabel }}</span>
+          <span v-if="c.saver.resumePosition.value !== null" role="note">{{ resumeLabel }}</span>
           <button type="button" class="small" :style="FOCUS" :disabled="c.saver.resumePosition.value === null" data-testid="resume" @click="c.seekToResume()">{{ TEXT.resume }}</button>
         </span>
       </div>
@@ -2741,8 +2747,9 @@ export const CorrectionBody = {
   </section>
 
   <div v-if="ready" class="editor-aux">
-    <section class="panel" :aria-label="TEXT.options">
-      <div class="panel-header"><h2>{{ TEXT.mode }}</h2></div>
+    <!-- UX-02: a set-once setting, collapsed by default; it opens by itself when saving the mode fails. -->
+    <details class="panel correction-mode-panel" data-testid="correction-mode-panel" :open="modeStatus === 'error' ? true : undefined">
+      <summary :style="FOCUS"><h2>{{ TEXT.mode }}</h2><span class="hint">{{ (MODES.find((opt) => opt.id === mode) || {}).label }}</span></summary>
       <fieldset class="clinic-correction-modes" :aria-busy="modeStatus === 'saving'" :data-mode="mode" style="border: 0; padding: 0; margin: 0">
         <legend class="sr-only">{{ TEXT.mode }}</legend>
           <div role="radiogroup" :aria-label="TEXT.modeGroup" style="display: grid; gap: 8px">
@@ -2765,7 +2772,7 @@ export const CorrectionBody = {
         </div>
         <div role="status" aria-live="polite" class="sr-only">{{ modeAnnouncement }}</div>
       </fieldset>
-    </section>
+    </details>
     <section class="panel">
       <CorrectionWaveform :key="'w' + loadGeneration + '-' + revisionGeneration + audio.revisionId" :editor="c.editor" :alignment="revisionAlignment" :client="c.client"
                           :dictation-id="dictationId" :recording-id="c.peaksKey()" :audio="audioEl" :seek="c.seek" :fetch-fn="c.peaksFetch" :play-range="c.playRange" :vue="c.vue" />

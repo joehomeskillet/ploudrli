@@ -85,6 +85,21 @@ describe('V8 Schreibplatz markup (prototype structure, test ids kept)', () => {
         expect(t).toContain('handmicModel && (handmicTried || !handmicModel.canPair)');
         expect(t).toContain('@click="handmicTried = true; c.handmic.pair()"');
     });
+
+    it('keeps the typist Schreibplatz calm without removing a function (owner UX-02, Q-EDITOR)', () => {
+        const t = body();
+        expect(t).toContain('<span v-if="c.pedalMapped()" data-testid="pedal-status">');
+        expect(t.match(/id="ccv-readonly"/g)).toHaveLength(1);
+        expect(t).toContain("'sr-only': !editAllowed && lease.mayAcquire !== false");
+        expect(t.indexOf('id="ccv-readonly"')).toBeLessThan(t.indexOf('class="writing-surface"'));
+        expect(t).toContain('(reviewLoaded && reviewList.length) || reviewMessage');
+        expect(t).toContain('<span v-if="c.saver.resumePosition.value !== null" role="note">');
+        expect(t).toContain('data-testid="resume"');
+        const mode = t.split('data-testid="correction-mode-panel"')[1].split('</details>')[0];
+        expect(t).toMatch(/<details class="panel correction-mode-panel"[^>]*:open="modeStatus === 'error' \? true : undefined"/);
+        expect(mode).toContain('role="radiogroup"');
+        expect(mode).toContain('Rücksprung in Sekunden');
+    });
 });
 
 describe('toolbar additions for the V8 toolbar row', () => {

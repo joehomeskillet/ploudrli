@@ -64,11 +64,20 @@ def mounted(browser: Browser, live_server: tuple[str, str], synthetic_wav: bytes
         page.context.close()
 
 
+def _open_mode_panel(view: Locator) -> None:
+    """UX-02: the Korrekturmodus panel is collapsed by default; open it like a user."""
+    panel = view.get_by_test_id("correction-mode-panel")
+    expect(panel).not_to_have_attribute("open", "")
+    panel.locator("summary").click()
+    expect(panel).to_have_attribute("open", "")
+
+
 def _open_player(page: Page, base: str) -> tuple[Locator, Locator, Locator]:
     with page.expect_response(lambda response: response.url.endswith("/preferences/correction-mode")) as preference:
         _open_from_worklist(page, base)
     assert preference.value.ok
     view = page.get_by_test_id("clinic-correction-view")
+    _open_mode_panel(view)
     if stored_mode := preference.value.json().get("mode"):
         expect(view.locator(".clinic-correction-modes")).to_have_attribute("data-mode", stored_mode)
     audio = view.get_by_test_id("player-bar").locator("audio")
@@ -225,6 +234,7 @@ def test_capture_backstep_screenshots(mounted: tuple[Page, str]) -> None:
         _open_from_worklist(page, base)
         view = page.get_by_test_id("clinic-correction-view")
         editor = view.get_by_test_id("text")
+        _open_mode_panel(view)
         # Clearing the actual editor via UI would autosave across captures; shape only this
         # visual fixture's GET so the mounted editor can render the true manual/empty state.
         expect(editor).to_have_value(EDITOR_TEXT)
