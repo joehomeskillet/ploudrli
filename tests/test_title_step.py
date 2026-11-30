@@ -30,6 +30,14 @@ app.config["WTF_CSRF_ENABLED"] = False
 TRANSCRIPT = "Speaker 1: We agreed to move the launch to next quarter and review the budget on Monday."
 
 
+@pytest.fixture(autouse=True)
+def _local_text_model(monkeypatch):
+    # Ploudrli offers title regeneration (generative_summary) only against a
+    # local text model (src/clinic/config.py LOCAL_MODEL_FEATURES).
+    monkeypatch.setenv("TEXT_MODEL_BASE_URL", "http://127.0.0.1:1/v1")
+    monkeypatch.delenv("TRANSLATION_MODEL_BASE_URL", raising=False)
+
+
 class _Client(FlaskClient):
     def open(self, *args, **kwargs):
         g.pop('_login_user', None)

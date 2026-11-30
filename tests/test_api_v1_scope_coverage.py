@@ -18,6 +18,10 @@ EXPECTED = {
 }
 
 
+from src.clinic.config import feature_locked  # noqa: E402
+from src.clinic.route_policy import DISABLED, ROUTE_POLICY  # noqa: E402
+
+
 def _v1_rules():
     return [rule for rule in app.url_map.iter_rules() if rule.endpoint.startswith("api_v1.")]
 
@@ -31,6 +35,12 @@ def test_every_v1_route_requires_a_session(monkeypatch):
         for method in rule.methods - {"HEAD", "OPTIONS"}:
             url = urls.build(rule.endpoint, dict.fromkeys(rule.arguments, 1), method=method)
             response = client.open(url, method=method, headers={"Accept": "application/json"})
+            policy = ROUTE_POLICY[rule.endpoint]
+            if policy.kind == DISABLED and feature_locked(policy.feature):
+                # The clinic guard refuses a locked feature for everyone, before authentication.
+                assert response.status_code == 403, (rule.endpoint, method, response.status_code)
+                assert response.get_json()["feature"] == policy.feature, (rule.endpoint, method)
+                continue
             assert response.status_code == 401, (rule.endpoint, method, response.status_code)
 
 

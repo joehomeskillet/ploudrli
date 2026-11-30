@@ -82,7 +82,7 @@ def test_installation_is_app_local_and_idempotent(clinic_on, monkeypatch):
     assert policy.decide(subject, 'export', facts).allowed
     adapter.assert_called_once()
     # The installed adapter decides without the retired mode flag as well.
-    monkeypatch.delenv('CLINIC_MODE')
+    monkeypatch.delenv('CLINIC_MODE', raising=False)
     assert policy.decide(subject, 'export', facts).allowed
     adapter.assert_called_once()
 

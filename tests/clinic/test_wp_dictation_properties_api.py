@@ -165,7 +165,7 @@ def test_routing_stale_category_and_untrusted_fields(world):
 
 
 def test_properties_require_login_and_csrf_without_mode_flag(world, monkeypatch):
-    monkeypatch.delenv("CLINIC_MODE")
+    monkeypatch.delenv("CLINIC_MODE", raising=False)
     assert world["flask"].test_client().get(PREFIX + "/d1/protection").status_code == 401
     c, _ = world["client"](world["author"])
     r = c.post(URL, json=_body(world))

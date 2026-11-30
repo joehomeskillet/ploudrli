@@ -74,7 +74,7 @@ def _is_clinic_refusal(response):
     return code.startswith('clinic_')
 
 
-# --- (a) clinic mode off leaves upstream behaviour alone ------------------------
+# --- (a) the retired CLINIC_MODE flag unset changes nothing ---------------------
 
 def test_off_the_guard_never_refuses(clinic_off, world):
     endpoint = 'api_v1.search_recordings_v1'
@@ -83,9 +83,12 @@ def test_off_the_guard_never_refuses(clinic_off, world):
     assert not _is_clinic_refusal(response), endpoint
 
 
-def test_off_an_unclassified_route_is_served(clinic_off, monkeypatch):
+def test_an_unclassified_route_is_denied_without_the_legacy_flag(clinic_off, monkeypatch):
+    # SA-47: no mode switch; the guard is never bypassed.
     monkeypatch.delitem(ROUTE_POLICY, 'robots_txt')
-    assert app.test_client().get('/robots.txt').status_code == 200
+    response = app.test_client().get('/robots.txt', headers={'Accept': 'application/json'})
+    assert response.status_code == 403
+    assert response.get_json()['code'] == 'clinic_unclassified_route'
 
 
 def test_off_an_api_token_is_refused(clinic_off, world):
@@ -199,7 +202,7 @@ def test_every_disabled_route_is_refused(clinic_on, world, endpoint):
 
 def test_unclassified_route_is_denied(clinic_on, world, monkeypatch):
     monkeypatch.delitem(ROUTE_POLICY, 'robots_txt')
-    response = app.test_client().get('/robots.txt')
+    response = app.test_client().get('/robots.txt', headers={'Accept': 'application/json'})
     assert response.status_code == 403
     assert response.get_json()['code'] == 'clinic_unclassified_route'
 

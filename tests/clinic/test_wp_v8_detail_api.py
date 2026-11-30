@@ -342,7 +342,7 @@ def test_foreign_and_unknown_dictations_look_the_same(api):
 def test_detail_requires_session_and_scope_without_mode_flag(api, monkeypatch):
     login_as, allowed, _ = api
     ids = _scene()
-    monkeypatch.delenv('CLINIC_MODE')
+    monkeypatch.delenv('CLINIC_MODE', raising=False)
     allowed.add(ids['typist'])
     reader = login_as(ids['typist'])
     url = URL.format(ids['dictation'])

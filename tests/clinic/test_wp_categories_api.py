@@ -181,7 +181,7 @@ def test_category_writes_reject_unauthorized_callers(world):
 @pytest.mark.parametrize("legacy_mode", ["1", None, "0"])
 def test_category_access_and_csrf(world, monkeypatch, legacy_mode):
     if legacy_mode is None:
-        monkeypatch.delenv("CLINIC_MODE")
+        monkeypatch.delenv("CLINIC_MODE", raising=False)
     else:
         monkeypatch.setenv("CLINIC_MODE", legacy_mode)
     assert world["flask"].test_client().get(PREFIX).status_code == 401

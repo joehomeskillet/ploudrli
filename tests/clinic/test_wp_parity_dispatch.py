@@ -109,7 +109,7 @@ def test_session_csrf_and_object_scope(endpoint, monkeypatch):
     denied = client.post(PATH, headers=headers, json=body)
     assert (denied.status_code, denied.json['code']) == (403, 'POLICY_DENIED')
     # Without the retired mode flag the endpoint still runs and still denies.
-    monkeypatch.delenv('CLINIC_MODE')
+    monkeypatch.delenv('CLINIC_MODE', raising=False)
     denied = client.post(PATH, headers=headers, json=body)
     assert (denied.status_code, denied.json['code']) == (403, 'POLICY_DENIED')
     assert state['calls'] == 0
