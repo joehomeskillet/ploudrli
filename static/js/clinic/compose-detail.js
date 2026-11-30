@@ -503,6 +503,11 @@ const DetailBody = {
         const shellBack = V.ref(false);
         const historySummary = V.ref(null);
         const documentCard = V.ref(null);
+        const metadataHeading = V.ref(null);
+        function showMetadata() {
+            metadataHeading.value?.focus();
+            metadataHeading.value?.scrollIntoView({ block: 'start' });
+        }
         // Leaving the view with unsaved document changes asks first (PLAN-templates section 5).
         async function goBack() {
             if (!documentCard.value || await documentCard.value.confirmLeave()) c.back();
@@ -570,11 +575,13 @@ const DetailBody = {
         // Owner Q-UX-PANEL B4: the author's header line says where the dictation goes.
         const authorView = props.currentUser?.role === 'author';
         return { c, parts, TEXT, box, tone, axisText, root, authorView, shellBack, historySummary, documentCard, goBack, assignmentVersion, metadataDone,
+            metadataHeading, showMetadata,
             status: c.status, message: c.message, leaseState: c.leaseState, onHistoryKey: c.onHistoryKey,
             leaseRun, beforeMetadataOpen, leaseActionError, leaseActionBusy };
     },
     template: `
-<section ref="root" class="v8-page clinic-detail-view" data-testid="clinic-detail-view" :data-sent-report="c.sentReport() || null" aria-labelledby="cdv-title" :aria-busy="status === 'loading' ? 'true' : 'false'" @keydown="onHistoryKey($event)">
+<slot name="chrome" :show-tabs="!c.sentReport() && (returnToEditor || status !== 'loading')" />
+<section ref="root" class="v8-page clinic-detail-view" data-testid="clinic-detail-view" aria-labelledby="cdv-title" :aria-busy="status === 'loading' ? 'true' : 'false'" @keydown="onHistoryKey($event)">
   <div v-if="!shellBack" class="record-backbar">
     <button type="button" class="back-link" data-testid="back" @click="goBack()">← {{ TEXT.back }}</button>
   </div>
@@ -607,6 +614,11 @@ const DetailBody = {
           <button v-if="c.canTrash()" type="button" class="secondary" :disabled="c.trashBusy.value"
                   data-testid="trash-recording" @click="c.moveToTrash()">In den Papierkorb</button>
           <slot v-if="status === 'ready'" name="recording-worklist" />
+        </div>
+        <div v-else-if="status === 'ready'" class="head-actions flex flex-wrap gap-2">
+          <button type="button" class="button !min-h-12" data-testid="clinic-dictation-link-detail"
+                  @click="showMetadata()">Details</button>
+          <slot v-if="c.data.value?.status_axes?.output === 'RELEASED'" name="report-output" />
         </div>
         <p v-if="c.trashError.value" role="alert">{{ c.trashError.value }}</p>
       </div>
@@ -671,7 +683,7 @@ const DetailBody = {
       </div>
 
       <section class="record-metadata" :aria-label="TEXT.metadata" data-testid="metadata">
-        <h2>{{ TEXT.metadata }}</h2>
+        <h2 ref="metadataHeading" tabindex="-1">{{ TEXT.metadata }}</h2>
         <dl>
           <div class="metadata-pair"><dt>{{ TEXT.author }}</dt><dd data-testid="author">{{ c.header().author }}</dd></div>
           <div class="metadata-pair"><dt>{{ c.sentReport() ? 'Sekretariat' : TEXT.pool }}</dt><dd data-testid="pool">{{ c.header().pool }}</dd></div>
@@ -711,6 +723,8 @@ export const DetailView = {
     template: `<DetailBody :key="dictationId" :client="client" :dictation-id="dictationId" :current-user="currentUser"
         :vue="vue" :origin="origin" :heartbeat-ms="heartbeatMs" :return-to-editor="returnToEditor"
         :before-lease-action="beforeLeaseAction" @back="$emit('back', $event)" @open-editor="$emit('open-editor', $event)">
+        <template #chrome="scope"><slot name="chrome" v-bind="scope" /></template>
+        <template #report-output><slot name="report-output" /></template>
         <template #recording-worklist><slot name="recording-worklist" /></template>
         </DetailBody>`,
 };

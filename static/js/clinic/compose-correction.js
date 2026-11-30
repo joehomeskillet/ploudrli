@@ -2405,7 +2405,7 @@ export const CorrectionBody = {
       <div class="document-title">
         <UiIcon name="snippet" />
         <h2 style="font-weight: 700; color: var(--v8-text)">{{ TEXT.dictation }}</h2>
-        <details v-if="!authorView && currentUser?.role === 'admin'" class="document-id">
+        <details v-if="!authorView" class="document-id">
           <summary :title="dictationId"><span aria-hidden="true">{{ formatDictationReference(dictationId) }}</span><span class="sr-only">Vollständige Diktatkennung {{ dictationId }}</span></summary>
           <span class="document-id-full">{{ dictationId }}</span>
         </details>

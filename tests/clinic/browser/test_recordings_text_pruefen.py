@@ -302,6 +302,7 @@ def test_sent_report_cards_without_taking_lease(browser, sent_app):
                 expect(page).to_have_url(base + '/#/diktat/details')
                 expect(page.get_by_test_id('clinic-correction-view')).to_have_count(0)
                 expect(page.get_by_test_id('clinic-dictation-nav')).to_be_hidden()
+                expect(page.get_by_test_id('clinic-dictation-nav')).to_have_count(0)
                 expect(details.get_by_test_id('actions')).to_have_count(0)
                 expect(details.get_by_test_id('full-dictation-id')).to_have_count(0)
                 expect(details.get_by_test_id('routing-target')).to_have_text('Schreibdienst V860')
@@ -321,6 +322,9 @@ def test_sent_report_cards_without_taking_lease(browser, sent_app):
                     download_button.click()
                 assert event.value.path().read_text() == 'Anamnese Husten seit drei Tagen.'
                 expect(text.get_by_role('status')).to_have_text('Der Text wurde als Datei bereitgestellt.')
+                details.get_by_role('button', name='Details', exact=True).click()
+                expect(details.get_by_test_id('metadata').get_by_role('heading')).to_be_focused()
+                expect(page).to_have_url(base + '/#/diktat/details')
                 assert page.request.get(path + '/leases').json() == lease
                 assert not writes
 
