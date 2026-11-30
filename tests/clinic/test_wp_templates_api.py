@@ -394,17 +394,25 @@ def test_payload_too_large_and_sha_mismatch(world):
     assert (r_mime.status_code, r_mime.json["code"]) == (400, "invalid_payload")
 
 
-def test_unauthorized_csrf_and_clinic_mode(world, monkeypatch):
+@pytest.mark.parametrize("legacy_mode", ["1", None, "0"])
+def test_template_access_and_csrf(world, monkeypatch, legacy_mode):
+    if legacy_mode is None:
+        monkeypatch.delenv("CLINIC_MODE", raising=False)
+    else:
+        monkeypatch.setenv("CLINIC_MODE", legacy_mode)
     anon = world["flask"].test_client()
     assert anon.get(PREFIX).status_code == 401
 
-    c, h = world["client"](world["author"])
+    c, _ = world["client"](world["author"])
     payload = _make_payload("user", None, "NoCsrf-" + _suffix(), b"CONTENT")
     no_csrf = c.post(PREFIX, headers={"If-Match": '"0"', "Idempotency-Key": str(uuid.uuid4())}, json=payload)
     assert (no_csrf.status_code, no_csrf.mimetype) == (403, "application/problem+json")
 
-    monkeypatch.delenv("CLINIC_MODE")
-    assert c.get(PREFIX).status_code == 404
+    listed = c.get(PREFIX)
+    assert listed.status_code == 200
+    ids = {row["id"] for row in listed.json["items"]}
+    assert {world["sys_tmpl"].id, world["pool_tmpl"].id, world["user_tmpl"].id} <= ids
+    assert world["foreign_tmpl"].id not in ids
 
 
 def test_assign_template_and_delete_template(world):

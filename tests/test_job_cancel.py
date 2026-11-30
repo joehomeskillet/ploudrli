@@ -6,7 +6,7 @@ WhisperX poll, before an LLM call), the WhisperX job is deleted on the
 service, the temp files go and the recording is settled: COMPLETED when a
 transcript is stored, as it was before a canceled reprocess, FAILED with the
 canceled message after a canceled first transcription. A cancel sends no
-webhook and no email.
+webhook.
 
 SHARED-DB: every assertion is scoped to the rows the test created.
 """
@@ -16,7 +16,7 @@ import os
 import sys
 import time
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -26,6 +26,7 @@ from sqlalchemy import event, text
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
+from src.clinic.job_lease import LEASE_SECONDS
 from src.models import ProcessingJob, Recording, User
 from src.services import job_cancel, job_control
 from src.services.job_cancel import CANCELED_MESSAGE
@@ -40,7 +41,10 @@ app.config['TESTING'] = True
 
 TRANSCRIPT = "Speaker 1: We agreed to move the launch to the next quarter."
 SUMMARY = "The launch moves to the next quarter."
-NOTICES = ('_emit_failure_webhook', '_emit_completion_webhook', '_emit_started_webhook')
+# Outbound notices (email, webhook) are retired: the queue has none of
+# these senders left, so a cancel cannot send one.
+RETIRED_NOTICES = ('_emit_failure_email', '_emit_completion_email', '_emit_failure_webhook',
+                   '_emit_completion_webhook', '_emit_started_webhook')
 
 
 @pytest.fixture(autouse=True)
@@ -72,21 +76,13 @@ def _queue_app():
 
 @pytest.fixture
 def notices():
-    """Every notice the queue can send, as mocks."""
-    patches = [patch.object(job_queue, name) for name in NOTICES]
-    mocks = {name: p.start() for name, p in zip(NOTICES, patches)}
-    with patch('src.services.webhook_dispatch.emit_webhook_event') as raw:
-        mocks['raw'] = raw
-        yield mocks
-    for p in patches:
-        p.stop()
+    """The queue sends no outbound notice; nothing is left to mock."""
+    yield {}
 
 
 def _assert_no_notice(notices):
-    for name in ('_emit_failure_webhook', '_emit_completion_webhook'):
-        assert not notices[name].called, name
-    sent = [call.kwargs.get('event_type') for call in notices['raw'].call_args_list]
-    assert not [e for e in sent if e and ('failed' in e or 'completed' in e or 'cancel' in e)], sent
+    for name in RETIRED_NOTICES:
+        assert not hasattr(job_queue, name), name
 
 
 def _user(admin=False):
@@ -337,16 +333,19 @@ def test_assembly_jobs_are_not_canceled(job_type):
 
 # --- who may cancel -------------------------------------------------------------
 
-def test_another_user_gets_403_and_a_missing_job_404():
+def test_another_user_and_a_missing_job_both_get_404():
+    # Clinic answer: a foreign job answers like a missing one (no id oracle).
     recording = _recording()
     job = _job(recording, status='processing')
     stranger = _user()
-    assert _cancel(stranger.id, job.id).status_code == 403
+    assert _cancel(stranger.id, job.id).status_code == 404
     assert _fresh(ProcessingJob, job.id).cancel_requested_at is None
     assert _cancel(recording.user_id, 987654321).status_code == 404
 
 
-def test_an_administrator_may_cancel_an_active_job_but_not_remove_a_finished_one():
+def test_an_administrator_has_no_shortcut_to_another_users_jobs():
+    # Clinic answer: being a site admin confers no right on another account's
+    # recording, so an admin can neither cancel nor remove its jobs.
     recording = _recording()
     running = _job(recording, status='processing')
     done = _job(_recording(db.session.get(User, recording.user_id), status='COMPLETED'),
@@ -354,9 +353,9 @@ def test_an_administrator_may_cancel_an_active_job_but_not_remove_a_finished_one
     admin = _user(admin=True)
     admin_id = admin.id
     try:
-        assert _cancel(admin_id, running.id).status_code == 202
-        assert _fresh(ProcessingJob, running.id).cancel_requested_at is not None
-        assert _cancel(admin_id, done.id).status_code == 403
+        assert _cancel(admin_id, running.id).status_code == 404
+        assert _fresh(ProcessingJob, running.id).cancel_requested_at is None
+        assert _cancel(admin_id, done.id).status_code == 404
         assert _exists(done.id) is not None
     finally:
         # SHARED-DB: other files count the administrators.
@@ -462,7 +461,7 @@ def _run_transcription(job, connector, tmp_path, *, chunks=0, converted=None, on
     audio = tmp_path / 'm.wav'
     audio.write_bytes(b'audio bytes')
     recording_id = job.recording_id
-    conversion = MagicMock(was_converted=bool(converted), output_path=converted, mime_type='audio/mpeg',
+    conversion = MagicMock(was_converted=bool(converted), output_path=converted or str(audio), mime_type='audio/mpeg',
                            original_codec='wav', final_codec='mp3', original_size_mb=1.0, final_size_mb=0.5)
 
     def run_audio_job(job_row, recording, params, job_type='transcribe'):
@@ -480,8 +479,6 @@ def _run_transcription(job, connector, tmp_path, *, chunks=0, converted=None, on
          patch.object(proc, 'is_video_file', return_value=False), \
          patch.object(proc, 'convert_if_needed', return_value=conversion), \
          patch.object(proc, 'client', MagicMock()), \
-         patch.object(proc, 'ENABLE_INQUIRE_MODE', False), \
-         patch.object(proc, 'ENABLE_AUTO_EXPORT', False), \
          patch.object(proc.time, 'sleep'), \
          patch.object(proc.transcription_tracker, 'check_budget', return_value=(True, 0, None)), \
          patch.object(proc.transcription_tracker, 'record_usage', side_effect=on_usage) as usage, \
@@ -619,7 +616,14 @@ def test_a_chunk_request_canceled_at_its_poll_deletes_its_remote_job(monkeypatch
     assert fake.deleted == ['job0001']
 
 
-def test_a_summary_canceled_before_the_llm_call_puts_the_summary_back(notices):
+@pytest.fixture
+def local_text_model(monkeypatch):
+    url = "http://127.0.0.1:9/v1"
+    monkeypatch.setenv("TEXT_MODEL_BASE_URL", url)
+    monkeypatch.setattr(proc, "client", MagicMock(base_url=url))
+
+
+def test_a_summary_canceled_before_the_llm_call_puts_the_summary_back(notices, local_text_model):
     recording = _completed_recording()
     job_id = _reprocess_snapshot(recording, kind='summary')
     claimed = _claim(job_id, ['reprocess_summary'], queue='summary')
@@ -629,8 +633,7 @@ def test_a_summary_canceled_before_the_llm_call_puts_the_summary_back(notices):
         _mark(job_id)                                # while the prompt is built
         return real_prompt(*args, **kwargs)
 
-    with patch.object(proc, 'client', MagicMock()), \
-         patch.object(proc, 'build_summary_prompt', side_effect=prompt_then_cancel), \
+    with patch.object(proc, 'build_summary_prompt', side_effect=prompt_then_cancel), \
          patch.object(proc, 'call_llm_completion') as llm:
         job_queue._process_job(claimed)
     assert not llm.called
@@ -640,7 +643,7 @@ def test_a_summary_canceled_before_the_llm_call_puts_the_summary_back(notices):
     _assert_no_notice(notices)
 
 
-def test_a_summary_canceled_during_the_llm_call_drops_the_reply(notices):
+def test_a_summary_canceled_during_the_llm_call_drops_the_reply(notices, local_text_model):
     recording = _completed_recording()
     job_id = _reprocess_snapshot(recording, kind='summary')
     claimed = _claim(job_id, ['reprocess_summary'], queue='summary')
@@ -652,8 +655,7 @@ def test_a_summary_canceled_during_the_llm_call_drops_the_reply(notices):
         reply.choices[0].finish_reason = 'stop'
         return reply
 
-    with patch.object(proc, 'client', MagicMock()), \
-         patch.object(proc, 'call_llm_completion', side_effect=llm) as call:
+    with patch.object(proc, 'call_llm_completion', side_effect=llm) as call:
         job_queue._process_job(claimed)
     assert call.called
     recording = _fresh(Recording, recording.id)
@@ -709,7 +711,6 @@ def test_a_cancel_after_the_last_safe_point_comes_too_late(notices):
     assert job.cancel_requested_at is None           # the mark is taken back
     assert job.restore_state is None                 # and the copy of the old state is dropped
     assert _fresh(Recording, recording.id).summary == 'A finished summary.'
-    assert not notices['_emit_failure_webhook'].called
 
 
 def test_a_job_that_fails_while_a_cancel_waits_reports_no_failure(notices):
@@ -741,17 +742,19 @@ def test_a_failed_job_drops_the_copy_of_the_old_state(notices):
         job_queue._process_job(claimed)
     job = _fresh(ProcessingJob, job_id)
     assert job.status == 'failed' and job.restore_state is None
-    assert notices['_emit_failure_webhook'].called  # a failure still reports as before
 
 
-def test_a_restart_finishes_a_cancel_the_worker_never_reached(notices):
+def test_a_restart_finishes_a_cancel_the_worker_never_reached(notices, monkeypatch):
     recording = _completed_recording()
     job_id = _reprocess_snapshot(recording)
     _claim(job_id, ['reprocess_transcription'])
     _mark(job_id)
+    _fresh(ProcessingJob, job_id).heartbeat_at = datetime.utcnow() - timedelta(seconds=LEASE_SECONDS + 1)
+    db.session.commit()
     bystander = _job(_recording(db.session.get(User, recording.user_id), status='PROCESSING'),
                      status='processing')
 
+    monkeypatch.setattr(job_queue, "_is_owner", True)
     job_queue.recover_orphaned_jobs()
     assert _exists(job_id) is None
     recording = _fresh(Recording, recording.id)

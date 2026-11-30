@@ -87,7 +87,7 @@ export const ORIGIN_LABELS = WORKSTATION_ORIGINS;
 export const LABELS = Object.freeze({
     title: 'Einstellungen',
     eyebrow: 'Verwaltung',
-    subline: 'Persönliche Darstellung, Arbeitsplatzwerte, Fußpedal und Einwilligung getrennt pflegen.',
+    subline: 'Persönliche Darstellung, Arbeitsplatzwerte, Fusspedal und Einwilligung getrennt pflegen.',
     denied: 'Kein Zugriff. Bitte anmelden.',
     forbidden: 'Keine Berechtigung für diese Einstellungen.',
     origins: 'Herkunft der Werte',
@@ -96,7 +96,7 @@ export const LABELS = Object.freeze({
 });
 
 export const PEDAL_LABELS = Object.freeze({
-    title: 'Fußpedal (Tastaturmodus)',
+    title: 'Fusspedal (Tastaturmodus)',
     hint: 'Das Pedal sendet eine Taste. Zugeordnet werden können F2 bis F24 (ohne F5, F11, F12), Medientasten, Pause und Rollen.',
     empty: 'Keine Pedalzuordnung.',
     key: 'Taste',
@@ -117,13 +117,13 @@ export const PEDAL_LABELS = Object.freeze({
 });
 
 const PEDAL_WEBHID_MESSAGES = Object.freeze({
-    unavailable: 'Dieser Browser kann das Fußpedal nicht direkt verbinden. Sie können den Tastaturmodus verwenden.',
-    idle: 'Kein Fußpedal direkt verbunden.',
-    connecting: 'Das Fußpedal wird verbunden …',
-    connected: 'Fußpedal verbunden.',
-    disconnecting: 'Das Fußpedal wird getrennt …',
-    disconnected: 'Fußpedal wurde getrennt. Sie können es erneut verbinden.',
-    unsupported: 'Dieses Fußpedal wird nicht direkt unterstützt. Sie können den Tastaturmodus verwenden.',
+    unavailable: 'Dieser Browser kann das Fusspedal nicht direkt verbinden. Sie können den Tastaturmodus verwenden.',
+    idle: 'Kein Fusspedal direkt verbunden.',
+    connecting: 'Das Fusspedal wird verbunden …',
+    connected: 'Fusspedal verbunden.',
+    disconnecting: 'Das Fusspedal wird getrennt …',
+    disconnected: 'Fusspedal wurde getrennt. Sie können es erneut verbinden.',
+    unsupported: 'Dieses Fusspedal wird nicht direkt unterstützt. Sie können den Tastaturmodus verwenden.',
     error: 'Die Verbindung ist fehlgeschlagen. Versuchen Sie es erneut oder verwenden Sie den Tastaturmodus.',
 });
 
@@ -398,7 +398,7 @@ const PEDAL_TEMPLATE = `
     <button v-if="webHidStatus !== 'unavailable'" type="button" class="!min-h-12"
             :disabled="webHidStatus === 'connecting' || webHidStatus === 'disconnecting'"
             data-testid="clinic-settings-pedal-webhid" @click="toggleWebHid">
-      {{ webHidStatus === 'connected' || webHidStatus === 'disconnecting' ? 'Fußpedal trennen' : 'Fußpedal verbinden' }}
+      {{ webHidStatus === 'connected' || webHidStatus === 'disconnecting' ? 'Fusspedal trennen' : 'Fusspedal verbinden' }}
     </button>
     <span role="status" data-testid="clinic-settings-pedal-webhid-status">{{ webHidMessages[webHidStatus] }}</span>
   </div>
@@ -668,7 +668,7 @@ const NOTIFICATION_LABELS = Object.freeze({
 const NOTIFICATION_TEMPLATE = `
 <section class="panel" aria-labelledby="clinic-settings-notifications-title" data-testid="clinic-settings-notifications">
   <h2 id="clinic-settings-notifications-title" style="overflow-wrap: break-word">Benachrichtigungen</h2>
-  <p v-if="rows.length" class="hint">Wählen Sie, welche Hinweise Sie in Speakr erhalten möchten.</p>
+  <p v-if="rows.length" class="hint">Wählen Sie, welche Hinweise Sie in Ploudrli erhalten möchten.</p>
   <label v-for="row in rows" :key="row.event" class="inline-label min-h-12">
     <input type="checkbox" class="shrink-0" :name="row.event" :checked="row.enabled" :aria-disabled="busy"
            @change="save(row, $event)">
@@ -771,7 +771,7 @@ function createNotificationSettingsComponent(Vue, client, settingsState) {
 export const SETTINGS_TEMPLATE = `
 <div class="clinic-settings-view v8-page ${HEADINGS}">
   <nav class="breadcrumb" aria-label="Brotkrumennavigation">
-    <a href="#/aufnahmen">Speakr</a><span aria-hidden="true">›</span><span>{{ labels.eyebrow }}</span><span aria-hidden="true">›</span><span aria-current="page">{{ labels.title }}</span>
+    <a href="#/aufnahmen">Ploudrli</a><span aria-hidden="true">›</span><span>{{ labels.eyebrow }}</span><span aria-hidden="true">›</span><span aria-current="page">{{ labels.title }}</span>
   </nav>
   <div class="pagehead">
     <div>

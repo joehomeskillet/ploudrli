@@ -15,9 +15,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
 from src.file_exporter import format_transcription_with_template
-from src.models import APIToken, Recording, User
+from src.models import Recording, User
 from src.models.templates import TranscriptTemplate
-from src.utils.token_auth import hash_token
+from tests.clinic.clinic_support import login as session_client
 from src.utils.transcript_render import render_segments, render_transcription
 
 app.config["WTF_CSRF_ENABLED"] = False
@@ -135,19 +135,16 @@ def world():
         plain_rec = Recording(user_id=owner.id, title="Plain", status="COMPLETED", original_filename="c.wav",
                               transcription="Just words.", transcription_translation="Solo palabras.",
                               transcription_translation_language="Spanish")
-        token = f"tok-{secrets.token_urlsafe(16)}"
-        db.session.add_all([vtt, plain, foreign, diarized, untranslated, plain_rec,
-                            APIToken(user_id=owner.id, token_hash=hash_token(token), name="thv")])
+        db.session.add_all([vtt, plain, foreign, diarized, untranslated, plain_rec])
         db.session.commit()
         ids = dict(owner=owner.id, other=other.id, vtt=vtt.id, plain=plain.id, foreign=foreign.id,
-                   rec=diarized.id, untranslated=untranslated.id, plain_rec=plain_rec.id, token=token)
+                   rec=diarized.id, untranslated=untranslated.id, plain_rec=plain_rec.id)
     yield ids
     with app.app_context():
         db.session.rollback()
         for uid in (ids["owner"], ids["other"]):
             Recording.query.filter_by(user_id=uid).delete()
             TranscriptTemplate.query.filter_by(user_id=uid).delete()
-            APIToken.query.filter_by(user_id=uid).delete()
             User.query.filter_by(id=uid).delete()
         db.session.commit()
 
@@ -185,42 +182,14 @@ def test_export_with_an_explicit_template(world):
         assert format_transcription_with_template(json.dumps(SEGMENTS), user, tmpl) == "WEBVTT\n\n" + VTT_BODY
 
 
-def test_download_txt_with_header(world):
+def test_the_web_transcript_download_is_refused(world):
+    # Ploudrli locks the unversioned stock download (stock_unversioned_export).
+    # The header stays covered by the export and API v1 cases in this file.
     resp = _client(world["owner"]).get(f"/recording/{world['rec']}/download/transcript?template_id={world['vtt']}")
-    assert resp.status_code == 200
-    assert resp.data.decode() == "WEBVTT\n\n" + VTT_BODY
-    assert 'filename="Weekly_WebVTT.txt"' in resp.headers["Content-Disposition"]
-
-
-def test_download_md_puts_the_title_heading_before_the_header(world):
-    resp = _client(world["owner"]).get(
-        f"/recording/{world['rec']}/download/transcript?template_id={world['vtt']}&format=md")
-    assert resp.status_code == 200
-    assert resp.data.decode() == "# Weekly\n\nWEBVTT\n\n" + VTT_BODY + "\n"
-
-
-def test_download_translation_with_header(world):
-    resp = _client(world["owner"]).get(
-        f"/recording/{world['rec']}/download/transcript?template_id={world['vtt']}&translation=1")
-    assert resp.data.decode().startswith("WEBVTT\n\n00:01.500 --> 00:04.299\n<v Alice>Hola.\n")
-
-
-def test_download_plain_text_ignores_the_header(world):
-    resp = _client(world["owner"]).get(
-        f"/recording/{world['plain_rec']}/download/transcript?template_id={world['vtt']}")
-    assert resp.data.decode() == "Just words."
-
-
-def test_download_without_header_is_unchanged(world):
-    resp = _client(world["owner"]).get(f"/recording/{world['rec']}/download/transcript")
-    assert resp.data.decode() == "Alice: Hello there.\nBob: Hi back."
-
-
-def test_download_with_a_foreign_template_id_uses_the_basic_format(world):
-    """Existing behaviour of the web download, kept: no 404, no foreign header."""
-    resp = _client(world["owner"]).get(
-        f"/recording/{world['rec']}/download/transcript?template_id={world['foreign']}")
-    assert resp.data.decode() == "[Alice]: Hello there.\n[Bob]: Hi back."
+    assert resp.status_code == 403
+    assert resp.get_json()["code"] == "clinic_feature_disabled"
+    assert resp.get_json()["feature"] == "stock_unversioned_export"
+    assert "WEBVTT" not in resp.get_data(as_text=True)
 
 
 # --- template API -----------------------------------------------------------
@@ -267,9 +236,8 @@ def test_default_templates_have_no_header(world):
 # --- API v1 transcript ------------------------------------------------------
 
 def _v1(world, rid, query):
-    with app.test_client() as c:
-        return c.get(f"/api/v1/recordings/{rid}/transcript?{query}",
-                     headers={"Authorization": f"Bearer {world['token']}"})
+    with session_client(world["owner"]) as c:
+        return c.get(f"/api/v1/recordings/{rid}/transcript?{query}")
 
 
 @pytest.mark.parametrize("fmt", ["json", "text", "srt", "vtt"])

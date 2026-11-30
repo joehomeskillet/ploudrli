@@ -29,7 +29,6 @@ from src.utils.speaker_labels import is_generic_speaker_label
 speakers_bp = Blueprint('speakers', __name__)
 
 # Configuration from environment
-ENABLE_INQUIRE_MODE = os.environ.get('ENABLE_INQUIRE_MODE', 'false').lower() == 'true'
 USE_ASR_ENDPOINT = os.environ.get('USE_ASR_ENDPOINT', 'false').lower() == 'true'
 
 # Global helpers (will be injected from app)
@@ -176,13 +175,12 @@ def update_speaker(speaker_id):
         speaker.name = new_name
 
         # Cascade the new name to every recording of this user
-        from src.services.speaker_merge import rename_speaker_in_recordings, refresh_renamed_recordings
+        from src.services.speaker_merge import rename_speaker_in_recordings
         chunks_updated, renamed = rename_speaker_in_recordings(current_user.id, old_name, new_name,
                                                                speaker_id=speaker.id, new_speaker_id=speaker.id)
         recordings_updated = len(renamed)
 
         db.session.commit()
-        refresh_renamed_recordings(renamed)
 
         current_app.logger.info(
             f"Renamed speaker {speaker_id} of user {current_user.id}: "

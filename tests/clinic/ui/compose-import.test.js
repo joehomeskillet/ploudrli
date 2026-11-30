@@ -43,6 +43,97 @@ function fakeClient(overrides) {
 }
 const calls = (client, path) => client.request.mock.calls.filter((c) => c[0] === path);
 
+async function mountSourceRouting(canConfigureBackup, overrides = {}) {
+    let source = {
+        id: 'source-1', source_kind: 'device', source_ref: 'dev-a', policy_version: 3,
+        target_author_user_id: 5, target_pool_id: null,
+        backup_enabled: false, backup_folder: null, backup_filename_template: '', backup_retention_days: null,
+        ...overrides,
+    };
+    const path = `/imports/sources/${source.id}`;
+    const client = fakeClient({
+        '/imports/sources': () => ok({ items: [source], authors: [{ id: 5 }], pools: [{ id: 'p1', author_id: 5 }] }),
+        [path]: ({ body }) => {
+            const { expected_version, ...changes } = body;
+            source = { ...source, ...changes, policy_version: expected_version + 1 };
+            return ok(source);
+        },
+    });
+    let mounted;
+    const vue = { ref: (value) => ({ value }), onMounted: (fn) => { mounted = fn; } };
+    vi.stubGlobal('window', { Vue: vue });
+    let routing;
+    try {
+        routing = ImportView.components.ImportSourceRouting.setup({ client, canConfigureBackup });
+    } finally {
+        vi.unstubAllGlobals();
+    }
+    await mounted();
+    return { routing, client, path };
+}
+
+const CONFIGURED_BACKUP = {
+    backup_enabled: true,
+    backup_folder: '/approved/backup',
+    backup_filename_template: '%A_%T',
+    backup_retention_days: 14,
+};
+
+function expectSourceSave(client, path, body) {
+    expect(calls(client, path)).toEqual([[path, {
+        method: 'PUT', body, idempotencyKey: expect.any(String),
+    }]]);
+    expect(calls(client, '/imports/sources')).toHaveLength(2);
+}
+
+describe('import source backup settings', () => {
+    it.each([null, CONFIGURED_BACKUP.backup_folder])('enables backup with folder %s and reloads the saved settings', async (folder) => {
+        const { backup_folder, ...settings } = CONFIGURED_BACKUP;
+        const { routing, client, path } = await mountSourceRouting(true, { backup_folder: folder });
+        routing.edit(routing.sources.value[0]);
+        routing.form.value.backup_enabled = true;
+        if (!folder) routing.form.value.backup_folder = backup_folder;
+        routing.form.value.backup_filename_template = settings.backup_filename_template;
+        routing.form.value.backup_retention_days = '14';
+        await routing.save();
+        expectSourceSave(client, path, { expected_version: 3, ...settings, ...(!folder && { backup_folder }) });
+
+        routing.edit(routing.sources.value[0]);
+        expect(routing.form.value.backup_enabled).toBe(true);
+        expect(routing.form.value.backup_folder).toBe(backup_folder);
+        expect(routing.form.value.backup_filename_template).toBe('%A_%T');
+        expect(String(routing.form.value.backup_retention_days)).toBe('14');
+    });
+
+    it('clears retention with null and leaves the existing folder and template unchanged', async () => {
+        const { routing, client, path } = await mountSourceRouting(true, CONFIGURED_BACKUP);
+        routing.edit(routing.sources.value[0]);
+        routing.form.value.backup_retention_days = '';
+        await routing.save();
+        expectSourceSave(client, path, { expected_version: 3, backup_retention_days: null });
+    });
+
+    it('disables backup without discarding its existing settings', async () => {
+        const { routing, client, path } = await mountSourceRouting(true, CONFIGURED_BACKUP);
+        routing.edit(routing.sources.value[0]);
+        routing.form.value.backup_enabled = false;
+        await routing.save();
+        expectSourceSave(client, path, { expected_version: 3, backup_enabled: false });
+        expect(routing.sources.value[0]).toMatchObject({ ...CONFIGURED_BACKUP, backup_enabled: false });
+    });
+
+    it('saves non-admin routing changes without writing backup settings', async () => {
+        const { routing, client, path } = await mountSourceRouting(false, CONFIGURED_BACKUP);
+        routing.edit(routing.sources.value[0]);
+        routing.form.value.target_pool_id = 'p1';
+        routing.form.value.backup_enabled = false;
+        routing.form.value.backup_filename_template = 'ignored';
+        routing.form.value.backup_retention_days = '';
+        await routing.save();
+        expectSourceSave(client, path, { expected_version: 3, target_author_user_id: 5, target_pool_id: 'p1' });
+    });
+});
+
 describe('import view composition', () => {
     it('exports the registration contract', () => {
         const app = { component: vi.fn() };
@@ -431,6 +522,91 @@ describe('import view composition', () => {
         expect(c.state.unassigned).toEqual([]);
         expect(c.state.firmware).toBeNull();
         expect(client.switchContext).toHaveBeenLastCalledWith({ accountId: null, dictationId: null });
+    });
+
+    it('uses device observations, not file counts, and filters without changing the server count', async () => {
+        const last_report_at = '2026-11-20T08:00:00Z';
+        const devices = [
+            { agent_id: 'a', root_id: 'r', device_id: 'philips-lfh9600', driver_status: 'missing', last_report_at },
+            { agent_id: 'a', root_id: 'r', device_id: 'serial-9620', driver_status: 'unknown', last_report_at },
+        ];
+        let observation = { items: devices, device_count: 2, last_report_at };
+        const client = fakeClient({ [ENDPOINTS.devices]: () => ok(observation) });
+        const c = createImportController({ client, currentUser: { id: 5 } });
+        await c.load();
+        expect(c.state.deviceCount).toBe(2);
+        expect(c.agentReport('a')).toBe(last_report_at);
+        expect(c.agentReport('another-agent')).toBeNull();
+        expect(c.driverLabel(devices[0])).toBe('Treiber fehlt');
+        expect(c.driverLabel(devices[1])).toBe('Treiberstatus unbekannt');
+        expect(c.deviceModel(devices[1])).toBe('Modell nicht gemeldet');
+        expect(c.deviceModel({ device_id: '9620' })).toBe('Modell nicht gemeldet');
+        c.state.model = 'Philips LFH9600';
+        expect(c.visibleDevices).toEqual([devices[0]]);
+        expect(c.state.deviceCount).toBe(2);
+        c.state.model = '';
+        expect(c.visibleDevices).toEqual(devices);
+        observation = { items: [], device_count: 0, last_report_at };
+        await c.load();
+        expect(c.state.deviceCount).toBe(0);
+        expect(c.state.lastReport).toBe(last_report_at);
+        observation = { items: [], device_count: null, last_report_at: null };
+        await c.load();
+        expect(c.state.deviceCount).toBeNull();
+        expect(c.state.lastReport).toBeNull();
+        expect(calls(client, ENDPOINTS.agents)).toHaveLength(0);
+    });
+
+    it('accepts only the explicit site-admin flag and refreshes the registry on enablement', async () => {
+        const agent = { agent_id: 'a', enabled: false };
+        let enabled = false;
+        const client = fakeClient({
+            [ENDPOINTS.agents]: () => ok({ items: [{ ...agent, enabled }] }),
+            [ENDPOINTS.agent('a')]: () => { enabled = true; return ok({}); },
+        });
+        const lead = createImportController({ client, currentUser: { id: 2, role: 'admin', isPoolLead: true } });
+        await lead.load();
+        await lead.enableAgent(agent);
+        expect(calls(client, ENDPOINTS.agents)).toHaveLength(0);
+        expect(calls(client, ENDPOINTS.agent('a'))).toHaveLength(0);
+        const admin = createImportController({ client, currentUser: { id: 1, is_admin: true } });
+        await admin.load();
+        await Promise.all([admin.enableAgent(agent), admin.enableAgent(agent)]);
+        expect(calls(client, ENDPOINTS.agent('a'))).toEqual([[ENDPOINTS.agent('a'), { method: 'PATCH', body: { enabled: true } }]]);
+        expect(admin.state.agents).toEqual([{ ...agent, enabled: true }]);
+        expect(admin.state.agentNotice).toBe('Die Importstation wurde aktiviert.');
+    });
+
+    it('does not show stale device or registry data after a failed refresh or a permission refusal', async () => {
+        const agent = { agent_id: 'a', enabled: false };
+        const client = fakeClient({
+            [ENDPOINTS.agents]: () => ok({ items: [agent] }),
+            [ENDPOINTS.devices]: () => ({ outcome: 'network' }),
+            [ENDPOINTS.agent('a')]: () => ({ outcome: 'permission' }),
+        });
+        const c = createImportController({ client, currentUser: { id: 1, is_admin: true } });
+        await c.load();
+        expect(c.state.devicesError).toContain('konnten nicht geladen werden');
+        expect(c.state.deviceCount).toBeNull();
+        await c.enableAgent(agent);
+        expect(c.state.agents).toEqual([]);
+        expect(c.state.canManageAgents).toBe(false);
+        expect(c.state.agentsError).toBe(c.text.denied);
+    });
+
+    it('refreshes the registry without showing a successful activation after a lost response', async () => {
+        const agent = { agent_id: 'a', enabled: false };
+        const client = fakeClient({
+            [ENDPOINTS.agents]: () => ok({ items: [agent] }),
+            [ENDPOINTS.agent('a')]: () => ({ outcome: 'network' }),
+        });
+        const c = createImportController({ client, currentUser: { id: 1, is_admin: true } });
+        await c.load();
+        await c.enableAgent(agent);
+        expect(c.state.agents).toEqual([agent]);
+        expect(c.state.agentNotice).toBe('');
+        expect(c.state.agentError).toContain('Aktivierung nicht bestätigt');
+        expect(calls(client, ENDPOINTS.agents)).toHaveLength(2);
     });
 
     it('uses no browser storage and no patient fields', () => {

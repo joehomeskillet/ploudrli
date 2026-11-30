@@ -9,6 +9,12 @@ Covers the three stages of the voice-matching rework:
    undo themselves; thresholds calibrated from the data
 
 SHARED-DB: every test uses its own users; space settings are restored.
+
+SA-25: a save no longer trains a voice profile (record_sample stores
+nothing; the only profile path is the user's own consented enrolment).
+Tests of the removed training were deleted; tests of matching, variants,
+calibration, spaces and the sample endpoints seed stored samples directly,
+as rows from before the change.
 """
 
 import json
@@ -99,12 +105,42 @@ def _recording(user, embeddings, seconds=None, space=None, names=None):
     return rec
 
 
+def _stored_sample(sp, rec, label, vector, source="confirmed", weight=1.0):
+    """A voice sample stored before SA-25: still read, matched and purged."""
+    vec = vp.normalize(vector)
+    row = SpeakerVoiceSample(user_id=sp.user_id, speaker_id=sp.id, recording_id=rec.id, label=label,
+                             embedding=vp.to_bytes(vec), dimension=int(vec.shape[0]),
+                             space_id=rec.speaker_embeddings_space_id, speech_seconds=60.0,
+                             source=source, weight=weight)
+    db.session.add(row)
+    db.session.commit()
+    vp.refresh_speaker_summary(sp)
+    db.session.commit()
+    vp._calibration_cache.clear()
+    return row
+
+
+def _named(user, name, voice, space=None):
+    """A person with one stored sample of `voice`."""
+    sp = Speaker.query.filter_by(user_id=user.id, name=name).first() or _speaker(user, name)
+    rec = _recording(user, {"SPEAKER_00": voice}, space=space, names={"SPEAKER_00": name})
+    _stored_sample(sp, rec, "SPEAKER_00", voice)
+    return sp, rec
+
+
 def _client(user):
     c = _Client(app, app.response_class)
     with c.session_transaction() as sess:
         sess["_user_id"] = str(user.id)
         sess["_fresh"] = True
     return c
+
+
+def _locked(resp):
+    """The stock speaker routes are locked (SA-25/SA-53, speaker_identification)."""
+    body = resp.get_json() or {}
+    return (resp.status_code == 403 and body.get("code") == "clinic_feature_disabled"
+            and body.get("feature") == "speaker_identification")
 
 
 def _save_names(user, rec, mapping):
@@ -136,11 +172,12 @@ def test_speech_seconds_per_label():
 def test_any_dimension_works_end_to_end(ctx):
     user = _user()
     ana = person(192)
-    rec = _recording(user, {"SPEAKER_00": ana})
-    _save_names(user, rec, {"SPEAKER_00": "Ana"})
+    _named(user, "Ana", ana)
     rec2 = _recording(user, {"SPEAKER_00": near(ana)})
-    r = _client(user).get(f"/speakers/suggestions/{rec2.id}")
-    names = [m["name"] for m in r.get_json()["suggestions"]["SPEAKER_00"]]
+    # The suggestions route is locked; the matcher it called is checked directly.
+    assert _locked(_client(user).get(f"/speakers/suggestions/{rec2.id}"))
+    suggestions = vp.suggestions_for_recording(rec2, user.id)
+    names = [m["name"] for m in suggestions["SPEAKER_00"]]
     assert names == ["Ana"]
 
 
@@ -153,22 +190,21 @@ def test_short_speech_trains_nothing(ctx):
     assert json.loads(db.session.get(Recording, rec.id).transcription)[0]["speaker"] == "Ana"
 
 
-def test_outlier_sample_is_kept_out(ctx):
+def test_naming_a_speaker_stores_no_voice_sample(ctx):
     user = _user()
-    ana = person()
-    for _ in range(3):
-        _save_names(user, _recording(user, {"SPEAKER_00": near(ana)}), {"SPEAKER_00": "Ana"})
-    wrong = _recording(user, {"SPEAKER_00": -ana})  # plainly someone else
-    _save_names(user, wrong, {"SPEAKER_00": "Ana"})
+    rec = _recording(user, {"SPEAKER_00": person()})
+    _save_names(user, rec, {"SPEAKER_00": "Ana"})
     sp = Speaker.query.filter_by(user_id=user.id, name="Ana").first()
-    assert SpeakerVoiceSample.query.filter_by(speaker_id=sp.id).count() == 3
-    assert SpeakerVoiceSample.query.filter_by(recording_id=wrong.id).count() == 0
+    assert SpeakerVoiceSample.query.filter_by(speaker_id=sp.id).count() == 0
+    assert sp.average_embedding is None and not sp.embedding_count
+    assert json.loads(db.session.get(Recording, rec.id).transcription)[0]["speaker"] == "Ana"
 
 
 def test_auto_labelling_gives_each_person_one_label(ctx):
     user = _user(auto_speaker_labelling=True, auto_speaker_labelling_threshold='medium')
     ana, bea = person(), person()
-    _save_names(user, _recording(user, {"SPEAKER_00": ana, "SPEAKER_01": bea}), {"SPEAKER_00": "Ana", "SPEAKER_01": "Bea"})
+    _named(user, "Ana", ana)
+    _named(user, "Bea", bea)
     # Two labels both closest to Ana: only the closer one may become Ana.
     rec = _recording(user, {"SPEAKER_00": near(ana, 0.05), "SPEAKER_01": near(ana, 0.3)})
     from src.services.speaker_embedding_matcher import apply_auto_speaker_labels
@@ -203,7 +239,7 @@ def test_closest_variant_counts_where_one_average_fails(ctx):
     base = person()
     phone, room = unit(base + 1.2 * person()), unit(base + 1.2 * person())
     for voice in (phone, phone, room, room):
-        _save_names(user, _recording(user, {"SPEAKER_00": near(voice, 0.05)}), {"SPEAKER_00": "Ana"})
+        _named(user, "Ana", near(voice, 0.05))
     sp = Speaker.query.filter_by(user_id=user.id, name="Ana").first()
     samples = vp.samples_for(sp, None)
     assert len(vp.build_variants(samples)) == 2
@@ -213,74 +249,14 @@ def test_closest_variant_counts_where_one_average_fails(ctx):
     assert by_variant > one_average + 0.1
 
 
-def test_legacy_average_still_matches_and_is_kept_when_samples_start(ctx):
+def test_legacy_average_still_matches_and_is_never_written_out(ctx):
     user = _user()
     ana = person()
     sp = _speaker(user, "Ana", average=ana, count=4)
     assert [m["name"] for m in vp.find_matches(near(ana, 0.05), user.id, threshold=0.6)] == ["Ana"]
     _save_names(user, _recording(user, {"SPEAKER_00": near(ana, 0.05)}), {"SPEAKER_00": "Ana"})
-    rows = SpeakerVoiceSample.query.filter_by(speaker_id=sp.id).all()
-    assert sorted(r.source for r in rows) == ["confirmed", "legacy"]
-    legacy = next(r for r in rows if r.source == "legacy")
-    assert legacy.weight == 4.0 and legacy.recording_id is None
-
-
-def test_correcting_a_name_moves_the_sample(ctx):
-    user = _user()
-    voice = person()
-    rec = _recording(user, {"SPEAKER_00": voice})
-    _save_names(user, rec, {"SPEAKER_00": "Ana"})
-    # The transcript now shows "Ana"; the correction is made on that name.
-    _save_names(user, db.session.get(Recording, rec.id), {"Ana": "Bea"})
-    rows = SpeakerVoiceSample.query.filter_by(recording_id=rec.id).all()
-    bea = Speaker.query.filter_by(user_id=user.id, name="Bea").first()
-    ana = Speaker.query.filter_by(user_id=user.id, name="Ana").first()
-    assert [(r.speaker_id, r.label) for r in rows] == [(bea.id, "SPEAKER_00")]
-    assert ana.embedding_count == 0 and ana.average_embedding is None
-    assert db.session.get(Recording, rec.id).speaker_label_map == {"SPEAKER_00": "Bea"}
-
-
-def test_confirming_an_auto_label_upgrades_its_sample(ctx):
-    user = _user(auto_speaker_labelling=True)
-    ana = person()
-    _save_names(user, _recording(user, {"SPEAKER_00": ana}), {"SPEAKER_00": "Ana"})
-    rec = _recording(user, {"SPEAKER_00": near(ana, 0.05)})
-    from src.services.speaker_embedding_matcher import (
-        apply_auto_speaker_labels, apply_speaker_names_to_transcription, update_speaker_profiles_from_recording)
-    mapping = apply_auto_speaker_labels(rec, user)
-    assert mapping == {"SPEAKER_00": "Ana"}
-    apply_speaker_names_to_transcription(rec, mapping)
-    update_speaker_profiles_from_recording(rec, mapping, user)
-    sample = SpeakerVoiceSample.query.filter_by(recording_id=rec.id).one()
-    assert (sample.source, sample.weight) == ("auto", vp.AUTO_SAMPLE_WEIGHT)
-    _save_names(user, db.session.get(Recording, rec.id), {"Ana": "Ana"})
-    sample = SpeakerVoiceSample.query.filter_by(recording_id=rec.id).one()
-    assert (sample.source, sample.weight) == ("confirmed", 1.0)
-
-
-def test_resaving_does_not_double_count(ctx):
-    user = _user()
-    rec = _recording(user, {"SPEAKER_00": person()})
-    for _ in range(3):
-        _save_names(user, db.session.get(Recording, rec.id), {"SPEAKER_00": "Ana"} if _ == 0 else {"Ana": "Ana"})
-    assert SpeakerVoiceSample.query.filter_by(recording_id=rec.id).count() == 1
-
-
-def test_merged_away_label_loses_its_sample(ctx):
-    user = _user()
-    a, b = person(), person()
-    rec = _recording(user, {"SPEAKER_00": a, "SPEAKER_01": b})
-    _save_names(user, rec, {"SPEAKER_00": "Ana", "SPEAKER_01": "Bob"})
-    rec = db.session.get(Recording, rec.id)
-    data = json.loads(rec.transcription)
-    for seg in data:
-        seg["speaker"] = "Ana"  # the dialog merged Bob into Ana
-    with patch("src.services.speaker_snippets.create_speaker_snippets", return_value=0):
-        r = _client(user).post(f"/recording/{rec.id}/update_transcript",
-                               json={"transcript_data": data, "speaker_map": {}})
-    assert r.status_code == 200
-    labels = {s.label for s in SpeakerVoiceSample.query.filter_by(recording_id=rec.id).all()}
-    assert labels == {"SPEAKER_00"}
+    assert SpeakerVoiceSample.query.filter_by(speaker_id=sp.id).count() == 0
+    assert db.session.get(Speaker, sp.id).average_embedding is not None
 
 
 def test_two_labels_named_as_one_person_in_one_save(ctx):
@@ -304,10 +280,8 @@ def test_two_labels_named_as_one_person_in_one_save(ctx):
     assert [s["speaker"] for s in stored] == ["Ana", "Ana", "SPEAKER_02"]
     assert stored[0]["speaker_id"] == stored[1]["speaker_id"] == saved[0].id and "speaker_id" not in stored[2]
     assert rec.participants == "Ana"
-    # The voice of both labels trains that person, each as its own sample
-    samples = SpeakerVoiceSample.query.filter_by(recording_id=rec.id).all()
-    assert sorted((s.label, s.speaker_id) for s in samples) == [("SPEAKER_00", saved[0].id), ("SPEAKER_01", saved[0].id)]
-    assert rec.speaker_label_map == {"SPEAKER_00": "Ana", "SPEAKER_01": "Ana"}
+    # No voice of either label is stored
+    assert SpeakerVoiceSample.query.filter_by(recording_id=rec.id).count() == 0
     assert saved[0].use_count == 1
 
 
@@ -330,20 +304,7 @@ def test_a_label_merged_into_a_person_named_in_an_earlier_save(ctx):
     ana_speaker = Speaker.query.filter_by(user_id=user.id).one()
     stored = json.loads(rec.transcription)
     assert [(s["speaker"], s["speaker_id"]) for s in stored] == [("Ana", ana_speaker.id)] * 2
-    samples = SpeakerVoiceSample.query.filter_by(recording_id=rec.id).all()
-    assert sorted((s.label, s.speaker_id) for s in samples) == [("SPEAKER_00", ana_speaker.id), ("SPEAKER_01", ana_speaker.id)]
-    assert rec.speaker_label_map == {"SPEAKER_00": "Ana", "SPEAKER_01": "Ana"}
-
-
-def test_sample_cap_drops_the_oldest(ctx):
-    user = _user()
-    ana = person()
-    sp = _speaker(user, "Ana")
-    for i in range(vp.MAX_SAMPLES + 3):
-        rec = _recording(user, {"SPEAKER_00": near(ana, 0.05)})
-        vp.record_sample(sp, rec, "SPEAKER_00", near(ana, 0.05))
-        db.session.commit()
-    assert SpeakerVoiceSample.query.filter_by(speaker_id=sp.id).count() == vp.MAX_SAMPLES
+    assert SpeakerVoiceSample.query.filter_by(recording_id=rec.id).count() == 0
 
 
 def test_merge_speakers_keeps_every_sample(ctx):
@@ -351,27 +312,27 @@ def test_merge_speakers_keeps_every_sample(ctx):
     user = _user()
     a = person()
     ana = _speaker(user, "Ana", average=a, count=2)
-    ana2 = _speaker(user, "ana (dup)")
-    _save_names(user, _recording(user, {"SPEAKER_00": near(a, 0.05)}), {"SPEAKER_00": "ana (dup)"})
+    ana2, _ = _named(user, "ana (dup)", near(a, 0.05))
     merge_speakers(ana.id, [ana2.id], user.id)
     rows = SpeakerVoiceSample.query.filter_by(speaker_id=ana.id).all()
-    assert sorted(r.source for r in rows) == ["confirmed", "legacy"]
+    # The stored sample moves; the legacy average is not written out as a sample.
+    assert sorted(r.source for r in rows) == ["confirmed"]
 
 
-def test_clearing_a_profile_deletes_its_samples(ctx):
+def test_the_stock_clear_profile_route_is_locked(ctx):
     user = _user()
-    rec = _recording(user, {"SPEAKER_00": person()})
-    _save_names(user, rec, {"SPEAKER_00": "Ana"})
-    sp = Speaker.query.filter_by(user_id=user.id, name="Ana").first()
-    assert _client(user).post(f"/speakers/{sp.id}/clear_embeddings").status_code == 200
-    assert SpeakerVoiceSample.query.filter_by(speaker_id=sp.id).count() == 0
+    sp, _ = _named(user, "Ana", person())
+    assert SpeakerVoiceSample.query.filter_by(speaker_id=sp.id).count() == 1
+    assert _locked(_client(user).post(f"/speakers/{sp.id}/clear_embeddings"))
+    assert SpeakerVoiceSample.query.filter_by(speaker_id=sp.id).count() == 1
 
 
 def test_retranscription_forgets_the_old_labels(ctx):
     user = _user()
-    rec = _recording(user, {"SPEAKER_00": person()})
-    _save_names(user, rec, {"SPEAKER_00": "Ana"})
-    rec = db.session.get(Recording, rec.id)
+    _, rec = _named(user, "Ana", person())
+    rec.speaker_label_map = {"SPEAKER_00": "Ana"}
+    db.session.commit()
+    assert SpeakerVoiceSample.query.filter_by(recording_id=rec.id).count() == 1
     vp.forget_recording_samples(rec)
     db.session.commit()
     assert SpeakerVoiceSample.query.filter_by(recording_id=rec.id).count() == 0
@@ -381,9 +342,7 @@ def test_retranscription_forgets_the_old_labels(ctx):
 def test_deleting_the_recording_keeps_the_voiceprint(ctx):
     from src.services.recording_deletion import delete_recording_completely
     user = _user()
-    rec = _recording(user, {"SPEAKER_00": person()})
-    _save_names(user, rec, {"SPEAKER_00": "Ana"})
-    sp = Speaker.query.filter_by(user_id=user.id, name="Ana").first()
+    sp, rec = _named(user, "Ana", person())
     with patch("src.services.storage.get_storage_service"):
         delete_recording_completely(db.session.get(Recording, rec.id))
     row = SpeakerVoiceSample.query.filter_by(speaker_id=sp.id).one()
@@ -395,10 +354,9 @@ def test_calibration_needs_data_and_lands_between_the_scores(ctx):
     assert vp.calibrated_threshold(None) is None or True  # other tests' data may exist
     people = [person() for _ in range(6)]
     for i, p in enumerate(people):
-        sp = _speaker(user, f"P{i}")
+        _speaker(user, f"P{i}")
         for _ in range(3):
-            rec = _recording(user, {"SPEAKER_00": near(p, 0.1)})
-            vp.record_sample(sp, rec, "SPEAKER_00", near(p, 0.1))
+            _named(user, f"P{i}", near(p, 0.1))
     db.session.commit()
     vp._calibration_cache.clear()
     cal = vp.calibrated_threshold(None)
@@ -439,11 +397,13 @@ def test_profiles_only_match_within_their_space(ctx):
         in_a = _recording(user, {"SPEAKER_00": near(ana, 0.05)}, space=a)
         assert vp.suggestions_for_recording(in_b, user.id)["SPEAKER_00"] == []
         assert [m["name"] for m in vp.suggestions_for_recording(in_a, user.id)["SPEAKER_00"]] == ["Ana"]
-        # Naming Ana in space b starts her space-b profile, leaving space a alone.
-        _save_names(user, in_b, {"SPEAKER_00": "Ana"})
+        # A sample stored in space b counts only in space b.
         sp = Speaker.query.filter_by(user_id=user.id, name="Ana").first()
+        _stored_sample(sp, in_b, "SPEAKER_00", near(ana, 0.05))
         spaces = sorted(str(r.space_id) for r in SpeakerVoiceSample.query.filter_by(speaker_id=sp.id).all())
-        assert spaces == sorted([str(None), str(b)])
+        assert spaces == [str(b)]
+        in_b2 = _recording(user, {"SPEAKER_00": near(ana, 0.05)}, space=b)
+        assert [m["name"] for m in vp.suggestions_for_recording(in_b2, user.id)["SPEAKER_00"]] == ["Ana"]
     VoiceEmbeddingSpace.query.filter(VoiceEmbeddingSpace.id.in_([a, b])).delete(synchronize_session=False)
     db.session.commit()
 
@@ -479,38 +439,25 @@ def test_existing_reference_becomes_the_legacy_space(ctx):
 
 # ------------------------------------------------------------ endpoints
 
-def test_sample_list_and_removal_rebuild_the_profile(ctx):
+def test_the_stock_sample_list_and_removal_routes_are_locked(ctx):
     user = _user()
     ana = person()
-    recs = [_recording(user, {"SPEAKER_00": near(ana, 0.05)}) for _ in range(2)]
-    for rec in recs:
-        _save_names(user, rec, {"SPEAKER_00": "Ana"})
+    for _ in range(2):
+        _named(user, "Ana", near(ana, 0.05))
     sp = Speaker.query.filter_by(user_id=user.id, name="Ana").first()
+    sample = SpeakerVoiceSample.query.filter_by(speaker_id=sp.id).first()
     c = _client(user)
-    body = c.get(f"/speakers/{sp.id}/voice_samples").get_json()
-    assert body["summary"]["sample_count"] == 2 and len(body["samples"]) == 2
-    assert {s["recording_id"] for s in body["samples"]} == {r.id for r in recs}
-    r = c.delete(f"/speakers/{sp.id}/voice_samples/{body['samples'][0]['id']}")
-    assert r.status_code == 200 and r.get_json()["summary"]["sample_count"] == 1
+    assert _locked(c.get(f"/speakers/{sp.id}/voice_samples"))
+    assert _locked(c.delete(f"/speakers/{sp.id}/voice_samples/{sample.id}"))
+    assert _locked(_client(_user()).delete(f"/speakers/{sp.id}/voice_samples/{sample.id}"))
     db.session.expire_all()
-    assert db.session.get(Speaker, sp.id).embedding_count == 1
-    # Another user cannot touch it.
-    assert _client(_user()).delete(f"/speakers/{sp.id}/voice_samples/{body['samples'][1]['id']}").status_code == 404
+    assert SpeakerVoiceSample.query.filter_by(speaker_id=sp.id).count() == 2
 
 
-def test_pre_sample_profile_is_listed(ctx):
+def test_the_stock_speaker_list_is_locked(ctx):
     user = _user()
-    sp = _speaker(user, "Old", average=person(), count=3)
-    body = _client(user).get(f"/speakers/{sp.id}/voice_samples").get_json()
-    assert [(s["id"], s["source"], s["weight"]) for s in body["samples"]] == [(None, "legacy", 3.0)]
-
-
-def test_speaker_list_carries_voice_counts(ctx):
-    user = _user()
-    _save_names(user, _recording(user, {"SPEAKER_00": person()}), {"SPEAKER_00": "Ana"})
-    rows = _client(user).get("/speakers").get_json()
-    ana = next(r for r in rows if r["name"] == "Ana")
-    assert ana["voice"]["sample_count"] == 1 and ana["voice"]["variant_count"] == 1
+    _named(user, "Ana", person())
+    assert _locked(_client(user).get("/speakers"))
 
 
 def test_admin_space_status_counts_old_profiles_in_the_legacy_space(ctx):

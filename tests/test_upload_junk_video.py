@@ -1,18 +1,11 @@
-"""Uploads with a video extension under VIDEO_RETENTION / VIDEO_PASSTHROUGH_ASR (#482).
-
-A file named .mp4 that ffprobe cannot read used to be kept as a video and
-fail later in processing. It is now converted like any other upload and
-refused with 400 audio_decode_failed; so is a video without an audio track,
-as without these settings. Only a probe that did not finish still trusts the
-extension. The real ffprobe and ffmpeg binaries are used where they are
-installed.
-"""
+"""Reject junk and extract audio from video uploads."""
 import io
 import os
 import shutil
 import subprocess
 import sys
 import uuid
+from contextlib import contextmanager
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -21,14 +14,18 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
 from src.models import Recording, User
-from src.utils.ffmpeg_utils import AUDIO_DECODE_FAILED_MESSAGE
 from src.utils.ffprobe import (
     FFProbeError, FFProbeNotFoundError, FFProbeTimeoutError, has_audio_stream,
     probe, probe_rejected_input,
 )
 import src.tasks.processing as proc
+from tests.clinic.clinic_support import drop_clinic_intake, join_author_pool, not_dictation_anchor
 
 app.config["WTF_CSRF_ENABLED"] = False
+
+# SA-27: German is the default interface language.
+AUDIO_DECODE_FAILED_TEXT = ("Die hochgeladene Datei konnte nicht als Audio gelesen werden. "
+                            "Sie ist möglicherweise beschädigt oder hat ein nicht unterstütztes Format.")
 
 needs_ffmpeg = pytest.mark.skipif(
     not (shutil.which("ffmpeg") and shutil.which("ffprobe")),
@@ -64,6 +61,12 @@ class _Storage:
         self.uploaded.append((local_path, key))
         return MagicMock(locator=f"local://{key}", key=key)
 
+    @contextmanager
+    def materialize(self, locator):
+        """The clinic intake hashes the stored file; serve it from the unmoved staging path."""
+        path = next(p for p, key in reversed(self.uploaded) if f"local://{key}" == locator)
+        yield MagicMock(local_path=path)
+
 
 @pytest.fixture
 def user():
@@ -73,8 +76,10 @@ def user():
         db.session.add(u)
         db.session.commit()
         uid = u.id
+        join_author_pool(uid)  # clinic intake (SA-31): web uploads need an author pool
     yield uid
     with app.app_context():
+        drop_clinic_intake([uid])
         Recording.query.filter_by(user_id=uid).delete()
         db.session.delete(db.session.get(User, uid))
         db.session.commit()
@@ -91,8 +96,8 @@ def _upload(user_id, payload, filename, *, retention=False, passthrough=False, p
     if probe_error is not None:
         extra.append(patch("src.services.recording_ingestion.get_codec_info", side_effect=probe_error))
     with patch("src.api.recordings.get_storage_service", return_value=storage), \
-         patch("src.services.recording_ingestion.VIDEO_RETENTION", retention), \
-         patch("src.services.recording_ingestion.VIDEO_PASSTHROUGH_ASR", passthrough), \
+         patch.dict(os.environ, {"VIDEO_RETENTION": str(retention).lower(),
+                                 "VIDEO_PASSTHROUGH_ASR": str(passthrough).lower()}), \
          patch("src.api.recordings.chunking_service", None), \
          patch("src.services.job_queue.job_queue.enqueue", return_value=1) as enqueue:
         for p in extra:
@@ -112,13 +117,13 @@ def _assert_refused(resp, enqueue, leftovers, user_id):
     assert resp.status_code == 400, resp.get_data(as_text=True)
     body = resp.get_json()
     assert body["code"] == "audio_decode_failed"
-    assert body["error"] == AUDIO_DECODE_FAILED_MESSAGE
+    assert body["error"] == AUDIO_DECODE_FAILED_TEXT
     text = resp.get_data(as_text=True).lower()
     assert "ffmpeg" not in text and "ffprobe" not in text and "_staging" not in text
     assert leftovers == []
     assert enqueue.call_count == 0
     with app.app_context():
-        assert Recording.query.filter_by(user_id=user_id).count() == 0
+        assert Recording.query.filter_by(user_id=user_id).filter(not_dictation_anchor()).count() == 0
 
 
 # --- helpers ---------------------------------------------------------------
@@ -178,14 +183,16 @@ def test_video_without_an_audio_track_is_refused_as_without_retention(user, tmp_
 
 @needs_ffmpeg
 @pytest.mark.parametrize("retention,passthrough", [(True, False), (False, True)])
-def test_real_video_with_audio_is_kept_as_video(user, tmp_path, retention, passthrough):
+def test_real_video_with_audio_is_extracted_even_with_retired_settings(user, tmp_path, retention, passthrough):
     payload = _ffmpeg_video(tmp_path / "talk.mp4", with_audio=True)
     resp, storage, enqueue, leftovers = _upload(user, payload, "talk.mp4",
                                                 retention=retention, passthrough=passthrough)
     assert resp.status_code in (200, 202), resp.get_data(as_text=True)
     assert enqueue.call_count == 1
     assert len(storage.uploaded) == 1
-    assert storage.uploaded[0][0].endswith(".mp4")   # the video itself, not extracted audio
+    assert not storage.uploaded[0][0].endswith(".mp4")
+    with app.app_context():
+        assert Recording.query.filter_by(user_id=user).filter(not_dictation_anchor()).one().mime_type.startswith("audio/")
 
 
 @needs_ffmpeg
@@ -225,20 +232,16 @@ def test_mp3_with_cover_art_is_kept_as_audio_under_retention(user, tmp_path):
     assert resp.status_code in (200, 202), resp.get_data(as_text=True)
     assert enqueue.call_count == 1
     with app.app_context():
-        rec = Recording.query.filter_by(user_id=user).one()
+        rec = Recording.query.filter_by(user_id=user).filter(not_dictation_anchor()).one()
         assert not (rec.mime_type or "").startswith("video/"), rec.mime_type
 
-def test_a_probe_that_timed_out_still_trusts_the_video_extension(user):
-    """A large MP4 can be slow to probe: it is kept as a video, as before."""
-    with patch("src.services.recording_ingestion.convert_if_needed") as convert, \
-         patch("src.services.recording_ingestion.get_duration", return_value=12.0), \
-         patch("src.services.recording_ingestion.get_creation_date", return_value=None):
-        resp, storage, enqueue, leftovers = _upload(
-            user, JUNK, "slow.mp4", retention=True,
-            probe_error=FFProbeTimeoutError("ffprobe timed out after 10 seconds"))
-    assert resp.status_code in (200, 202), resp.get_data(as_text=True)
-    assert convert.call_count == 0
-    assert enqueue.call_count == 1
+@needs_ffmpeg
+def test_a_probe_that_timed_out_does_not_trust_the_video_extension(user):
+    resp, storage, enqueue, leftovers = _upload(
+        user, JUNK, "slow.mp4", retention=True,
+        probe_error=FFProbeTimeoutError("ffprobe timed out after 10 seconds"))
+    _assert_refused(resp, enqueue, leftovers, user)
+    assert storage.uploaded == []
 
 
 @needs_ffmpeg

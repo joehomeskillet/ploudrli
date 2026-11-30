@@ -21,8 +21,9 @@ from openai import OpenAI
 
 from src.services.llm_settings import get_temperature
 from src.clinic import recognition_state
+from src.clinic.llm_limits import local_text_client_ready
 from src.database import db
-from src.models import Recording, Tag, TranscriptChunk, SystemSetting, GroupMembership, RecordingTag, User, NamingTemplate
+from src.models import Recording, Tag, SystemSetting, GroupMembership, RecordingTag, User, NamingTemplate
 from src.services.llm import is_using_openai_api, call_llm_completion, format_api_error_message, TEXT_MODEL_NAME, client, http_client_no_proxy, TokenBudgetExceeded
 from src.utils import extract_json_object, safe_json_loads
 from src.utils.ffprobe import get_codec_info, is_video_file, is_lossless_audio, FFProbeError, has_audio_stream, probe_rejected_input
@@ -49,12 +50,9 @@ from src.config.app_config import (
     ASR_DIARIZE, ASR_BASE_URL, ASR_RETURN_SPEAKER_EMBEDDINGS,
     transcription_api_key, transcription_base_url, chunking_service, ENABLE_CHUNKING,
 )
-from src.file_exporter import export_recording, ENABLE_AUTO_EXPORT
 from src.services.transcription_tracking import transcription_tracker
-from src.utils.log_filters import loggable_error, loggable_locator, loggable_path
+from src.utils.log_filters import loggable_error, loggable_path
 from src.services import job_control
-
-# Video retention - when enabled, video files keep their video stream for playback
 
 # Prefix-cache-friendly prompts (opt-in, default off).
 #
@@ -118,7 +116,6 @@ def resolve_hotwords(hotwords, admin_default):
 # Configuration from environment
 # Note: Legacy ASR paths (USE_ASR_ENDPOINT, transcribe_audio_asr, etc.) were removed.
 # All transcription now uses the connector architecture via transcribe_with_connector().
-ENABLE_INQUIRE_MODE = os.environ.get('ENABLE_INQUIRE_MODE', 'false').lower() == 'true'
 
 # chunking_service, ENABLE_CHUNKING, transcription_api_key, and transcription_base_url
 # are imported from src.config.app_config
@@ -142,12 +139,10 @@ def _fail_without_retry(recording, message):
     """
     recording.status = 'FAILED'
     recording.error_message = message
-    from src.clinic.config import clinic_mode_enabled
-    if clinic_mode_enabled():
-        from src.clinic.web_ingest import dictation_for_recording
-        dictation = dictation_for_recording(recording.id)
-        if dictation is not None:
-            recognition_state.settle(db.session, dictation.id)
+    from src.clinic.web_ingest import dictation_for_recording
+    dictation = dictation_for_recording(recording.id)
+    if dictation is not None:
+        recognition_state.settle(db.session, dictation.id)
     db.session.commit()
     return recording.error_message
 
@@ -277,13 +272,6 @@ def _end_transaction_before_external_call(*instances):
         session.expire_on_commit = previous
 
 
-def _end_transaction_in_clinic_mode(*instances):
-    """Same as above, for call sites upstream leaves open; CLINIC_MODE only."""
-    from src.clinic.config import clinic_mode_enabled
-    if clinic_mode_enabled():
-        _end_transaction_before_external_call(*instances)
-
-
 def _connector_specs_log(specs):
     """The worker's "Connector specs" log line; an unset cap is unlimited (#588)."""
     def _seconds(value):
@@ -297,46 +285,17 @@ def _connector_specs_log(specs):
 
 
 def finish_processing(recording_id):
-    """The last step of every processing path (#412).
-
-    Marks the recording COMPLETED, then writes the auto-export and builds the
-    Inquire chunks. Every exit of the pipeline calls this (title only, summary,
-    empty or skipped summary, short transcription), so none of them can skip a
-    step. The steps after COMPLETED are best-effort: a failure is logged and
-    the recording stays COMPLETED. The Inquire chunks are built by the index
-    workers, so the worker running this step is free for the next job.
-    """
+    """Finish processing and mirror the completed recording to its clinic dictation."""
     recording = db.session.get(Recording, recording_id)
     if not recording:
         return
     recording.status = 'COMPLETED'
     recording.completed_at = datetime.utcnow()
-    from src.clinic.config import clinic_mode_enabled
-    if clinic_mode_enabled():
-        from src.clinic.web_ingest import dictation_for_recording
-        dictation = dictation_for_recording(recording_id)
-        if dictation is not None:
-            recognition_state.mirror_recording(dictation, recording)
+    from src.clinic.web_ingest import dictation_for_recording
+    dictation = dictation_for_recording(recording_id)
+    if dictation is not None:
+        recognition_state.mirror_recording(dictation, recording)
     db.session.commit()
-    if ENABLE_AUTO_EXPORT:
-        try:
-            export_recording(recording_id)
-        except Exception as e:
-            current_app.logger.error(f"Auto-export failed for recording {recording_id} (recording stays COMPLETED): {e}")
-    if ENABLE_INQUIRE_MODE:
-        try:
-            queue_inquire_chunks(recording_id)
-        except Exception as e:
-            current_app.logger.error(f"Could not queue the Inquire chunks for completed recording {recording_id}: {e}")
-
-
-def queue_inquire_chunks(recording_id):
-    """Queue a rebuild of a recording's Inquire chunks on the index workers (#541)."""
-    from src.services.job_queue import job_queue
-
-    recording = db.session.get(Recording, recording_id)
-    if recording:
-        job_queue.enqueue(recording.user_id, recording_id, 'index_chunks')
 
 
 def generate_title_task(app_context, recording_id, will_auto_summarize=False):
@@ -377,12 +336,13 @@ def generate_title_task(app_context, recording_id, will_auto_summarize=False):
         # given to a new upload, by the time it returns (#597).
         _stop_if_recording_replaced(recording_id, loaded_created_at)
 
-        if final_title:
+        db.session.refresh(recording, with_for_update=True)
+        if final_title and not title_is_user_chosen(recording):
             recording.title = final_title
             recording.title_source = 'auto'
             current_app.logger.info(f"Title set for recording {recording_id} ({len(final_title)} characters)")
             current_app.logger.debug(f"Title of recording {recording_id}: {final_title}")
-        else:
+        elif not final_title:
             current_app.logger.warning(f"Could not generate title for recording {recording_id}")
 
         db.session.commit()
@@ -473,6 +433,12 @@ def resolve_title_instructions(recording, viewer=None):
     return user_title_instructions(recording.owner)
 
 
+def _local_text_completion(**kwargs):
+    # Neither environment proxies nor redirects may forward a transcript.
+    with httpx.Client(trust_env=False, follow_redirects=False) as transport:
+        return call_llm_completion(model_client=client.with_options(http_client=transport), **kwargs)
+
+
 def _generate_ai_title(recording):
     """Generate an AI title for a recording using LLM.
 
@@ -482,6 +448,9 @@ def _generate_ai_title(recording):
     Returns:
         Generated title string, or None if generation fails
     """
+    if not local_text_client_ready(client):
+        return None
+
     # Get configurable transcript length limit and format transcription for LLM.
     # Format first, then truncate — slicing the raw JSON can cut a unicode escape
     # mid-sequence, which makes json.loads() fail and leaves the literal `\uXXXX`
@@ -526,7 +495,7 @@ def _generate_ai_title(recording):
     try:
         llm_temperature = get_temperature('title')  # read before the transaction ends
         _end_transaction_before_external_call(recording)
-        completion = call_llm_completion(
+        completion = _local_text_completion(
             messages=[
                 {"role": "system", "content": system_message_content},
                 {"role": "user", "content": build_user_content(
@@ -609,8 +578,11 @@ def generate_summary_only_task(app_context, recording_id, custom_prompt_override
             # enqueue set SUMMARIZING; like the other exits, finish_processing
             # sets COMPLETED and runs the steps that follow it (#412).
             finish_processing(recording_id)
-            from src.services.webhook_dispatch import emit_summary_result
-            emit_summary_result(db.session.get(Recording, recording_id), ok=False, error="LLM client not configured")
+            return
+        if not local_text_client_ready(client):
+            current_app.logger.warning("Skipping summary for %s: local text model required", recording_id)
+            recording.summary = "[Summary skipped: local text model required]"
+            finish_processing(recording_id)
             return
 
         recording.status = 'SUMMARIZING'
@@ -625,8 +597,6 @@ def generate_summary_only_task(app_context, recording_id, custom_prompt_override
             recording.summary = "[Summary skipped due to short transcription]"
             db.session.commit()
             finish_processing(recording_id)
-            from src.services.webhook_dispatch import emit_summary_result
-            emit_summary_result(db.session.get(Recording, recording_id), ok=True)
             return
 
         # Prompt levels come from resolve_summary_instructions (owner's view of
@@ -771,7 +741,7 @@ def generate_summary_only_task(app_context, recording_id, custom_prompt_override
             llm_temperature = get_temperature('summary')  # read before the transaction ends
             job_control.current().check_cancel()  # a safe point before the LLM call
             _end_transaction_before_external_call(recording)
-            completion = call_llm_completion(
+            completion = _local_text_completion(
                 messages=[
                     {"role": "system", "content": system_message_content},
                     {"role": "user", "content": build_user_content(
@@ -815,13 +785,11 @@ def generate_summary_only_task(app_context, recording_id, custom_prompt_override
             db.session.commit()
             current_app.logger.info(f"Summarization completed for recording {recording_id} in {recording.summarization_duration_seconds}s.")
 
-            # Status, export and Inquire chunks (#305, #412).
+            # Status and export (#305, #412).
             # The steps after COMPLETED are best-effort inside finish_processing,
             # so an export hiccup cannot reach the except below and
             # overwrite a good summary with an error.
             finish_processing(recording_id)
-            from src.services.webhook_dispatch import emit_summary_result
-            emit_summary_result(db.session.get(Recording, recording_id), ok=True)
 
         except RecordingDeletedDuringJob:
             # Not a summary failure: nothing may be written to this id (#597).
@@ -850,44 +818,6 @@ def generate_summary_only_task(app_context, recording_id, custom_prompt_override
             # transcription job completed.
             from src.services.error_classification import SummaryStepFailed
             raise SummaryStepFailed(str(e), stored_summary=error_msg) from e
-
-
-def make_retained_video_seekable(recording, filepath):
-    """Remux a retained fragmented MP4 into a regular one, in place (#539).
-
-    A fragmented MP4 (as OBS writes it) makes a browser seek through many
-    small range requests. The stored file is rewritten once, with a stream
-    copy, at the start of the first transcription job, so the upload request
-    does not wait for it; after that the file is no longer fragmented and
-    later runs leave it alone. Only a file in local storage is rewritten,
-    and only when filepath is that stored file: a downloaded copy of an S3
-    object would be rewritten for nothing. Any failure keeps the original.
-
-    Returns True when the stored file was rewritten.
-    """
-    try:
-        from src.services.storage import get_storage_service
-        from src.utils.ffmpeg_utils import remux_fragmented_mp4_in_place
-
-        if not recording.audio_path or not filepath:
-            return False
-        try:
-            stored_path = get_storage_service().resolve_local_filesystem_path(recording.audio_path)
-        except ValueError:
-            return False  # not in local storage
-        if os.path.realpath(stored_path) != os.path.realpath(filepath):
-            return False
-        if not remux_fragmented_mp4_in_place(filepath):
-            return False
-        recording.file_size = os.path.getsize(filepath)
-        db.session.commit()
-        current_app.logger.info(
-            f"Remuxed the fragmented video of recording {recording.id} into a regular MP4 for seeking")
-        return True
-    except Exception as e:
-        db.session.rollback()
-        current_app.logger.warning(f"Could not check the retained video of recording {recording.id} for fragments: {loggable_error(e, filepath, recording_id=recording.id)}")
-        return False
 
 
 def extract_audio_from_video(video_filepath, output_format='mp3', cleanup_original=True, allow_debug_copy=True):
@@ -1354,7 +1284,7 @@ def transcribe_chunks_with_connector(connector, filepath, filename, mime_type, l
                                 )
 
                             # Chunks are the long ASR calls: no transaction across them.
-                            _end_transaction_in_clinic_mode()
+                            _end_transaction_before_external_call()
                             response = connector.transcribe(request)
                             if engines is not None:
                                 engines.append(getattr(response, 'engine_actual', None))
@@ -1514,10 +1444,7 @@ def _clinic_job_params():
 
 
 def _clinic_asr_record():
-    """The ``clinic_asr`` record of the running job; CLINIC_MODE only, else None."""
-    from src.clinic.config import clinic_mode_enabled
-    if not clinic_mode_enabled():
-        return None
+    """The ``clinic_asr`` record of the running job."""
     from src.clinic.asr_job_profile import CLINIC_ASR_PARAM
     record = _clinic_job_params().get(CLINIC_ASR_PARAM)
     return record if isinstance(record, dict) else None
@@ -1622,13 +1549,8 @@ def _plain_transcript_text(stored):
     return stored
 
 
-_TRANSCRIPT_STATE_FIELDS = (
-    'transcription', 'transcription_language', 'speaker_embeddings', 'speaker_embeddings_space_id',
-)
-
-
 def _link_asr_segments_at_ingest(dictation, asr_text, stored, model_ref, **binding):
-    """CLINIC_MODE: store the ASR revision and its timed segment links; never fails the ASR run.
+    """store the ASR revision and its timed segment links; never fails the ASR run.
 
     Returns True when stored, False when the step failed (logged without transcript text).
     """
@@ -1644,7 +1566,7 @@ def _link_asr_segments_at_ingest(dictation, asr_text, stored, model_ref, **bindi
 
 
 def _handle_late_asr(recording, prior, model_ref, *, attempt=None, recognition_segments=None):
-    """CLINIC_MODE: an ASR result that arrives after a human revision is a side revision.
+    """An ASR result that arrives after a human revision is a side revision.
 
     With a human head the visible transcript fields go back to what they were
     before this run and the result is appended through ``add_asr_revision``.
@@ -1746,12 +1668,6 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
         # Tells this recording from a later upload that received its id (#597).
         loaded_created_at = recording.created_at
 
-        # Per-upload override: if keep_audio_only is set on the recording,
-        # treat VIDEO_RETENTION as off for this run regardless of the env
-        # var. Set at upload time (web or v1 API) and persists with the
-        # recording so re-processing/reprocess honours it too.
-        effective_video_retention = _self.VIDEO_RETENTION and not getattr(recording, 'keep_audio_only', False)
-
         try:
             current_app.logger.info(f"Starting connector-based transcription for recording {recording_id}...")
             recording.status = 'PROCESSING'
@@ -1769,34 +1685,15 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
             connector_name = connector.PROVIDER_NAME
             current_app.logger.info(f"Using transcription connector: {connector_name}")
 
-            # Clinic mode: the job's resolver already settled prompt and hotwords
+            # The job's resolver already settled prompt and hotwords
             # (off by default, one 55-word cap). Its values stay as they are,
             # None included; the admin defaults are not added back.
             clinic_asr = _clinic_asr_record()
 
-            from src.clinic.config import clinic_mode_enabled as _clinic_on
-            if clinic_asr is None and _clinic_on():
-                # No job record (direct caller): prompts and hotwords stay OFF.
+            if clinic_asr is None:
+                # No job record (direct caller): prompts and hotwords stay off.
                 hotwords = None
                 initial_prompt = None
-            elif clinic_asr is None:
-                # Fall back to admin default hotwords if none provided
-                resolved_hotwords = resolve_hotwords(
-                    hotwords, SystemSetting.get_setting('admin_default_hotwords', '')
-                )
-                if resolved_hotwords != hotwords:
-                    hotwords = resolved_hotwords
-                    current_app.logger.debug(f"Using admin default hotwords: {hotwords}")
-
-                # Fall back to admin default initial prompt if none provided (mirrors
-                # the hotwords fallback above; resolve_hotwords is a generic
-                # "explicit value wins, else admin default" helper).
-                resolved_initial_prompt = resolve_hotwords(
-                    initial_prompt, SystemSetting.get_setting('admin_default_initial_prompt', '')
-                )
-                if resolved_initial_prompt != initial_prompt:
-                    initial_prompt = resolved_initial_prompt
-                    current_app.logger.debug("Using admin default initial prompt")
 
             # Persist the effective hints actually used for this transcription so
             # the UI can surface them and pre-fill them on reprocess (issue #309).
@@ -1833,10 +1730,8 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
                     current_app.logger.warning(
                         f"Dictation decode failed for recording {recording_id}: status={decode_error.status}")
                     return _fail_without_retry(recording, str(decode_error))
-                from src.clinic.config import clinic_mode_enabled
-                if clinic_mode_enabled():
-                    from src.clinic import dictation_playback
-                    dictation_playback.ensure_playback(filepath, wav=dictation_wav)
+                from src.clinic import dictation_playback
+                dictation_playback.ensure_playback(filepath, wav=dictation_wav)
                 audio_filepath = dictation_wav
                 actual_filepath = dictation_wav
                 actual_content_type = 'audio/wav'
@@ -1848,128 +1743,31 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
                     db.session.rollback()
                     current_app.logger.warning(f"Could not cache the decoded duration of recording {recording_id}: {duration_err}")
 
-            # Use codec detection to check if file is a video
-            try:
-                is_video = False if dictation_wav else is_video_file(filepath, timeout=10)
-                if is_video:
-                    current_app.logger.info(f"Video detected for recording {recording_id} ({loggable_path(filepath, recording_id)})")
-            except FFProbeError as e:
-                current_app.logger.warning(f"Failed to probe the file of recording {recording_id} ({loggable_path(filepath, recording_id)}): {loggable_error(e, filepath, original_filename, recording_id=recording_id)}. Falling back to MIME type detection.")
-                video_mime_types = [
-                    'video/mp4', 'video/quicktime', 'video/x-msvideo', 'video/webm',
-                    'video/avi', 'video/x-ms-wmv', 'video/3gpp'
-                ]
-                is_video = (
-                    actual_content_type.startswith('video/') or
-                    actual_content_type in video_mime_types
-                )
-
-            if is_video and effective_video_retention:
-                # The retained video is what the browser plays: a fragmented
-                # MP4 becomes a regular one before anything reads it (#539).
-                make_retained_video_seekable(recording, filepath)
+            # is_video_file returns False on a failed probe. A legacy video
+            # MIME still requires extraction rather than sending the raw file.
+            is_video = not dictation_wav and (
+                is_video_file(filepath, timeout=10) or actual_content_type.startswith('video/'))
 
             if is_video:
-                if _self.VIDEO_PASSTHROUGH_ASR:
-                    # Video passthrough: send original video directly to ASR without audio extraction
-                    current_app.logger.info(f"Video passthrough: sending original video to ASR (no audio extraction)")
-                    actual_filepath = filepath  # Send video as-is to connector
-                    if effective_video_retention:
-                        # Also keep the video for playback, but preserve the existing
-                        # persistent storage locator: recording.audio_path is a local://
-                        # or s3:// locator set at upload time, not a raw temp path, so
-                        # don't overwrite it. Derive the MIME from the file's actual
-                        # container (we're in the is_video branch, so has_video=True).
-                        from src.utils.mime import resolve_media_mime
-                        recording.mime_type = resolve_media_mime(filepath, has_video=True)
-                        db.session.commit()
-                elif effective_video_retention:
-                    # Video retention: keep original video, extract audio to temp for transcription only
-                    current_app.logger.info(f"Video container detected, retaining video and extracting audio to temp...")
+                # Reprocessing must not replace or rewrite an existing original.
+                try:
+                    audio_filepath, actual_content_type = extract_audio_from_video(
+                        filepath, cleanup_original=False, allow_debug_copy=False)
+                    actual_filepath = audio_filepath
+                    actual_filename = os.path.basename(audio_filepath)
                     try:
-                        audio_filepath, audio_mime_type = extract_audio_from_video(filepath, cleanup_original=False)
-                        # Use extracted audio for transcription processing
-                        actual_filepath = audio_filepath
-                        actual_content_type = audio_mime_type
-                        actual_filename = os.path.basename(audio_filepath)
-
-                        # Keep the original video as the stored media: recording.audio_path
-                        # is a storage locator set at upload time, so don't overwrite it.
-                        # Derive the MIME from the actual container (is_video → has_video=True).
-                        from src.utils.mime import resolve_media_mime
-                        recording.mime_type = resolve_media_mime(filepath, has_video=True)
-                        try:
-                            extracted_duration = chunking_service.get_audio_duration(audio_filepath) if chunking_service else None
-                            if extracted_duration and extracted_duration > 0:
-                                recording.audio_duration_seconds = float(extracted_duration)
-                        except Exception as duration_err:
-                            current_app.logger.warning(f"Could not determine extracted audio duration for recording {recording.id}: {loggable_error(duration_err, audio_filepath, recording_id=recording.id)}")
-                        db.session.commit()
-                        current_app.logger.info(f"Video retained (media path unchanged), temp audio extracted: {loggable_path(audio_filepath)}")
-                    except Exception as e:
-                        current_app.logger.error(f"Failed to extract audio from video: {loggable_error(e, filepath, recording_id=recording_id)}")
-                        recording.status = 'FAILED'
-                        recording.error_message = sanitize_error_message(f"Audio extraction failed: {str(e)}")
-                        db.session.commit()
-                        raise
-                else:
-                    # Legacy/repair fallback path: in the normal upload flow, video containers should
-                    # already be converted/extracted before the Recording is stored. We still handle
-                    # video here for historical records / reprocess jobs where a video object may
-                    # remain in recording.audio_path.
-                    # TODO(storage-cleanup): after migrating legacy video-backed recordings to audio
-                    # objects and normalizing cached durations, this branch should be removable.
-                    current_app.logger.info(f"Video container detected, extracting audio...")
-                    try:
-                        audio_filepath, audio_mime_type = extract_audio_from_video(filepath)
-                        actual_filepath = audio_filepath
-                        actual_content_type = audio_mime_type
-                        actual_filename = os.path.basename(audio_filepath)
-
-                        try:
-                            from src.services.storage import get_storage_service
-                            storage = get_storage_service()
-                            old_audio_locator = recording.audio_path
-                            extracted_key = storage.build_recording_key(actual_filename, recording.id)
-                            stored_audio = storage.upload_local_file(
-                                audio_filepath,
-                                extracted_key,
-                                content_type=audio_mime_type,
-                                delete_source=False,
-                            )
-                            recording.audio_path = stored_audio.locator
-                            recording.mime_type = audio_mime_type
-                            try:
-                                extracted_duration = chunking_service.get_audio_duration(audio_filepath) if chunking_service else None
-                                if extracted_duration and extracted_duration > 0:
-                                    recording.audio_duration_seconds = float(extracted_duration)
-                            except Exception as duration_err:
-                                current_app.logger.warning(f"Could not determine extracted audio duration for recording {recording.id}: {loggable_error(duration_err, audio_filepath, recording_id=recording.id)}")
-                            db.session.commit()
-                            current_app.logger.info(f"Audio extracted and stored: {loggable_locator(stored_audio.locator)}")
-
-                            # Best-effort cleanup of previous stored source (e.g. original video)
-                            if old_audio_locator and old_audio_locator != stored_audio.locator:
-                                try:
-                                    storage.delete(old_audio_locator, missing_ok=True)
-                                except Exception as cleanup_err:
-                                    current_app.logger.warning(f"Failed to delete original source after audio extraction: {loggable_error(cleanup_err, old_audio_locator)}")
-                        except Exception:
-                            # Do NOT persist temporary extracted path in DB. Keep previous locator and continue
-                            # processing with the local extracted file for this job only.
-                            recording.mime_type = audio_mime_type
-                            db.session.commit()
-                            current_app.logger.warning(
-                                "Failed to persist extracted audio via storage layer; keeping previous recording.audio_path and continuing with temporary local file",
-                                exc_info=True,
-                            )
-                        current_app.logger.info(f"Audio extracted: {loggable_path(audio_filepath)}")
-                    except Exception as e:
-                        current_app.logger.error(f"Failed to extract audio from video: {loggable_error(e, filepath, recording_id=recording_id)}")
-                        recording.status = 'FAILED'
-                        recording.error_message = sanitize_error_message(f"Audio extraction failed: {str(e)}")
-                        db.session.commit()
-                        raise  # Re-raise so job queue marks the job as failed
+                        extracted_duration = chunking_service.get_audio_duration(audio_filepath) if chunking_service else None
+                        if extracted_duration and extracted_duration > 0:
+                            recording.audio_duration_seconds = float(extracted_duration)
+                    except Exception as duration_err:
+                        current_app.logger.warning(f"Could not determine extracted audio duration for recording {recording.id}: {loggable_error(duration_err, audio_filepath, recording_id=recording.id)}")
+                    db.session.commit()
+                except Exception as e:
+                    current_app.logger.error(f"Failed to extract audio from video: {loggable_error(e, filepath, recording_id=recording_id)}")
+                    recording.status = 'FAILED'
+                    recording.error_message = sanitize_error_message(f"Audio extraction failed: {str(e)}")
+                    db.session.commit()
+                    raise
 
             # Validate and convert audio format if needed using unified conversion utility
             # This respects:
@@ -1978,42 +1776,38 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
             # - AUDIO_COMPRESS_UPLOADS setting (lossless compression)
             connector_specs = connector.specifications
             converted_filepath = None  # Track converted file for cleanup and retry
-            video_passthrough_active = is_video and _self.VIDEO_PASSTHROUGH_ASR
+            try:
+                # Check if chunking will be needed (affects which codecs are supported)
+                needs_chunking_check = (
+                    chunking_service and
+                    chunking_service.needs_chunking(actual_filepath, False, connector_specs)
+                )
 
-            if video_passthrough_active:
-                # Skip conversion and chunking — ASR backend handles the raw video
-                current_app.logger.info(f"Video passthrough: skipping codec conversion and chunking")
-            else:
-                try:
-                    # Check if chunking will be needed (affects which codecs are supported)
-                    needs_chunking_check = (
-                        chunking_service and
-                        chunking_service.needs_chunking(actual_filepath, False, connector_specs)
+                conversion_result = convert_if_needed(
+                    filepath=actual_filepath,
+                    original_filename=actual_filename,
+                    needs_chunking=needs_chunking_check,
+                    is_asr_endpoint=False,  # Using connector architecture
+                    delete_original=False,  # Keep original, we may need it for retry
+                    connector_specs=connector_specs,
+                    # Decoded dictations and the synthetic connector require PCM WAV.
+                    compress_lossless=not (dictation_wav or connector_name == 'clinic_stub'),
+                )
+
+                if conversion_result.output_path != actual_filepath:
+                    current_app.logger.info(
+                        f"Audio converted: {conversion_result.original_codec} → {conversion_result.final_codec}, "
+                        f"size: {conversion_result.original_size_mb:.1f}MB → {conversion_result.final_size_mb:.1f}MB"
                     )
-
-                    conversion_result = convert_if_needed(
-                        filepath=actual_filepath,
-                        original_filename=actual_filename,
-                        needs_chunking=needs_chunking_check,
-                        is_asr_endpoint=False,  # Using connector architecture
-                        delete_original=False,  # Keep original, we may need it for retry
-                        connector_specs=connector_specs
-                    )
-
-                    if conversion_result.was_converted:
-                        current_app.logger.info(
-                            f"Audio converted: {conversion_result.original_codec} → {conversion_result.final_codec}, "
-                            f"size: {conversion_result.original_size_mb:.1f}MB → {conversion_result.final_size_mb:.1f}MB"
-                        )
-                        converted_filepath = conversion_result.output_path
-                        actual_filepath = converted_filepath
-                        actual_content_type = conversion_result.mime_type
-                        actual_filename = os.path.basename(converted_filepath)
-                except (FFmpegError, FFmpegNotFoundError) as conv_error:
-                    current_app.logger.error(f"Audio conversion failed: {loggable_error(conv_error, actual_filepath, recording_id=recording_id)}")
-                    raise  # Let the job fail - can't process this file
-                except Exception as e:
-                    current_app.logger.warning(f"Could not validate/convert audio: {loggable_error(e, actual_filepath, recording_id=recording_id)}, proceeding with original file")
+                    converted_filepath = conversion_result.output_path
+                    actual_filepath = converted_filepath
+                    actual_content_type = conversion_result.mime_type
+                    actual_filename = os.path.basename(converted_filepath)
+            except (FFmpegError, FFmpegNotFoundError) as conv_error:
+                current_app.logger.error(f"Audio conversion failed: {loggable_error(conv_error, actual_filepath, recording_id=recording_id)}")
+                raise  # Let the job fail - can't process this file
+            except Exception as e:
+                current_app.logger.warning(f"Could not validate/convert audio: {loggable_error(e, actual_filepath, recording_id=recording_id)}, proceeding with original file")
 
             # Determine if we should diarize
             if diarize is None:
@@ -2033,19 +1827,15 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
             # 3. User's CHUNK_LIMIT setting → use their settings
             # 4. Connector defaults (max_file_size, recommended_chunk_seconds)
             # 5. App default (20MB)
-            if video_passthrough_active:
-                should_chunk = False
-                current_app.logger.info(f"Video passthrough: chunking skipped (ASR backend handles internally)")
-            else:
-                current_app.logger.info(f"Chunking service available: {chunking_service is not None}")
-                current_app.logger.info(_connector_specs_log(connector_specs))
+            current_app.logger.info(f"Chunking service available: {chunking_service is not None}")
+            current_app.logger.info(_connector_specs_log(connector_specs))
 
-                if chunking_service:
-                    should_chunk = chunking_service.needs_chunking(actual_filepath, False, connector_specs)
-                    current_app.logger.info(f"Chunking decision: should_chunk={should_chunk}")
-                else:
-                    should_chunk = False
-                    current_app.logger.warning("Chunking service is disabled (ENABLE_CHUNKING=false or service not initialized)")
+            if chunking_service:
+                should_chunk = chunking_service.needs_chunking(actual_filepath, False, connector_specs)
+                current_app.logger.info(f"Chunking decision: should_chunk={should_chunk}")
+            else:
+                should_chunk = False
+                current_app.logger.warning("Chunking service is disabled (ENABLE_CHUNKING=false or service not initialized)")
 
             # Retry loop for handling format/codec errors with MP3 conversion
             max_attempts = 2
@@ -2054,18 +1844,11 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
             # 'transcribing' is the stage of a transcription job until its
             # worker reports another one, so nothing is written here.
             job = job_control.current()
-            # Clinic mode: what the visible transcript looked like before this run,
-            # so a late result can leave it alone behind a human revision.
-            clinic_prior = None
-            clinic_attempt = None
-            from src.clinic.config import clinic_mode_enabled
-            if clinic_mode_enabled():
-                from src.clinic.asr_repeat import attempt_identity
-                clinic_attempt = attempt_identity(job.job_id)
-                clinic_prior = {field: getattr(recording, field) for field in _TRANSCRIPT_STATE_FIELDS}
+            from src.clinic.asr_repeat import attempt_identity, lock_projection
+            clinic_attempt = attempt_identity(job.job_id)
             for attempt in range(max_attempts):
                 ran_engines = []
-                model_refs = set() if clinic_prior is not None else None
+                model_refs = set()
                 try:
                     # A safe point: nothing was sent to the service yet.
                     job.check_cancel()
@@ -2089,9 +1872,8 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
                         # A safe point: the result is dropped, nothing of it is stored.
                         job.check_cancel()
 
-                        if clinic_prior is not None:
-                            from src.clinic.asr_repeat import lock_projection
-                            clinic_prior = lock_projection(recording)
+                        _stop_if_recording_replaced(recording_id, loaded_created_at)
+                        clinic_prior = lock_projection(recording)
                         recording.transcription_language = normalize_language_code(
                             getattr(chunk_result, 'language', None))
 
@@ -2145,15 +1927,13 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
                             response = connector.transcribe(request)
                             recognition_result = response
                             ran_engines.append(getattr(response, 'engine_actual', None))
-                            if model_refs is not None:
-                                model_refs.add(_response_model_ref(response))
+                            model_refs.add(_response_model_ref(response))
 
                         # A safe point: the result is dropped, nothing of it is stored.
                         job.check_cancel()
 
-                        if clinic_prior is not None:
-                            from src.clinic.asr_repeat import lock_projection
-                            clinic_prior = lock_projection(recording)
+                        _stop_if_recording_replaced(recording_id, loaded_created_at)
+                        clinic_prior = lock_projection(recording)
                         # Record the language the service reported for this
                         # audio. Normalised because backends differ on whether
                         # they return 'en' or 'english', and normalisation
@@ -2294,14 +2074,7 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
                 except OSError:
                     pass  # Best effort cleanup
 
-            # Clean up temp audio extracted from a video container. This covers
-            # BOTH the video-retention branch and the legacy non-retention
-            # extract branch: in both, audio_filepath is a local temp file
-            # distinct from filepath (the retention branch keeps the video as
-            # filepath; the legacy branch already uploaded the extracted audio
-            # to storage), so the local copy is always safe to remove after
-            # transcription. Previously this was gated on effective_video_retention,
-            # leaking the legacy branch's _audio.* into UPLOAD_FOLDER.
+            # Clean up temporary audio only; leave the stored source alone.
             if dictation_wav:
                 _remove_derived_temp_files(filepath, dictation_wav)
             if is_video and audio_filepath and audio_filepath != filepath:
@@ -2319,17 +2092,15 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
             if not has_asr_text:
                 recording.transcription = None
 
-            dictation = None
-            if clinic_prior is not None:
-                if len(model_refs) > 1:
-                    model_ref = f"{connector_name}:mixed"
-                else:
-                    model_ref = next(iter(model_refs), None)
-                if not model_ref:
-                    model_ref = f"{connector_name}:{transcription_model or getattr(connector, 'model', None) or 'default'}"
-                dictation = _handle_late_asr(
-                    recording, clinic_prior, model_ref, attempt=clinic_attempt,
-                    recognition_segments=getattr(recognition_result, 'segments', None))
+            if len(model_refs) > 1:
+                model_ref = f"{connector_name}:mixed"
+            else:
+                model_ref = next(iter(model_refs), None)
+            if not model_ref:
+                model_ref = f"{connector_name}:{transcription_model or getattr(connector, 'model', None) or 'default'}"
+            dictation = _handle_late_asr(
+                recording, clinic_prior, model_ref, attempt=clinic_attempt,
+                recognition_segments=getattr(recognition_result, 'segments', None))
             if not has_asr_text:
                 current_app.logger.warning(
                     f"Transcription for recording {recording_id} returned no text; marking it failed")
@@ -2422,7 +2193,7 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
                     try:
                         from src.services.speaker_identification import apply_contextual_auto_labels
                         current_app.logger.info(f"Applying contextual auto speaker labelling for recording {recording.id}")
-                        _end_transaction_in_clinic_mode(recording)  # the labelling calls the LLM
+                        _end_transaction_before_external_call(recording)  # the labelling calls the LLM
                         contextual_map = apply_contextual_auto_labels(recording, label_user)
                         if not contextual_map:
                             current_app.logger.info(f"No saved speaker matched recording {recording.id} contextually")
@@ -2442,55 +2213,17 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
             no_client = client is None
             will_auto_summarize = not admin_disabled and not user_disabled and not no_client
 
-            # Generate title immediately. A cancel from here on keeps the
-            # transcript, which is complete, and skips the title and the summary.
+            # The transcript is committed before the summary workers can pick up the title.
             _stop_if_recording_replaced(recording_id, loaded_created_at)
             job.check_cancel()
-            # The speaker labels above are written before the stage is: the
-            # stage goes through another connection, which on SQLite would
-            # wait for this session's open write.
             db.session.commit()
-            from src.clinic.config import clinic_mode_enabled
-            follow_up = clinic_mode_enabled()
-            if follow_up:
-                # The LLM never runs on a transcription worker: the title and the
-                # summary are a job of the summary queue (src/clinic/follow_up.py).
-                from src.clinic.follow_up import enqueue_follow_up
-                # The linked clinic summary is already bound to its first ASR revision.
-                # The original title worker still completes the source recording.
-                enqueue_follow_up(recording, will_auto_summarize, dictation=dictation)
-                if dictation is not None and dictation.recording_id != recording.id:
-                    db.session.refresh(recording, with_for_update=True)
-                    recognition_state.mirror_recording(dictation, recording)
-                    db.session.commit()
-            else:
-                job.stage('titling')
-                generate_title_task(app_context, recording_id, will_auto_summarize=will_auto_summarize)
+            from src.clinic.follow_up import enqueue_follow_up
 
-            if follow_up:
-                pass
-            elif not will_auto_summarize:
-                # generate_title_task has already finished the recording
-                # (finish_processing: status, export, Inquire chunks).
-                reason = "admin setting" if admin_disabled else ("user preference" if user_disabled else "no LLM client")
-                current_app.logger.info(f"Auto-summarization disabled ({reason}), skipping summary for recording {recording_id}")
-            else:
-                # Auto-generate summary for all recordings
-                current_app.logger.info(f"Auto-generating summary for recording {recording_id}")
-                from src.services.error_classification import SummaryStepFailed
-                _stop_if_recording_replaced(recording_id, loaded_created_at)
-                job.check_cancel()
-                try:
-                    generate_summary_only_task(app_context, recording_id)
-                except SummaryStepFailed as summary_err:
-                    # The transcript is saved, so the transcription job still
-                    # completes; the recording stays FAILED with the summary
-                    # error, and a summary reprocess recovers it (#583).
-                    log_failure(current_app.logger, logging.ERROR,
-                                f"Auto-summary failed for recording {recording_id}; transcript kept", summary_err)
-                    from src.services.webhook_dispatch import emit_summary_result
-                    emit_summary_result(db.session.get(Recording, recording_id), ok=False,
-                                        error=summary_err.stored_summary)
+            enqueue_follow_up(recording, will_auto_summarize, dictation=dictation)
+            if dictation is not None and dictation.recording_id != recording.id:
+                db.session.refresh(recording, with_for_update=True)
+                recognition_state.mirror_recording(dictation, recording)
+                db.session.commit()
 
             # Auto-translation: admin setting prevails over the user preference.
             # Both must allow it; the recording status stays untouched.
@@ -2564,7 +2297,7 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
             # Clean up derived temp files on the failure path too. The success
             # path removes these below the retry loop, but a raised transcription
             # error skips straight here — previously orphaning the converted MP3
-            # and the retained-video extracted audio (up to one per retry) in
+            # and the audio extracted from a historic video (up to one per retry) in
             # UPLOAD_FOLDER on the local backend.
             _remove_derived_temp_files(filepath, locals().get('converted_filepath'), locals().get('audio_filepath'))
 
@@ -2682,12 +2415,3 @@ def translate_transcription_task(app_context, recording_id, user_id=None, target
 
         translate_transcription(recording, user_id=uid, target_language=lang, progress=progress)
         return recording.id
-
-
-# Hot-applied System Settings (high priority) with environment fallback.
-from src.utils.system_settings import apply_hot_settings
-_SYSTEM_SETTING_MAP = {
-    "VIDEO_RETENTION": ("video_retention", "VIDEO_RETENTION", False),
-    "VIDEO_PASSTHROUGH_ASR": ("video_passthrough_asr", "VIDEO_PASSTHROUGH_ASR", False),
-}
-_self, __getattr__ = apply_hot_settings(__name__, _SYSTEM_SETTING_MAP)

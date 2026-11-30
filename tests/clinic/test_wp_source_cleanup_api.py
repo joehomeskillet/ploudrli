@@ -1,23 +1,29 @@
 """Exercise the cleanup policy and receipts with synthetic inventory and stored bytes."""
 
-import os
-import subprocess
-import sys
 from datetime import timedelta
 from uuid import uuid4
 
+import pytest
+
 from src.app import app, db
-from src.clinic import agent_channel, import_source_config, policy
-from src.clinic.config import clinic_mode_enabled, dev_defaults
+from src.clinic import agent_channel, import_centre, import_source_config, policy
+from src.clinic.config import dev_defaults
 from src.clinic.identity import ClinicAccountPolicy
 from src.clinic.models import ClinicOriginal
 from src.clinic.parity_receipts import ClinicParityReceipt
 
-from test_import_centre import NOW, _data, _env as _env, _finalize, _intent, _upload, env as env
+from test_import_centre import NOW, _data, _env as _env, _intent, _upload, env as env
 from test_wp_v8_import_routes import _client
 
 
 PREFIX = "/api/clinic/v1/imports/"
+
+
+@pytest.fixture(autouse=True)
+def _csrf_enabled(monkeypatch):
+    # SA-29: the route now runs in this process. Other modules turn CSRF off for the
+    # whole process at import (tests/test_recording_list_batch.py).
+    monkeypatch.setitem(app.config, "WTF_CSRF_ENABLED", True)
 
 
 def _call(client, method, path, body, *, key=None, csrf=True):
@@ -29,16 +35,9 @@ def _call(client, method, path, body, *, key=None, csrf=True):
         return client.open(PREFIX + path, method=method, json=body, headers=headers)
 
 
-def test_manual_source_cleanup_is_a_bound_non_deleting_decision(env, monkeypatch, request):
-    if not clinic_mode_enabled():
-        assert _call(app.test_client(), "POST", "source-cleanup", {}, csrf=False).status_code == 404
-        result = subprocess.run(
-            [sys.executable, "-m", "pytest", request.node.nodeid, "-q", "-p", "no:cacheprovider", "--timeout=120"],
-            env={**os.environ, "CLINIC_MODE": "1", "PYTEST_DATABASE_URI": ""},
-            capture_output=True, text=True, timeout=110, check=False,
-        )
-        assert result.returncode == 0, result.stdout + result.stderr
-        return
+def test_manual_source_cleanup_is_a_bound_non_deleting_decision(env, monkeypatch):
+    # SA-47: no mode switch; the guard refuses an anonymous caller before CSRF.
+    assert _call(app.test_client(), "POST", "source-cleanup", {}, csrf=False).status_code == 401
 
     admin, operator, outsider = (env[name] for name in ("admin", "author", "other"))
     admin.is_admin = True
@@ -107,7 +106,10 @@ def test_manual_source_cleanup_is_a_bound_non_deleting_decision(env, monkeypatch
     assert denied.json["status"] == "DENIED"
     assert denied.json["code"] == "STORED_RECEIPT_REQUIRED"
 
-    stored = _finalize(env, ingest_id, finalize_body)
+    # The shared _finalize binds USB-1 to env's author (SA-31); this source is approved for admin.
+    stored = import_centre.finalize_delivery(
+        env["principal"], env["policy"], ingest_id=ingest_id, body=finalize_body,
+        ingest_service=env["service"], now=NOW, device_map={"USB-1": admin.id})
     assert stored["state"] == "STORED" and stored["dictation_id"]
     original = db.session.get(ClinicOriginal, stored["original_id"])
     ingest.dictation_id = None

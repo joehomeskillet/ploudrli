@@ -134,11 +134,12 @@ def test_recording_entry_matches_the_current_view(live_server, width: int, heigh
             recorder_start = page.get_by_role("button").and_(page.get_by_test_id("rec-begin"))
             expect(recorder_start).to_be_visible()
             expect(recorder_start).to_be_enabled()
-            # RX-152: four recording purposes in the recorder setup.
+            # Starting and choosing the recording purpose are separate actions.
             templates = page.get_by_test_id("clinic-recording-view").get_by_role(
                 "group", name="Was möchten Sie aufnehmen?", exact=True,
             )
             expect(templates.get_by_role("radio")).to_have_count(4)
+            expect(templates.get_by_test_id("rec-start").get_by_role("radio")).to_be_checked()
             expect(new).to_be_hidden()
             page.reload()
             _mounted(page)
@@ -301,9 +302,8 @@ def test_clinic_page_renders_the_menu_entries(tmp_path):
     assert "switchToUploadView" not in out.split('data-testid="nav-clinic-new"', 1)[0].rsplit("New Recording Button", 1)[-1]
 
 
-def test_upstream_page_has_no_menu_markup(tmp_path):
+def test_standalone_page_has_menu_markup_without_mode_flag(tmp_path):
     out = _render(tmp_path, False)
-    assert 'data-clinic-mode="False"' in out
+    assert 'data-clinic-mode="True"' in out
     for needle in NEW_MARKUP:
-        assert needle not in out, needle
-    assert "switchToUploadView" in out
+        assert needle in out, needle

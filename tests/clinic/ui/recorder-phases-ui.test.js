@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { LABELS, createRecorderPhases, createRecorderPhasesComponent } from '../../../static/js/clinic/recorder-phases-ui.js';
+import { LABELS, createRecorderPhases } from '../../../static/js/clinic/recorder-phases-ui.js';
 
 function recorder(upload) {
     return {
@@ -135,21 +135,5 @@ describe('recorder phases', () => {
         expect(m.surface().tokens.color).toMatch(/^--/);
         await toReview(m);
         expect(m.surface().status).toBe('pending');
-    });
-
-    it('exports a component with labelled, keyboard-native controls', () => {
-        const vue = {
-            h: (tag, props, children) => ({ tag, props, children }),
-            defineComponent: (def) => def,
-            shallowRef: (value) => ({ value }),
-            computed: (fn) => ({ get value() { return fn(); } }),
-        };
-        const component = createRecorderPhasesComponent(vue);
-        const tree = component.setup({ options: { recorder: recorder() } })();
-        const [label, input, group, status] = tree.children;
-        expect(label.props.for).toBe(input.props.id);
-        expect(input.props['aria-required']).toBe('true');
-        expect(group.children.every((b) => b.tag === 'button' && b.props.type === 'button')).toBe(true);
-        expect(status.props['aria-live']).toBe('polite');
     });
 });

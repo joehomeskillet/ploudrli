@@ -16,7 +16,6 @@ from werkzeug.exceptions import HTTPException
 
 from src.clinic import recognition_state, release, revisions, workflow
 from src.clinic.acceptance_policy import AcceptanceLedger, PolicyError, SCOPE_DICTATION
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.models import ClinicDictation, ClinicOriginal
 from src.clinic.pools import ClinicAuthorPool, ClinicPoolRoute, ClinicStaffPool
 from src.clinic.routes_workflow import PERM_SKIP_ASR, recipient_audience
@@ -62,7 +61,8 @@ _REQUIRED_TARGET = {'submit': workflow.TO_ACCEPT, 'release': workflow.DONE}
 
 
 def _capabilities(user: User, dictation: ClinicDictation, flow, snap: dict,
-                  authorize: Callable[[User, str, ClinicDictation], bool], acceptance_policy=None) -> dict:
+                  authorize: Callable[[User, str, ClinicDictation], bool], acceptance_policy=None,
+                  *, include_delete_request: bool = False) -> dict:
     """Allowed workflow actions, their target status and the revision binding for the caller."""
     if flow is None:
         return dict(allowed_actions=[], transitions={}, binding={})
@@ -79,6 +79,8 @@ def _capabilities(user: User, dictation: ClinicDictation, flow, snap: dict,
         if authorize(user, permission, dictation) is True:
             allowed.append(name)
             transitions[name] = target[0]
+    if include_delete_request and flow.status != workflow.TO_DELETE and authorize(user, 'clinic.delete', dictation) is True:
+        allowed.append('request_delete')
     head = revisions.current_revision(dictation)
     binding = dict(textRevisionId=None if head is None else head.id,
                    contextRevisionId=snap['current_context_revision_id'])
@@ -121,6 +123,7 @@ def create_blueprint(
     *, authorize: Callable[[User, str, ClinicDictation], bool],
     dictation_snapshot: Callable[[ClinicDictation], dict],
     acceptance_policy=None,
+    include_delete_request: bool = False,
 ) -> Blueprint:
     """Mount with the trusted session channel and the current object policy.
 
@@ -135,8 +138,6 @@ def create_blueprint(
 
     @bp.before_request
     def authenticate() -> None:
-        if not clinic_mode_enabled():
-            abort(404)
         if not (current_user.is_authenticated and current_user.is_active
                 and session.get('_user_id') == current_user.get_id()):
             abort(401)
@@ -216,6 +217,19 @@ def create_blueprint(
                 draft_edit_actions=[action for action in ('rename', 'priority')
                                     if authorize(current_user, action, dictation) is True],
             )
+        deletion_extra = {}
+        if include_delete_request:
+            from src.clinic.archive_policy import ClinicDeletionRequest
+
+            deletion_req = (
+                ClinicDeletionRequest.query.filter_by(dictation_id=dictation.id)
+                .order_by(ClinicDeletionRequest.created_at.desc())
+                .first()
+            )
+            deletion_extra = dict(
+                deletion_requested=deletion_req is not None,
+                deletion_requested_at=None if deletion_req is None else stamp(deletion_req.created_at),
+            )
         return jsonify(
             dictation_id=dictation.id,
             recording_type=dictation.recording_type,
@@ -243,7 +257,9 @@ def create_blueprint(
             **private_fields,
             **audience_fields,
             **draft_fields,
-            **_capabilities(current_user, dictation, flow, snap, authorize, acceptance_policy),
+            **deletion_extra,
+            **_capabilities(current_user, dictation, flow, snap, authorize, acceptance_policy,
+                            include_delete_request=include_delete_request),
         )
 
     @bp.get('/api/clinic/v1/dictations/<uuid:dictation_id>/review')
@@ -256,7 +272,8 @@ def create_blueprint(
         if flow is None or flow.status in (workflow.DRAFT, workflow.TO_ARCHIVE) or head is None:
             abort(404)
         snap = dictation_snapshot(dictation)
-        capabilities = _capabilities(current_user, dictation, flow, snap, authorize, acceptance_policy)
+        capabilities = _capabilities(current_user, dictation, flow, snap, authorize, acceptance_policy,
+                                     include_delete_request=include_delete_request)
         binding = capabilities.pop('binding')
         audit.record('recording.content.read', recording_id=dictation.recording_id,
                      actor_kind='session', actor_user_id=current_user.id, details={'part': 'review'})

@@ -126,8 +126,13 @@ def test_report_without_claim_and_bad_outcome(case):
         _report(case, req, "copied", actor=case["other"])
 
 
-@pytest.fixture
-def web(case, world, monkeypatch):
+@pytest.fixture(params=[None, '0', '1'], ids=['unset', 'old-false', 'old-true'])
+def web(case, world, monkeypatch, request):
+    if request.param is None:
+        monkeypatch.delenv('CLINIC_MODE', raising=False)
+    else:
+        monkeypatch.setenv('CLINIC_MODE', request.param)
+
     def allowed(user, action, dictation):
         return action == "correction_read" or (
             action in {"clipboard", "export"} and case.get("can_copy", True)

@@ -5,7 +5,7 @@ import re
 from urllib.parse import quote, unquote, urlencode, urlsplit
 from uuid import uuid4
 
-from flask import current_app, g, jsonify, redirect, render_template, request, url_for
+from flask import current_app, g, jsonify, redirect, render_template, request, session, url_for
 from werkzeug.exceptions import HTTPException, InternalServerError
 from werkzeug.routing import RequestRedirect
 
@@ -17,9 +17,9 @@ _READ = {'GET', 'HEAD'}
 _MOBILE = re.compile(r'Android|iPhone|iPad|iPod|Mobile|Tablet', re.IGNORECASE)
 _DATA_PREFIXES = ('/api/', '/clinic/api/', '/recording/', '/audio/', '/upload/',
                   '/status/', '/speakers/', '/admin/')
-_DATA_PATHS = {'/api', '/clinic/api', '/recordings', '/save', '/upload', '/chat', '/speakers'}
+_DATA_PATHS = {'/api', '/clinic/api', '/recordings', '/save', '/upload', '/speakers'}
 _START_HINTS = (('user', 120), ('pool', 36))
-_PREVIOUS_PAGES = {'recordings.index', 'auth.account', 'admin.admin', 'admin.group_management', 'inquire.inquire'}
+_PREVIOUS_PAGES = {'recordings.index', 'auth.account', 'admin.admin', 'admin.group_management'}
 _MESSAGES = {
     400: ('Eingaben prüfen', 'Die Anfrage war ungültig. Prüfen Sie Ihre Eingaben.'),
     401: ('Anmeldung erforderlich', 'Melden Sie sich an, bevor Sie die Aktion erneut ausführen.'),
@@ -46,10 +46,7 @@ def wants_json() -> bool:
         view = getattr(view, '__wrapped__', None)
     if (request.path in _DATA_PATHS or request.path.startswith(_DATA_PREFIXES)
             or request.blueprint == 'recording_sessions' or request.is_json
-            or request.headers.get('X-Requested-With') == 'XMLHttpRequest'
-            or request.headers.get('Authorization', '').startswith('Bearer ')
-            or request.headers.get('X-API-Token') or request.headers.get('API-Token')
-            or request.args.get('token')):
+            or request.headers.get('X-Requested-With') == 'XMLHttpRequest'):
         return True
     return request.accept_mimetypes.best_match(
         ('text/html', 'application/json', 'application/problem+json')
@@ -121,9 +118,7 @@ def _render(status: int) -> str:
     # the failure), so it gets the versioned stylesheet URL's value directly.
     from src.app import _app_version
     from src.clinic.asset_version import clinic_asset_version
-    from src.clinic.config import clinic_mode_enabled
-    view['app_version'] = (clinic_asset_version(_app_version, current_app.static_folder)
-                           if clinic_mode_enabled() else _app_version)
+    view['app_version'] = clinic_asset_version(_app_version, current_app.static_folder)
     if not server_error:
         try:
             return render_template('errors/page.html', **view)
@@ -216,8 +211,15 @@ def _unexpected_error(error):
 
 
 def _unauthorized():
+    if session.get('_user_id'):
+        # The user loader refused the stored sign-in (account gone or session
+        # version changed): drop it and ask the browser to sign in again.
+        from src.api.auth import expire_clinic_session
+        g.clinic_session_expired = True
+        return expire_clinic_session()
     if wants_json():
-        return jsonify(api_error('authentication_required')), 401, {'WWW-Authenticate': 'Bearer'}
+        headers = {'WWW-Authenticate': 'Bearer'} if g.get('clinic_session_expired') else {}
+        return jsonify(api_error('authentication_required')), 401, headers
     return '', 401
 
 

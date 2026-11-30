@@ -48,7 +48,6 @@ from src.clinic import acceptance_rules, archive_policy, lease, live_session, po
 from src.clinic import pools, recipient_defaults as rd, recognition_state, revisions, workflow
 from src.clinic import web_ingest, workflow_actions, workflow_finalize, workflow_metadata
 from src.clinic.acceptance_policy import SCOPE_DICTATION, AcceptanceLedger, AcceptancePolicyVersion, PolicyError
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.dictation_roles import display_name
 from src.clinic.routes_categories import CategoryError, check_submission, selection_notes
 from src.clinic.metadata_changes import ChangeError
@@ -78,7 +77,7 @@ _SEND_CONFLICTS = {
     'audio_required': 'Keine Audiorevision vorhanden.',
     'no_staff_pool': 'Das Diktat wurde nicht gesendet. Es ist kein Schreibdienst zugeordnet.',
 }
-_STATUS = {'forbidden': 403, 'unauthorized': 403, 'not_found': 404, 'clinic_disabled': 404,
+_STATUS = {'forbidden': 403, 'unauthorized': 403, 'not_found': 404,
            'audit_unavailable': 503, 'recipient_not_eligible': 403, 'choice_disabled': 403,
            'person_not_allowed': 403}
 _CATEGORY_STATUS = {
@@ -89,7 +88,7 @@ _TITLES = {400: 'Ungültige Anfrage', 401: 'Anmeldung erforderlich', 403: 'Zugri
            404: 'Diktat nicht gefunden', 409: 'Versionskonflikt', 422: 'Aktion nicht zulässig',
            423: 'Diktat ist gesperrt', 428: 'Version erforderlich', 503: 'Dienst nicht verfügbar'}
 _PARITY = {'forbidden': 'POLICY_DENIED', 'not_found': 'POLICY_DENIED',
-           'clinic_disabled': 'CAPABILITY_UNAVAILABLE', 'audit_unavailable': 'DEPENDENCY_UNAVAILABLE'}
+           'audit_unavailable': 'DEPENDENCY_UNAVAILABLE'}
 
 
 def _etag(dictation: ClinicDictation) -> str:
@@ -310,10 +309,12 @@ def register_commands(
                     raise CommandProblem('INVALID_PAYLOAD')
                 if heads is None:
                     heads = _head_ids(row)  # a return is stored even without audio or context
+            flow = db.session.get(workflow.ClinicWorkflowDictation, target) if action == 'reopen' else None
+            archived = flow is not None and flow.status == workflow.TO_ARCHIVE
             try:
                 done = workflow_actions.apply_action(
                     target, action, actor_user_id=actor, expected_version=envelope['expected_revision'] - 1,
-                    lease_generation=_generation(target), now=datetime.now(timezone.utc),
+                    lease_generation=None if archived else _generation(target), now=datetime.now(timezone.utc),
                     authorize=authorize, text_revision_id=payload.get('text_revision_id'),
                     reason=payload.get('reason'), acceptance_policy=acceptance_policy)
             except workflow.WorkflowError as error:
@@ -385,8 +386,6 @@ def create_blueprint(
 
     @bp.before_request
     def authenticate() -> None:
-        if not clinic_mode_enabled():
-            abort(404)
         if not (current_user.is_authenticated and current_user.is_active
                 and session.get('_user_id') == current_user.get_id()):
             abort(401)
@@ -415,6 +414,19 @@ def create_blueprint(
         row = db.session.get(ClinicDictation, target, populate_existing=True)
         return {'acceptance': acceptance_state(acceptance_ledger, row)} if row else {}
 
+    def _command_headers(target: str) -> tuple[str, int]:
+        try:
+            key = str(UUID(request.headers.get('Idempotency-Key', '')))
+        except ValueError:
+            abort(400)
+        match = request.headers.get('If-Match')
+        if match is None:
+            abort(428)
+        prefix, _, number = match.strip('"').rpartition(':')
+        if prefix != target or not number.isdigit():
+            abort(400)
+        return key, int(number)
+
     def command(dictation_id: UUID, name: str, permission: str, body: Any,
                 apply: Callable[[ClinicDictation, int, str, datetime], JSON], *, created: int = 200,
                 author_only: bool = False):
@@ -436,17 +448,7 @@ def create_blueprint(
                             detail='Nur Berichte können an den Schreibdienst gesendet werden.')
         if row is None or authorize(actor, permission, row) is not True:
             abort(403 if author_only else 404)
-        try:
-            key = str(UUID(request.headers.get('Idempotency-Key', '')))
-        except ValueError:
-            abort(400)
-        match = request.headers.get('If-Match')
-        if match is None:
-            abort(428)
-        prefix, _, number = match.strip('"').rpartition(':')
-        if prefix != target or not number.isdigit():
-            abort(400)
-        expected = int(number)
+        key, expected = _command_headers(target)
         digest = sha256(json.dumps([name, expected, body], sort_keys=True, default=str).encode()).hexdigest()
 
         def operation() -> JSON:
@@ -819,8 +821,98 @@ def create_blueprint(
                 or type(body['confirm']) is not bool):
             abort(400)
 
+        if body['action'] == archive_policy.DELETE and body['confirm'] is False:
+            target, actor = str(dictation_id), current_user.id
+            row = db.session.get(ClinicDictation, target)
+            if (row is None or row.private_purge_at is not None
+                    or authorize(actor, 'clinic.delete', row) is not True):
+                abort(404)
+            key, expected = _command_headers(target)
+            digest = sha256(json.dumps(['archive', expected, body], sort_keys=True, default=str).encode()).hexdigest()
+            from src.clinic.parity_receipts import ClinicParityReceipt, scope_key
+
+            existing = db.session.get(ClinicParityReceipt, scope_key((actor, 'archive', target, key)))
+            if existing is not None:
+                if existing.digest != digest:
+                    return _problem(409, 'IDEMPOTENCY_CONFLICT')
+                return jsonify(existing.result)
+            if row.version_counter != expected:
+                return _problem(409, 'STALE_VERSION', state=_state(target))
+            recording = db.session.get(Recording, row.recording_id)
+            if recording is None:
+                abort(404)
+            decision = archive_policy.authorize(
+                policy.build_subject(actor),
+                policy.build_facts(recording.id, recording.user_id),
+                archive_policy.DELETE,
+            )
+            if not decision.allowed:
+                return _problem(403, 'UNAUTHORIZED')
+            item = db.session.get(workflow.ClinicWorkflowDictation, row.id)
+            if item is None:
+                abort(404)
+            return jsonify({
+                'dictation_id': row.id,
+                'requested': archive_policy.DELETE,
+                'disposition': None,
+                'status': item.status,
+                'version': row.version_counter,
+                'applied': False,
+                'retention_changed': False,
+                'physically_deleted': False,
+                'dry_run': {
+                    'eligible': False,
+                    'reason': 'not_applicable',
+                    'legal_hold': bool(recording.deletion_exempt),
+                    'would_delete': False,
+                },
+                'etag': _etag(row),
+            })
+
         def apply(row, expected, key, now):
             recording = db.session.get(Recording, row.recording_id)
+            if recording is None:
+                raise workflow.WorkflowError('not_found')
+            if body['action'] == archive_policy.DELETE:
+                if row.version_counter != expected:
+                    raise workflow.WorkflowError('stale_version')
+                done = archive_policy.request_deletion(
+                    db.session(), row, actor_user_id=current_user.id,
+                    subject=policy.build_subject(current_user.id),
+                    facts=policy.build_facts(recording.id, recording.user_id),
+                    request_id=key, now=now,
+                )
+                if not done.replayed:
+                    if audit.record_in_tx(
+                        'recording.edited',
+                        recording_id=row.recording_id,
+                        recording_owner_id=row.author_user_id,
+                        actor_kind='session',
+                        actor_user_id=current_user.id,
+                        force=True,
+                        created_at=now.astimezone(timezone.utc).replace(tzinfo=None),
+                        details={'fields': [archive_policy.DELETION_REQUESTED]},
+                    ) is None:
+                        raise workflow.WorkflowError('audit_unavailable')
+                    row.version_counter += 1
+                return {
+                    'dictation_id': row.id,
+                    'requested': archive_policy.DELETE,
+                    'disposition': done.disposition,
+                    'deletion_request_id': done.deletion_request_id,
+                    'status': done.status,
+                    'version': row.version_counter,
+                    'applied': True,
+                    'retention_changed': False,
+                    'physically_deleted': False,
+                    'dry_run': {
+                        'eligible': False,
+                        'reason': 'deletion_request_only',
+                        'legal_hold': bool(recording.deletion_exempt),
+                        'would_delete': False,
+                    },
+                    'etag': _etag(row),
+                }
             try:
                 done = book.apply(
                     db.session(), row.id, action=body['action'],

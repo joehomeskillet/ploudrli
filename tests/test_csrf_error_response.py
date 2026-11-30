@@ -16,11 +16,17 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
-from src.models import User
+from src.models import Recording, User
 
 
 @pytest.fixture
 def client():
+    """A signed-in user with an own recording.
+
+    Clinic setup: the clinic guard runs before the CSRF check, so the request
+    must come from a session on the request's host (anonymous is a 401) and
+    address a recording the user may edit (a missing one is a 404).
+    """
     previous = app.config.get('WTF_CSRF_ENABLED', True)
     app.config['WTF_CSRF_ENABLED'] = True
     with app.app_context():
@@ -29,21 +35,38 @@ def client():
                     password='placeholder-bcrypt-hash')
         db.session.add(user)
         db.session.commit()
+        recording = Recording(user_id=user.id, title='csrf', status='FAILED',
+                              original_filename='a.wav')
+        db.session.add(recording)
+        db.session.commit()
         c = app.test_client()
+        c.user_id = user.id
+        c.reset_path = f'/recording/{recording.id}/reset_status'
         with c.session_transaction() as sess:
             sess['_user_id'] = str(user.id)
             sess['_fresh'] = True
         yield c
+        db.session.rollback()
+        db.session.delete(db.session.get(Recording, recording.id))
+        db.session.delete(db.session.get(User, user.id))
+        db.session.commit()
     app.config['WTF_CSRF_ENABLED'] = previous
 
 
+def _sign_in_on(client, base_url):
+    with client.session_transaction(base_url=base_url) as sess:
+        sess['_user_id'] = str(client.user_id)
+        sess['_fresh'] = True
+
+
 def _post(client, base_url, headers=None, token=True, **kwargs):
+    _sign_in_on(client, base_url)
     h = dict(headers or {})
     if token:
         h['X-CSRFToken'] = client.get('/api/csrf-token', base_url=base_url).get_json()['csrf_token']
     kwargs.setdefault('data', '{}')
     kwargs.setdefault('content_type', 'application/json')
-    return client.post('/recording/999999/reset_status', base_url=base_url, headers=h, **kwargs)
+    return client.post(client.reset_path, base_url=base_url, headers=h, **kwargs)
 
 
 def test_missing_referer_over_https_is_json_and_not_retryable(client):
@@ -78,7 +101,10 @@ def test_valid_same_origin_request_passes_csrf(client):
 
 
 def test_browser_form_post_keeps_the_html_page(client):
-    r = client.post('/recording/999999/reset_status', base_url='http://speakr.example',
+    # A page form (the account form). Clinic data routes such as reset_status
+    # always answer JSON, also to a form post.
+    _sign_in_on(client, 'http://speakr.example')
+    r = client.post('/account', base_url='http://speakr.example',
                     data={'x': '1'}, headers={'Accept': 'text/html,application/xhtml+xml'})
     assert r.status_code == 400
     assert r.mimetype == 'text/html'
@@ -131,16 +157,19 @@ def test_sign_out_from_another_site_is_still_refused(client, headers):
     assert _signed_in(client)
 
 
-def test_another_form_with_an_expired_token_goes_back_with_a_message(client):
-    r = _form(client, '/recording/999999/reset_status', {'Referer': 'http://localhost/account'})
-    assert r.status_code == 302 and r.headers['Location'] == 'http://localhost/account'
+def test_another_form_with_an_expired_token_gets_the_html_error_page(client):
+    # Clinic answer (SA-47 removed the stock flash-and-redirect path): the
+    # branded HTML 400 page, the session stays signed in and nothing is flashed.
+    r = _form(client, '/account', {'Referer': 'http://localhost/account'})
+    assert r.status_code == 400 and r.mimetype == 'text/html'
+    assert 'Location' not in r.headers
     with client.session_transaction() as sess:
         flashes = sess.get('_flashes') or []
-    assert any(category == 'warning' for category, _ in flashes)
+    assert not any(category == 'warning' for category, _ in flashes)
     assert _signed_in(client)
 
 
 def test_another_form_from_another_site_keeps_the_400(client):
-    r = _form(client, '/recording/999999/reset_status', {'Origin': 'https://attacker.example',
-                                                        'Referer': 'https://attacker.example/x'})
+    r = _form(client, client.reset_path, {'Origin': 'https://attacker.example',
+                                          'Referer': 'https://attacker.example/x'})
     assert r.status_code == 400

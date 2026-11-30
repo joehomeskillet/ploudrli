@@ -163,6 +163,7 @@ def endpoint(monkeypatch):
 
 def test_http_scoped_search_filter_and_refresh(endpoint, monkeypatch):
     app, entries, filters, _ = endpoint
+    monkeypatch.delenv('CLINIC_MODE', raising=False)
     with app.test_client() as client:
         assert client.get(ROWS).status_code == 401
         assert client.get(ROWS, headers={'Authorization': 'synthetic'}).status_code == 401
@@ -191,8 +192,6 @@ def test_http_scoped_search_filter_and_refresh(endpoint, monkeypatch):
         assert changed.status_code == 200 and changed.headers['ETag'] != headers['If-None-Match']
         entries[0].row['status'] = workflow.DONE
         assert client.get(url).headers['ETag'] != changed.headers['ETag']
-        monkeypatch.delenv('CLINIC_MODE')
-        assert client.get(url).status_code == 404
 
 
 def test_exact_worklist_row_uses_live_policy_before_conditional_response(endpoint, monkeypatch):

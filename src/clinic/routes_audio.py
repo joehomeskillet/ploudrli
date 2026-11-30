@@ -27,8 +27,9 @@ from wtforms.validators import ValidationError
 
 from src.clinic import audio_invalidation, audio_render, audio_revisions, audio_segments, lease, live_session
 from src.clinic.audio_format_choice import FormatError, parse_mime
-from src.clinic.config import client_profile, clinic_mode_enabled
+from src.clinic.config import client_profile
 from src.clinic.decoder import detect_container
+from src.clinic.ingest import init_deferred_audio_revision
 from src.clinic.models import ClinicDictation, ClinicOriginal
 from src.clinic.original_audio_output import export_allowed
 from src.clinic.parity_dispatch import JSON, CommandProblem, RunOnce
@@ -75,10 +76,12 @@ SourceLoader = Callable[[ClinicDictation, audio_revisions.EditDecisionList],
                         Mapping[tuple[str, str], audio_render.AudioSource]]
 
 
-def _problem(status: int, *, conflict: bool = False) -> Response:
+def _problem(status: int, *, conflict: bool = False, pending: bool = False) -> Response:
     code, title = _PROBLEMS[status]
     if conflict:
         code, title = 'IDEMPOTENCY_CONFLICT', 'Anfrageschlüssel bereits verwendet'
+    if pending:
+        code, title = 'AUDIO_PENDING', 'Audio wird noch vorbereitet'
     response = jsonify(type='about:blank', title=title, status=status, code=code,
                        correlation_id=str(uuid4()))
     response.status_code = status
@@ -154,8 +157,6 @@ def create_blueprint(
 
     @bp.before_request
     def authenticate() -> None:
-        if not clinic_mode_enabled():
-            abort(404)
         if not (current_user.is_authenticated and current_user.is_active
                 and session.get('_user_id') == current_user.get_id()):
             abort(401)
@@ -181,7 +182,17 @@ def create_blueprint(
         dictation = object_for(dictation_id, 'play')
         head = audio_revisions.current_audio_revision(dictation)
         if head is None:
-            abort(404)
+            # Ingest defers the first revision when the duration probe fails; retry it for an
+            # authorized reader. The row lock keeps concurrent readers to one initial revision.
+            dictation = object_for(dictation_id, 'play', lock=True)
+            head = init_deferred_audio_revision(dictation, originals_root(current_app))
+            if head is None:
+                db.session.rollback()
+                # Same 404 as before; the code only tells an authorized reader that the original exists.
+                if ClinicOriginal.query.filter_by(dictation_id=str(dictation_id)).first() is not None:
+                    return _problem(404, pending=True)
+                abort(404)
+            db.session.commit()
         edl = audio_revisions.get_revision_edl(dictation, head)
         audit.record('recording.content.read', recording_id=dictation.recording_id,
                      actor_kind='session', actor_user_id=current_user.id, details={'part': 'audio_revision'})

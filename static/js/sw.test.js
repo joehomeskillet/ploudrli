@@ -106,7 +106,7 @@ describe('routeRequest', () => {
             '/audio/12', '/audio/12/peaks', '/recording/12/summary', '/recordings/12/download',
             '/share/abc123', '/share/audio/abc123', '/admin', '/admin/users', '/upload', '/upload/part',
             '/speakers', '/speakers/snippet-audio/1', '/login', '/logout', '/register', '/auth/sso/callback',
-            '/account', '/inquire/search', '/chat', '/status/12', '/tags', '/folders', '/tokens',
+            '/account', '/status/12', '/tags', '/folders', '/tokens',
         ];
         for (const path of paths) {
             expect(route(path, { mode: 'cors' }), path).toBe('bypass');
@@ -116,7 +116,7 @@ describe('routeRequest', () => {
     });
 
     it('sends a page to the network, with the offline page as the fallback', () => {
-        for (const path of ['/', '/recordings/12', '/account', '/admin', '/inquire', '/group-management', '/login', '/share/abc123', '/docs']) {
+        for (const path of ['/', '/recordings/12', '/account', '/admin', '/group-management', '/login', '/share/abc123', '/docs']) {
             expect(route(path, { mode: 'navigate', destination: 'document' }), path).toBe('navigate');
         }
     });

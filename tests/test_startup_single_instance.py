@@ -47,21 +47,16 @@ def _reset_process_local_guards():
     that is useless across processes still hides the bypass from an
     in-process test.
     """
-    from src.services import webhook_dispatch
-    webhook_dispatch._dispatcher_thread_started = False
     startup._cleanup_thread_started = False
 
 
 @pytest.fixture
 def unguarded():
     """Run with the process-local guards down, and put them back after."""
-    from src.services import webhook_dispatch
-    saved = (webhook_dispatch._dispatcher_thread_started,
-             startup._cleanup_thread_started)
+    saved = startup._cleanup_thread_started
     _reset_process_local_guards()
     yield
-    (webhook_dispatch._dispatcher_thread_started,
-     startup._cleanup_thread_started) = saved
+    startup._cleanup_thread_started = saved
 
 
 # ---------------------------------------------------------------------------
@@ -86,11 +81,33 @@ def test_run_startup_tasks_starts_no_background_work_outside_the_election(unguar
             patch.object(threading.Thread, 'start', record_and_skip):
         startup.run_startup_tasks(app)
 
-    assert started_threads == [], (
+    # SA-26: a process that lost the job-queue election starts the clinic's
+    # re-election watch (src/clinic/queue_owner.py). It is the one intended
+    # per-worker thread: it only re-runs start_single_instance(), checked below.
+    assert started_threads == ['JobQueueOwnerWatch'], (
         "run_startup_tasks started these threads without going through "
         f"start_single_instance(), so each gunicorn worker will start its own: {started_threads}"
     )
     threading.Thread.start = real_start
+
+
+def test_the_queue_owner_watch_only_reruns_the_election():
+    """The per-worker re-election watch starts the queue only through the election."""
+    from src.clinic import queue_owner
+    from src.services.job_queue import job_queue
+
+    calls = []
+
+    def capture(app_, lock_name, start, description):
+        calls.append(lock_name)
+        return False
+
+    with patch.object(job_queue, '_is_owner', False), \
+            patch.object(startup, 'start_single_instance', capture), \
+            patch.object(startup, 'start_job_queue', side_effect=AssertionError('started outside the election')):
+        assert queue_owner.reelect_once(app) is False
+
+    assert calls == [startup.JOB_QUEUE_OWNER_LOCK]
 
 
 def test_every_background_starter_is_registered_for_an_election(unguarded):
@@ -157,7 +174,7 @@ def test_legacy_auto_processing_does_not_watch_the_inbox(
     start_queue.assert_called_once_with(app)
     assert 'speakr.file_monitor_owner' not in [call.args[1] for call in elect.call_args_list]
     assert {call.args[0].name for call in start_thread.call_args_list} <= {
-        'AutoDeletionScheduler', 'RecordingSessionCleanup', 'WebhookDispatcher',
+        'AutoDeletionScheduler', 'RecordingSessionCleanup',
         'VoiceEmbeddingCheck',
     }
     assert inbox not in [call.args[0] for call in scan.call_args_list]
@@ -272,12 +289,18 @@ def test_three_workers_booting_together_start_each_task_exactly_once():
 
 
 def test_eight_workers_do_not_start_eight_dispatchers():
-    """More workers must not mean more duplication."""
+    """More workers must not mean more duplication. The retired dispatcher stays off."""
     per_process = _run_workers(8)
     started = [name for r in per_process for name in r['started']]
-    for task in ('webhook dispatcher', 'job queue', 'auto-deletion scheduler',
-                 'recording-session cleanup'):
-        assert started.count(task) == 1, (
+    expected = {
+        'webhook dispatcher': 0,
+        'job queue': 1,
+        'auto-deletion scheduler': 1,
+        'recording-session cleanup': 1,
+        'voice embedding check': 1,
+    }
+    for task, count in expected.items():
+        assert started.count(task) == count, (
             f"{task!r} started {started.count(task)} times across 8 processes: {per_process}")
 
 

@@ -20,7 +20,6 @@ def app_base(tmp_path_factory):
         yield base
 
 
-
 FILTERS = {
     "search": "Suche",
     "status": "Status",
@@ -47,6 +46,13 @@ def measure(page, listing, name):
         page.screenshot(path=str(OUT_DIR / f"{name}.png"), animations="disabled")
         (OUT_DIR / f"{name}.json").write_text(json.dumps(result, indent=2))
     return result
+
+
+@pytest.fixture(scope="module")
+def app_base(tmp_path_factory):
+    # The count assertions need the single seeded recording, not drafts saved by other modules.
+    with support.serve_app(tmp_path_factory.mktemp("recordings-filters"), support.SERVER) as base:
+        yield base
 
 
 def open_recordings(page, app_base):
@@ -106,15 +112,18 @@ def test_filters_stay_visible_at_desktop_sizes(browser, app_base, role_states):
     with browser.new_context(storage_state=role_states["author"]) as context:
         page = context.new_page()
         listing = open_recordings(page, app_base)
+        filters = listing.get_by_test_id("filters")
         for width, height in ((1440, 900), (1280, 720)):
             page.set_viewport_size({"width": width, "height": height})
-            expect(listing.get_by_test_id("filters")).to_be_visible()
+            for name in FILTERS:
+                expect(filters.get_by_test_id(f"filter-{name}")).to_be_visible()
             expect(listing.get_by_test_id("filters-toggle")).to_have_count(0)
         page.set_viewport_size({"width": 390, "height": 844})
         expect(page.get_by_role("heading", name="Diese Seite ist nur am Computer verfügbar.")).to_be_visible()
         expect(listing).to_have_count(0)
         page.set_viewport_size({"width": 1280, "height": 720})
-        expect(listing.get_by_test_id("filters")).to_be_visible()
+        for name in FILTERS:
+            expect(filters.get_by_test_id(f"filter-{name}")).to_be_visible()
         expect(listing.get_by_test_id("filters-toggle")).to_have_count(0)
         expect(listing.locator("[data-row]").first).to_be_visible()
 
@@ -134,7 +143,12 @@ def test_combined_filters_reset_and_open_template_step(browser, app_base, role_s
         first = page.request.get(app_base + "/api/clinic/v1/recordings").json()["items"][0]
         period = listing.get_by_test_id("filter-period")
         period.select_option("custom")
-        listing.get_by_test_id("filter-status").select_option(first["workflow_status"])
+        with page.expect_response(
+            lambda res: urlparse(res.url).path == "/api/clinic/v1/recordings"
+            and parse_qs(urlparse(res.url).query).get("status") == [first["workflow_status"]]
+        ) as status:
+            listing.get_by_test_id("filter-status").select_option(first["workflow_status"])
+        assert status.value.ok
         expect(period).to_have_value("custom")
         pool = first["staff_pools"][0]
         author = first["dictated_by"]
@@ -190,9 +204,82 @@ def test_combined_filters_reset_and_open_template_step(browser, app_base, role_s
                 "Persönliche Notizen Nur für mich · wird nicht gesendet",
             ):
                 expect(purposes.get_by_role("radio", name=name, exact=True)).to_be_enabled()
+            expect(purposes.get_by_role("radio", name="Bericht Ans Sekretariat", exact=True)).to_be_checked()
             expect(view.get_by_test_id("rec-begin")).to_be_enabled()
             expect(view.get_by_test_id("rec-stop")).to_have_count(0)
             assert page.evaluate("window.captureRequests") == 0
+
+
+def test_filters_keep_keyboard_access_on_a_narrow_desktop(browser, app_base, role_states):
+    # Owner decision Q-MOBILE (2026-11-28): below 768 px only the recorder is shown, so the former
+    # 390 px filter disclosure is gone (MB-01, MB-02, LY-05). The narrowest desktop viewport keeps the
+    # keyboard, draft and apply guarantees of the filters.
+    context = browser.new_context(storage_state=role_states["author"], viewport={"width": 1280, "height": 720})
+    try:
+        page = context.new_page()
+        requests = []
+        page.on("request", lambda request: requests.append(request.url)
+                if urlsplit(request.url).path == "/api/clinic/v1/recordings" else None)
+        listing = open_recordings(page, app_base)
+        row = listing.locator("[data-row]").first
+        original_id = row.get_attribute("data-id")
+        source = page.request.get(app_base + "/api/clinic/v1/recordings").json()["items"][0]
+        filters = listing.locator("#crv-role-filters")
+        expect(filters).to_be_visible()
+        expect(listing.get_by_test_id("filters-toggle")).to_have_count(0)
+        for name in FILTERS:
+            expect(listing.get_by_test_id(f"filter-{name}")).to_be_visible()
+        assert not measure(page, listing, "p01-narrow-desktop-filters")["horizontal_overflow"]
+        count = len(requests)
+        pool = source["staff_pools"][0]
+        listing.get_by_test_id("filter-search").fill("author-v860")
+        listing.get_by_test_id("filter-author").fill(source["dictated_by"]["display_name"])
+        listing.get_by_test_id("filter-pool").fill(pool["name"])
+        listing.get_by_test_id("filter-period").select_option("custom")
+        listing.get_by_test_id("filter-from").fill("2020-01-01")
+        listing.get_by_test_id("filter-to").fill("2099-12-31")
+        # Resizing between the desktop sizes keeps the mounted controls and their drafts.
+        page.set_viewport_size({"width": 1440, "height": 900})
+        expect(filters).to_be_visible()
+        page.set_viewport_size({"width": 1280, "height": 720})
+        expect(filters).to_be_visible()
+        for control, value in [("filter-search", "author-v860"), ("filter-author", source["dictated_by"]["display_name"]), ("filter-pool", pool["name"]), ("filter-from", "2020-01-01"), ("filter-to", "2099-12-31")]:
+            expect(listing.get_by_test_id(control)).to_have_value(value)
+        assert len(requests) == count  # Resizing and draft edits do not apply filters.
+        apply = listing.get_by_test_id("apply")
+        apply.focus()
+        with page.expect_response(lambda response: urlsplit(response.url).path == "/api/clinic/v1/recordings") as response:
+            apply.press("Enter")
+        assert response.value.ok
+        assert parse_qs(urlsplit(response.value.url).query).items() >= {
+            "author_id": [str(source["dictated_by"]["id"])], "pool_id": [str(pool["id"])],
+            "from": ["2020-01-01"], "to": ["2099-12-31"],
+        }.items()
+        assert original_id in {item["dictation_id"] for item in response.value.json()["items"]}
+        with page.expect_response(lambda response: urlsplit(response.url).path == "/api/clinic/v1/recordings") as response:
+            listing.get_by_test_id("filter-status").select_option(source["workflow_status"])
+        assert parse_qs(urlsplit(response.value.url).query)["status"] == [source["workflow_status"]]
+        # Same real row remains keyboard-operable over repeated open/return cycles.
+        for key in ["Enter", "Space"]:
+            row.focus()
+            row.press(key)
+            expect(page.get_by_test_id("clinic-correction-view")).to_be_visible()
+            page.get_by_test_id("clinic-correction-back").click()
+            expect(row).to_be_visible()
+            expect(row).to_have_attribute("data-id", original_id)
+        filter_keys = {"author_id", "pool_id", "status", "from", "to"}
+        reset = listing.get_by_test_id("reset")
+        reset.focus()
+        with page.expect_response(lambda response: (
+            urlsplit(response.url).path == "/api/clinic/v1/recordings"
+            and not (filter_keys & parse_qs(urlsplit(response.url).query).keys())
+        )) as response:
+            reset.press("Enter")
+        assert response.value.ok
+        assert not (filter_keys & parse_qs(urlsplit(response.value.url).query).keys())
+        expect(listing.get_by_test_id("filter-search")).to_have_value("")
+    finally:
+        context.close()
 
 
 RT04_TYPES = {

@@ -13,13 +13,10 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='vendor/css/fontawesome.min.css', v=app_version) }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css', v=app_version) }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css', v=app_version) }}">
-    {# CLINIC_MODE login is the only caller passing ClinicLoginForm; auth.py is not touched. #}
-    {% set clinic_login = form.__class__.__name__ == 'ClinicLoginForm' %}
-    {% if clinic_login %}<link rel="stylesheet" href="{{ url_for('static', filename='css/clinic-v8.css', v=app_version) }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/clinic-v8.css', v=app_version) }}">
     <style>
         .v8-ui .v8-page :focus-visible { outline-color: var(--brand-accent); }
         .v8-ui [aria-labelledby="login-panel-title"]:not(.dark *, [data-theme="dark"] *) { --v8-input-outline: var(--v8-muted); }
-        #admin-login-form input::placeholder { color: var(--v8-muted); }
 
         @media (max-width: 760px) {
             .v8-ui :is(.topbar, .breadcrumb) a { display: flex; align-items: center; }
@@ -29,7 +26,6 @@
             }
         }
     </style>
-    {% endif %}
 
     <!-- Loading overlay to prevent FOUC -->
     {% include 'includes/loading_overlay.html' %}
@@ -74,9 +70,8 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/tailwind.css', v=app_version) }}">
     {% include 'includes/ui_theme.html' %}
     <!-- What is removed from the browser after a sign-out (no service worker is registered here) -->
-    <script{% if clinic_login %} data-clinic-login{% endif %} src="{{ url_for('static', filename='js/service-worker-client.js', v=app_version) }}"></script>
+    <script data-clinic-login src="{{ url_for('static', filename='js/service-worker-client.js', v=app_version) }}"></script>
 </head>
-{% if clinic_login %}
 <body class="v8-ui">
     <div class="contents">
         {% with clinic_header_guest = true %}{% include 'components/clinic-header.html' %}{% endwith %}
@@ -106,30 +101,6 @@
                         {% endfor %}
                     {% endwith %}
 
-                    {% if sso_enabled %}
-                    <form method="GET" action="{{ url_for('auth.sso_login') }}" class="mb-4">
-                        <button type="submit" class="primary !text-[color:var(--v8-on-ink)] !bg-[var(--ink)] !border-[color:var(--ink)] !text-[13px] !font-semibold hover:!bg-[var(--brand2)] w-full"><i class="fas fa-cloud" aria-hidden="true"></i> {{ t('authPages.signInWith', provider=sso_provider_name) }}</button>
-                    </form>
-                    {% if not password_login_disabled %}
-                    <p class="hint text-center" style="margin-bottom:16px">{{ t('common.or') }}</p>
-                    {% endif %}
-                    {% endif %}
-
-                    {% if password_login_disabled %}
-                    <button type="button" onclick="document.getElementById('admin-login-form').classList.toggle('hidden')" class="w-full"><i class="fas fa-lock" aria-hidden="true"></i> {{ t('authPages.adminLogin') }}</button>
-                    <form id="admin-login-form" method="POST" action="{{ url_for('auth.login') }}" class="hidden mt-4">
-                        {{ form.hidden_tag() }}
-                        <div class="flex flex-col gap-1.5 mb-4 [&_label]:text-xs [&_label]:font-bold">
-                            {{ form.email.label(text=t('account.email')) }}
-                            {{ form.email(placeholder=t('authPages.adminEmailPlaceholder')) }}
-                        </div>
-                        <div class="flex flex-col gap-1.5 mb-4 [&_label]:text-xs [&_label]:font-bold">
-                            {{ form.password.label(text=t('account.password')) }}
-                            {{ form.password(placeholder=t('account.password')) }}
-                        </div>
-                        <div class="actions"><button type="submit" class="primary !text-[color:var(--v8-on-ink)] !bg-[var(--ink)] !border-[color:var(--ink)] !text-[13px] !font-semibold hover:!bg-[var(--brand2)] w-full">{{ t('authPages.signIn') }}</button></div>
-                    </form>
-                    {% else %}
                     {% set case_next = request.script_root ~ '/fall' %}
                     {% set requested_next = request.args.get('next') %}
                     {% set login_next = clinic_safe_login_next(requested_next) if clinic_safe_login_next is defined else (case_next if requested_next == case_next else none) %}
@@ -152,17 +123,11 @@
                         </div>
                         <div class="actions">{{ form.submit(value=t('authPages.loginTitle'), class="primary !min-h-12 !text-[color:var(--v8-on-ink)] !bg-[var(--ink)] !border-[color:var(--ink)] !text-[13px] !font-semibold hover:!bg-[var(--brand2)] focus-visible:!outline-ui-text-muted w-full") }}</div>
                     </form>
-                    {% endif %}
                 </section>
 
                 <section class="panel" aria-labelledby="login-access-title">
                     <h2 id="login-access-title">Identität und Zugriff</h2>
-                    <span class="tag neutral">{% if sso_enabled %}Lokal · {{ sso_provider_name }}{% else %}Lokal{% endif %}</span>
-                    <dl class="keyvalues">
-                        <div><dt>Lokale Anmeldung</dt><dd>{% if password_login_disabled %}Nur Administration{% else %}Aktiv{% endif %}</dd></div>
-                        <div><dt>Einmalanmeldung</dt><dd>{% if sso_enabled %}{{ sso_provider_name }}{% else %}Nicht eingerichtet{% endif %}</dd></div>
-                    </dl>
-                    <div class="note">Bei einem Benutzerwechsel müssen vorhandene Diktat- und Kontextbezüge erneut geprüft werden. Ein geöffnetes Objekt wird nicht still dem neuen Konto zugeordnet.</div>
+                    <div class="note">Wenn Sie das Konto wechseln, öffnen Sie das Diktat im neuen Konto erneut.</div>
                 </section>
             </div>
         </div>
@@ -179,130 +144,4 @@
         });
     </script>
 </body>
-{% else %}
-<body class="bg-[var(--bg-primary)] text-[var(--text-primary)]">
-    <div class="container mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col min-h-screen">
-        <header class="flex justify-between items-center mb-6 pb-4 border-b border-[var(--border-primary)]">
-            <h1 class="min-w-0">
-                <a href="{{ url_for('recordings.index') }}" class="block rounded-ui-sm focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ui-text">
-                    {{ brand_lockup('full') }}
-                </a>
-            </h1>
-        </header>
-
-        <main class="flex-grow flex items-center justify-center">
-            <div class="w-full max-w-md bg-[var(--bg-secondary)] p-8 rounded-xl shadow-lg border border-[var(--border-primary)]">
-                <h2 class="text-2xl font-semibold text-[var(--text-primary)] mb-6 text-center">{{ t('authPages.loginTitle') }}</h2>
-                
-                {% with messages = get_flashed_messages(with_categories=true) %}
-                    {% if messages %}
-                        {% for category, message in messages %}
-                            <div class="mb-4 p-3 rounded-lg {% if category == 'success' %}bg-[var(--bg-success-light)] text-[var(--text-success-strong)]{% elif category == 'danger' %}bg-[var(--bg-danger-light)] text-[var(--text-danger-strong)]{% else %}bg-[var(--bg-info-light)] text-[var(--text-info-strong)]{% endif %}">
-                                {{ message }}
-                            </div>
-                        {% endfor %}
-                    {% endif %}
-                {% endwith %}
-                
-                {% if sso_enabled %}
-                <div class="flex flex-col space-y-3 {% if not password_login_disabled %}mb-6{% endif %}">
-                    <form method="GET" action="{{ url_for('auth.sso_login') }}" class="flex flex-col space-y-3">
-                        <button type="submit" class="w-full inline-flex items-center justify-center px-4 py-2 bg-[var(--bg-button)] text-[var(--text-button)] rounded-md hover:bg-[var(--bg-button-hover)] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[var(--border-focus)] transition-colors duration-200">
-                            <i class="fas fa-cloud mr-2"></i> {{ t('authPages.signInWith', provider=sso_provider_name) }}
-                        </button>
-                        <label class="inline-flex items-center text-sm text-[var(--text-secondary)]">
-                            <input type="checkbox" name="remember" value="1" class="h-4 w-4 text-[var(--text-accent)] focus:ring-[var(--ring-focus)] border-[var(--border-secondary)] rounded">
-                            <span class="ml-2">{{ t('authPages.rememberMe') }}</span>
-                        </label>
-                    </form>
-                    {% if not password_login_disabled %}
-                    <div class="flex items-center text-xs text-[var(--text-muted)]">
-                        <span class="flex-grow border-t border-[var(--border-secondary)]"></span>
-                        <span class="mx-3 uppercase tracking-wide">{{ t('common.or') }}</span>
-                        <span class="flex-grow border-t border-[var(--border-secondary)]"></span>
-                    </div>
-                    {% endif %}
-                </div>
-                {% endif %}
-
-                {% if password_login_disabled %}
-                <div class="mt-4 text-center">
-                    <button type="button" onclick="document.getElementById('admin-login-form').classList.toggle('hidden')" class="text-xs text-[var(--text-muted)] hover:text-[var(--text-secondary)]">
-                        <i class="fas fa-lock mr-1"></i> {{ t('authPages.adminLogin') }}
-                    </button>
-                </div>
-                <form id="admin-login-form" method="POST" action="{{ url_for('auth.login') }}" class="hidden mt-4">
-                    {{ form.hidden_tag() }}
-                    <div class="mb-4">
-                        {{ form.email(class="mt-1 block w-full rounded-md border-[var(--border-secondary)] shadow-sm focus:border-[var(--border-focus)] focus:ring-[var(--ring-focus)] focus:ring-opacity-50 bg-[var(--bg-input)] text-[var(--text-primary)]", placeholder=t('authPages.adminEmailPlaceholder')) }}
-                    </div>
-                    <div class="mb-4">
-                        {{ form.password(class="mt-1 block w-full rounded-md border-[var(--border-secondary)] shadow-sm focus:border-[var(--border-focus)] focus:ring-[var(--ring-focus)] focus:ring-opacity-50 bg-[var(--bg-input)] text-[var(--text-primary)]", placeholder=t('account.password')) }}
-                    </div>
-                    <button type="submit" class="w-full py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-[var(--text-button)] bg-[var(--bg-button)] hover:bg-[var(--bg-button-hover)] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[var(--border-focus)]">
-                        {{ t('authPages.signIn') }}
-                    </button>
-                </form>
-                {% else %}
-                <form method="POST" action="{{ url_for('auth.login') }}">
-                    {{ form.hidden_tag() }}
-
-                    <div class="mb-4">
-                        {{ form.email.label(text=t('account.email'), class="block text-sm font-medium text-[var(--text-secondary)] mb-1") }}
-                        {% if form.email.errors %}
-                            {{ form.email(class="mt-1 block w-full rounded-md border-[var(--border-danger)] shadow-sm focus:border-[var(--border-focus)] focus:ring-[var(--ring-focus)] focus:ring-opacity-50 bg-[var(--bg-input)] text-[var(--text-primary)]") }}
-                            <div class="text-[var(--text-danger)] text-xs mt-1">
-                                {% for error in form.email.errors %}
-                                    <span>{{ error }}</span>
-                                {% endfor %}
-                            </div>
-                        {% else %}
-                            {{ form.email(class="mt-1 block w-full rounded-md border-[var(--border-secondary)] shadow-sm focus:border-[var(--border-focus)] focus:ring-[var(--ring-focus)] focus:ring-opacity-50 bg-[var(--bg-input)] text-[var(--text-primary)]") }}
-                        {% endif %}
-                    </div>
-
-                    <div class="mb-4">
-                        {{ form.password.label(text=t('account.password'), class="block text-sm font-medium text-[var(--text-secondary)] mb-1") }}
-                        {% if form.password.errors %}
-                            {{ form.password(class="mt-1 block w-full rounded-md border-[var(--border-danger)] shadow-sm focus:border-[var(--border-focus)] focus:ring-[var(--ring-focus)] focus:ring-opacity-50 bg-[var(--bg-input)] text-[var(--text-primary)]") }}
-                            <div class="text-[var(--text-danger)] text-xs mt-1">
-                                {% for error in form.password.errors %}
-                                    <span>{{ error }}</span>
-                                {% endfor %}
-                            </div>
-                        {% else %}
-                            {{ form.password(class="mt-1 block w-full rounded-md border-[var(--border-secondary)] shadow-sm focus:border-[var(--border-focus)] focus:ring-[var(--ring-focus)] focus:ring-opacity-50 bg-[var(--bg-input)] text-[var(--text-primary)]") }}
-                        {% endif %}
-                    </div>
-
-                    <div class="flex items-center justify-between mb-6">
-                        <div class="flex items-center">
-                            {{ form.remember(class="h-4 w-4 text-[var(--text-accent)] focus:ring-[var(--ring-focus)] border-[var(--border-secondary)] rounded") }}
-                            {{ form.remember.label(text=t('authPages.rememberMe'), class="ml-2 block text-sm text-[var(--text-secondary)]") }}
-                        </div>
-                    </div>
-
-                    <div class="flex flex-col space-y-4">
-                        {{ form.submit(value=t('authPages.loginTitle'), class="w-full py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-[var(--text-button)] bg-[var(--bg-button)] hover:bg-[var(--bg-button-hover)] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[var(--border-focus)]") }}
-                    </div>
-                </form>
-                {% endif %}
-            </div>
-        </main>
-
-        <footer class="text-center py-4 mt-8 text-xs text-[var(--text-light)] border-t border-[var(--border-primary)]">
-            Speakr &copy; {{ now.year }}
-        </footer>
-    </div>
-
-    <script>
-        // Hide loading overlay when page is ready
-        document.addEventListener('DOMContentLoaded', function() {
-            if (window.AppLoader) {
-                AppLoader.waitForReady();
-            }
-        });
-    </script>
-</body>
-{% endif %}
 </html>

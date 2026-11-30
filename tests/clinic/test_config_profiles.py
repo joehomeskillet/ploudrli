@@ -1,6 +1,7 @@
-"""Clinic config: mode switch, contract loaders, feature locks, client profile.
+"""Clinic config: contract loaders, feature locks, client profile.
 
-Covers the configuration part of S01 (R-042, R-048, R-050).
+Covers the configuration part of S01 (R-042, R-048, R-050). There is no mode
+switch: a leftover CLINIC_MODE, unset, false or true, gives the same policy.
 """
 
 import json
@@ -11,28 +12,36 @@ import pytest
 from src.app import app
 from src.clinic import config
 
-
-@pytest.fixture
-def clinic(monkeypatch):
-    monkeypatch.setenv('CLINIC_MODE', '1')
+LEGACY_FLAG_INPUTS = (None, '0', 'false', '1', 'true')
 
 
-def test_clinic_mode_is_off_by_default(monkeypatch):
-    monkeypatch.delenv('CLINIC_MODE', raising=False)
-    assert config.clinic_mode_enabled() is False
-    # Off means nothing is locked: upstream behaviour stays as it is.
-    assert config.feature_locked('chat') is False
-    assert config.feature_locked('some_unknown_feature') is False
-    assert config.setting_ceiling('enable_auto_deletion') == (False, None)
+@pytest.fixture(params=LEGACY_FLAG_INPUTS, ids=lambda v: f'CLINIC_MODE={v}')
+def clinic(request, monkeypatch):
+    """Every check runs with the retired flag unset, false and true."""
+    if request.param is None:
+        monkeypatch.delenv('CLINIC_MODE', raising=False)
+    else:
+        monkeypatch.setenv('CLINIC_MODE', request.param)
 
 
-@pytest.mark.parametrize('value,expected', [
-    ('1', True), ('true', True), ('TRUE', True), ('yes', True), ('on', True),
-    ('0', False), ('false', False), ('', False), ('nope', False),
-])
-def test_clinic_mode_values(monkeypatch, value, expected):
-    monkeypatch.setenv('CLINIC_MODE', value)
-    assert config.clinic_mode_enabled() is expected
+def test_the_mode_reader_is_gone():
+    assert not hasattr(config, 'clinic_mode_enabled')
+
+
+def test_the_legacy_flag_does_not_change_the_policy(monkeypatch):
+    seen = set()
+    for value in LEGACY_FLAG_INPUTS:
+        if value is None:
+            monkeypatch.delenv('CLINIC_MODE', raising=False)
+        else:
+            monkeypatch.setenv('CLINIC_MODE', value)
+        seen.add((
+            config.feature_locked('public_sharing'),
+            config.feature_locked('some_unknown_feature'),
+            config.setting_ceiling('api_query_tokens_enabled'),
+            config.setting_ceiling('enable_auto_deletion'),
+        ))
+    assert seen == {(True, True, (True, False), (False, None))}
 
 
 def test_contracts_load():
@@ -48,7 +57,7 @@ def test_default_client_profile_is_managed_web_online():
 
 
 @pytest.mark.parametrize('feature', [
-    'public_sharing', 'chat', 'inquire', 'user_webhooks', 'personal_api_tokens',
+    'public_sharing', 'user_webhooks', 'personal_api_tokens',
     'token_query_parameters', 'auto_deletion', 'email_exports', 'speaker_identification',
 ])
 def test_locked_features_in_clinic_mode(clinic, feature):
@@ -117,7 +126,7 @@ def test_setting_without_ceiling_is_untouched(clinic):
     assert config.setting_ceiling('help_center_url') == (False, None)
 
 
-# --- local text model: chat / inquire / generative summary ----------------------
+# --- local text model: generative summary ----------------------
 
 @pytest.mark.parametrize('url', [
     'http://localhost:11434/v1', 'http://127.0.0.1:8000', 'http://127.5.5.5/v1',
@@ -142,8 +151,8 @@ def test_non_local_model_urls(url):
     assert config.is_local_model_url(url) is False
 
 
-@pytest.mark.parametrize('feature', ['chat', 'inquire', 'generative_summary'])
-def test_text_model_features_follow_the_model_host(clinic, monkeypatch, feature):
+def test_text_model_features_follow_the_model_host(clinic, monkeypatch):
+    feature = 'generative_summary'
     monkeypatch.setenv('CLINIC_LOCAL_MODEL_HOSTS', 'ollama')
     monkeypatch.setenv('TEXT_MODEL_BASE_URL', 'https://api.openai.com/v1')
     assert config.feature_locked(feature) is True
@@ -160,7 +169,7 @@ def test_local_model_does_not_unlock_other_features(clinic, monkeypatch):
         assert config.feature_locked(feature) is True
 
 
-def test_text_model_features_are_not_locked_outside_clinic_mode(monkeypatch):
+def test_a_public_text_model_stays_locked_without_the_legacy_flag(monkeypatch):
     monkeypatch.delenv('CLINIC_MODE', raising=False)
     monkeypatch.setenv('TEXT_MODEL_BASE_URL', 'https://api.openai.com/v1')
-    assert config.feature_locked('chat') is False
+    assert config.feature_locked('generative_summary') is True

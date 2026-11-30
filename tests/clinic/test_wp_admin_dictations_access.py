@@ -364,16 +364,29 @@ def test_can_open_content_does_not_write_audit_row(audit_baseline: int):
         )
 
 
-def test_access_is_inert_outside_clinic_mode(monkeypatch):
+@pytest.mark.parametrize("mode", [None, "false"])
+def test_admin_access_does_not_require_clinic_mode(monkeypatch, mode):
+    if mode is None:
+        monkeypatch.delenv("CLINIC_MODE", raising=False)
+    else:
+        monkeypatch.setenv("CLINIC_MODE", mode)
+
     with app.app_context():
         admin = _user("admin", is_admin=True)
         _policy(admin)
-        monkeypatch.delenv("CLINIC_MODE", raising=False)
+        author = _user("author")
+        _policy(author)
+        foreign = _recording(author)
+
+        spec = AdminDictationsQuery(author_user_id=author.id)
+        page = list_dictations(db.session, admin, spec)
+        assert [row.recording_id for row in page.items] == [foreign.id]
 
         with pytest.raises(AdminDictationAccessError) as caught:
-            list_dictations(db.session, admin, AdminDictationsQuery())
-        assert caught.value.code == "clinic_mode_off"
+            list_dictations(db.session, author, spec)
+        assert caught.value.code == "admin_only"
 
-        with pytest.raises(AdminDictationAccessError) as caught:
-            open_content(db.session, admin, 1, "audio")
-        assert caught.value.code == "clinic_mode_off"
+        decision, recording = open_content(db.session, admin, foreign.id, "audio")
+        assert decision.allowed is True
+        assert decision.reason == "admin_full"
+        assert recording is foreign

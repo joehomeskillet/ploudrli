@@ -164,14 +164,15 @@ def test_routing_stale_category_and_untrusted_fields(world):
     assert c2.post(URL, headers=h2, json=_body(world)).json["code"] == "routing_not_allowed"
 
 
-def test_unauthenticated_csrf_and_clinic_mode(world, monkeypatch):
+def test_properties_require_login_and_csrf_without_mode_flag(world, monkeypatch):
+    monkeypatch.delenv("CLINIC_MODE", raising=False)
     assert world["flask"].test_client().get(PREFIX + "/d1/protection").status_code == 401
     c, _ = world["client"](world["author"])
     r = c.post(URL, json=_body(world))
     assert (r.status_code, r.mimetype) == (403, "application/problem+json")
-    monkeypatch.delenv("CLINIC_MODE")
     c, h = world["client"](world["author"])
-    assert c.post(URL, headers=h, json=_body(world)).status_code == 404
+    resp = c.post(URL, headers=h, json=_body(world))
+    assert resp.status_code == 200 and resp.json["priority"] == 128
 
 
 def _protect(w, c, h, dictation="d1", secret=SECRET, version=1):

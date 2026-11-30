@@ -188,6 +188,11 @@ def test_historical_auto_process_recording_is_downloadable_by_owner(env, monkeyp
     user = _user()
     recording_id = _rec(user, path, processing_source='auto_process')
     monkeypatch.setattr('src.api.recordings.get_storage_service', lambda: storage)
+    # Ploudrli: downloading the original needs the explicit audio_export right.
+    from src.clinic import policy
+    own_audio_export = policy.Grant('own', frozenset({'audio_export'}))
+    monkeypatch.setattr(policy, '_grant_providers',
+                        [*policy._grant_providers, lambda uid: [own_audio_export] if uid == user.id else []])
     with app.test_client() as client:
         with client.session_transaction() as session:
             session['_user_id'] = str(user.id)

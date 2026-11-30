@@ -1,10 +1,7 @@
 """Speaker suggestions for synthetic imports through the real Flask and database paths."""
 
 import io
-import os
 import struct
-import subprocess
-import sys
 import wave
 
 from src.app import app, db
@@ -18,16 +15,8 @@ from test_import_centre import _env as _env, _finalize, _upload, _user, env as e
 from test_wp_v8_import_routes import _client, _get
 
 
-def test_suggestion_is_scoped_consent_checked_and_read_only(env, monkeypatch, request):
-    if 'clinic_imports_web' not in app.blueprints:
-        result = subprocess.run(
-            [sys.executable, '-m', 'pytest', request.node.nodeid, '-q', '-p', 'no:cacheprovider', '--timeout=120'],
-            env={**os.environ, 'CLINIC_MODE': '1', 'PYTEST_DATABASE_URI': ''},
-            capture_output=True, text=True, timeout=110, check=False,
-        )
-        assert result.returncode == 0, result.stdout + result.stderr
-        return
-
+def test_suggestion_is_scoped_consent_checked_and_read_only(env, monkeypatch):
+    # SA-47: no mode switch; the in-process app is the clinic product.
     admin, author, lead = (env[key] for key in ('admin', 'author', 'other'))
     peer, outsider = _user('peer'), _user('outside')
     admin.is_admin = True
@@ -133,5 +122,5 @@ def test_suggestion_is_scoped_consent_checked_and_read_only(env, monkeypatch, re
     assert not service_calls
 
     with monkeypatch.context() as patch:
-        patch.delenv('CLINIC_MODE')
+        patch.delenv('CLINIC_MODE', raising=False)
         assert suggestion().status_code == 404

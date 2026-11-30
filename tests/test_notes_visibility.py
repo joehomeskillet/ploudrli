@@ -16,8 +16,8 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
-from src.models import APIToken, Recording, User
-from src.utils.token_auth import hash_token
+from src.models import Recording, User
+from tests.clinic.clinic_support import csrf_header, login as session_client
 
 
 @pytest.fixture
@@ -31,24 +31,14 @@ def world():
                         notes="OWNER PRIVATE: salary numbers", transcription="hello")
         db.session.add(rec)
         db.session.commit()
-        tokens = {}
-        for who in (owner,):
-            p = f"tok-{secrets.token_urlsafe(16)}"
-            db.session.add(APIToken(user_id=who.id, token_hash=hash_token(p), name="n"))
-            tokens[who.id] = p
         db.session.commit()
-        ids = dict(owner=owner.id, rec=rec.id, tokens=tokens)
+        ids = dict(owner=owner.id, rec=rec.id)
     yield ids
     with app.app_context():
         db.session.rollback()
         Recording.query.filter_by(id=ids["rec"]).delete()
-        APIToken.query.filter(APIToken.user_id.in_([ids["owner"]])).delete(synchronize_session=False)
         User.query.filter(User.id.in_([ids["owner"]])).delete(synchronize_session=False)
         db.session.commit()
-
-
-def _h(world, who):
-    return {"Authorization": f"Bearer {world['tokens'][world[who]]}"}
 
 
 def _owner_notes(world):
@@ -57,15 +47,14 @@ def _owner_notes(world):
 
 
 def test_the_owner_reads_the_recording_notes(world):
-    with app.test_client() as c:
-        assert c.get(f"/api/v1/recordings/{world['rec']}/notes",
-                     headers=_h(world, "owner")).get_json()["notes"] == "OWNER PRIVATE: salary numbers"
+    with session_client(world["owner"]) as c:
+        assert c.get(f"/api/v1/recordings/{world['rec']}/notes").get_json()["notes"] == "OWNER PRIVATE: salary numbers"
 
 
 def test_the_owner_still_writes_the_recording_notes(world):
-    with app.test_client() as c:
+    with session_client(world["owner"]) as c:
         assert c.put(f"/api/v1/recordings/{world['rec']}/notes", json={"notes": "new"},
-                     headers=_h(world, "owner")).status_code == 200
+                     headers=csrf_header(c)).status_code == 200
     assert _owner_notes(world) == "new"
 
 

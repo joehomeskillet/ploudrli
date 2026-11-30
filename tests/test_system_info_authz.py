@@ -63,3 +63,21 @@ def test_admin_gets_the_addresses(users):
     body = resp.get_json()
     assert all(k in body for k in ADDRESS_KEYS)
     assert body['version']
+
+
+@pytest.mark.parametrize('mode', [None, 'false', 'true'])
+def test_recording_preflight_is_scoped_and_not_cached(users, monkeypatch, mode):
+    if mode is None:
+        monkeypatch.delenv('CLINIC_MODE', raising=False)
+    else:
+        monkeypatch.setenv('CLINIC_MODE', mode)
+    path = '/api/config?recording_preflight=1'
+    assert app.test_client().get(path).status_code == 401
+    for user_id in users.values():
+        client = app.test_client()
+        with client.session_transaction() as sess:
+            sess['_user_id'] = str(user_id)
+        response = client.get(path)
+        assert response.status_code == 200
+        assert response.get_json() == {'routable': False}
+        assert response.headers['Cache-Control'] == 'no-store'

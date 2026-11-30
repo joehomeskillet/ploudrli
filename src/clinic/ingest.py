@@ -28,10 +28,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from src.clinic import batch_import_plan, decoder, pools, recipient_defaults, workflow
-from src.clinic.audio_revisions import init_audio_revision
-from src.clinic.config import clinic_mode_enabled
+from src.clinic.audio_revisions import current_audio_revision, init_audio_revision
 from src.clinic.migration_import_intent_metadata import IntentMetadataError, _title
-from src.clinic.models import ClinicDictation, ClinicOriginal
+from src.clinic.models import ClinicAudioRevision, ClinicDictation, ClinicOriginal
 from src.database import db
 from src.models import ProcessingJob, Recording, User
 from src.services.storage import get_storage_service
@@ -95,6 +94,32 @@ def probe_original_duration_ms(path: Path, content_hash: str) -> int:
     if result.duration_s is None or result.duration_s < 0.001:
         raise IngestError('audio_too_short')
     return int(result.duration_s * 1000)
+
+
+def init_deferred_audio_revision(dictation: ClinicDictation, root: str) -> ClinicAudioRevision | None:
+    """Create the initial audio revision that ingest deferred after a failed duration probe.
+
+    Idempotent: an existing head is returned unchanged. Returns ``None`` while
+    the original is missing or still cannot be decoded. The original is only
+    read. The caller owns the transaction.
+    """
+    head = current_audio_revision(dictation)
+    if head is not None:
+        return head
+    original = (ClinicOriginal.query.filter_by(dictation_id=dictation.id)
+                .order_by(ClinicOriginal.created_at, ClinicOriginal.id).first())
+    if original is None:
+        return None
+    try:
+        path = Path(local_path_from_key(root, original.storage_key))
+        duration_ms = probe_original_duration_ms(path, original.content_hash)
+    except IngestError as error:
+        logger.info('clinic ingest: initial audio revision of %s still deferred (%s)', dictation.id, error.code)
+        return None
+    except (OSError, RuntimeError, ValueError) as error:
+        logger.warning('clinic ingest: original of %s not readable (%s)', dictation.id, type(error).__name__)
+        return None
+    return init_audio_revision(dictation, original, duration_ms)
 
 
 def _commit() -> None:
@@ -306,19 +331,18 @@ class IngestService:
             raise IngestError('invalid', 'author_user_id does not exist')
         duration_ms = None
         import_path = None
-        if clinic_mode_enabled():
-            try:
-                duration_ms = probe_original_duration_ms(dest, digest)
-            except IngestError as error:
-                # Keep the immutable receipt even when the media cannot yet be decoded.
-                logger.warning('clinic ingest: initial audio revision deferred (%s)', error.code)
-            if origin in ('agent', 'batch'):
-                import_path = dest
-            else:
-                # Decoding can take time. Recheck for a receipt published meanwhile.
-                existing = _existing(storage_key)
-                if existing is not None:
-                    return _reuse(existing, digest, size, author_user_id)
+        try:
+            duration_ms = probe_original_duration_ms(dest, digest)
+        except IngestError as error:
+            # Keep the immutable receipt even when the media cannot yet be decoded.
+            logger.warning('clinic ingest: initial audio revision deferred (%s)', error.code)
+        if origin in ('agent', 'batch'):
+            import_path = dest
+        else:
+            # Decoding can take time. Recheck for a receipt published meanwhile.
+            existing = _existing(storage_key)
+            if existing is not None:
+                return _reuse(existing, digest, size, author_user_id)
         metadata = None
         if import_path is not None and intent_metadata is not None:
             defaults = _file_defaults(import_path, import_defaults or ImportDefaults())

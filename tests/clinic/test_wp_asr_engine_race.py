@@ -90,10 +90,11 @@ def test_clinic_mode_without_job_record_sends_no_admin_prompt_or_hotwords(ctx):
     assert ADMIN["admin_default_hotwords"] not in str(request)
 
 
-def test_clinic_mode_off_keeps_admin_defaults(ctx, monkeypatch):
-    monkeypatch.delenv("CLINIC_MODE")
+def test_without_legacy_flag_asr_still_requires_bound_hints(ctx, monkeypatch):
+    monkeypatch.delenv("CLINIC_MODE", raising=False)
     rec = _recording(ctx)
     connector = _connector()
     _run(rec, connector)
     request = _request(connector)
-    assert request.prompt == "Admin Prompt" and request.hotwords == "AdminWort"
+    assert request.prompt is None and request.hotwords is None
+    assert ADMIN["admin_default_hotwords"] not in str(request)

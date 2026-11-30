@@ -216,9 +216,8 @@ FALLBACK_LANGUAGE = 'en'
 
 
 def default_language() -> str:
-    """Language used when nothing selects one: German in clinic mode, else English."""
-    from src.clinic.config import clinic_mode_enabled
-    return 'de' if clinic_mode_enabled() else FALLBACK_LANGUAGE
+    """Language used when nothing selects one."""
+    return 'de'
 
 
 # {{name}}, the placeholder syntax interpolate() in static/js/i18n.js fills.
@@ -256,7 +255,7 @@ def request_language() -> str:
 
     The signed-in user's interface language comes first, then the
     Accept-Language header. Without a preference the default language is
-    used (German in clinic mode, else English).
+    used (German).
     """
     from flask import has_request_context, request
     if not has_request_context():

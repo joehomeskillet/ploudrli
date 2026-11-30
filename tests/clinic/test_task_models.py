@@ -67,7 +67,12 @@ def api(scene, monkeypatch):
         server.server_close()
 
 
-def test_rights_validation_and_conflict_leave_all_models_unchanged(api):
+@pytest.mark.parametrize('legacy_mode', ['1', None, '0'])
+def test_rights_validation_and_conflict_leave_all_models_unchanged(api, monkeypatch, legacy_mode):
+    if legacy_mode is None:
+        monkeypatch.delenv('CLINIC_MODE', raising=False)
+    else:
+        monkeypatch.setenv('CLINIC_MODE', legacy_mode)
     scene, _, _, _, _ = api
     client, _, signin, _, _, _, other, admin, _ = scene
     assert client.get(URL).status_code == 401
@@ -76,7 +81,9 @@ def test_rights_validation_and_conflict_leave_all_models_unchanged(api):
     db.session.commit()
     assert client.get(URL).status_code == 403
     hdr = signin(admin)
-    snapshot = client.get(URL).json
+    response = client.get(URL)
+    assert response.status_code == 200
+    snapshot = response.json
     values = dict(asr_gpu='whisper-1', asr_cpu='lokal/Größe:3', summary='gemma-v1')
     def save(rev, models):
         return client.put(URL, headers=hdr, json=dict(revision=rev, models=models))

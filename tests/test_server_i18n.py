@@ -24,8 +24,8 @@ from src.utils.localization import (
 # ---------------------------------------------------------------------------
 
 def test_translate_returns_the_requested_language():
-    assert translate('server.flash.loginFailed', 'de') == 'Falsche E-Mail-Adresse oder falsches Passwort.'
-    assert translate('server.flash.loginFailed', 'en') == 'Wrong email or password.'
+    assert translate('server.flash.loginRequired', 'de') == 'Melden Sie sich an, um diese Seite zu sehen.'
+    assert translate('server.flash.loginRequired', 'en') == 'Sign in to see this page.'
 
 
 def test_translate_interpolates_double_brace_placeholders():
@@ -50,9 +50,9 @@ def test_translate_falls_back_to_english_for_a_key_missing_in_the_language():
         assert translate('server.only', 'de') == 'English only'
 
 
-def test_translate_unknown_language_falls_back_to_english():
-    assert translate('server.flash.loginFailed', 'xx') == 'Wrong email or password.'
-    assert translate('server.flash.loginFailed', '../../etc/passwd') == 'Wrong email or password.'
+def test_translate_unknown_language_falls_back_to_german():
+    assert translate('server.flash.loginRequired', 'xx') == 'Melden Sie sich an, um diese Seite zu sehen.'
+    assert translate('server.flash.loginRequired', '../../etc/passwd') == 'Melden Sie sich an, um diese Seite zu sehen.'
 
 
 @pytest.mark.parametrize('code,expected', [
@@ -93,7 +93,7 @@ def test_format_number_groups_and_rounds_in_the_language():
     assert format_number(1234567, 'de') == '1.234.567'
     assert format_number(1234.25, 'de', max_fraction_digits=1) == '1.234,3'  # half up
     assert format_number(9.0, 'en', max_fraction_digits=1) == '9'
-    assert format_number(1234, 'xx') == '1,234'  # unknown language: English
+    assert format_number(1234, 'xx') == '1.234'
 
 
 def test_format_number_uses_the_request_language_by_default():
@@ -102,9 +102,9 @@ def test_format_number_uses_the_request_language_by_default():
         assert format_file_size(1536000) == '1,5 MB'
 
 
-def test_outside_a_request_the_language_is_english():
-    assert request_language() == 'en'
-    assert translate('server.flash.loginFailed') == 'Wrong email or password.'
+def test_outside_a_request_the_language_is_german():
+    assert request_language() == 'de'
+    assert translate('server.flash.loginRequired') == 'Melden Sie sich an, um diese Seite zu sehen.'
 
 
 @pytest.mark.parametrize('header,expected', [
@@ -112,16 +112,16 @@ def test_outside_a_request_the_language_is_english():
     ('fr-CA', 'fr'),
     ('pt', 'pt-BR'),
     ('zh-CN,zh;q=0.9', 'zh'),
-    ('xx-YY', 'en'),
+    ('xx-YY', 'de'),
 ])
 def test_anonymous_requests_use_accept_language(header, expected):
     with app.test_request_context('/', headers={'Accept-Language': header}):
         assert request_language() == expected
 
 
-def test_anonymous_request_without_accept_language_is_english():
+def test_anonymous_request_without_accept_language_is_german():
     with app.test_request_context('/'):
-        assert translate('server.flash.loginFailed') == 'Wrong email or password.'
+        assert translate('server.flash.loginRequired') == 'Melden Sie sich an, um diese Seite zu sehen.'
 
 
 # ---------------------------------------------------------------------------
@@ -157,26 +157,24 @@ def _flashes(client):
 
 def test_flash_follows_the_users_interface_language(make_user):
     uid = make_user('de')
-    prev = app.config.get('WTF_CSRF_ENABLED')
-    app.config['WTF_CSRF_ENABLED'] = False
-    try:
-        client = app.test_client()
-        with client.session_transaction() as s:
-            s['_user_id'] = str(uid)
-            s['_fresh'] = True
-        # Accept-Language disagrees on purpose: the saved setting wins.
-        resp = client.post('/change_password', data={'new_password': 'x', 'confirm_password': 'x'},
-                           headers={'Accept-Language': 'fr'})
-        assert resp.status_code == 302
-        assert _flashes(client) == ['Das aktuelle Passwort ist erforderlich.']
-    finally:
-        app.config['WTF_CSRF_ENABLED'] = prev
+    from tests.clinic.clinic_support import csrf_header
+
+    client = _session_client(uid)
+    resp = client.post('/account', data={'user_name': 'Synthetic Name'},
+                       headers={**csrf_header(client), 'Accept-Language': 'fr'})
+    assert resp.status_code == 302
+    assert _flashes(client) == ['Kontodaten gespeichert']
 
 
-def test_flash_for_anonymous_visitor_uses_accept_language():
+def test_anonymous_visitor_is_sent_to_the_clinic_sign_in_without_a_flash():
+    # Clinic answer (the clinic unauthorized handler always applies): the
+    # browser goes to the sign-in page with the page to return to; the stock
+    # "please sign in" flash is not set.
     client = app.test_client()
-    client.get('/account', headers={'Accept-Language': 'es-MX,es;q=0.9'})
-    assert _flashes(client) == ['Inicie sesión para ver esta página.']
+    r = client.get('/account', headers={'Accept-Language': 'es-MX,es;q=0.9'})
+    assert r.status_code == 302
+    assert r.headers['Location'] == '/login?next=/account'
+    assert _flashes(client) == []
 
 
 # ---------------------------------------------------------------------------
@@ -204,12 +202,14 @@ def _budget(tracker, uid, used, budget_field, budget):
 
 def test_token_budget_messages_use_the_users_language(make_user):
     from src.services.token_tracking import token_tracker
-    de, en = make_user('de'), make_user(None)
+    de, en, unset = make_user('de'), make_user('en'), make_user(None)
     assert _budget(token_tracker, de, 1200, 'monthly_token_budget', 1000) == (
         False, 120.0, 'Monatliches Token-Budget aufgebraucht (120\xa0%). '
         'Bitten Sie Ihren Administrator um mehr.')
     assert _budget(token_tracker, en, 853, 'monthly_token_budget', 1000) == (
         True, 85.3, '85.3% of your monthly token budget used.')
+    assert _budget(token_tracker, unset, 853, 'monthly_token_budget', 1000) == (
+        True, 85.3, '85,3\xa0% Ihres monatlichen Token-Budgets verbraucht.')
     assert _budget(token_tracker, en, 100, 'monthly_token_budget', 1000) == (True, 10.0, None)
 
 
@@ -236,40 +236,44 @@ def _session_client(uid):
 
 
 @pytest.mark.parametrize('lang,text', [
-    ('de', 'Aufnahme nicht gefunden'), ('fr', 'Enregistrement introuvable'),
-    (None, 'Recording not found'),
+    ('de', 'Keine Sprecherzuordnung übermittelt'), ('fr', "Aucune correspondance d'orateurs fournie"),
+    (None, 'Keine Sprecherzuordnung übermittelt'),
     # An unknown saved language falls back to Accept-Language (ru here).
-    ('xx', 'Запись не найдена'),
+    ('xx', 'Карта спикеров не передана'),
 ])
 def test_api_error_follows_the_users_language_with_a_stable_code(make_user, lang, text):
+    # A handler error on an own recording. A missing or foreign id never reaches
+    # the handler: the clinic guard answers it first (next test).
     uid = make_user(lang)
+    with app.app_context():
+        from src.models import Recording
+        recording = Recording(user_id=uid, title='i18n', status='COMPLETED', original_filename='a.wav')
+        db.session.add(recording)
+        db.session.commit()
+        recording_id = recording.id
     prev = app.config.get('WTF_CSRF_ENABLED')
     app.config['WTF_CSRF_ENABLED'] = False
     try:
-        resp = _session_client(uid).post('/recording/999999999/update_speakers', json={},
+        resp = _session_client(uid).post(f'/recording/{recording_id}/update_speakers', json={},
                                          headers={'Accept-Language': 'ru'} if lang else {})
     finally:
         app.config['WTF_CSRF_ENABLED'] = prev
-    assert resp.status_code == 404
-    assert resp.get_json() == {'error': text, 'code': 'recording_not_found'}
+        with app.app_context():
+            db.session.delete(db.session.get(Recording, recording_id))
+            db.session.commit()
+    assert resp.status_code == 400
+    assert resp.get_json() == {'error': text, 'code': 'no_speaker_map'}
 
 
-def test_api_v1_token_error_keeps_its_existing_code(make_user):
-    import secrets
-    from src.models import APIToken
-    from src.utils.token_auth import hash_token
+def test_api_v1_missing_recording_gets_the_guard_not_found(make_user):
+    # Clinic answer: the guard refuses a missing recording before the handler,
+    # with the same 404 body as a foreign one.
+    from tests.clinic.clinic_support import login
+
     uid = make_user('de')
-    plain = f'tok-{secrets.token_urlsafe(16)}'
-    with app.app_context():
-        db.session.add(APIToken(user_id=uid, token_hash=hash_token(plain), name='i18n'))
-        db.session.commit()
-    resp = app.test_client().get('/api/v1/recordings/999999999/external-refs',
-                                 headers={'Authorization': f'Bearer {plain}'})
+    resp = login(uid).get('/api/v1/recordings/999999999')
     assert resp.status_code == 404
-    assert resp.get_json() == {'error': 'Aufnahme nicht gefunden', 'code': 'not_found'}
-    with app.app_context():
-        APIToken.query.filter_by(user_id=uid).delete()
-        db.session.commit()
+    assert resp.get_json() == {'error': 'not found', 'code': 'not_found'}
 
 
 def test_api_error_for_anonymous_request_uses_accept_language():
@@ -299,4 +303,4 @@ def test_lazy_translation_resolves_when_used():
     with app.test_request_context('/', headers={'Accept-Language': 'fr'}):
         assert str(text) == "Ce champ est obligatoire."
     with app.test_request_context('/'):
-        assert str(text) == 'This field is required.'
+        assert str(text) == 'Dieses Feld ist erforderlich.'

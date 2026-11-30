@@ -4,6 +4,7 @@ import json
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
+from unittest.mock import Mock
 
 import pytest
 from flask import Flask
@@ -100,6 +101,36 @@ def scene(tmp_path, monkeypatch, request):
             def signin(uid):
                 return {'X-CSRF-Token': client.get(f'/test-login/{uid}').get_data(as_text=True)}
             yield client, url, signin, calls, row, owner.id, other.id, admin.id, source
+
+
+@pytest.mark.parametrize('public_client', [False, True])
+def test_unlinked_follow_up_local_transport_and_fallback(scene, monkeypatch, public_client):
+    from src.clinic.follow_up import run_follow_up
+    from src.tasks import processing
+
+    browser, _, _, calls, _, owner, *_ = scene
+    recording = Recording(user_id=owner, original_filename='synthetic.wav',
+                          transcription='Ein neutraler synthetischer Text.', status='SUMMARIZING')
+    db.session.add(recording)
+    db.session.commit()
+    monkeypatch.delenv('CLINIC_MODE', raising=False)
+    client = Mock(base_url='https://example.invalid/v1') if public_client else llm.client
+    monkeypatch.setattr(processing, 'client', client)
+
+    run_follow_up(browser.application.app_context(), recording.id, {'summarize': True})
+    db.session.refresh(recording)
+
+    assert recording.status == 'COMPLETED'
+    assert recording.transcription == 'Ein neutraler synthetischer Text.'
+    if public_client:
+        client.with_options.assert_not_called()
+        assert calls == []
+        assert recording.title == 'synthetic'
+        assert recording.summary == '[Summary skipped: local text model required]'
+    else:
+        assert len(calls) == 2
+        assert recording.title == 'Synthetisches Ergebnis.'
+        assert recording.summary == 'Synthetisches Ergebnis.'
 
 
 def test_explicit_regular_queue_uses_corrected_text_and_is_independent_of_title(scene, monkeypatch):

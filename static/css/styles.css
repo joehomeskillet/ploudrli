@@ -1,5 +1,3 @@
-@import './tokens.css';
-
 /* Clinic tables and drawers keep their own scroll containers. */
 @scope (html:has(> body:is(.v8-ui, .v8-focus))) {
     :scope, body { overflow-x: clip; }
@@ -437,13 +435,6 @@ main {
     overflow-y: auto; /* Allow scrolling on main */
 }
 
-/* Inquire-mode page uses a separate Vue root; same keyboard-safe sizing so the
-   chat input never gets pushed under the on-screen keyboard. */
-#inquire-app {
-    height: 100vh;
-    height: var(--app-height, 100dvh);
-}
-
 /* When a text field is focused (keyboard up, .keyboard-open set on <html> by
    the head script), hide the mobile audio player + bottom tab nav. They're not
    useful while typing and would only steal the limited space above the
@@ -526,12 +517,7 @@ main {
 }
 
 /* Standardize border radius for all content boxes */
-.transcription-box, 
-.summary-box, 
-.chat-container,
-textarea,
-div[v-if="!editingParticipants"],
-div[v-if="!editingNotes"] {
+.transcription-box, .summary-box, textarea, div[v-if="!editingParticipants"], div[v-if="!editingNotes"] {
     border-radius: 0.75rem !important; /* rounded-xl */
 }
 
@@ -593,13 +579,6 @@ div[v-if="!editingNotes"] {
 }
 
 /* Chat section - takes up remaining space */
-.chat-section {
-    flex: 1;
-    min-height: 0; /* Allows flex to work properly */
-    overflow-y: auto; /* Changed from hidden to auto to enable scrolling */
-    display: flex;
-    flex-direction: column;
-}
 
 .tab-content-box {
     flex: 1;
@@ -608,12 +587,6 @@ div[v-if="!editingNotes"] {
     height: 100%; /* Fill available height */
     display: flex;
     flex-direction: column;
-}
-
-.chat-content-box {
-    flex: 1;
-    overflow-y: auto;
-    min-height: 0; /* Allows flex to work properly */
 }
 .metadata-panel {
     background-color: var(--bg-tertiary);
@@ -779,54 +752,6 @@ div[v-if="!editingNotes"] {
  }
  
  /* Modern chat section styles */
- .chat-container {
-     border: 1px solid #e5e7eb;
-     border-radius: 0.75rem;
-     display: flex;
-     flex-direction: column;
-     height: 100%;
-     min-height: 300px; /* Minimum height for chat container */
-     box-shadow: 0 1px 3px rgba(0,0,0,0.05);
-     overflow: hidden;
- }
- 
- .chat-messages {
-     flex-grow: 1;
-     overflow-y: auto;
-     padding: 1.25rem;
- }
- 
- .chat-input-container {
-     border-top: 1px solid #e5e7eb;
-     padding: 0.75rem;
-     display: flex;
-     background-color: var(--bg-tertiary);
- }
- 
- .message {
-     margin-bottom: 1.25rem;
-     max-width: 80%;
-     box-shadow: 0 1px 2px rgba(0,0,0,0.05);
-     line-height: 1.5;
- }
- 
- .user-message {
-     background-color: var(--accent-primary);
-     color: var(--text-accent-contrast);
-     border-radius: 1.25rem 1.25rem 0.25rem 1.25rem;
-     padding: 0.875rem 1rem;
-     margin-left: auto;
-     border: 1px solid var(--border-accent);
- }
- 
- .ai-message {
-     background-color: var(--bg-tertiary);
-     color: var(--text-primary);
-     border-radius: 1.25rem 1.25rem 1.25rem 0.25rem;
-     padding: 0.875rem 1rem;
-     border: 1px solid var(--border-secondary);
-     overflow-x: auto; /* Enable horizontal scrolling for wide content like tables */
- }
 
  
  .copyable {
@@ -834,25 +759,21 @@ div[v-if="!editingNotes"] {
  }
  
  /* Markdown styling */
- .ai-message h1, .ai-message h2, .ai-message h3,
- .summary-box h1, .summary-box h2, .summary-box h3,
- .notes-box h1, .notes-box h2, .notes-box h3 {
+ .summary-box h1, .summary-box h2, .summary-box h3, .notes-box h1, .notes-box h2, .notes-box h3 {
      font-weight: 600;
      margin-top: 1rem;
      margin-bottom: 0.5rem;
  }
  
- .ai-message h1, .summary-box h1, .notes-box h1 { font-size: 1.25rem; }
- .ai-message h2, .summary-box h2, .notes-box h2 { font-size: 1.15rem; }
- .ai-message h3, .summary-box h3, .notes-box h3 { font-size: 1.05rem; }
+ .summary-box h1, .notes-box h1 { font-size: 1.25rem; }
+ .summary-box h2, .notes-box h2 { font-size: 1.15rem; }
+ .summary-box h3, .notes-box h3 { font-size: 1.05rem; }
 
- .ai-message p, .summary-box p, .notes-box p {
+ .summary-box p, .notes-box p {
      margin-bottom: 0.75rem;
  }
 
- .ai-message ul, .ai-message ol,
- .summary-box ul, .summary-box ol,
- .notes-box ul, .notes-box ol {
+ .summary-box ul, .summary-box ol, .notes-box ul, .notes-box ol {
      margin-left: 1.5rem;
      margin-right: 0.5rem;
      margin-bottom: 0.75rem;
@@ -866,10 +787,10 @@ div[v-if="!editingNotes"] {
      word-break: break-word;
  }
  
- .ai-message ul, .summary-box ul, .notes-box ul { list-style-type: disc; }
- .ai-message ol, .summary-box ol, .notes-box ol { list-style-type: decimal; }
+ .summary-box ul, .notes-box ul { list-style-type: disc; }
+ .summary-box ol, .notes-box ol { list-style-type: decimal; }
 
- .ai-message li, .summary-box li, .notes-box li {
+ .summary-box li, .notes-box li {
     display: list-item;
     margin-bottom: 0.25rem;
     width: auto;
@@ -880,7 +801,7 @@ div[v-if="!editingNotes"] {
     hyphens: auto;
  }
  
- .ai-message code, .summary-box code, .notes-box code {
+ .summary-box code, .notes-box code {
      background-color: var(--bg-tertiary);
     color: var(--text-primary);
      padding: 0.125rem 0.25rem;
@@ -891,7 +812,7 @@ div[v-if="!editingNotes"] {
      overflow-wrap: break-word;
  }
  
- .ai-message pre, .summary-box pre, .notes-box pre {
+ .summary-box pre, .notes-box pre {
      background-color: var(--bg-tertiary);
      color: var(--text-primary);
      padding: 0.75rem;
@@ -903,7 +824,7 @@ div[v-if="!editingNotes"] {
      margin-bottom: 0.75rem;
  }
  
- .ai-message pre code, .summary-box pre code, .notes-box pre code {
+ .summary-box pre code, .notes-box pre code {
      background-color: transparent;
      padding: 0;
      border-radius: 0;
@@ -920,26 +841,24 @@ div[v-if="!editingNotes"] {
      overflow-x: auto;
  }
 
- .ai-message table, .summary-box table, .notes-box table {
+ .summary-box table, .notes-box table {
      border-collapse: collapse;
      width: 100%;
      margin-bottom: 0.75rem;
  }
  
- .ai-message th, .ai-message td,
- .summary-box th, .summary-box td,
- .notes-box th, .notes-box td {
+ .summary-box th, .summary-box td, .notes-box th, .notes-box td {
      border: 1px solid var(--border-secondary); /* Use theme variable */
      padding: 0.5rem;
      text-align: left;
  }
  
- .ai-message th, .summary-box th, .notes-box th {
+ .summary-box th, .notes-box th {
      background-color: var(--bg-tertiary); /* Use theme variable */
      font-weight: 600;
  }
  
- .ai-message blockquote, .summary-box blockquote, .notes-box blockquote {
+ .summary-box blockquote, .notes-box blockquote {
      border-left: 4px solid var(--border-secondary); /* Use theme variable */
      padding-left: 1rem;
      margin-left: 0;
@@ -2506,13 +2425,6 @@ body {
     }
 
 /* Desktop chat input textarea styling */
-.chat-input-container textarea {
-    min-height: calc(1.5em * 3 + 1rem); /* Approx 3 lines with padding */
-    max-height: calc(1.5em * 6 + 1rem); /* Approx 6 lines with padding */
-    overflow-y: auto; /* Allow scrolling after max-height */
-    line-height: 1.5; /* Consistent line height */
-    font-family: inherit; /* Use the same font as the rest of the app */
-}
     
     .mobile-chat-input button {
         padding: 0.5rem 1rem;
@@ -2983,12 +2895,7 @@ body {
 }
 
 /* Prevent layout shifts when grid span changes */
-.main-content-area .recording-header,
-.main-content-area .participants-section,
-.main-content-area .transcription-section,
-.main-content-area .tab-section,
-.main-content-area .audio-section,
-.main-content-area .chat-section {
+.main-content-area .recording-header, .main-content-area .participants-section, .main-content-area .transcription-section, .main-content-area .tab-section, .main-content-area .audio-section {
     width: 100% !important;
     max-width: none !important;
 }
@@ -5827,151 +5734,6 @@ select:disabled {
     outline: 2px solid var(--border-focus);
     outline-offset: -2px;
 }
-
-/* Chat timestamp chips: the recording chat cites moments as bracketed
-   transcript timestamps; they render as clickable pills (same visual
-   language as Inquire citation chips) that seek the in-view player. */
-.chat-ts-chip {
-    display: inline-block;
-    background-color: var(--bg-accent);
-    color: var(--text-accent);
-    border: 1px solid var(--border-accent, var(--border-secondary));
-    border-radius: 9999px;
-    padding: 0.14em 0.55em;
-    font-size: 0.78em;
-    /* Baseline-align the chip's own text with the surrounding sentence and
-       let the pill wrap it symmetrically. Unlike a fixed -0.35em nudge on a
-       tall inline-block (the first attempt), this stays optically in-line at
-       every bubble font size and layout. */
-    line-height: 1.1;
-    vertical-align: baseline;
-    font-family: inherit;
-    cursor: pointer;
-    margin: 0 0.1em;
-    white-space: nowrap;
-}
-.chat-ts-chip::before {
-    content: "\25B8";  /* small play triangle */
-    margin-right: 0.3em;
-    font-size: 0.9em;
-}
-.chat-ts-chip:hover {
-    border-color: var(--border-focus);
-}
-
-/* Segment citations in the recording chat (Ambrose phase 2a): a numbered
-   marker that seeks the player, and the sources list under the answer. A
-   quote not found in its segment gets a dashed marker and a note. */
-.chat-cite {
-    display: inline-block;
-    min-width: 1.6em;
-    padding: 0.05em 0.4em;
-    margin: 0 0.1em;
-    border-radius: 9999px;
-    border: 1px solid var(--border-accent, var(--border-secondary));
-    background-color: var(--bg-accent);
-    color: var(--text-accent);
-    font-family: inherit;
-    font-size: 0.72em;
-    font-variant-numeric: tabular-nums;
-    line-height: 1.25;
-    text-align: center;
-    vertical-align: 0.12em;
-    cursor: pointer;
-}
-.chat-cite:hover {
-    border-color: var(--border-focus);
-}
-.chat-cite--unverified,
-.chat-cite:disabled {
-    border-style: dashed;
-}
-.chat-cite:disabled {
-    cursor: default;
-}
-.chat-sources {
-    margin-top: var(--sp-2);
-    padding-top: var(--sp-2);
-    border-top: 1px solid var(--border-primary);
-    font-size: 0.85em;
-}
-.chat-sources__label {
-    margin-bottom: var(--sp-1);
-    font-size: 0.85em;
-    font-weight: 600;
-    color: var(--text-muted);
-}
-.chat-sources--folded > summary.chat-sources__label {
-    margin-bottom: 0;
-    cursor: pointer;
-    user-select: none;
-}
-.chat-sources--folded[open] > summary.chat-sources__label {
-    margin-bottom: var(--sp-1);
-}
-.chat-sources--folded > summary.chat-sources__label:hover {
-    color: var(--text-secondary);
-}
-.chat-sources ol {
-    margin: 0;
-    padding-inline-start: 1.4em;
-    list-style: decimal;
-}
-.chat-sources li {
-    margin: 0.25em 0;
-    color: var(--text-secondary);
-}
-.chat-sources li > * + * {
-    margin-inline-start: 0.35em;
-}
-.chat-sources .chat-ts-chip {
-    margin: 0;
-}
-.chat-sources__speaker {
-    font-weight: 600;
-    color: var(--text-primary);
-}
-.chat-sources__unverified {
-    font-style: italic;
-    color: var(--text-muted);
-}
-
-/* AssistantChat (Ambrose phase 2b, templates/components/assistant/chat.html):
-   a citation of another recording opens it at the cited time; the steps of a
-   turn, open while it runs and folded into one line after; the thinking row;
-   "Jump to latest" while the user reads further up; the "Search in" chip
-   and its popover in the recording panel. */
-.chat-cite--link {
-    width: auto;
-    text-decoration: none;
-    white-space: nowrap;
-}
-.chat-sources__title {
-    color: var(--text-accent);
-    text-decoration: none;
-}
-.chat-sources__title:hover { text-decoration: underline; }
-.assistant-timeline { position: relative; }
-.assistant-steps {
-    margin-bottom: var(--sp-2);
-    padding-bottom: var(--sp-2);
-    border-bottom: 1px solid var(--border-primary);
-    font-size: var(--fs-meta, 0.75rem);
-    color: var(--text-secondary);
-}
-.assistant-steps__line {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--sp-2);
-    color: var(--text-muted);
-    background: none;
-    border: 0;
-    padding: 0;
-    cursor: pointer;
-    text-align: start;
-}
-.assistant-steps__line:hover { color: var(--text-secondary); }
-.assistant-steps__line + .assistant-steps__list { margin-top: var(--sp-2); }
 .assistant-step {
     display: flex;
     align-items: flex-start;
@@ -5987,55 +5749,7 @@ select:disabled {
 }
 .assistant-step__icon.is-running { color: var(--text-accent); }
 .assistant-step__detail { color: var(--text-muted); }
-.assistant-waiting {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-2);
-    width: fit-content;
-}
-/* A recording's row while Ambrose answers in its chat with another
-   recording open (components/assistant/answering-mark.html). */
-.assistant-answering {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    margin-inline-end: var(--sp-1, 4px);
-    color: var(--text-accent);
-    font-size: 11px;
-    line-height: 1;
-    animation: assistant-answering-pulse 1.6s ease-in-out infinite;
-}
-@keyframes assistant-answering-pulse { 0%, 100% { opacity: 0.9; } 50% { opacity: 0.35; } }
 /* The same place when the recording has a chat in this tab and no answer is arriving. */
-.assistant-answering--idle {
-    color: var(--text-muted);
-    animation: none;
-}
-@media (prefers-reduced-motion: reduce) { .assistant-answering { animation: none; } }
-.assistant-composer__bar {
-    display: flex;
-    justify-content: center;
-    margin-bottom: var(--sp-2);
-}
-.assistant-jump {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4em;
-    padding: 0.15em 0.7em;
-    border-radius: 999px;
-    border: 1px solid var(--border-secondary);
-    background: var(--bg-secondary);
-    color: var(--text-secondary);
-    font-size: var(--fs-label, 0.75rem);
-    line-height: 1.5;
-    white-space: nowrap;
-    cursor: pointer;
-}
-.assistant-jump:hover { color: var(--text-primary); border-color: var(--border-focus); }
-.inquire-composer {
-    border-top-color: var(--border-primary);
-    background: var(--bg-secondary);
-}
 
 /* ------------------------------------------------------------------ */
 /* Identify Speakers modal (templates/modals/speaker-modal.html, #395) */
@@ -6404,12 +6118,6 @@ select:disabled {
 /* Colour-scheme dialog: the selected card has the accent fill, on which the
    muted description fell under 4.5:1 in several themes. */
 .color-scheme-option.active .color-scheme-description { color: var(--text-secondary); }
-
-/* Recording header below 1280px: the title, its edit buttons and the recording
-   actions share one row; Inquire and New Recording drop their labels (icon and
-   accessible name stay) so the title keeps room instead of its buttons running
-   under the actions. Below 1024px the lesser actions also move into the More
-   menu (themes/default/header-actions.html). */
 @media (max-width: 1279px) {
     .app-header--detail .header-action__label { display: none; }
 }
@@ -6514,14 +6222,14 @@ select:disabled {
    theme sets with --hdr-icon-w / --hdr-icon-h. The id selector outranks the
    themes' own header button sizes.
 
-   The legacy headers use these rules in the main app, share page, Ask Ambrose,
+   The legacy headers use these rules in the main app, share page,
    account, admin and group pages. Theme files use the same :is() list.
    :is() keeps the specificity of #app > header. */
 :root { --hdr-icon-w: 36px; --hdr-icon-h: 36px; }
 @media (max-width: 639px) {
     :root { --hdr-icon-w: 40px; --hdr-icon-h: 40px; }
 }
-:is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) .btn.header-action[data-user-menu-toggle] {
+:is(#app > header, #global-header:where(:not(.clinic-header))) .btn.header-action[data-user-menu-toggle] {
     background: var(--bg-accent);
     color: var(--text-accent);
     border-color: transparent;
@@ -6537,7 +6245,7 @@ select:disabled {
     }
 }
 @media (max-width: 1023px) {
-    :is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) .btn.header-action[data-user-menu-toggle] {
+    :is(#app > header, #global-header:where(:not(.clinic-header))) .btn.header-action[data-user-menu-toggle] {
         width: var(--hdr-icon-w);
         min-width: var(--hdr-icon-w);
         height: var(--hdr-icon-h);
@@ -6547,7 +6255,7 @@ select:disabled {
     }
 }
 @media (max-width: 639px) {
-    :is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) .btn.header-action {
+    :is(#app > header, #global-header:where(:not(.clinic-header))) .btn.header-action {
         width: var(--hdr-icon-w);
         min-width: var(--hdr-icon-w);
         height: var(--hdr-icon-h);
@@ -6577,63 +6285,63 @@ code, kbd, samp, pre {
     font-family: var(--ui-font-mono, 'JetBrains Mono', ui-monospace, monospace);
 }
 
-:is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) {
+:is(#app > header, #global-header:where(:not(.clinic-header))) {
     background-color: var(--brand-primary) !important;
     color: var(--brand-canvas) !important;
     border-bottom: 1px solid rgba(0, 0, 0, 0.2) !important;
 }
 
-:is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) :is(h1, h2, h3, a, button, input) {
+:is(#app > header, #global-header:where(:not(.clinic-header))) :is(h1, h2, h3, a, button, input) {
     color: var(--brand-canvas);
 }
 
 /* Explicitly exempt dropdown menus, notification panels and raised surfaces from inheriting header text color */
-:is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) :is([role="menu"], [data-user-menu-dropdown], [data-notifications-panel], .surface-raised, .dropdown-menu) :is(h1, h2, h3, a, button, input, span, p, div) {
+:is(#app > header, #global-header:where(:not(.clinic-header))) :is([role="menu"], [data-user-menu-dropdown], [data-notifications-panel], .surface-raised, .dropdown-menu) :is(h1, h2, h3, a, button, input, span, p, div) {
     color: var(--text-primary);
 }
 
-:is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) :is([role="menu"], [data-user-menu-dropdown], [data-notifications-panel], .surface-raised, .dropdown-menu) :is(a, button):hover {
+:is(#app > header, #global-header:where(:not(.clinic-header))) :is([role="menu"], [data-user-menu-dropdown], [data-notifications-panel], .surface-raised, .dropdown-menu) :is(a, button):hover {
     background-color: var(--ui-hover);
     color: var(--text-primary);
 }
 
-:is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) .btn.header-action {
+:is(#app > header, #global-header:where(:not(.clinic-header))) .btn.header-action {
     color: var(--brand-canvas);
     background: transparent;
     border-color: transparent;
 }
 
-:is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) .btn.header-action:hover {
+:is(#app > header, #global-header:where(:not(.clinic-header))) .btn.header-action:hover {
     background: rgba(247, 246, 242, 0.12);
     color: var(--brand-canvas);
 }
 
-:is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) .btn.header-action[data-user-menu-toggle] {
+:is(#app > header, #global-header:where(:not(.clinic-header))) .btn.header-action[data-user-menu-toggle] {
     background: rgba(247, 246, 242, 0.12);
     color: var(--brand-canvas);
     border-color: transparent;
 }
 
-.dark :is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) {
+.dark :is(#app > header, #global-header:where(:not(.clinic-header))) {
     background-color: var(--brand-canvas) !important;
     color: var(--ui-text) !important;
     border-bottom: 1px solid var(--ui-border) !important;
 }
 
-.dark :is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) :is(h1, h2, h3, a, button, input) {
+.dark :is(#app > header, #global-header:where(:not(.clinic-header))) :is(h1, h2, h3, a, button, input) {
     color: var(--ui-text);
 }
 
-.dark :is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) .btn.header-action {
+.dark :is(#app > header, #global-header:where(:not(.clinic-header))) .btn.header-action {
     color: var(--ui-text);
 }
 
-.dark :is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) .btn.header-action:hover {
+.dark :is(#app > header, #global-header:where(:not(.clinic-header))) .btn.header-action:hover {
     background: var(--ui-hover);
     color: var(--ui-text);
 }
 
-.dark :is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) .btn.header-action[data-user-menu-toggle] {
+.dark :is(#app > header, #global-header:where(:not(.clinic-header))) .btn.header-action[data-user-menu-toggle] {
     background: var(--ui-hover);
     color: var(--ui-text);
 }
@@ -6675,11 +6383,11 @@ body:is(.v8-ui, .v8-focus) .focus\:outline-none:focus-visible {
 body.v8-focus #tabs-container .tab:focus-visible {
     outline-offset: -2px;
 }
-:is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) .btn.header-action:focus-visible {
+:is(#app > header, #global-header:where(:not(.clinic-header))) .btn.header-action:focus-visible {
     outline: 2px solid var(--brand-canvas);
     outline-offset: 2px;
 }
-.dark :is(#app > header, #inquire-app > header, #global-header:where(:not(.clinic-header))) .btn.header-action:focus-visible {
+.dark :is(#app > header, #global-header:where(:not(.clinic-header))) .btn.header-action:focus-visible {
     outline: 2px solid var(--brand-accent);
     outline-offset: 2px;
 }

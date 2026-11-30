@@ -35,53 +35,21 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 THEMES_DIR = os.path.join(ROOT, 'templates', 'themes')
 LOCALES = ('en', 'de', 'es', 'fr', 'pt-BR', 'ru', 'zh')
 
-# The default header's More menu repeats these actions below 1024px.
-_MORE_MENU_COPIES = {
-    'showHeaderMoreMenu = false; toggleInbox(selectedRecording)',
-    'showHeaderMoreMenu = false; toggleHighlight(selectedRecording)',
-    'showHeaderMoreMenu = false; toggleArchive(selectedRecording)',
-    'showHeaderMoreMenu = false; assignFolderToRecording(selectedRecording.id, null)',
-    'showHeaderMoreMenu = false; assignFolderToRecording(selectedRecording.id, folder.id)',
-    'showHeaderMoreMenu = false; editRecordingTags(selectedRecording)',
-    'showHeaderMoreMenu = false; openSpeakerModal()',
-}
-
 # A slot is placed once.
 SECOND_PLACES = {}
 
 # (theme, slot) -> {kind: {item, ...}}: behaviours the override may leave out.
 # Every entry needs a comment with the reason. Kinds are the keys of
 # behaviours() below.
-ALLOWED = {
-    ('workspace', 'sidebar-nav'): {
-        # The folder dropdown became the Folders section of the navigation rail:
-        # its rows set filterFolder on click, so the select and its v-model are gone.
-        'models': {'filterFolder'},
-        # New Recording is the filled button of the header (header-controls.html),
-        # which every theme shows; the rail has no second one.
-        'handlers': {'switchToUploadView'},
-        'label_keys': {'nav.newRecording'},
-    },
-    # Below 1024px the default header keeps Reprocess, Share and More, and the
-    # More menu repeats the organize and place actions and Speakers. Focus keeps
-    # every action in its overflow panel at every width, and Workspace shows them
-    # in the toolbar above the recording, so neither needs the repeated items.
-    ('focus', 'header-actions'): {
-        'handlers': _MORE_MENU_COPIES,
-        'data': {'data-header-more-folders'},
-    },
-    ('workspace', 'header-actions'): {
-        'handlers': _MORE_MENU_COPIES,
-        'data': {'data-header-more-folders'},
-    },
-}
+# The entries for the sidebar-nav and header-actions overrides of Workspace and
+# Focus went with those slots, retired by SA-18 (owner decision 2026-11-28:
+# Ploudrli is a standalone clinic app).
+ALLOWED = {}
 
 # (theme, slot) -> (other slot, ...): the override of `slot` may have moved
 # behaviour into the theme's overrides of these slots.
-MOVED = {
-    # The recording's actions moved from the header into the toolbar above the recording.
-    ('workspace', 'header-actions'): ('detail-meta',),
-}
+# The Workspace header-actions -> detail-meta entry went with those slots (SA-18).
+MOVED = {}
 
 KINDS = ('handlers', 'models', 'refs', 'ids', 'data', 'label_keys')
 LABEL_ATTRS = ('aria-label', 'title', 'alt', 'placeholder')
@@ -290,17 +258,10 @@ def test_allowed_differences_and_moved_markup_are_accepted():
 
 
 def test_the_default_partials_are_parsed():
-    found = behaviours(_read(THEMES_DIR, 'default', 'sidebar-row.html'))
-    assert 'handleRecordingClick(recording, $event, visibleRecordingIds) || selectRecording(recording)' in found['handlers']
-    assert 'toggleHighlight(recording)' in found['handlers']
-    assert 'sidebar.removeFromHighlighted' in found['label_keys']
     found = behaviours(_read(THEMES_DIR, 'default', 'transcript-turn.html'))
     assert {'data-start-time', 'data-segment-index'} <= found['data']
-    found = behaviours(_read(THEMES_DIR, 'default', 'header-actions.html'))
-    assert {'data-header-folder-toggle', 'data-header-more-menu', 'data-header-reprocess-menu'} <= found['data']
-    assert 'data-i18n=headerActions.deleteRecording' in found['data']
-    found = behaviours(_read(THEMES_DIR, 'default', 'inquire-filters.html'))
-    assert 'inquireFilters.selectedTags' in found['models']
+    found = behaviours(_read(THEMES_DIR, 'default', 'status-area.html'))
+    assert {'data-queue-float', 'data-queue-panel'} <= found['data']
 
 
 # ---------------------------------------------------------------- registry, locales, previews

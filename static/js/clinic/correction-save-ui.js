@@ -466,7 +466,9 @@ export function useCorrectionSave(options) {
         stop();
         return (rearm = true) => {
             autosavePaused = false;
-            if (rearm) touch();
+            if (!rearm) return;
+            refresh();
+            if (state.value === 'unsaved') schedule(autosaveMs);
         };
     }
 

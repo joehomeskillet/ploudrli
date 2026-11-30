@@ -10,7 +10,7 @@
 
 **How long can a recording be? Which languages and speakers are recognized?** Check the selected model, upload limits, proxy timeout and available storage. Test the longest intended recording and its language. Speaker labels and word timing depend on the connector and its response. An unknown speaker needs human identification. For a mobile or ARM host, validate the container build, decoder and local model separately; this guide’s build example targets Linux x86-64.
 
-**Can I ask questions across recordings, or send audio to a cloud provider?** Inquire, sharing and upstream chat features have separate policy controls. A visible feature in upstream documentation does not grant access here. Check the permissions and approved local models for your installation. Tencent Cloud ASR is excluded from the clinic configuration.
+**Where does speech recognition run?** Ploudrli sends audio to the configured local speech recognition service.
 
 **What do titles and summaries depend on?** Text generation uses a separately configured local text model and feature permissions. A completed transcript is available for human correction independently. Compare any generated wording with the saved revision and original audio.
 

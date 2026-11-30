@@ -10,7 +10,6 @@ from flask_login import current_user
 from werkzeug.exceptions import HTTPException
 
 from src.clinic import policy, private_recording_trash, recordings_list, workflow
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.routes_worklist import WorklistEntry
 
 PREFIX = "/api/clinic/v1/recordings"
@@ -36,8 +35,6 @@ def create_blueprint(load_entries: Callable[[int], Iterable[WorklistEntry]]) -> 
 
     @blueprint.before_request
     def require_browser_session():
-        if not clinic_mode_enabled():
-            abort(404)
         if not (current_user.is_authenticated and current_user.is_active
                 and session.get("_user_id") == current_user.get_id()):
             abort(401)
@@ -62,6 +59,7 @@ def create_blueprint(load_entries: Callable[[int], Iterable[WorklistEntry]]) -> 
                 status=args.get("status") or None,
                 kind=args.get("recording_type"),
                 pending_first=args.get("pending_first") == "1",
+                archive_month=args.get("archive_month"),
             )
             entries = load_entries(actor)
             # P08 opts in with its existing status filter. The default is Aufnahmen.

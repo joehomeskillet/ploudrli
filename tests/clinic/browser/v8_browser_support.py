@@ -147,7 +147,7 @@ def serve_app(tmp: Path, source: str):
 def server_env(tmp: Path) -> dict:
     env = {**os.environ, "SQLALCHEMY_DATABASE_URI": f"sqlite:///{tmp / 'v860.db'}",
            "UPLOAD_FOLDER": str(tmp / "uploads"), "RATELIMIT_ENABLED": "false",
-           "DISABLE_VOICE_EMBEDDING_CHECK": "true", "ENABLE_AUTO_PROCESSING": "false", "CLINIC_MODE": "1"}
+           "DISABLE_VOICE_EMBEDDING_CHECK": "true", "ENABLE_AUTO_PROCESSING": "false"}
     return env
 
 
@@ -211,7 +211,8 @@ def _show_recordings(page, base: str) -> None:
 def _show_worklist(page, base: str) -> None:
     _open_shell_view(page, base, "#/arbeitsliste")
     page.locator("[data-testid=clinic-worklist-view]").wait_for(state="visible", timeout=SHOW_TIMEOUT_MS)
-    expect(page.get_by_test_id("clinic-worklist-view").get_by_test_id("result-count")).to_be_visible()
+    expect(page.get_by_test_id("clinic-worklist-view").get_by_test_id("result-count")).to_be_visible(
+        timeout=SHOW_TIMEOUT_MS)
 
 
 def _click_noting(page, locator, label: str) -> None:

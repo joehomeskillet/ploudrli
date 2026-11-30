@@ -1,7 +1,5 @@
 <!-- Desktop Transcription Panel (Left Column) -->
 <div id="leftMainColumn" class="flex flex-col overflow-hidden" :style="{width: leftColumnWidth + '%'}">
-    <!-- Docked video, top-of-left-column slot (see _video-dock.html). -->
-    {% with dock_pos = 'left-top' %}{% include 'components/detail/_video-dock.html' %}{% endwith %}
     <!-- Transcription header (design system v1).
          Matches the right-rail tab-bar pattern: 40px tab strip with the
          title on the left and contextual toggles + action icons on the
@@ -284,7 +282,4 @@
             </div>
         </div>
     </div>
-
-    <!-- Docked video, bottom-of-left-column slot (see _video-dock.html). -->
-    {% with dock_pos = 'left-bottom' %}{% include 'components/detail/_video-dock.html' %}{% endwith %}
 </div>

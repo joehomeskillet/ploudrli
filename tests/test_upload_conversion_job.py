@@ -11,6 +11,7 @@ import os
 import shutil
 import subprocess
 import uuid
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
@@ -21,7 +22,9 @@ from src.models import ProcessingJob, Recording, User
 from src.services.job_queue import CONVERT_JOBS, job_queue
 from src.services.storage import get_storage_service
 from src.utils.ffmpeg_utils import AUDIO_DECODE_FAILED_MESSAGE, FFmpegError, FFmpegTimeoutError
+from src.utils.ffprobe import get_codec_info, has_audio_stream
 from src.utils.localization import translate
+from tests.clinic.clinic_support import drop_clinic_intake, join_author_pool, not_dictation_anchor
 
 app.config["WTF_CSRF_ENABLED"] = False
 
@@ -61,9 +64,11 @@ def user():
         db.session.add(u)
         db.session.commit()
         uid = u.id
+        join_author_pool(uid)  # clinic intake (SA-31): web uploads need an author pool
     yield uid
     with app.app_context():
         storage = get_storage_service()
+        drop_clinic_intake([uid])
         for rec in Recording.query.filter_by(user_id=uid).all():
             storage.delete(rec.audio_path)
         ProcessingJob.query.filter_by(user_id=uid).delete(synchronize_session=False)
@@ -174,15 +179,14 @@ def test_a_video_without_audio_is_still_refused_at_once(user, tmp_path):
 def _fail_conversion(user, tmp_path, error):
     rid = _upload(user, _webm(tmp_path), "meeting.webm").get_json()["id"]
     original_path = _local_path(db.session.get(Recording, rid).audio_path)
-    with patch("src.utils.audio_conversion.convert_if_needed", side_effect=error), \
-         patch.object(job_queue, "_emit_failure_webhook") as webhook:
+    with patch("src.utils.audio_conversion.convert_if_needed", side_effect=error):
         job = _run_convert_job()
-    return rid, original_path, job, webhook
+    return rid, original_path, job
 
 
 def test_a_failed_conversion_fails_the_recording_without_retries(user, tmp_path):
     with app.app_context():
-        rid, original_path, job, webhook = _fail_conversion(
+        rid, original_path, job = _fail_conversion(
             user, tmp_path, FFmpegError("ffmpeg 7.1 failed on /data/uploads/secret/in.webm"))
 
         assert (job.status, job.retry_count) == ("failed", 1)
@@ -193,13 +197,11 @@ def test_a_failed_conversion_fails_the_recording_without_retries(user, tmp_path)
         assert _jobs(rid) == [("convert", "failed")]
         # The upload is kept, so the recording can be reprocessed.
         assert os.path.exists(original_path)
-        webhook.assert_called_once()
-        assert webhook.call_args[0][:2] == ("convert", rid)
 
 
 def test_a_conversion_that_times_out_says_so(user, tmp_path):
     with app.app_context():
-        rid, _, job, _ = _fail_conversion(user, tmp_path, FFmpegTimeoutError("ran past 600 s"))
+        rid, _, job = _fail_conversion(user, tmp_path, FFmpegTimeoutError("ran past 600 s"))
 
         assert (job.status, job.retry_count) == ("failed", 1)
         assert translate("server.apiError.audio_conversion_timeout") in db.session.get(Recording, rid).transcription
@@ -228,7 +230,7 @@ def test_a_recording_deleted_during_its_conversion_leaves_no_file(user, tmp_path
     def convert_then_delete(*args, **kwargs):
         result = real_convert(*args, **kwargs)
         outputs.append(result.output_path)
-        Recording.query.filter_by(user_id=user).delete(synchronize_session=False)
+        Recording.query.filter_by(user_id=user).filter(not_dictation_anchor()).delete(synchronize_session=False)
         ProcessingJob.query.filter_by(user_id=user).delete(synchronize_session=False)
         db.session.commit()
         return result
@@ -274,20 +276,60 @@ def test_without_convert_workers_the_upload_converts_the_file_itself(user, tmp_p
         assert _jobs(rid) == [("transcribe", "queued")]
 
 
-def test_the_status_api_says_what_a_queued_recording_waits_for(user, tmp_path):
-    import secrets
-    from src.models import APIToken
-    from src.utils.token_auth import hash_token
+@pytest.mark.parametrize('unchanged', [False, True])
+def test_convert_job_checks_output_streams_even_when_mime_claims_audio(user, tmp_path, unchanged):
+    from pathlib import Path
 
     with app.app_context():
-        plaintext = f"conv-{secrets.token_urlsafe(16)}"
-        db.session.add(APIToken(user_id=user, token_hash=hash_token(plaintext), name="conv"))
-        db.session.commit()
+        rid = _upload(user, _webm(tmp_path), 'meeting.webm').get_json()['id']
+        rec = db.session.get(Recording, rid)
+        locator = rec.audio_path
+        original = Path(_local_path(locator))
+        output = original if unchanged else tmp_path / 'misleading.mp3'
+        if unchanged:
+            rec.mime_type = 'audio/mpeg'
+            db.session.commit()
+        # Simulate an already queued upload or a converter returning a video
+        # under an audio name. The actual MP4 bytes are identical in both cases.
+        video = _ffmpeg(tmp_path / 'input.mp4', '-f', 'lavfi', '-i',
+                        'testsrc=size=64x64:rate=10:duration=1', '-f', 'lavfi', '-i',
+                        'sine=duration=1', '-c:v', 'mpeg4', '-c:a', 'aac', '-shortest')
+        output.write_bytes(video)
+
+        result = SimpleNamespace(output_path=str(output), mime_type='audio/mpeg')
+        with patch('src.utils.audio_conversion.convert_if_needed', return_value=result):
+            assert _run_convert_job().status == 'failed'
+
+        assert db.session.get(Recording, rid).audio_path == locator
+        assert _jobs(rid) == [('convert', 'failed')]
+        assert original.exists()
+        if not unchanged:
+            assert not output.exists()
+
+
+def test_upload_extracts_only_audio_before_storage_even_with_an_audio_filename(user, tmp_path):
+    with app.app_context():
+        video = _ffmpeg(tmp_path / 'input.mp4', '-f', 'lavfi', '-i',
+                        'testsrc=size=64x64:rate=10:duration=1', '-f', 'lavfi', '-i',
+                        'sine=duration=1', '-c:v', 'mpeg4', '-c:a', 'aac', '-shortest')
+        res = _upload(user, video, 'mislabeled.mp3')
+        assert res.status_code == 202
+        rec = db.session.get(Recording, res.get_json()['id'])
+        assert rec.mime_type == 'audio/mp4'
+        info = get_codec_info(_local_path(rec.audio_path))
+        assert has_audio_stream(info) and not info['has_video']
+        assert _jobs(rec.id) == [('transcribe', 'queued')]
+
+
+def test_the_status_api_says_what_a_queued_recording_waits_for(user, tmp_path):
+    from tests.clinic.clinic_support import login
+
+    with app.app_context():
         rid = _upload(user, _webm(tmp_path), "meeting.webm").get_json()["id"]
-        client = app.test_client()
+        client = login(user)
 
         def status():
-            body = client.get(f"/api/v1/recordings/{rid}/status", headers={"X-API-Token": plaintext}).get_json()
+            body = client.get(f"/api/v1/recordings/{rid}/status").get_json()
             return body["status"], body["stage"], body["queue_position"]
 
         assert status() == ("QUEUED", "conversion", 1)
@@ -296,5 +338,3 @@ def test_the_status_api_says_what_a_queued_recording_waits_for(user, tmp_path):
         assert status() == ("QUEUED", "conversion", None)
         job_queue._process_job(job)
         assert status() == ("QUEUED", "transcription", 1)
-        APIToken.query.filter_by(user_id=user).delete()
-        db.session.commit()

@@ -2,10 +2,9 @@
 
 Covers:
   - #322 Markdown transcript export: ?format=md on /download/transcript
-  - #321 Bulk export existing recordings to disk: /api/recordings/export-existing
   - #323 Merge recordings: /api/recordings/merge + src.services.recording_merge
 
-External effects (ffmpeg, storage, job queue, file_exporter) are mocked so the
+External effects (ffmpeg, storage, job queue) are mocked so the
 suite touches no real storage and shells out to nothing.
 
 SHARED-DB: every assertion is scoped to the user/recordings the test created.
@@ -61,108 +60,21 @@ def _mk_recording(user, **kwargs):
 # #322 — Markdown transcript export
 # --------------------------------------------------------------------------- #
 
-def test_transcript_download_markdown_format():
+def test_transcript_download_is_refused_in_every_format():
+    # Ploudrli locks the unversioned stock download (stock_unversioned_export):
+    # neither ?format=md nor the txt default serves a file.
     with app.app_context():
         user = _mk_user()
         rec = _mk_recording(user, title="Weekly Sync", transcription="Alice: hello\nBob: hi")
         client = app.test_client()
         _login(client, user)
 
-        resp = client.get(f"/recording/{rec.id}/download/transcript?format=md")
-        assert resp.status_code == 200
-        assert resp.headers["Content-Type"].startswith("text/markdown")
-        assert resp.headers["Content-Disposition"].endswith('.md"')
-        body = resp.get_data(as_text=True)
-        assert body.startswith("# Weekly Sync")
-        assert "Alice: hello" in body
-
-
-def test_transcript_download_txt_default_unchanged():
-    with app.app_context():
-        user = _mk_user()
-        rec = _mk_recording(user, title="Plain One", transcription="just some text")
-        client = app.test_client()
-        _login(client, user)
-
-        resp = client.get(f"/recording/{rec.id}/download/transcript")
-        assert resp.status_code == 200
-        assert resp.headers["Content-Type"].startswith("text/plain")
-        assert resp.headers["Content-Disposition"].endswith('.txt"')
-        body = resp.get_data(as_text=True)
-        # No markdown heading injected in txt mode
-        assert not body.startswith("# ")
-
-
-def test_transcript_download_invalid_format_falls_back_to_txt():
-    with app.app_context():
-        user = _mk_user()
-        rec = _mk_recording(user, title="X", transcription="text")
-        client = app.test_client()
-        _login(client, user)
-        resp = client.get(f"/recording/{rec.id}/download/transcript?format=bogus")
-        assert resp.status_code == 200
-        assert resp.headers["Content-Type"].startswith("text/plain")
-
-
-# --------------------------------------------------------------------------- #
-# #321 — Bulk export existing recordings
-# --------------------------------------------------------------------------- #
-
-def test_bulk_export_disabled_returns_400():
-    with app.app_context():
-        user = _mk_user()
-        client = app.test_client()
-        _login(client, user)
-        with patch("src.file_exporter.ENABLE_AUTO_EXPORT", False):
-            resp = client.post("/api/recordings/export-existing")
-        assert resp.status_code == 400
-
-
-def test_bulk_export_exports_completed_recordings():
-    with app.app_context():
-        user = _mk_user()
-        r1 = _mk_recording(user, transcription="a", status="COMPLETED")
-        r2 = _mk_recording(user, summary="s", status="COMPLETED")
-        # Not exportable: no transcription/summary
-        _mk_recording(user, status="COMPLETED", transcription=None, summary=None)
-        # Not exportable: not completed
-        _mk_recording(user, transcription="x", status="PROCESSING")
-        client = app.test_client()
-        _login(client, user)
-
-        exported_ids = []
-
-        def _fake_export(rid):
-            exported_ids.append(rid)
-            return f"/data/exports/user/recording_{rid}.md"
-
-        with patch("src.file_exporter.ENABLE_AUTO_EXPORT", True), \
-             patch("src.file_exporter.export_recording", side_effect=_fake_export):
-            resp = client.post("/api/recordings/export-existing")
-
-        assert resp.status_code == 200
-        data = resp.get_json()
-        assert data["exported"] == 2
-        assert data["total"] == 2
-        assert set(exported_ids) == {r1.id, r2.id}
-
-
-def test_bulk_export_only_touches_own_recordings():
-    with app.app_context():
-        me = _mk_user()
-        other = _mk_user()
-        mine = _mk_recording(me, transcription="a", status="COMPLETED")
-        _mk_recording(other, transcription="b", status="COMPLETED")
-        client = app.test_client()
-        _login(client, me)
-
-        seen = []
-        with patch("src.file_exporter.ENABLE_AUTO_EXPORT", True), \
-             patch("src.file_exporter.export_recording", side_effect=lambda rid: seen.append(rid) or "p"):
-            resp = client.post("/api/recordings/export-existing")
-
-        assert resp.status_code == 200
-        assert seen == [mine.id]
+        for query in ("?format=md", "", "?format=bogus"):
+            resp = client.get(f"/recording/{rec.id}/download/transcript{query}")
+            assert resp.status_code == 403, query
+            assert resp.get_json()["code"] == "clinic_feature_disabled"
+            assert resp.get_json()["feature"] == "stock_unversioned_export"
+            assert "Alice: hello" not in resp.get_data(as_text=True)
 
 
 # --------------------------------------------------------------------------- #
@@ -305,7 +217,9 @@ def test_merge_endpoint_rejects_other_users_recording():
         with _endpoint_mocks():
             resp = client.post("/api/recordings/merge",
                                json={"recording_ids": [mine.id, theirs.id]})
-        assert resp.status_code == 400
+        # Ploudrli: the guard hides a foreign recording (404), as for a missing one.
+        assert resp.status_code == 404
+        assert resp.get_json()["code"] == "not_found"
 
 
 def test_merge_endpoint_custom_title_applied():

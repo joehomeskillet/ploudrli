@@ -40,7 +40,7 @@ const PRIVATE_PREFIXES = [
   '/api/', '/audio/', '/recording/', '/recordings/', '/share/', '/admin', '/upload',
   '/speakers', '/auth/', '/login', '/logout', '/register', '/sso/', '/account',
   '/forgot-password', '/reset-password', '/verify-email', '/resend-verification',
-  '/change_password', '/inquire', '/chat', '/search', '/status', '/tags', '/folders',
+  '/change_password', '/search', '/status', '/tags', '/folders',
   '/tokens', '/group-management',
 ];
 

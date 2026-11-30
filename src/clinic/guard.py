@@ -1,11 +1,12 @@
-"""Flask guard: one app-level before_request hook for clinic mode.
+"""Flask guard: one app-level before_request hook for the clinic policy.
 
 Every request is looked up in the route-policy table (src/clinic/route_policy.py)
 before its handler runs. An endpoint that is not in the table is refused, so a
 new route is denied until someone classifies it. Requests that address a
 recording are decided by src/clinic/policy.py, whatever the handler does after.
 
-Inert when clinic mode is off.
+The route table, the policy decisions and the request check are unconditional:
+there is no mode switch.
 """
 
 from __future__ import annotations
@@ -14,11 +15,11 @@ import logging
 from datetime import datetime, timezone
 from typing import Any
 
-from flask import Flask, g, jsonify, request, session
+from flask import Flask, g, jsonify, request
 from flask_login import current_user
 
 from src.clinic import lease, live_session, policy
-from src.clinic.config import clinic_mode_enabled, feature_locked, setting_ceiling
+from src.clinic.config import feature_locked, setting_ceiling
 from src.clinic.request_ids import as_id, body_flag, request_ids
 from src.services.session_policy import enforce_clinic_session
 from src.clinic.route_policy import ADMIN, AUTH, DISABLED, PUBLIC, RECORDING, ROUTE_POLICY, RouteRule
@@ -46,6 +47,13 @@ def _page_refusal(refused):
     if request.method in {'GET', 'HEAD'} and current_user.is_authenticated:
         g.clinic_desktop_only_hint = True
     return refused
+
+
+def refuse_admin_page():
+    """Brand a page refusal even when the app-wide clinic error hook is absent."""
+    from src.clinic.error_pages import _finish_error
+
+    return _finish_error(_page_refusal(_refuse(403, 'forbidden')))
 
 
 def _protected_not_found():
@@ -253,8 +261,6 @@ def _check_setting_write():
 
 def clinic_guard():
     """before_request hook; returns a response to refuse, None to continue."""
-    if not clinic_mode_enabled():
-        return None
     expired = enforce_clinic_session()
     if expired is not None:
         return expired
@@ -269,18 +275,10 @@ def clinic_guard():
         logger.warning('clinic policy: unclassified route %s %s refused', request.method, request.path)
         return _refuse(403, 'clinic_unclassified_route')
 
-    if rule.kind != PUBLIC and feature_locked('personal_api_tokens') and not session.get('_user_id'):
-        from src.utils.token_auth import resolve_request_token
-        if resolve_request_token()[0] is not None:
-            return _refuse(403, 'clinic_feature_disabled', feature='personal_api_tokens')
-
     if rule.kind == PUBLIC:
         return None
     if rule.kind == DISABLED and feature_locked(rule.feature or ''):
-        refused = _refuse(403, 'clinic_feature_disabled', feature=rule.feature)
-        if request.endpoint in {'admin.group_management', 'inquire.inquire'}:
-            return _page_refusal(refused)
-        return refused
+        return _refuse(403, 'clinic_feature_disabled', feature=rule.feature)
 
     if not current_user.is_authenticated:
         return _unauthenticated()
@@ -333,8 +331,6 @@ def ensure_guard_first(app: Flask) -> None:
 def install_clinic_guard(app: Flask) -> None:
     """Register the guard on the app; see ensure_guard_first for the order."""
     app.before_request(clinic_guard)
-    if not clinic_mode_enabled():
-        return
     try:
         with app.app_context():
             from src.clinic.config import find_setting_conflicts

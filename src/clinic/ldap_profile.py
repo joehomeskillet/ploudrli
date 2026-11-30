@@ -20,7 +20,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from src.clinic import config, identity
+from src.clinic import identity
 from src.database import db
 
 LIFECYCLE_SOURCE = "application"
@@ -200,10 +200,9 @@ def validate_profile(data: dict[str, Any]) -> FederationProfile:
 def local_startup_ready(data: dict[str, Any] | None = None) -> dict[str, Any]:
     """Local startup does not contact a directory and does not require this profile.
 
-    A missing, disabled or rejected document leaves ``ready`` true. Clinic mode
-    is only reported through ``config.clinic_mode_enabled``.
+    A missing, disabled or rejected document leaves ``ready`` true.
+    The ``clinic_mode`` field is retained for response compatibility.
     """
-    mode = config.clinic_mode_enabled()
     enabled = False
     error = None
     if data is not None:
@@ -214,7 +213,7 @@ def local_startup_ready(data: dict[str, Any] | None = None) -> dict[str, Any]:
     return {
         "ready": True,
         "directory_contacted": False,
-        "clinic_mode": mode,
+        "clinic_mode": True,
         "profile_enabled": enabled,
         "profile_error": error,
     }

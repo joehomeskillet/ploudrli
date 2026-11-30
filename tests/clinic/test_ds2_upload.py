@@ -23,6 +23,7 @@ from src.clinic import decoder, dictation_upload
 from src.models import ProcessingJob, Recording, User
 from src.services.storage import get_storage_service
 from src.services.transcription.connectors.clinic_stub import ClinicStubTranscriptionConnector
+from tests.clinic.clinic_support import join_author_pool
 
 DS2 = b'\x03ds2' + b'\x00' * 2048
 DSS = b'\x02dss' + b'\x00' * 2048
@@ -129,6 +130,7 @@ def uid():
         user = User(username=f'ds_{suffix}', email=f'ds_{suffix}@local.test', password='x')
         db.session.add(user)
         db.session.commit()
+        join_author_pool(user.id)  # SA-31: a web upload needs the author's pool
         yield user.id
         db.session.rollback()
         storage = get_storage_service()
@@ -155,8 +157,7 @@ def _post(uid, filename, content, clinic_off=None):
          patch('src.services.recording_ingestion.get_codec_info',
                side_effect=AssertionError('a dictation upload must not be probed')), \
          patch('src.services.recording_ingestion.convert_if_needed',
-               side_effect=AssertionError('a dictation upload must not be converted')), \
-         patch('src.services.webhook_dispatch.emit_webhook_event'):
+               side_effect=AssertionError('a dictation upload must not be converted')):
         return client.post('/upload', data={'file': (io.BytesIO(content), filename)},
                            content_type='multipart/form-data')
 

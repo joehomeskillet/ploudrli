@@ -42,6 +42,7 @@ import { createHandmicView } from './handmic-webhid.js';
 import { PlaybackTempo, TEMPO_MAX, TEMPO_MIN, usePlaybackTempo } from './playback-tempo-ui.js';
 import { MODES, useCorrectionModes } from './correction-modes-ui.js';
 import { useCorrectionSave } from './correction-save-ui.js';
+import { useCorrectionVocabulary } from './correction-vocabulary-ui.js';
 import { applyReplacements, findMatches, transformSelectionCase } from './correction-toolbar-ui.js';
 import { FORMATS, label as richTextLabel, sanitizePaste } from './richtext-editor-ui.js';
 import { AudioMarkers } from './audio-markers-ui.js';
@@ -350,6 +351,7 @@ export function createCorrectionViewController(options) {
     let knownRevision;
     let disposed = false;
     let active = opts.active !== false;
+    let acquireOnResume = false;
     let opening = null;
     let closing = false;
     const switchingUser = ref(false);
@@ -439,7 +441,15 @@ export function createCorrectionViewController(options) {
         return true;
     }
 
-    const alignment = useCorrectionAlignment({ editor, client, dictationId, seek, vue: V || undefined });
+    const alignment = useCorrectionAlignment({
+        editor, client, dictationId, seek, vue: V || undefined,
+        canRequestAlignment() {
+            const audio = audioEl.value;
+            // A revision can exist before its media is available to the player.
+            return active && !closing && audio?.readyState >= 1 && !audio.error && audio.currentSrc
+                && audio.currentSrc === audio.src && audio.getAttribute('src') === editor.audio.value.src;
+        },
+    });
 
     // Adapter for the correction modes (w153); inert until the element is bound.
     const modeAudio = {
@@ -487,6 +497,10 @@ export function createCorrectionViewController(options) {
         ...(opts.saveOptions || {}),
     });
     const doc = saver.document;
+    const vocabulary = useCorrectionVocabulary({
+        vue: api, client, dictationId, editor, saver, loadGeneration,
+        isActive: () => ready.value && !disposed && !closing && !documentLoading.value && !editor.loading.value,
+    });
 
     function seekDocument(runId, play = false) {
         if (editor.audio.value.status !== 'ready' || !audioEl.value || !doc?.seekToSegment(runId)) return false;
@@ -607,6 +621,7 @@ export function createCorrectionViewController(options) {
             createAudioContext: factory ? () => { gainContext = factory(); return gainContext; } : undefined,
         }, { shallowRef: api.shallowRef || shallowRef });
         gainState.value = gain.state;
+        listen('loadedmetadata', alignment.requestMissingAlignment);
         listen('play', () => {
             if (gainContext && typeof gainContext.resume === 'function') Promise.resolve(gainContext.resume()).catch(() => {});
             if (gain) gain.start();
@@ -629,6 +644,7 @@ export function createCorrectionViewController(options) {
         // Highlight follows the real media position (rAF while playing, events otherwise); it never touches focus or editor state.
         highlighter = createPlaybackHighlighter({ alignment: playbackAlignment, audio: el, root: alignmentRoot, follow: false });
         highlighter.refresh();
+        void alignment.requestMissingAlignment();
     }
 
     /** Element holding the aligned words; the highlighter marks [data-link] children and follows them. */
@@ -682,6 +698,18 @@ export function createCorrectionViewController(options) {
         return res;
     }
 
+    async function acquireAutomaticLease(isCurrent = () => true) {
+        // A hidden editor can still finish loading. Defer its automatic write until it is visible again.
+        const canSend = () => {
+            if (disposed || closed || asrWait.value || !isCurrent()) return false;
+            if (!active) acquireOnResume = true;
+            return active;
+        };
+        if (!canSend()) return;
+        const res = await client.request(dictationPath + '/leases', { canSend });
+        if (res.outcome === 'ok' && res.data?.may_acquire === true && canSend()) await editor.acquire({ canSend });
+    }
+
     async function refreshAsrWait() {
         const generation = ++waitGeneration;
         const res = await client.request(dictationPath + '/detail');
@@ -698,9 +726,7 @@ export function createCorrectionViewController(options) {
                 ? { asr_wait_message: 'Text wird erstellt …', status_axes: axes } : null;
             if (wasWaiting && !asrWait.value && ready.value && active && !editor.dirty.value) {
                 if (opts.openMode === 'correction') {
-                    const lease = await client.request(dictationPath + '/leases');
-                    if (disposed || generation !== waitGeneration) return;
-                    if (lease.outcome === 'ok' && lease.data?.may_acquire === true) await editor.acquire();
+                    await acquireAutomaticLease(() => generation === waitGeneration);
                 }
                 if (!disposed && generation === waitGeneration && !editor.dirty.value) await load({ readOnlyAlignment: true });
             }
@@ -1082,6 +1108,10 @@ export function createCorrectionViewController(options) {
         }
     };
     const leaseRun = { acquire: runLease(editor.acquire), release: () => endSession(false), takeOver: runLease(editor.takeOver) };
+    const resumeAutomaticLease = runLease(async () => {
+        await opening;
+        if (ready.value && editor.lease.value.status !== 'held') await acquireAutomaticLease();
+    });
     const leaseButtons = () => editor.availableLeaseActions()
         .filter((a) => typeof leaseRun[a.id] === 'function' && (!asrWait.value || a.id !== 'acquire'))
         .map((a) => a.id === 'release' ? {
@@ -1128,10 +1158,7 @@ export function createCorrectionViewController(options) {
         if (opts.openMode === 'correction') {
             await waiting;
             if (disposed) return null;
-            if (!asrWait.value) {
-                const res = await client.request(dictationPath + '/leases');
-                if (!disposed && !asrWait.value && res.outcome === 'ok' && res.data?.may_acquire === true) await editor.acquire();
-            }
+            await acquireAutomaticLease();
         }
         // Opening can acquire the write lease while only reading alignment.
         const [res] = await Promise.all([load({ readOnlyAlignment: true }), waiting]);
@@ -1158,6 +1185,12 @@ export function createCorrectionViewController(options) {
         if (active) {
             modes.start();
             pedal?.attach();
+            if (acquireOnResume) {
+                acquireOnResume = false;
+                void resumeAutomaticLease();
+            } else {
+                void alignment.requestMissingAlignment();
+            }
         } else {
             pedal?.detach();
             modes.cancelResume();
@@ -1293,7 +1326,7 @@ export function createCorrectionViewController(options) {
     }
 
     return {
-        vue: V, api, editor, alignment, modes, saver, repeat, gain: () => gain,
+        vue: V, api, editor, alignment, modes, saver, vocabulary, repeat, gain: () => gain,
         ready, loadGeneration, revisionGeneration, audioEl, gainState, closeMessage, resumeLabel, documentLoading, reloadBusy, reloadMessage, seekDocument,
         playbackOutput: () => gain?.state.value.available ? gainContext : audioEl.value,
         reviewList, reviewOutstanding, reviewActive, reviewMessage, reviewLoaded, loadReview, moveReview, confirmReview,
@@ -1365,6 +1398,8 @@ const LOCAL_CSS = `
 .v8-ui .document-choice .document-preview{white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;max-height:9lh;padding:10px;border:1px solid var(--line);border-radius:7px;background:var(--v8-s2)}
 .v8-ui .document-choice-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .v8-ui .editor-page :is(.subline,.document-id,.document-context dt,.word-sync-info,.font-size,.template-meta,.editor-status){color:var(--v8-text-2)}
+.v8-ui .editor-page .correction-vocabulary{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;color:var(--v8-text)}
+.v8-ui .editor-page .correction-vocabulary .button{min-height:48px}
 .v8-ui .editor-page :is(.context-tools,.player-controls,.word-sync-controls) .icon-button:not(:hover):not([aria-pressed=true]):not([aria-expanded=true]){background:transparent;border-color:transparent}
 .v8-ui .editor-page :is(.context-tools,.player-controls,.word-sync-controls) .icon-button:is(:hover,[aria-expanded=true]):not([aria-pressed=true]){background:var(--v8-s2);border-color:var(--line)}
 .v8-ui .editor-page .compact-player select{appearance:auto}
@@ -1708,6 +1743,7 @@ export const CorrectionBody = {
         const drawerClose = V.shallowRef(null);
         let drawerOpener = null;
         const later = (fn) => { if (typeof V.nextTick === 'function') V.nextTick(fn); else fn(); };
+        const proposeVocabulary = () => c.vocabulary.propose(editorPort.read());
         const editorPort = {
             read() {
                 if (documentMode.value) {
@@ -2295,6 +2331,7 @@ export const CorrectionBody = {
             revisionAlignment, segments: revisionAlignment.segments, alignAnnouncement: a.announcement,
             saveState: s.state, saveMessage: s.message,
             choice, choiceHeading, previewHeading, choiceNotice, closeChoice, toggleChoice, insertChoice,
+            proposeVocabulary, vocabularyFeedback: c.vocabulary.feedback, vocabularyPending: c.vocabulary.pending,
             mode: m.mode, modeStatus: m.status, modeError: m.error, modeAnnouncement: m.announcement,
             backstepSeconds: m.backstepSeconds,
             ready: c.ready, loadGeneration: c.loadGeneration, revisionGeneration: c.revisionGeneration,
@@ -2380,6 +2417,13 @@ export const CorrectionBody = {
                   data-testid="reload" @click="requestReload"><UiIcon name="refresh" /></button>
         </span>
       </div>
+    </div>
+
+    <div v-if="openMode !== 'player' && ready && canEdit" class="correction-vocabulary">
+      <button type="button" class="button secondary" :style="FOCUS" :aria-disabled="vocabularyPending"
+              data-testid="propose-vocabulary" @click="proposeVocabulary">Vokabular vormerken</button>
+      <span role="status" :data-testid="vocabularyFeedback && !vocabularyFeedback.error ? 'vocabulary-feedback' : null">{{ vocabularyPending ? 'Die Stelle wird vorgemerkt …' : vocabularyFeedback && !vocabularyFeedback.error ? vocabularyFeedback.message : '' }}</span>
+      <span role="alert" :data-testid="vocabularyFeedback?.error ? 'vocabulary-feedback' : null">{{ vocabularyFeedback?.error ? vocabularyFeedback.message : '' }}</span>
     </div>
 
     <dl class="document-context">

@@ -15,6 +15,7 @@ from src.app import app, db
 from src.clinic import guard
 from src.clinic.guard import clinic_guard
 from src.clinic.request_ids import is_recording_key
+from src.clinic.route_policy_admin import TEXT_BLOCK_WRITES
 from src.clinic.route_policy import ADMIN, AUTH, DISABLED, PUBLIC, RECORDING, ROUTE_POLICY
 from src.models import User
 
@@ -24,9 +25,15 @@ FIXED_KEYS = ('recording_id', 'recording_ids', 'filter_recording_ids', 'recordin
 
 # Keys that contain "recording" but are not ids (read from result rows).
 NON_ID_KEYS = frozenset({'recording_title', 'recording_meeting_date', 'max_recordings',
-                         'recording', 'default_recording_sort', 'recording_preflight'})
+                         'recording', 'default_recording_sort', 'recording_preflight',
+                         'recording_type'})
 
-ROUTES = sorted(e for e, r in ROUTE_POLICY.items() if r.kind != PUBLIC)
+# Since SA-29 this process mounts the clinic catalog too. Text-block writes are
+# the one documented exception: the guard leaves their strict payload unread and
+# only caps its size (src/clinic/guard.py, TEXT_BLOCK_WRITES); the handler refuses
+# any key it does not know.
+ROUTES = sorted(e for e, r in ROUTE_POLICY.items()
+                if r.kind != PUBLIC and e in app.view_functions and e not in TEXT_BLOCK_WRITES)
 
 
 def _view(endpoint):
@@ -99,10 +106,6 @@ def test_every_recording_key_a_handler_reads_is_declared(endpoint):
 
 
 @pytest.mark.parametrize('endpoint,keys', [
-    ('recordings.chat_with_transcription', {'recording_id'}),
-    ('inquire.inquire_search', {'filter_recording_ids'}),
-    ('inquire.create_inquire_session', {'filter_recording_ids'}),
-    ('api_v1.inquire_v1', {'recording_ids'}),
     ('api_v1.search_recordings_v1', {'recording_ids'}),
     ('recordings.merge_recordings_endpoint', {'recording_ids', 'notes_source_id', 'delete_originals',
                                               'remove_original_audio'}),

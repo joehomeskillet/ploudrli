@@ -23,9 +23,8 @@ from flask.testing import FlaskClient
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
-from src.models import (User, Recording, Speaker, SpeakerVoiceSample, SystemSetting, APIToken, Tag, Folder)
+from src.models import (User, Recording, Speaker, SpeakerVoiceSample, SystemSetting, Tag, Folder)
 from src.services import voice_profiles as vp
-from src.utils.token_auth import hash_token
 
 app.config["WTF_CSRF_ENABLED"] = False
 RNG = np.random.default_rng(11)
@@ -92,19 +91,23 @@ def _rec(user, embeddings=None, status="COMPLETED", seconds=60.0, transcription=
     return r
 
 
+def _stored_sample(sp, rec, label, vector):
+    """A voice sample stored before SA-25 (saves no longer store one)."""
+    vec = vp.normalize(vector)
+    row = SpeakerVoiceSample(user_id=sp.user_id, speaker_id=sp.id, recording_id=rec.id, label=label,
+                             embedding=vp.to_bytes(vec), dimension=int(vec.shape[0]), source="confirmed",
+                             weight=1.0)
+    db.session.add(row)
+    db.session.commit()
+    return row
+
+
 def _client(user):
     c = _Client(app, app.response_class)
     with c.session_transaction() as sess:
         sess["_user_id"] = str(user.id)
         sess["_fresh"] = True
     return c
-
-
-def _token(user):
-    raw = f"tok_{uuid.uuid4().hex}"
-    db.session.add(APIToken(user_id=user.id, token_hash=hash_token(raw), name="t"))
-    db.session.commit()
-    return {"Authorization": f"Bearer {raw}"}
 
 
 # ------------------------------------------------------- voice_profiles
@@ -156,8 +159,7 @@ def test_resave_with_too_little_speech_removes_the_sample(ctx):
     sp = Speaker(user_id=user.id, name="Ana")
     db.session.add(sp)
     db.session.commit()
-    stats = vp.apply_names_to_profiles(rec, {"SPEAKER_00": "Ana"}, {"SPEAKER_00": 60.0}, user)
-    assert stats["stored"] == 1
+    _stored_sample(sp, rec, "SPEAKER_00", person())
     # Line edits moved most of the speech away; the label now has 4 seconds.
     stats = vp.apply_names_to_profiles(rec, {"SPEAKER_00": "Ana"}, {"SPEAKER_00": 4.0}, user)
     db.session.commit()
@@ -189,18 +191,16 @@ def test_invalid_vectors_and_stored_forms(ctx):
     assert vp.load_embeddings(rec) == {}
 
 
-def test_outlier_replacing_an_existing_sample_removes_it(ctx):
+def test_a_new_sample_is_never_stored_and_replaces_the_old_one(ctx):
+    # SA-25: record_sample stores nothing; the stale (recording, label) sample goes.
     user = _user()
     ana = person()
     sp = Speaker(user_id=user.id, name="Ana")
     db.session.add(sp)
     db.session.commit()
-    for _ in range(3):
-        r = _rec(user, {"SPEAKER_00": near(ana)})
-        vp.record_sample(sp, r, "SPEAKER_00", near(ana))
     target = _rec(user, {"SPEAKER_00": near(ana)})
-    assert vp.record_sample(sp, target, "SPEAKER_00", near(ana)) == "stored"
-    assert vp.record_sample(sp, target, "SPEAKER_00", -ana) == "rejected"
+    _stored_sample(sp, target, "SPEAKER_00", near(ana))
+    assert vp.record_sample(sp, target, "SPEAKER_00", near(ana)) == "blocked"
     db.session.commit()
     assert SpeakerVoiceSample.query.filter_by(recording_id=target.id).count() == 0
 
@@ -213,55 +213,55 @@ def test_suggestions_survive_an_unreadable_transcript(ctx):
 
 # ------------------------------------------------------------------ API
 
-def test_api_v1_delete_audio_refusals(ctx):
+def _hard_delete_lock(resp):
+    """The clinic guard refuses the locked hard delete (clinical_user_hard_delete)."""
+    body = resp.get_json(silent=True) or {}
+    return (resp.status_code == 403 and body.get('code') == 'clinic_feature_disabled'
+            and body.get('feature') == 'clinical_user_hard_delete')
+
+
+def test_api_v1_delete_audio_is_refused_for_everyone(ctx):
     owner, other = _user(), _user()
     done, busy = _rec(owner), _rec(owner, status="PROCESSING")
-    c, h = _Client(app, app.response_class), _token(owner)
-    assert c.post('/api/v1/recordings/99999999/delete-audio', headers=h).status_code == 404
-    assert c.post(f'/api/v1/recordings/{done.id}/delete-audio', headers=_token(other)).status_code == 404
-    assert c.post(f'/api/v1/recordings/{busy.id}/delete-audio', headers=h).status_code == 409
-    with patch.dict(os.environ, {"USERS_CAN_DELETE": "false"}):
-        from src.models import SystemSetting
-        from src.app import db
-        row = SystemSetting.query.filter_by(key='users_can_delete').first()
-        saved = row.value if row else None
-        SystemSetting.set_setting('users_can_delete', 'false', setting_type='boolean')
-        try:
-            assert c.post(f'/api/v1/recordings/{done.id}/delete-audio', headers=h).status_code == 403
-        finally:
-            if saved is None:
-                SystemSetting.query.filter_by(key='users_can_delete').delete()
-            else:
-                SystemSetting.set_setting('users_can_delete', saved, setting_type='boolean')
-            db.session.commit()
-    with patch("src.services.retention.get_storage_service", return_value=MagicMock()):
-        assert c.post(f'/api/v1/recordings/{done.id}/delete-audio', headers=h).status_code == 200
-        assert c.post(f'/api/v1/recordings/{done.id}/delete-audio', headers=h).status_code == 409
+    c = _client(owner)
+    storage = MagicMock()
+    with patch("src.services.retention.get_storage_service", return_value=storage):
+        assert _hard_delete_lock(c.post('/api/v1/recordings/99999999/delete-audio'))
+        assert _hard_delete_lock(_client(other).post(f'/api/v1/recordings/{done.id}/delete-audio'))
+        assert _hard_delete_lock(c.post(f'/api/v1/recordings/{busy.id}/delete-audio'))
+        assert _hard_delete_lock(c.post(f'/api/v1/recordings/{done.id}/delete-audio'))
+    storage.delete.assert_not_called()
+    db.session.expire_all()
+    assert db.session.get(Recording, done.id).audio_deleted_at is None
 
 
-def test_api_v1_batch_archives_and_tag_title_prompt(ctx):
+def test_api_v1_batch_archives(ctx):
     user = _user()
     a, b = _rec(user), _rec(user)
-    c, h = _Client(app, app.response_class), _token(user)
-    r = c.patch('/api/v1/recordings/batch', headers=h,
+    c = _client(user)
+    r = c.patch('/api/v1/recordings/batch',
                 json={"recording_ids": [a.id, b.id], "updates": {"is_archived": True}})
     assert r.status_code == 200, r.get_data(as_text=True)
     db.session.expire_all()
     assert db.session.get(Recording, a.id).is_archived and db.session.get(Recording, b.id).is_archived
+
+
+def test_web_tag_title_prompt(ctx):
+    user = _user()
     tag = Tag(name=f"t_{uuid.uuid4().hex[:6]}", user_id=user.id)
     db.session.add(tag)
     db.session.commit()
-    r = c.put(f'/api/v1/tags/{tag.id}', headers=h, json={"title_prompt": "- Name the court"})
+    r = _client(user).put(f'/api/tags/{tag.id}', json={"title_prompt": "- Name the court"})
     assert r.status_code == 200
-    assert r.get_json()["tag"]["title_prompt"] == "- Name the court"
+    assert r.get_json()["title_prompt"] == "- Name the court"
 
 
 def test_web_refusals_for_the_new_routes(ctx):
     user = _user()
+    own = _rec(user)  # the clinic guard answers 404 for an id the caller does not own
     c = _client(user)
     assert c.post('/recording/99999999/toggle_archive').status_code == 404
-    assert c.post('/recording/99999999/delete_audio').status_code == 404
-    assert c.post('/api/recordings/bulk-toggle', json={"recording_ids": [1], "field": "nope", "value": True}).status_code == 400
+    assert c.post('/api/recordings/bulk-toggle', json={"recording_ids": [own.id], "field": "nope", "value": True}).status_code == 400
 
 
 def test_folder_title_prompt_can_be_set_and_cleared(ctx):
@@ -283,19 +283,21 @@ def test_folder_title_prompt_can_be_set_and_cleared(ctx):
         SystemSetting.set_setting('enable_folders', 'true' if previous else 'false', setting_type='boolean')
 
 
-def test_speaker_endpoints_refuse_other_users_and_bulk_delete_takes_samples(ctx):
+def test_the_locked_speaker_endpoints_refuse_everyone_and_keep_samples(ctx):
+    """The stock speaker routes are locked (SA-25/SA-53, speaker_identification)."""
     owner, other = _user(), _user()
     sp = Speaker(user_id=owner.id, name="Ana")
     db.session.add(sp)
     db.session.commit()
     rec = _rec(owner, {"SPEAKER_00": person()})
-    vp.record_sample(sp, rec, "SPEAKER_00", person())
-    db.session.commit()
+    _stored_sample(sp, rec, "SPEAKER_00", person())
     sample_id = SpeakerVoiceSample.query.filter_by(speaker_id=sp.id).one().id
-    assert _client(other).get(f'/speakers/{sp.id}/voice_samples').status_code == 404
-    assert _client(owner).delete(f'/speakers/{sp.id}/voice_samples/99999999').status_code == 404
-    assert _client(owner).delete('/speakers/delete_all').status_code == 200
-    assert db.session.get(SpeakerVoiceSample, sample_id) is None
+    assert _client(other).get(f'/speakers/{sp.id}/voice_samples').status_code == 403
+    assert _client(owner).delete(f'/speakers/{sp.id}/voice_samples/99999999').status_code == 403
+    locked = _client(owner).delete('/speakers/delete_all')
+    assert locked.status_code == 403 and locked.get_json()['feature'] == 'speaker_identification'
+    db.session.expire_all()
+    assert db.session.get(SpeakerVoiceSample, sample_id) is not None
 
 
 # ------------------------------------------------------------ deletion
@@ -314,13 +316,11 @@ def test_deletion_media_failure_is_tolerated_for_users_and_kept_for_retention(ct
     assert db.session.get(Recording, rec.id) is None
 
 
-def test_deletion_survives_webhook_and_export_failures(ctx):
+def test_deletion_never_calls_the_webhook_dispatcher(ctx):
     from src.services.recording_deletion import delete_recording_completely
     user = _user()
     rec = _rec(user)
-    with patch("src.services.webhook_dispatch.emit_webhook_event", side_effect=RuntimeError("hook")), \
-         patch("src.file_exporter.mark_export_as_deleted", side_effect=RuntimeError("export")):
-        delete_recording_completely(rec, storage=MagicMock())
+    delete_recording_completely(rec, storage=MagicMock())
     assert db.session.get(Recording, rec.id) is None
 
 

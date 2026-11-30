@@ -16,7 +16,7 @@ from datetime import datetime, timedelta
 import pytest
 
 from tests.audit_log_support import (  # noqa: E402
-    anonymous_client, api_token, app, audit, bearer, client_for, db, make_user, max_id,
+    anonymous_client, api_token, app, audit, bearer, client_for, db, make_recording, make_user, max_id,
     remove_users, reset_audit_settings, rows_after, set_setting,
 )
 from src.models import AuditEvent, Group, GroupMembership, SystemSetting, User  # noqa: E402
@@ -25,6 +25,8 @@ app.config['WTF_CSRF_ENABLED'] = False
 app.config['TESTING'] = True
 
 # Ids no other test uses, so that the filters select exactly these rows.
+# Clinic setup: the guard treats a recording_id filter as a view of that
+# recording, so each test's admin owns a real recording with that id.
 REC = 7400000
 
 
@@ -98,14 +100,10 @@ def test_access_is_for_site_admins_only(created):
         assert client_for(group_admin).get(path).status_code == 403
         assert client_for(admin).get(path).status_code == 200
 
-        full, _ = api_token(admin)
-        assert anonymous_client().get(path, headers=bearer(full)).status_code == 200
-        user_full, _ = api_token(user)
-        assert anonymous_client().get(path, headers=bearer(user_full)).status_code == 403
-        for scopes in ('["read"]', '["read", "write", "account"]'):
-            scoped, _ = api_token(admin, scopes=scopes)
-            resp = anonymous_client().get(path, headers=bearer(scoped))
-            assert resp.status_code == 403 and resp.get_json()['code'] == 'insufficient_scope'
+        legacy, _ = api_token(admin)
+        response = anonymous_client().get(path, headers={**bearer(legacy), 'Accept': 'application/json'})
+        assert response.status_code == 401 and response.is_json
+
 
 
 def test_only_get_is_routed():
@@ -118,7 +116,7 @@ def test_only_get_is_routed():
 def test_filters(created):
     admin = make_user(created, prefix='adm', is_admin=True)
     target = make_user(created, prefix='tgt')
-    rec = REC + 1
+    rec = make_recording(admin, id=REC + 1).id
     base, ids = _seed(admin, target, rec)
     client = client_for(admin)
 
@@ -153,7 +151,7 @@ def test_filters(created):
 def test_keyset_paging_and_names(created):
     admin = make_user(created, prefix='adm', is_admin=True)
     target = make_user(created, prefix='tgt')
-    rec = REC + 2
+    rec = make_recording(admin, id=REC + 2).id
     base, ids = _seed(admin, target, rec, count=11)
     client = client_for(admin)
     newest_first = list(reversed(ids))
@@ -210,7 +208,7 @@ def test_reading_the_log_is_recorded_once_per_half_hour_also_while_it_is_off(cre
 def test_export_gives_the_rows_of_the_table(created):
     admin = make_user(created, prefix='adm', is_admin=True)
     target = make_user(created, prefix='tgt')
-    rec = REC + 3
+    rec = make_recording(admin, id=REC + 3).id
     base, ids = _seed(admin, target, rec, count=6)
     odd = audit.record_in_tx('recording.viewed', recording_id=rec, actor_kind='session', actor_user_id=admin.id)
     odd.user_agent = '=HYPERLINK("http://example.test")'
@@ -265,11 +263,15 @@ def test_the_notice_is_shown_until_an_admin_dismisses_it(created):
 
 
 def test_the_tab_is_in_the_admin_page_for_site_admins_only(created):
+    # SA-21: /admin is the standalone clinic administration for site admins;
+    # group leads use /group-management, and every other account is refused.
     admin = make_user(created, prefix='adm', is_admin=True)
     page = client_for(admin).get('/admin').get_data(as_text=True)
-    assert 'data-audit-log' in page and "activeTab = 'audit'" in page
-    assert 'v-if="!isTeamAdminOnly" data-audit-log' in page
-    assert 'data-audit-view-activity' in page
+    assert 'data-audit-log' in page and "activeTab !== 'audit'" in page
+    member = make_user(created, prefix='mem')
+    refused = client_for(member).get('/admin')
+    assert refused.status_code in (302, 403, 404)
+    assert 'data-audit-log' not in refused.get_data(as_text=True)
 
 
 # --- Queued events, and the export as a snapshot -----------------------------
@@ -329,7 +331,7 @@ def test_page_includes_an_event_that_is_still_queued(created, paused_writer):
 def test_page_answers_with_the_written_rows_when_the_queue_is_not_written(created, monkeypatch):
     admin = make_user(created, prefix='adm', is_admin=True)
     target = make_user(created, prefix='tgt')
-    rec = REC + 4
+    rec = make_recording(admin, id=REC + 4).id
     base, ids = _seed(admin, target, rec, count=5)
     calls = []
 
@@ -349,7 +351,7 @@ def test_page_answers_with_the_written_rows_when_the_queue_is_not_written(create
 def test_export_is_a_snapshot(created, monkeypatch, export_format):
     admin = make_user(created, prefix='adm', is_admin=True)
     target = make_user(created, prefix='tgt')
-    rec = REC + (5 if export_format == 'jsonl' else 6)
+    rec = make_recording(admin, id=REC + (5 if export_format == 'jsonl' else 6)).id
     base, ids = _seed(admin, target, rec, count=3)
     stream, later = audit.stream, []
 
@@ -385,7 +387,7 @@ def test_export_is_a_snapshot(created, monkeypatch, export_format):
 def test_export_includes_an_event_queued_before_the_request(created, paused_writer, export_format):
     admin = make_user(created, prefix='adm', is_admin=True)
     target = make_user(created, prefix='tgt')
-    rec = REC + (7 if export_format == 'jsonl' else 8)
+    rec = make_recording(admin, id=REC + (7 if export_format == 'jsonl' else 8)).id
     base, ids = _seed(admin, target, rec, count=2)
     _queued('recording.viewed', recording_id=rec, recording_owner_id=admin.id,
             actor_kind='session', actor_user_id=target.id)
@@ -408,7 +410,7 @@ def test_export_includes_an_event_queued_before_the_request(created, paused_writ
 
 def test_event_written_with_the_action_is_listed_at_once(created):
     admin = make_user(created, prefix='adm', is_admin=True)
-    rec = REC + 9
+    rec = make_recording(admin, id=REC + 9).id
     row = audit.record_in_tx('recording.edited', recording_id=rec, recording_owner_id=admin.id,
                              actor_kind='session', actor_user_id=admin.id, details={'fields': ['title']})
     db.session.commit()

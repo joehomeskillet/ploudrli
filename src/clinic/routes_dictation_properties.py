@@ -23,14 +23,13 @@ from collections.abc import Callable
 from datetime import date, datetime, time, timezone
 from typing import Any, Protocol
 
-from flask import Blueprint, abort, current_app, has_request_context, jsonify, request, session
+from flask import Blueprint, current_app, has_request_context, jsonify, request, session
 from flask_login import current_user
 from flask_wtf.csrf import CSRFError, validate_csrf
 from sqlalchemy.exc import MultipleResultsFound
 from wtforms.validators import ValidationError
 
 from src.clinic import audio_format_choice, dictation_lock, pool_policy, workflow
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.routes_categories import CategoryError, check_submission
 
 PREFIX = "/api/clinic/v1/dictations"
@@ -47,12 +46,15 @@ def content_unlocked(user_id: int, dictation_id: str) -> bool:
 def recording_content_unlocked(user_id: int, recording_id: int) -> bool:
     if not has_request_context() or "clinic_dictation_protection" not in current_app.extensions:
         return True
+    from src.clinic.policy import preloaded_dictation
     from src.clinic.web_ingest import dictation_for_recording
 
-    try:
-        dictation = dictation_for_recording(recording_id)
-    except MultipleResultsFound:
-        return False
+    preloaded, dictation = preloaded_dictation(recording_id)
+    if not preloaded:
+        try:
+            dictation = dictation_for_recording(recording_id)
+        except MultipleResultsFound:
+            return False
     return dictation is None or content_unlocked(user_id, dictation.id)
 
 
@@ -198,8 +200,6 @@ class DictationPropertyRoutes:
 
         @bp.before_request
         def _guard():
-            if not clinic_mode_enabled():
-                abort(404)
             if not (current_user.is_authenticated and current_user.is_active
                     and session.get("_user_id") == current_user.get_id()):
                 return _problem("unauthenticated")

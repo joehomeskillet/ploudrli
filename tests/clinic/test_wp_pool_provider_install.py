@@ -81,8 +81,10 @@ def test_installation_is_app_local_and_idempotent(clinic_on, monkeypatch):
 
     assert policy.decide(subject, 'export', facts).allowed
     adapter.assert_called_once()
-    monkeypatch.delenv('CLINIC_MODE')
-    assert not policy.decide(subject, 'export', facts).allowed
+    # The installed adapter decides without the retired mode flag as well.
+    monkeypatch.delenv('CLINIC_MODE', raising=False)
+    assert policy.decide(subject, 'export', facts).allowed
+    adapter.assert_called_once()
 
 
 def test_provider_error_never_falls_back_and_retry_uses_live_policy(clinic_on, monkeypatch):

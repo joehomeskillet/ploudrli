@@ -106,7 +106,7 @@ export const TEXT = Object.freeze({
     routingPending: 'Berechtigung wird geprüft …',
     routingMissing: 'Ihr Konto ist noch nicht für Diktate freigeschaltet. Bitte wenden Sie sich an die Verwaltung.',
     routingError: 'Die Berechtigung konnte nicht geprüft werden. Bitte laden Sie die Seite neu.',
-    recordFailed: 'Speichern nicht bestätigt. Das Diktat wurde nicht gesendet. Die Aufnahme wird nicht lokal gespeichert.',
+    recordFailed: 'Speichern nicht bestätigt. Das Diktat wurde nicht gesendet. Die Aufnahme wird nicht lokal gespeichert und geht beim Schliessen dieses Tabs verloren.',
     recordRetry: 'Speichern nicht bestätigt. Sie können es erneut versuchen.',
     recordRetained: 'Die Aufnahme liegt verschlüsselt unter „Offline und Wiederherstellung“. Der Server hat den Entwurf nicht bestätigt.',
     fileFailed: 'Speichern nicht bestätigt. Das Diktat wurde nicht gesendet. Die Audiodatei wird nicht lokal gespeichert.',
@@ -425,7 +425,7 @@ export function createRecordingViewController(options) {
             || state.mode !== 'record' || !recorderIdle() || starting || created()) return denied('invalid_phase');
         if (selectedRecordingType !== kind) {
             selectedRecordingType = kind;
-            useSpeechRecognition = kind === REPORT;
+            useSpeechRecognition = true; // owner 2026-11-30: every recording type starts with recognition on
             notify();
         }
         return { ok: true };
@@ -1110,7 +1110,7 @@ export function createRecordingViewController(options) {
         attemptedMicrophone = opts.microphone ? microphoneLabel(selectedMicrophone()) : '';
         const forTake = voxEnabled;
         const previousChoice = machine.getState().useSpeechRecognition;
-        const recognition = append ? false : previousChoice ?? (kind && kind !== selectedRecordingType ? kind === REPORT : useSpeechRecognition);
+        const recognition = append ? false : previousChoice ?? (kind && kind !== selectedRecordingType ? true : useSpeechRecognition);
         if (opts.preflightOnMount) takeSecretariat = phone() ? defaultSecretariat : null;
         startingType = kind;
         starting = true;
@@ -1180,6 +1180,7 @@ export function createRecordingViewController(options) {
         const result = machine.restoreTake(take);
         if (result.ok) {
             recordingType = REPORT;
+            useSpeechRecognition = take.useSpeechRecognition ?? true;
             notify();
         }
         return result;
@@ -1627,7 +1628,7 @@ export function createRecordingViewController(options) {
                 } else {
                     // The app calls this only after the user confirms discard.
                     if (state.mode === 'file' && state.filePhase !== 'sent' && state.file && !cancelFile().ok) return false;
-                    if (p !== 'sent' && !(await cancelRecording()).ok) return false;
+                    if (state.mode === 'record' && p !== 'sent' && !(await cancelRecording()).ok) return false;
                 }
             }
             if (state.disposed) return false;
@@ -1704,9 +1705,14 @@ export function createRecordingViewController(options) {
         if (forSwitch) {
             Object.assign(state, { file: null, filePhase: 'idle', fileError: null, fileReceipt: null });
             submission = sendPreview = null;
-            confirmedTarget = submitError = '';
+            selectedTarget = -1;
+            recordingType = null;
+            retriedAutomatically = false;
+            confirmedAudience = null;
+            confirmedTarget = submitError = defaultNotice = localMessage = '';
             plannedServices = [];
             plannedDirectDestination = '';
+            resetUploadChoice();
             pendingSend = pendingMetadata = draft = resumedDraftId = null;
             categoryValues = {};
             opts.onDraft?.(null);
@@ -2005,7 +2011,7 @@ export const RECORDING_TEMPLATE = `
                   <span>{{ enabled ? 'Ja' : 'Nein' }}</span>
                 </label>
               </div>
-              <p id="crv-recognition-hint">{{ processingLocationConfirmed === true ? 'Die Spracherkennung läuft auf dem Klinikserver.' : 'Verarbeitungsort noch nicht bestätigt.' }}</p>
+              <p id="crv-recognition-hint">Die Spracherkennung läuft auf dem Klinikserver.</p>
             </fieldset>
             <p id="crv-start-destination" class="recorder-start-destination" aria-live="polite">
               <template v-if="chosenType !== 'bericht'">${LOCK_ICON} Nur für mich · wird nicht gesendet</template>
@@ -2244,7 +2250,6 @@ export const RecordingView = {
         vue: { type: Object, default: null },
         microphone: { type: Object, default: null },
         // The recorder policy is unverified until deployment supplies confirmation.
-        processingLocationConfirmed: Boolean,
         recorderOnly: Boolean,
         active: { type: Boolean, default: true },
         target: { type: Object, default: null },

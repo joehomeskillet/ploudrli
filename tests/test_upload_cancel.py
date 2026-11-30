@@ -25,6 +25,7 @@ from src.app import app, db
 from src.models import ClientUpload, ProcessingJob, Recording, User
 from src.services import upload_cancel
 from src.services.storage import get_storage_service
+from tests.clinic.clinic_support import drop_clinic_intake, join_author_pool, not_dictation_anchor
 
 app.config['WTF_CSRF_ENABLED'] = False
 app.config['TESTING'] = True
@@ -40,9 +41,11 @@ def user():
         db.session.add(u)
         db.session.commit()
         uid = u.id
+        join_author_pool(uid)  # clinic intake (SA-31): web uploads need an author pool
         yield uid
         db.session.rollback()
         storage = get_storage_service()
+        drop_clinic_intake([uid])
         for rec in Recording.query.filter_by(user_id=uid).all():
             try:
                 storage.delete(rec.audio_path, missing_ok=True)
@@ -104,10 +107,9 @@ def _upload(uid, client_upload_id=None, during=None, filename='meeting.mp3'):
     with patch('src.services.recording_ingestion.get_codec_info', side_effect=codec_info), \
          patch('src.services.recording_ingestion.convert_if_needed', side_effect=convert), \
          patch('src.services.recording_ingestion.get_duration', return_value=60.0), \
-         patch('src.services.recording_ingestion.get_creation_date', return_value=None), \
-         patch('src.services.webhook_dispatch.emit_webhook_event') as webhook:
+         patch('src.services.recording_ingestion.get_creation_date', return_value=None):
         response = _client(uid).post('/upload', data=data, content_type='multipart/form-data')
-    return response, webhook
+    return response
 
 
 def _cancel(uid, client_upload_id):
@@ -115,34 +117,30 @@ def _cancel(uid, client_upload_id):
 
 
 def _recordings(uid):
+    """The user's upload recordings; the clinic intake's dictation anchor rows are not uploads."""
     db.session.expire_all()
-    return Recording.query.filter_by(user_id=uid).all()
+    return Recording.query.filter_by(user_id=uid).filter(not_dictation_anchor()).all()
 
 
 def _jobs(uid):
     return ProcessingJob.query.filter_by(user_id=uid).count()
 
 
-def _events(webhook):
-    return [call.kwargs.get('event_type') for call in webhook.call_args_list]
-
-
 # --- the upload itself ------------------------------------------------------------
 
 def test_a_named_upload_is_stored_and_linked(user):
     upload_id = _upload_id()
-    response, webhook = _upload(user, upload_id)
+    response = _upload(user, upload_id)
     assert response.status_code == 202, response.get_data(as_text=True)[:300]
     recording_id = response.get_json()['id']
     assert [r.id for r in _recordings(user)] == [recording_id]
     assert _jobs(user) == 1
     row = ClientUpload.query.filter_by(user_id=user, client_upload_id=upload_id).one()
     assert row.recording_id == recording_id and row.canceled_at is None
-    assert 'recording.created' in _events(webhook)
 
 
 def test_an_upload_without_an_id_writes_no_row(user):
-    response, _ = _upload(user)
+    response = _upload(user)
     assert response.status_code == 202
     assert ClientUpload.query.filter_by(user_id=user).count() == 0
     assert len(_recordings(user)) == 1
@@ -175,14 +173,13 @@ def test_a_cancel_that_arrives_first_refuses_the_upload_before_any_work(user):
     assert answer.get_json() == {'success': True, 'recording_deleted': False, 'recording_kept': False}
 
     probed = []
-    response, webhook = _upload(user, upload_id, during=lambda: probed.append(1))
+    response = _upload(user, upload_id, during=lambda: probed.append(1))
     assert response.status_code == 409
     assert response.get_json()['code'] == 'upload_canceled'
     assert probed == []                              # neither probed nor converted
     assert _recordings(user) == []
     assert _jobs(user) == 0
     assert _files_on_disk() == before                # the staging copy is gone
-    assert _events(webhook) == []
 
 
 def test_a_cancel_while_the_server_works_on_the_file_discards_the_recording(user):
@@ -194,33 +191,33 @@ def test_a_cancel_while_the_server_works_on_the_file_discards_the_recording(user
         if not canceled:
             canceled.append(_cancel(user, upload_id).get_json())
 
-    response, webhook = _upload(user, upload_id, during=cancel_now)
+    response = _upload(user, upload_id, during=cancel_now)
     assert canceled == [{'success': True, 'recording_deleted': False, 'recording_kept': False}]
     assert response.status_code == 409
     assert response.get_json()['code'] == 'upload_canceled'
     assert _recordings(user) == []                   # no half-created row
     assert _jobs(user) == 0                          # nothing was queued
     assert _files_on_disk() == before                # neither staging copy nor stored media
-    assert _events(webhook) == []                    # never announced, so no webhook at all
 
 
 def test_a_cancel_after_the_answer_was_lost_deletes_the_recording(user):
     before = _files_on_disk()
     upload_id = _upload_id()
-    response, _ = _upload(user, upload_id)
+    response = _upload(user, upload_id)
     assert response.status_code == 202
     assert len(_recordings(user)) == 1 and _jobs(user) == 1
     assert _files_on_disk() != before
 
-    with patch('src.services.webhook_dispatch.emit_webhook_event') as webhook:
-        answer = _cancel(user, upload_id)
+    answer = _cancel(user, upload_id)
     assert answer.status_code == 200
     assert answer.get_json()['recording_deleted'] is True
     assert _recordings(user) == []
     assert _jobs(user) == 0
-    assert _files_on_disk() == before
-    # It was announced as created, so its deletion is announced as well.
-    assert _events(webhook) == ['recording.deleted']
+    # The clinic intake bound a dictation before the answer was lost; its immutable
+    # original stays (src/clinic/web_ingest.py: a later cancel leaves the bound dictation).
+    originals = os.path.join(app.config['UPLOAD_FOLDER'], 'clinic', 'originals') + os.sep
+    left = _files_on_disk() - before
+    assert len(left) == 1 and next(iter(left)).startswith(originals)
 
     # A second cancel finds nothing more to do.
     again = _cancel(user, upload_id)
@@ -231,7 +228,7 @@ def test_a_cancel_after_the_answer_was_lost_deletes_the_recording(user):
 
 def test_a_completed_recording_is_kept(user):
     upload_id = _upload_id()
-    recording_id = _upload(user, upload_id)[0].get_json()['id']
+    recording_id = _upload(user, upload_id).get_json()['id']
     recording = db.session.get(Recording, recording_id)
     recording.status = 'COMPLETED'
     db.session.commit()
@@ -242,7 +239,7 @@ def test_a_completed_recording_is_kept(user):
 
 def test_a_recording_past_the_window_is_kept(user):
     upload_id = _upload_id()
-    recording_id = _upload(user, upload_id)[0].get_json()['id']
+    recording_id = _upload(user, upload_id).get_json()['id']
     row = ClientUpload.query.filter_by(user_id=user, client_upload_id=upload_id).one()
     row.created_at = datetime.utcnow() - upload_cancel.CANCEL_WINDOW - timedelta(minutes=1)
     db.session.commit()
@@ -252,7 +249,7 @@ def test_a_recording_past_the_window_is_kept(user):
 
 def test_a_recording_that_took_over_the_id_is_not_this_uploads(user):
     upload_id = _upload_id()
-    recording_id = _upload(user, upload_id)[0].get_json()['id']
+    recording_id = _upload(user, upload_id).get_json()['id']
     row = ClientUpload.query.filter_by(user_id=user, client_upload_id=upload_id).one()
     row.recording_created_at = datetime(2020, 1, 1)  # the row describes an earlier recording
     db.session.commit()
@@ -263,7 +260,7 @@ def test_a_recording_that_took_over_the_id_is_not_this_uploads(user):
 
 def test_the_id_of_another_user_cancels_nothing(user):
     upload_id = _upload_id()
-    recording_id = _upload(user, upload_id)[0].get_json()['id']
+    recording_id = _upload(user, upload_id).get_json()['id']
     suffix = uuid.uuid4().hex[:10]
     other = User(username=f"uc_{suffix}", email=f"uc_{suffix}@local.test", password='x')
     db.session.add(other)
@@ -290,7 +287,7 @@ def test_cancel_needs_a_session():
 
 
 def test_an_invalid_id_in_the_upload_form_is_ignored(user):
-    response, _ = _upload(user, 'bad id!')
+    response = _upload(user, 'bad id!')
     assert response.status_code == 202
     assert ClientUpload.query.filter_by(user_id=user).count() == 0
 
@@ -301,6 +298,6 @@ def test_old_rows_are_removed_with_the_next_upload(user):
                                 created_at=datetime.utcnow() - upload_cancel.ROW_TTL - timedelta(hours=1)))
     db.session.commit()
     db.session.expunge_all()
-    assert _upload(user, _upload_id())[0].status_code == 202
+    assert _upload(user, _upload_id()).status_code == 202
     assert ClientUpload.query.filter_by(user_id=user, client_upload_id=stale_upload_id).count() == 0
     assert ClientUpload.query.filter_by(user_id=user).count() == 1

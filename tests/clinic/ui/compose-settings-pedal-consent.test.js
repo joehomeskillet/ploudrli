@@ -37,7 +37,7 @@ describe('settings page: pedal section', () => {
         });
         expect(view.pedal.template).toContain('data-testid="clinic-settings-pedal"');
         expect(view.consent.template).toContain('data-testid="clinic-settings-consent"');
-        expect(PEDAL_LABELS.title).toBe('Fußpedal (Tastaturmodus)');
+        expect(PEDAL_LABELS.title).toBe('Fusspedal (Tastaturmodus)');
     });
 
     it('stores a captured key as a mapping through the pedal-ui store', () => {

@@ -44,7 +44,6 @@ def _login(client, user_id):
 @pytest.mark.parametrize("method,suffix", [
     ("get", "/download/transcript"),
     ("get", "/download/summary"),
-    ("post", "/download/chat"),
     ("get", "/download/notes"),
 ])
 def test_download_endpoints_reject_non_owner(method, suffix):
@@ -60,23 +59,30 @@ def test_download_endpoints_reject_non_owner(method, suffix):
         db.session.commit()
         rid, owner_id, other_id = rec.id, owner.id, other.id
 
-    # --- a non-owner with no share must be denied BEFORE any content is served ---
+    # Ploudrli locks these stock downloads (stock_unversioned_export). The
+    # guard refuses before the handler runs: no content is served, and the
+    # non-owner gets the same answer as the owner, so the id's owner stays
+    # unknown (#504).
     nc = app.test_client()
     _login(nc, other_id)
     resp = getattr(nc, method)(f"/recording/{rid}{suffix}")
-    # 404, the answer for a missing id, so the id's owner stays unknown (#504).
-    assert resp.status_code == 404, (
+    assert resp.status_code == 403, (
         f"{method.upper()} {suffix} returned {resp.status_code} for a non-owner; "
-        f"expected 404 (auth-bypass / content leak)"
+        f"expected the feature lock (auth-bypass / content leak)"
     )
+    assert resp.get_json() == {
+        "code": "clinic_feature_disabled",
+        "error": "clinic feature disabled",
+        "feature": "stock_unversioned_export",
+    }
 
-    # --- the owner must clear the authorization gate (fresh client => fresh g) ---
+    # --- fresh client => fresh g ---
     oc = app.test_client()
     _login(oc, owner_id)
     resp_owner = getattr(oc, method)(f"/recording/{rid}{suffix}")
-    assert resp_owner.status_code != 403, (
-        f"{method.upper()} {suffix} wrongly denied the owner ({resp_owner.status_code})"
-    )
+    assert (resp_owner.status_code, resp_owner.get_json()) == (resp.status_code, resp.get_json())
+    for body in (resp.get_data(as_text=True), resp_owner.get_data(as_text=True)):
+        assert "hello world" not in body and "a summary" not in body
 
     # --- cleanup ---
     with app.app_context():

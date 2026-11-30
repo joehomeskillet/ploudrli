@@ -1,9 +1,12 @@
+import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ArchiveView, archiveSummary } from '../../../static/js/clinic/compose-archive.js';
+import { SETTINGS_TEMPLATE } from '../../../static/js/clinic/compose-settings.js';
 import { ICON_PATHS, PHASE_CAPTIONS, RECORDING_TEMPLATE } from '../../../static/js/clinic/compose-recording.js';
 import { LiveView } from '../../../static/js/clinic/compose-live.js';
+import { SETTINGS_TEMPLATE } from '../../../static/js/clinic/compose-settings.js';
 import { ReviewView } from '../../../static/js/clinic/compose-review.js';
-import { PHASES, createRecorderPhasesComponent } from '../../../static/js/clinic/recorder-phases-ui.js';
+import { PHASES } from '../../../static/js/clinic/recorder-phases-ui.js';
 import { createLiveSessionComponent } from '../../../static/js/clinic/live-session-ui.js';
 
 const templates = {
@@ -53,6 +56,18 @@ describe('V8 work pages: prototype structure', () => {
         });
     }
 
+    it('uses Ploudrli in clinic breadcrumbs and settings hints', () => {
+        for (const template of [templates.archive, templates.live, templates.review]) {
+            expect(template).toContain('<span>Ploudrli</span>');
+            expect(template).not.toContain('Speakr');
+        }
+        expect(SETTINGS_TEMPLATE).toContain('<a href="#/aufnahmen">Ploudrli</a>');
+        expect(SETTINGS_TEMPLATE).not.toContain('Speakr');
+        const settingsSource = fs.readFileSync(new URL('../../../static/js/clinic/compose-settings.js', import.meta.url), 'utf8');
+        expect(settingsSource).toContain('Hinweise Sie in Ploudrli erhalten');
+        expect(settingsSource).not.toMatch(/>\s*Speakr\s*<|in Speakr /);
+    });
+
     it('the review page keeps the acceptance state and the confirmation dialog', () => {
         const t = templates.review;
         for (const part of ['data-testid="acceptance-state"', 'role="alertdialog"', 'data-testid="wiedervorlage"', 'data-testid="actions"', 'class="metadata"', 'class="keyvalues"']) {
@@ -60,9 +75,9 @@ describe('V8 work pages: prototype structure', () => {
         }
     });
 
-    it('keeps the archive open button in its own trailing column', () => {
+    it('keeps archive actions in the trailing column and gates reopening', () => {
         expect(templates.archive).toMatch(/<th scope="col"><span class="sr-only">Aktion<\/span><\/th>\s*<\/tr>/);
-        expect(templates.archive).toMatch(/<td><button[^>]*data-testid="archive-open"[^>]*>[^<]*<\/button><\/td>\s*<\/tr>/);
+        expect(templates.archive).toMatch(/<td>\s*<button[^>]*data-testid="archive-open"[^>]*>[^<]*<\/button>\s*<archive-resume-action v-if="canResume\(row\)"[^>]*><\/archive-resume-action>\s*<\/td>\s*<\/tr>/);
     });
 
     it('distinguishes playback from resuming a recording', () => {
@@ -118,20 +133,6 @@ describe('archive summary', () => {
 describe('recorder captions and panels', () => {
     it('names every recorder phase and every file phase', () => {
         for (const phase of [...PHASES, 'idle', 'selected']) expect(typeof PHASE_CAPTIONS[phase]).toBe('string');
-    });
-
-    it('the phases panel keeps its children and carries panel and button classes', () => {
-        const vue = {
-            h: (tag, props, children) => ({ tag, props, children }),
-            defineComponent: (def) => def,
-            shallowRef: (value) => ({ value }),
-            computed: (fn) => ({ get value() { return fn(); } }),
-        };
-        const component = createRecorderPhasesComponent(vue);
-        const tree = component.setup({ options: { recorder: { startRecording() {}, pauseRecording() {}, resumeRecording() {}, stopRecording() {}, discardRecording() {}, uploadRecordedAudio() {} } } })();
-        expect(tree.props.class).toContain('panel');
-        expect(tree.children).toHaveLength(4);
-        expect(tree.children[2].children.every((b) => b.props.class === 'button')).toBe(true);
     });
 
     it('the live session panel marks unsaved phrases with a tag class and uses button classes', () => {

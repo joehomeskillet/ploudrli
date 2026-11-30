@@ -65,11 +65,11 @@ def _completion(content, finish_reason, completion_tokens=None, reasoning_tokens
 
 @contextmanager
 def _llm(completion):
-    with patch.object(proc, "client", MagicMock()), \
-         patch.object(proc, "call_llm_completion", return_value=completion), \
-         patch.object(proc, "ENABLE_INQUIRE_MODE", False), \
-         patch("src.services.webhook_dispatch.emit_webhook_event") as emit:
-        yield emit
+    url = "http://127.0.0.1:1/v1"
+    with patch.dict(os.environ, {"TEXT_MODEL_BASE_URL": url}), \
+         patch.object(proc, "client", MagicMock(base_url=url)), \
+         patch.object(proc, "call_llm_completion", return_value=completion):
+        yield
 
 
 def _run(rid):
@@ -79,10 +79,9 @@ def _run(rid):
 
 def test_a_length_cut_reply_fails_the_summary_with_the_token_advice(rec_id, caplog):
     caplog.set_level(logging.INFO)
-    with _llm(_completion(None, "length", 3000, 2990)) as emit:
+    with _llm(_completion(None, "length", 3000, 2990)):
         with pytest.raises(SummaryStepFailed) as exc:
             _run(rec_id)
-    emit.assert_not_called()  # the caller reports the final outcome (#583)
     reason = str(exc.value)
     for part in ("finish_reason=length", "completion_tokens=3000", "reasoning_tokens=2990",
                  "SUMMARY_MAX_TOKENS", "TEXT_MODEL_EXTRA_BODY"):
@@ -93,7 +92,7 @@ def test_a_length_cut_reply_fails_the_summary_with_the_token_advice(rec_id, capl
         assert rec.status == "FAILED"
         assert rec.transcription == TRANSCRIPT
         assert rec.summary.startswith("[Summary generation failed: ")
-        assert _locale("en")["server"]["summaryError"]["emptyReplyLength"] in rec.summary
+        assert _locale("de")["server"]["summaryError"]["emptyReplyLength"] in rec.summary
         assert "finish_reason=length" in rec.summary
         assert rec.error_message == rec.summary
     logged = [r.getMessage() for r in caplog.records]
@@ -111,7 +110,7 @@ def test_an_empty_reply_fails_the_summary(rec_id, content):
     with app.app_context():
         rec = db.session.get(Recording, rec_id)
         assert rec.status == "FAILED"
-        assert _locale("en")["server"]["summaryError"]["emptyReply"] in rec.summary
+        assert _locale("de")["server"]["summaryError"]["emptyReply"] in rec.summary
         assert rec.summary != "[Summary not generated]"
 
 
@@ -138,31 +137,34 @@ def test_every_locale_has_the_messages():
 
 def test_a_summary_logs_its_finish_reason(rec_id, caplog):
     caplog.set_level(logging.INFO)
-    with _llm(_completion("Minutes of the meeting.", "stop", 40)) as emit:
+    with _llm(_completion("Minutes of the meeting.", "stop", 40)):
         _run(rec_id)
     assert any("finish_reason=stop" in r.getMessage() and r.levelno == logging.INFO for r in caplog.records)
     with app.app_context():
         rec = db.session.get(Recording, rec_id)
         assert (rec.status, rec.summary) == ("COMPLETED", "Minutes of the meeting.")
-    assert [c.kwargs["event_type"] for c in emit.call_args_list] == ["recording.summary.completed"]
 
 
-def test_a_summary_job_with_an_empty_reply_is_retried_then_fails(rec_id):
+def test_a_summary_job_with_an_empty_reply_is_retried_then_fails(rec_id, monkeypatch):
     from src.services.job_queue import job_queue, MAX_RETRIES, SUMMARY_JOBS
     job_queue.init_app(app)
     with app.app_context():
         uid = db.session.get(Recording, rec_id).user_id
         jid = job_queue.enqueue(uid, rec_id, "reprocess_summary", params={"user_id": uid})
 
+    # Each pytest worker shares its queue across files. Keep the real claim and
+    # retry logic on this test's job without touching other callers' jobs.
+    turn_order = job_queue.turn_order
+    monkeypatch.setattr(job_queue, "turn_order", lambda types: [job for job in turn_order(types) if job.id == jid])
+
     def run_once():
         with app.app_context():
             job = job_queue._claim_next_job(SUMMARY_JOBS, "summary")
             assert job is not None and job.id == jid
-            with _llm(_completion(None, "length", 3000, 2990)) as emit:
+            with _llm(_completion(None, "length", 3000, 2990)):
                 job_queue._process_job(job)
-            return [c.kwargs["event_type"] for c in emit.call_args_list]
 
-    assert run_once() == []
+    run_once()
     with app.app_context():
         job = db.session.get(ProcessingJob, jid)
         assert (job.status, job.retry_count) == ("queued", 1)
@@ -170,7 +172,7 @@ def test_a_summary_job_with_an_empty_reply_is_retried_then_fails(rec_id):
         db.session.get(ProcessingJob, jid).retry_count = MAX_RETRIES - 1
         db.session.commit()
 
-    assert run_once() == ["recording.summary.failed"]
+    run_once()
     with app.app_context():
         job = db.session.get(ProcessingJob, jid)
         assert job.status == "failed"
@@ -192,7 +194,7 @@ def test_a_reply_cut_off_at_the_limit_fails_and_is_not_stored(rec_id):
         rec = db.session.get(Recording, rec_id)
         assert rec.status == "FAILED"
         assert partial not in rec.summary
-        assert _locale("en")["server"]["summaryError"]["truncatedReply"] in rec.summary
+        assert _locale("de")["server"]["summaryError"]["truncatedReply"] in rec.summary
 
 
 def test_every_locale_has_the_cut_off_message():

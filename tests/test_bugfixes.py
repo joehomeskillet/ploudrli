@@ -2,7 +2,7 @@
 """
 Tests for specific bug fixes.
 
-- Issue #230: Bulk delete crash when recordings have speaker_snippets
+- Issue #230: Delete crash when recordings have speaker_snippets
 """
 
 import json
@@ -82,36 +82,27 @@ def _create_recording_with_snippets(user):
 # ---------------------------------------------------------------------------
 
 class TestIssue230BulkDeleteCascade:
-    """Verify that deleting a recording with speaker_snippets doesn't crash."""
+    """API v1 hard delete of a recording with speaker_snippets.
 
-    def test_single_delete_with_snippets(self):
-        """Single DELETE /recording/<id> should succeed when snippets exist."""
-        with app.app_context():
-            user = _get_or_create_user()
-            rec, speaker, snippet = _create_recording_with_snippets(user)
-            rec_id = rec.id
-            snippet_id = snippet.id
+    The hard delete is locked (feature clinical_user_hard_delete): the guard
+    refuses it, and the recording and its snippets stay.
+    """
 
-            with app.test_client() as client:
-                # Login
-                with client.session_transaction() as sess:
-                    sess['_user_id'] = str(user.id)
+    @staticmethod
+    def _assert_refused(resp):
+        assert resp.status_code == 403, resp.get_json()
+        assert resp.get_json()['code'] == 'clinic_feature_disabled'
+        assert resp.get_json()['feature'] == 'clinical_user_hard_delete'
 
-                resp = client.delete(f'/recording/{rec_id}')
-                assert resp.status_code == 200, f"Delete failed: {resp.get_json()}"
-                data = resp.get_json()
-                assert data.get('success') is True
+    @staticmethod
+    def _cleanup(rec_ids, speaker):
+        db.session.rollback()
+        SpeakerSnippet.query.filter(SpeakerSnippet.recording_id.in_(rec_ids)).delete(synchronize_session=False)
+        Recording.query.filter(Recording.id.in_(rec_ids)).delete(synchronize_session=False)
+        db.session.delete(speaker)
+        db.session.commit()
 
-            # Verify snippet was also deleted
-            orphan = db.session.get(SpeakerSnippet, snippet_id)
-            assert orphan is None, "Speaker snippet should have been deleted with recording"
-
-            # Cleanup speaker
-            db.session.delete(speaker)
-            db.session.commit()
-
-    def test_bulk_delete_with_snippets(self):
-        """DELETE /api/recordings/bulk should succeed when snippets exist."""
+    def test_single_delete_with_snippets_is_refused(self):
         with app.app_context():
             user = _get_or_create_user()
             rec, speaker, snippet = _create_recording_with_snippets(user)
@@ -121,27 +112,35 @@ class TestIssue230BulkDeleteCascade:
             with app.test_client() as client:
                 with client.session_transaction() as sess:
                     sess['_user_id'] = str(user.id)
+                self._assert_refused(client.delete(f'/api/v1/recordings/{rec_id}'))
 
-                resp = client.delete(
-                    '/api/recordings/bulk',
+            db.session.expire_all()
+            assert db.session.get(Recording, rec_id) is not None
+            assert db.session.get(SpeakerSnippet, snippet_id) is not None
+            self._cleanup([rec_id], speaker)
+
+    def test_bulk_delete_with_snippets_is_refused(self):
+        with app.app_context():
+            user = _get_or_create_user()
+            rec, speaker, snippet = _create_recording_with_snippets(user)
+            rec_id = rec.id
+            snippet_id = snippet.id
+
+            with app.test_client() as client:
+                with client.session_transaction() as sess:
+                    sess['_user_id'] = str(user.id)
+                self._assert_refused(client.delete(
+                    '/api/v1/recordings/batch',
                     json={'recording_ids': [rec_id]},
                     content_type='application/json',
-                )
-                assert resp.status_code == 200, f"Bulk delete failed: {resp.get_json()}"
-                data = resp.get_json()
-                assert data.get('success') is True
-                assert rec_id in data.get('deleted_ids', [])
+                ))
 
-            # Verify snippet was also deleted
-            orphan = db.session.get(SpeakerSnippet, snippet_id)
-            assert orphan is None, "Speaker snippet should have been deleted with recording"
+            db.session.expire_all()
+            assert db.session.get(Recording, rec_id) is not None
+            assert db.session.get(SpeakerSnippet, snippet_id) is not None
+            self._cleanup([rec_id], speaker)
 
-            # Cleanup speaker
-            db.session.delete(speaker)
-            db.session.commit()
-
-    def test_bulk_delete_multiple_with_snippets(self):
-        """Bulk deleting multiple recordings (some with snippets) should succeed."""
+    def test_bulk_delete_multiple_with_snippets_is_refused(self):
         with app.app_context():
             user = _get_or_create_user()
             rec1, speaker, snippet = _create_recording_with_snippets(user)
@@ -154,19 +153,16 @@ class TestIssue230BulkDeleteCascade:
             with app.test_client() as client:
                 with client.session_transaction() as sess:
                     sess['_user_id'] = str(user.id)
-
-                resp = client.delete(
-                    '/api/recordings/bulk',
+                self._assert_refused(client.delete(
+                    '/api/v1/recordings/batch',
                     json={'recording_ids': [rec1_id, rec2_id]},
                     content_type='application/json',
-                )
-                assert resp.status_code == 200, f"Bulk delete failed: {resp.get_json()}"
-                data = resp.get_json()
-                assert data.get('deleted_count') == 2
+                ))
 
-            # Cleanup speaker
-            db.session.delete(speaker)
-            db.session.commit()
+            db.session.expire_all()
+            assert db.session.get(Recording, rec1_id) is not None
+            assert db.session.get(Recording, rec2_id) is not None
+            self._cleanup([rec1_id, rec2_id], speaker)
 
 
 # ---------------------------------------------------------------------------

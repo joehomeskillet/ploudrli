@@ -11,12 +11,14 @@ import json
 import os
 import time
 import uuid
+from datetime import datetime
 from unittest.mock import MagicMock, patch
 
 import pytest
 
 import src.tasks.processing as proc
 from src.app import app, db
+from src.clinic.job_lease import claim_values
 from src.clinic.models import ClinicDictation, ClinicOriginal
 from src.clinic.revisions import add_asr_revision, add_human_revision, current_revision, history
 from src.models import ProcessingJob, Recording, User
@@ -50,7 +52,8 @@ def _recording(user, transcription=None):
 
 def _job(rec, params):
     job = ProcessingJob(user_id=rec.user_id, recording_id=rec.id, job_type="transcribe",
-                        status="processing", params=json.dumps(params))
+                        status="processing", params=json.dumps(params),
+                        **claim_values(datetime.utcnow()))
     db.session.add(job)
     db.session.commit()
     return job
@@ -95,7 +98,6 @@ def _run(rec, connector, job=None, **kwargs):
          patch.object(proc, "is_video_file", return_value=False), \
          patch.object(proc, "convert_if_needed", return_value=converted), \
          patch.object(proc, "client", MagicMock()), \
-         patch.object(proc, "ENABLE_INQUIRE_MODE", False), \
          patch.object(proc, "generate_title_task"), \
          patch.object(proc, "generate_summary_only_task"), \
          patch("src.clinic.follow_up.enqueue_follow_up"), \
@@ -130,13 +132,13 @@ def test_gap1_resolver_values_are_not_topped_up_with_admin_defaults(ctx):
     assert out.resolved_initial_prompt is None and out.resolved_hotwords is None
 
 
-def test_gap1_upstream_admin_defaults_still_apply_with_clinic_mode_off(ctx, monkeypatch):
-    monkeypatch.delenv("CLINIC_MODE")
+def test_unbound_asr_ignores_admin_defaults_without_legacy_flag(ctx, monkeypatch):
+    monkeypatch.delenv("CLINIC_MODE", raising=False)
     rec = _recording(ctx)
     connector = _connector()
     _run(rec, connector)
     request = _request(connector)
-    assert request.prompt == "Admin Prompt" and request.hotwords == "AdminWort"
+    assert request.prompt is None and request.hotwords is None
 
 
 def test_gap2_enabled_profile_hotwords_reach_the_connector(ctx):

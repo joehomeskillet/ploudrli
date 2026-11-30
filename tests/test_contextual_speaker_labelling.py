@@ -2,9 +2,9 @@
 
 Covers the candidate-constrained LLM path added for connectors that diarize but
 return no voice embeddings: exact-name constraint, the prefix-cache-friendly
-transcript-first layout, the admin-editable guidance suffix, and the opt-in
-apply_contextual_auto_labels orchestration. The manual identify path (no
-candidates) must remain unconstrained.
+transcript-first layout and the admin-editable guidance suffix. The manual
+identify path (no candidates) must remain unconstrained. SA-25: the
+apply_contextual_auto_labels orchestration names nobody.
 """
 
 import json
@@ -173,7 +173,8 @@ def test_apply_skips_users_without_profiles():
     ident.assert_not_called()
 
 
-def test_apply_applies_only_saved_matches_and_creates_snippets():
+def test_apply_names_nobody_even_with_saved_profiles():
+    # SA-25: contextual (LLM) labelling is removed; it could name patients.
     recording = SimpleNamespace(id=9, transcription=json.dumps(TRANSCRIPT))
     user = SimpleNamespace(id=1, auto_speaker_labelling=True)
     with Flask(__name__).app_context(), patch(
@@ -188,10 +189,10 @@ def test_apply_applies_only_saved_matches_and_creates_snippets():
         "src.services.speaker_snippets.create_speaker_snippets"
     ) as snippets:
         result = apply_contextual_auto_labels(recording, user)
-    assert result == {"S01": "Maha"}
-    assert ident.call_args.kwargs["candidate_names"] == ["Jael", "Maha", "Siva"]
-    apply_names.assert_called_once_with(recording, {"S01": "Maha"})
-    snippets.assert_called_once_with(9, {"S01": {"name": "Maha", "isMe": False}})
+    assert result == {}
+    ident.assert_not_called()
+    apply_names.assert_not_called()
+    snippets.assert_not_called()
 
 
 def test_apply_failure_is_isolated():

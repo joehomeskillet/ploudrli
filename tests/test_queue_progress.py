@@ -385,7 +385,6 @@ def test_a_claim_starts_from_a_clean_row(ctx):
     ('summarize', 'processing', 'summarizing'),
     ('reprocess_summary', 'processing', 'summarizing'),
     ('translate_transcription', 'processing', 'translating'),
-    ('index_chunks', 'processing', 'indexing'),
     ('transcribe', 'completed', 'completed'),
     ('transcribe', 'failed', 'failed'),
 ])

@@ -6,38 +6,21 @@ changes.
 """
 
 import os
-import re
 import mimetypes
 from time import time
 from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify, session, current_app, make_response, after_this_request
-from markupsafe import escape
 from flask_login import login_user, logout_user, login_required, current_user
 from flask_wtf import FlaskForm
-from wtforms import StringField, PasswordField, SubmitField, BooleanField
-from wtforms.validators import DataRequired, Email, ValidationError
-from email_validator import validate_email, EmailNotValidError
-from werkzeug.security import generate_password_hash, check_password_hash
+from wtforms import StringField, PasswordField, SubmitField
+from wtforms.validators import DataRequired
 
 from src.database import db
 from src.clinic import identity
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.error_pages import wants_json
 from src.models import User, SystemSetting, GroupMembership
-from src.utils import password_check, is_safe_url
+from src.utils import is_safe_url
 from src.services import audit, login_lock
 from src.utils.localization import format_file_size, format_number, translate, api_error, request_language, default_language, LazyTranslation
-from src.auth.sso import (
-    init_sso_client,
-    is_sso_enabled,
-    get_sso_config,
-    get_sso_client,
-    create_or_update_sso_user,
-    is_domain_allowed,
-    link_sso_to_existing_user,
-    resolve_userinfo,
-    update_user_profile_from_claims,
-)
-
 # Create blueprint
 auth_bp = Blueprint('auth', __name__)
 
@@ -99,55 +82,10 @@ def rate_limit(limit_string):
 
 # --- Forms ---
 
-# Trim + lowercase an email field before validators run. Fixes the mobile
-# autofill case where a trailing space makes Email() reject an otherwise-valid
-# address, and normalizes what gets stored so accounts stay case-consistent.
-_normalize_email_filter = lambda x: x.strip().lower() if x else x
-
-# Validator messages in the language of the request that shows them (#477).
-_REQUIRED = LazyTranslation('server.form.required')
-_INVALID_EMAIL = LazyTranslation('server.form.invalidEmail')
-
-_DOMAIN_RE = re.compile(r'^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$')
-
-
-class AccountEmail:
-    """WTForms Email(), plus addresses on special-use domains such as .local (#551).
-
-    email_validator refuses special-use and reserved domains (.local, .home.arpa
-    and others) whatever its options, so an internal mail domain cannot pass
-    Email(). Sign-in accepts any well-formed one, since it only looks the
-    account up. For these addresses only the part before the @ is checked by
-    email_validator.
-    """
-
-    def __init__(self):
-        self.email = Email(message=_INVALID_EMAIL)
-
-    def __call__(self, form, field):
-        try:
-            self.email(form, field)
-            return
-        except ValidationError:
-            local, at, domain = (field.data or '').rpartition('@')
-            if not (at and local and _DOMAIN_RE.match(domain)):
-                raise
-            try:
-                validate_email(f'{local}@example.com', check_deliverability=False)
-            except EmailNotValidError:
-                raise ValidationError(_INVALID_EMAIL) from None
-
-
-class LoginForm(FlaskForm):
-    email = StringField('Email', filters=[_normalize_email_filter], validators=[
-        DataRequired(message=_REQUIRED), AccountEmail()])
-    password = PasswordField('Password', validators=[DataRequired(message=_REQUIRED)])
-    remember = BooleanField('Remember Me')
-    submit = SubmitField('Login')
-
-
-class ClinicLoginForm(LoginForm):
+class ClinicLoginForm(FlaskForm):
     email = StringField('Loginname oder E-Mail')
+    password = PasswordField('Passwort', validators=[DataRequired(message=LazyTranslation('server.form.required'))])
+    submit = SubmitField('Anmelden')
 
 
 # --- Helper Functions ---
@@ -179,52 +117,11 @@ def record_timezone():
     })
 
 
-def _password_accepted(user, password):
-    """Check a sign-in password against the account and the login lock (#529).
-
-    The hash is always checked, so a locked account answers as slowly as a
-    wrong password. While the account is locked for this client address, a
-    correct password is refused too, and the count does not change.
-    """
-    return _password_result(user, password)[0]
-
-
-def _password_result(user, password):
-    """(accepted, reason): reason is the audit code of a refusal, else None."""
-    matches = bcrypt.check_password_hash(user.password, password)
-    max_attempts, minutes = login_lock.lock_settings()
-    if max_attempts == 0:
-        return matches, (None if matches else 'bad_password')
-    key = login_lock.client_key(request.remote_addr)
-    if login_lock.is_locked(user.id, key):
-        return False, 'locked'
-    if matches:
-        login_lock.clear_failures(user.id, key)
-        db.session.commit()
-        return True, None
-    login_lock.record_failure(user.id, key, max_attempts, minutes)
-    return False, 'bad_password'
-
-
-def _audit_login_failed(user, reason, method='password'):
+def _audit_login_failed(user, reason):
     """One row per minute per address and account. The typed address is never stored."""
     audit.record('auth.login.failed', outcome='failed',
                  target_user_id=user.id if user is not None else None,
-                 details={'reason': reason, 'method': method}, dedup=audit.DEDUP_LOGIN_FAILED)
-
-
-_dummy_password_hash = None
-
-
-def _dummy_password_check(password):
-    """Run a bcrypt check of the same cost as a real one, for a sign-in with no
-    local password to compare against (#534), so the response time does not
-    show whether the address is registered. Always returns False."""
-    global _dummy_password_hash
-    if _dummy_password_hash is None:
-        _dummy_password_hash = bcrypt.generate_password_hash(os.urandom(16).hex()).decode('utf-8')
-    bcrypt.check_password_hash(_dummy_password_hash, password or '')
-    return False
+                 details={'reason': reason, 'method': 'password'}, dedup=audit.DEDUP_LOGIN_FAILED)
 
 
 def clinic_session_matches(policy):
@@ -289,7 +186,9 @@ def _clinic_redeem(data):
     return _mark_signed_out(response)
 
 
-def _clinic_login():
+@auth_bp.route('/login', methods=['GET', 'POST'])
+@rate_limit("10 per minute")
+def login():
     if request.method == 'POST':
         # This is a browser entry point, even if API credentials were also sent.
         csrf.protect()
@@ -308,13 +207,14 @@ def _clinic_login():
     if form.validate_on_submit():
         login_id = request.form.get('login_id', form.email.data or '').strip()
         candidate = identity.find_login_user(login_id)
-        maximum, minutes = login_lock.lock_settings()
-        locked = candidate is not None and identity.account_locked(candidate.id)
+        maximum, _ = login_lock.lock_settings()
+        has_password = candidate is not None and bool(candidate.password)
+        locked = has_password and identity.account_locked(candidate.id)
         try:
             result = identity.authenticate_local(login_id, form.password.data)
         except identity.AuthenticationFailed:
             db.session.rollback()
-            if candidate is not None and not locked:
+            if has_password and not locked:
                 identity.record_account_failure(candidate.id)
             result = None
         except identity.HashBusy:
@@ -335,214 +235,17 @@ def _clinic_login():
                                     path=url_for(request.endpoint), httponly=True,
                                     secure=request.is_secure, samesite='Lax')
                 return response
-        _audit_login_failed(candidate, 'locked' if locked else 'bad_password')
+        if candidate is None:
+            reason = 'unknown_account'
+        elif not has_password:
+            reason = 'no_local_password'
+        else:
+            reason = 'locked' if locked else 'bad_password'
+        _audit_login_failed(candidate, reason)
         flash('Anmeldung fehlgeschlagen.', 'danger')
 
-    response = make_response(render_template('login.html', title='Anmelden', form=form, sso_enabled=False,
-                                             password_login_disabled=False))
+    response = make_response(render_template('login.html', title='Anmelden', form=form))
     return _mark_signed_out(response) if stale_session else response
-
-
-@auth_bp.route('/login', methods=['GET', 'POST'])
-@rate_limit("10 per minute")
-def login():
-    if clinic_mode_enabled():
-        return _clinic_login()
-    if current_user.is_authenticated:
-        return redirect(url_for('recordings.index'))
-
-    sso_enabled = is_sso_enabled()
-    sso_config = get_sso_config()
-    if sso_enabled:
-        init_sso_client(current_app)
-
-    password_login_disabled = sso_enabled and sso_config.get('disable_password_login', False)
-
-    form = LoginForm()
-    if form.validate_on_submit():
-        user = User.find_by_email(form.email.data)
-        # Every attempt pays for one bcrypt check and gets the same message,
-        # whether or not the account exists or has a local password (#534).
-        if user and user.password:
-            accepted, refusal = _password_result(user, form.password.data)
-        else:
-            accepted = _dummy_password_check(form.password.data)
-            refusal = 'no_local_password' if user else 'unknown_account'
-        if password_login_disabled and not (accepted and user.is_admin):
-            # Only an admin with the correct password gets past this.
-            _audit_login_failed(user, 'password_login_disabled')
-            flash(translate('server.flash.passwordLoginDisabled'), 'warning')
-        elif not accepted:
-            _audit_login_failed(user, refusal)
-            flash(translate('server.flash.loginFailed'), 'danger')
-        else:
-            login_user(user, remember=form.remember.data)
-            audit.record('auth.login.succeeded', actor_kind='session', actor_user_id=user.id,
-                         details={'method': 'password', 'remember': bool(form.remember.data)})
-            next_page = request.args.get('next')
-            if not is_safe_url(next_page):
-                return redirect(url_for('recordings.index'))
-            return redirect(next_page) if next_page else redirect(url_for('recordings.index'))
-
-    return render_template(
-        'login.html',
-        title='Login',
-        form=form,
-        sso_enabled=sso_enabled,
-        sso_provider_name=sso_config.get('provider_name', 'SSO'),
-        password_login_disabled=password_login_disabled
-    )
-
-
-@auth_bp.route('/auth/sso/login')
-@rate_limit("10 per minute")
-def sso_login():
-    if clinic_mode_enabled() or not is_sso_enabled():
-        flash(translate('server.flash.ssoNotConfigured'), 'danger')
-        return redirect(url_for('auth.login'))
-
-    oauth = get_sso_client() or init_sso_client(current_app)
-    if not oauth:
-        flash(translate('server.flash.ssoClientFailed'), 'danger')
-        return redirect(url_for('auth.login'))
-
-    next_url = request.args.get('next')
-    if next_url and is_safe_url(next_url):
-        session['sso_next'] = next_url
-    else:
-        session.pop('sso_next', None)
-    # "Remember me" on the sign-in page, as for a password sign-in (#437)
-    session['sso_remember'] = request.args.get('remember') == '1'
-
-    return _leave_for_provider(oauth.sso.authorize_redirect(redirect_uri=get_sso_config().get('redirect_uri')))
-
-
-def _leave_for_provider(provider_redirect):
-    """Send the browser on to the identity provider from a page, not with a 302.
-
-    The sign-in and link buttons are forms, and browsers apply the CSP
-    form-action directive to every redirect that follows a form submission,
-    so a 302 to the provider is blocked by form-action 'self' (#496).
-    """
-    location = escape(provider_redirect.headers['Location'])
-    label = escape(translate('authPages.signInWith', provider=get_sso_config().get('provider_name') or 'SSO'))
-    response = make_response(
-        '<!doctype html><html><head><meta charset="utf-8">'
-        f'<meta http-equiv="refresh" content="0;url={location}"></head>'
-        f'<body><a href="{location}">{label}</a></body></html>'
-    )
-    response.headers['Cache-Control'] = 'no-store'
-    return response
-
-
-@auth_bp.route('/auth/sso/callback')
-@rate_limit("20 per minute")
-def sso_callback():
-    if clinic_mode_enabled() or not is_sso_enabled():
-        flash(translate('server.flash.ssoNotConfigured'), 'danger')
-        return redirect(url_for('auth.login'))
-
-    oauth = get_sso_client() or init_sso_client(current_app)
-    if not oauth:
-        flash(translate('server.flash.ssoClientFailed'), 'danger')
-        return redirect(url_for('auth.login'))
-
-    try:
-        token = oauth.sso.authorize_access_token()
-        userinfo = resolve_userinfo(oauth, token)
-    except Exception as e:
-        current_app.logger.warning(f"SSO callback error: {e}")
-        _audit_login_failed(None, 'sso_error', method='sso')
-        flash(translate('server.flash.ssoLoginFailed'), 'danger')
-        return redirect(url_for('auth.login'))
-
-    subject = userinfo.get('sub')
-    if not subject:
-        _audit_login_failed(None, 'sso_error', method='sso')
-        flash(translate('server.flash.ssoMissingSubject'), 'danger')
-        return redirect(url_for('auth.login'))
-
-    link_user_id = session.pop('sso_link_user_id', None)
-    next_url = session.pop('sso_next', None)
-    remember = bool(session.pop('sso_remember', False))
-    cfg = get_sso_config()
-
-    if link_user_id:
-        target_user = db.session.get(User, int(link_user_id))
-        if not target_user:
-            flash(translate('server.flash.ssoLinkUserNotFound'), 'danger')
-            return redirect(url_for('auth.account'))
-
-        existing = User.query.filter_by(sso_subject=subject).first()
-        if existing and existing.id != target_user.id:
-            flash(translate('server.flash.ssoAlreadyLinked'), 'danger')
-            return redirect(url_for('auth.account'))
-
-        update_user_profile_from_claims(target_user, userinfo)
-        target_user.sso_provider = cfg.get('provider_name', 'SSO')
-        target_user.sso_subject = subject
-        audit.record_in_tx('auth.sso.linked', target_user_id=target_user.id)
-        db.session.commit()
-        flash(translate('server.flash.ssoLinked'), 'success')
-        return redirect(url_for('auth.account'))
-
-    try:
-        user = create_or_update_sso_user(userinfo)
-    except PermissionError as e:
-        _audit_login_failed(None, 'sso_error', method='sso')
-        flash(str(e), 'danger')
-        return redirect(url_for('auth.login'))
-    except ValueError as e:
-        _audit_login_failed(None, 'sso_error', method='sso')
-        flash(str(e), 'danger')
-        return redirect(url_for('auth.login'))
-    except Exception as e:
-        current_app.logger.warning(f"SSO login error: {e}")
-        _audit_login_failed(None, 'sso_error', method='sso')
-        flash(translate('server.flash.ssoLoginIncomplete'), 'danger')
-        return redirect(url_for('auth.login'))
-
-    login_user(user, remember=remember)
-    audit.record('auth.login.succeeded', actor_kind='session', actor_user_id=user.id,
-                 details={'method': 'sso', 'remember': remember})
-
-    if next_url and is_safe_url(next_url):
-        return redirect(next_url)
-    return redirect(url_for('recordings.index'))
-
-
-@auth_bp.route('/auth/sso/link', methods=['POST'])
-@login_required
-def sso_link():
-    if clinic_mode_enabled() or not is_sso_enabled():
-        flash(translate('server.flash.ssoNotConfigured'), 'danger')
-        return redirect(url_for('auth.account'))
-
-    session['sso_link_user_id'] = current_user.id
-    session['sso_next'] = url_for('auth.account')
-
-    return redirect(url_for('auth.sso_login'))
-
-
-@auth_bp.route('/auth/sso/unlink', methods=['POST'])
-@login_required
-def sso_unlink():
-    if clinic_mode_enabled():
-        return jsonify(code='provider_unavailable', error='Dieser Anmeldeanbieter ist hier nicht verfügbar.'), 403
-    if not current_user.sso_subject:
-        flash(translate('server.flash.ssoNotLinked'), 'warning')
-        return redirect(url_for('auth.account'))
-
-    if not current_user.password:
-        flash(translate('server.flash.ssoUnlinkNoPassword'), 'danger')
-        return redirect(url_for('auth.account'))
-
-    current_user.sso_provider = None
-    current_user.sso_subject = None
-    audit.record_in_tx('auth.sso.unlinked')
-    db.session.commit()
-    flash(translate('server.flash.ssoUnlinked'), 'success')
-    return redirect(url_for('auth.account'))
 
 
 SIGNED_OUT_COOKIE = 'speakr_signed_out'
@@ -585,14 +288,14 @@ def logout():
     # POST-only so the global CSRF check applies: a cross-site GET (e.g.
     # <img src="/logout">) can no longer force-log-out a victim. The menu
     # "Sign out" controls are CSRF-token-carrying POST forms.
-    if clinic_mode_enabled():
-        csrf.protect()
+    csrf.protect()
+    return logout_session()
+
+
+def logout_session():
     if current_user.is_authenticated:
         audit.record('auth.logout')
-    if clinic_mode_enabled():
-        _clear_clinic_session()
-    else:
-        logout_user()
+    _clear_clinic_session()
     return signed_out_redirect()
 
 
@@ -606,9 +309,10 @@ def _storage_usage(user):
 
 
 def _usage_limits(user):
-    """AI tokens and transcription minutes this month, and storage, each
-    against its limit when one is set, for the Account page (#413). The
-    numbers are in the interface language's notation (#481)."""
+    """Transcription minutes this month and storage, each against its limit
+    when one is set, for the Account page (#413). The numbers are in the
+    interface language's notation (#481). AI token usage is not shown
+    (ACC-02)."""
 
     def row(key, label_key, icon, used, limit, fmt):
         pct = round(used / limit * 100, 1) if limit else None
@@ -616,13 +320,6 @@ def _usage_limits(user):
                 'limit': fmt(limit) if limit else None, 'percentage': pct}
 
     rows = []
-    try:
-        from src.services.token_tracking import token_tracker
-        rows.append(row('tokens', 'account.aiTokensMonth', 'fa-coins',
-                        int(token_tracker.get_monthly_usage(user.id) or 0), user.monthly_token_budget,
-                        lambda n: format_number(int(n))))
-    except Exception as e:
-        current_app.logger.warning(f"Could not read token usage for user {user.id}: {e}")
     try:
         from src.services.transcription_tracking import transcription_tracker
         seconds = int(transcription_tracker.get_monthly_usage(user.id) or 0)
@@ -696,18 +393,6 @@ def account():
                 current_user.audio_player_position = pos if pos in ('bottom', 'top') else 'bottom'
             # Default recording sort: same "only if submitted" rule as above. Anything
             # other than the two known sorts is stored as NULL, which means 'created_at'.
-            # The assistant's name: same "only if submitted" rule. A name
-            # outside the rule (src/utils/assistant_name.py) is refused.
-            if 'assistant_name' in request.form:
-                from src.utils.assistant_name import clean_assistant_name
-                try:
-                    current_user.assistant_name = clean_assistant_name(request.form.get('assistant_name'))
-                except ValueError:
-                    message = translate('server.apiError.invalid_assistant_name')
-                    if request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.accept_mimetypes.best == 'application/json':
-                        return jsonify({'success': False, 'error': message}), 400
-                    flash(message, 'error')
-                    return redirect(url_for('auth.account'))
             if 'default_recording_sort' in request.form:
                 sort = request.form.get('default_recording_sort')
                 current_user.default_recording_sort = sort if sort in ('created_at', 'meeting_date') else None
@@ -774,12 +459,6 @@ def account():
             if 'title_prompt' in request.form:
                 title_prompt_text = (request.form.get('title_prompt') or '').strip()
                 current_user.title_prompt = title_prompt_text or None
-            # Inquire content availability (agentic inquire). Gated on the
-            # marker field so form submissions without this section cannot
-            # clobber the settings (same reasoning as audio_player_position).
-            if 'inquire_privacy_section' in request.form:
-                current_user.inquire_allow_summaries = 'inquire_allow_summaries' in request.form
-                current_user.inquire_allow_notes = 'inquire_allow_notes' in request.form
             # Handle transcription hints
             hotwords = request.form.get('transcription_hotwords')
             current_user.transcription_hotwords = hotwords if hotwords else None
@@ -802,20 +481,6 @@ def account():
             if 'summary_notes_section' in request.form:
                 current_user.summary_include_notes = 'summary_include_notes' in request.form
             current_user.summary_timestamp_template_id = _ts_template_id('summary_timestamp_template_id')
-
-        # Check if this is the export filename template form (#348)
-        elif 'export_filename_template' in request.form:
-            template_value = (request.form.get('export_filename_template') or '').strip()
-            # Path separators would let a template escape the per-user export
-            # directory; reject them outright.
-            if '/' in template_value or '\\' in template_value:
-                error_msg = translate('server.flash.exportTemplateSeparators')
-                if request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.accept_mimetypes.best == 'application/json':
-                    return jsonify({'success': False, 'error': error_msg}), 400
-                flash(error_msg, 'danger')
-                return redirect(url_for('auth.account'))
-            # Empty string = use the default template (recording_{{id}})
-            current_user.export_filename_template = template_value if template_value else None
 
         db.session.commit()
 
@@ -850,7 +515,6 @@ def account():
     USE_NEW_TRANSCRIPTION_ARCHITECTURE = os.environ.get('USE_NEW_TRANSCRIPTION_ARCHITECTURE', 'true').lower() == 'true'
     ENABLE_AUTO_DELETION = bool(SystemSetting.get_setting('enable_auto_deletion', os.environ.get('ENABLE_AUTO_DELETION', 'false').lower() == 'true'))
     ASR_RETURN_SPEAKER_EMBEDDINGS = os.environ.get('ASR_RETURN_SPEAKER_EMBEDDINGS', 'false').lower() == 'true'
-    ENABLE_AUTO_EXPORT = os.environ.get('ENABLE_AUTO_EXPORT', 'false').lower() == 'true'
 
     # Get connector capabilities (new architecture)
     connector_supports_diarization = USE_ASR_ENDPOINT  # Default to USE_ASR_ENDPOINT for backwards compat
@@ -903,13 +567,7 @@ def account():
                 'name': membership.group.name
             })
 
-    sso_config = get_sso_config()
-    sso_enabled = not clinic_mode_enabled() and is_sso_enabled()
-    if sso_enabled:
-        init_sso_client(current_app)
-    sso_linked = bool(current_user.sso_subject)
-
-    password_login_disabled = sso_enabled and sso_config.get('disable_password_login', False)
+    policy = db.session.get(identity.ClinicAccountPolicy, current_user.id)
 
     # Check if admin has globally disabled auto-summarization or auto-translation
     admin_disabled_auto_summarization = _admin_disabled_setting('disable_auto_summarization', False)
@@ -921,8 +579,6 @@ def account():
     # Get user's UI language preference
     user_language = current_user.ui_language if current_user.ui_language else default_language()
 
-    from src.services.inquire_agent import get_availability as _get_inquire_availability
-    _inquire_availability = _get_inquire_availability(current_user)
 
     return render_template('account.html',
                            title='Account',
@@ -937,12 +593,9 @@ def account():
                            enable_auto_deletion=ENABLE_AUTO_DELETION,
                            user_admin_groups=user_admin_groups,
                            is_team_admin=is_team_admin,
-                           sso_enabled=sso_enabled,
-                           sso_provider_name=sso_config.get('provider_name', 'SSO'),
-                           sso_linked=sso_linked,
-                           sso_subject=current_user.sso_subject,
-                           has_password=bool(current_user.password),
-                           password_login_disabled=password_login_disabled,
+                           can_change_password=identity._local_eligible(policy, current_user),
+                           password_min_chars=identity.PASSWORD_MIN_CHARS,
+                           password_max_chars=identity.PASSWORD_MAX_CHARS,
                            speaker_embeddings_enabled=connector_supports_speaker_embeddings,
                            email_notifications_available=False,
                            contextual_labelling_available=contextual_labelling_available,
@@ -951,10 +604,7 @@ def account():
                            admin_disabled_auto_summarization=admin_disabled_auto_summarization,
                            auto_translation_available=auto_translation_available,
                            auto_summarization=current_user.auto_summarization if current_user.auto_summarization is not None else True,
-                           inquire_allow_summaries=_inquire_availability['summaries'],
-                           inquire_allow_notes=_inquire_availability['notes'],
                            user_language=user_language,
-                           enable_auto_export=ENABLE_AUTO_EXPORT,
                            enable_auto_processing=os.environ.get('ENABLE_AUTO_PROCESSING', 'false').lower() == 'true')
 
 
@@ -1023,114 +673,44 @@ def _local_password_change_denied(message='Dieses Konto meldet sich nicht mit Pa
 @login_required
 @rate_limit("10 per minute")
 def change_password():
-    if clinic_mode_enabled():
-        csrf.protect()
-        data = request.get_json(silent=True) if request.is_json else request.form
-        if request.is_json and not isinstance(data, dict):
-            data = {}
-        password = data.get('new_password')
-        if not password or password != data.get('confirm_password'):
-            return _password_change_error('password_mismatch',
-                                          'Bitte das neue Passwort eingeben und bestätigen.', 400)
-        user = current_user._get_current_object()
-        user_id = user.id
-        policy = db.session.get(identity.ClinicAccountPolicy, user_id)
-        if not identity._local_eligible(policy, user):
-            return _local_password_change_denied()
-        if not clinic_session_matches(policy):
-            return _local_password_change_denied('Bitte melde dich erneut an.')
-        try:
-            version = identity.change_password(user_id, data.get('current_password'), password,
-                                               expected_security_version=policy.security_version)
-        except identity.PasswordChangeDenied as exc:
-            db.session.rollback()
-            if exc.reason == 'session_expired':
-                return expire_clinic_session()
-            if exc.reason == 'locked':
-                return _local_password_change_denied('Zu viele Versuche. Bitte später erneut versuchen.')
-            return _local_password_change_denied('Das aktuelle Passwort ist nicht richtig.')
-        except identity.AuthenticationFailed:
-            db.session.rollback()
-            return _local_password_change_denied()
-        except identity.IdentityError as exc:
-            db.session.rollback()
-            code, message, status = _clinic_password_error(exc)
-            return _password_change_error(code, message, status)
-        user = db.session.get(User, user_id, populate_existing=True)
-        policy = db.session.get(identity.ClinicAccountPolicy, user_id, populate_existing=True)
-        if not user or not policy or policy.security_version != version:
-            return expire_clinic_session()
-        _clinic_sign_in(user, version)
-        if wants_json():
-            return '', 204
-        flash('Das Passwort wurde geändert.', 'success')
-        return redirect(url_for('auth.account'))
-    # Check if password management is disabled for non-admins
-    sso_config = get_sso_config()
-    password_login_disabled = is_sso_enabled() and sso_config.get('disable_password_login', False)
-    if password_login_disabled and not current_user.is_admin:
-        flash(translate('server.flash.passwordManagementDisabled'), 'warning')
-        return redirect(url_for('auth.account'))
-
-    current_password = request.form.get('current_password')
-    new_password = request.form.get('new_password')
-    confirm_password = request.form.get('confirm_password')
-
-    # Check if user has an existing password
-    has_existing_password = bool(current_user.password)
-
-    # GHSA-x4q4-3ww4-h329 (Irina Iarlykanova) — SSO-only account takeover.
-    # When an SSO-provisioned user has no local password, the old current-
-    # password check was bypassed unconditionally, so anyone with a valid
-    # session (including via the chained CSRF bypass that was the primary
-    # finding) could silently set a password on an SSO-only account and
-    # then log in directly with the new credentials, bypassing SSO.
-    #
-    # This endpoint therefore refuses to set a password on an account that
-    # has none; an administrator issues the credential instead.
-    if not has_existing_password:
-        flash(translate('server.flash.noLocalPassword'), 'warning')
-        return redirect(url_for('auth.account'))
-
-    # Validate form data - current password only required if user has one
-    if has_existing_password and not current_password:
-        flash(translate('server.flash.currentPasswordRequired'), 'danger')
-        return redirect(url_for('auth.account'))
-
-    if not new_password or not confirm_password:
-        flash(translate('server.flash.newPasswordRequired'), 'danger')
-        return redirect(url_for('auth.account'))
-
-    if new_password != confirm_password:
-        flash(translate('server.flash.newPasswordMismatch'), 'danger')
-        return redirect(url_for('auth.account'))
-
-    # Custom validation for new password
+    csrf.protect()
+    data = request.get_json(silent=True) if request.is_json else request.form
+    if request.is_json and not isinstance(data, dict):
+        data = {}
+    password = data.get('new_password')
+    if not password or password != data.get('confirm_password'):
+        return _password_change_error('password_mismatch',
+                                      'Bitte das neue Passwort eingeben und bestätigen.', 400)
+    user = current_user._get_current_object()
+    user_id = user.id
+    policy = db.session.get(identity.ClinicAccountPolicy, user_id)
+    if not identity._local_eligible(policy, user):
+        return _local_password_change_denied()
+    if not clinic_session_matches(policy):
+        return _local_password_change_denied('Bitte melde dich erneut an.')
     try:
-        password_check(None, type('obj', (object,), {'data': new_password}))
-    except ValidationError as e:
-        flash(str(e), 'danger')
-        return redirect(url_for('auth.account'))
-
-    # Verify current password only if user has one
-    if has_existing_password:
-        if not bcrypt.check_password_hash(current_user.password, current_password):
-            flash(translate('server.flash.currentPasswordIncorrect'), 'danger')
-            return redirect(url_for('auth.account'))
-
-    # Update password
-    hashed_password = bcrypt.generate_password_hash(new_password).decode('utf-8')
-    current_user.password = hashed_password
-    # Sign the account out of every other browser (#437), and sign this one
-    # in again with the new login id.
-    remembered = current_app.config.get('REMEMBER_COOKIE_NAME', 'remember_token') in request.cookies
-    current_user.end_all_sessions()
-    audit.record_in_tx('auth.password.changed')
-    db.session.commit()
-    # The real object, not the proxy: login_user stores what it is given as
-    # the request's user, and a stored proxy resolves to itself, so any later
-    # current_user access (the translated flash below) would recurse forever.
-    login_user(current_user._get_current_object(), remember=remembered)
-
-    flash(translate('server.flash.passwordUpdated'), 'success')
+        version = identity.change_password(user_id, data.get('current_password'), password,
+                                           expected_security_version=policy.security_version)
+    except identity.PasswordChangeDenied as exc:
+        db.session.rollback()
+        if exc.reason == 'session_expired':
+            return expire_clinic_session()
+        if exc.reason == 'locked':
+            return _local_password_change_denied('Zu viele Versuche. Bitte später erneut versuchen.')
+        return _local_password_change_denied('Das aktuelle Passwort ist nicht richtig.')
+    except identity.AuthenticationFailed:
+        db.session.rollback()
+        return _local_password_change_denied()
+    except identity.IdentityError as exc:
+        db.session.rollback()
+        code, message, status = _clinic_password_error(exc)
+        return _password_change_error(code, message, status)
+    user = db.session.get(User, user_id, populate_existing=True)
+    policy = db.session.get(identity.ClinicAccountPolicy, user_id, populate_existing=True)
+    if not user or not policy or policy.security_version != version:
+        return expire_clinic_session()
+    _clinic_sign_in(user, version)
+    if wants_json():
+        return '', 204
+    flash('Das Passwort wurde geändert.', 'success')
     return redirect(url_for('auth.account'))

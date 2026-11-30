@@ -28,6 +28,7 @@ from src.services.recording_deletion import delete_recording_completely
 from src.services.retention import remove_recording_audio
 from src.services.storage import get_storage_service
 from src.utils.log_filters import loggable_error, loggable_locator
+from tests.clinic.clinic_support import drop_clinic_intake, join_author_pool, not_dictation_anchor
 
 app.config['WTF_CSRF_ENABLED'] = False
 app.config['TESTING'] = True
@@ -53,9 +54,11 @@ def user():
         db.session.add(u)
         db.session.commit()
         uid = u.id
+        join_author_pool(uid)  # clinic intake (SA-31): web uploads need an author pool
         yield uid
         db.session.rollback()
         storage = get_storage_service()
+        drop_clinic_intake([uid])
         for rec in Recording.query.filter_by(user_id=uid).all():
             try:
                 storage.delete(rec.audio_path, missing_ok=True)
@@ -92,12 +95,11 @@ def _upload(uid):
                return_value={'has_video': False, 'audio_codec': 'mp3', 'duration': 60.0}), \
          patch('src.services.recording_ingestion.convert_if_needed', side_effect=convert), \
          patch('src.services.recording_ingestion.get_duration', return_value=60.0), \
-         patch('src.services.recording_ingestion.get_creation_date', return_value=None), \
-         patch('src.services.webhook_dispatch.emit_webhook_event'):
+         patch('src.services.recording_ingestion.get_creation_date', return_value=None):
         response = _client(uid).post('/upload', data=data, content_type='multipart/form-data')
     assert response.status_code == 202, response.get_data(as_text=True)
     db.session.expire_all()
-    recording = Recording.query.filter_by(user_id=uid).one()
+    recording = Recording.query.filter_by(user_id=uid).filter(not_dictation_anchor()).one()
     # The test has teeth only while the name is part of the stored path.
     assert SENTINEL in recording.audio_path
     return recording
@@ -176,14 +178,17 @@ def test_retention_audio_removal_logs_the_stored_file_without_its_name(user, log
 
 
 def test_retention_run_logs_no_file_name(user, log):
-    """The whole retention run, in both deletion modes."""
+    """The archive log stays private with either legacy retention setting."""
     from datetime import datetime, timedelta
     import src.services.retention as retention
+    from tests.clinic.conftest import _purge_clinic_rows
+    from tests.test_cov_retention import approve_for_retention
     for mode in ('audio_only', 'full_recording'):
         recording = _upload(user)
         recording.status = 'COMPLETED'
         recording.created_at = datetime.utcnow() - timedelta(days=400)
         db.session.commit()
+        approve_for_retention(recording)
         recording_id = recording.id
         log.clear()
         with patch.object(retention, 'ENABLE_AUTO_DELETION', True), \
@@ -191,11 +196,14 @@ def test_retention_run_logs_no_file_name(user, log):
              patch.object(retention, 'DELETION_MODE', mode):
             stats = retention.process_auto_deletion()
         assert 'error' not in stats, stats
+        assert stats['archived'] == 1
         default_log = _assert_no_name(log)
         assert any(LABEL.search(l) and LABEL.search(l).group(1) == str(recording_id)
                    for l in default_log.splitlines()), default_log
-        Recording.query.filter_by(user_id=user).delete(synchronize_session=False)
+        _purge_clinic_rows()
+        Recording.query.filter_by(user_id=user).delete(synchronize_session='fetch')
         db.session.commit()
+        join_author_pool(user)  # the purge also removed the pool membership
 
 
 def test_missing_media_logs_no_file_name(user, log):

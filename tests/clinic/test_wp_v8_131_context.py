@@ -67,8 +67,9 @@ def exercise(profile):
         return client.post(url, json=body, headers=csrf)
 
     if profile == 'off':
-        assert client.get(url).status_code == 404
-        assert post().status_code == 404
+        # SA-29: the route mounts at every start; without a simulation profile it fails closed.
+        assert client.get(url).status_code == 503
+        assert post().json['code'] == 'CAPABILITY_UNAVAILABLE'
         return
 
     if profile == 'production':

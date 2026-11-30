@@ -23,6 +23,10 @@ from test_wp_v8_agent_routes import FINGERPRINT, SECRET, _begin, _finalize, _ite
 @pytest.fixture
 def autosend(machine, monkeypatch, tmp_path):
     monkeypatch.setenv('CLINIC_IMPORT_ROOT_ALLOWLIST', str(tmp_path))
+    # SHARED-DB: clinic_isolation only removes jobs of recordings a test created. Jobs of
+    # recordings an earlier module left behind survive, and the tests below count every job.
+    ProcessingJob.query.delete(synchronize_session=False)
+    db.session.commit()
     admin, author, other = (_user() for _ in range(3))
     admin.is_admin = True
     db.session.commit()
@@ -62,12 +66,13 @@ def _poll(env):
     return reply.get_json()['intents']
 
 
-def test_eol_only_queues_one_signed_snapshot_for_a_resolved_author(autosend):
+def test_eol_only_queues_one_signed_snapshot_for_a_resolved_author(autosend, monkeypatch):
     env = autosend
     env['source'](bound_author=env['author_id'], autosend_enabled=True)
     env['source']('usb-2', autosend_enabled=True)
     add_author_alias(actor_user_id=env['admin_id'], kind='author', code='QA-A', author_user_id=env['author_id'],
                      provenance='Synthetic approval', may_assign_author=lambda *_: True)
+    monkeypatch.delenv('CLINIC_MODE', raising=False)
     eligible = _eol()
     _report(env, eligible, eligible, _item(snapshot='non-eol'), _eol(snapshot='unstable', file_stable=False),
             _eol(snapshot='empty', data=b''), _eol(snapshot='spoofed', evidence_level='unverified'),

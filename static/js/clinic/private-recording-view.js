@@ -184,7 +184,7 @@ export const PrivateRecordingView = {
             <span><i class="fa-solid fa-lock" aria-hidden="true"></i> Nur für mich</span>
             <details>
               <summary>Wer hat Zugriff?</summary>
-              <p>In Ploudrli können nur Sie diese Aufnahme anhören und den Text lesen. Das Sekretariat erhält keinen Zugriff.</p>
+              <p>In Ploudrli können nur Sie diese Aufnahme anhören und den Text lesen. Das Sekretariat erhält keinen Zugriff. Die Aufnahme erscheint nicht in der Arbeitsliste.</p>
             </details>
             <span>{{ date }}<template v-if="duration"> · {{ duration }}</template></span>
           </div>

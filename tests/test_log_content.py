@@ -1,12 +1,12 @@
 """No user content in the default log (discussion #603, first phase).
 
 At INFO and above, the log holds ids, lengths and counts. Titles, summaries,
-raw model replies and Inquire queries are logged at DEBUG only. Each test runs
+and raw model replies are logged at DEBUG only. Each test runs
 one of the three flows with the log captured from DEBUG upward and checks
 that the content strings appear in DEBUG records and in no record of INFO or
 higher.
 
-SHARED-DB: users, recordings and chunks are removed afterwards.
+SHARED-DB: users, recordings and historical chunks are removed afterwards.
 """
 
 import json
@@ -31,6 +31,9 @@ SUMMARY = "## Minutes\nThe heliotrope committee approved the marmalade invoice."
 QUERY = "what did Ottoline say about the xylophone contract?"
 ENRICHED = ["xylophone contract", "Ottoline"]
 ANSWER = "Ottoline postponed the xylophone contract."
+
+
+LOCAL_MODEL_URL = "http://127.0.0.1:1/v1"
 
 
 @pytest.fixture
@@ -88,9 +91,9 @@ def _assert_only_at_debug(log, *contents):
 
 def test_title_generation_logs_no_title_at_info(world, log):
     with app.app_context():
-        with patch.object(proc, "client", MagicMock()), \
-             patch.object(proc, "call_llm_completion", return_value=_completion(TITLE)), \
-             patch.object(proc, "ENABLE_INQUIRE_MODE", False):
+        with patch.dict("os.environ", {"TEXT_MODEL_BASE_URL": LOCAL_MODEL_URL}), \
+             patch.object(proc, "client", MagicMock(base_url=LOCAL_MODEL_URL)), \
+             patch.object(proc, "call_llm_completion", return_value=_completion(TITLE)):
             proc.generate_title_task(app.app_context(), world.rec, will_auto_summarize=False)
         db.session.expire_all()
         assert db.session.get(Recording, world.rec).title == TITLE
@@ -105,9 +108,9 @@ def test_user_provided_title_is_not_logged_at_info(world, log):
         rec = db.session.get(Recording, world.rec)
         rec.title = TITLE
         db.session.commit()
-        with patch.object(proc, "client", MagicMock()), \
-             patch.object(proc, "call_llm_completion") as call, \
-             patch.object(proc, "ENABLE_INQUIRE_MODE", False):
+        with patch.dict("os.environ", {"TEXT_MODEL_BASE_URL": LOCAL_MODEL_URL}), \
+             patch.object(proc, "client", MagicMock(base_url=LOCAL_MODEL_URL)), \
+             patch.object(proc, "call_llm_completion") as call:
             proc.generate_title_task(app.app_context(), world.rec, will_auto_summarize=False)
         call.assert_not_called()
     _assert_only_at_debug(log, TITLE)
@@ -115,10 +118,9 @@ def test_user_provided_title_is_not_logged_at_info(world, log):
 
 def test_summary_generation_logs_no_summary_at_info(world, log):
     with app.app_context():
-        with patch.object(proc, "client", MagicMock()), \
-             patch.object(proc, "call_llm_completion", return_value=_completion(SUMMARY)), \
-             patch.object(proc, "ENABLE_INQUIRE_MODE", False), \
-             patch("src.services.webhook_dispatch.emit_webhook_event"):
+        with patch.dict("os.environ", {"TEXT_MODEL_BASE_URL": LOCAL_MODEL_URL}), \
+             patch.object(proc, "client", MagicMock(base_url=LOCAL_MODEL_URL)), \
+             patch.object(proc, "call_llm_completion", return_value=_completion(SUMMARY)):
             proc.generate_summary_only_task(app.app_context(), world.rec)
         db.session.expire_all()
         assert db.session.get(Recording, world.rec).summary == SUMMARY
@@ -144,47 +146,6 @@ def _stream(texts):
         chunk.choices[0].delta.content = text
         chunks.append(chunk)
     return iter(chunks)
-
-
-def test_inquire_query_is_not_logged_at_info(world, log):
-    from sqlalchemy.orm import joinedload
-
-    def search(*args, **kwargs):
-        chunk = (db.session.query(TranscriptChunk).options(joinedload(TranscriptChunk.recording))
-                 .filter_by(id=world.chunk).first())
-        return [(chunk, 0.8)]
-
-    def llm(messages, **kwargs):
-        if kwargs.get("operation_type") == "query_routing":
-            return _llm_reply("RAG")
-        return _llm_reply(json.dumps(ENRICHED))
-
-    prev = app.config.get("WTF_CSRF_ENABLED")
-    app.config["WTF_CSRF_ENABLED"] = False
-    try:
-        client = app.test_client()
-        with client.session_transaction() as s:
-            s["_user_id"] = str(world.user)
-            s["_fresh"] = True
-        with patch("src.api.inquire.ENABLE_INQUIRE_MODE", True), \
-             patch("src.api.inquire.client", MagicMock()), \
-             patch("src.api.inquire.EMBEDDINGS_AVAILABLE", True), \
-             patch("src.api.inquire.call_llm_completion", side_effect=llm), \
-             patch("src.api.inquire.semantic_search_chunks", side_effect=search), \
-             patch("src.api.inquire.call_chat_completion", return_value=_stream([ANSWER])):
-            resp = client.post("/api/inquire/chat", json={"message": QUERY})
-            assert resp.status_code == 200
-            body = resp.get_data(as_text=True)
-            resp.close()
-    finally:
-        app.config["WTF_CSRF_ENABLED"] = prev
-    assert ANSWER in body
-    # The query, the search terms derived from it and the answer.
-    _assert_only_at_debug(log, QUERY, "xylophone contract")
-    default_log = _messages(log, at_least=logging.INFO)
-    assert "xylophone" not in default_log and "Ottoline" not in default_log
-    assert f"Query: {len(QUERY)} characters" in default_log
-    assert "Router decision: RAG" in default_log
 
 
 # --- transcription request parameters ---------------------------------------
@@ -249,7 +210,7 @@ def test_loggable_params_keeps_everything_but_user_text():
 # The error body of a transcription service or an LLM provider can quote what
 # was sent to it. At INFO and above the log has the class, the status and the
 # length; the text is at DEBUG. The text stored on the job and the recording,
-# and sent by webhook, has the provider's short message without
+# has the provider's short message without
 # what it repeats of the request.
 
 ECHO_PROMPT = "Minutes of the heliotrope-prompt committee."
@@ -278,14 +239,14 @@ def _failing_asr_connector():
     return connector
 
 
-def _failing_llm_client():
+def _failing_llm_client(base_url="http://llm.test/v1"):
     import httpx
     from openai import OpenAI
 
     def handle(request):
         return httpx.Response(400, json={"error": {"message": LLM_MESSAGE, "type": "invalid_request_error",
                                                    "code": "context_length_exceeded"}})
-    return OpenAI(api_key="test-key", base_url="http://llm.test/v1", max_retries=0,
+    return OpenAI(api_key="test-key", base_url=base_url, max_retries=0,
                   http_client=httpx.Client(transport=httpx.MockTransport(handle)))
 
 
@@ -337,11 +298,11 @@ def test_failed_summary_stores_the_provider_message_without_the_transcript(world
         rec = db.session.get(Recording, world.rec)
         rec.transcription = json.dumps([{"speaker": "SPEAKER_00", "sentence": ECHO_TRANSCRIPT}])
         db.session.commit()
-        c = _failing_llm_client()
-        with patch.object(llm, "client", c), patch.object(proc, "client", c), \
+        c = _failing_llm_client(LOCAL_MODEL_URL)
+        with patch.dict("os.environ", {"TEXT_MODEL_BASE_URL": LOCAL_MODEL_URL}), \
+             patch.object(c, "with_options", return_value=c), \
+             patch.object(llm, "client", c), patch.object(proc, "client", c), \
              patch.object(llm, "TEXT_MODEL_NAME", "fake-model"), \
-             patch.object(proc, "ENABLE_INQUIRE_MODE", False), \
-             patch("src.services.webhook_dispatch.emit_webhook_event"), \
              pytest.raises(SummaryStepFailed):
             proc.generate_summary_only_task(app.app_context(), world.rec)
         db.session.expire_all()
@@ -357,15 +318,14 @@ def test_failed_summary_stores_the_provider_message_without_the_transcript(world
     assert f"Error generating summary for recording {world.rec}: BadRequestError status=400" in default_log
 
 
-def test_failed_job_stores_and_sends_the_short_provider_message(world, log):
-    """Check processing_job.error_message, the recording and the webhook."""
+def test_failed_job_stores_the_short_provider_message(world, log):
+    """Check processing_job.error_message and the recording."""
     from src.services.job_queue import job_queue
     from src.services.transcription.exceptions import ProviderError
     job_queue.init_app(app)
     error = ProviderError(
         f"ASR request failed with status 400: {json.dumps(ASR_BODY)}", provider="asr_endpoint", status_code=400)
     error.permanent = True
-    sent = {}
     with app.app_context():
         rec = db.session.get(Recording, world.rec)
         rec.original_filename = ECHO_FILENAME
@@ -377,19 +337,13 @@ def test_failed_job_stores_and_sends_the_short_provider_message(world, log):
         db.session.commit()
         job_id = job.id
 
-        def webhook(user_id, event_type, data):
-            sent["webhook"] = (event_type, dict(data))
-
-        with patch.object(job_queue, "_run_audio_job", side_effect=error), \
-             patch("src.services.webhook_dispatch.emit_webhook_event", side_effect=webhook):
+        with patch.object(job_queue, "_run_audio_job", side_effect=error):
             job_queue._process_job(job)
         db.session.expire_all()
         job = db.session.get(ProcessingJob, job_id)
         rec = db.session.get(Recording, world.rec)
-        texts = {"job": job.error_message, "recording": rec.error_message, "transcript": rec.transcription,
-                 "webhook": sent["webhook"][1]["error"]}
+        texts = {"job": job.error_message, "recording": rec.error_message, "transcript": rec.transcription}
         assert job.status == "failed" and rec.status == "FAILED"
-    assert sent["webhook"][0] == "recording.transcription.failed"
     for name, text in texts.items():
         assert "status 400" in text and PROVIDER_MESSAGE in text, name
         for marker in B1_MARKERS:
@@ -450,53 +404,53 @@ def _default_log(log):
     return "\n".join(logging.Formatter("%(message)s").format(r) for r in log.records if r.levelno >= logging.INFO)
 
 
-def test_group_changes_log_ids_and_no_names_at_info(world, log):
-    from src.models import Group, GroupMembership
-    prev = app.config.get("WTF_CSRF_ENABLED")
-    app.config["WTF_CSRF_ENABLED"] = False
-    s = uuid.uuid4().hex[:8]
+def test_pool_changes_log_ids_and_no_names_at_info(log):
+    from src.clinic import pools
+    from src.clinic.identity import ClinicAccountPolicy
+    from src.models import Group
+
+    log.set_level(logging.DEBUG, logger=pools.logger.name)
+    suffix = uuid.uuid4().hex[:8]
     with app.app_context():
-        admin = User(username=f"ospreyadm-{s}", email=f"adm_{s}@local.test", password="x", is_admin=True)
-        member = User(username=f"ospreymem-{s}", email=f"mem_{s}@local.test", password="x")
+        pools.create_tables()
+        admin = User(username=f"ospreyadm-{suffix}", email=f"adm_{suffix}@local.test", password="x", is_admin=True)
+        member = User(username=f"ospreymem-{suffix}", email=f"mem_{suffix}@local.test", password="x")
         db.session.add_all([admin, member])
-        db.session.commit()
+        db.session.flush()
         admin_id, member_id = admin.id, member.id
-    group_id = None
-    try:
-        client = _client_for(admin_id)
-        created = client.post("/api/admin/groups", json={"name": f"{GROUP_NAME} {s}"})
-        assert created.status_code == 201, created.get_data(as_text=True)
-        group_id = created.get_json()["id"]
-        assert client.put(f"/api/admin/groups/{group_id}", json={"name": f"{GROUP_NEW_NAME} {s}"}).status_code == 200
-        assert client.post(f"/api/admin/groups/{group_id}/members",
-                           json={"user_id": member_id, "role": "member"}).status_code == 201
-        assert client.put(f"/api/admin/groups/{group_id}/members/{member_id}",
-                          json={"role": "admin"}).status_code == 200
-        assert client.delete(f"/api/admin/groups/{group_id}/members/{member_id}").status_code == 200
-        assert client.delete(f"/api/admin/groups/{group_id}").status_code == 200
-    finally:
-        app.config["WTF_CSRF_ENABLED"] = prev
-        with app.app_context():
+        db.session.add(ClinicAccountPolicy(user_id=admin_id, status="active"))
+        db.session.commit()
+        pool_id = group_id = None
+        try:
+            pool = pools.create_staff_pool(f"{GROUP_NAME} {suffix}", actor_id=admin_id)
+            pool_id, group_id = pool.id, pool.group_id
+            assert pools.rename_pool("staff", pool_id, f"{GROUP_NEW_NAME} {suffix}",
+                                     actor_id=admin_id)["name"] == f"{GROUP_NEW_NAME} {suffix}"
+            pools.add_staff_member(pool_id, member_id, actor_id=admin_id)
+            for _ in range(2):
+                assert pools.set_staff_member_role(pool_id, member_id, "lead", actor_id=admin_id)["role"] == "lead"
+            pools.remove_staff_member(pool_id, member_id, actor_id=admin_id)
+            assert not pools.set_pool_active("staff", pool_id, False, actor_id=admin_id)["active"]
+        finally:
             db.session.rollback()
-            if group_id:
-                GroupMembership.query.filter_by(group_id=group_id).delete()
-                Group.query.filter_by(id=group_id).delete()
+            if pool_id is not None:
+                pools.ClinicPoolHistory.query.filter_by(entity_id=pool_id).delete()
+                pools.ClinicStaffPool.query.filter_by(id=pool_id).delete()
+                db.session.delete(db.session.get(Group, group_id))
+            ClinicAccountPolicy.query.filter_by(user_id=admin_id).delete()
             User.query.filter(User.id.in_([admin_id, member_id])).delete(synchronize_session=False)
             db.session.commit()
-    _assert_only_at_debug(log, "Gyrfalcon-group-marker", "ospreyadm-", "ospreymem-")
-    default_log = _default_log(log)
-    assert "Gyrfalcon" not in default_log and "osprey" not in default_log
-    # Every line still says what happened to which id.
-    for line in (f"User {admin_id} created group {group_id}",
-                 f"User {admin_id} updated group {group_id}",
-                 f"User {admin_id} added user {member_id} to group {group_id} as member",
-                 f"User {admin_id} updated the role of user {member_id} to admin in group {group_id}",
-                 f"User {admin_id} removed user {member_id} from group {group_id}",
-                 f"User {admin_id} deleted group {group_id}"):
-        assert line in default_log, line
+
+    assert "Gyrfalcon" not in _messages(log) and "osprey" not in _messages(log)
+    expected = [("created", "pool"), ("renamed", "pool"), ("added", "membership"),
+                ("role_changed", "membership"), ("removed", "membership"), ("deactivated", "pool")]
+    assert [line for line in _default_log(log).splitlines() if f" {pool_id} " in line] == [
+        f"clinic pool: {change} {entity} {pool_id} by {admin_id}" for change, entity in expected
+    ]
 
 
-def test_speaker_rename_logs_the_id_and_no_name_at_info(world, log):
+def test_locked_speaker_rename_logs_no_name_at_info(world, log):
+    """The stock rename route is locked (SA-25/SA-53, speaker_identification)."""
     from src.models import Speaker
     prev = app.config.get("WTF_CSRF_ENABLED")
     app.config["WTF_CSRF_ENABLED"] = False
@@ -507,15 +461,17 @@ def test_speaker_rename_logs_the_id_and_no_name_at_info(world, log):
         speaker_id = speaker.id
     try:
         resp = _client_for(world.user).put(f"/speakers/{speaker_id}", json={"name": SPEAKER_NEW})
-        assert resp.status_code == 200, resp.get_data(as_text=True)
+        assert resp.status_code == 403, resp.get_data(as_text=True)
+        assert resp.get_json()["feature"] == "speaker_identification"
     finally:
         app.config["WTF_CSRF_ENABLED"] = prev
         with app.app_context():
             db.session.rollback()
             Speaker.query.filter_by(user_id=world.user).delete()
             db.session.commit()
-    _assert_only_at_debug(log, "Pipistrelle-speaker-marker", "Noctule-speaker-marker")
-    assert f"Renamed speaker {speaker_id} of user {world.user}:" in _default_log(log)
+    for marker in ("Pipistrelle-speaker-marker", "Noctule-speaker-marker"):
+        assert marker not in _default_log(log)
+    assert f"Renamed speaker {speaker_id} of user {world.user}:" not in _default_log(log)
 
 
 def test_conversion_and_probe_log_the_extension_and_no_filename_at_info(log, tmp_path):

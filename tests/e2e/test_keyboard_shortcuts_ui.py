@@ -75,7 +75,6 @@ HELP = "[data-shortcut-help]"
 DIALOG = "[data-app-dialog]"
 CURSOR = ".recording-row[data-kbd-cursor]"
 MODAL = ".modal-overlay:not(.app-dialog):visible"
-CHAT_FIELD = ".floating-chat-root textarea"
 PANEL = '[data-queue-panel="dock"]'
 FIND = "[data-transcript-find]"
 
@@ -391,7 +390,6 @@ def test_the_help_lists_the_keys_of_the_page_and_closes_with_escape(desk):
     assert not [label for label in rows if "dark" in label.lower()], "there is no key for light and dark"
     assert rows[en("shortcuts.skip15")] == ["Shift H", "Shift L"]
     assert rows[en("shortcuts.findInTranscript")] == ["Ctrl F"]
-    assert rows[en("shortcuts.openChat").replace("{{name}}", "Ambrose")] == ["m"]
     # A sequence is written with "then" between its keys
     assert page.locator(f"{HELP} .shortcut-help__then").first.inner_text().strip() == en("shortcuts.then")
     assert page.locator(f"{HELP} .shortcut-help__note").inner_text().strip() == en("shortcuts.settingHint")
@@ -807,20 +805,7 @@ def test_no_key_fires_while_text_is_typed(desk):
     editor.wait_for(state="detached", timeout=WAIT)
     desk.press("1")
 
-    # The chat field (m opens the panel with the focus in it)
-    desk.press("m")
-    chat = page.locator(CHAT_FIELD)
-    chat.wait_for(state="visible", timeout=WAIT)
-    desk.wait("() => document.activeElement && document.activeElement.tagName === 'TEXTAREA'")
-    page.keyboard.type(typed)
-    desk.rendered()
-    assert chat.input_value() == typed
-    untouched("chat field")
-    # Esc in the chat field closes its panel, and nothing else
-    desk.press("Escape")
-    chat.wait_for(state="detached", timeout=WAIT)
-    untouched("after the chat")
-    desk.check("typing")
+
 
 
 def test_enter_on_a_focused_button_presses_the_button(desk):
@@ -880,13 +865,6 @@ def test_escape_closes_the_dialog_before_the_panel(desk):
     page.locator(HELP).wait_for(state="detached", timeout=WAIT)
     assert panel.is_visible(), "one Esc closed the help and the panel"
 
-    # The chat panel is above the queue panel
-    desk.press("m")
-    page.locator(CHAT_FIELD).wait_for(state="visible", timeout=WAIT)
-    desk.blur()
-    desk.press("Escape")
-    page.locator(CHAT_FIELD).wait_for(state="detached", timeout=WAIT)
-    assert panel.is_visible(), "one Esc closed the chat and the queue panel"
 
     desk.press("Escape")
     panel.wait_for(state="detached", timeout=WAIT)
@@ -1000,26 +978,6 @@ def test_g_then_a_letter_opens_a_page_and_its_help(desk):
     desk.press("g", "d")
     page.wait_for_url(re.compile(r"/admin$"), timeout=WAIT)
     page.locator("[data-user-menu-toggle]").wait_for(state="visible", timeout=60000)
-    desk.press("g", "a")
-    page.wait_for_url(re.compile(r"/inquire$"), timeout=WAIT)
-    field = page.locator("#inquire-app textarea").first
-    field.wait_for(state="visible", timeout=60000)
-    page.wait_for_timeout(500)
-    desk.blur()
-    desk.press("/")
-    desk.wait("() => document.activeElement && document.activeElement.tagName === 'TEXTAREA'")
-    assert field.input_value() == ""
-    page.keyboard.type("g r")
-    assert field.input_value() == "g r" and page.url.endswith("/inquire")
-    field.fill("")
-    desk.blur()
-    desk.press("?")
-    page.locator(HELP).wait_for(state="visible", timeout=WAIT)
-    assert [g["group"] for g in page.evaluate(HELP_ROWS)] == ["general", "navigation", "assistant"]
-    desk.press("Escape")
-    desk.press("g", "r")
-    page.wait_for_url(re.compile(r"127\.0\.0\.1:\d+/(recordings/\d+)?$|/$"), timeout=WAIT)
-    page.locator("aside.sidebar").wait_for(state="attached", timeout=60000)
 
 
 def test_the_account_setting_turns_every_key_off(desk):
@@ -1032,7 +990,6 @@ def test_the_account_setting_turns_every_key_off(desk):
         desk.press("?", "j", "p", "2", "m", "n")
         desk.nothing_opened("shortcuts off")
         assert desk.cursor() is None and desk.audio()["paused"]
-        assert page.locator(CHAT_FIELD).count() == 0
         desk.press("g", "s")
         page.wait_for_timeout(400)
         assert desk.open_id() == desk.ids[MEETING_TITLE]

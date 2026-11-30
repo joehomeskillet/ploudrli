@@ -233,6 +233,8 @@ def _runner():
 
 def test_runner_defaults_to_dry_run_and_apply_prints_created_ids(scene, capsys):
     runner = _runner()
+    read_only_app = runner._backfill_app(False)
+    assert read_only_app.config["SQLALCHEMY_DATABASE_URI"].query["mode"] == "ro"
     with app.app_context():
         count = ClinicDictation.query.count()
     assert runner.run([]) == 0
@@ -250,8 +252,8 @@ def test_runner_defaults_to_dry_run_and_apply_prints_created_ids(scene, capsys):
     assert 'created dictations: none' in capsys.readouterr().out
 
 
-def test_runner_refuses_when_clinic_mode_is_off(scene, monkeypatch, capsys):
-    monkeypatch.delenv('CLINIC_MODE')
-    assert _runner().run(['--apply']) == 2
+def test_runner_backfills_without_legacy_mode_flag(scene, monkeypatch):
+    monkeypatch.delenv('CLINIC_MODE', raising=False)
+    assert _runner().run(['--apply']) == 0
     with app.app_context():
-        assert ClinicOriginal.query.filter(ClinicOriginal.origin_ref.like(f'legacy:recording:{scene.done}:%')).count() == 0
+        assert ClinicOriginal.query.filter(ClinicOriginal.origin_ref.like(f'legacy:recording:{scene.done}:%')).count() == 1

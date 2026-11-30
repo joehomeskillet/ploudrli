@@ -13,8 +13,7 @@ import secrets
 import pytest
 
 from src.app import app, db
-from src.models import APIToken, Recording, User
-from src.utils.token_auth import hash_token
+from src.models import Recording, User
 
 app.config["WTF_CSRF_ENABLED"] = False
 
@@ -33,15 +32,10 @@ def world():
                       transcription="Speaker 1: hello")
         db.session.add(r)
         db.session.commit()
-        plain = f"tok-{secrets.token_urlsafe(16)}"
-        t = APIToken(user_id=u.id, token_hash=hash_token(plain), name="t", scopes=None)
-        db.session.add(t)
-        db.session.commit()
-        ids = {"user": u.id, "rec": r.id, "token": plain}
+        ids = {"user": u.id, "rec": r.id}
     yield ids
     with app.app_context():
         db.session.rollback()
-        APIToken.query.filter_by(user_id=ids["user"]).delete()
         db.session.delete(db.session.get(Recording, ids["rec"]))
         db.session.delete(db.session.get(User, ids["user"]))
         db.session.commit()
@@ -68,8 +62,7 @@ def test_web_editor_stores_markdown_as_written(world):
 
 
 def test_api_stores_markdown_as_written(world):
-    resp = app.test_client().put(f"/api/v1/recordings/{world['rec']}/summary", json={"summary": MARKDOWN},
-                                 headers={"Authorization": f"Bearer {world['token']}"})
+    resp = _web(world["user"]).put(f"/api/v1/recordings/{world['rec']}/summary", json={"summary": MARKDOWN})
     assert resp.status_code == 200
     assert _stored(world["rec"])[0] == MARKDOWN
 
@@ -86,9 +79,8 @@ def test_a_stored_tag_is_never_rendered(world, path):
     if path == "web":
         _web(world["user"]).post("/save", json={"id": world["rec"], "summary": HOSTILE, "notes": HOSTILE})
     else:
-        headers = {"Authorization": f"Bearer {world['token']}"}
-        app.test_client().put(f"/api/v1/recordings/{world['rec']}/summary", json={"summary": HOSTILE}, headers=headers)
-        app.test_client().patch(f"/api/v1/recordings/{world['rec']}", json={"notes": HOSTILE}, headers=headers)
+        _web(world["user"]).put(f"/api/v1/recordings/{world['rec']}/summary", json={"summary": HOSTILE})
+        _web(world["user"]).patch(f"/api/v1/recordings/{world['rec']}", json={"notes": HOSTILE})
     with app.app_context():
         data = db.session.get(Recording, world["rec"]).to_dict()
     for field in ("summary_html", "notes_html"):

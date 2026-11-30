@@ -410,19 +410,19 @@ describe('compose-correction contract', () => {
             'correction-modes-ui', 'correction-save-ui', 'audio-markers-ui', 'playback-gain-ui',
             'correction-toolbar-ui', 'richtext-editor-ui', 'finish-options-ui', 'workflow-actions-ui',
             'correction-player-position', 'worklist-ui', 'tokens', 'api-client', 'recorder-phases-ui', 'handmic-webhid',
-            'key-bindings-ui', 'vocabulary-ui', 'recordings-ui',
+            'key-bindings-ui', 'vocabulary-ui', 'recordings-ui', 'correction-vocabulary-ui',
         ].map((mod) => `./${mod}.js`).sort();
         const imports = [...source.matchAll(/from '(\.\/[^']+)'/g)].map((m) => m[1]);
         expect(imports).toHaveLength(new Set(imports).size);
         expect(imports).toContain('./vocabulary-ui.js');
-        expect(imports).toHaveLength(21);
+        expect(imports).toHaveLength(22);
         expect(imports.sort()).toEqual(expected);
     });
 
     it('keeps the fixed finish command in the focused section alongside personal shortcuts', () => {
         const ref = (value) => ({ value });
         const vue = { ref, shallowRef: ref, reactive: (value) => value, computed: (fn) => ({ get value() { return fn(); } }) };
-        const view = CorrectionBody.setup({ client: fakeClient(), dictationId: 'd1', currentUser: user, vue });
+        const view = CorrectionBody.setup({ client: fakeClient(), dictationId: 'd1', currentUser: user, vue, active: true });
         const finish = vi.fn();
         view.finishOptions.value = { onKeydown: finish };
         const hasFocus = vi.fn(() => false);
@@ -439,6 +439,91 @@ describe('compose-correction contract', () => {
         expect(event.preventDefault).toHaveBeenCalledOnce();
         expect(view.SHORTCUTS.value).toContainEqual(['Fertigstellen (wenn verfügbar)', 'F5']);
         view.c.dispose();
+    });
+
+    it('does not propose from a different saved body or after its view has closed', async () => {
+        const client = fakeClient(base());
+        const c = await openForEdit(client);
+        const text = c.editor.text.value;
+        await c.vocabulary.propose({ text: text + 'ä', start: 0, end: 2 });
+        expect(c.vocabulary.feedback.value).toMatchObject({ error: true });
+        expect(count(client, 'POST', '/vocabulary-proposal')).toBe(0);
+
+        let confirm;
+        client.request.mockImplementationOnce(() => new Promise((resolve) => { confirm = resolve; }));
+        const marking = c.vocabulary.propose({ text, start: 0, end: 2 });
+        c.dispose();
+        confirm(ok(correction()));
+        await marking;
+        expect(count(client, 'POST', '/vocabulary-proposal')).toBe(0);
+        expect(c.vocabulary.pending.value).toBe(false);
+    });
+
+    it('ignores repeated activation and drops a selection when the editor reloads during confirmation', async () => {
+        const client = fakeClient(base());
+        const c = await openForEdit(client);
+        try {
+            let confirm;
+            client.request.mockImplementationOnce(() => new Promise((resolve) => { confirm = resolve; }));
+            const selection = { text: c.editor.text.value, start: 0, end: 5 };
+            const marking = c.vocabulary.propose(selection);
+            const requests = client.request.mock.calls.length;
+            await c.vocabulary.propose(selection);
+            expect(client.request).toHaveBeenCalledTimes(requests);
+            const loaded = c.loadGeneration.value;
+            expect((await c.load()).ok).toBe(true);
+            expect(c.loadGeneration.value).toBeGreaterThan(loaded);
+            expect(c.editor.canEdit.value).toBe(true);
+            confirm(ok(correction()));
+            await marking;
+            expect(count(client, 'POST', '/vocabulary-proposal')).toBe(0);
+            expect(c.vocabulary.pending.value).toBe(false);
+            expect(c.vocabulary.feedback.value).toBeNull();
+        } finally {
+            c.dispose();
+        }
+    });
+
+    it.each([
+        ['further edits', (c) => c.setText('Hallo neue Welt')],
+        ['release of the edit lock', (c) => c.editor.release()],
+    ])('does not propose if confirmation is overtaken by %s', async (_, change) => {
+        const client = fakeClient(base());
+        const c = await openForEdit(client);
+        try {
+            let confirm;
+            client.request.mockImplementationOnce(() => new Promise((resolve) => { confirm = resolve; }));
+            const marking = c.vocabulary.propose({ text: c.editor.text.value, start: 0, end: 5 });
+            await change(c);
+            confirm(ok(correction()));
+            await marking;
+            expect(count(client, 'POST', '/vocabulary-proposal')).toBe(0);
+        } finally {
+            c.dispose();
+        }
+    });
+
+    it('maps both ends into the saved NFC text only when normalization preserves the selection boundaries', async () => {
+        const client = fakeClient(base({
+            'GET /dictations/d1/correction': ok(correction({ text: 'Ä 🩺 Übung heute' })),
+            'POST /dictations/d1/correction/vocabulary-proposal': ok({
+                id: 'v1', status: 'PENDING', text_revision_id: 'r1', written: 'Übung', published: false,
+            }),
+        }));
+        const c = await openForEdit(client);
+        try {
+            const text = 'A\u0308 🩺 U\u0308bung heute';
+            await c.vocabulary.propose({ text, start: 7, end: 12 });
+            expect(c.vocabulary.feedback.value).toMatchObject({ error: true });
+            expect(count(client, 'POST', '/vocabulary-proposal')).toBe(0);
+            await c.vocabulary.propose({ text, start: 6, end: 12 });
+            expect(client.calls.find(({ path }) => path.endsWith('/vocabulary-proposal'))?.options.body).toEqual({
+                expected_text_revision_id: 'r1', selection_start: 5, selection_end: 10, lease_generation: 1,
+            });
+            expect(c.vocabulary.feedback.value).toMatchObject({ error: false });
+        } finally {
+            c.dispose();
+        }
     });
 
     it('uses German labels, tokens only, keyboard-operable native controls and no browser storage', () => {
@@ -474,6 +559,29 @@ describe('compose-correction contract', () => {
 });
 
 describe('session-end review', () => {
+    it('defers a pending automatic lease until the editor is visible again', async () => {
+        let allowLease;
+        const permission = new Promise((resolve) => { allowLease = resolve; });
+        const canAcquire = ok({ may_acquire: true });
+        const lookup = vi.fn().mockReturnValueOnce(permission).mockResolvedValue(canAcquire);
+        const client = fakeClient(base({ 'GET /dictations/d1/leases': lookup }));
+        const c = controllerFor(client, { openMode: 'correction', contract: 'v8', pedal: false });
+        try {
+            const opened = c.start();
+            await vi.waitFor(() => expect(lookup).toHaveBeenCalledOnce());
+            c.setActive(false);
+            allowLease(canAcquire);
+            await opened;
+            expect(count(client, 'POST', '/leases')).toBe(0);
+
+            c.setActive(true);
+            await vi.waitFor(() => expect(c.editor.lease.value.status).toBe('held'));
+            expect(count(client, 'POST', '/leases')).toBe(1);
+        } finally {
+            await c.dispose();
+        }
+    });
+
     it('waits for an opening edit lease before releasing it and reviewing', async () => {
         let allowOpen;
         const opening = new Promise((resolve) => { allowOpen = resolve; });
@@ -558,6 +666,42 @@ describe('session-end review', () => {
 });
 
 describe('loading and shared state', () => {
+    it('requests missing word alignment once the current audio is playable', async () => {
+        const client = fakeClient(base({
+            'GET /dictations/d1/leases': ok({ may_acquire: true }),
+            'GET /transcript-revisions/r1/document': ok({ document_hash: 'synthetic-hash' }),
+            'GET /alignment?audio_revision_id=a1&transcript_revision_id=r1': {
+                ...fail('http', 404, 'Keine Ausrichtung'), code: 'ALIGNMENT_NOT_FOUND',
+            },
+            'POST /alignment': ok({ state: 'failed' }),
+        }));
+        const c = controllerFor(client, { openMode: 'correction' });
+        const audio = new FakeAudio();
+        audio.readyState = 0;
+        c.bindAudio(audio);
+        try {
+            await c.start();
+            expect(c.editor.canEdit.value).toBe(true);
+            expect(count(client, 'POST', '/alignment')).toBe(0);
+
+            await c.load();
+            expect(count(client, 'POST', '/alignment')).toBe(0);
+            audio.src = new URL(c.editor.audio.value.src, 'http://localhost').href;
+            audio.getAttribute = () => c.editor.audio.value.src;
+            audio.readyState = 1;
+            audio.currentSrc = 'http://localhost/previous-audio-revision';
+            audio.dispatchEvent(new Event('loadedmetadata'));
+            expect(count(client, 'POST', '/alignment')).toBe(0);
+
+            audio.currentSrc = audio.src;
+            audio.dispatchEvent(new Event('loadedmetadata'));
+            audio.dispatchEvent(new Event('loadedmetadata'));
+            expect(count(client, 'POST', '/alignment')).toBe(1);
+        } finally {
+            c.dispose();
+        }
+    });
+
     it('loads text, audio revision, links, resume position and defaults to the W6 mode', async () => {
         const client = fakeClient(base());
         const c = controllerFor(client);

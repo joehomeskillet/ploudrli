@@ -50,7 +50,7 @@ The legacy voice-data cleanup module registers `admin.upstream_voice.purge` when
 
 ## Legacy and inherited events
 
-The registry still contains inherited upstream events. They are legacy: the clinic fork does not offer the functions behind most of them (SSO account linking, personal API tokens, public sharing and deletion, folders, groups, inquire mode), so these events normally do not occur. Their presence in the registry is not evidence that the function is offered. Mail and KIS delivery have no events here because the fork does not offer them.
+The registry still contains inherited upstream events. They are legacy: the clinic fork does not offer the functions behind most of them (SSO account linking, personal API tokens, public sharing and deletion, folders, groups), so these events normally do not occur. Their presence in the registry is not evidence that the function is offered. Mail and KIS delivery have no events here because the fork does not offer them.
 
 | Event | Meaning |
 |---|---|
@@ -59,7 +59,8 @@ The registry still contains inherited upstream events. They are legacy: the clin
 | `recording.viewed`, `recording.downloaded`, `recording.exported` | Legacy: inherited view, download and export operations; clinic reads use `recording.content.read` and `recording.media.*` |
 | `recording.deleted`, `recording.audio.deleted` | Legacy: deletion; the clinic fork archives instead of deleting, see [Retention](retention.md) |
 | `admin.user.created`, `admin.user.changed`, `admin.user.password_set`, `admin.user.unlocked`, `admin.user.role_changed`, `admin.user.deleted` | Account administration events (the `admin.user.*` group above) |
-| `admin.retention.run`, `admin.inquire.processed` | Legacy: inherited retention run and inquire-mode processing |
+| `admin.retention.run` | Legacy: inherited retention run |
+| `admin.inquire.processed` | Legacy: requests to the retired Inquire assistant |
 | `group.created`, `group.changed`, `group.deleted`, `group.member.added`, `group.member.role_changed`, `group.member.removed` | Inherited group administration; pool administration has its own history tables |
 | `audit.pruned` | Legacy: pruning evidence; the clinic pruning job deletes no rows (see below) |
 

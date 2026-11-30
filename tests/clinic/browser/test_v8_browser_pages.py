@@ -229,14 +229,18 @@ def _check_density_states(page, page_id: str, width: int, stem: str) -> None:
         capture("_drawer")
         return
 
-    row = page.locator(".recording-row").first
+    if page_id == "P02":
+        expect(page.get_by_test_id("worklist-timeline").locator("[data-row]").first).to_be_visible()
+        page.get_by_test_id("worklist-table-toggle").click()
+    row = page.locator(".worktable tr[data-row]" if page_id == "P02" else ".recording-row").first
     row.scroll_into_view_if_needed()
     capture("_rows")
 
     if page_id == "P02":
         table_toggle = page.get_by_test_id("worklist-table-toggle")
         touch_target(table_toggle)
-        table_toggle.click()
+        # The row capture above already switched to the table view (SA-28); a second click would leave it.
+        expect(table_toggle).to_have_attribute("aria-pressed", "true")
         touch_target(page.locator(".worktable th.check label"))
         touch_target(page.locator(".worktable td.check label").first)
         for name in ("filter", "view"):

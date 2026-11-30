@@ -7,8 +7,8 @@ Covers:
     recording.
   - rate_limit decorator actually applies a Flask-Limiter limit (it was a
     silent no-op, leaving auth endpoints without per-endpoint limits).
-  - Webhook delivery re-validates the URL at SEND time, blocking a target that
-    resolves to a private/loopback address (DNS-rebinding SSRF).
+
+Webhook send-time URL revalidation left with the retired dispatcher.
 
 Standalone style (no pytest fixtures), matching the neighbouring suites.
 """
@@ -16,7 +16,7 @@ Standalone style (no pytest fixtures), matching the neighbouring suites.
 import secrets
 import sys
 import os
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -62,10 +62,13 @@ def test_bulk_toggle_ignores_other_users_recording():
         try:
             resp = client.post("/api/recordings/bulk-toggle",
                                json={"recording_ids": [rec_id], "field": "highlight", "value": True})
-            assert resp.status_code == 200, resp.data
+            # Clinic answer: the guard refuses the call like a missing recording.
+            assert resp.status_code == 404, resp.data
             body = resp.get_json()
             # The victim's recording must NOT be reported as affected...
             assert rec_id not in body.get("affected_ids", [])
+            db.session.expire_all()
+            assert db.session.get(Recording, rec_id).is_highlighted is not True
         finally:
             db.session.delete(db.session.get(Recording, rec_id))
             db.session.delete(db.session.get(User, attacker.id))
@@ -155,58 +158,6 @@ def test_rate_limit_decorator_passthrough_when_disabled():
             assert view() == "ok"
     finally:
         auth_mod.limiter = original
-
-
-# ---------------------------------------------------------------------------
-# Webhook delivery-time SSRF re-validation
-# ---------------------------------------------------------------------------
-
-
-def test_webhook_delivery_blocks_private_ip_at_send_time():
-    """_post_delivery must re-validate the URL and refuse to POST to a target
-    that resolves to a private/loopback address, even if it passed at create
-    time (DNS rebinding)."""
-    from src.services import webhook_dispatch
-
-    wh = MagicMock()
-    wh.url = "http://127.0.0.1:8080/internal"
-    wh.allow_http = True
-    wh.secret = "s"
-    delivery = MagicMock()
-    delivery.payload = '{"x":1}'
-    delivery.event_id = "evt_1"
-    delivery.event_type = "recording.completed"
-
-    with app.app_context():
-        with patch("src.services.webhook_dispatch._http_post") as mock_post:
-            status, preview, error = webhook_dispatch._post_delivery(delivery, wh)
-            assert mock_post.call_count == 0, "POST was sent to a private-IP target"
-            assert status is None and preview is None
-            assert error and "blocked at delivery" in error
-
-
-def test_webhook_delivery_allows_public_host():
-    """A public host must still be delivered to (POST is called)."""
-    from src.services import webhook_dispatch
-
-    wh = MagicMock()
-    wh.url = "https://example.com/hook"
-    wh.allow_http = False
-    wh.secret = "s"
-    delivery = MagicMock()
-    delivery.payload = '{"x":1}'
-    delivery.event_id = "evt_2"
-    delivery.event_type = "recording.completed"
-
-    with app.app_context():
-        with patch("src.services.webhook_dispatch._http_post",
-                   return_value=MagicMock(status_code=204, text="")) as mock_post:
-            status, preview, error = webhook_dispatch._post_delivery(delivery, wh)
-            # example.com resolves publicly; if DNS is unavailable the guard
-            # falls through (transient failure is not a block) and the POST is
-            # still attempted — either way the POST must be reached.
-            assert mock_post.call_count == 1
-            assert error is None
 
 
 # ---------------------------------------------------------------------------

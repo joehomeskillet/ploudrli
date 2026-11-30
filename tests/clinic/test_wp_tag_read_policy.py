@@ -6,7 +6,6 @@ from clinic_support import login
 from src.app import app, db
 from src.clinic import pools
 from src.clinic.models import ClinicDictation
-from src.clinic.route_policy import AUTH, ROUTE_POLICY, RouteRule
 from src.models import Group, GroupMembership, RecordingTag, Tag
 from test_pools import _dictation, _suffix, _user, pool_db as pool_db
 
@@ -42,13 +41,6 @@ def tagged(pool_db):
     db.session.commit()
 
 
-@pytest.fixture
-def group_handler(monkeypatch):
-    # The deployed guard still gates internal_sharing. Exercise this owned
-    # handler behind an authenticated route without changing the shipping policy.
-    monkeypatch.setitem(ROUTE_POLICY, 'tags.get_group_tags', RouteRule(AUTH))
-
-
 def _read(user_id, path='/api/tags'):
     with app.app_context():
         return login(user_id).get(path)
@@ -60,14 +52,13 @@ def _tag_rows(response):
             for tag in response.get_json()]
 
 
-def test_clinic_counts_and_group_roles(clinic_on, tagged, group_handler):
+def test_clinic_counts_and_group_roles(clinic_on, tagged):
     member, team_admin, outsider, team, pool, target_id = tagged
     group_url = f'/api/groups/{team}/tags'
     assert _tag_rows(_read(member)) == [('Personal', 1, True, None), ('Team', 1, False, 'member')]
     assert _tag_rows(_read(team_admin)) == [('Team', 1, True, 'admin')]
-    response = _read(member, group_url)
-    assert response.status_code == 200
-    assert [(tag['name'], tag['recording_count']) for tag in response.json['tags']] == [('Team', 1)]
+    assert _read(member, group_url).status_code == 404
+    assert _read(team_admin, group_url).status_code == 404
 
     target = db.session.get(ClinicDictation, target_id)
     detail = f'/api/recordings/{target.recording_id}'
@@ -77,14 +68,14 @@ def test_clinic_counts_and_group_roles(clinic_on, tagged, group_handler):
     pools.allow(member, 'pool', actor_id=outsider, pool_id=pool, actions=['view'])
     assert _tag_rows(_read(member))[-1] == ('Team', 2, False, 'member')
     pools.deny(member, 'pool', actor_id=outsider, pool_id=pool, actions=['view'])
-    assert _read(member, group_url).json['tags'][0]['recording_count'] == 1
+    assert _tag_rows(_read(member))[-1] == ('Team', 1, False, 'member')
     pools.deny(member, 'own', actor_id=outsider, actions=['view'])
     assert _tag_rows(_read(member)) == [('Personal', 0, True, None), ('Team', 0, False, 'member')]
 
     # Even an explicit dictation grant is not a team tag grant.
     pools.allow(outsider, 'all', actor_id=outsider, actions=['view'])
     assert _tag_rows(_read(outsider)) == []
-    assert _read(outsider, group_url).status_code == 403
+    assert _read(outsider, group_url).status_code == 404
 
 
 def test_retry_reads_current_scope_after_provider_failure(clinic_on, tagged, monkeypatch):
@@ -99,8 +90,12 @@ def test_retry_reads_current_scope_after_provider_failure(clinic_on, tagged, mon
     with monkeypatch.context() as patch:
         patch.setattr(pools, 'grants_for', unavailable)
         patch.setitem(app.config, 'PROPAGATE_EXCEPTIONS', True)
-        with pytest.raises(RuntimeError, match='pool lookup failed'):
-            client.get('/api/tags')
+        # SA-47: the clinic error pages are always registered; the failure is a
+        # safe 500 without tag data instead of a propagated exception.
+        failed = client.get('/api/tags')
+        assert failed.status_code == 500
+        assert 'pool lookup failed' not in failed.get_data(as_text=True)
+        assert 'tags' not in (failed.get_json(silent=True) or {})
 
     target = db.session.get(ClinicDictation, target_id)
     ClinicDictation.query.filter_by(id=target_id).update(
@@ -110,9 +105,10 @@ def test_retry_reads_current_scope_after_provider_failure(clinic_on, tagged, mon
     assert _tag_rows(client.get('/api/tags'))[-1][1] == 1
 
 
-def test_legacy_counts_stay_unfiltered(clinic_off, tagged):
+def test_counts_stay_filtered_without_clinic_mode_flag(clinic_off, tagged):
     member, _, outsider, team, _, _ = tagged
     group_url = f'/api/groups/{team}/tags'
-    assert _tag_rows(_read(member)) == [('Personal', 2, True, None), ('Team', 2, False, 'member')]
-    assert _read(member, group_url).json['tags'][0]['recording_count'] == 2
-    assert _read(outsider, group_url).status_code == 403
+    assert _tag_rows(_read(member)) == [('Personal', 1, True, None), ('Team', 1, False, 'member')]
+    assert _tag_rows(_read(outsider)) == []
+    assert _read(member, group_url).status_code == 404
+    assert _read(outsider, group_url).status_code == 404

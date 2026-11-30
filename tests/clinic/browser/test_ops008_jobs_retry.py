@@ -84,6 +84,7 @@ def test_admin_requeues_failed_job(browser: Browser, tmp_path: Path, monkeypatch
             expect(failed).to_contain_text("Fehlgeschlagen", timeout=support.SHOW_TIMEOUT_MS)
             expect(view).not_to_contain_text("synthetic private detail")
             view.locator("summary", has_text="Details zur Verarbeitung").click()
+            expect(view.get_by_test_id("stuck-ids")).to_be_visible()
             expect(view.get_by_test_id("stuck-ids")).to_have_text("Ohne Fortschritt: 22")
             expect(view.get_by_test_id("oldest-queued-age")).to_be_visible()
             with page.expect_response(lambda r: r.url.endswith("/jobs/11/retry") and r.request.method == "POST") as retry:

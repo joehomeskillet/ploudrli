@@ -1,16 +1,11 @@
 """P09 reads through the real Flask app and synthetic import services."""
 
-import os
-import subprocess
-import sys
 from datetime import datetime, timezone
-from pathlib import Path
 
 import pytest
 
 from src.app import app, db
 from src.clinic import agent_channel, import_centre, import_source_config, policy, pools
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.identity import ClinicAccountPolicy
 from src.models import GroupMembership
 
@@ -19,9 +14,6 @@ from test_import_centre import _data, _env as _env, _finalize, _upload, env as e
 
 PREFIX = "/api/clinic/v1/imports/"
 PATHS = ("intents", "inventory", "unassigned", "devices")
-CLINIC_AT_STARTUP = clinic_mode_enabled()
-clinic_routes = pytest.mark.skipif(not CLINIC_AT_STARTUP, reason="run with CLINIC_MODE=1 at app startup")
-stock_routes = pytest.mark.skipif(CLINIC_AT_STARTUP, reason="run with CLINIC_MODE off at app startup")
 
 
 def _client(user):
@@ -78,9 +70,11 @@ def scene(env, monkeypatch):
     return {**env, "lead_membership": membership}
 
 
-@clinic_routes
 @pytest.mark.parametrize("path", PATHS)
-def test_real_app_requires_browser_session_and_import_rights(path, env):
+@pytest.mark.parametrize("legacy_flag", [None, "1"])
+def test_real_app_requires_browser_session_and_import_rights(path, legacy_flag, env, monkeypatch):
+    if legacy_flag is None:
+        monkeypatch.delenv("CLINIC_MODE", raising=False)
     _assert_problem(_get(app.test_client(), path), 401)
     author = env["author"]
     db.session.add(ClinicAccountPolicy(user_id=author.id, status="active"))
@@ -88,8 +82,7 @@ def test_real_app_requires_browser_session_and_import_rights(path, env):
     _assert_problem(_get(_client(author), path), 403)
 
 
-@clinic_routes
-def test_admin_reads_own_intents_inventory_and_clarification(scene):
+def test_admin_reads_own_intents_inventory_and_clarification(scene, monkeypatch):
     admin, author = scene["admin"], scene["author"]
     policy.register_grant_provider(lambda uid: [policy.Grant("own", frozenset({"import"}))] if uid == author.id else [])
     own = import_centre.create_import_intent(actor_user_id=admin.id, source_kind="device", source_ref="usb-1")
@@ -107,9 +100,11 @@ def test_admin_reads_own_intents_inventory_and_clarification(scene):
     assert {row["snapshot_version"] for row in inventory} == {row["snapshot_version"] for row in deliveries}
     assert all(row["relative_path"] == "a/dict1.ds2" for row in inventory + deliveries)
     assert all("storage_key" not in row for row in deliveries)
+    monkeypatch.delenv("CLINIC_MODE", raising=False)
+    assert _items(client, "intents") == [own]
+    assert _items(author_client, "intents") == [other]
 
 
-@clinic_routes
 def test_pool_lead_only_reads_its_configured_source_and_loses_access_on_demotion(scene):
     lead = scene["other"]
     client = _client(lead)
@@ -122,25 +117,12 @@ def test_pool_lead_only_reads_its_configured_source_and_loses_access_on_demotion
         _assert_problem(_get(client, path), 403)
 
 
-@stock_routes
 @pytest.mark.parametrize("path", PATHS)
-def test_import_routes_are_absent_with_clinic_mode_off(path):
-    assert app.test_client().get(PREFIX + path).status_code == 404
+def test_import_routes_refuse_anonymous_without_the_legacy_flag(path):
+    """SA-29/SA-47: the import routes mount at every start; anonymous callers are refused."""
+    assert app.test_client().get(PREFIX + path).status_code == 401
 
 
-@stock_routes
-def test_clinic_routes_in_a_fresh_app_process():
-    # The stock app is already imported during collection. Start over with an isolated test DB.
-    result = subprocess.run(
-        [sys.executable, "-m", "pytest", __file__, "-q", "-p", "no:cacheprovider"],
-        cwd=Path(__file__).resolve().parents[2],
-        env={**os.environ, "CLINIC_MODE": "1", "PYTEST_DATABASE_URI": ""},
-        capture_output=True, text=True, timeout=60, check=False,
-    )
-    assert result.returncode == 0, result.stdout + result.stderr
-
-
-@clinic_routes
 def test_ambiguous_registered_source_is_visible_only_for_admin_clarification(scene):
     from src.clinic import agent_channel
 
@@ -176,7 +158,6 @@ def _report_device_scene(scene, root, devices, hour):
     }, now=datetime(2026, 11, 18, hour, tzinfo=timezone.utc))
 
 
-@clinic_routes
 def test_device_reports_preserve_unknowns_and_scope_all_aggregates(scene):
     admin, author, lead = (scene[key] for key in ("admin", "author", "other"))
     other_pool = pools.create_author_pool("Other device pool", actor_id=admin.id)

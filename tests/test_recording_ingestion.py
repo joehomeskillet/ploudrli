@@ -3,8 +3,8 @@
 lookup_duplicate hashes the staged upload and finds an earlier recording of
 it; handle_duplicate_replay answers a retried upload with that recording.
 resolve_size_policy, enforce_size_policy and recheck_size_after_probe set
-and apply the upload size limits; probe_upload and has_video_after_failed_probe
-read the upload's codecs. decide_conversion, convert_upload_in_request and
+and apply the upload size limits; probe_upload
+reads the upload's codecs. decide_conversion, convert_upload_in_request and
 check_extracted_audio_size decide on and run the conversion.
 select_tags_and_folder, store_recording, handle_unique_conflict and
 build_ingestion_response write the recording and assemble the answer;
@@ -39,11 +39,11 @@ from src.services.recording_ingestion import (
     TagFolderSelection, UploadProbe, build_ingestion_response, check_extracted_audio_size,
     convert_upload_in_request, decide_conversion, enforce_size_policy, enqueue_ingestion_jobs,
     handle_duplicate_replay,
-    handle_unique_conflict, has_video_after_failed_probe, ingest, lookup_duplicate, probe_upload,
+    handle_unique_conflict, ingest, lookup_duplicate, probe_upload,
     recheck_size_after_probe, resolve_size_policy, select_tags_and_folder, store_recording,
 )
 from src.utils.ffmpeg_utils import FFmpegError, FFmpegNotFoundError, FFmpegTimeoutError
-from src.utils.ffprobe import FFProbeError, FFProbeTimeoutError
+from src.utils.ffprobe import FFProbeError
 
 PAYLOAD = b"duplicate-detection-bytes"
 PAYLOAD_HASH = hashlib.sha256(PAYLOAD).hexdigest()
@@ -247,18 +247,17 @@ def _settings(**values):
     return lambda key, default=None: values.get(key, default)
 
 
-def _policy(filename="talk.wav", size=3 * MB, form=None, enforce_upload_limits=True,
-            settings=None, chunking=None, retention=False, max_content_length=None):
+def _policy(filename="talk.wav", size=3 * MB, enforce_upload_limits=True,
+            settings=None, chunking=None, max_content_length=None):
     upload = io.BytesIO(b"x" * size)
     upload.seek(5)
     with patch("src.api.recordings.SystemSetting.get_setting",
                side_effect=_settings(**(settings or {}))), \
-            patch("src.services.recording_ingestion.VIDEO_RETENTION", retention), \
             patch("src.api.recordings.USE_NEW_TRANSCRIPTION_ARCHITECTURE", False), \
             patch("src.api.recordings.chunking_service", MagicMock() if chunking else None), \
             patch("src.audio_chunking.get_effective_chunking_config", return_value=chunking), \
             patch.dict(app.config, {"MAX_CONTENT_LENGTH": max_content_length}):
-        policy = resolve_size_policy(file=upload, form=form or {}, original_filename=filename,
+        policy = resolve_size_policy(file=upload, original_filename=filename,
                                      enforce_upload_limits=enforce_upload_limits)
     assert upload.tell() == 0
     return policy
@@ -268,7 +267,7 @@ def test_size_policy_for_an_audio_file():
     with app.app_context():
         policy = _policy(settings={"max_file_size_mb": 10}, max_content_length=500 * MB)
     assert policy == SizePolicy(
-        keep_audio_only_flag=False, effective_audio_only=True, is_likely_video_by_ext=False,
+        is_likely_video_by_ext=False,
         original_file_size=3 * MB, regular_limit_mb=10, audio_only_limit_mb=40,
         effective_limit_mb=10, effective_limit_bytes=10 * MB, max_content_length=500 * MB,
         connector_specs=None, should_enforce_size_limit=True,
@@ -281,17 +280,6 @@ def test_size_policy_gives_a_video_extension_the_video_limit():
     assert policy.is_likely_video_by_ext is True
     assert (policy.regular_limit_mb, policy.audio_only_limit_mb) == (10, 25)
     assert (policy.effective_limit_mb, policy.effective_limit_bytes) == (25, 25 * MB)
-
-
-@pytest.mark.parametrize("form,retention,expected", [
-    ({}, False, (False, True)),
-    ({}, True, (False, False)),
-    ({"keep_audio_only": "TRUE"}, True, (True, True)),
-])
-def test_size_policy_reads_keep_audio_only(form, retention, expected):
-    with app.app_context():
-        policy = _policy("talk.mp4", form=form, retention=retention)
-    assert (policy.keep_audio_only_flag, policy.effective_audio_only) == expected
 
 
 @pytest.mark.parametrize("config,message", [
@@ -324,7 +312,7 @@ def test_size_policy_reads_the_connector_specs():
     with app.app_context(), patch("src.api.recordings.USE_NEW_TRANSCRIPTION_ARCHITECTURE", True), \
             patch("src.services.transcription.get_registry", return_value=registry), \
             patch("src.api.recordings.chunking_service", None):
-        policy = resolve_size_policy(file=io.BytesIO(b"abc"), form={}, original_filename="a.wav",
+        policy = resolve_size_policy(file=io.BytesIO(b"abc"), original_filename="a.wav",
                                      enforce_upload_limits=True)
     assert policy.connector_specs is specs
 
@@ -334,14 +322,14 @@ def test_size_policy_logs_a_connector_lookup_failure():
             patch("src.services.transcription.get_registry", side_effect=RuntimeError("no registry")), \
             patch("src.api.recordings.chunking_service", None), \
             patch.object(app.logger, "warning") as warning:
-        policy = resolve_size_policy(file=io.BytesIO(b"abc"), form={}, original_filename="a.wav",
+        policy = resolve_size_policy(file=io.BytesIO(b"abc"), original_filename="a.wav",
                                      enforce_upload_limits=True)
     assert policy.connector_specs is None
     warning.assert_called_once_with("Could not get connector specs for upload: no registry")
 
 
 def _limits(size, limit_mb=10, enforce=True, ceiling=None):
-    return SizePolicy(False, True, False, size, limit_mb, limit_mb * 4, limit_mb, limit_mb * MB,
+    return SizePolicy(False, size, limit_mb, limit_mb * 4, limit_mb, limit_mb * MB,
                       ceiling, None, enforce)
 
 
@@ -361,15 +349,12 @@ def test_enforce_size_policy_applies_the_request_ceiling_whatever_the_chunking()
     enforce_size_policy(_limits(21 * MB, enforce=False, ceiling=20 * MB), enforce_upload_limits=False)
 
 
-def _recheck(codec_info, has_video=False, filename="talk.mp4", size=11 * MB, enforce=True,
-             retention=False, passthrough=False):
-    with patch("src.services.recording_ingestion.VIDEO_RETENTION", retention), \
-            patch("src.services.recording_ingestion.VIDEO_PASSTHROUGH_ASR", passthrough):
-        return recheck_size_after_probe(
-            codec_info=codec_info, has_video=has_video, original_filename=filename,
-            is_likely_video_by_ext=filename.endswith(".mp4"), effective_limit_mb=40,
-            regular_limit_mb=10, should_enforce_size_limit=enforce, original_file_size=size,
-        )
+def _recheck(codec_info, has_video=False, filename="talk.mp4", size=11 * MB, enforce=True):
+    return recheck_size_after_probe(
+        codec_info=codec_info, has_video=has_video,
+        is_likely_video_by_ext=filename.endswith(".mp4"), effective_limit_mb=40,
+        regular_limit_mb=10, should_enforce_size_limit=enforce, original_file_size=size,
+    )
 
 
 def test_recheck_gives_an_audio_only_probe_the_regular_limit():
@@ -381,17 +366,11 @@ def test_recheck_gives_an_audio_only_probe_the_regular_limit():
     assert _recheck({"has_video": True}, has_video=True) == SizeRecheck(True, 40, False)
 
 
-@pytest.mark.parametrize("retention,passthrough", [(True, False), (False, True)])
-def test_recheck_refuses_a_large_unreadable_file_with_a_video_extension(retention, passthrough):
-    assert _recheck(None, retention=retention, passthrough=passthrough) == SizeRecheck(False, 10, True)
-    small = _recheck(None, size=10 * MB, retention=retention, passthrough=passthrough)
-    assert small == SizeRecheck(True, 40, False)
-    assert _recheck(None, enforce=False, retention=retention, passthrough=passthrough) == SizeRecheck(True, 40, False)
-
-
-def test_recheck_leaves_an_unreadable_file_alone_without_video_settings():
-    assert _recheck(None) == SizeRecheck(True, 40, False)
-    assert _recheck(None, filename="talk.wav", retention=True) == SizeRecheck(False, 40, False)
+def test_recheck_refuses_a_large_unreadable_file_with_a_video_extension():
+    assert _recheck(None) == SizeRecheck(False, 10, True)
+    assert _recheck(None, size=10 * MB) == SizeRecheck(True, 40, False)
+    assert _recheck(None, enforce=False) == SizeRecheck(True, 40, False)
+    assert _recheck(None, filename="talk.wav") == SizeRecheck(False, 40, False)
 
 
 # --- probe ----------------------------------------------------------------------
@@ -454,39 +433,6 @@ def test_probe_upload_keeps_the_error_when_the_repair_fails(staged):
     repair.assert_called_once_with(staged, timeout=10)
 
 
-def _fallback(filename="talk.mp4", codec_info=None, error=None, has_video=False,
-              retention=False, passthrough=False):
-    with patch("src.services.recording_ingestion.VIDEO_RETENTION", retention), \
-            patch("src.services.recording_ingestion.VIDEO_PASSTHROUGH_ASR", passthrough):
-        return has_video_after_failed_probe(codec_info=codec_info, probe_error=error,
-                                            has_video=has_video, original_filename=filename)
-
-
-@pytest.mark.parametrize("retention,passthrough,label", [
-    (True, False, "VIDEO_RETENTION"), (False, True, "VIDEO_PASSTHROUGH_ASR"), (True, True, "VIDEO_PASSTHROUGH_ASR"),
-])
-def test_unfinished_probe_takes_a_video_extension_as_video(retention, passthrough, label):
-    with app.app_context(), patch.object(app.logger, "info") as info:
-        assert _fallback(error=FFProbeTimeoutError("slow"), retention=retention, passthrough=passthrough) is True
-    info.assert_called_once_with(
-        f"Probe failed but file extension '.mp4' indicates video — treating as video for {label}")
-
-
-def test_rejecting_probe_is_not_overruled_by_the_extension():
-    with app.app_context(), patch.object(app.logger, "info") as info:
-        assert _fallback("talk.MOV", error=FFProbeError("invalid data"), retention=True) is False
-    info.assert_called_once_with("ffprobe could not read '.mov' upload; converting it as audio")
-
-
-def test_extension_fallback_needs_a_failed_probe_a_video_extension_and_a_video_setting():
-    with app.app_context(), patch.object(app.logger, "info") as info:
-        assert _fallback(error=FFProbeTimeoutError("slow")) is False
-        assert _fallback("talk.wav", error=FFProbeTimeoutError("slow"), retention=True) is False
-        assert _fallback(codec_info={"has_video": False}, retention=True) is False
-        assert _fallback(codec_info={"has_video": True}, has_video=True, retention=True) is True
-    info.assert_not_called()
-
-
 # --- conversion decision ----------------------------------------------------------
 
 AUDIO = {"audio_codec": "aac", "has_video": False}
@@ -494,16 +440,14 @@ VIDEO = {"audio_codec": "aac", "has_video": True}
 SILENT_VIDEO = {"audio_codec": None, "has_video": True}
 
 
-def _decide(convert_workers=1, retention=False, passthrough=False, chunking=False, **overrides):
-    args = dict(codec_info=AUDIO, has_video=False, keep_audio_only_flag=False, join=None,
+def _decide(convert_workers=1, chunking=False, **overrides):
+    args = dict(codec_info=AUDIO, has_video=False, join=None,
                 original_filename="talk.m4a", should_enforce_size_limit=True, enforce_upload_limits=True,
-                effective_audio_only=True, is_likely_video_by_ext=False, regular_limit_mb=10,
+                is_likely_video_by_ext=False, regular_limit_mb=10,
                 original_file_size=3 * MB,
                 log_path="/staging/20261115101500_0123456789abcdef0123456789abcdef_talk.m4a")
     args.update(overrides)
     with patch("src.services.recording_ingestion.CONVERT_WORKERS", convert_workers), \
-            patch("src.services.recording_ingestion.VIDEO_RETENTION", retention), \
-            patch("src.services.recording_ingestion.VIDEO_PASSTHROUGH_ASR", passthrough), \
             patch("src.api.recordings.chunking_service", MagicMock() if chunking else None):
         return decide_conversion(**args)
 
@@ -512,7 +456,7 @@ def test_decide_conversion_defers_when_probe_succeeds():
     with app.app_context(), patch.object(app.logger, "info") as info:
         decision = _decide()
     assert decision == ConversionDecision(
-        keep_video_for_this_upload=False, skip_conversion_for_join=False,
+        skip_conversion_for_join=False,
         chunking_will_handle_large_audio=False, extracted_audio_limit_mb=None,
         can_defer_conversion=True, conversion_deferred=True, convert_in_request=False,
     )
@@ -536,27 +480,10 @@ def test_decide_conversion_converts_in_the_request(overrides):
     info.assert_not_called()
 
 
-@pytest.mark.parametrize("retention,passthrough,keep_audio_only,label", [
-    (True, False, False, "retention"),
-    (False, True, False, "passthrough"),
-    (True, True, True, "passthrough"),
-])
-def test_decide_conversion_keeps_a_video(retention, passthrough, keep_audio_only, label):
-    with app.app_context(), patch.object(app.logger, "info") as info:
-        decision = _decide(retention=retention, passthrough=passthrough, codec_info=VIDEO, has_video=True,
-                           keep_audio_only_flag=keep_audio_only, original_filename="talk.mp4")
-    assert decision.keep_video_for_this_upload is True
-    assert (decision.conversion_deferred, decision.convert_in_request) == (False, False)
-    info.assert_called_once_with(f"Video {label}: keeping original video, skipping conversion")
-
-
-def test_decide_conversion_keeps_no_video_without_audio_or_with_keep_audio_only():
+def test_decide_conversion_extracts_video_audio_before_storage():
     with app.app_context():
-        assert _decide(retention=True, codec_info=SILENT_VIDEO, has_video=True).keep_video_for_this_upload is False
-        assert _decide(retention=True, codec_info=VIDEO, has_video=True,
-                       keep_audio_only_flag=True).keep_video_for_this_upload is False
-        # A video the probe could not read but its extension showed (has_video) is kept.
-        assert _decide(retention=True, codec_info=None, has_video=True).keep_video_for_this_upload is True
+        decision = _decide(codec_info=VIDEO, has_video=True, original_filename="talk.mp4")
+    assert (decision.conversion_deferred, decision.convert_in_request) == (False, True)
 
 
 def test_decide_conversion_skips_an_audio_join_part():
@@ -576,7 +503,6 @@ def test_extracted_audio_limit_applies_to_an_audio_only_video_without_chunking()
     video = dict(is_likely_video_by_ext=True, original_filename="talk.mp4")
     with app.app_context():
         assert _decide(**video).extracted_audio_limit_mb == 10
-        assert _decide(**video, effective_audio_only=False).extracted_audio_limit_mb is None
         assert _decide(**video, enforce_upload_limits=False).extracted_audio_limit_mb is None
         assert _decide().extracted_audio_limit_mb is None
         chunked = _decide(**video, chunking=True, should_enforce_size_limit=False)
@@ -970,25 +896,22 @@ PARAMS = {"language": "de", "min_speakers": 2, "transcription_model": "whisper-1
 def _enqueue(uid, rec, deferred, limit=None):
     events = []
     with patch("src.api.recordings.job_queue") as queue, \
-            patch("src.services.webhook_dispatch.emit_recording_created",
-                  side_effect=lambda r: events.append(("emit", r.id))) as emit, \
             patch.object(app.logger, "info") as info:
         queue.enqueue.side_effect = lambda **kw: events.append(("enqueue", kw["job_type"]))
         result = enqueue_ingestion_jobs(rec, owner=db.session.get(User, uid), resolved_params=PARAMS,
                                         conversion_deferred=deferred, extracted_audio_limit_mb=limit)
-    return result, queue, emit, info, events
+    return result, queue, info, events
 
 
 def test_deferred_conversion_enqueues_convert_job(owner):
     with app.app_context():
         rec = _recording(owner, status="PENDING")
-        result, queue, emit, info, events = _enqueue(owner, rec, deferred=True, limit=40)
+        result, queue, info, events = _enqueue(owner, rec, deferred=True, limit=40)
         assert result is None
         queue.enqueue.assert_called_once_with(
             user_id=owner, recording_id=rec.id, job_type="convert",
             params={"transcribe": PARAMS, "extracted_audio_limit_mb": 40}, is_new_upload=True)
-        assert events == [("enqueue", "convert"), ("emit", rec.id)]
-        emit.assert_called_once_with(rec)
+        assert events == [("enqueue", "convert")]
         assert [c.args for c in info.call_args_list] == [
             (f"Conversion job queued for recording ID: {rec.id}",)]
 
@@ -996,7 +919,7 @@ def test_deferred_conversion_enqueues_convert_job(owner):
 def test_convert_job_carries_no_limit_when_none_applies(owner):
     with app.app_context():
         rec = _recording(owner, status="PENDING")
-        _, queue, _, _, _ = _enqueue(owner, rec, deferred=True, limit=None)
+        _, queue, _, _ = _enqueue(owner, rec, deferred=True, limit=None)
         assert queue.enqueue.call_args.kwargs["params"] == {"transcribe": PARAMS,
                                                             "extracted_audio_limit_mb": None}
 
@@ -1004,11 +927,11 @@ def test_convert_job_carries_no_limit_when_none_applies(owner):
 def test_without_deferral_enqueues_transcribe_job(owner):
     with app.app_context():
         rec = _recording(owner, status="PENDING")
-        result, queue, emit, info, events = _enqueue(owner, rec, deferred=False, limit=40)
+        result, queue, info, events = _enqueue(owner, rec, deferred=False, limit=40)
         assert result is None
         queue.enqueue.assert_called_once_with(user_id=owner, recording_id=rec.id, job_type="transcribe",
                                               params=PARAMS, is_new_upload=True)
-        assert events == [("enqueue", "transcribe"), ("emit", rec.id)]
+        assert events == [("enqueue", "transcribe")]
         assert [c.args for c in info.call_args_list] == [
             (f"Queueing transcription for recording {rec.id} with params: {PARAMS}",),
             (f"Transcription job queued for recording ID: {rec.id}",),
@@ -1018,13 +941,11 @@ def test_without_deferral_enqueues_transcribe_job(owner):
 def test_enqueue_failure_emits_nothing(owner):
     with app.app_context():
         rec = _recording(owner, status="PENDING")
-        with patch("src.api.recordings.job_queue") as queue, \
-                patch("src.services.webhook_dispatch.emit_recording_created") as emit:
+        with patch("src.api.recordings.job_queue") as queue:
             queue.enqueue.side_effect = RuntimeError("queue down")
             with pytest.raises(RuntimeError):
                 enqueue_ingestion_jobs(rec, owner=db.session.get(User, owner), resolved_params=PARAMS,
                                        conversion_deferred=False, extracted_audio_limit_mb=None)
-        emit.assert_not_called()
 
 
 # --- ingest and the ingest_uploaded_recording facade ------------------------------------
@@ -1076,7 +997,7 @@ def test_ingest_too_large_before_the_limit_is_known(tmp_path):
 
 
 def test_ingest_too_large_reports_the_limit_that_fired(tmp_path):
-    policy = SizePolicy(keep_audio_only_flag=True, effective_audio_only=True, is_likely_video_by_ext=True,
+    policy = SizePolicy(is_likely_video_by_ext=True,
                         original_file_size=64, regular_limit_mb=10, audio_only_limit_mb=40,
                         effective_limit_mb=40, effective_limit_bytes=40 * MB, max_content_length=None,
                         connector_specs=None, should_enforce_size_limit=True)
@@ -1145,21 +1066,16 @@ def test_discard_staging_logs_a_failed_removal(staged):
 
 
 @pytest.mark.parametrize("ext", sorted(recording_ingestion.VIDEO_EXTENSIONS))
-def test_every_video_extension_counts_in_all_three_places(ext):
-    """The size limit before the save and both probe-failure fallbacks use one list."""
+def test_every_video_extension_uses_the_same_recheck(ext):
     filename = f"clip{ext.upper()}"
     with app.app_context():
         policy = _policy(filename=filename)
-        assert policy.is_likely_video_by_ext is True
-        # Over the regular limit, a failed probe of a video extension is refused.
-        with patch.object(recording_ingestion, "VIDEO_RETENTION", True):
-            recheck = recheck_size_after_probe(
-                codec_info=None, has_video=False, original_filename=filename,
-                is_likely_video_by_ext=True, effective_limit_mb=40, regular_limit_mb=10,
-                should_enforce_size_limit=True, original_file_size=20 * MB)
-            assert recheck.too_large is True
-            assert has_video_after_failed_probe(codec_info=None, probe_error=None, has_video=False,
-                                                original_filename=filename) is True
+    assert policy.is_likely_video_by_ext is True
+    recheck = recheck_size_after_probe(
+        codec_info=None, has_video=False, is_likely_video_by_ext=True,
+        effective_limit_mb=40, regular_limit_mb=10, should_enforce_size_limit=True,
+        original_file_size=20 * MB)
+    assert recheck.too_large is True
 
 
 def test_video_extensions_are_the_listed_ones():

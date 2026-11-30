@@ -301,10 +301,17 @@ def test_revoked_admin_is_refused(world):
     assert r.status_code == 403
 
 
-def test_clinic_mode_off_hides_the_blueprint(world, monkeypatch):
+def test_mounted_pool_inventory_requires_admin_without_legacy_flag(world, monkeypatch):
+    monkeypatch.delenv("CLINIC_MODE", raising=False)
     c, _ = world["client"](world["admin"])
-    monkeypatch.delenv("CLINIC_MODE")
-    assert c.get(PREFIX + "/pools").status_code == 404
+    response = c.get(PREFIX + "/pools")
+    assert response.status_code == 200
+    assert world["author"].id in {pool["id"] for pool in response.json["author_pools"]}
+    plain, headers = world["client"](world["plain"])
+    assert plain.get(PREFIX + "/pools").status_code == 403
+    assert plain.post(PREFIX + "/pools", headers=headers, json={
+        "kind": "author", "name": "Z-" + _suffix(),
+    }).status_code == 403
 
 
 def test_migration_is_additive_and_reversible(tmp_path):
@@ -400,6 +407,7 @@ def test_routes_are_mounted_classified_and_reachable_in_clinic_mode(tmp_path):
     assert (result["admin_list"], result["admin_create"], result["admin_usage"]) == (200, 201, 200)
 
 
-def test_routes_are_absent_with_clinic_mode_off(tmp_path):
+def test_routes_are_present_without_the_legacy_flag(tmp_path):
+    """SA-29: the pool administration mounts at every start; anonymous callers are still refused."""
     result = _reach("off", tmp_path)
-    assert result["endpoints"] == [] and result["status"] == 404
+    assert result["endpoints"] != [] and result["status"] in (302, 401, 403)

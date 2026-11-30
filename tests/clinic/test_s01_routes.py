@@ -14,7 +14,10 @@ from src.clinic.guard import clinic_guard
 from src.clinic.route_policy import DISABLED, RECORDING, ROUTE_POLICY
 from src.models import SystemSetting, User
 
+from werkzeug.routing import AnyConverter, UUIDConverter
+
 _STRING_ARGS = {'session_id', 'group', 'label_name', 'token', 'filename'}
+_SYNTHETIC_UUID = '00000000-0000-4000-8000-000000000001'
 
 
 def _rule_for(endpoint, arg=None):
@@ -32,12 +35,19 @@ def _url(endpoint, world, rec_key='rec_b'):
     rule = _rule_for(endpoint, 'recording_id' if arg is None else arg)
     values = {}
     for name in rule.arguments:
-        if name == 'recording_id':
+        if name in (rule.defaults or {}):
+            values[name] = rule.defaults[name]
+        elif isinstance(rule._converters.get(name), UUIDConverter):
+            # Clinic routes (mounted at every start since SA-29) take uuid ids.
+            values[name] = _SYNTHETIC_UUID
+        elif name == 'recording_id':
             values[name] = world[rec_key]
         elif name == 'job_id':
             values[name] = world['job_' + rec_key[-1]]
         elif name in _STRING_ARGS:
             values[name] = 'x'
+        elif isinstance(rule._converters.get(name), AnyConverter):
+            values[name] = sorted(rule._converters[name].items)[0]
         else:
             values[name] = 1
     return app.url_map.bind('localhost').build(endpoint, values), _method(rule)
@@ -64,71 +74,97 @@ def _is_clinic_refusal(response):
     return code.startswith('clinic_')
 
 
-# --- (a) clinic mode off leaves upstream behaviour alone ------------------------
+# --- (a) the retired CLINIC_MODE flag unset changes nothing ---------------------
 
 def test_off_the_guard_never_refuses(clinic_off, world):
-    for endpoint in ('webhooks.list_webhooks', 'tokens.list_tokens',
-                     'recordings.chat_with_transcription', 'api_v1.chat_with_recording'):
-        url, method = _url(endpoint, world)
-        response = login(world['user_a']).open(url, method=method, json={})
-        assert not _is_clinic_refusal(response), endpoint
+    endpoint = 'api_v1.search_recordings_v1'
+    url, method = _url(endpoint, world)
+    response = login(world['user_a']).open(url, method=method, query_string={'q': 'synthetic'})
+    assert not _is_clinic_refusal(response), endpoint
 
 
-def test_off_an_unclassified_route_is_served(clinic_off, monkeypatch):
+def test_an_unclassified_route_is_denied_without_the_legacy_flag(clinic_off, monkeypatch):
+    # SA-47: no mode switch; the guard is never bypassed.
     monkeypatch.delitem(ROUTE_POLICY, 'robots_txt')
-    assert app.test_client().get('/robots.txt').status_code == 200
+    response = app.test_client().get('/robots.txt', headers={'Accept': 'application/json'})
+    assert response.status_code == 403
+    assert response.get_json()['code'] == 'clinic_unclassified_route'
 
 
-def test_off_an_api_token_still_works(clinic_off, world):
+def test_off_an_api_token_is_refused(clinic_off, world):
     response = app.test_client().get('/api/v1/recordings',
                                      headers={'Authorization': f'Bearer {world["token"]}'})
-    assert response.status_code == 200
+    assert response.status_code == 401
 
 
-def test_off_webhook_dispatch_is_unchanged(clinic_off):
-    from src.services import webhook_dispatch
-    assert webhook_dispatch._global_enabled() is True
+_WEBHOOK_PATHS = (
+    ('GET', '/api/v1/webhooks'),
+    ('POST', '/api/v1/webhooks'),
+    ('GET', '/api/v1/webhooks/1'),
+    ('PATCH', '/api/v1/webhooks/1'),
+    ('DELETE', '/api/v1/webhooks/1'),
+    ('POST', '/api/v1/webhooks/1/test'),
+    ('POST', '/api/v1/webhooks/1/rotate-secret'),
+    ('GET', '/api/v1/webhooks/1/deliveries'),
+    ('GET', '/api/v1/webhooks/1/deliveries/1'),
+    ('POST', '/api/v1/webhooks/1/deliveries/1/replay'),
+)
+
+
+def _assert_webhook_route_is_gone(world, method, url):
+    """The route is gone. This process imported the app with clinic mode off, so
+    the clinic error rewriter is not installed and Werkzeug answers HTML 404.
+    A process that imported the app with clinic mode on rewrites /api/ 404s to
+    JSON in src/clinic/error_pages.py. Either answer is an unmatched path, not
+    a webhook handler and not a CSRF rejection."""
+    assert not any(rule.endpoint.startswith('webhooks.') for rule in app.url_map.iter_rules())
+    response = login(world['user_a']).open(url, method=method, json={})
+    body = response.get_data(as_text=True)
+    assert response.status_code == 404, (method, url, response.status_code, body[:200])
+    assert 'csrf_reason' not in body
+    if response.mimetype == 'application/json':
+        assert response.get_json()['error']
+        assert response.headers['Cache-Control'] == 'no-store'
+    else:
+        assert response.mimetype == 'text/html'
+        assert 'Not Found' in body
+
+
+@pytest.mark.parametrize('method,url', _WEBHOOK_PATHS)
+def test_off_webhook_routes_are_gone(clinic_off, world, method, url):
+    _assert_webhook_route_is_gone(world, method, url)
 
 
 # --- (b) clinic mode on blocks the forbidden functions --------------------------
 
 @pytest.mark.parametrize('method,url', [
-    ('POST', '/chat'), ('POST', '/api/inquire/chat'), ('POST', '/api/inquire/search'),
-    ('GET', '/inquire'), ('POST', '/api/v1/inquire'),
+    ('GET', '/ask'), ('GET', '/inquire'), ('POST', '/chat'),
+    ('GET', '/api/inquire/sessions'), ('POST', '/api/inquire/sessions'),
+    ('POST', '/api/inquire/search'), ('POST', '/api/inquire/chat'),
+    ('POST', '/api/inquire/download'), ('GET', '/api/inquire/available_filters'),
+    ('POST', '/api/v1/inquire'), ('POST', '/api/v1/recordings/1/chat'),
+    ('POST', '/recording/1/download/chat'), ('POST', '/api/recording/1/process_chunks'),
+    ('GET', '/admin/inquire/status'), ('POST', '/admin/inquire/process-recordings'),
+    ('POST', '/api/admin/migrate_recordings'),
 ])
-def test_chat_and_inquire_are_blocked(clinic_on, world, method, url):
+def test_retired_assistant_routes_return_not_found(clinic_on, world, method, url):
     response = login(world['user_a']).open(url, method=method, json={'recording_id': world['rec_a']})
-    assert response.status_code == 403 and _is_clinic_refusal(response)
+    assert response.status_code == 404
 
 
-def test_chat_with_an_own_recording_is_blocked(clinic_on, world):
-    response = login(world['user_a']).post(f'/api/v1/recordings/{world["rec_a"]}/chat', json={'message': 'hi'})
-    assert response.status_code == 403 and _is_clinic_refusal(response)
-
-
-@pytest.mark.parametrize('method,url', [
-    ('GET', '/api/v1/webhooks'), ('POST', '/api/v1/webhooks'), ('GET', '/api/v1/webhooks/1'),
-    ('PATCH', '/api/v1/webhooks/1'), ('DELETE', '/api/v1/webhooks/1'),
-    ('POST', '/api/v1/webhooks/1/test'),
-])
-def test_webhooks_are_blocked(clinic_on, world, method, url):
-    response = login(world['user_a']).open(url, method=method, json={})
-    assert response.status_code == 403 and _is_clinic_refusal(response)
-
-
-def test_webhook_dispatch_is_off_in_clinic_mode(clinic_on):
-    from src.services import webhook_dispatch
-    assert webhook_dispatch._global_enabled() is False
+@pytest.mark.parametrize('method,url', _WEBHOOK_PATHS)
+def test_webhook_routes_are_gone_in_clinic_mode(clinic_on, world, method, url):
+    _assert_webhook_route_is_gone(world, method, url)
 
 
 def test_api_token_in_a_header_is_blocked(clinic_on, world):
     response = app.test_client().get('/api/v1/recordings',
                                      headers={'Authorization': f'Bearer {world["token"]}'})
-    assert response.status_code == 403
-    assert response.get_json()['feature'] == 'personal_api_tokens'
+    assert response.status_code == 401
+    assert response.get_json()['code'] == 'authentication_required'
     for header in ('X-API-Token', 'API-Token'):
         response = app.test_client().get(f'/api/v1/recordings/{world["rec_a"]}', headers={header: world['token']})
-        assert response.status_code == 403
+        assert response.status_code == 401
         assert SECRET_MARKER not in dump(response)
 
 
@@ -138,10 +174,20 @@ def test_api_token_in_the_query_is_blocked(clinic_on, world):
     assert SECRET_MARKER not in dump(response)
 
 
-def test_token_management_is_blocked(clinic_on, world):
-    for method, url in (('GET', '/api/tokens'), ('POST', '/api/tokens')):
-        response = login(world['user_a']).open(url, method=method, json={'name': 'x'})
-        assert response.status_code == 403 and _is_clinic_refusal(response)
+@pytest.mark.parametrize('method,url', [
+    ('GET', '/api/tokens'), ('POST', '/api/tokens'),
+    ('PATCH', '/api/tokens/1'), ('DELETE', '/api/tokens/1'),
+    ('GET', '/api/v1/tokens/current'), ('DELETE', '/api/v1/tokens/current'),
+    ('POST', '/api/v1/tokens/exchange'), ('GET', '/api/v1/sso/status'),
+])
+def test_retired_token_route_is_unmatched(clinic_on, world, method, url):
+    from werkzeug.exceptions import NotFound
+
+    with pytest.raises(NotFound):
+        app.url_map.bind('localhost').match(url, method=method)
+    response = login(world['user_a']).open(url, method=method, json={'name': 'x'})
+    assert response.status_code == 404
+    assert 'csrf_reason' not in response.get_data(as_text=True)
 
 
 @pytest.mark.parametrize('endpoint', _endpoints(DISABLED))
@@ -156,7 +202,7 @@ def test_every_disabled_route_is_refused(clinic_on, world, endpoint):
 
 def test_unclassified_route_is_denied(clinic_on, world, monkeypatch):
     monkeypatch.delitem(ROUTE_POLICY, 'robots_txt')
-    response = app.test_client().get('/robots.txt')
+    response = app.test_client().get('/robots.txt', headers={'Accept': 'application/json'})
     assert response.status_code == 403
     assert response.get_json()['code'] == 'clinic_unclassified_route'
 

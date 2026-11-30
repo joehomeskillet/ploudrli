@@ -81,8 +81,13 @@ def dictation_for_recording(recording_id: int, *, session=None) -> ClinicDictati
             .filter(Recording.user_id == source.user_id, or_(*refs)).one_or_none())
 
 
-def dictations_for_recordings(recording_ids, *, session=None):
-    """Resolve job recordings in batches, preserving anchor priority and owner checks."""
+def dictations_for_recordings(recording_ids, *, session=None, ambiguous=None, fresh=False):
+    """Resolve job recordings in batches, preserving anchor priority and owner checks.
+
+    A recording linked to more than one dictation and without its own anchor is
+    left out of the result; pass a set as ``ambiguous`` to collect those ids.
+    ``fresh`` reloads anchor dictations already in the session from the database.
+    """
     from sqlalchemy.orm import aliased
 
     session = db.session if session is None else session
@@ -91,8 +96,10 @@ def dictations_for_recordings(recording_ids, *, session=None):
     source = aliased(Recording)
     for start in range(0, len(ids), 500):
         part = ids[start:start + 500]
-        anchors = {d.recording_id: d for d in session.query(ClinicDictation).filter(
-            ClinicDictation.recording_id.in_(part))}
+        anchor_query = session.query(ClinicDictation).filter(ClinicDictation.recording_id.in_(part))
+        if fresh:
+            anchor_query = anchor_query.populate_existing()
+        anchors = {d.recording_id: d for d in anchor_query}
         matches = (session.query(source.id, ClinicDictation).select_from(source)
                    .join(ClinicOriginal, source_recording_link(source.id))
                    .join(ClinicDictation, ClinicDictation.id == ClinicOriginal.dictation_id)
@@ -103,6 +110,8 @@ def dictations_for_recordings(recording_ids, *, session=None):
             linked.setdefault(rid, {})[dictation.id] = dictation
         result.update({rid: next(iter(rows.values())) for rid, rows in linked.items() if len(rows) == 1})
         result.update(anchors)
+        if ambiguous is not None:
+            ambiguous.update(rid for rid, rows in linked.items() if len(rows) > 1 and rid not in anchors)
     return result
 
 

@@ -1,4 +1,4 @@
-"""One queue owner per host, re-election, and no transaction across ASR (CLINIC_MODE).
+"""One queue owner per host, re-election, and no transaction across ASR.
 
 Staging ran the queue threads in every gunicorn worker and kept sessions
 "idle in transaction" for the length of a chunked ASR call.
@@ -25,7 +25,7 @@ def fresh_queue(monkeypatch):
     """The singleton queue with no workers, not owner, not running; restored after."""
     monkeypatch.setattr(job_queue, '_is_owner', False)
     monkeypatch.setattr(job_queue, '_running', False)
-    for name in ('_transcription_workers', '_summary_workers', '_index_workers', '_convert_workers'):
+    for name in ('_transcription_workers', '_summary_workers', '_convert_workers'):
         monkeypatch.setattr(job_queue, name, [])
     monkeypatch.setattr(job_queue, '_lease_thread', None)
     # Workers would poll the shared test DB; the thread objects are what is counted.
@@ -130,15 +130,15 @@ def test_the_new_owner_requeues_the_dead_owners_job(clinic_on, election, world):
         assert (job.status, job.claimed_by) == ('queued', None)
 
 
-def test_the_loser_of_the_startup_election_watches_only_in_clinic_mode(monkeypatch, fresh_queue):
+def test_the_loser_of_the_startup_election_watches_with_or_without_mode_flag(monkeypatch, fresh_queue):
     started = []
     monkeypatch.setattr(queue_owner, 'start_reelection_watch', lambda a: started.append(a))
     with patch.object(startup, 'start_single_instance', return_value=False):
-        for mode, expected in (('1', [app]), ('', [])):
+        for mode in ('1', ''):
             started.clear()
             monkeypatch.setenv('CLINIC_MODE', mode)
             startup.run_startup_tasks(app)
-            assert started == expected
+            assert started == [app]
 
 
 # --- no transaction across the ASR call -------------------------------------
@@ -186,11 +186,12 @@ def test_no_transaction_is_open_during_a_chunked_asr_call(clinic_on, world, tmp_
     assert _chunked_run(tmp_path, world['rec_a']) == [False, False]
 
 
-def test_upstream_keeps_its_transaction_with_clinic_mode_off(clinic_off, world, tmp_path):
-    assert _chunked_run(tmp_path, world['rec_a']) == [True, True]
+def test_chunked_asr_releases_transactions_without_legacy_flag(clinic_off, world, tmp_path):
+    assert _chunked_run(tmp_path, world['rec_a']) == [False, False]
 
 
-def test_the_chunked_call_site_ends_the_transaction_first(clinic_on):
-    with patch.object(proc, '_end_transaction_before_external_call') as end:
-        proc._end_transaction_in_clinic_mode('x')
-    end.assert_called_once_with('x')
+def test_the_chunked_call_site_ends_the_transaction_for_each_request(clinic_on, world, tmp_path):
+    with patch.object(proc, '_end_transaction_before_external_call',
+                      wraps=proc._end_transaction_before_external_call) as end:
+        assert _chunked_run(tmp_path, world['rec_a']) == [False, False]
+    assert end.call_count == 2

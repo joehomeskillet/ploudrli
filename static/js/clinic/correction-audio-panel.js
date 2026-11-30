@@ -97,7 +97,7 @@ export const CorrectionAudioPanel = {
                 recorder.onerror = () => {
                     if (run !== attempt) return;
                     resetCapture();
-                    notice.value = 'Das Mikrofon konnte die Aufnahme nicht abschließen.';
+                    notice.value = 'Das Mikrofon konnte die Aufnahme nicht abschliessen.';
                 };
                 recorder.start();
                 file.value = null;
@@ -131,7 +131,7 @@ export const CorrectionAudioPanel = {
     template: `
     <section class="panel correction-audio-panel" aria-label="Audiobearbeitung">
       <button type="button" class="button small" :aria-expanded="String(expanded)"
-              @click="toggle" data-testid="audio-edit-open">{{ expanded ? 'Audiobearbeitung schließen' : 'Audio bearbeiten' }}</button>
+              @click="toggle" data-testid="audio-edit-open">{{ expanded ? 'Audiobearbeitung schliessen' : 'Audio bearbeiten' }}</button>
       <div v-if="expanded" class="audio-edit-fields" data-testid="audio-edit-panel">
         <p class="hint">Auswahl in Sekunden. Einfügen und Überschreiben beginnen am Startpunkt.</p>
         <fieldset :disabled="state.busy || !state.writable">

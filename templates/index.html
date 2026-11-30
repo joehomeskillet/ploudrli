@@ -162,24 +162,11 @@
                 <button type="submit" value="leave" class="primary focus-visible:!outline-ui-text" style="min-height:48px" hidden>Abmelden</button>
             </form>
         </dialog>
-        {% else %}
-        {% include 'components/header.html' %}
         {% endif %}
         {% include 'modals/global-error.html' %}
 
         <div class="flex-1 flex overflow-hidden relative">
-            <!-- Sidebar (renders its own mobile backdrop as its first element) -->
-            {#- CLINIC_MODE: the recording sidebar, its column and the phone list are not rendered at all. -#}
-            {% if not clinic_mode %}
-            {% include 'components/sidebar.html' %}
-            {% endif %}
-
-            <!-- Main Content Area -->
-            {% if clinic_mode %}
             <main class="flex-1 flex flex-col overflow-hidden main-content">
-            {% else %}
-            <main :class="['flex-1 flex flex-col overflow-hidden main-content', !isSidebarCollapsed && !isMobileScreen ? 'sidebar-open' : '']">
-            {% endif %}
                 <!-- Custom Banner -->
                 {% if clinic_mode %}<div v-if="!clinicRecorderSurfaceOnly" style="display: contents">{% endif %}
                 {% include 'components/banner.html' %}
@@ -269,7 +256,7 @@
                     </keep-alive>
                 </div>
                 {% macro dictation_chrome(back_id, close) -%}
-                <div class="dictation-chrome v8-chrome">
+                <div class="dictation-chrome v8-chrome"{% if back_id == 'clinic-dictation-back' %} id="clinic-dictation-chrome"{% endif %}>
                     <button type="button" class="button" data-testid="{{ back_id }}" @click="{{ close }}()">
                         <i class="fas fa-arrow-right" aria-hidden="true"></i>
                         <span data-testid="{{ 'close' if back_id == 'clinic-correction-back' else 'clinic-dictation-back-label' }}" v-text="clinicDetailsOverEditor ? 'Zurück zum Editor' : clinicOrigin === 'clinic-live' ? 'Zurück zum Live-Diktat' : clinicOrigin === 'clinic-recordings' ? 'Zurück zu Aufnahmen' : 'Zurück zur Arbeitsliste'"></span>
@@ -279,10 +266,6 @@
                                 :class="{ active: currentView === link.view }" :aria-current="currentView === link.view ? 'page' : null"
                                 @click="openClinicDictationView(link.view)" v-text="link.label"></button>
                     </nav>
-                    {% if back_id == 'clinic-dictation-back' %}
-                    <a v-if="clinicCanLocateWorklist" href="#/arbeitsliste" class="button !min-h-12 whitespace-nowrap"
-                       data-testid="clinic-dictation-worklist-link" @click="locateClinicWorklist">In Arbeitsliste anzeigen</a>
-                    {% endif %}
                 </div>
                 {%- endmacro %}
                 <div v-if="currentView === 'clinic-editor-route-error'" data-clinic-shell-view
@@ -330,7 +313,16 @@
                     {{ dictation_chrome('clinic-dictation-back', 'closeClinicDictationView') }}
                     <clinic-detail-view v-if="currentView === 'clinic-detail'" :client="clinicClient" :dictation-id="clinicDictationId" :current-user="clinicUser"
                                         :origin="clinicOrigin" :return-to-editor="clinicDetailsOverEditor" :before-lease-action="leaveEditorForDetailsAction"
-                                        @back="closeClinicDictationView" @open-editor="openClinicEditorFromView"></clinic-detail-view>
+                                        @back="closeClinicDictationView" @open-editor="openClinicEditorFromView">
+                        <template #recording-worklist>
+                            <teleport v-if="clinicRecordingWorklist?.available" to="#clinic-dictation-chrome">
+                                <a href="#/arbeitsliste" class="button !min-h-12 whitespace-nowrap"
+                                   data-testid="clinic-dictation-worklist-link" @click="locateClinicWorklist"
+                                   @vue:mounted="restoreClinicLookupFocus">In Arbeitsliste anzeigen</a>
+                            </teleport>
+                            <p v-else-if="clinicRecordingWorklist?.reason" class="hint" data-testid="worklist-reason" v-text="clinicRecordingWorklist.reason"></p>
+                        </template>
+                    </clinic-detail-view>
                     <clinic-review-view v-else-if="currentView === 'clinic-review'" :client="clinicClient" :dictation-id="clinicDictationId" :current-user="clinicUser"
                                         @close="closeClinicDictationView" @correct="openClinicEditorFromView"></clinic-review-view>
                     <clinic-output-view v-else-if="currentView === 'clinic-output'" :client="clinicClient" :dictation-id="clinicDictationId"></clinic-output-view>
@@ -376,7 +368,7 @@
                                               :author-id="clinicUser.id" :current-user="clinicUser" @correct="openClinicLiveCorrection"></clinic-live-draft-picker>
                     <clinic-archive-view v-else-if="currentView === 'clinic-archive'" :client="clinicClient"
                                          @open="openClinicMenuDictation" @back="goClinicView('clinic-recordings')"></clinic-archive-view>
-                    <clinic-import-view v-else-if="currentView === 'clinic-import'" :client="clinicClient" :current-user="clinicUser"></clinic-import-view>
+                    <clinic-import-view v-else-if="currentView === 'clinic-import'" :client="clinicClient" :current-user="clinicImportUser"></clinic-import-view>
                     <clinic-settings-view v-else-if="currentView === 'clinic-settings'" :client="clinicClient" :current-user="clinicUser"></clinic-settings-view>
                     <clinic-offline-view v-else-if="currentView === 'clinic-offline'" :key="Boolean(clinicOffline)"
                                          :client="clinicClient" :who="clinicUser" :managed="clinicOffline"></clinic-offline-view>
@@ -404,10 +396,6 @@
                 <!-- Recording View -->
                 {% include 'components/recording-view.html' %}
 
-                <!-- Detail View (upstream; its only entry point is the recording sidebar, so CLINIC_MODE does not render it) -->
-                {% if not clinic_mode %}
-                {% include 'components/detail-view.html' %}
-                {% endif %}
             </main>
         </div>
 
@@ -418,20 +406,16 @@
         {% if clinic_mode %}<div v-if="!recorderOnly" style="display: contents">{% endif %}
         {% include 'components/upload-view.html' %}
 
-        <!-- The processing queue over the page (the indicator and the docked
-             panel are in the sidebar, the header and the phone layout) -->
         {% with ui_slot = 'status-area' %}{% include 'themes/slot.html' %}{% endwith %}
         {% if clinic_mode %}</div>{% endif %}
 
         <!-- Modals -->
         {% include 'modals/edit-modal.html' %}
-        {% include 'modals/delete-modal.html' %}
         {% include 'modals/delete-audio-modal.html' %}
         {% include 'modals/edit-tags-modal.html' %}
         {% include 'modals/datetime-picker-modal.html' %}
         {% include 'modals/reset-modal.html' %}
         {% include 'modals/reprocess-modal.html' %}
-        {% include 'modals/speaker-modal.html' %}
         {% include 'modals/add-speaker-modal.html' %}
         {% include 'modals/edit-text-modal.html' %}
         {% include 'modals/text-editor-modal.html' %}
@@ -450,7 +434,6 @@
 
         <!-- Bulk Operations Modals -->
         {% include 'modals/bulk-delete-modal.html' %}
-        {% include 'modals/bulk-tag-modal.html' %}
         {% include 'modals/bulk-reprocess-modal.html' %}
         {% include 'modals/bulk-merge-modal.html' %}
     </div>
@@ -460,8 +443,6 @@
 
     {% if clinic_mode %}
     <style>
-        /* No sidebar in the clinic shell: its toggle in the header has nothing to open. */
-        #app[data-clinic-mode="True"] > header > div:first-child > button:first-child:has(> i.fa-bars) { display: none; }
         /* Administration pages (v8-114): the element and class rules of clinic-v8.css that are written at zero specificity
            (:where(.v8-page ...)) lose to the preflight and to the app classes (.field, .grid, .tabs, .empty). The same rules,
            raised to the specificity of an element selector, for the pages that mark their root with .v8-admin-page. */

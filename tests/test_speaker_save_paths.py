@@ -96,7 +96,7 @@ def test_two_labels_with_one_name_merge_into_one_speaker(ctx):
 
 
 @pytest.mark.parametrize("route", ["update_speakers", "update_transcript"])
-def test_both_routes_update_voice_profiles_and_snippets(ctx, route):
+def test_both_routes_store_no_voice_and_refresh_snippets(ctx, route):
     from src.models import SpeakerVoiceSample
     user = _user()
     rec = _recording(user, SEGMENTS, embeddings={"SPEAKER_00": EMB, "SPEAKER_01": EMB})
@@ -114,9 +114,9 @@ def test_both_routes_update_voice_profiles_and_snippets(ctx, route):
 
     assert r.status_code == 200
     ana = Speaker.query.filter_by(user_id=user.id, name="Ana").first()
-    samples = SpeakerVoiceSample.query.filter_by(recording_id=rec.id).all()
-    assert [(s.speaker_id, s.label, s.source) for s in samples] == [(ana.id, "SPEAKER_00", "confirmed")]
-    assert ana.average_embedding is not None and ana.embedding_count == 1
+    # SA-25: a save stores no voice sample and no embedding.
+    assert SpeakerVoiceSample.query.filter_by(recording_id=rec.id).count() == 0
+    assert ana.average_embedding is None and not ana.embedding_count
     snip.assert_called_once()
     assert snip.call_args.args[1] == {"SPEAKER_00": {"name": "Ana"}}
     saved = json.loads(db.session.get(Recording, rec.id).transcription)
@@ -135,23 +135,29 @@ def test_is_me_without_a_name_uses_the_account_name(ctx):
     assert json.loads(db.session.get(Recording, rec.id).transcription)[1]["speaker"] == "Owner Person"
 
 
-def test_search_top_lists_most_used_without_a_query(ctx):
+def _search_locked(resp):
+    """The stock speaker search is locked (SA-25/SA-53, speaker_identification)."""
+    body = resp.get_json() or {}
+    return (resp.status_code == 403 and body.get("code") == "clinic_feature_disabled"
+            and body.get("feature") == "speaker_identification")
+
+
+def test_the_stock_speaker_search_is_locked_without_a_query(ctx):
     user = _user()
     for name, count in (("Rare", 1), ("Frequent", 9), ("Middle", 4)):
         db.session.add(Speaker(name=name, user_id=user.id, use_count=count))
     db.session.commit()
     c = _client(user)
-    assert c.get("/speakers/search?q=").get_json() == []
-    names = [s["name"] for s in c.get("/speakers/search?top=1").get_json()]
-    assert names == ["Frequent", "Middle", "Rare"]
-    assert [s["name"] for s in c.get("/speakers/search?q=mid&top=1").get_json()] == ["Middle"]
+    assert _search_locked(c.get("/speakers/search?q="))
+    assert _search_locked(c.get("/speakers/search?top=1"))
+    assert _search_locked(c.get("/speakers/search?q=mid&top=1"))
 
 
-def test_search_matches_percent_and_underscore_literally(ctx):
+def test_the_stock_speaker_search_is_locked_for_like_wildcards(ctx):
     user = _user()
     for name in ("Dana_Ops", "DanaXOps", "Team 100%", "Team 1000"):
         db.session.add(Speaker(name=name, user_id=user.id, use_count=1))
     db.session.commit()
     c = _client(user)
-    assert [s["name"] for s in c.get("/speakers/search", query_string={"q": "a_o"}).get_json()] == ["Dana_Ops"]
-    assert [s["name"] for s in c.get("/speakers/search", query_string={"q": "100%"}).get_json()] == ["Team 100%"]
+    assert _search_locked(c.get("/speakers/search", query_string={"q": "a_o"}))
+    assert _search_locked(c.get("/speakers/search", query_string={"q": "100%"}))

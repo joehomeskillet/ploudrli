@@ -26,7 +26,12 @@ def role_pools():
     with app.app_context():
         identity.create_tables()
         pools.create_tables()
-        actor_id = _local_user("actor").id
+        # Pool changes need an active admin or a manage_pools grant.
+        actor = _local_user("actor")
+        actor.is_admin = True
+        db.session.get(identity.ClinicAccountPolicy, actor.id).status = "active"
+        db.session.commit()
+        actor_id = actor.id
         author = pools.create_author_pool(f"Autoren-{uuid4().hex}", actor_id=actor_id)
         staff = pools.create_staff_pool(f"Schreibpool-{uuid4().hex}", actor_id=actor_id)
         staff_id, group_id = staff.id, staff.group_id

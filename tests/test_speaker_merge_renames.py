@@ -3,11 +3,9 @@
 Recordings keep speaker names, not speaker ids. A merge in Speaker Management
 moved the voice samples and snippets to the kept speaker, but every recording
 of a merged speaker went on showing the old name. Merge and rename now share
-rename_speaker_in_recordings, and both rebuild the Inquire chunks and rewrite
-the exports of the recordings they change, and send recording.updated for
-each (mailr spec, note of 1 Oct 2026).
+rename_speaker_in_recordings and track changes to each affected recording.
 
-SHARED-DB: users, speakers, recordings and chunks are removed afterwards.
+SHARED-DB: users, speakers, recordings and historical chunks are removed afterwards.
 """
 
 import json
@@ -23,7 +21,7 @@ from flask.testing import FlaskClient
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
-from src.models import Recording, Speaker, TranscriptChunk, User, Webhook, WebhookDelivery
+from src.models import Recording, Speaker, TranscriptChunk, User
 
 app.config["WTF_CSRF_ENABLED"] = False
 
@@ -87,10 +85,11 @@ def _client(uid):
     return c
 
 
-def _effects():
-    return (patch("src.api.recordings.reindex_recording_chunks_async"),
-            patch("src.file_exporter.ENABLE_AUTO_EXPORT", True),
-            patch("src.file_exporter.export_recording"))
+def _locked(resp):
+    """The stock speaker routes are locked (SA-25/SA-53, speaker_identification)."""
+    body = resp.get_json() or {}
+    return (resp.status_code == 403 and body.get("code") == "clinic_feature_disabled"
+            and body.get("feature") == "speaker_identification")
 
 
 def _speakers(rid):
@@ -99,28 +98,13 @@ def _speakers(rid):
 
 
 def test_a_merge_renames_the_merged_speaker_in_every_recording(world):
+    # The stock merge route is locked; the merge service it called is checked directly.
+    assert _locked(_client(world["me"]).post("/speakers/merge",
+                                             json={"target_id": world["keep"], "source_ids": [world["old"]]}))
     with app.app_context():
-        hook = Webhook(user_id=world["me"], name="t", url="https://example.com/h", secret="s" * 32,
-                       events=json.dumps(["recording.updated"]))
-        db.session.add(hook)
-        db.session.commit()
-        hook_id = hook.id
-    reindex, flag, export = _effects()
-    with reindex as m_reindex, flag, export as m_export:
-        resp = _client(world["me"]).post("/speakers/merge",
-                                         json={"target_id": world["keep"], "source_ids": [world["old"]]})
-    assert resp.status_code == 200, resp.get_json()
-    assert resp.get_json()["recordings_updated"] == 2
-    with app.app_context():
-        updates = {}
-        for d in WebhookDelivery.query.filter_by(webhook_id=hook_id, event_type="recording.updated"):
-            data = json.loads(d.payload)["data"]
-            updates[data["recording_id"]] = data["fields_changed"]
-        WebhookDelivery.query.filter_by(webhook_id=hook_id).delete()
-        db.session.delete(db.session.get(Webhook, hook_id))
-        db.session.commit()
-    assert updates == {world["only_old"]: ["participants", "speakers", "transcript"],
-                       world["both"]: ["participants", "transcript"]}
+        from src.services.speaker_merge import merge_speakers
+        merged = merge_speakers(world["keep"], [world["old"]], world["me"])
+        assert merged.recordings_updated == 2
     with app.app_context():
         segs, parts, label_map = _speakers(world["only_old"])
         assert segs == ["Murtaza", "Bob"] and parts == "Bob, Murtaza"
@@ -132,25 +116,28 @@ def test_a_merge_renames_the_merged_speaker_in_every_recording(world):
         assert _speakers(world["theirs"])[:2] == (["Murtaza Nasir"], "Murtaza Nasir")   # another user
         assert db.session.get(Speaker, world["old"]) is None
     changed = sorted([world["only_old"], world["both"]])
-    assert sorted(c.args[0] for c in m_reindex.call_args_list) == changed
-    assert sorted(c.args[0] for c in m_export.call_args_list) == changed
 
 
-def test_a_merge_preview_changes_nothing(world):
+def test_the_locked_merge_preview_changes_nothing(world):
     resp = _client(world["me"]).post("/speakers/merge", json={"target_id": world["keep"],
                                                              "source_ids": [world["old"]], "preview": True})
-    assert resp.status_code == 200
+    assert _locked(resp)
     with app.app_context():
         assert _speakers(world["only_old"])[0] == ["Murtaza Nasir", "Bob"]
 
 
-def test_a_rename_reaches_every_recording_and_rebuilds_their_chunks(world):
-    reindex, flag, export = _effects()
-    with reindex as m_reindex, flag, export:
-        resp = _client(world["me"]).put(f"/speakers/{world['old']}", json={"name": "M. Nasir"})
-    assert resp.status_code == 200 and resp.get_json()["recordings_updated"] == 2
+def test_a_rename_reaches_every_recording(world):
+    # The stock rename route is locked; the rename service it called is checked directly.
+    assert _locked(_client(world["me"]).put(f"/speakers/{world['old']}", json={"name": "M. Nasir"}))
+    with app.app_context():
+        from src.services.speaker_merge import rename_speaker_in_recordings
+        speaker = db.session.get(Speaker, world["old"])
+        old_name, speaker.name = speaker.name, "M. Nasir"
+        _, renamed = rename_speaker_in_recordings(world["me"], old_name, "M. Nasir",
+                                                  speaker_id=speaker.id, new_speaker_id=speaker.id)
+        db.session.commit()
+        assert len(renamed) == 2
     with app.app_context():
         assert _speakers(world["only_old"])[0] == ["M. Nasir", "Bob"]
         assert _speakers(world["both"])[0] == ["M. Nasir", "Murtaza"]
         assert _speakers(world["theirs"])[0] == ["Murtaza Nasir"]
-    assert sorted(c.args[0] for c in m_reindex.call_args_list) == sorted([world["only_old"], world["both"]])

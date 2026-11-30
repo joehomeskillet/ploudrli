@@ -147,7 +147,14 @@ def test_every_url_rule_is_classified():
 
 
 def test_table_has_no_stale_entries():
-    stale = sorted(set(ROUTE_POLICY) - {r.endpoint for r in _rules()})
+    # This process imported the app without the clinic mounts. Only the clinic catalog
+    # may be unmounted here; test_par_route_catalog_parity checks the mounted clinic app
+    # for stale entries against the exact route catalog.
+    from src.clinic.route_policy import _CLINIC_CATALOGS
+
+    clinic = {e for catalog in _CLINIC_CATALOGS for kind in ('PUBLIC', 'AUTH', 'ADMIN')
+              for e in getattr(catalog, kind)}
+    stale = sorted(set(ROUTE_POLICY) - {r.endpoint for r in _rules()} - clinic)
     assert not stale, f'route-policy entries without a route: {stale}'
 
 
@@ -182,7 +189,9 @@ def test_table_entries_are_well_formed():
 def test_public_routes_are_the_minimal_set():
     public = {e for e, r in ROUTE_POLICY.items() if r.kind == PUBLIC}
     assert public == {
-        'static', 'robots_txt', 'service_worker', 'auth.login', 'auth.sso_login',
-        'auth.sso_callback',
-        'api_v1.get_sso_status', 'system.get_csrf_token',
+        'static', 'robots_txt', 'service_worker', 'auth.login',
+        'system.get_csrf_token',
+        # The import agent authenticates by its signed channel, not by a browser session.
+        'clinic_agent.abort', 'clinic_agent.begin', 'clinic_agent.chunk', 'clinic_agent.finalize',
+        'clinic_agent.intents', 'clinic_agent.inventory', 'clinic_agent.outcomes', 'clinic_agent.receipt',
     }

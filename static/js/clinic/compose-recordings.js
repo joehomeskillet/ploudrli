@@ -248,7 +248,11 @@ export const RecordingsView = {
         }
         function rowContext(id) {
             const row = c.state.rows.find((entry) => entry.dictationId === id);
-            return row && { dictator: row.author, pool: row.poolText, inWorklist: row.inWorklist === true };
+            return row && {
+                dictator: row.author,
+                pool: row.poolText,
+                recordingWorklist: { available: row.inWorklist === true, reason: row.worklistReason },
+            };
         }
         function jumpToPending() {
             const heading = root.value?.querySelector('#crv-pending-title');
@@ -403,6 +407,8 @@ export const RecordingsView = {
                   <i class="fa-regular fa-file-lines" aria-hidden="true"></i>
                   <span class="cl-sr-only">Spracherkennung: </span>
                   <span data-testid="recording-text-state">{{ r.processing || r.processingDetail || t.noText }}</span>
+                  <span v-if="r.processingActive && r.processingDetail"
+                        data-testid="recording-transcription-phase"> ({{ r.processingDetail }})</span>
                   <span v-if="r.isReport" class="record-tablet-team"><span class="cl-sr-only">{{ t.pool }}: </span>{{ r.poolText }}</span>
                 </span>
               </span>

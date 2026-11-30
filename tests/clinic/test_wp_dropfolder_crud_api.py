@@ -1,15 +1,12 @@
 """Dropfolder configuration through the real clinic session API."""
 
-import os
-import subprocess
-import sys
 from uuid import uuid4
 
 import pytest
 
 from src.app import app, db
 from src.clinic import import_source_config as sources, policy
-from src.clinic.config import clinic_mode_enabled, dev_defaults
+from src.clinic.config import dev_defaults
 from src.clinic.identity import ClinicAccountPolicy
 from src.models import User
 from src.services import audit
@@ -19,27 +16,21 @@ from test_wp_v8_import_routes import _client
 
 URL = "/api/clinic/v1/imports/sources"
 ROOT = "/srv/dropfolders"
-CLINIC_AT_STARTUP = clinic_mode_enabled()
-clinic_routes = pytest.mark.skipif(not CLINIC_AT_STARTUP, reason="clinic app registered in the subprocess")
 
 
-@pytest.mark.skipif(CLINIC_AT_STARTUP, reason="requires stock app startup")
-def test_stock_app_keeps_dropfolder_routes_disabled():
+def test_app_without_the_legacy_flag_mounts_dropfolder_routes_closed():
+    """SA-29/SA-47: the routes mount at every start; requests without a token or session change nothing."""
     stock = app.test_client()
-    assert stock.post(URL, json={}).status_code == 404
-    assert stock.delete(URL).status_code == 404
-    assert stock.delete(f"{URL}/{uuid4()}").status_code == 404
-    result = subprocess.run(
-        [sys.executable, "-m", "pytest", __file__, "-q", "-p", "no:cacheprovider", "--timeout=120"],
-        env={**os.environ, "CLINIC_MODE": "1", "PYTEST_DATABASE_URI": ""},
-        capture_output=True, text=True, timeout=110, check=False,
-    )
-    assert result.returncode == 0, result.stdout + result.stderr
+    assert stock.post(URL, json={}).status_code in (400, 401, 403)
+    assert stock.delete(URL).status_code in (400, 401, 403, 405)
+    assert stock.delete(f"{URL}/{uuid4()}").status_code in (400, 401, 403)
 
 
 @pytest.fixture
 def client_for(monkeypatch):
     monkeypatch.setenv("CLINIC_IMPORT_ROOT_ALLOWLIST", ROOT)
+    # Other modules switch CSRF off at import; this file runs in-process now (SA-47).
+    monkeypatch.setitem(app.config, "WTF_CSRF_ENABLED", True)
 
     def make(role):
         name = uuid4().hex[:16]
@@ -67,7 +58,6 @@ def _payload(uid):
                 asr_profile_id="profile-one")
 
 
-@clinic_routes
 @pytest.mark.parametrize("role", ["admin", "manager"])
 def test_dropfolder_round_trip(role, client_for):
     client, headers, uid = client_for(role)
@@ -99,7 +89,6 @@ def test_dropfolder_round_trip(role, client_for):
     assert client.delete(endpoint, headers=headers).status_code == 404
 
 
-@clinic_routes
 def test_dropfolder_options_and_cleanup_policy_share_one_revision(client_for, monkeypatch):
     monkeypatch.setitem(dev_defaults()["features"], "device_delete_runtime_enabled", True)
     client, headers, uid = client_for("admin")
@@ -120,7 +109,6 @@ def test_dropfolder_options_and_cleanup_policy_share_one_revision(client_for, mo
     assert client.get(endpoint).json == updated.json
 
 
-@clinic_routes
 def test_dropfolder_root_must_still_be_approved(client_for, monkeypatch):
     client, headers, uid = client_for("admin")
     payload = _payload(uid)
@@ -150,7 +138,6 @@ def test_dropfolder_root_must_still_be_approved(client_for, monkeypatch):
     assert client.delete(endpoint, headers=headers).status_code == 403
 
 
-@clinic_routes
 def test_dropfolder_requires_grant_csrf_and_ownership(client_for):
     owner, headers, uid = client_for("manager")
     payload = _payload(uid)
@@ -174,7 +161,6 @@ def test_dropfolder_requires_grant_csrf_and_ownership(client_for):
     assert admin.delete(endpoint, headers=admin_headers).status_code == 404
 
 
-@clinic_routes
 def test_audit_failure_rolls_back_create_and_delete(client_for, monkeypatch):
     client, headers, uid = client_for("admin")
     payload = _payload(uid)
@@ -191,7 +177,6 @@ def test_audit_failure_rolls_back_create_and_delete(client_for, monkeypatch):
     assert client.get(URL).json["items"] == [created.json]
 
 
-@clinic_routes
 def test_empty_sources_list_still_returns_authors_and_pools(client_for):
     from src.clinic import pools
 

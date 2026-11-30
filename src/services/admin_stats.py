@@ -242,7 +242,6 @@ def build_overview(days=30, today=None):
             'cost_month': round(cost_by_user.get(u.id, 0.0), 6),
         })
 
-    from src.services.embeddings import embeddings_are_local
     return {
         'days': days,
         'start': start.isoformat(),
@@ -270,7 +269,6 @@ def build_overview(days=30, today=None):
             'cache_reads': cur['cache_reads'],
             'cache_writes': cur['cache_writes'],
             'monthly': _monthly_cost(12, today),
-            'embeddings_local': embeddings_are_local(),
             'models_local': os.environ.get('MODELS_ARE_LOCAL', 'false').lower() == 'true',
         },
         'failed_recent': failed_recent,

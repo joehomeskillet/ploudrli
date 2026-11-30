@@ -6,7 +6,7 @@ from playwright.sync_api import expect
 import v8_browser_support as support
 
 
-def test_upstream_header_has_no_v8_markup(clinic_off, world):
+def test_standalone_headers_mount_without_mode_flag(clinic_off, world):
     from src.app import app
 
     client = app.test_client()
@@ -17,10 +17,9 @@ def test_upstream_header_has_no_v8_markup(clinic_off, world):
         response = client.get(path)
         assert response.status_code == 200
         html = response.get_data(as_text=True)
-        assert "clinic-v8.css" not in html
-        assert "v8-ui" not in html
-        assert 'data-testid="clinic-pages-menu"' not in html
-
+        assert "clinic-v8.css" in html
+        assert "v8-ui" in html
+        assert 'data-testid="clinic-pages-menu"' in html
 
 def _contrast(text, background, *, property_name="color", minimum=4.5):
     def luminance(color):
@@ -50,7 +49,7 @@ def test_header_menus(browser, app_base, role_states, commit, path, role, size, 
         context.add_init_script(support.theme_init_script(theme))
         page = context.new_page()
         errors = []
-        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("pageerror", lambda error: errors.append(error.stack or str(error)))
         assert page.goto(app_base + path).ok
         root = page.locator("#app" if path == "/" else "#global-header")
         expect(root).to_have_attribute("data-v-app", "", timeout=support.SHOW_TIMEOUT_MS)
@@ -114,7 +113,11 @@ def test_header_menus(browser, app_base, role_states, commit, path, role, size, 
         expect(account).to_be_visible()
         bounds = avatar.bounding_box()
         menu_bounds = account.bounding_box()
-        assert menu_bounds["x"] + menu_bounds["width"] == pytest.approx(bounds["x"] + bounds["width"], abs=1)
+        if width < 1024:
+            assert menu_bounds["x"] >= 0
+            assert menu_bounds["x"] + menu_bounds["width"] == pytest.approx(width - 12, abs=1)
+        else:
+            assert menu_bounds["x"] + menu_bounds["width"] == pytest.approx(bounds["x"] + bounds["width"], abs=1)
         for item in (account.locator("[data-notifications-toggle]"), account.locator('a[href="/account"]')):
             item.hover()
             _contrast(item.locator("span").first, item)

@@ -73,10 +73,11 @@ def test_install_append_only_guards_is_idempotent():
         install_append_only_guards(db.engine)
 
 
-def test_startup_sweep_is_off_without_clinic_mode(clinic_off, tmp_path, monkeypatch):
+def test_startup_sweep_runs_without_the_legacy_flag(clinic_off, tmp_path, monkeypatch):
     monkeypatch.setenv('CLINIC_ORIGINALS_ROOT', str(tmp_path))
     with app.app_context():
-        assert run_startup_sweep(app) is None
+        report = run_startup_sweep(app)
+    assert report is not None and report.counts['scanned'] == 0
 
 
 def test_startup_sweep_logs_one_line_with_counts(clinic_on, tmp_path, monkeypatch, caplog):

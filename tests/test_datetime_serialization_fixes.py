@@ -16,7 +16,6 @@ Covers:
 Pattern follows tests/test_api_v1_speakers.py — standalone, no pytest fixtures.
 """
 
-import json
 import secrets
 import sys
 import os
@@ -25,9 +24,9 @@ from datetime import datetime, timezone, timedelta
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
-from src.models import User, APIToken, Recording, Speaker
+from src.models import User, Recording, Speaker
 from src.utils.dates import to_utc_naive
-from src.utils.token_auth import hash_token
+from tests.clinic.clinic_support import csrf_header, login as session_client
 
 
 def _get_or_create_test_user(suffix=""):
@@ -40,14 +39,6 @@ def _get_or_create_test_user(suffix=""):
         db.session.commit()
         created = True
     return user, created
-
-
-def _create_api_token(user):
-    plaintext = f"test-token-{secrets.token_urlsafe(16)}"
-    token = APIToken(user_id=user.id, token_hash=hash_token(plaintext), name="dtfix-token")
-    db.session.add(token)
-    db.session.commit()
-    return token, plaintext
 
 
 def _cleanup(*objects):
@@ -110,8 +101,9 @@ def test_speaker_to_dict_handles_null_dates():
                 _cleanup(user)
 
 
-def test_speakers_endpoint_returns_iso_dates():
-    """GET /speakers (the page's own endpoint) must not emit RFC-1123 dates."""
+def test_speaker_dict_returns_iso_dates_and_the_stock_list_is_locked():
+    """Speaker.to_dict (what GET /speakers served) must not emit RFC-1123 dates.
+    GET /speakers itself is locked (SA-25/SA-53, speaker_identification)."""
     with app.app_context():
         user, cu = _get_or_create_test_user()
         speaker = Speaker(name="Endpoint ISO", user_id=user.id,
@@ -125,8 +117,9 @@ def test_speakers_endpoint_returns_iso_dates():
             sess["_fresh"] = True
         try:
             resp = client.get("/speakers")
-            assert resp.status_code == 200, f"Expected 200, got {resp.status_code}"
-            speakers = resp.get_json()
+            assert resp.status_code == 403, f"Expected 403, got {resp.status_code}"
+            assert resp.get_json()["feature"] == "speaker_identification"
+            speakers = [speaker.to_dict()]
             ours = [s for s in speakers if s.get("name") == "Endpoint ISO"]
             assert ours, "created speaker missing from /speakers response"
             for field in ("created_at", "last_used"):
@@ -169,14 +162,13 @@ def test_to_utc_naive_converts_aware_to_utc_and_strips_tz():
 def test_patch_meeting_date_offset_converted_to_utc():
     with app.app_context():
         user, cu = _get_or_create_test_user()
-        token_rec, token = _create_api_token(user)
         rec = Recording(user_id=user.id, title="DT Patch", status="COMPLETED")
         db.session.add(rec)
         db.session.commit()
-        client = app.test_client()
+        client = session_client(user.id)
         try:
             resp = client.patch(f"/api/v1/recordings/{rec.id}",
-                                headers={"X-API-Token": token},
+                                headers=csrf_header(client),
                                 json={"meeting_date": "2026-07-02T18:00:00+02:00"})
             assert resp.status_code == 200, f"Expected 200, got {resp.status_code}: {resp.data}"
             db.session.refresh(rec)
@@ -184,7 +176,7 @@ def test_patch_meeting_date_offset_converted_to_utc():
             assert rec.meeting_date.tzinfo is None, "meeting_date stored zone-aware"
             assert rec.meeting_date == datetime(2026, 7, 2, 16, 0, 0)
         finally:
-            _cleanup(rec, token_rec)
+            _cleanup(rec)
             if cu:
                 _cleanup(user)
 
@@ -193,103 +185,19 @@ def test_patch_meeting_date_naive_stored_as_utc_literal():
     """A naive UTC string (what the picker sends via toISOString) is stored as-is."""
     with app.app_context():
         user, cu = _get_or_create_test_user()
-        token_rec, token = _create_api_token(user)
         rec = Recording(user_id=user.id, title="DT Naive", status="COMPLETED")
         db.session.add(rec)
         db.session.commit()
-        client = app.test_client()
+        client = session_client(user.id)
         try:
             resp = client.patch(f"/api/v1/recordings/{rec.id}",
-                                headers={"X-API-Token": token},
+                                headers=csrf_header(client),
                                 json={"meeting_date": "2026-07-02T11:30:00"})
             assert resp.status_code == 200, f"Expected 200, got {resp.status_code}: {resp.data}"
             db.session.refresh(rec)
             assert rec.meeting_date == datetime(2026, 7, 2, 11, 30, 0)
         finally:
-            _cleanup(rec, token_rec)
-            if cu:
-                _cleanup(user)
-
-
-# ---------------------------------------------------------------------------
-# Snippet lookup beyond the 10 most recent recordings (#319)
-# ---------------------------------------------------------------------------
-
-
-def test_snippets_found_when_speaker_only_in_older_recordings():
-    from src.services.speaker_snippets import get_speaker_snippets
-
-    with app.app_context():
-        user, cu = _get_or_create_test_user("_snip")
-        speaker = Speaker(name="Old Timer", user_id=user.id)
-        db.session.add(speaker)
-        db.session.commit()
-
-        created = []
-        base = datetime(2026, 1, 1, 12, 0, 0)
-        # Oldest recording is the ONLY one featuring the speaker
-        match_transcript = json.dumps([
-            {"speaker": "Old Timer", "sentence": "This is a long enough sentence to snippet.",
-             "start_time": 5.0, "end_time": 12.0},
-        ])
-        rec_match = Recording(user_id=user.id, title="Old Match", status="COMPLETED",
-                              transcription=match_transcript, created_at=base)
-        db.session.add(rec_match)
-        created.append(rec_match)
-
-        filler_transcript = json.dumps([
-            {"speaker": "Somebody Else", "sentence": "Nothing relevant in this one at all.",
-             "start_time": 1.0, "end_time": 6.0},
-        ])
-        for i in range(12):
-            rec = Recording(user_id=user.id, title=f"Filler {i}", status="COMPLETED",
-                            transcription=filler_transcript,
-                            created_at=base + timedelta(days=i + 1))
-            db.session.add(rec)
-            created.append(rec)
-        db.session.commit()
-
-        try:
-            snippets = get_speaker_snippets(speaker.id, limit=3)
-            assert snippets, "expected a snippet from the older matching recording"
-            assert snippets[0]["recording_id"] == rec_match.id
-            assert snippets[0]["start_time"] == 5.0
-        finally:
-            _cleanup(*created, speaker)
-            if cu:
-                _cleanup(user)
-
-
-def test_snippet_lookup_matches_underscore_in_name_literally():
-    # #485: '_' in the speaker name is not a wildcard, so recordings of a
-    # similarly named speaker cannot fill the ten candidate slots
-    from src.services.speaker_snippets import get_speaker_snippets
-
-    with app.app_context():
-        user, cu = _get_or_create_test_user("_lit")
-        speaker = Speaker(name="Old_Timer", user_id=user.id)
-        db.session.add(speaker)
-        db.session.commit()
-
-        base = datetime(2026, 1, 1, 12, 0, 0)
-        rec_match = Recording(user_id=user.id, title="Old Match", status="COMPLETED", created_at=base,
-                              transcription=json.dumps([
-                                  {"speaker": "Old_Timer", "sentence": "This is a long enough sentence.",
-                                   "start_time": 5.0, "end_time": 12.0}]))
-        created = [rec_match]
-        lookalike = json.dumps([{"speaker": "OldXTimer", "sentence": "A different speaker entirely.",
-                                 "start_time": 1.0, "end_time": 6.0}])
-        for i in range(12):
-            created.append(Recording(user_id=user.id, title=f"Lookalike {i}", status="COMPLETED",
-                                     transcription=lookalike, created_at=base + timedelta(days=i + 1)))
-        db.session.add_all(created)
-        db.session.commit()
-
-        try:
-            snippets = get_speaker_snippets(speaker.id, limit=3)
-            assert [s["recording_id"] for s in snippets] == [rec_match.id]
-        finally:
-            _cleanup(*created, speaker)
+            _cleanup(rec)
             if cu:
                 _cleanup(user)
 

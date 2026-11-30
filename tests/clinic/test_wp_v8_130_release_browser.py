@@ -160,7 +160,7 @@ def _output_dom(page):
 def _open_output(page, dictation_id):
     if not page.url.endswith('#/aufnahmen'):
         page.goto(page.url.split('#', 1)[0] + '#/aufnahmen', wait_until='commit')
-    expect(page.get_by_test_id('clinic-recordings-view')).to_be_visible()
+    expect(page.get_by_test_id('clinic-recordings-view')).to_be_visible(timeout=30000)
     page.locator(f'[data-testid=open-link][data-id="{dictation_id}"]').click()
     page.get_by_test_id('clinic-dictation-link-output').click()
     output = page.get_by_test_id('output-view')
@@ -168,6 +168,7 @@ def _open_output(page, dictation_id):
     expect(output.or_(close)).to_be_visible(timeout=30000)
     if close.is_visible():
         close.click()
+    expect(output).to_be_visible(timeout=30000)
     return output
 
 
@@ -181,7 +182,17 @@ def _copy_p16(page, output, binding):
     assert page.evaluate('navigator.clipboard.readText()') == 'Synthetischer und fachlich geprüfter Testtext.'
 
 
-def test_review_and_release_current_bound_versions(review_scene):
+def _download_report(page, output, fmt, job, dest):
+    target = output.locator(f'[data-target={fmt}]')
+    with page.expect_download() as downloaded:
+        target.get_by_role('link', name='Herunterladen', exact=True).click()
+    assert downloaded.value.suggested_filename.endswith(f'.{fmt}')
+    path = dest / f'released-report.{fmt}'
+    downloaded.value.save_as(path)
+    assert sha256(path.read_bytes()).hexdigest() == job['sha256']
+
+
+def test_review_and_release_current_bound_versions(review_scene, tmp_path):
     from src.clinic.models import ClinicDelivery, ClinicDictation, ClinicRelease
     from src.clinic.output import ClinicOutputReceipt
     from src.models import AuditEvent, ProcessingJob
@@ -403,6 +414,15 @@ def test_review_and_release_current_bound_versions(review_scene):
             with output_page.expect_response(lambda r: r.url.endswith('/exports') and r.request.method == 'POST') as exported:
                 output.locator('[data-target=txt]').get_by_role('button', name='Ausgabe starten').click()
             assert (exported.value.status, exported.value.json()['status']) == (201, 'ready')
+            _download_report(output_page, output, 'txt', exported.value.json(), tmp_path)
+            for fmt in ('docx', 'odt'):
+                with output_page.expect_response(
+                    lambda r: r.url.endswith('/exports') and r.request.method == 'POST'
+                ) as file_export:
+                    output.locator(f'[data-target={fmt}]').get_by_role('button', name='Ausgabe starten').click()
+                job = file_export.value.json()
+                assert (file_export.value.status, job['status']) == (201, 'ready')
+                _download_report(output_page, output, fmt, job, tmp_path)
 
             rtf = output.get_by_role('checkbox', name='Rich-Text-Dokument (RTF)')
             kis = output.get_by_role('checkbox', name='KIS', exact=True)
@@ -422,9 +442,13 @@ def test_review_and_release_current_bound_versions(review_scene):
             assert (rendered.value.status, rendered.value.json()['status']) == (201, 'ready')
             expect(output.locator('[data-target=rtf] [role=status]')).to_have_text('Datei erzeugt')
             expect(output.locator('[data-phase=unavailable]')).to_contain_text('KIS nicht verfügbar')
+            with Session(engine) as session:
+                assert session.query(ProcessingJob).filter_by(recording_id=recording_id, job_type='clinic_output').count() == 0
+                assert session.query(ClinicDelivery).count() == 0
             _capture(output_page, output, artifacts, 'p091-rows')
             if artifacts is not None:
                 (artifacts / 'p091-rows.html').write_text(_output_dom(output_page), encoding='utf-8')
+            _download_report(output_page, output, 'rtf', rendered.value.json(), tmp_path)
 
             targets_pattern = '**/output-targets?file_formats=all'
 

@@ -123,7 +123,7 @@ def test_foreign_user_key_is_rejected_and_stale_if_match_does_not_write(world):
     assert one.get(URL).json["formats"] == FORMATS
 
 
-def test_missing_if_match_bad_format_auth_and_clinic_mode(world, monkeypatch):
+def test_missing_if_match_bad_format_and_auth_without_legacy_flag(world, monkeypatch):
     one, headers = world["client"](world["one"])
     missing = one.put(URL, headers=headers, json={"formats": FORMATS})
     assert (missing.status_code, missing.json["code"]) == (428, "precondition_required")
@@ -133,8 +133,9 @@ def test_missing_if_match_bad_format_auth_and_clinic_mode(world, monkeypatch):
     assert db.session.get(output_preferences.ClinicOutputPreference, world["one"].id) is None
     assert world["flask"].test_client().get(URL).status_code == 401
     assert one.put(URL, headers={"If-Match": '"0"'}, json={"formats": FORMATS}).status_code == 403
-    monkeypatch.delenv("CLINIC_MODE")
-    assert one.get(URL).status_code == 404
+    monkeypatch.delenv("CLINIC_MODE", raising=False)
+    assert one.get(URL).status_code == 200
+    assert world["flask"].test_client().get(URL).status_code == 401
 
 
 @pytest.mark.parametrize(

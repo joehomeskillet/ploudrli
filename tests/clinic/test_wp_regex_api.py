@@ -117,7 +117,12 @@ def test_unknown_target_oversize_and_extra_keys_rejected(api):
         assert (resp.status_code, resp.json['code']) == (400, 'INVALID_PAYLOAD')
 
 
-def test_unauthenticated_csrf_and_object_policy(api, monkeypatch):
+@pytest.mark.parametrize('legacy_mode', ['1', None, '0'])
+def test_unauthenticated_csrf_and_object_policy(api, monkeypatch, legacy_mode):
+    if legacy_mode is None:
+        monkeypatch.delenv('CLINIC_MODE', raising=False)
+    else:
+        monkeypatch.setenv('CLINIC_MODE', legacy_mode)
     client, headers, state = api
     assert client.post(PREVIEW, json=body()).status_code == 403
     anonymous = client.application.test_client()
@@ -126,12 +131,13 @@ def test_unauthenticated_csrf_and_object_policy(api, monkeypatch):
     assert (resp.status_code, resp.json['code']) == (401, 'UNAUTHORIZED')
     foreign = client.post(PREVIEW, headers=headers, json=dict(body(), dictation_id='other'))
     assert (foreign.status_code, foreign.json['code']) == (403, 'POLICY_DENIED')
+    preview = client.post(PREVIEW, headers=headers, json=body())
+    assert preview.status_code == 200
+    assert preview.json['resulting_fields'] == {'title': 'P-4711', 'priority': 128}
     state['allowed'] = False
     denied = client.post(APPLY, headers=headers, json=body(rule_version='x', input_digest='y'))
     assert (denied.status_code, denied.json['code']) == (403, 'POLICY_DENIED')
     assert state['assigned'] == []
-    monkeypatch.setenv('CLINIC_MODE', '0')
-    assert client.post(PREVIEW, headers=headers, json=body()).status_code == 404
 
 
 def test_apply_failure_then_retry(api):

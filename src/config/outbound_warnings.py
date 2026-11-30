@@ -1,8 +1,7 @@
 """Startup warnings for content sent over plain http to another machine.
 
 Audio goes to the transcription service; transcripts, notes and questions go
-to the text model, the chat model, the translation model and the embedding
-service. With an http:// address, that content crosses the network in clear
+to the text model and the translation model. With an http:// address, that content crosses the network in clear
 text. One line per service is logged at startup when its address uses http://
 and the host is on another machine.
 
@@ -19,10 +18,6 @@ Every other host warns, private address ranges included (10.0.0.0/8,
 172.16.0.0/12, 192.168.0.0/16): the content still crosses a network there.
 The line names the service, the variable and the host. It never holds the
 path, the query, a user name or a key.
-
-Webhook addresses are set per webhook by each user, and an http address is
-refused there unless the user allows it for that webhook; there is no global
-webhook address to check at startup.
 """
 
 import ipaddress
@@ -34,9 +29,7 @@ SERVICE_URLS = (
     ('transcription service', 'ASR_BASE_URL'),
     ('transcription service', 'TRANSCRIPTION_BASE_URL'),
     ('text model', 'TEXT_MODEL_BASE_URL'),
-    ('chat model', 'CHAT_MODEL_BASE_URL'),
     ('translation model', 'TRANSLATION_MODEL_BASE_URL'),
-    ('embedding service', 'EMBEDDING_BASE_URL'),
 )
 
 _DOCKER_HOST_NAMES = frozenset({'host.docker.internal', 'gateway.docker.internal'})

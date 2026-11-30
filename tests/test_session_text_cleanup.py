@@ -151,9 +151,9 @@ def test_a_session_still_at_work_keeps_its_row_without_the_text_and_the_link(use
     assert not any(c.get("params", {}).get("session_id") == working for c in enqueued)
 
 
-def test_dismissing_the_failed_job_of_a_browser_recording_deletes_its_session(users):
-    """DELETE /api/recordings/jobs/<id> removes a failed new recording without
-    the deletion service."""
+def test_dismissing_the_failed_job_of_a_browser_recording_is_a_refused_hard_delete(users):
+    """DELETE /api/recordings/jobs/<id> on a failed new recording would delete it:
+    the hard delete is locked, so the recording and its session stay."""
     user = users()
     rec = _recording(user, "FAILED")
     session_id = _session(user, "failed", rec.id).id
@@ -164,10 +164,11 @@ def test_dismissing_the_failed_job_of_a_browser_recording_deletes_its_session(us
     rec_id = rec.id
     with patch("src.api.recordings._cancel_remote_asr_jobs"):
         response = _client(user).delete(f"/api/recordings/jobs/{job.id}")
-    assert response.status_code == 200, response.data
+    assert response.status_code == 403, response.data
+    assert response.get_json()["feature"] == "clinical_user_hard_delete"
     db.session.expire_all()
-    assert db.session.get(Recording, rec_id) is None
-    assert db.session.get(RecordingSession, session_id) is None
+    assert db.session.get(Recording, rec_id) is not None
+    assert db.session.get(RecordingSession, session_id) is not None
 
 
 # --- the session ends --------------------------------------------------------------

@@ -263,7 +263,8 @@ def test_recording_type_filters_before_pending_and_paging(scene):
     listed = {row["dictation_id"]: row["recording_type"] for row in get(client).json["items"]}
     assert listed == {
         report_id: recording_type.REPORT, sent_report: recording_type.REPORT,
-        unknown: "future-type", **{did: kind for kind, did in private_ids.items()},
+        unknown: "future-type",
+        **{did: kind for kind, did in private_ids.items()},
     }
     admin_rows = get(client_for(scene, scene.admin), f"?author_id={scene.a}").json["items"]
     admin_ids = {row["dictation_id"] for row in admin_rows}
@@ -689,13 +690,22 @@ def test_role_projection_lease_pools_and_no_pool(scene):
         assert dictation_roles.project_roles([]) == {}
 
 
-def test_clinic_mode_off_answers_404_and_registers_no_route(scene, monkeypatch):
-    client = client_for(scene, scene.a)
-    monkeypatch.delenv("CLINIC_MODE")
-    assert get(client).status_code == 404
-    # The real app mounts nothing under the prefix with clinic mode off (the mount itself is
-    # delivered together with its route_policy entry, see the handover of v8-01).
-    assert _real_url_map(clinic=False)["recordings_rules"] == []
+def test_recordings_enforce_session_and_scope_without_mode_flag(scene, monkeypatch):
+    monkeypatch.delenv("CLINIC_MODE", raising=False)
+    with app.app_context():
+        own = _dictation(db.session.get(User, scene.a), pool_id=scene.pool_a).id
+        _dictation(db.session.get(User, scene.b), pool_id=scene.pool_b)
+        db.session.commit()
+    assert get(scene.flask.test_client()).status_code == 401
+    response = get(client_for(scene, scene.a))
+    assert response.status_code == 200
+    assert [row["dictation_id"] for row in response.json["items"]] == [own]
+
+
+def test_recordings_routes_are_mounted_in_the_clinic_app():
+    assert _real_url_map()["recordings_rules"] == [
+        PREFIX, f"{PREFIX}/<uuid:dictation_id>/restore", f"{PREFIX}/<uuid:dictation_id>/trash", f"{PREFIX}/trash",
+    ]
 
 
 SCRIPT = r'''
@@ -706,15 +716,12 @@ print("RESULT:" + json.dumps({"recordings_rules": sorted(
 '''
 
 
-def _real_url_map(*, clinic: bool) -> dict:
+def _real_url_map() -> dict:
     import tempfile
     with tempfile.TemporaryDirectory() as tmp:
-        env = {**os.environ, "SQLALCHEMY_DATABASE_URI": f"sqlite:///{tmp}/v801.db",
+        env = {**os.environ, "CLINIC_MODE": "1", "SQLALCHEMY_DATABASE_URI": f"sqlite:///{tmp}/v801.db",
                "UPLOAD_FOLDER": f"{tmp}/uploads", "RATELIMIT_ENABLED": "false",
                "DISABLE_VOICE_EMBEDDING_CHECK": "true", "ENABLE_AUTO_PROCESSING": "false"}
-        env.pop("CLINIC_MODE", None)
-        if clinic:
-            env["CLINIC_MODE"] = "1"
         done = subprocess.run([sys.executable, "-c", SCRIPT], cwd=ROOT, env=env,
                               capture_output=True, text=True, timeout=300)
     lines = [line for line in done.stdout.splitlines() if line.startswith("RESULT:")]

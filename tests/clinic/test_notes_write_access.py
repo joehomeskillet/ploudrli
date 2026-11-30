@@ -16,6 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 import pytest
 
 from src.app import app, db
+from src.clinic import policy
 from src.models import Recording, User
 
 app.config['WTF_CSRF_ENABLED'] = False
@@ -71,37 +72,32 @@ def test_owner_writes_notes(world):
     assert _notes(world['rec']) == 'owner update'
 
 
+def _grant_view_only(world):
+    """A central-policy view grant on the owner's recordings, no edit grant."""
+    view = policy.Grant('author', frozenset({'view'}), author_ids=frozenset({world['owner']}))
+    policy.register_grant_provider(lambda user_id: [view] if user_id == world['viewer'] else [])
+
+
+# The clinic guard decides before the handler: an edit without an edit grant on
+# a foreign recording is answered like a missing recording (404), not 403.
 def test_view_only_user_cannot_write_notes_via_save_metadata(world):
+    _grant_view_only(world)
     with patch('src.api.recordings.has_recording_access', side_effect=_view_only_access):
         resp = _client(world['viewer']).post(
             '/save', json={'id': world['rec'], 'notes': 'overwritten'})
-    assert resp.status_code == 403, resp.get_data(as_text=True)
+    assert resp.status_code == 404, resp.get_data(as_text=True)
+    assert resp.get_json()['code'] == 'not_found'
     assert _notes(world['rec']) == NOTES
 
 
 def test_view_only_user_cannot_write_notes_via_api_v1(world):
-    with app.app_context():
-        import secrets
-        from src.models import APIToken
-        from src.utils.token_auth import hash_token
-        plain = f'tok-{secrets.token_urlsafe(16)}'
-        token = APIToken(user_id=world['viewer'], token_hash=hash_token(plain),
-                         name='nw', scopes='read write')
-        db.session.add(token)
-        db.session.commit()
-        token_id = token.id
-    try:
-        with patch('src.api.api_v1.has_recording_access', side_effect=_view_only_access):
-            resp = app.test_client().put(
-                f"/api/v1/recordings/{world['rec']}/notes",
-                json={'notes': 'overwritten'},
-                headers={'Authorization': f'Bearer {plain}'})
-        assert resp.status_code == 403, resp.get_data(as_text=True)
-        assert _notes(world['rec']) == NOTES
-    finally:
-        with app.app_context():
-            APIToken.query.filter_by(id=token_id).delete()
-            db.session.commit()
+    _grant_view_only(world)
+    with patch('src.api.api_v1.has_recording_access', side_effect=_view_only_access):
+        resp = _client(world['viewer']).put(
+            f"/api/v1/recordings/{world['rec']}/notes", json={'notes': 'overwritten'})
+    assert resp.status_code == 404, resp.get_data(as_text=True)
+    assert resp.get_json()['code'] == 'not_found'
+    assert _notes(world['rec']) == NOTES
 
 
 def test_without_any_access_the_recording_stays_hidden(world):

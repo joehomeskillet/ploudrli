@@ -1,7 +1,7 @@
-"""Clinic mode: server-side policy layer of the clinic fork.
+"""Clinic policy layer of Ploudrli.
 
-Everything here is inert unless the environment variable CLINIC_MODE is on, so
-upstream behaviour (and every upstream test) is unchanged by default.
+The clinic behaviour is the only behaviour: there is no mode switch. A
+leftover CLINIC_MODE variable, set or unset, true or false, changes nothing.
 
 This file stays free of imports on purpose: src.models.system imports
 src.clinic.config at module load, and a package __init__ that pulled in Flask

@@ -78,7 +78,7 @@ def test_own_link_and_non_admin_target_still_work(app_and_actor):
     assert audit_count(plain) == 1
 
 
-def test_csrf_unauthenticated_and_clinic_mode_off_unchanged(app_and_actor):
+def test_csrf_and_unauthenticated_leave_the_link_unchanged(app_and_actor):
     monkeypatch, app, actor, password_hash = app_and_actor
     target, _ = mk_user(password_hash, admin=True, policy="local_and_entra")
     link_id = mk_link(target, actor)
@@ -87,5 +87,6 @@ def test_csrf_unauthenticated_and_clinic_mode_off_unchanged(app_and_actor):
     anon, anon_headers = anonymous(app)
     assert anon.post(url(target, link_id), headers=anon_headers, json={"expected_version": 1}).status_code == 401
     assert link_status(link_id) == "active"
+    # Standalone (SA-29): the legacy flag no longer unmounts the route, and it opens nothing either.
     monkeypatch.setenv("CLINIC_MODE", "0")
-    assert client.post(url(target, link_id), headers=headers, json={"expected_version": 1}).status_code == 404
+    assert client.post(url(target, link_id), headers=headers, json={"expected_version": 1}).status_code == 403

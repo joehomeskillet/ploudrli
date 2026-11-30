@@ -6,6 +6,7 @@ import sys
 import pytest
 
 from src.clinic.decoder import detect_container
+from src.clinic.ingest import IngestError
 from src.clinic.models import ClinicAudioRevision
 from test_ingest import _deliver, opened  # noqa: F401
 from test_wp_v8_app_wiring import _run
@@ -71,9 +72,17 @@ with wave.open(io.BytesIO(audio.data), 'rb') as wav:
     assert frames / rate == pytest.approx(0.25, abs=0.025)  # AAC frame padding
 
 
-def test_init_audio_repairs_stored_webm(clinic_off, opened, originals, tmp_path):
+def test_init_audio_repairs_stored_webm(opened, originals, tmp_path, monkeypatch):
     service, uid = opened
-    receipt = _deliver(service, uid, data=_tone(tmp_path, 'webm', 'libopus').read_bytes())
+
+    def deferred(path, content_hash):
+        raise IngestError('audio_unsupported', 'synthetic: decoding deferred')
+
+    # SA-31: ingest now creates the first audio revision itself. A deferred decode leaves
+    # the legacy state (original without revision) that --init-audio repairs.
+    with monkeypatch.context() as patch:
+        patch.setattr('src.clinic.ingest.probe_original_duration_ms', deferred)
+        receipt = _deliver(service, uid, data=_tone(tmp_path, 'webm', 'libopus').read_bytes())
     revisions = ClinicAudioRevision.query.filter_by(dictation_id=receipt.dictation_id)
     assert revisions.count() == 0
     repair = subprocess.run(

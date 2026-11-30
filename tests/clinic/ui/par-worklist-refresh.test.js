@@ -78,13 +78,13 @@ it('delegates editor F5 to the finish dialog and writes only after explicit conf
     const client = { switchContext() {}, request: vi.fn(async (path) => path.endsWith('/leases')
         ? ok({ held: true, lease_id: 'lease', generation: 1 })
         : ok({ transcript_revision_id: 'transcript' })) };
-    const view = CorrectionBody.setup({ vue, client, currentUser: user, dictationId: 'case' });
+    const view = CorrectionBody.setup({ vue, client, currentUser: user, dictationId: 'case', active: true });
     try {
         const workflow = view.finishWorkflow;
         workflow.load({ dictationId: 'case', etag: '"case:2"', revision: 2, allowedActions: ['release'],
             binding: { release: { original_version_id: 'audio', transcript_revision_id: 'transcript',
                 context_revision_id: 'context', text_sha256: 'hash' } } });
-        const finish = FinishOptions.setup({ vue, client, workflow }, { expose: (api) => { view.finishOptions.value = api; } });
+        const finish = FinishOptions.setup({ vue, client, workflow, active: true }, { expose: (api) => { view.finishOptions.value = api; } });
         finish.dialog.value = { showModal: vi.fn() };
 
         const event = key();

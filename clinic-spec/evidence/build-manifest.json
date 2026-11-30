@@ -18,8 +18,8 @@
     },
     {
       "path": "PROGRESS.md",
-      "bytes": 13867,
-      "sha256": "32d4d750cd311a84c0f56a51896cf91c337be0f2656b69040a2b9ed6d5d72415"
+      "bytes": 22235,
+      "sha256": "397bd1aa2d6c1ff86e00431297a9c4b79a84d750459d7325c8277c1fd5529a53"
     },
     {
       "path": "README.md",
@@ -68,8 +68,8 @@
     },
     {
       "path": "config/dev.defaults.json",
-      "bytes": 4295,
-      "sha256": "532ccb25a72538db10b2b7ee521a0279a4fc2dfde2c46d587d9d56f08c58989f"
+      "bytes": 4254,
+      "sha256": "c7a3441dd067cecb8eb09f88bd3f92fec45bf5e65931de831fb9f9f14dec9e0f"
     },
     {
       "path": "config/import-agent-boundary.json",
@@ -83,8 +83,8 @@
     },
     {
       "path": "config/upstream.env.example",
-      "bytes": 881,
-      "sha256": "32f66311ec85b13e2a9c2280b387cbb7b131e6b1fc5804070aa4bb0c2aebeb7b"
+      "bytes": 855,
+      "sha256": "d0bfd2e876df10db70487075a2eebafe0ec736d9420bc58f3554dbc8614c8ef8"
     },
     {
       "path": "contracts/clinic-api.openapi.json",
@@ -252,6 +252,11 @@
       "sha256": "8162a539c210103cde588dfe921cddc4b33e0955c928b95261aa99993917b2fd"
     },
     {
+      "path": "evidence/upstream-map.json",
+      "bytes": 4566,
+      "sha256": "ccc32a374f4f498c05d0e44402888fa0d1e23a801129c9337b3c775a51c6cc04"
+    },
+    {
       "path": "evidence/v4-source-review.json",
       "bytes": 495,
       "sha256": "490dcf1b793a5aceba5da8a5a9f35495741baf42957ddcbf3979f08967c050e4"
@@ -277,14 +282,19 @@
       "sha256": "f6203f18a3f0b7ce668a9d19a6dedada1c18a6754cc0700d0e5ff2c51c2bc433"
     },
     {
+      "path": "planning/owner-scope-deviations.json",
+      "bytes": 12128,
+      "sha256": "8ea269b7cff457271a13f52d9ae3d45673339ec27b1cf5d98c493c24cd9be461"
+    },
+    {
       "path": "planning/parity-matrix.csv",
-      "bytes": 63849,
-      "sha256": "3e6ce29aa589ca93b2618f99bb268f23d677159299b6c7664bfa0eb104ac26ce"
+      "bytes": 63745,
+      "sha256": "ad41cb98904534ceee58c6b2769f9b7a37d076407148ce2283c31ab02a5c9c02"
     },
     {
       "path": "planning/parity-matrix.json",
-      "bytes": 175769,
-      "sha256": "a39bd7c0ad596445ae72555fb8afbdff1b5b5af0f26fb0eec256faa75de163d1"
+      "bytes": 236220,
+      "sha256": "ee2b1f9bfde56e69603e704b1f2575b81efd338b46e944810111a2e07fdac035"
     },
     {
       "path": "planning/reference-questions.json",

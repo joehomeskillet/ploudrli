@@ -26,13 +26,12 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
 
-from flask import Blueprint, abort, current_app, jsonify, request, session
+from flask import Blueprint, current_app, jsonify, request, session
 from flask_login import current_user
 from flask_wtf.csrf import CSRFError, validate_csrf
 from wtforms.validators import ValidationError
 
 from src.clinic import speaker_client, voice_consent
-from src.clinic.config import clinic_mode_enabled
 
 logger = logging.getLogger(__name__)
 
@@ -145,8 +144,6 @@ def _handle_consent_error(exc: voice_consent.VoiceConsentError):
 
 
 def _preflight(expected_ct: str | None = None) -> tuple[int | None, Any]:
-    if not clinic_mode_enabled():
-        abort(404)
     if not (current_user.is_authenticated and current_user.is_active and session.get("_user_id") == current_user.get_id()):
         return None, _problem("UNAUTHORIZED", "Authentication required", 401)
     try:

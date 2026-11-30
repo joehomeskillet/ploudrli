@@ -2,7 +2,7 @@
 
 The real application is started in a child process (real Flask app, throwaway SQLite database, the
 synthetic typist and dictation of the w213 mount test; no patient data). With CLINIC_MODE on, headless
-Chromium logs in through the login form at 1440x900 and 1280x720 and checks:
+Chromium logs in through the login form at 1440x900, 1280x720 and 768x844 and checks:
 
 * nothing of components/sidebar.html (sidebar, phone list, queue dock) is in the DOM,
 * exactly two primary tabs, "Aufnahmen" and "Arbeitsliste"; Aufnahmen is shown after login,
@@ -13,7 +13,7 @@ Chromium logs in through the login form at 1440x900 and 1280x720 and checks:
 * a dictation opened from Aufnahmen and from Arbeitsliste opens the correction view and closing
   returns to the view it came from.
 
-With CLINIC_MODE off the rendered page still has the sidebar and none of the clinic shell. The
+A legacy CLINIC_MODE=off boot config renders the same clinic shell, never the stock sidebar. The
 browser cases need Playwright and its Chromium (requirements-dev.lock), the gitignored static/vendor
 and a built static/css/tailwind.css; without them they error. The rendered-page cases need no browser.
 """
@@ -36,7 +36,7 @@ live_server = _mc.live_server
 _render = _mc._render
 _launch = _mc._launch
 
-VIEWPORTS = [(1440, 900), (1280, 720)]
+VIEWPORTS = [(1440, 900), (1280, 720), (768, 844)]
 SIDEBAR_DOM = "aside, .sidebar, .sidebar-content-wrapper, .sidebar-list, .ph-list"
 
 
@@ -279,9 +279,12 @@ def test_clinic_page_has_no_sidebar_markup(tmp_path):
     assert "Ressourcen" in out
 
 
-def test_upstream_page_still_renders_the_sidebar(tmp_path):
+def test_stock_organizer_is_not_rendered_with_legacy_boot_config(tmp_path):
+    # Clinic behaviour is unconditional (Q-STANDALONE): a legacy CLINIC_MODE=off boot config still
+    # renders the clinic shell and never the stock organizer.
     out = _render(tmp_path, False)
-    assert 'data-clinic-mode="False"' in out
-    assert "<aside" in out and "emptyState.readyToCapture" in out and "sidebar-content-wrapper" in out and "isMobile ? 'ph-list'" in out
-    assert "clinic-primary-nav" not in out and "clinic-recordings-view" not in out
-    assert "nav-clinic-resources" not in out
+    assert 'data-clinic-mode="True"' in out
+    for marker in ('<aside', 'emptyState.readyToCapture', 'sidebar-content-wrapper', 'sidebar-open', 'app-header--detail'):
+        assert marker not in out
+    assert "clinic-primary-nav" in out and "<clinic-recordings-view" in out
+    assert out.count("data-testid=\"nav-clinic-resources\"") == 1

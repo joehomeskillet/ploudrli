@@ -54,6 +54,9 @@ export const ENDPOINTS = Object.freeze({
     inventory: '/imports/inventory',
     deviceSend: '/imports/device-send',
     firmware: '/imports/firmware',
+    devices: '/imports/devices',
+    agents: '/admin/agents',
+    agent: (id) => '/admin/agents/' + encodeURIComponent(id),
     unassigned: '/imports/unassigned',
     candidates: (id) => '/imports/unassigned/' + encodeURIComponent(id) + '/candidates',
     assign: (id) => '/imports/unassigned/' + encodeURIComponent(id) + '/assign',
@@ -96,6 +99,7 @@ export const TEXT = Object.freeze({
     firmwareComparison: 'Vergleich',
     notReported: 'Keine Angabe',
     noCatalogVersion: 'Nicht hinterlegt',
+    devicesEmpty: 'Noch keine Gerätemeldung vorhanden. Ohne Meldung ist keine Geräteerkennung sichtbar.',
     clarification: 'Klärliste',
     clarificationEmpty: 'Keine Dateien in Klärung.',
     clarificationFailed: 'Die Klärliste konnte nicht geladen werden.',
@@ -136,6 +140,20 @@ export const STATUS = Object.freeze({
 });
 // Tag modifier of the shared V8 stylesheet per status surface.
 const TAG_CLASS = Object.freeze({ pending: 'wait', success: '', warning: 'wait', error: 'error', normal: 'neutral' });
+const CAPABILITIES = Object.freeze({
+    author_list: 'Autorenliste', pin_lock: 'PIN-Sperre',
+    recording_encryption: 'Verschlüsselung', power_saving: 'Energiesparen',
+});
+const DEVICE_MODELS = ['Philips LFH9600', 'Philips LFH9620', 'Modell nicht gemeldet'];
+function deviceModel({ device_id }) {
+    // shortcut: only explicit model IDs resolve until reports include a model field.
+    const match = /^(?:philips-?(?:lfh)?|lfh)(9600|9620)$/i.exec(device_id);
+    return match ? `Philips LFH${match[1]}` : DEVICE_MODELS[2];
+}
+const DRIVER = new Map([['missing', 'Treiber fehlt'], ['available', 'Treiber verfügbar']]);
+const CONTROL = '!min-h-12 !border-[color:var(--v8-text-2)]';
+const AGENT_BUTTON = 'min-h-12 disabled:!cursor-not-allowed disabled:!bg-[var(--v8-s1)] disabled:!text-[var(--v8-text-2)]';
+
 const RETRYABLE = new Set(['FAILED', 'EXPIRED']);
 const FIRMWARE_CURRENT = { label: 'Aktuell', surface: 'success' };
 const FIRMWARE_COMPARISON = new Map([
@@ -172,8 +190,11 @@ function badgeView({ label, surface }) {
 
 /** W13: only active admins and pool leads see the clarification list. */
 export function mayClarify(user) {
-    const u = user || {};
-    return u.role === 'admin' || u.isAdmin === true || u.is_admin === true || u.isPoolLead === true;
+    return isImportAdmin(user) || user?.isPoolLead === true;
+}
+
+function isImportAdmin(user) {
+    return user?.role === 'admin' || user?.isAdmin === true || user?.is_admin === true;
 }
 
 const idOf = (user) => (user && user.id != null && String(user.id) !== '' ? String(user.id) : null);
@@ -211,6 +232,9 @@ export function createImportController(deps) {
     const newKey = deps.newKey || defaultKey;
     const state = makeState({
         loading: false,
+        devices: [], deviceCount: null, lastReport: null, devicesError: null, model: '',
+        agents: [], agentsError: null, canManageAgents: user.is_admin === true,
+        enrollmentOpen: false, enrollment: null, agentBusy: false, agentNotice: '', agentError: '',
         intents: [], intentsError: null,
         inventory: [], inventoryError: null, inventoryLoaded: false,
         recipients: [], selectedSnapshots: [], deviceForm: deviceForm(), deviceResults: {},
@@ -296,6 +320,76 @@ export function createImportController(deps) {
         }
     }
 
+    async function loadDevices() {
+        const res = await client.request(ENDPOINTS.devices);
+        if (disposed) return;
+        const ok = res.outcome === 'ok';
+        state.devices = ok ? rows(res) : [];
+        state.deviceCount = ok ? res.data?.device_count ?? null : null;
+        state.lastReport = ok ? res.data?.last_report_at ?? null : null;
+        state.devicesError = ok ? null : res.outcome === 'permission' ? TEXT.denied : 'Die Gerätemeldungen konnten nicht geladen werden.';
+    }
+
+    async function loadAgents() {
+        if (!state.canManageAgents) return;
+        const res = await client.request(ENDPOINTS.agents);
+        if (disposed) return;
+        state.agents = res.outcome === 'ok' ? rows(res) : [];
+        state.agentsError = res.outcome === 'ok' ? null : 'Die Importstationen konnten nicht geladen werden.';
+        if (res.outcome === 'permission') revokeAgentAccess();
+    }
+
+    function revokeAgentAccess() {
+        Object.assign(state, { canManageAgents: false, agents: [], enrollment: null, agentsError: TEXT.denied });
+    }
+
+    const agentReport = (id) => state.devices.reduce((latest, row) =>
+        row.agent_id === id && row.last_report_at > (latest || '') ? row.last_report_at : latest, null);
+
+    async function changeAgent(path, method, body) {
+        if (disposed || !state.canManageAgents || state.agentBusy || state.loading || state.enrollment) return;
+        const registering = method === 'POST';
+        state.agentBusy = true;
+        state.agentNotice = '';
+        state.agentError = '';
+        try {
+            const res = await client.request(path, { method, body });
+            if (disposed || !state.canManageAgents) return;
+            if (res.outcome === 'permission') { revokeAgentAccess(); return; }
+            if (res.outcome === 'ok' && registering) {
+                if (res.data?.agent_id && res.data?.intent_signing_key_hex) {
+                    state.enrollment = { id: res.data.agent_id, key: res.data.intent_signing_key_hex };
+                    state.enrollmentOpen = false;
+                    state.agentNotice = 'Die Importstation wurde registriert.';
+                } else {
+                    state.agentError = 'Der Schlüssel fehlt. Prüfen Sie die Liste der Importstationen vor einem neuen Versuch.';
+                }
+            } else if (res.outcome === 'ok') {
+                state.agentNotice = 'Die Importstation wurde aktiviert.';
+            } else if (registering && res.outcome === 'validation') {
+                state.agentError = 'Prüfen Sie den Namen, die Quellen und den Fingerabdruck der Station.';
+            } else if (registering && res.outcome === 'conflict') {
+                state.agentError = 'Dieser Fingerabdruck ist bereits registriert. Prüfen Sie die Liste der Importstationen.';
+            } else {
+                state.agentError = registering
+                    ? 'Registrierung nicht bestätigt. Prüfen Sie die Liste der Importstationen vor einem neuen Versuch.'
+                    : 'Aktivierung nicht bestätigt. Prüfen Sie den aktuellen Status vor einem neuen Versuch.';
+            }
+            await Promise.all([loadAgents(), loadDevices()]);
+        } finally {
+            state.agentBusy = false;
+        }
+    }
+
+    function registerAgent(event) {
+        const fields = new FormData(event.currentTarget);
+        return changeAgent(ENDPOINTS.agents, 'POST', {
+            display_name: fields.get('display_name').trim(),
+            allowed_sources: fields.get('allowed_sources').trim().split(/\s+/),
+            credential_fingerprint: fields.get('credential_fingerprint').trim(),
+        });
+    }
+
     // An ordinary actor never requests the clarification list.
     async function loadUnassigned() {
         if (!state.canClarify) return null;
@@ -311,10 +405,10 @@ export function createImportController(deps) {
     }
 
     async function load() {
-        if (disposed || state.loading) return;
+        if (disposed || state.loading || state.agentBusy) return;
         state.loading = true;
         try {
-            await Promise.all([loadIntents(), loadInventory().then(loadUnassigned), loadFirmware()]);
+            await Promise.all([loadIntents(), loadInventory().then(loadUnassigned), loadFirmware(), loadDevices(), loadAgents()]);
         } finally {
             if (!disposed) state.loading = false;
         }
@@ -523,6 +617,7 @@ export function createImportController(deps) {
         state.recipients = []; state.selectedSnapshots = []; state.deviceForm = deviceForm();
         state.deviceResults = {}; state.deviceNotice = '';
         state.firmware = null;
+        state.devices = []; state.agents = []; state.enrollment = null;
         client.switchContext({ accountId: null, dictationId: null });
     }
 
@@ -532,6 +627,15 @@ export function createImportController(deps) {
         canSendDevice, selectDevice, sendSelected,
         canClean, askCleanup, cancelCleanup, confirmCleanup,
         get sharedRecipients() { return sharedRecipients(); },
+        agentReport, registerAgent,
+        hideEnrollment() {
+            state.enrollment = null;
+            state.agentNotice = 'Der Schlüssel wurde ausgeblendet.';
+        },
+        enableAgent: (row) => !row.enabled && changeAgent(ENDPOINTS.agent(row.agent_id), 'PATCH', { enabled: true }),
+        models: DEVICE_MODELS, deviceModel, capabilities: CAPABILITIES,
+        get visibleDevices() { return state.devices.filter((row) => !state.model || deviceModel(row) === state.model); },
+        driverLabel: (row) => DRIVER.get(row.driver_status) || 'Treiberstatus unbekannt',
         isBusy: (action, id) => Boolean(state.busy[action + ':' + id]),
         retryable: (row) => RETRYABLE.has(String(row && row.status).toUpperCase()),
         statusView, completionView, firmwareStatusView, text: TEXT, size: formatSize, when: formatWhen,
@@ -543,13 +647,86 @@ export const IMPORT_TEMPLATE = `
   <div class="pagehead">
     <h1 id="civ-title">{{ c.text.title }}</h1>
     <div class="head-actions">
-      <button type="button" data-testid="reload" class="min-h-12" :disabled="c.state.loading || c.state.sending || c.isAssigning()" @click="c.load()">{{ c.text.refresh }}</button>
+      <button type="button" data-testid="reload" class="min-h-12" :disabled="c.state.loading || c.state.sending || c.state.agentBusy || c.isAssigning()" @click="c.load()">{{ c.text.refresh }}</button>
     </div>
   </div>
   <p v-if="c.state.notice === c.text.retryFailed" class="note" role="status" data-testid="notice">{{ c.state.notice }}</p>
   <p v-if="c.state.loading" class="result-count" role="status" aria-live="polite">{{ c.text.loading }}</p>
 
   <div class="stack">
+    <section class="panel" aria-labelledby="civ-devices">
+      <h2 id="civ-devices">Diktiergeräte <span v-if="c.state.deviceCount !== null" class="count-pill" data-testid="device-count">{{ c.state.deviceCount }}</span></h2>
+      <p v-if="c.state.devicesError" class="note warning" role="alert">{{ c.state.devicesError }}</p>
+      <template v-else-if="!c.state.loading">
+        <p v-if="!c.state.lastReport" class="empty">{{ c.text.devicesEmpty }}</p>
+        <p v-else class="hint">Zuletzt gemeldet: {{ c.when(c.state.lastReport) }}. Keine Live-Anzeige.</p>
+        <p v-if="c.state.deviceCount === 0" class="empty">In den letzten Meldungen wurden keine Geräte gefunden.</p>
+        <template v-if="c.state.devices.length">
+          <label class="block mb-3 sm:max-w-xs">Nach Modell filtern
+            <select v-model="c.state.model" class="mt-1 ${CONTROL}" data-testid="device-model-filter">
+              <option value="">Alle Modelle</option>
+              <option v-for="model in c.models" :key="model" :value="model">{{ model }}</option>
+            </select>
+          </label>
+          <p class="hint" role="status">Angezeigte Geräte: {{ c.visibleDevices.length }}.</p>
+          <ul class="grid gap-3 sm:grid-cols-2">
+            <li v-for="row in c.visibleDevices" :key="JSON.stringify([row.agent_id, row.root_id, row.device_id])" class="stat break-words" data-testid="device-card">
+              <h3>{{ c.deviceModel(row) }}</h3>
+              <p>{{ row.device_id }} · {{ row.root_id }}</p>
+              <p class="tag dot" :class="row.driver_status === 'missing' ? 'error' : 'neutral'">{{ c.driverLabel(row) }}</p>
+              <p class="hint">Gemeldet: {{ c.when(row.last_report_at) }}</p>
+              <ul v-if="row.capabilities" class="mt-2">
+                <li v-for="(label, key) in c.capabilities" :key="key">{{ label }}: {{ row.capabilities[key] === true ? 'unterstützt' : row.capabilities[key] === false ? 'nicht unterstützt' : 'nicht gemeldet' }}</li>
+              </ul>
+              <p v-else class="hint">Gerätefunktionen nicht gemeldet.</p>
+            </li>
+          </ul>
+        </template>
+      </template>
+      <p v-if="c.state.canManageAgents" class="hint mt-3">Der Modellfilter ändert nur diese Ansicht. Welche Gerätetypen die Station überwacht, lässt sich hier nicht ändern.</p>
+      <p class="hint mt-3">Geräteeinstellungen sind hier nur lesbar. Autorenlisten, PIN, Verschlüsselung, Energiesparen und Firmware können hier nicht geändert werden.</p>
+    </section>
+
+    <section v-if="c.state.canManageAgents || c.state.agentsError" class="panel" aria-labelledby="civ-agents">
+      <h2 id="civ-agents">Importstationen</h2>
+      <p v-if="c.state.agentsError" class="note warning" role="alert">{{ c.state.agentsError }}</p>
+      <p v-if="c.state.agentError && c.state.canManageAgents" class="note warning" role="alert">{{ c.state.agentError }}</p>
+      <p v-if="c.state.agentNotice && c.state.canManageAgents" class="note" role="status">{{ c.state.agentNotice }}</p>
+      <template v-if="c.state.canManageAgents">
+        <p v-if="!c.state.loading && !c.state.agentsError && !c.state.agents.length" class="empty">Keine Importstation registriert.</p>
+        <ul class="grid gap-3 mb-3 sm:grid-cols-2">
+          <li v-for="agent in c.state.agents" :key="agent.agent_id" class="stat break-words">
+            <h3>{{ agent.display_name }}</h3>
+            <p class="tag dot neutral whitespace-normal" data-testid="agent-status">{{ agent.enabled ? 'Aktiviert' : 'Deaktiviert' }}</p>
+            <template v-if="agent.enabled">
+              <p v-if="c.agentReport(agent.agent_id)" class="hint">Letzter Geräteeintrag: {{ c.when(c.agentReport(agent.agent_id)) }}</p>
+              <p v-else class="hint">Verbindung unbekannt.</p>
+            </template>
+            <button v-if="!agent.enabled" type="button" class="${AGENT_BUTTON} mt-2" :aria-label="'Aktivieren: ' + agent.display_name"
+                    :disabled="c.state.agentBusy || c.state.loading || !!c.state.enrollment" @click="c.enableAgent(agent)">Aktivieren</button>
+          </li>
+        </ul>
+        <div v-if="c.state.enrollment" class="note break-words">
+          <p>Stations-ID: {{ c.state.enrollment.id }}</p>
+          <label class="block">Einmal angezeigter Schlüssel
+            <input class="${CONTROL}" type="text" :value="c.state.enrollment.key" readonly autocomplete="off" spellcheck="false">
+          </label>
+          <p>Hinterlegen Sie den Schlüssel im geschützten Schlüsselspeicher der Station. Nach dem Ausblenden wird er hier nicht mehr angezeigt.</p>
+          <button type="button" class="min-h-12 mt-2" @click="c.hideEnrollment()">Schlüssel gesichert, ausblenden</button>
+        </div>
+        <template v-else>
+          <button type="button" class="${AGENT_BUTTON}" :aria-controls="c.state.enrollmentOpen ? 'civ-enroll' : null" :aria-expanded="c.state.enrollmentOpen"
+                  :disabled="c.state.agentBusy || c.state.loading" @click="c.state.enrollmentOpen = !c.state.enrollmentOpen">{{ c.state.enrollmentOpen ? 'Abbrechen' : 'Importstation registrieren' }}</button>
+          <form v-if="c.state.enrollmentOpen" id="civ-enroll" class="grid gap-3 mt-3 sm:max-w-lg" autocomplete="off" @submit.prevent="c.registerAgent($event)">
+            <label>Name der Station <input class="${CONTROL}" name="display_name" type="text" required maxlength="120"></label>
+            <label>Kennungen der erlaubten Quellen (durch Leerzeichen getrennt) <input class="${CONTROL}" name="allowed_sources" type="text" required></label>
+            <label>Fingerabdruck des Stationszertifikats <input class="${CONTROL}" name="credential_fingerprint" type="text" required></label>
+            <button type="submit" class="primary ${AGENT_BUTTON} justify-self-start" :disabled="c.state.agentBusy || c.state.loading">Station registrieren</button>
+          </form>
+        </template>
+      </template>
+    </section>
+
     <section class="panel" aria-labelledby="civ-list">
       <h2 id="civ-list">{{ c.text.list }} (<span data-testid="intent-count">{{ c.state.intents.length }}</span>)</h2>
       <p v-if="c.state.intentsError" class="note warning" role="alert" data-testid="intents-error">{{ c.state.intentsError }}</p>
@@ -693,7 +870,7 @@ export const IMPORT_TEMPLATE = `
       </template>
     </section>
 
-    <import-source-routing :client="client"></import-source-routing>
+    <import-source-routing :client="client" :can-configure-backup="canConfigureBackup"></import-source-routing>
     <details class="panel">
       <summary>Geräteautor am Philips LFH9600 oder LFH9620</summary>
       <p>Wählen Sie am Aufnahmegerät unter «KEYWORD» den Namen im Feld «Author», damit Ploudrli das Diktat zuordnen kann.</p>
@@ -778,7 +955,8 @@ export const ImportView = {
         async function submitCleanup() {
             if (await c.confirmCleanup()) cleanupDialog.value.close();
         }
-        return { c, cleanupDialog, openCleanup, closeCleanup, submitCleanup };
+        const canConfigureBackup = V.computed(() => isImportAdmin(props.currentUser));
+        return { c, canConfigureBackup, cleanupDialog, openCleanup, closeCleanup, submitCleanup };
     },
     template: IMPORT_TEMPLATE,
 };

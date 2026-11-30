@@ -13,13 +13,13 @@ from sqlalchemy import event, text
 from sqlalchemy.exc import DBAPIError
 
 from src.app import app, db
-from src.clinic import archive
+from src.clinic import archive, lease
 from src.clinic.models import (
     ClinicArchiveEvent, ClinicAudioRevision, ClinicContextRevision, ClinicDelivery,
     ClinicDictation, ClinicOriginal, ClinicRelease, ClinicTranscriptRevision,
 )
 from src.clinic.archive import ArchiveRestoreDenied
-from src.clinic.workflow import ClinicWorkflowDictation, DONE
+from src.clinic.workflow import ClinicWorkflowDictation, DONE, TO_ARCHIVE
 from src.models import AuditEvent, ProcessingJob, Recording, RecordingTag, Tag, User
 from src.services import audit, retention
 from src.services.recording_state import set_user_archived
@@ -139,6 +139,8 @@ def test_retention_preserves_bytes_children_revisions_and_exact_release(scene, m
     assert after['archive_revision'] == 1
     for column in before.keys() - {'retention_archived_at', 'archive_revision', 'updated_at'}:
         assert after[column] == before[column], column
+    children[0]['version_counter'] += 1
+    children[1]['status'] = TO_ARCHIVE
     assert [snapshot(row) for row in scene['children']] == children
     assert [hashlib.sha256(path.read_bytes()).hexdigest() for path in scene['files']] == hashes
     evidence, = events(recording)
@@ -158,7 +160,11 @@ def test_retention_retry_is_idempotent_and_owner_restore_is_audited(scene):
     assert retention.process_auto_deletion()['archived'] == 1
     assert retention.process_auto_deletion()['archived'] == 0
     assert len(events(recording)) == 1
-    response = client_for(recording.user_id).post('/save', json={'id': recording.id, 'is_archived': False})
+    # SA-47: the clinic policy always applies; editing a dictation needs the author's lease.
+    held = lease.acquire(scene['children'][0].id, recording.user_id, datetime.now(timezone.utc))
+    db.session.commit()
+    response = client_for(recording.user_id).post(
+        '/save', json={'id': recording.id, 'is_archived': False, 'lease_generation': held.generation})
     assert response.status_code == 200, response.get_data(as_text=True)
     assert snapshot(recording)['retention_archived_at'] is None
     evidence = events(recording)
@@ -167,9 +173,9 @@ def test_retention_retry_is_idempotent_and_owner_restore_is_audited(scene):
     assert evidence[-1].actor_kind == 'session'
     assert evidence[-1].actor_user_id == recording.user_id
     assert evidence[-1].details == {'rule': 'user.restore', 'scope': 'recording'}
-    # Restoration leaves the age-based policy in force for the next sweep.
-    assert retention.process_auto_deletion()['archived'] == 1
-    assert [row.revision for row in events(recording)] == [1, 2, 3]
+    # The legacy recording restore does not reopen the clinical workflow.
+    assert retention.process_auto_deletion()['archived'] == 0
+    assert [row.revision for row in events(recording)] == [1, 2]
 
 
 def test_retention_is_hidden_from_the_owner_active_list(scene):
@@ -242,16 +248,15 @@ def test_owner_toggle_archive_is_audited(scene):
     assert len(events(recording)) == 2
 
 
-def test_token_actor_identifies_user_and_token(scene):
+def test_retired_token_cannot_archive_or_create_evidence(scene):
     g.pop('_login_user', None)
     response = app.test_client().patch(f'/api/v1/recordings/{scene["rec_a"]}',
                                       headers={'Authorization': 'Bearer ' + scene['token']},
                                       json={'is_archived': True})
-    assert response.status_code == 200, response.get_data(as_text=True)
-    evidence, = events(db.session.get(Recording, scene['rec_a']))
-    assert evidence.actor_kind == 'api_token'
-    assert evidence.actor_user_id == scene['user_a']
-    assert evidence.actor_token_id == scene['token_id']
+    assert response.status_code == 401, response.get_data(as_text=True)
+    recording = db.session.get(Recording, scene['rec_a'], populate_existing=True)
+    assert not recording.is_archived
+    assert not events(recording)
 
 
 def fail_after_evidence(monkeypatch, recording_id):
@@ -295,7 +300,12 @@ def test_invalid_folder_rolls_back_staged_api_archive(scene):
 
 @pytest.mark.parametrize('entry', ['bulk', 'api-batch'])
 def test_batch_failure_keeps_successful_item_and_rolls_back_failed_item(scene, monkeypatch, entry):
-    failed = scene['recording']
+    # SA-47: the clinic guard refuses a batch with a foreign id as a whole, so the
+    # failing item is a second recording of the same user.
+    failed = Recording(user_id=scene['user_a'], title='Synthetic second', status='COMPLETED',
+                       original_filename='synthetic-second.wav')
+    db.session.add(failed)
+    db.session.commit()
     before = snapshot(failed)
     fail_after_evidence(monkeypatch, failed.id)
     client = client_for(scene['user_a'])
@@ -362,10 +372,12 @@ def test_archive_audit_survives_pruning(scene, monkeypatch):
     db.session.commit()
     ordinary_id = ordinary.id
     monkeypatch.setattr(audit, 'retention_days', lambda: 1)
-    assert audit.prune_audit_events(now=utcnow() + timedelta(days=365)) > 0
+    now = utcnow() + timedelta(days=365)
+    assert audit.retention_boundary(now)['withheld'] >= 1
+    assert audit.prune_audit_events(now=now) == 0
     db.session.expire_all()
     assert db.session.get(AuditEvent, audit_id) is not None
-    assert db.session.get(AuditEvent, ordinary_id) is None
+    assert db.session.get(AuditEvent, ordinary_id) is not None
     assert len(events(scene['recording'])) == 1
 
 

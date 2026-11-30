@@ -33,6 +33,17 @@ app.config["WTF_CSRF_ENABLED"] = False
 TRANSCRIPT = "Speaker 1: " + "we agreed on the plan for the launch. " * 5
 
 
+LOCAL_MODEL_URL = "http://127.0.0.1:1/v1"
+
+
+@pytest.fixture(autouse=True)
+def _local_text_model(monkeypatch):
+    # Ploudrli offers summaries (generative_summary) only against a local text
+    # model (src/clinic/config.py LOCAL_MODEL_FEATURES).
+    monkeypatch.setenv("TEXT_MODEL_BASE_URL", LOCAL_MODEL_URL)
+    monkeypatch.delenv("TRANSLATION_MODEL_BASE_URL", raising=False)
+
+
 @pytest.fixture
 def world():
     with app.app_context():
@@ -307,7 +318,8 @@ def test_an_automatic_summary_still_uses_the_owners_prompt(world):
             seen.append("\n".join(m["content"] for m in messages))
             return MagicMock(choices=[MagicMock(message=MagicMock(content="## Summary", reasoning=None))])
 
-        with patch.object(proc, "client", MagicMock()), patch.object(proc, "call_llm_completion", side_effect=fake), \
+        with patch.dict("os.environ", {"TEXT_MODEL_BASE_URL": LOCAL_MODEL_URL}), \
+             patch.object(proc, "client", MagicMock(base_url=LOCAL_MODEL_URL)), patch.object(proc, "call_llm_completion", side_effect=fake), \
                 patch.object(proc, "finish_processing"):
             proc.generate_summary_only_task(app.app_context(), world["rec"], user_id=world["editor"])
         assert "OWNER TAG" in seen[0] and "EDITOR TAG" not in seen[0]
@@ -330,28 +342,16 @@ def test_generate_summary_accepts_instructions_and_variables(world):
         assert db.session.get(Recording, world["rec"]).prompt_variables == {"client": "Acme"}
 
 
-def _v1_token(user_id):
-    from src.models import APIToken
-    from src.utils.token_auth import hash_token
-    plain = f"test-token-{uuid.uuid4().hex}"
-    db.session.add(APIToken(user_id=user_id, token_hash=hash_token(plain), name="rg-v1"))
-    db.session.commit()
-    return plain
-
-
 def _v1_summarize(world, who, body):
-    from src.models import APIToken
-    plain = _v1_token(world[who])
+    from tests.clinic.clinic_support import login
     try:
         with patch("src.services.llm.client", MagicMock()), \
                 patch.object(job_queue, "enqueue", return_value=1) as enq:
-            with app.test_client() as c:
-                resp = c.post(f"/api/v1/recordings/{world['rec']}/summarize", json=body,
-                              headers={"Authorization": f"Bearer {plain}"})
+            with login(world[who]) as c:
+                resp = c.post(f"/api/v1/recordings/{world['rec']}/summarize", json=body)
         assert resp.status_code == 200, resp.get_data(as_text=True)[:300]
         return enq.call_args.kwargs["params"]
     finally:
-        APIToken.query.filter_by(user_id=world[who], name="rg-v1").delete()
         db.session.commit()
 
 

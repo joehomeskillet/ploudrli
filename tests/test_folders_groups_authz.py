@@ -1,31 +1,14 @@
-"""Authorization tests for folder + group surfaces.
+"""Authorization tests for retained organizer operations and retired routes."""
 
-Covers the previously-untested authz boundaries in:
-  - src/api/folders.py  (personal folders, group folders, recording-folder
-                          assignment, bulk folder move)
-  - src/api/groups.py   (admin group CRUD + members)
-
-Focus is on negatives / IDOR: a user must not be able to read or mutate
-another user's folders, move recordings they don't own, move their own
-recordings into folders they have no access to, or reach admin-only group
-endpoints. The bulk folder-move IDOR (#287 pattern) is exercised directly.
-
-Folders are gated by an admin SystemSetting ('enable_folders'); these tests
-flip it on (and one test verifies the gate when it is off).
-
-Run:
-  HOME=/tmp /tmp/speakr_testvenv/bin/python -m pytest \
-      tests/test_folders_groups_authz.py -p no:cacheprovider -q
-"""
 import os
 import sys
 import uuid
 from unittest.mock import patch
 
+import pytest
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import src.api.folders as folders_module
-import src.api.groups as groups_module
 from src.app import app, db
 from src.models import (
     User,
@@ -166,7 +149,7 @@ def test_user_cannot_update_other_users_folder():
         assert resp.status_code == 403, (
             f"Expected 403 editing another user's folder, got {resp.status_code}"
         )
-        assert "permission" in resp.get_json()["error"].lower()
+        assert resp.get_json()["code"] == "folder_edit_denied"
         # Ensure the folder was not actually renamed.
         db.session.expire_all()
         assert db.session.get(Folder, bob_folder.id).name == "bob-secret"
@@ -187,7 +170,7 @@ def test_user_cannot_delete_other_users_folder():
         assert resp.status_code == 403, (
             f"Expected 403 deleting another user's folder, got {resp.status_code}"
         )
-        assert "permission" in resp.get_json()["error"].lower()
+        assert resp.get_json()["code"] == "folder_delete_denied"
         assert db.session.get(Folder, bob_folder.id) is not None, (
             "Another user's folder was deleted (IDOR)"
         )
@@ -238,17 +221,17 @@ def test_folder_endpoints_refuse_when_feature_disabled():
         # an incidental CSRF/auth 403).
         resp = client.post("/api/folders", json={"name": "nope"})
         assert resp.status_code == 403
-        assert "turned off" in resp.get_json()["error"]
+        assert resp.get_json()["code"] == "folders_disabled"
 
         # PUT update is rejected with 403.
         resp = client.put(f"/api/folders/{folder.id}", json={"name": "x"})
         assert resp.status_code == 403
-        assert "turned off" in resp.get_json()["error"]
+        assert resp.get_json()["code"] == "folders_disabled"
 
         # DELETE is rejected with 403.
         resp = client.delete(f"/api/folders/{folder.id}")
         assert resp.status_code == 403
-        assert "turned off" in resp.get_json()["error"]
+        assert resp.get_json()["code"] == "folders_disabled"
 
         # GET list returns an empty array (feature-off sentinel, not an error).
         resp = client.get("/api/folders")
@@ -356,15 +339,13 @@ def test_bulk_folder_move_only_affects_own_recordings():
                 "folder_id": attacker_folder.id,
             },
         )
-        assert resp.status_code == 200
-        body = resp.get_json()
-        # Only the attacker's own recording should have been updated.
-        assert body["updated_count"] == 1, (
-            f"Expected 1 updated, got {body['updated_count']} — victim record "
-            "may have been moved (IDOR)"
-        )
+        # Clinic answer: the guard refuses the whole bulk call when it names a
+        # recording the caller may not edit, answered like a missing one; the
+        # caller's own recording is not moved either.
+        assert resp.status_code == 404
+        assert resp.get_json()["code"] == "not_found"
         db.session.expire_all()
-        assert db.session.get(Recording, attacker_rec.id).folder_id == attacker_folder.id
+        assert db.session.get(Recording, attacker_rec.id).folder_id is None
         assert db.session.get(Recording, victim_rec.id).folder_id is None, (
             "Victim's recording was moved into the attacker's folder (IDOR)"
         )
@@ -474,173 +455,38 @@ def test_group_admin_can_create_group_folder():
         )
 
 
-def test_get_group_folders_requires_membership():
-    """GET /api/groups/<gid>/folders returns 403 for a non-member, 200 for a
-    member."""
+@pytest.mark.parametrize("is_admin", [False, True])
+def test_retired_organizer_routes_do_not_change_data(is_admin):
     with app.app_context():
         _enable_folders()
-        member = _setup_user("ggf_member")
-        outsider = _setup_user("ggf_outsider")
-        group = _make_group("ggf-group")
-        db.session.add(GroupMembership(user_id=member.id, group_id=group.id, role="member"))
+        actor = _setup_user("retired_routes", is_admin=is_admin)
+        group = _make_group()
+        membership = GroupMembership(user_id=actor.id, group_id=group.id, role="admin")
+        db.session.add(membership)
+        folder = _make_folder(actor.id, group_id=group.id)
+        recording = _make_recording(actor.id)
+        recording.folder_id = folder.id
         db.session.commit()
-        group_folder = _make_folder(member.id, "team-shared", group_id=group.id)
-
-        # Outsider: 403. (Use a dedicated client — reusing one client across
-        # two logged-in identities does not reliably switch current_user.)
-        outsider_client = app.test_client()
-        _login(outsider_client, outsider)
-        resp = outsider_client.get(f"/api/groups/{group.id}/folders")
-        assert resp.status_code == 403, (
-            f"Non-member reached group folders, got {resp.status_code}"
-        )
-
-        # Member: 200 and sees the folder.
-        member_client = app.test_client()
-        _login(member_client, member)
-        resp = member_client.get(f"/api/groups/{group.id}/folders")
-        assert resp.status_code == 200
-        names = {f["name"] for f in resp.get_json()["folders"]}
-        assert "team-shared" in names
-
-        _cleanup(
-            group_folder,
-            GroupMembership.query.filter_by(group_id=group.id).first(),
-            group, member, outsider,
-        )
-
-
-def test_create_group_folder_route_requires_admin_membership():
-    """POST /api/groups/<gid>/folders rejects non-admins with 403."""
-    with app.app_context():
-        _enable_folders()
-        member = _setup_user("cgf_member")
-        group = _make_group("cgf-group")
-        db.session.add(GroupMembership(user_id=member.id, group_id=group.id, role="member"))
-        db.session.commit()
-
         client = app.test_client()
-        _login(client, member)
-        resp = client.post(
-            f"/api/groups/{group.id}/folders",
-            json={"name": "team-folder"},
-        )
-        assert resp.status_code == 403
-
-        _cleanup(
-            GroupMembership.query.filter_by(group_id=group.id).first(),
-            group, member,
-        )
-
-
-# ==========================================================================
-# Admin group endpoints: site-admin gating
-# ==========================================================================
-
-def test_create_group_requires_site_admin():
-    """POST /api/admin/groups: a normal authenticated user gets 403."""
-    with app.app_context():
-        normal = _setup_user("ag_normal")
-        client = app.test_client()
-        _login(client, normal)
-        resp = client.post("/api/admin/groups", json={"name": "x"})
-        assert resp.status_code == 403, (
-            f"Non-admin reached admin group creation, got {resp.status_code}"
-        )
-        _cleanup(normal)
-
-
-def test_create_group_succeeds_for_site_admin():
-    with app.app_context():
-        admin = _setup_user("ag_admin", is_admin=True)
-        client = app.test_client()
-        _login(client, admin)
-        name = f"admin-group-{uuid.uuid4().hex[:6]}"
-        resp = client.post("/api/admin/groups", json={"name": name})
-        assert resp.status_code == 201
-        group = Group.query.filter_by(name=name).first()
-        assert group is not None
-
-        _cleanup(group, admin)
-
-
-def test_delete_group_requires_site_admin():
-    """DELETE /api/admin/groups/<gid> is site-admin only. Even a *group*
-    admin (but not site admin) must be rejected with 403."""
-    with app.app_context():
-        group_admin = _setup_user("dg_groupadmin")
-        group = _make_group("dg-group")
-        db.session.add(GroupMembership(user_id=group_admin.id, group_id=group.id, role="admin"))
-        db.session.commit()
-
-        client = app.test_client()
-        _login(client, group_admin)
-        resp = client.delete(f"/api/admin/groups/{group.id}")
-        assert resp.status_code == 403, (
-            f"Group admin (non-site-admin) deleted a group, got {resp.status_code}"
-        )
-        assert db.session.get(Group, group.id) is not None
-
-        _cleanup(
-            GroupMembership.query.filter_by(group_id=group.id).first(),
-            group, group_admin,
-        )
-
-
-def test_add_member_requires_admin():
-    """POST /api/admin/groups/<gid>/members: a normal non-member user gets
-    403 (not site admin, not group admin)."""
-    with app.app_context():
-        normal = _setup_user("am_normal")
-        target = _setup_user("am_target")
-        group = _make_group("am-group")
-
-        client = app.test_client()
-        _login(client, normal)
-        resp = client.post(
-            f"/api/admin/groups/{group.id}/members",
-            json={"user_id": target.id, "role": "member"},
-        )
-        assert resp.status_code == 403
-        assert GroupMembership.query.filter_by(group_id=group.id).first() is None
-
-        _cleanup(group, normal, target)
-
-
-def test_group_admin_can_add_member():
-    """A group admin (not site admin) CAN add members to their own group,
-    by exact username (#576)."""
-    with app.app_context():
-        group_admin = _setup_user("gam_admin")
-        target = _setup_user("gam_target")
-        group = _make_group("gam-group")
-        db.session.add(GroupMembership(user_id=group_admin.id, group_id=group.id, role="admin"))
-        db.session.commit()
-
-        client = app.test_client()
-        _login(client, group_admin)
-        resp = client.post(
-            f"/api/admin/groups/{group.id}/members",
-            json={"identifier": target.username, "role": "member"},
-        )
-        assert resp.status_code == 201
-        assert GroupMembership.query.filter_by(
-            group_id=group.id, user_id=target.id
-        ).first() is not None
-
-        _cleanup(
-            GroupMembership.query.filter_by(group_id=group.id, user_id=target.id).first(),
-            GroupMembership.query.filter_by(group_id=group.id, user_id=group_admin.id).first(),
-            group, group_admin, target,
-        )
-
-
-def test_get_teams_requires_admin_or_group_admin():
-    """GET /api/admin/groups: a plain user with no admin role gets 403."""
-    with app.app_context():
-        normal = _setup_user("gt_normal")
-        client = app.test_client()
-        _login(client, normal)
-        resp = client.get("/api/admin/groups")
-        assert resp.status_code == 403
-        _cleanup(normal)
+        _login(client, actor)
+        team = f"/api/admin/groups/{group.id}"
+        member = f"{team}/members/{actor.id}"
+        shared = f"/api/groups/{group.id}/folders"
+        folder_url = f"/api/recordings/{recording.id}/folder"
+        try:
+            for method, path in (
+                ("GET", "/api/admin/groups"), ("POST", "/api/admin/groups"),
+                ("GET", team), ("PUT", team), ("DELETE", team),
+                ("POST", f"{team}/members"), ("PUT", member), ("DELETE", member),
+                ("GET", shared), ("POST", shared), ("GET", "/api/permissions/can-delete"),
+            ):
+                assert client.open(path, method=method, json={"name": "unused"}).status_code == 404
+            retired = client.delete(folder_url)
+            assert retired.status_code == 405
+            assert "PUT" in retired.headers["Allow"]
+            db.session.expire_all()
+            assert db.session.get(Group, group.id) is not None
+            assert db.session.get(GroupMembership, membership.id).role == "admin"
+            assert db.session.get(Recording, recording.id).folder_id == folder.id
+        finally:
+            _cleanup(recording, folder, membership, group, actor)

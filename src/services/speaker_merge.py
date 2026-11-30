@@ -5,7 +5,7 @@ This service handles merging multiple speaker profiles into one.
 Useful when users accidentally create duplicate speakers for the same person.
 
 When speakers are merged:
-- Voice embeddings are combined using weighted average
+- Voice embeddings are not combined (no averaged voice embedding is written)
 - All snippets are transferred to the target speaker
 - Usage statistics are combined
 - Every recording that shows a source speaker's name shows the target's name
@@ -15,15 +15,8 @@ When speakers are merged:
 
 import json
 
-import numpy as np
-from src.clinic.config import clinic_mode_enabled
 from src.database import db
 from src.models import Speaker, SpeakerSnippet
-from src.services.speaker_embedding_matcher import (
-    serialize_embedding,
-    deserialize_embedding,
-    calculate_confidence
-)
 
 
 def merge_speakers(target_id, source_ids, user_id):
@@ -120,7 +113,6 @@ def merge_speakers(target_id, source_ids, user_id):
     # Commit all changes
     db.session.commit()
 
-    refresh_renamed_recordings(renamed)
     return target
 
 
@@ -132,7 +124,7 @@ def rename_speaker_in_recordings(user_id, old_name, new_name, speaker_id=None, n
     """Show new_name wherever the user's recordings show old_name.
 
     Covers the transcript segments, the participants list, the diarization
-    label map and the Inquire chunks' speaker column. A segment linked to
+    label map and the historical chunks' speaker column. A segment linked to
     speaker_id follows the link (and is linked to new_speaker_id); a segment
     without a link matches by name, ignoring case and surrounding spaces, as
     saved speakers do. Does not commit.
@@ -199,25 +191,6 @@ def rename_speaker_in_recordings(user_id, old_name, new_name, speaker_id=None, n
     return chunks_updated, changed
 
 
-def refresh_renamed_recordings(changed):
-    """After names change in committed recordings: rebuild their Inquire
-    chunks (the chunk text holds the names), rewrite their auto-exports and
-    recording.updated goes out from the change listener on commit.
-    changed: {recording id: fields}."""
-    if not changed:
-        return
-    from flask import current_app
-    from src.api import recordings as recordings_api
-    from src.file_exporter import ENABLE_AUTO_EXPORT, export_recording
-    for rid in sorted(changed):
-        recordings_api.reindex_recording_chunks_async(rid)
-        if ENABLE_AUTO_EXPORT:
-            try:
-                export_recording(rid)
-            except Exception as e:
-                current_app.logger.warning(f"Export after speaker rename failed for {rid}: {e}")
-
-
 def _merge_voice_samples(target, sources):
     """Give the target every voice sample of the sources.
 
@@ -234,46 +207,9 @@ def _merge_voice_samples(target, sources):
 
 
 def _combine_embeddings(target, sources):
-    """
-    Combine embeddings from multiple speakers using weighted average.
-
-    Weight is based on embedding_count (more samples = more weight).
-
-    Args:
-        target: Target Speaker instance
-        sources: List of source Speaker instances
-    """
-    # Clinic mode: embeddings come only from the user's own consented enrolment.
-    if clinic_mode_enabled():
-        return
-
-    all_embeddings = []
-    all_counts = []
-
-    # Add target's embedding if it exists
-    if target.average_embedding:
-        all_embeddings.append(deserialize_embedding(target.average_embedding))
-        all_counts.append(target.embedding_count or 1)
-
-    # Add all source embeddings
-    for source in sources:
-        if source.average_embedding:
-            all_embeddings.append(deserialize_embedding(source.average_embedding))
-            all_counts.append(source.embedding_count or 1)
-
-    if not all_embeddings:
-        # No embeddings to combine
-        return
-
-    # Calculate weighted average
-    total_count = sum(all_counts)
-    weights = [c / total_count for c in all_counts]
-
-    combined_emb = np.average(all_embeddings, axis=0, weights=weights)
-
-    # Update target
-    target.average_embedding = serialize_embedding(combined_emb)
-    target.embedding_count = total_count
+    """Leave the target's embedding alone: no averaged voice embedding is
+    written; embeddings come only from the user's own consented enrolment."""
+    return None
 
 
 def preview_merge(target_id, source_ids, user_id):

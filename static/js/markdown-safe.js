@@ -2,7 +2,7 @@
  * Safe markdown rendering.
  *
  * marked.parse() passes raw inline HTML through, and its output is assigned to
- * v-html sinks (chat/Inquire answers, admin banner/disclaimers). That content
+ * v-html sinks (admin banner and disclaimers). That content
  * originates from LLM output and admin settings, so an embedded
  * `<img src=x onerror=...>` would execute. Every such path must go through
  * this helper, which sanitizes the parsed HTML with DOMPurify.

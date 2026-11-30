@@ -45,8 +45,12 @@ def _env_value_unlike(default):
 
 
 def test_the_setting_maps_are_found():
-    assert len(MODULES) >= 17
-    assert "src.app" in MODULES and "src.tasks.processing" in MODULES
+    assert set(MODULES) == {
+        "src.api.admin", "src.api.folders", "src.api.recordings", "src.api.speakers",
+        "src.api.system", "src.api.tags", "src.api.templates", "src.app",
+        "src.config.app_config", "src.config.startup", "src.services.recording_changes",
+        "src.services.retention",
+    }
 
 
 @pytest.mark.parametrize("module_name", MODULES)
