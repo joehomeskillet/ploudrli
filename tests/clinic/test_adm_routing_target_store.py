@@ -101,7 +101,11 @@ def test_default_person_pool_and_all_survive_reload(world):
         assert row.assignee_user_id is None
         public = workflow.routing_public(row)
         assert public["mode"] == mode and public["default_version"] == 1
-        assert "Default v1" in public["label"]
+        # C8-B1 M5 (owner): the label is the readable name, never a technical id or default version.
+        assert public["label"] == workflow.routing_target_label(snapshot)
+        assert "Default v" not in public["label"]
+        if mode == "staff_pool":
+            assert public["label"] == "Schreib" and targets[0] not in public["label"]
 
     rd.set_default(author_id, "all_eligible", actor_id=author_id, expected_version=1)
     db.session.remove()
@@ -138,7 +142,8 @@ def test_pool_and_all_grant_no_extra_content_and_stay_on_the_klaerliste(world):
         assert pools.ClinicVisibilityGrant.query.count() == grants
         member = {entry.row["dictation_id"] for entry in worklist_entries.load_entries(second_id)}
         lead = {entry.row["dictation_id"] for entry in worklist_entries.load_entries(first_id)}
-        assert dictation_id not in member
+        # Owner Q-WORKLIST-POOL (C8-B1): a Sekretariat member sees the untaken dictation to take it.
+        assert dictation_id in member
         assert dictation_id in lead
         shown = next(entry.row for entry in worklist_entries.load_entries(first_id)
                      if entry.row["dictation_id"] == dictation_id)
@@ -149,6 +154,7 @@ def test_pool_and_all_grant_no_extra_content_and_stay_on_the_klaerliste(world):
     assert pools.grants_for(outsider.id, db.session.get(ClinicDictation, dictation_id)) == {
         "allowed": {}, "denies": [],
     }
+    assert dictation_id not in {entry.row["dictation_id"] for entry in worklist_entries.load_entries(outsider.id)}
 
 
 def test_foreign_actor_stores_nothing(world):

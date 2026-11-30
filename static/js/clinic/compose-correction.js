@@ -221,6 +221,14 @@ export const TEXT = Object.freeze({
     modeRetry: 'Erneut speichern',
     readOnly: 'Schreibgeschützt: Bearbeitung zuerst anfordern.',
     readOnlyAccess: 'Sie haben für dieses Diktat Leserechte.',
+    // Q-WORKLIST-POOL: a Sekretariat member takes an untaken dictation and writes in one step.
+    take: 'Diktat übernehmen und schreiben',
+    takeBusy: 'Diktat wird übernommen …',
+    takeDone: 'Das Diktat ist Ihnen zugewiesen. Sie können jetzt schreiben.',
+    takeGone: 'Dieses Diktat hat inzwischen eine andere Person übernommen. Bitte laden Sie die Seite neu.',
+    takeFailed: 'Das Diktat konnte nicht übernommen werden. Bitte versuchen Sie es erneut.',
+    readOnlyTake: 'Schreibgeschützt: Wählen Sie zuerst «Diktat übernehmen und schreiben».',
+    readOnlyMember: 'Sie dürfen dieses Diktat nur lesen. Bitte melden Sie sich bei der Leitung Sekretariat.',
     unsaved: 'Nicht gespeicherte Änderungen sind vorhanden.',
     manual: 'Keine automatische Erkennung vorhanden. Bitte manuell transkribieren.',
     loading: 'Wird geladen …',
@@ -377,6 +385,9 @@ export function createCorrectionViewController(options) {
     const asrSkipBusy = ref(false);
     const asrSkipError = ref('');
     const asrSkipStatus = ref('');
+    // Q-WORKLIST-POOL: the server decides whether this Sekretariat member may take the dictation.
+    const take = ref({ may: false, member: false, busy: false, message: '', error: '' });
+    let takeKey = null;
     let waitTimer;
     let waitGeneration = 0;
     let pendingSkip;
@@ -708,9 +719,41 @@ export function createCorrectionViewController(options) {
             if (!active) acquireOnResume = true;
             return active;
         };
-        if (!canSend()) return;
+        // An untaken pool dictation opens read-only; «Diktat übernehmen und schreiben» assigns it first.
+        if (!canSend() || take.value.may) return;
         const res = await client.request(dictationPath + '/leases', { canSend });
         if (res.outcome === 'ok' && res.data?.may_acquire === true && canSend()) await editor.acquire({ canSend });
+    }
+
+    async function loadTake() {
+        if (String(user.role || '').toLowerCase() !== 'typist') return;
+        const res = await client.request(dictationPath + '/assignment/take');
+        if (disposed || res?.outcome !== 'ok') return;
+        take.value = { ...take.value, may: res.data?.may_take === true, member: res.data?.member === true };
+    }
+
+    /** One click: assign the dictation to the current typist, then take the write lease. */
+    async function takeAndWrite() {
+        if (disposed || !take.value.may || take.value.busy) return false;
+        take.value = { ...take.value, busy: true, message: '', error: '' };
+        // Keep the key after an unknown outcome so a retry cannot assign twice.
+        takeKey = takeKey || globalThis.crypto.randomUUID();
+        const res = await client.request(dictationPath + '/assignment/take', { method: 'POST', idempotencyKey: takeKey });
+        if (disposed) return false;
+        if (res?.outcome !== 'ok') {
+            const gone = res?.outcome === 'conflict' || res?.status === 409;
+            if (gone || res?.outcome === 'permission') takeKey = null;
+            take.value = { ...take.value, busy: false, may: gone ? false : take.value.may,
+                error: gone ? TEXT.takeGone : TEXT.takeFailed };
+            return false;
+        }
+        takeKey = null;
+        take.value = { ...take.value, may: false };
+        await editor.acquire();
+        if (disposed) return false;
+        const writable = Boolean(editor.canEdit.value);
+        take.value = { ...take.value, busy: false, message: writable ? TEXT.takeDone : '' };
+        return writable;
     }
 
     async function refreshAsrWait() {
@@ -1112,13 +1155,14 @@ export function createCorrectionViewController(options) {
             leaseOperation = null;
         }
     };
-    const leaseRun = { acquire: runLease(editor.acquire), release: () => endSession(false), takeOver: runLease(editor.takeOver) };
+    const leaseRun = { acquire: runLease(editor.acquire), release: () => endSession(false), takeOver: runLease(editor.takeOver),
+        take: runLease(takeAndWrite) };
     const resumeAutomaticLease = runLease(async () => {
         await opening;
         if (ready.value && editor.lease.value.status !== 'held') await acquireAutomaticLease();
     });
     const leaseButtons = () => editor.availableLeaseActions()
-        .filter((a) => typeof leaseRun[a.id] === 'function' && (!asrWait.value || a.id !== 'acquire'))
+        .filter((a) => typeof leaseRun[a.id] === 'function' && (!(asrWait.value || take.value.may) || a.id !== 'acquire'))
         .map((a) => a.id === 'release' ? {
             ...a, label: editor.lease.value.releaseUnconfirmed ? 'Erneut versuchen' : 'Bearbeitung beenden',
         } : a);
@@ -1160,8 +1204,10 @@ export function createCorrectionViewController(options) {
     }
 
     async function open() {
+        const taking = loadTake();
         const waiting = v8 && refreshAsrWait();
         if (opts.openMode === 'correction') {
+            await taking;
             await waiting;
             if (disposed) return null;
             await acquireAutomaticLease();
@@ -1339,7 +1385,7 @@ export function createCorrectionViewController(options) {
         recordingId: () => opts.recordingId || editor.audio.value.recordingId || null,
         peaksKey, peaksFetch, playRange,
         stepSeconds, togglePlayback,
-        leaseRun, leaseButtons,
+        leaseRun, leaseButtons, take, takeAndWrite: leaseRun.take,
         asrWait, asrSkipBusy, asrSkipError, asrSkipStatus, skipAsr, ownReportDraft, detailPeople,
         pedalStatus, pedalMapped: () => Boolean(pedalStatus.value) && pedalStatus.value !== pedalNoneText, pedalReady: () => pedalReady, pedal: () => pedal, setPedalSettings,
         start, setActive, load, save, setText, reloadLatest, keepMine, takeServer, compare: () => saver.compare(), close, finishReport, dispose, syncRevision,
@@ -2321,7 +2367,7 @@ export const CorrectionBody = {
             formatDictationReference,
             c, FOCUS, MODES, box, styleFor, TEXT, showDiff, finishOptions, finishWorkflow, onFinishKeydown,
             ...playbackOutput, bindEditorAudio,
-            ownReportDraft: c.ownReportDraft, handmicTried, authorView, detailPeople: c.detailPeople, reportSend, reportSubmitted, sendShortcut, sendLater, onReportSent, leaveSentReport,
+            ownReportDraft: c.ownReportDraft, take: c.take, handmicTried, authorView, detailPeople: c.detailPeople, reportSend, reportSubmitted, sendShortcut, sendLater, onReportSent, leaveSentReport,
             reloadDialog, requestReload, finishReloadPrompt, reloadBusy: c.reloadBusy, reloadMessage: c.reloadMessage,
             SESSION_FORMATS, fileInput, onSessionFile, fileAction: c.fileAction, fileMessage: c.fileMessage, fileError: c.fileError,
             leaseBar, sessionReviewOpen, dismissSessionReview, SessionVocabularyReview,
@@ -2405,7 +2451,7 @@ export const CorrectionBody = {
       <div class="document-title">
         <UiIcon name="snippet" />
         <h2 style="font-weight: 700; color: var(--v8-text)">{{ TEXT.dictation }}</h2>
-        <details v-if="!authorView" class="document-id">
+        <details v-if="!authorView && currentUser?.role === 'admin'" class="document-id">
           <summary :title="dictationId"><span aria-hidden="true">{{ formatDictationReference(dictationId) }}</span><span class="sr-only">Vollständige Diktatkennung {{ dictationId }}</span></summary>
           <span class="document-id-full">{{ dictationId }}</span>
         </details>
@@ -2455,6 +2501,9 @@ export const CorrectionBody = {
     <div ref="leaseBar" class="live-inline-status" role="group" :aria-label="TEXT.lease" data-testid="lease-bar"
          style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
       <span role="status" aria-live="polite" :style="{ color: lease.surface.color }">{{ ownReportDraft && !lease.writable ? '' : lease.message }}</span>
+      <button v-if="take.may && !canEdit" type="button" class="button primary" :style="FOCUS" style="min-height: 48px"
+              :disabled="take.busy || loading || sessionReviewOpen || Boolean(fileAction)"
+              data-testid="take-and-write" @click="c.takeAndWrite()">{{ take.busy ? TEXT.takeBusy : TEXT.take }}</button>
       <button v-for="b in c.leaseButtons()" :key="b.id" type="button" :class="['button', 'small', b.id === 'acquire' && !ownReportDraft ? 'primary' : '']"
               :style="FOCUS" style="min-height: 48px" :disabled="b.disabled || sessionReviewOpen || Boolean(fileAction)"
               :data-action="b.id" @click="c.leaseRun[b.id]()">{{ b.label }}</button>
@@ -2462,6 +2511,8 @@ export const CorrectionBody = {
               style="min-height: 48px" :disabled="!handmicModel.canPair" data-testid="handmic-pair"
               @click="handmicTried = true; c.handmic.pair()">Handmikrofon koppeln</button>
     </div>
+    <p v-if="take.message" role="status" class="note" data-testid="take-status">{{ take.message }}</p>
+    <p v-if="take.error" role="alert" class="note" :style="box('error')" data-testid="take-error">{{ take.error }}</p>
     <p v-if="openMode !== 'player' && handmicModel && (handmicTried || !handmicModel.canPair)" role="status" aria-live="polite" data-testid="handmic-status"
        style="margin: 0 0 var(--ui-space-2); color: var(--v8-text)">{{ handmicModel.message }}</p>
 
@@ -2640,8 +2691,9 @@ export const CorrectionBody = {
         <p v-if="manual && !asrWait && !asrSkipStatus" class="template-meta" role="note">{{ TEXT.manual }}</p>
         <p v-if="toolStatus()" class="template-meta" role="status" data-testid="toolbar-reason">{{ toolStatus() }}</p>
         <!-- UX-02: one read-only line above the text; the lease bar already offers «Übernehmen und bearbeiten», so that case stays for screen readers only. -->
-        <p v-if="!canEdit && !loading && !asrWait" id="ccv-readonly" class="template-meta" :class="{ 'sr-only': !editAllowed && lease.mayAcquire !== false }"
-           :role="editAllowed ? null : 'status'" style="margin: 0">{{ editAllowed ? fileMessage : (lease.mayAcquire === false ? TEXT.readOnlyAccess : TEXT.readOnly) }}</p>
+        <!-- C8-B1: a Sekretariat member who may take sees the take button in the lease bar; without the right a plain hint replaces the dead text. -->
+        <p v-if="!canEdit && !loading && !asrWait" id="ccv-readonly" class="template-meta" :class="{ 'sr-only': !editAllowed && (take.may || lease.mayAcquire !== false) }"
+           :role="editAllowed ? null : 'status'" style="margin: 0">{{ editAllowed ? fileMessage : take.may ? TEXT.readOnlyTake : (lease.mayAcquire === false ? (take.member ? TEXT.readOnlyMember : TEXT.readOnlyAccess) : TEXT.readOnly) }}</p>
 
         <div class="writing-surface" :class="{ 'has-word-sync': inlineWord }">
           <p v-if="documentMode" role="status" class="sr-only">{{ documentFeedback }}</p>
