@@ -2968,7 +2968,7 @@
      "audio_only_mode": false,
      "code": "file_too_large_max",
      "effective_limit_mb": 1.0,
-     "error": "Datei zu gro\u00df. Die maximale Gr\u00f6\u00dfe betr\u00e4gt 1 MB.",
+     "error": "Datei zu gross. Die maximale Gr\u00f6sse betr\u00e4gt 1 MB.",
      "max_size_mb": 1.0
     },
     "status": 413
@@ -2978,7 +2978,7 @@
      "audio_only_mode": true,
      "chunking_enabled": false,
      "code": "extracted_audio_too_large",
-     "error": "Das extrahierte Audio ist 1 MB gro\u00df und \u00fcberschreitet das Limit von 1 MB f\u00fcr gespeicherte Dateien. Aktivieren Sie die Aufteilung in Abschnitte in den Admin-Einstellungen (ENABLE_CHUNKING=true) oder verwenden Sie ein k\u00fcrzeres Quellvideo bzw. eines mit niedrigerer Bitrate.",
+     "error": "Das extrahierte Audio ist 1 MB gross und \u00fcberschreitet das Limit von 1 MB f\u00fcr gespeicherte Dateien. Aktivieren Sie die Aufteilung in Abschnitte in den Admin-Einstellungen (ENABLE_CHUNKING=true) oder verwenden Sie ein k\u00fcrzeres Quellvideo bzw. eines mit niedrigerer Bitrate.",
      "extracted_audio_mb": "<size>",
      "max_size_mb": 1.0
     },
@@ -6064,7 +6064,7 @@
      "audio_only_mode": false,
      "code": "file_too_large_max",
      "effective_limit_mb": 1.0,
-     "error": "Datei zu gro\u00df. Die maximale Gr\u00f6\u00dfe betr\u00e4gt 1 MB.",
+     "error": "Datei zu gross. Die maximale Gr\u00f6sse betr\u00e4gt 1 MB.",
      "max_size_mb": 1.0
     },
     "status": 413
@@ -6368,7 +6368,7 @@
      "audio_only_mode": true,
      "code": "file_too_large_max",
      "effective_limit_mb": 1.0,
-     "error": "Datei zu gro\u00df. Die maximale Gr\u00f6\u00dfe betr\u00e4gt 1 MB.",
+     "error": "Datei zu gross. Die maximale Gr\u00f6sse betr\u00e4gt 1 MB.",
      "max_size_mb": 1.0
     },
     "status": 413
@@ -6619,7 +6619,7 @@
      "audio_only_mode": true,
      "chunking_enabled": false,
      "code": "extracted_audio_too_large",
-     "error": "Das extrahierte Audio ist 1 MB gro\u00df und \u00fcberschreitet das Limit von 1 MB f\u00fcr gespeicherte Dateien. Aktivieren Sie die Aufteilung in Abschnitte in den Admin-Einstellungen (ENABLE_CHUNKING=true) oder verwenden Sie ein k\u00fcrzeres Quellvideo bzw. eines mit niedrigerer Bitrate.",
+     "error": "Das extrahierte Audio ist 1 MB gross und \u00fcberschreitet das Limit von 1 MB f\u00fcr gespeicherte Dateien. Aktivieren Sie die Aufteilung in Abschnitte in den Admin-Einstellungen (ENABLE_CHUNKING=true) oder verwenden Sie ein k\u00fcrzeres Quellvideo bzw. eines mit niedrigerer Bitrate.",
      "extracted_audio_mb": "<size>",
      "max_size_mb": 1.0
     },
@@ -6781,7 +6781,7 @@
      "audio_only_mode": true,
      "chunking_enabled": false,
      "code": "extracted_audio_too_large",
-     "error": "Das extrahierte Audio ist 1 MB gro\u00df und \u00fcberschreitet das Limit von 1 MB f\u00fcr gespeicherte Dateien. Aktivieren Sie die Aufteilung in Abschnitte in den Admin-Einstellungen (ENABLE_CHUNKING=true) oder verwenden Sie ein k\u00fcrzeres Quellvideo bzw. eines mit niedrigerer Bitrate.",
+     "error": "Das extrahierte Audio ist 1 MB gross und \u00fcberschreitet das Limit von 1 MB f\u00fcr gespeicherte Dateien. Aktivieren Sie die Aufteilung in Abschnitte in den Admin-Einstellungen (ENABLE_CHUNKING=true) oder verwenden Sie ein k\u00fcrzeres Quellvideo bzw. eines mit niedrigerer Bitrate.",
      "extracted_audio_mb": "<size>",
      "max_size_mb": 1.0
     },
@@ -6800,7 +6800,7 @@
      "audio_only_mode": false,
      "code": "file_too_large_max",
      "effective_limit_mb": 1.0,
-     "error": "Datei zu gro\u00df. Die maximale Gr\u00f6\u00dfe betr\u00e4gt 1 MB.",
+     "error": "Datei zu gross. Die maximale Gr\u00f6sse betr\u00e4gt 1 MB.",
      "max_size_mb": 1.0
     },
     "status": 413
@@ -7107,7 +7107,7 @@
      "audio_only_mode": false,
      "code": "file_too_large_max",
      "effective_limit_mb": 1.0,
-     "error": "Datei zu gro\u00df. Die maximale Gr\u00f6\u00dfe betr\u00e4gt 1 MB.",
+     "error": "Datei zu gross. Die maximale Gr\u00f6sse betr\u00e4gt 1 MB.",
      "max_size_mb": 1.0
     },
     "status": 413
@@ -7125,7 +7125,7 @@
      "audio_only_mode": false,
      "code": "file_too_large_max",
      "effective_limit_mb": 1.0,
-     "error": "Datei zu gro\u00df. Die maximale Gr\u00f6\u00dfe betr\u00e4gt 1 MB.",
+     "error": "Datei zu gross. Die maximale Gr\u00f6sse betr\u00e4gt 1 MB.",
      "max_size_mb": 1.0
     },
     "status": 413
@@ -7158,7 +7158,7 @@
      "audio_only_mode": false,
      "code": "file_too_large_max",
      "effective_limit_mb": 1.0,
-     "error": "Datei zu gro\u00df. Die maximale Gr\u00f6\u00dfe betr\u00e4gt 1 MB.",
+     "error": "Datei zu gross. Die maximale Gr\u00f6sse betr\u00e4gt 1 MB.",
      "max_size_mb": 1.0
     },
     "status": 413
@@ -7680,7 +7680,7 @@
      "audio_only_mode": false,
      "code": "file_too_large_max",
      "effective_limit_mb": 1.0,
-     "error": "Datei zu gro\u00df. Die maximale Gr\u00f6\u00dfe betr\u00e4gt 1 MB.",
+     "error": "Datei zu gross. Die maximale Gr\u00f6sse betr\u00e4gt 1 MB.",
      "max_size_mb": 1.0
     },
     "status": 413
