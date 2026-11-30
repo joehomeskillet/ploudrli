@@ -398,5 +398,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Some UI tests read static/vendor/js/vue.global.js, which is not in git.
+      # The script uses only the standard library and checks every SHA-256.
+      - name: Download vendor files (pinned, checksum-verified)
+        run: python3 scripts/download_offline_deps.py
+
       - name: Run Vitest
         run: npm test
