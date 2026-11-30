@@ -98,6 +98,8 @@ def create_tables(bind=None) -> None:
                              "recording_type", "VARCHAR(20)")
     add_column_if_not_exists(bind, ClinicDictation.__tablename__,
                              "private_purge_at", "TIMESTAMP")
+    add_column_if_not_exists(bind, ClinicDictationSummary.__tablename__,
+                             "used_personal_template", "BOOLEAN NOT NULL DEFAULT FALSE")
     _private_purge_index.create(bind, checkfirst=True)
 
 
@@ -198,6 +200,7 @@ class ClinicDictationSummary(db.Model):
     dictation_id = db.Column(db.String(36), primary_key=True)
     revision_id = db.Column(db.String(36), nullable=False)
     body = db.Column(db.Text, nullable=False)
+    used_personal_template = db.Column(db.Boolean, nullable=False, server_default=db.false())
     __table_args__ = (
         ForeignKeyConstraint(
             ["dictation_id", "revision_id"],

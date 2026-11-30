@@ -29,12 +29,14 @@ from wtforms.validators import ValidationError
 
 from src.clinic import (
     correction_modes,
+    dictation_summary,
     key_bindings,
     notification_preferences,
     output_preferences,
     pools,
     presets,
     recipient_defaults as rd,
+    recording_templates,
 )
 from src.clinic.admin_dictation_access import _is_active_site_admin
 from src.clinic.last_selection import (
@@ -72,7 +74,7 @@ _STATUS = {
     "preference_read_failed": 503, "preference_write_failed": 503,
     "invalid_transport_policy": 503,
 }
-_TITLES = {400: "Ungültige Anfrage", 401: "Anmeldung erforderlich", 403: "Zugriff verweigert",
+_TITLES = {400: "Ungültige Anfrage", 401: "Anmeldung erforderlich", 403: "Zugriff verweigert", 413: "Vorlage zu lang",
            409: "Versionskonflikt", 412: "Version veraltet", 422: "Auswahl nicht zulässig",
            428: "Voraussetzung fehlt", 503: "Dienst nicht verfügbar"}
 # Flat format ids the output screen saves. Each one is one stored target.
@@ -237,6 +239,8 @@ class PreferenceRoutes:
             ("/key-bindings", "key_bindings", self._key_bindings, ("GET", "PUT", "DELETE")),
             ("/output", "output", self._output, ("GET", "PUT")),
             ("/notifications", "notifications", self._notifications, ("GET", "PUT")),
+            ("/summary-templates", "summary_templates", self._summary_templates, ("GET",)),
+            ("/summary-templates/<kind>", "summary_template", self._summary_template, ("PUT", "DELETE")),
         ):
             bp.add_url_rule(PREFIX + rule, name, self._wrap(view), methods=list(methods))
 
@@ -245,7 +249,7 @@ class PreferenceRoutes:
         if not (current_user.is_authenticated and current_user.is_active
                 and session.get("_user_id") == current_user.get_id()):
             return _problem("unauthenticated", 401)
-        if request.method != "GET":
+        if request.method not in ("GET", "HEAD"):
             try:
                 validate_csrf(request.headers.get("X-CSRF-Token"))
             except ValidationError:
@@ -616,6 +620,48 @@ class PreferenceRoutes:
         except notification_preferences.PreferenceError as error:
             return _problem(error.code, 503 if error.code == "bad_store" else None)
         return jsonify(channels=preference.channels, version=preference.version)
+
+    @staticmethod
+    def _summary_template_item(kind: str):
+        row = dictation_summary.personal_template_row(current_user.id, kind)
+        return dict(recording_type=kind, personal=row is not None,
+                    body_markdown=json.loads(row.value_json) if row else dictation_summary.global_template(kind))
+
+    def _summary_templates(self):
+        if request.args or request.content_length:
+            return _problem("invalid_payload")
+        response = jsonify(items=[self._summary_template_item(kind) for kind in recording_templates.RECORDING_TYPES],
+                           max_chars=recording_templates.SUMMARY_MAX_CHARS)
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    def _summary_template(self, kind: str):
+        if kind not in recording_templates.RECORDING_TYPES or request.args:
+            return _problem("invalid_payload")
+        if request.method == "DELETE":
+            if request.get_data():
+                return _problem("invalid_payload")
+            row = dictation_summary.personal_template_row(current_user.id, kind)
+            if row is not None:
+                db.session.delete(row)
+        else:
+            body = _body()
+            if body.keys() != {"body_markdown"}:
+                return _problem("invalid_payload")
+            try:
+                markdown = recording_templates.normalise_summary(body["body_markdown"])
+            except recording_templates.RecordingTemplateError as error:
+                return _problem(error.code, 413 if error.code == "summary_markdown_too_large" else 422)
+            try:
+                presets.set_preset(dictation_summary.personal_template_key(kind), markdown,
+                                   scope="user", scope_id=current_user.id)
+            except IntegrityError:
+                db.session.rollback()
+                return _problem("conflict")
+        response = jsonify(self._summary_template_item(kind))
+        db.session.commit()
+        response.headers["Cache-Control"] = "no-store"
+        return response
 
 
 def _bindings_json(stored: key_bindings.StoredBindings):
