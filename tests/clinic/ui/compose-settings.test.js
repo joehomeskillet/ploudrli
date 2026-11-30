@@ -12,8 +12,10 @@ const denied = { outcome: 'permission', status: 403, code: 'FORBIDDEN', message:
 // Shapes of routes_preferences.py (recipient-default, workstations/<id>, correction-mode).
 const DEFAULT = { version: 2, mode: 'person', target_ids: ['9'], choice: 'open', overrides: { person: ['9'], staff_pool: [] } };
 const WORKSTATION = {
-    values: { use_speech_recognition: true, language: 'de', theme: 'light' },
-    origins: { use_speech_recognition: 'workstation', language: 'central', theme: 'ceiling' },
+    values: { audio_player_position: 'top', keyboard_shortcuts: true, show_timestamps_simple_view: true,
+        ui_language: 'de', ui_theme: 'focus', theme_color_scheme: 'blue', theme_dark_mode: false },
+    origins: { audio_player_position: 'workstation', keyboard_shortcuts: 'central', show_timestamps_simple_view: 'ceiling',
+        ui_language: 'central', ui_theme: 'workstation', theme_color_scheme: 'workstation', theme_dark_mode: 'workstation' },
     version: 4,
 };
 
@@ -100,7 +102,7 @@ describe('settings view composition', () => {
         expect(view.correction).toBe(CorrectionModes);
     });
 
-    it('renders effective values with their origin from the real API shapes', async () => {
+    it('renders only editor values and their origins from the workstation response', async () => {
         const Vue = fakeVue();
         const client = fakeClient(routes);
         const view = SettingsView.setup({ client, currentUser: { id: 7 }, workstationId: 'ws-1', vue: Vue });
@@ -113,11 +115,13 @@ describe('settings view composition', () => {
             '/preferences/recipient-default', '/preferences/workstations/ws-1',
         ]);
         expect(view.rows()).toEqual([
-            { key: 'use_speech_recognition', origin: 'workstation', label: 'Persönlich', locked: false },
-            { key: 'language', origin: 'central', label: 'Zentral festgelegt', locked: true },
-            { key: 'theme', origin: 'ceiling', label: 'Zentral begrenzt', locked: true },
+            { key: 'audio_player_position', origin: 'workstation', label: 'Persönlich', locked: false },
+            { key: 'keyboard_shortcuts', origin: 'central', label: 'Zentral festgelegt', locked: true },
+            { key: 'show_timestamps_simple_view', origin: 'ceiling', label: 'Zentral begrenzt', locked: true },
         ]);
-        expect(child.view.value.settings.find((x) => x.key === 'language').locked).toBe(true);
+        expect(child.view.value.settings.map(({ key, locked }) => [key, locked])).toEqual([
+            ['audio_player_position', false], ['keyboard_shortcuts', true], ['show_timestamps_simple_view', true],
+        ]);
         expect(view.state.forbidden).toBe(false);
         expect(view.state.denied).toBe(false);
     });

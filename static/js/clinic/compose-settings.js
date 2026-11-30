@@ -35,6 +35,7 @@ import { getPedalWebHid } from './pedal-webhid.js';
 import { createSampleRecorder, createVoiceConsentController } from './voice-consent-ui.js';
 
 const WORKSTATION_PATH = /^\/preferences\/workstations\/[^/]+$/;
+const EDITOR_WORKSTATION_FIELDS = ['audio_player_position', 'keyboard_shortcuts', 'show_timestamps_simple_view', 'editor_autosave'];
 const ACTIVE_POOL_PATH = '/preferences/active-pool';
 
 const ACTIVE_POOL_LABELS = Object.freeze({
@@ -252,7 +253,7 @@ export function createSettingsController(deps) {
     }
 
     function originRows() {
-        return Object.keys(state.origins).map((key) => ({
+        return EDITOR_WORKSTATION_FIELDS.filter((key) => Object.hasOwn(state.origins, key)).map((key) => ({
             key,
             origin: state.origins[key],
             label: originLabel(state.origins[key]),
@@ -860,7 +861,7 @@ export const SETTINGS_TEMPLATE = `
       </section>
     </div>
     <button type="button" class="mt-3" data-testid="settings-toggle-display" aria-controls="clinic-settings-display"
-            :aria-expanded="open === 'display'" @click="toggle('display')">Darstellung an diesem Arbeitsplatz</button>
+            :aria-expanded="open === 'display'" @click="toggle('display')">Schreibplatz-Darstellung</button>
     <section v-show="open === 'display'" id="clinic-settings-display" class="panel mt-3 ${CHILD_BUTTONS} ${CHOICES}">
       <component :is="preferences" :key="'p:' + state.epoch" :recipient-revision="state.recipientRevision"
                  recipient-target="#clinic-settings-recipient-content">
@@ -914,6 +915,7 @@ export const SettingsView = {
         });
         const preferences = Vue.markRaw(createPreferencesComponent(Vue, ctrl.client, {
             workstationId: props.workstationId, issueWorkstation: true, t: props.t || undefined,
+            workstationFields: EDITOR_WORKSTATION_FIELDS,
         }));
         const correction = Vue.markRaw(CorrectionModes);
         const pedal = Vue.markRaw(createPedalSettingsComponent(Vue));
