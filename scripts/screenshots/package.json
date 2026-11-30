@@ -1,8 +1,8 @@
 {
-  "name": "speakr-screenshots",
+  "name": "ploudrli-screenshots",
   "private": true,
   "type": "module",
-  "description": "Reproducible documentation screenshots for Speakr",
+  "description": "Reproducible documentation screenshots for Ploudrli",
   "scripts": {
     "capture": "node capture.mjs"
   },
