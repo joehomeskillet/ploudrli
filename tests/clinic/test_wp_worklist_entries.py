@@ -111,10 +111,11 @@ def scene():
         )
 
 
-def test_author_sees_own_and_assigned_typist_sees_only_assignments(scene):
+def test_author_sees_own_and_typist_sees_assignments_and_untaken_pool_dictations(scene):
     with app.app_context():
         assert _ids(scene["author"]) == {scene["own"], scene["unassigned"]}
-        assert _ids(scene["typist"]) == {scene["own"]}
+        # Owner Q-WORKLIST-POOL (C8-B1): a Sekretariat member also sees the untaken dictations of the pool.
+        assert _ids(scene["typist"]) == {scene["own"], scene["unassigned"]}
         assert _ids(scene["other"]) == {scene["foreign_item"]}
 
 
@@ -170,7 +171,8 @@ def test_locked_row_keeps_assignment_and_hides_notes(scene, monkeypatch):
 
         monkeypatch.setattr(routes_dictation_properties, "content_unlocked",
                             lambda actor, did: (actor, did) != (scene["typist"], scene["own"]))
-        locked, = worklist_entries.load_entries(scene["typist"])
+        locked = next(entry for entry in worklist_entries.load_entries(scene["typist"])
+                      if entry.row["dictation_id"] == scene["own"])
         assert locked.row["notes"] == ""
         assert locked.row["recipient"] == "Tina Schreibkraft"
         assert locked.row["assigned_at"] == "2026-11-27T08:30:00Z"

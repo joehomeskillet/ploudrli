@@ -39,7 +39,10 @@ _COMMAND_PROBLEMS = {
     'IDEMPOTENCY_CONFLICT': (409, 'Anfrageschlüssel bereits verwendet'),
     'INELIGIBLE_RECIPIENT': (422, 'Empfänger nicht zulässig'),
     'AUDIT_UNAVAILABLE': (503, 'Auditprotokoll nicht verfügbar'),
+    'NOT_TAKEABLE': (409, 'Diktat kann nicht mehr übernommen werden'),
 }
+# Q-WORKLIST-POOL: a Sekretariat member takes an unassigned dictation that still has to be written.
+_TAKE_STATES = frozenset({workflow.TO_WRITE, workflow.TO_CORRECT})
 
 
 def _problem(status, code, title):
@@ -86,6 +89,29 @@ def _eligible(dictation):
         return recipient_defaults.eligible_user_ids(dictation.pool_id) if dictation.pool_id else ()
     except recipient_defaults.RecipientDefaultError:
         return ()  # Legacy rows may lack a current author pool.
+
+
+def _take_facts(dictation_id, *, lock=False):
+    """Dictation, workflow row, Sekretariat membership and whether the actor may take it now.
+
+    Hidden or not viewable dictations are 404. Membership means an active member of a
+    routable staff pool linked to the dictation's author pool (the assignment candidates).
+    Taking also needs the edit right, the same right the write lease checks.
+    """
+    from src.clinic import policy, pool_policy
+
+    row = db.session.get(ClinicDictation, str(dictation_id), populate_existing=lock, with_for_update=lock)
+    actor = current_user.id
+    if row is None or not row.is_report:
+        abort(404)
+    subject = policy.build_subject(actor)
+    if not pool_policy.decide(subject, 'view', row).allowed:
+        abort(404)
+    item = db.session.get(workflow.ClinicWorkflowDictation, row.id, with_for_update=lock)
+    member = actor in _eligible(row)
+    may_take = (member and item is not None and item.status in _TAKE_STATES and item.assignee_user_id is None
+                and pool_policy.decide(subject, 'edit', row).allowed)
+    return row, item, member, bool(may_take)
 
 
 def _end_previous_assignment(item, dictation, actor):
@@ -181,6 +207,52 @@ def create_blueprint(run_once: RunOnce) -> Blueprint:
 
         try:
             result = run_once((actor, 'assignment', dictation.id, key), digest, operation)
+        except CommandProblem as error:
+            code = str(error)
+            if code not in _COMMAND_PROBLEMS:
+                raise
+            status, title = _COMMAND_PROBLEMS[code]
+            return _problem(status, code, title)
+        return jsonify(result), 200, {'ETag': result['etag']}
+
+    @bp.get(f'{PATH}/take')
+    def take_state(dictation_id):
+        _row, _item, member, may_take = _take_facts(dictation_id)
+        return jsonify(may_take=may_take, member=member)
+
+    @bp.post(f'{PATH}/take')
+    def take(dictation_id):
+        """Q-WORKLIST-POOL: a Sekretariat member assigns an untaken dictation to herself."""
+        dictation, _item, _member, _may = _take_facts(dictation_id, lock=True)
+        try:
+            key = str(UUID(request.headers.get('Idempotency-Key', '')))
+        except ValueError:
+            abort(400)
+        if request.get_data():
+            abort(400)
+        actor = current_user.id
+
+        def operation():
+            row, item, _member, may_take = _take_facts(dictation.id, lock=True)
+            if not may_take:
+                raise CommandProblem('NOT_TAKEABLE')
+            bumped = db.session.execute(update(ClinicDictation).where(
+                ClinicDictation.id == row.id, ClinicDictation.version_counter == row.version_counter,
+            ).values(version_counter=row.version_counter + 1))
+            if bumped.rowcount != 1:
+                raise CommandProblem('NOT_TAKEABLE')
+            item.assignee_user_id = actor
+            item.assigned_at = datetime.now(timezone.utc)
+            recording = db.session.get(Recording, row.recording_id)
+            if audit.record_in_tx('recording.edited', recording=recording, actor_kind='session',
+                                  actor_user_id=actor, target_user_id=actor,
+                                  details={'fields': ['assignee', f'dictation:{row.id}']}, force=True) is None:
+                raise CommandProblem('AUDIT_UNAVAILABLE')
+            return dict(dictation_id=row.id, assignee_user_id=actor,
+                        version=row.version_counter, etag=dictation_etag(row))
+
+        try:
+            result = run_once((actor, 'take', dictation.id, key), sha256(b'take').hexdigest(), operation)
         except CommandProblem as error:
             code = str(error)
             if code not in _COMMAND_PROBLEMS:
