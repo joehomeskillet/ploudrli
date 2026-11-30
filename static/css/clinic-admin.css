@@ -340,7 +340,7 @@
     color: var(--text-primary);
 }
 .cadm-chip--empty { padding: 2px var(--sp-3); background: transparent; border-style: dashed; color: var(--text-muted); }
-.cadm-chip .btn { min-height: 24px; min-width: 24px; padding: 0 var(--sp-1); border-radius: var(--radius-pill); }
+.cadm-chip .btn { min-height: var(--v8-action-min, 44px); min-width: 24px; padding: 0 var(--sp-1); border-radius: var(--radius-pill); }
 .cadm-rows { margin: 0; padding: 0; list-style: none; border: var(--border-hairline) solid var(--border-primary); border-radius: var(--radius-md); }
 .cadm-rows > li {
     display: flex;
@@ -452,7 +452,7 @@
     border-color: var(--ink);
     font-size: var(--fs-body);
     padding-inline: var(--sp-4);
-    min-height: 42px;
+    min-height: var(--v8-action-min, 44px);
 }
 .cadm .v8-admin-page .head-actions .primary:hover,
 .cadm .v8-admin-page .cadm-form__actions .btn--primary:hover { background: var(--brand2); }
@@ -477,7 +477,7 @@
 }
 .cadm .v8-admin-page .cadm-table .pill-status--success,
 .cadm .v8-admin-page .cadm-table .pill-status--info { color: var(--v8-text-2); background: var(--soft); }
-.cadm .v8-admin-page .cadm-actions .btn { min-width: 36px; min-height: 36px; }
+.cadm .v8-admin-page .cadm-actions .btn { min-width: 36px; min-height: var(--v8-action-min, 44px); }
 .cadm .clinic-authors-view { padding-inline: 0; max-width: none; }
 .cadm #authors-title { font-size: var(--fs-title); }
 .cadm .clinic-authors-view > .stats { margin-top: var(--sp-4); }
@@ -754,8 +754,8 @@
 .cadm .clinic-jobs-view .cadm-jobs-filter .field { min-width: 0; }
 .cadm .clinic-jobs-view .cadm-jobs-filter :is(select, button) {
     box-sizing: border-box;
-    height: 38px;
-    min-height: 38px;
+    height: var(--v8-action-min, 44px);
+    min-height: var(--v8-action-min, 44px);
 }
 .cadm .clinic-jobs-view .cadm-jobs-filter select { appearance: none; font-weight: 400; }
 .cadm .clinic-jobs-view .cadm-jobs-filter button { font-size: 13px; }
