@@ -213,30 +213,26 @@ def test_suggestions_survive_an_unreadable_transcript(ctx):
 
 # ------------------------------------------------------------------ API
 
-def test_api_v1_delete_audio_refusals(ctx):
+def _hard_delete_lock(resp):
+    """The clinic guard refuses the locked hard delete (clinical_user_hard_delete)."""
+    body = resp.get_json(silent=True) or {}
+    return (resp.status_code == 403 and body.get('code') == 'clinic_feature_disabled'
+            and body.get('feature') == 'clinical_user_hard_delete')
+
+
+def test_api_v1_delete_audio_is_refused_for_everyone(ctx):
     owner, other = _user(), _user()
     done, busy = _rec(owner), _rec(owner, status="PROCESSING")
     c = _client(owner)
-    assert c.post('/api/v1/recordings/99999999/delete-audio').status_code == 404
-    assert _client(other).post(f'/api/v1/recordings/{done.id}/delete-audio').status_code == 404
-    assert c.post(f'/api/v1/recordings/{busy.id}/delete-audio').status_code == 409
-    with patch.dict(os.environ, {"USERS_CAN_DELETE": "false"}):
-        from src.models import SystemSetting
-        from src.app import db
-        row = SystemSetting.query.filter_by(key='users_can_delete').first()
-        saved = row.value if row else None
-        SystemSetting.set_setting('users_can_delete', 'false', setting_type='boolean')
-        try:
-            assert c.post(f'/api/v1/recordings/{done.id}/delete-audio').status_code == 403
-        finally:
-            if saved is None:
-                SystemSetting.query.filter_by(key='users_can_delete').delete()
-            else:
-                SystemSetting.set_setting('users_can_delete', saved, setting_type='boolean')
-            db.session.commit()
-    with patch("src.services.retention.get_storage_service", return_value=MagicMock()):
-        assert c.post(f'/api/v1/recordings/{done.id}/delete-audio').status_code == 200
-        assert c.post(f'/api/v1/recordings/{done.id}/delete-audio').status_code == 409
+    storage = MagicMock()
+    with patch("src.services.retention.get_storage_service", return_value=storage):
+        assert _hard_delete_lock(c.post('/api/v1/recordings/99999999/delete-audio'))
+        assert _hard_delete_lock(_client(other).post(f'/api/v1/recordings/{done.id}/delete-audio'))
+        assert _hard_delete_lock(c.post(f'/api/v1/recordings/{busy.id}/delete-audio'))
+        assert _hard_delete_lock(c.post(f'/api/v1/recordings/{done.id}/delete-audio'))
+    storage.delete.assert_not_called()
+    db.session.expire_all()
+    assert db.session.get(Recording, done.id).audio_deleted_at is None
 
 
 def test_api_v1_batch_archives(ctx):
@@ -262,9 +258,10 @@ def test_web_tag_title_prompt(ctx):
 
 def test_web_refusals_for_the_new_routes(ctx):
     user = _user()
+    own = _rec(user)  # the clinic guard answers 404 for an id the caller does not own
     c = _client(user)
     assert c.post('/recording/99999999/toggle_archive').status_code == 404
-    assert c.post('/api/recordings/bulk-toggle', json={"recording_ids": [1], "field": "nope", "value": True}).status_code == 400
+    assert c.post('/api/recordings/bulk-toggle', json={"recording_ids": [own.id], "field": "nope", "value": True}).status_code == 400
 
 
 def test_folder_title_prompt_can_be_set_and_cleared(ctx):
@@ -286,7 +283,8 @@ def test_folder_title_prompt_can_be_set_and_cleared(ctx):
         SystemSetting.set_setting('enable_folders', 'true' if previous else 'false', setting_type='boolean')
 
 
-def test_speaker_endpoints_refuse_other_users_and_bulk_delete_takes_samples(ctx):
+def test_the_locked_speaker_endpoints_refuse_everyone_and_keep_samples(ctx):
+    """The stock speaker routes are locked (SA-25/SA-53, speaker_identification)."""
     owner, other = _user(), _user()
     sp = Speaker(user_id=owner.id, name="Ana")
     db.session.add(sp)
@@ -294,10 +292,12 @@ def test_speaker_endpoints_refuse_other_users_and_bulk_delete_takes_samples(ctx)
     rec = _rec(owner, {"SPEAKER_00": person()})
     _stored_sample(sp, rec, "SPEAKER_00", person())
     sample_id = SpeakerVoiceSample.query.filter_by(speaker_id=sp.id).one().id
-    assert _client(other).get(f'/speakers/{sp.id}/voice_samples').status_code == 404
-    assert _client(owner).delete(f'/speakers/{sp.id}/voice_samples/99999999').status_code == 404
-    assert _client(owner).delete('/speakers/delete_all').status_code == 200
-    assert db.session.get(SpeakerVoiceSample, sample_id) is None
+    assert _client(other).get(f'/speakers/{sp.id}/voice_samples').status_code == 403
+    assert _client(owner).delete(f'/speakers/{sp.id}/voice_samples/99999999').status_code == 403
+    locked = _client(owner).delete('/speakers/delete_all')
+    assert locked.status_code == 403 and locked.get_json()['feature'] == 'speaker_identification'
+    db.session.expire_all()
+    assert db.session.get(SpeakerVoiceSample, sample_id) is not None
 
 
 # ------------------------------------------------------------ deletion

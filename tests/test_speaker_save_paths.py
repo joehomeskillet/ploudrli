@@ -135,23 +135,29 @@ def test_is_me_without_a_name_uses_the_account_name(ctx):
     assert json.loads(db.session.get(Recording, rec.id).transcription)[1]["speaker"] == "Owner Person"
 
 
-def test_search_top_lists_most_used_without_a_query(ctx):
+def _search_locked(resp):
+    """The stock speaker search is locked (SA-25/SA-53, speaker_identification)."""
+    body = resp.get_json() or {}
+    return (resp.status_code == 403 and body.get("code") == "clinic_feature_disabled"
+            and body.get("feature") == "speaker_identification")
+
+
+def test_the_stock_speaker_search_is_locked_without_a_query(ctx):
     user = _user()
     for name, count in (("Rare", 1), ("Frequent", 9), ("Middle", 4)):
         db.session.add(Speaker(name=name, user_id=user.id, use_count=count))
     db.session.commit()
     c = _client(user)
-    assert c.get("/speakers/search?q=").get_json() == []
-    names = [s["name"] for s in c.get("/speakers/search?top=1").get_json()]
-    assert names == ["Frequent", "Middle", "Rare"]
-    assert [s["name"] for s in c.get("/speakers/search?q=mid&top=1").get_json()] == ["Middle"]
+    assert _search_locked(c.get("/speakers/search?q="))
+    assert _search_locked(c.get("/speakers/search?top=1"))
+    assert _search_locked(c.get("/speakers/search?q=mid&top=1"))
 
 
-def test_search_matches_percent_and_underscore_literally(ctx):
+def test_the_stock_speaker_search_is_locked_for_like_wildcards(ctx):
     user = _user()
     for name in ("Dana_Ops", "DanaXOps", "Team 100%", "Team 1000"):
         db.session.add(Speaker(name=name, user_id=user.id, use_count=1))
     db.session.commit()
     c = _client(user)
-    assert [s["name"] for s in c.get("/speakers/search", query_string={"q": "a_o"}).get_json()] == ["Dana_Ops"]
-    assert [s["name"] for s in c.get("/speakers/search", query_string={"q": "100%"}).get_json()] == ["Team 100%"]
+    assert _search_locked(c.get("/speakers/search", query_string={"q": "a_o"}))
+    assert _search_locked(c.get("/speakers/search", query_string={"q": "100%"}))

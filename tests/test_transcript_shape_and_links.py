@@ -161,7 +161,14 @@ def test_a_rename_follows_the_link_even_when_the_name_drifted(world):
     c = _Client(app, app.response_class, use_cookies=True)
     with c.session_transaction() as sess:
         sess["_user_id"] = str(world["user"])
-    assert c.put(f"/speakers/{world['dana']}", json={"name": "Dana Lee"}).status_code == 200
+    # The stock rename route is locked (speaker_identification); its rename service is used directly.
+    assert c.put(f"/speakers/{world['dana']}", json={"name": "Dana Lee"}).status_code == 403
+    from src.services.speaker_merge import rename_speaker_in_recordings
+    with app.app_context():
+        dana = db.session.get(Speaker, world["dana"])
+        old_name, dana.name = dana.name, "Dana Lee"
+        rename_speaker_in_recordings(world["user"], old_name, "Dana Lee", speaker_id=dana.id, new_speaker_id=dana.id)
+        db.session.commit()
     segs = _stored(world["new"])
     assert (segs[0]["speaker"], segs[0]["speaker_id"]) == ("Dana Lee", world["dana"])
     assert _stored(world["old"])[0]["speaker"] == "Dana Lee"           # unlinked: matched by name

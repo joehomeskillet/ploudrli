@@ -38,6 +38,8 @@
   --ui-touch-min: 48px;
   --ui-font-sans: Inter, 'Segoe UI', system-ui, sans-serif;
   --ui-font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  /* Tab-footer product name until the page writes the version string. */
+  --footer-version-text: "Ploudrli";
 }
 .dark, [data-theme="dark"] {
   color-scheme: dark;

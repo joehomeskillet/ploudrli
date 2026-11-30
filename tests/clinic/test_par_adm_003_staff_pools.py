@@ -22,7 +22,7 @@ def _view_grant(route: pools.ClinicPoolRoute) -> dict[str, object]:
 
 
 def test_par_adm_003_staff_pool_can_have_members_before_any_author_pool() -> None:
-    actor, author, first, second = (_user() for _ in range(4))
+    actor, author, first, second = (_user(admin=i == 0) for i in range(4))  # pool changes need an admin
     staff = pools.create_staff_pool(f"Schreibpool-{_suffix()}", actor_id=actor.id)
     for member in (first, second):
         pools.add_staff_member(staff.id, member.id, actor_id=actor.id)
@@ -43,7 +43,7 @@ def test_par_adm_003_staff_pool_can_have_members_before_any_author_pool() -> Non
 
 
 def test_par_adm_003_members_see_only_their_linked_pairs() -> None:
-    actor, author, north_only, south_only, both = (_user() for _ in range(5))
+    actor, author, north_only, south_only, both = (_user(admin=i == 0) for i in range(5))  # pool changes need an admin
     north_authors = pools.create_author_pool(f"Autoren Nord-{_suffix()}", actor_id=actor.id)
     south_authors = pools.create_author_pool(f"Autoren Süd-{_suffix()}", actor_id=actor.id)
     north_staff = pools.create_staff_pool(f"Schreibpool Nord-{_suffix()}", actor_id=actor.id)
@@ -69,7 +69,7 @@ def test_par_adm_003_members_see_only_their_linked_pairs() -> None:
 
 
 def test_par_adm_003_member_removal_revokes_only_that_members_view() -> None:
-    actor, author, removed, retained = (_user() for _ in range(4))
+    actor, author, removed, retained = (_user(admin=i == 0) for i in range(4))  # pool changes need an admin
     authors = pools.create_author_pool(f"Autorenpool-{_suffix()}", actor_id=actor.id)
     author_membership = pools.add_author_member(authors.id, author.id, actor_id=actor.id)
     staff = pools.create_staff_pool(f"Schreibpool-{_suffix()}", actor_id=actor.id)
@@ -91,7 +91,7 @@ def test_par_adm_003_member_removal_revokes_only_that_members_view() -> None:
 
 
 def test_par_adm_003_link_does_not_create_author_membership() -> None:
-    actor, author, staff_member = (_user() for _ in range(3))
+    actor, author, staff_member = (_user(admin=i == 0) for i in range(3))  # pool changes need an admin
     authors = pools.create_author_pool(f"Autorenpool-{_suffix()}", actor_id=actor.id)
     staff = pools.create_staff_pool(f"Schreibpool-{_suffix()}", actor_id=actor.id)
     pools.add_staff_member(staff.id, staff_member.id, actor_id=actor.id)
@@ -102,7 +102,7 @@ def test_par_adm_003_link_does_not_create_author_membership() -> None:
 
 
 def test_par_adm_003_duplicate_link_is_rejected_and_original_remains() -> None:
-    actor = _user()
+    actor = _user(admin=True)  # pool changes need an admin or a manage_pools grant
     authors = pools.create_author_pool(f"Autorenpool-{_suffix()}", actor_id=actor.id)
     staff = pools.create_staff_pool(f"Schreibpool-{_suffix()}", actor_id=actor.id)
     route = pools.link_staff_pool(authors.id, staff.id, actor_id=actor.id)
@@ -117,7 +117,8 @@ def test_par_adm_003_duplicate_link_is_rejected_and_original_remains() -> None:
 
 
 def test_par_adm_003_duplicate_staff_name_is_rejected_without_changing_original() -> None:
-    actor, author, member, outsider = (_user() for _ in range(4))
+    actor, author, member = (_user(admin=i == 0) for i in range(3))  # pool changes need an admin
+    outsider = _user(admin=True)  # may create pools; the duplicate name stops it
     name = f"Schreibpool-{_suffix()}"
     staff = pools.create_staff_pool(name, actor_id=actor.id)
     pools.add_staff_member(staff.id, member.id, actor_id=actor.id)

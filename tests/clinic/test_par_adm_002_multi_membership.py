@@ -23,9 +23,9 @@ def pool_db() -> Iterator[None]:
         yield
 
 
-def _user() -> User:
+def _user(admin: bool = False) -> User:
     name = f"p{uuid.uuid4().hex[:8]}"
-    user = User(username=name, email=f"{name}@example.invalid", password="x")
+    user = User(username=name, email=f"{name}@example.invalid", password="x", is_admin=admin)
     db.session.add(user)
     db.session.commit()
     return user
@@ -45,7 +45,7 @@ def _dictation(author: User, pool_id: str) -> ClinicDictation:
 
 @pytest.fixture
 def two_pools() -> tuple[int, int, str, str]:
-    actor, member = _user(), _user()
+    actor, member = _user(admin=True), _user()  # pool changes need an admin or a manage_pools grant
     pool_a = pools.create_author_pool("Nord", actor_id=actor.id)
     pool_b = pools.create_author_pool("Süd", actor_id=actor.id)
     for pool in (pool_a, pool_b):
@@ -115,7 +115,7 @@ def test_par_adm_002_duplicate_membership_raises_already_member(two_pools) -> No
 
 def test_par_adm_002_membership_changes_append_history(two_pools) -> None:
     actor, member, pool_a, pool_b = two_pools
-    other = _user().id
+    other = _user(admin=True).id  # a second admin adds this membership
     first_id = pools.ClinicAuthorPoolMember.query.filter_by(pool_id=pool_a, user_id=member).one().id
     second_id = pools.add_author_member(pool_a, other, actor_id=other).id
     before = pools.history()

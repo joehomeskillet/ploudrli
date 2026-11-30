@@ -133,7 +133,7 @@ def test_gap1_resolver_values_are_not_topped_up_with_admin_defaults(ctx):
 
 
 def test_unbound_asr_ignores_admin_defaults_without_legacy_flag(ctx, monkeypatch):
-    monkeypatch.delenv("CLINIC_MODE")
+    monkeypatch.delenv("CLINIC_MODE", raising=False)
     rec = _recording(ctx)
     connector = _connector()
     _run(rec, connector)

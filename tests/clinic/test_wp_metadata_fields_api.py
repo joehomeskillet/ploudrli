@@ -196,7 +196,7 @@ def test_archive_keeps_row_and_audits(env):
 def test_metadata_fields_keep_admin_write_policy_without_mode_flag(env, monkeypatch):
     client_for, _, _, _ = env
     admin, headers = client_for(ADMIN)
-    monkeypatch.delenv("CLINIC_MODE")
+    monkeypatch.delenv("CLINIC_MODE", raising=False)
     assert admin.get(PREFIX).json == {"fields": []}
     assert create(admin, headers).status_code == 201
     user, user_headers = client_for(USER)

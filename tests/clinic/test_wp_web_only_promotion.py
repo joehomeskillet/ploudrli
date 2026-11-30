@@ -135,9 +135,12 @@ def test_invalid_mode_and_missing_session_key_fail_closed(tmp_path, monkeypatch)
         resolve_secret_key(None, "sqlite://", key_file=path, allow_generate=False)
     assert not path.exists()
     monkeypatch.delenv("CLINIC_MODE", raising=False)
-    monkeypatch.setenv("CLINIC_WEB_ONLY","1")
+    monkeypatch.setenv("CLINIC_WEB_ONLY","yes")
     with pytest.raises(RuntimeError, match="requires enabled clinic mode"):
         web_only()
+    # SA-47: there is no mode switch, so a valid "1" no longer needs the retired flag.
+    monkeypatch.setenv("CLINIC_WEB_ONLY","1")
+    assert web_only() is True
 
 
 def test_uninitialized_database_is_refused_without_creating_tables(tmp_path):

@@ -70,15 +70,21 @@ def _storage():
     return storage
 
 
-def test_api_v1_delete_removes_media_through_storage_and_children(ctx):
+def test_api_v1_delete_is_refused_and_keeps_media_and_children(ctx):
+    """The hard delete is locked (clinical_user_hard_delete): nothing is removed."""
     user = _user()
     rec = _rec_with_children(user)
     storage = _storage()
     with patch("src.services.storage.get_storage_service", return_value=storage):
         r = session_client(user.id).delete(f'/api/v1/recordings/{rec.id}')
-    assert r.status_code == 200, r.get_data(as_text=True)
-    storage.delete.assert_called_once_with("local://recordings/2026/09/x.webm", missing_ok=True)
-    assert _gone(rec.id)
+    assert r.status_code == 403, r.get_data(as_text=True)
+    assert r.get_json()['code'] == 'clinic_feature_disabled'
+    assert r.get_json()['feature'] == 'clinical_user_hard_delete'
+    storage.delete.assert_not_called()
+    db.session.expire_all()
+    assert db.session.get(Recording, rec.id) is not None
+    assert SpeakerSnippet.query.filter_by(recording_id=rec.id).count() > 0
+    assert ProcessingJob.query.filter_by(recording_id=rec.id).count() > 0
 
 
 @pytest.mark.parametrize(('endpoint', 'method', 'path'), [

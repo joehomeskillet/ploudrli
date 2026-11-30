@@ -88,7 +88,7 @@ def _actions(result):
 
 def test_same_name_pools_do_not_transfer_rights():
     """X4-001: the shared name is not an id. Kind is the table, not a column."""
-    actor = _user()
+    actor = _user(admin=True)  # pool changes need an admin or a manage_pools grant
     author = _user()
     typist = _user()
     name = "Nord-" + _suffix()
@@ -127,7 +127,7 @@ def test_same_name_pools_do_not_transfer_rights():
 
 
 def test_default_is_own_only():
-    actor = _user()
+    actor = _user(admin=True)  # pool changes need an admin or a manage_pools grant
     alpha = _user()
     beta = _user()
     pool = pools.create_author_pool("Own-" + _suffix(), actor_id=actor.id)
@@ -147,7 +147,7 @@ def test_default_is_own_only():
 
 
 def test_pool_grant_is_limited_to_that_pool_and_those_actions():
-    actor = _user()
+    actor = _user(admin=True)  # pool changes need an admin or a manage_pools grant
     typist = _user()
     pool_a = pools.create_author_pool("A-" + _suffix(), actor_id=actor.id)
     pool_b = pools.create_author_pool("B-" + _suffix(), actor_id=actor.id)
@@ -164,7 +164,7 @@ def test_pool_grant_is_limited_to_that_pool_and_those_actions():
 
 
 def test_all_scope_grant():
-    actor = _user()
+    actor = _user(admin=True)  # pool changes need an admin or a manage_pools grant
     typist = _user()
     pool_a = pools.create_author_pool("AllA-" + _suffix(), actor_id=actor.id)
     pool_b = pools.create_author_pool("AllB-" + _suffix(), actor_id=actor.id)
@@ -176,7 +176,7 @@ def test_all_scope_grant():
 
 
 def test_deny_beats_every_grant():
-    actor = _user()
+    actor = _user(admin=True)  # pool changes need an admin or a manage_pools grant
     author = _user()
     pool_a = pools.create_author_pool("DenyA-" + _suffix(), actor_id=actor.id)
     pool_b = pools.create_author_pool("DenyB-" + _suffix(), actor_id=actor.id)
@@ -220,7 +220,7 @@ def test_deny_beats_every_grant():
 
 
 def test_staff_member_sees_linked_author_pools_only():
-    actor = _user()
+    actor = _user(admin=True)  # pool changes need an admin or a manage_pools grant
     typist = _user()
     pool_a = pools.create_author_pool("LinkA-" + _suffix(), actor_id=actor.id)
     pool_b = pools.create_author_pool("LinkB-" + _suffix(), actor_id=actor.id)
@@ -240,7 +240,7 @@ def test_staff_member_sees_linked_author_pools_only():
 
 
 def test_removing_membership_removes_derived_rights():
-    actor = _user()
+    actor = _user(admin=True)  # pool changes need an admin or a manage_pools grant
     author = _user()
     typist = _user()
     pool = pools.create_author_pool("Drop-" + _suffix(), actor_id=actor.id)
@@ -263,7 +263,7 @@ def test_removing_membership_removes_derived_rights():
 
 
 def test_admin_flag_alone_grants_nothing():
-    actor = _user()
+    actor = _user(admin=True)  # pool changes need an admin or a manage_pools grant
     admin = _user(admin=True)
     author = _user()
     assert admin.is_admin is True
@@ -275,7 +275,7 @@ def test_admin_flag_alone_grants_nothing():
 
 
 def test_history_rows_are_written_and_append_only():
-    actor = _user()
+    actor = _user(admin=True)  # pool changes need an admin or a manage_pools grant
     user = _user()
     pool = pools.create_author_pool("Hist-" + _suffix(), actor_id=actor.id)
     pools.add_author_member(pool.id, user.id, actor_id=actor.id)
