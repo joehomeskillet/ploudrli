@@ -87,10 +87,11 @@ def test_real_app_claims_training_intents_and_reports_refusal(tmp_path):
     assert run.returncode == 0, run.stderr
 
 
-@pytest.mark.parametrize("existing_db", [False, True])
-def test_entrypoint_limits_background_skip_to_one_shot_python(tmp_path, existing_db):
+@pytest.mark.parametrize("legacy_sqlite_file", [False, True])
+def test_entrypoint_limits_background_skip_to_one_shot_python(tmp_path, legacy_sqlite_file):
     data = tmp_path / "data"
-    if existing_db:
+    if legacy_sqlite_file:
+        # A leftover SQLite file of an old installation no longer selects the path.
         (data / "instance").mkdir(parents=True)
         (data / "instance" / "transcriptions.db").touch()
     python = tmp_path / "python"
@@ -115,7 +116,9 @@ def test_entrypoint_limits_background_skip_to_one_shot_python(tmp_path, existing
     schema, admin, server = calls
     assert schema[0] == "true"
     assert schema[1][0] == "-c"
-    assert ("db.create_all()" in schema[1][1]) is not existing_db
+    # One schema step for fresh and existing PostgreSQL databases: importing
+    # the app runs initialize_database(), which creates and migrates.
+    assert schema[1][1] == "from src.app import app; app.app_context().push()"
     assert admin == ["true", ["scripts/docker_create_admin.py"]]
     assert server == [None, ["server"]]
 

@@ -34,7 +34,7 @@ def main():
     env = {k: os.environ[k] for k in ("PATH", "HOME", "LANG", "LC_ALL", "TMPDIR") if k in os.environ}
     env.update(smoke_settings())
     env.update({
-        "SQLALCHEMY_DATABASE_URI": f"sqlite:///{work}/instance/transcriptions.db",
+        "SQLALCHEMY_DATABASE_URI": f"sqlite:///{work}/instance/transcriptions.db", "PLOUDRLI_TEST_SQLITE": "1",
         "UPLOAD_FOLDER": f"{work}/uploads",
         "AUTO_EXPORT_DIR": f"{work}/exports",
         "AUTO_PROCESS_WATCH_DIR": f"{work}/auto-process",
