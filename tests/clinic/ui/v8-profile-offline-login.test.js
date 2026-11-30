@@ -23,7 +23,8 @@ describe('v8-118 settings page structure', () => {
         expect(SETTINGS_TEMPLATE).not.toContain('class="eyebrow"');
         expect(SETTINGS_TEMPLATE).toContain('<h1>{{ labels.title }}</h1>');
         expect(SETTINGS_TEMPLATE).toContain('class="subline"');
-        expect(SETTINGS_TEMPLATE).toContain('class="grid equal"');
+        expect(SETTINGS_TEMPLATE).toContain('v-for="card in cards"');
+        expect(SETTINGS_TEMPLATE).toContain('v-show="open === card"');
         expect(SETTINGS_TEMPLATE.match(/class="panel[ "]/g).length).toBeGreaterThanOrEqual(3);
     });
 
@@ -31,7 +32,7 @@ describe('v8-118 settings page structure', () => {
         expect(SETTINGS_TEMPLATE).toContain('data-testid="clinic-settings-origins"');
         expect(SETTINGS_TEMPLATE).toContain('data-testid="clinic-settings-empty"');
         expect(SETTINGS_TEMPLATE).toContain(':data-key="r.key" :data-origin="r.origin"');
-        expect(SETTINGS_TEMPLATE).toContain('<component :is="pedal">');
+        expect(SETTINGS_TEMPLATE).toContain('<component :is="pedal"');
         expect(SETTINGS_TEMPLATE).toContain('<component :is="consent"');
     });
 

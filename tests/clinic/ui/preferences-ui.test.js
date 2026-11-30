@@ -44,13 +44,13 @@ describe('preferences ui', () => {
         const c = createPreferencesController({ client: makeClient(standardRoutes()), workstationId: 'ws1' });
         expect(await c.load()).toBe(true);
         const v = c.view();
-        expect(v.modes.map((m) => m.value)).toEqual(['all_eligible', 'person', 'staff_pool', 'self_correction']);
+        expect(v.modes.map((m) => m.value)).toEqual(['staff_pool', 'person', 'self_correction', 'all_eligible']);
         expect(v.modes.find((m) => m.selected).value).toBe('person');
         expect(v.settings.find((s) => s.key === 'ui_language')).toMatchObject({ locked: true, lockedLabel: 'Zentral festgelegt' });
         expect(v.settings.find((s) => s.key === 'theme_dark_mode').locked).toBe(false);
         expect(c.setWorkstationValue('ui_language', 'fr')).toBe(false);
         expect(v.a11y.modeGroup.role).toBe('radiogroup');
-        expect(v.labels.save).toBe('Übernehmen');
+        expect(v.labels.save).toBe('Speichern');
     });
 
     it('labels unnamed recipient options without showing their ids', async () => {

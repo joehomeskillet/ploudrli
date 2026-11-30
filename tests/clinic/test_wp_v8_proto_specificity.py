@@ -19,11 +19,14 @@ def test_prototype_element_defaults(browser, live_server, width, height, theme):
     expect(view).to_be_visible()
     assert page.locator("html").evaluate("el => el.classList.contains('dark')") == (theme == "dark")
 
+    view.get_by_test_id("settings-toggle-devices").click()
+    view.get_by_role("button", name="Pedal wird nicht erkannt?").click()
     button = view.locator("[data-testid=clinic-settings-pedal-capture]")
     expect(button).to_have_class("")
     expect(button).to_have_css("padding", "9px 13px")
     expect(button).not_to_have_css("background-color", "rgba(0, 0, 0, 0)")
-    button.focus()
+    page.keyboard.press("Tab")
+    expect(button).to_be_focused()
     expect(button).to_have_css("outline-style", "solid")
     assert button.evaluate("el => parseFloat(getComputedStyle(el).outlineWidth)") >= 2
     expect(view.get_by_role("heading", level=1)).to_have_css("font-size", "30px")
