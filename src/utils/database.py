@@ -23,7 +23,9 @@ from sqlalchemy import inspect, text
 from sqlalchemy.util import asbool
 
 # Arbitrary but fixed key for PostgreSQL advisory locking, derived from a name so
-# it cannot collide with an application lock chosen the same way.
+# it cannot collide with an application lock chosen the same way. The historic
+# 'speakr.' name is a durable key: old and new versions must serialise on the
+# same advisory lock during an update, so it is not renamed.
 _PG_MIGRATION_LOCK_KEY = int.from_bytes(
     hashlib.sha256(b'speakr.startup_migrations').digest()[:4], 'big'
 )
@@ -42,6 +44,8 @@ def _lock_path(engine, kind, digest_input, name=None):
         return f'{database}.{kind}.lock'
 
     digest = hashlib.sha256(digest_input.encode()).hexdigest()[:16]
+    # Durable lock file name: processes of the old and new version on one host
+    # must contend for the same file, so the 'speakr_' prefix stays.
     return os.path.join(tempfile.gettempdir(), f'speakr_{kind}_{digest}.lock')
 
 

@@ -106,6 +106,30 @@ describe('signed-in pages', () => {
         expect(b.values).toEqual({ uiTheme: 'focus', colorScheme: 'rose', darkMode: 'true' });
     });
 
+    it('recover the theme and language a browser saved before the Ploudrli rename (SA-49)', () => {
+        // The localStorage keys are the same as in earlier releases, so the
+        // pre-paint script (theme_bootstrap.html) applies them unchanged.
+        const old = {
+            darkMode: 'true', colorScheme: 'rose', uiTheme: 'focus',
+            'themeBg:dark:rose:focus': 'rgb(10, 20, 30)', preferredLanguage: 'de',
+        };
+        const b = browser(old);
+        const classes = new Set();
+        const styles = [];
+        b.win.document.documentElement.classList = {
+            toggle: (c, on) => { if (on) classes.add(c); else classes.delete(c); },
+            add: (c) => classes.add(c),
+        };
+        b.win.document.head.appendChild = (el) => { if (el.textContent) styles.push(el.textContent); };
+        b.win.matchMedia = () => ({ matches: false });
+        const bootstrap = scripts(read('templates/includes/theme_bootstrap.html').replace(/\{#-?[\s\S]*?-?#\}/g, ''));
+        run(b, [...accountScripts(SIGNED_IN, { dark: null, scheme: null, ui_theme: null }), ...bootstrap, ...uiThemeScripts(THEMES)]);
+        expect([...classes].sort()).toEqual(['dark', 'theme-dark-rose']);
+        expect(styles).toContain('html{background-color:rgb(10, 20, 30)}');
+        expect(b.attrs['data-ui-theme']).toBe('focus');
+        expect(b.values).toEqual(old);
+    });
+
     it('apply the account\'s saved values', () => {
         const b = browser({ uiTheme: 'default', colorScheme: 'blue' });
         run(b, [...accountScripts(SIGNED_IN, { dark: false, scheme: 'emerald', ui_theme: 'cards' }), ...uiThemeScripts(THEMES)]);
