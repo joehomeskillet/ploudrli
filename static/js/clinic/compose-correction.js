@@ -2353,7 +2353,7 @@ export const CorrectionBody = {
         };
     },
     template: `
-<section class="clinic-correction-view editor-page v8-page" data-testid="clinic-correction-view" :data-open-mode="openMode === 'player' ? 'player' : 'correction'" :aria-labelledby="reportSubmitted ? 'ccv-report-sent' : 'ccv-title'" :aria-busy="loading ? 'true' : 'false'"
+<section class="clinic-correction-view editor-page v8-page" data-testid="clinic-correction-view" :data-dictation-id="dictationId" :data-open-mode="openMode === 'player' ? 'player' : 'correction'" :aria-labelledby="reportSubmitted ? 'ccv-report-sent' : 'ccv-title'" :aria-busy="loading ? 'true' : 'false'"
          :data-report-submitted="reportSubmitted || null"
          @keydown.capture="onSectionKeydown">
   <div class="pagehead">
