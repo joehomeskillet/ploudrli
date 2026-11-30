@@ -16,7 +16,7 @@ from wtforms.validators import DataRequired
 
 from src.database import db
 from src.clinic import identity
-from src.clinic.error_pages import wants_json
+from src.clinic.error_pages import _safe_login_next, wants_json
 from src.models import User, SystemSetting, GroupMembership
 from src.utils import is_safe_url
 from src.services import audit, login_lock
@@ -194,9 +194,26 @@ def login():
         csrf.protect()
         data = request.get_json(silent=True) if request.is_json else request.form
         if data is not None and hasattr(data, 'get') and data.get('purpose') in ('activate_local', 'reset_local'):
+            activation_form = (data.get('purpose') == 'activate_local'
+                               and request.args.get('activate') == '1' and not wants_json())
             if current_user.is_authenticated:
+                if activation_form:
+                    return redirect(url_for('recordings.index'), code=303)
                 return jsonify(code='sign_out_first', error='Bitte zuerst abmelden.'), 409
-            return _clinic_redeem(data)
+            response = make_response(_clinic_redeem(data))
+            if not activation_form:
+                return response
+            next_page = _safe_login_next(request.args.get('next'))
+            if response.status_code == 204:
+                flash('Ihr Konto ist aktiviert. Melden Sie sich jetzt mit Ihrem neuen Passwort an.', 'success')
+                return _mark_signed_out(redirect(url_for('auth.login', next=next_page), code=303))
+            error = response.get_json()
+            message = ('Die Passwörter stimmen nicht überein. Geben Sie dasselbe Passwort zweimal ein.'
+                       if error['code'] == 'password_mismatch' else error['error'])
+            flash(message, 'danger')
+            # The shared error handler replaces 4xx/5xx bodies. Return to the
+            # form with the specific message and without resubmitting secrets.
+            return redirect(url_for('auth.login', activate=1, next=next_page), code=303)
     if current_user.is_authenticated:
         return redirect(url_for('recordings.index'))
     stale_session = '_user_id' in session

@@ -1144,16 +1144,15 @@
 .v8-ui.v8-ui [data-testid=clinic-private-recording] header details>summary{display:inline-flex;padding:0 13px;border:1px solid var(--v8-input-line);border-radius:8px;background-color:var(--surface);font-weight:600}
 .v8-ui.v8-ui [data-testid=clinic-private-recording] header>div{align-items:center}
 /* These are fallback sizes: component rules can set a larger target using either axis syntax. */
-:where(
-  .v8-ui :is(button,a):is(.quiet,.btn--quiet,.back-link,.regen-link,.record-list-link,.recorder-overview,.underline,.hover\:underline):not(p a),
-  .v8-ui .clinic-list-page :is(button,a):is(.record-list-link,.record-refresh,.quiet),
-  .v8-ui .recorder-header a.recorder-home-link,
-  .v8-ui :is(.button,.btn,.icon-button,:is(button,a).small),
-  .v8-ui .v8-admin-page :is(td,li) button,
-  .v8-ui :is(.v8-page,.cadm,.v8-chrome) :is(button,a.button,.button),
-  .v8-ui :is(.v8-page,.cadm) details:not(.recorder-settings,.session-files)>summary
-){min-height:var(--v8-action-min,44px)}
-:where(.v8-ui :is(.icon-button,.btn--icon)){min-width:var(--v8-action-min,44px)}
+:where(.v8-ui) :where(button,a):where(.quiet,.btn--quiet,.back-link,.regen-link,.record-list-link,.recorder-overview,.underline,.hover\:underline):where(:not(p a)),
+:where(.v8-ui) :where(.clinic-list-page) :where(button,a):where(.record-list-link,.record-refresh,.quiet),
+:where(.v8-ui) :where(.recorder-header a.recorder-home-link),
+:where(.v8-ui) :where(.button,.btn,.icon-button),
+:where(.v8-ui) :where(button,a):where(.small),
+:where(.v8-ui) :where(.v8-admin-page) :where(td,li) :where(button),
+:where(.v8-ui) :where(.v8-page,.cadm,.v8-chrome) :where(button,a.button,.button),
+:where(.v8-ui) :where(.v8-page,.cadm) :where(details:not(.recorder-settings,.session-files)>summary){min-height:var(--v8-action-min,44px)}
+:where(.v8-ui) :where(.icon-button,.btn--icon){min-width:var(--v8-action-min,44px)}
 @media(pointer:coarse){
   :where(.v8-ui){--v8-action-min:var(--ui-touch-min)}
 }

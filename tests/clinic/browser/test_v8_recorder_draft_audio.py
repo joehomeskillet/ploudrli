@@ -131,6 +131,11 @@ def test_recorder_saves_and_reopens_draft_audio(recorder_app, size, theme):
                 return
 
             editor_url = f"{app_base}/#/diktat/{dictation_id}"
+            # C8-M38, owner Q-PC-AUTOSEND: without a Sekretariat the desktop keeps the draft on the result
+            # view like the phone (was: automatic jump to the editor); «Aufnahme öffnen» leads to the editor.
+            expect(page).to_have_url(recorder_url)
+            expect(view.get_by_test_id("saved-routing")).to_have_text("Versand ans Sekretariat ausstehend")
+            view.get_by_test_id("open-created").click()
             expect(page).to_have_url(editor_url)
             expect(view).to_be_hidden()
             editor = page.get_by_test_id("clinic-correction-view")
