@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 from docx import Document
+import pytest
 
 from test_wp_v8_assignment_route import ROOT, _client, _user
 
@@ -18,12 +19,13 @@ API = '/api/clinic/v1/admin/recording-templates'
 SECRET = 'Synthetische Vorlagenzeile 4711'
 
 
-def test_template_admin_routes_through_real_app(tmp_path):
+@pytest.mark.parametrize('scenario', ['document', 'summary'])
+def test_template_admin_routes_through_real_app(tmp_path, scenario):
     env = {**os.environ, 'CLINIC_MODE': '1', 'SPEAKR_SKIP_BACKGROUND_TASKS': 'true', 'PYTHONPATH': str(ROOT),
            'TRANSCRIPTION_BASE_URL': 'http://127.0.0.1:9/v1',
            'SQLALCHEMY_DATABASE_URI': f'sqlite:///{tmp_path / "templates.db"}',
            'UPLOAD_FOLDER': str(tmp_path / 'uploads')}
-    result = subprocess.run([sys.executable, str(Path(__file__).resolve())], cwd=ROOT,
+    result = subprocess.run([sys.executable, str(Path(__file__).resolve()), scenario], cwd=ROOT,
                             env=env, capture_output=True, text=True, timeout=120, check=False)
     assert result.returncode == 0, result.stdout + result.stderr
 
@@ -118,5 +120,46 @@ def _exercise():
         assert all(SECRET not in json.dumps(row.details) for row in AuditEvent.query.all())
 
 
+def _exercise_summary():
+    from src.app import app
+    from src.database import db
+    from src.init_db import initialize_database
+
+    app.config.update(TESTING=True, WTF_CSRF_ENABLED=True)
+    with app.app_context():
+        initialize_database(app)
+        admin = _user('admin', admin=True)
+        db.session.commit()
+    client, headers = _client(app, admin)
+    path = f'{API}/sitzung'
+    response = client.get(f'{path}/versions/1')
+    assert response.status_code == 200, response.get_data(as_text=True)
+    old = response.json
+    assert old['summary_markdown'] is None
+    assert '### Beschlüsse' in old['default_summary_markdown']
+    body = {'expected_version': 1, 'markdown': old['markdown'], 'letterhead_template_id': None}
+    for value, status in (([], 422), (' \n', 422), ('x\x00', 422), ('x' * 8001, 413)):
+        refused = client.put(path, json={**body, 'summary_markdown': value}, headers=headers)
+        assert refused.status_code == status
+        assert refused.json['code'] == (
+            'summary_markdown_too_large' if status == 413 else 'invalid_summary_markdown')
+
+    saved = client.put(path, json={**body, 'summary_markdown': f'### {SECRET}\r\nText  '}, headers=headers)
+    assert saved.status_code == 200, saved.get_data(as_text=True)
+    assert saved.json['version'] == 2 and saved.json['markdown'] == old['markdown']
+    assert saved.json['summary_markdown'] == f'### {SECRET}\nText'
+    assert client.get(f'{path}/versions/1').json == old
+
+    compatible = client.put(path, json={**body, 'expected_version': 2}, headers=headers)
+    assert compatible.status_code == 200 and compatible.json['version'] == 3
+    assert compatible.json['summary_markdown'] == saved.json['summary_markdown']
+
+    restored = client.put(path, json={**body, 'expected_version': 3, 'summary_markdown': None}, headers=headers)
+    assert restored.status_code == 200 and restored.json['version'] == 4
+    assert restored.json['summary_markdown'] is None
+    assert restored.json['default_summary_markdown'] == old['default_summary_markdown']
+    assert client.get(f'{path}/versions/2').json == saved.json
+
+
 if __name__ == '__main__':
-    _exercise()
+    {'document': _exercise, 'summary': _exercise_summary}[sys.argv[1]]()

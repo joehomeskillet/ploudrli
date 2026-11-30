@@ -378,6 +378,7 @@ export function createPreferencesController(deps) {
             : label('clinic.preferences.mode.' + state.mode);
         const targets = !modeAllowed(d.mode) || !['person', 'staff_pool'].includes(d.mode)
             ? [] : targetOptions(d.mode).map((target) => ({ ...target, selected: d.targetIds.includes(target.value) }));
+        const workstationFields = deps.workstationFields ?? Object.keys(state.workstation.values);
         return {
             title: label('clinic.preferences.title'),
             dirty: recipientDirty || workstationDirty,
@@ -401,7 +402,7 @@ export function createPreferencesController(deps) {
                 value: c, label: label('clinic.preferences.choice.' + c), selected: d.choice === c,
                 disabled: d.mode === 'self_correction' && c !== 'open',
             })),
-            settings: Object.keys(state.workstation.values).map((key) => ({
+            settings: workstationFields.filter((key) => Object.hasOwn(state.workstation.values, key)).map((key) => ({
                 key,
                 label: WORKSTATION_FIELDS[key]?.label || 'Arbeitsplatzwert',
                 options: WORKSTATION_FIELDS[key]?.options,
@@ -411,7 +412,9 @@ export function createPreferencesController(deps) {
                 locked: isLocked(key),
                 lockedLabel: isLocked(key) ? WORKSTATION_ORIGINS[state.workstation.origins[key]] : '',
             })),
-            noOverrides: !Object.keys(state.workstation.origins).length,
+            noOverrides: deps.workstationFields
+                ? !workstationFields.some((key) => Object.hasOwn(state.workstation.origins, key))
+                : !Object.keys(state.workstation.origins).length,
             error: state.error,
             errorSurface,
             notice: state.notice,
@@ -602,7 +605,8 @@ export function createPreferencesComponent(Vue, client, props = {}) {
         template: PANEL_TEMPLATE,
         setup(componentProps = {}) {
             const { controller, view, unsubscribe } = usePreferences(
-                { client, workstationId: props.workstationId || null, issueWorkstation: props.issueWorkstation, t: props.t },
+                { client, workstationId: props.workstationId || null, issueWorkstation: props.issueWorkstation,
+                    workstationFields: props.workstationFields, t: props.t },
                 Vue,
             );
             const selectedTarget = Vue.computed({
