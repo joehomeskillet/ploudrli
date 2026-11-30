@@ -61,8 +61,12 @@ Unter «Neue Aufnahme» fragt Ploudrli zuerst: «Was möchten Sie aufnehmen?»
 
 - **Automatische Textumwandlung.** Bei jeder Aufnahmeart ist «Automatisch in Text umwandeln?» standardmässig auf «Ja» gesetzt. Vor dem Start lässt sich «Nein» wählen. Die Spracherkennung läuft nur auf dem Server der Klinik.
 - **Am Computer.** Nach dem Speichern öffnet sich das Transkript. Ein Bericht öffnet sich im Schreibplatz mit «Ans Sekretariat senden». Private Aufnahmen (Sitzung, Patientengespräch, Persönliche Notizen) öffnen sich nur lesend mit «Text herunterladen».
-- **Auf dem Smartphone.** Smartphones nehmen nur auf; die übrigen Seiten zeigen den Hinweis «Diese Seite ist nur am Computer verfügbar.» Nach dem Speichern erscheint ein grosses Häkchen mit «Gespeichert», und das Aufnahmegerät ist für die nächste Aufnahme bereit. Ein Bericht geht automatisch an das Standard-Sekretariat der diktierenden Person. Ist kein Standard-Sekretariat hinterlegt, bleibt der Bericht ein Entwurf, und nichts wird gesendet.
+- **Auf dem Smartphone.** Smartphones nehmen nur auf; die übrigen Seiten zeigen den Hinweis «Diese Seite ist nur am Computer verfügbar.» Nach dem Speichern erscheint ein grosses Häkchen mit «Aufnahme gespeichert», und das Aufnahmegerät ist für die nächste Aufnahme bereit. Ein Bericht geht automatisch an das Standard-Sekretariat der diktierenden Person. Ist kein Standard-Sekretariat hinterlegt, bleibt der Bericht ein Entwurf, und nichts wird gesendet.
 - **In den Listen** ist die Aufnahmeart bei jeder Aufnahme angezeigt.
+
+<img src="docs/images/clinic/readme/phone-saved.png" alt="Smartphone nach dem Speichern: grosses Häkchen mit «Aufnahme gespeichert» und «Weitere Aufnahme starten»" width="300">
+
+*Nach dem Speichern auf dem Smartphone. Alle gezeigten Daten sind synthetisch.*
 
 ## Oberfläche
 
@@ -105,9 +109,6 @@ Ploudrli enthält nur den Klinikablauf; es gibt keinen zweiten Betriebsmodus. Ni
 
 ### Schreibplatz: Abhören, Korrigieren, Versionen
 
-<img src="docs/images/clinic/readme/schreibplatz.png" alt="Schreibplatz mit Wiedergabe und Korrektureditor für ein synthetisches Testdiktat" width="100%">
-
-*Schreibplatz mit Wiedergabe und Korrektureditor. Alle gezeigten Daten sind synthetisch.*
 
 - Wiedergabe mit 0,5- bis 2-facher Geschwindigkeit, Lautstärkeausgleich nur für die Wiedergabe (das Original bleibt unverändert) und Wortmarkierung mit Mitverfolgen.
 - Fusspedale im Tastaturmodus: Die Funktions- oder Medientasten, die ein Pedal sendet, lassen sich Wiedergabeaktionen zuordnen (Abspielen/Pause, Abspielen bei gedrückter Taste, Zurück, Vor). WebHID wird nicht verwendet.

@@ -61,8 +61,12 @@ Under «Neue Aufnahme» (new recording), Ploudrli first asks «Was möchten Sie 
 
 - **Automatic transcription.** For every recording type, «Automatisch in Text umwandeln?» (convert to text automatically?) is set to «Ja» (yes) by default. You can choose «Nein» (no) before you start. Speech recognition runs only on the clinic's own server.
 - **On a desktop computer.** After saving, the transcript opens. A report opens in the transcription workspace with «Ans Sekretariat senden» (send to the secretariat). Private recordings (meeting, patient conversation, personal notes) open read-only with «Text herunterladen» (download text).
-- **On a phone.** Phones only record; the other pages show the hint «Diese Seite ist nur am Computer verfügbar.» (this page is available on a computer only). After saving, a large check mark with «Gespeichert» (saved) appears, and the recorder is ready for the next recording. A report goes automatically to the author's default secretariat. If no default secretariat is set, the report stays a draft and nothing is sent.
+- **On a phone.** Phones only record; the other pages show the hint «Diese Seite ist nur am Computer verfügbar.» (this page is available on a computer only). After saving, a large check mark with «Aufnahme gespeichert» (recording saved) appears, and the recorder is ready for the next recording. A report goes automatically to the author's default secretariat. If no default secretariat is set, the report stays a draft and nothing is sent.
 - **In the lists**, each recording shows its recording type.
+
+<img src="docs/images/clinic/readme/phone-saved.png" alt="Phone after saving: large check mark with «Aufnahme gespeichert» (recording saved) and «Weitere Aufnahme starten» (start another recording)" width="300">
+
+*After saving on a phone. All data shown is synthetic.*
 
 ## Interface
 
@@ -105,9 +109,6 @@ Ploudrli contains only the clinic workflow; there is no second operating mode. N
 
 ### Transcription workspace: playback, correction, version history
 
-<img src="docs/images/clinic/readme/schreibplatz.png" alt="Transcription workspace with player and correction editor for a synthetic test dictation" width="100%">
-
-*Transcription workspace with player and correction editor. All data shown is synthetic.*
 
 - Playback at 0.5× to 2× speed, volume leveling for playback only (the original stays unchanged) and word highlighting with follow-along.
 - Foot pedals in keyboard mode: the function or media keys a pedal sends can be mapped to playback actions (play/pause, play while held, rewind, skip forward). WebHID is not used.
