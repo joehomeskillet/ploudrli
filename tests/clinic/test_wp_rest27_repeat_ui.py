@@ -108,7 +108,7 @@ def test_author_normal_entry_repeat_uses_established_generation_and_rejection_is
             assert missing.value.json()['code'] == 'invalid_lease_generation'
             assert missing.value.request.post_data_json['hotwords'] == 'Synthetischer Hinweis'
             assert 'lease_generation' not in missing.value.request.post_data_json
-            expect(page.get_by_text('Das verknüpfte Diktat im Schreibplatz öffnen, „Bearbeiten“ wählen und Änderungen speichern. Danach die erneute Transkription anfordern.', exact=True)).to_be_visible()
+            expect(page.get_by_text('Das verknüpfte Diktat im Schreibplatz öffnen, „Übernehmen und bearbeiten“ wählen und Änderungen speichern. Danach die erneute Transkription anfordern.', exact=True)).to_be_visible()
             with Session(engine) as session:
                 assert session.query(ProcessingJob).filter_by(job_type='reprocess_transcription').count() == 0
             page.get_by_test_id('open-link').first.click()

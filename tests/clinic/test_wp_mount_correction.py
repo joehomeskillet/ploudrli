@@ -292,6 +292,8 @@ def test_typist_opens_corrects_saves_and_returns(live_server):
 
             # Mode switch persists per user across a reload (x36).
             mode_url = f"{base}/api/clinic/v1/preferences/correction-mode"
+            # UX-02: the Korrekturmodus panel is collapsed by default; open it like a user.
+            page.get_by_test_id("correction-mode-panel").locator("summary").click()
             with page.expect_response(lambda r: r.url == mode_url and r.request.method == "PUT") as saved_mode:
                 page.get_by_label("Beim Tippen weiterlaufen").check()
             assert saved_mode.value.ok, saved_mode.value.text()
@@ -526,6 +528,10 @@ def test_context_drawer_returns_focus_to_each_trigger(live_server):
         browser = _launch(playwright)
         try:
             page = _login(browser, base, TYPIST)
+            # UX-02: the pedal line shows only with a pedal mapping (owner Q-UX-PANEL: hints only when relevant).
+            page.evaluate("""() => localStorage.setItem('clinic.pedal.keyboard.v1', JSON.stringify({
+                mapping: { F8: 'hold' }, autoRewindSeconds: 3,
+            }))""")
             _open_from_worklist(page, base)
             page.set_viewport_size({"width": 768, "height": 844})
             editor = page.get_by_test_id("clinic-correction-view")
