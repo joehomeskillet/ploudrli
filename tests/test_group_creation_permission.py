@@ -205,7 +205,8 @@ def test_hard_delete_refusal_preserves_creator_and_group(ctx):
     group_id = _group(created_by=creator_id, admins=[creator]).id
     resp = _client(admin).delete(f"/admin/users/{creator_id}")
     assert resp.status_code == 403
-    assert resp.get_json()["code"] == "disable_instead"
+    assert resp.get_json()["code"] == "clinic_feature_disabled"  # guard: locked hard delete
+    assert resp.get_json()["feature"] == "clinical_user_hard_delete"
     db.session.expire_all()
     assert db.session.get(User, creator_id) is not None
     kept = db.session.get(Group, group_id)

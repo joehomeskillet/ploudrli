@@ -85,6 +85,13 @@ def _client(uid):
     return c
 
 
+def _locked(resp):
+    """The stock speaker routes are locked (SA-25/SA-53, speaker_identification)."""
+    body = resp.get_json() or {}
+    return (resp.status_code == 403 and body.get("code") == "clinic_feature_disabled"
+            and body.get("feature") == "speaker_identification")
+
+
 def _speakers(rid):
     rec = db.session.get(Recording, rid)
     return [seg["speaker"] for seg in json.loads(rec.transcription)], rec.participants, rec.speaker_label_map
@@ -97,10 +104,13 @@ def test_a_merge_renames_the_merged_speaker_in_every_recording(world):
         db.session.add(hook)
         db.session.commit()
         hook_id = hook.id
-    resp = _client(world["me"]).post("/speakers/merge",
-                                     json={"target_id": world["keep"], "source_ids": [world["old"]]})
-    assert resp.status_code == 200, resp.get_json()
-    assert resp.get_json()["recordings_updated"] == 2
+    # The stock merge route is locked; the merge service it called is checked directly.
+    assert _locked(_client(world["me"]).post("/speakers/merge",
+                                             json={"target_id": world["keep"], "source_ids": [world["old"]]}))
+    with app.app_context():
+        from src.services.speaker_merge import merge_speakers
+        merged = merge_speakers(world["keep"], [world["old"]], world["me"])
+        assert merged.recordings_updated == 2
     with app.app_context():
         assert WebhookDelivery.query.filter_by(webhook_id=hook_id).count() == 0
         db.session.delete(db.session.get(Webhook, hook_id))
@@ -118,17 +128,25 @@ def test_a_merge_renames_the_merged_speaker_in_every_recording(world):
     changed = sorted([world["only_old"], world["both"]])
 
 
-def test_a_merge_preview_changes_nothing(world):
+def test_the_locked_merge_preview_changes_nothing(world):
     resp = _client(world["me"]).post("/speakers/merge", json={"target_id": world["keep"],
                                                              "source_ids": [world["old"]], "preview": True})
-    assert resp.status_code == 200
+    assert _locked(resp)
     with app.app_context():
         assert _speakers(world["only_old"])[0] == ["Murtaza Nasir", "Bob"]
 
 
 def test_a_rename_reaches_every_recording(world):
-    resp = _client(world["me"]).put(f"/speakers/{world['old']}", json={"name": "M. Nasir"})
-    assert resp.status_code == 200 and resp.get_json()["recordings_updated"] == 2
+    # The stock rename route is locked; the rename service it called is checked directly.
+    assert _locked(_client(world["me"]).put(f"/speakers/{world['old']}", json={"name": "M. Nasir"}))
+    with app.app_context():
+        from src.services.speaker_merge import rename_speaker_in_recordings
+        speaker = db.session.get(Speaker, world["old"])
+        old_name, speaker.name = speaker.name, "M. Nasir"
+        _, renamed = rename_speaker_in_recordings(world["me"], old_name, "M. Nasir",
+                                                  speaker_id=speaker.id, new_speaker_id=speaker.id)
+        db.session.commit()
+        assert len(renamed) == 2
     with app.app_context():
         assert _speakers(world["only_old"])[0] == ["M. Nasir", "Bob"]
         assert _speakers(world["both"])[0] == ["M. Nasir", "Murtaza"]
