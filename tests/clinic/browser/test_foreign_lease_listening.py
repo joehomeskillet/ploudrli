@@ -48,7 +48,8 @@ def test_foreign_lease_allows_listening_without_edits(browser, app_base, role_st
     writer = browser.new_context(storage_state=role_states["typist"])
     listener = browser.new_context(storage_state=role_states["admin"], has_touch=width == 390,
                                    viewport={"width": width, "height": height})
-    row = writer.request.get(app_base + "/api/clinic/v1/worklist/rows").json()["items"][0]
+    rows = writer.request.get(app_base + "/api/clinic/v1/worklist/rows").json()["items"]
+    row = next(row for row in rows if row["title"] == "Synthetisch")
     url = app_base + "/api/clinic/v1/dictations/" + row["dictation_id"] + "/leases"
     try:
         with _hold_lease(writer, url) as proof:
@@ -125,7 +126,8 @@ def test_foreign_lease_without_listening_keeps_lead_actions(browser, app_base, r
 def test_protected_row_opens_unlock_before_checking_lease(browser, app_base, role_states):
     with browser.new_context(storage_state=role_states["author"]) as owner, \
             browser.new_context(storage_state=role_states["typist"], viewport={"width": 1440, "height": 900}) as typist:
-        row = typist.request.get(app_base + "/api/clinic/v1/worklist/rows").json()["items"][0]
+        rows = typist.request.get(app_base + "/api/clinic/v1/worklist/rows").json()["items"]
+        row = next(row for row in rows if row["title"] == "Synthetisch")
         dictation = row["dictation_id"]
         path = f"{app_base}/api/clinic/v1/dictations/{dictation}"
         protection = path + "/protection"

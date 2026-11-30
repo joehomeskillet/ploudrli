@@ -82,13 +82,22 @@ def test_text_pruefen_keyboard_and_details(browser, app_base, role_states, title
         correction = page.request.get(app_base + f'/api/clinic/v1/dictations/{dictation}/correction')
         assert correction.ok and correction.json()['text'] == 'Synthetischer Text zur Prüfung.'
         page.get_by_test_id('clinic-dictation-link-detail').click()
-        expect(page).to_have_url(app_base + '/#/diktat/details')
-        expect(page.get_by_test_id('clinic-detail-view')).to_be_visible()
-        assert page.evaluate('history.state.dictationId') == dictation
-        expect(page.get_by_test_id('full-dictation-id')).to_have_text(dictation)
+        expect(page.get_by_test_id('full-dictation-id')).to_have_count(0)
         page.get_by_test_id('clinic-dictation-back').click()
-        page.get_by_test_id('clinic-correction-back').click()
-        expect(records).to_be_visible()
+        # The technical identifier remains covered in a real administrator context.
+        with browser.new_context(storage_state=role_states['admin'], viewport={'width': 1440, 'height': 900}) as admin:
+            page = admin.new_page()
+            records = page.get_by_test_id('clinic-recordings-view')
+            support._show_recordings(page, app_base)
+            page.locator(f'[data-testid="open-link"][data-id="{dictation}"]').click()
+            page.get_by_test_id('clinic-dictation-link-detail').click()
+            expect(page).to_have_url(app_base + '/#/diktat/details')
+            expect(page.get_by_test_id('clinic-detail-view')).to_be_visible()
+            assert page.evaluate('history.state.dictationId') == dictation
+            expect(page.get_by_test_id('full-dictation-id')).to_have_text(dictation)
+            page.get_by_test_id('clinic-dictation-back').click()
+            page.get_by_test_id('clinic-correction-back').click()
+            expect(records).to_be_visible()
     finally:
         context.close()
 
@@ -220,21 +229,30 @@ def test_render_recordings_rows_and_empty(browser, app_base, role_states, size, 
 
         # The details check needs a seeded dictation without an original: since FX-AUDIO-02 a
         # stored original without audio reads "Audio wird noch vorbereitet", not "keine Wiedergabe".
-        no_team.click()
-        page.get_by_test_id('clinic-dictation-link-detail').click()
-        identifier = page.get_by_test_id('full-dictation-id')
-        expect(identifier).to_be_visible()
-        expect(page.get_by_test_id('detail-playback')).to_contain_text('keine Wiedergabe verfügbar')
-        expect(page.get_by_text('Stand wird geladen …', exact=True)).to_have_count(0)
-        identifier.scroll_into_view_if_needed()
-        _capture(page, f'details-{size}-{theme}')
-        page.get_by_test_id('clinic-dictation-back').click()
-        page.get_by_test_id('clinic-correction-back').click()
+        # The visible technical identifier is checked as an administrator; the row layout above stays the author's.
+        no_team_id = no_team.get_attribute('data-id')
+        with browser.new_context(
+                **support.recorder_context_options(size), storage_state=role_states['admin'],
+                service_workers='block', **support.theme_context_options(theme)) as admin:
+            page = admin.new_page()
+            records = page.get_by_test_id('clinic-recordings-view')
+            support._show_recordings(page, app_base)
+            no_team = page.locator(f'[data-testid="open-link"][data-id="{no_team_id}"]')
+            no_team.click()
+            page.get_by_test_id('clinic-dictation-link-detail').click()
+            identifier = page.get_by_test_id('full-dictation-id')
+            expect(identifier).to_be_visible()
+            expect(page.get_by_test_id('detail-playback')).to_contain_text('keine Wiedergabe verfügbar')
+            expect(page.get_by_text('Stand wird geladen …', exact=True)).to_have_count(0)
+            identifier.scroll_into_view_if_needed()
+            _capture(page, f'details-{size}-{theme}')
+            page.get_by_test_id('clinic-dictation-back').click()
+            page.get_by_test_id('clinic-correction-back').click()
 
-        records.get_by_test_id('filter-status').select_option('abgenommen')
-        expect(records.get_by_test_id('empty-state')).to_be_visible()
-        expect(records.get_by_test_id('reset')).to_be_visible()
-        _capture(page, f'aufnahmen-{size}-{theme}-empty')
+            records.get_by_test_id('filter-status').select_option('abgenommen')
+            expect(records.get_by_test_id('empty-state')).to_be_visible()
+            expect(records.get_by_test_id('reset')).to_be_visible()
+            _capture(page, f'aufnahmen-{size}-{theme}-empty')
     finally:
         context.close()
 
