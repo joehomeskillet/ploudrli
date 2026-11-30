@@ -16,6 +16,15 @@
 <meta name="speakr-theme-defaults" content='{{ theme_defaults|default(error_theme_defaults)|tojson }}'>
 {% else %}
 <script>window.speakrThemeDefaults = {{ theme_defaults|tojson }};</script>
+{#- Font size chosen in the account settings (Q-ACCOUNT-SIMPLE), kept on this computer. -#}
+<script>
+  (function () {
+    var size = null;
+    try { size = localStorage.getItem('fontSize'); } catch (e) {}
+    var scale = { large: '112.5%', larger: '125%' }[size];
+    if (scale) document.documentElement.style.fontSize = scale;
+  })();
+</script>
 {% if account_theme %}
 <script>
   (function () {

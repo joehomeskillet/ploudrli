@@ -309,19 +309,18 @@ class App:
             self.page.screenshot(path=os.path.join(SHOTS, f"{name}.png"))
 
     def set_shortcuts(self, on):
-        """Turn the account's keyboard shortcuts on or off with the checkbox under Account, Preferences."""
+        """Turn the account's keyboard shortcuts on or off.
+
+        The account page no longer shows the checkbox (owner Q-ACCOUNT-SIMPLE,
+        2026-11-30); the saved setting stays, so it is posted to the account
+        form endpoint the checkbox used."""
         self.open_page("/account")
-        page = self.page
-        page.locator('button:has([data-i18n="accountTabs.preferences"]), a:has([data-i18n="accountTabs.preferences"])').first.click()
-        box = page.locator("#prefKeyboardShortcuts")
-        box.wait_for(state="visible", timeout=WAIT)
-        box.scroll_into_view_if_needed()
-        if box.is_checked() != on:
-            box.click()
-        assert box.is_checked() == on
-        with page.expect_response(lambda r: r.url.rstrip("/").endswith("/account") and r.request.method == "POST", timeout=WAIT) as saved:
-            page.locator('button[type="submit"][form="preferencesForm"]').click()
-        assert saved.value.ok, f"the preferences were not saved: HTTP {saved.value.status}"
+        form = {"csrf_token": self.csrf(), "preferences_form": "1", "keyboard_shortcuts_shown": "1"}
+        if on:
+            form["keyboard_shortcuts"] = "on"
+        saved = self.page.request.post(f"{BASE}/account", form=form,
+                                       headers={"X-CSRFToken": self.csrf(), "X-Requested-With": "XMLHttpRequest"})
+        assert saved.ok, f"the preferences were not saved: HTTP {saved.status}"
 
 
 @pytest.fixture(scope="module")

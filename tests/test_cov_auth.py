@@ -372,14 +372,15 @@ def test_account_preferences_keyboard_shortcuts_setting(cleanup_users):
         assert db.session.get(User, uid).keyboard_shortcuts is False
         page = client.get('/account').get_data(as_text=True)
         assert '"enabled": false' in page
-        assert 'id="prefKeyboardShortcuts" name="keyboard_shortcuts"  class' in page
+        # The account checkbox left with owner Q-ACCOUNT-SIMPLE; the setting stays.
+        assert 'id="prefKeyboardShortcuts"' not in page
         assert 'data-shortcuts-help' not in page
         client.post('/account', data={'preferences_form': '1', 'ui_language': 'en', 'keyboard_shortcuts_shown': '1',
                                       'keyboard_shortcuts': 'on'})
         assert db.session.get(User, uid).keyboard_shortcuts is True
         page = client.get('/account').get_data(as_text=True)
         assert '"enabled": true' in page
-        assert 'name="keyboard_shortcuts" checked' in page
+        assert 'name="keyboard_shortcuts"' not in page  # owner Q-ACCOUNT-SIMPLE
         assert 'data-shortcuts-help' in page
 
 
@@ -392,7 +393,7 @@ def test_account_preferences_keyboard_shortcuts_null_means_on(cleanup_users):
     with _client_logged_in_as(user) as client:
         page = client.get('/account').get_data(as_text=True)
     assert '"enabled": true' in page
-    assert 'name="keyboard_shortcuts" checked' in page
+    assert 'name="keyboard_shortcuts"' not in page  # owner Q-ACCOUNT-SIMPLE
 
 
 def test_account_preferences_branch_normalizes_legacy_language_name(cleanup_users):
@@ -499,19 +500,21 @@ def test_account_preferences_without_auto_translation_section_keeps_value(cleanu
     assert db.session.get(User, uid).auto_translation is True
 
 
-def test_account_page_shows_auto_translation_only_when_admin_allows(cleanup_users):
+def test_account_page_shows_no_auto_translation_setting(cleanup_users):
+    # Owner Q-ACCOUNT-SIMPLE: the account settings are only light/dark and
+    # font size, whether or not the administrator allows auto-translation.
     user = _mk_user(cleanup_users)
     with _auto_translation_admin(allow=False):
         with _client_logged_in_as(user) as client:
             hidden = client.get('/account').get_data(as_text=True)
     assert 'name="auto_translation"' not in hidden
-    assert 'Turned off by your administrator.' in hidden
+    assert 'Turned off by your administrator.' not in hidden
 
     with _auto_translation_admin(allow=True):
         with _client_logged_in_as(user) as client:
             shown = client.get('/account').get_data(as_text=True)
-    assert 'name="auto_translation"' in shown
-    assert 'Auto-translate new recordings' in shown
+    assert 'name="auto_translation"' not in shown
+    assert 'Auto-translate new recordings' not in shown
 
 
 def test_default_recording_sort_reaches_the_page_and_the_account_form(cleanup_users):
@@ -523,18 +526,18 @@ def test_default_recording_sort_reaches_the_page_and_the_account_form(cleanup_us
         index = client.get('/').get_data(as_text=True)
         account = client.get('/account').get_data(as_text=True)
     assert 'data-default-recording-sort="meeting_date"' in index
-    assert re.search(r'value="meeting_date"\s+checked', account)
+    # The account form no longer offers the sort (owner Q-ACCOUNT-SIMPLE).
+    assert 'name="default_recording_sort"' not in account
     assert not re.search(r'value="created_at"\s+checked', account)
 
 
 def test_default_recording_sort_defaults_to_date_added_for_existing_accounts(cleanup_users):
-    import re
     user = _mk_user(cleanup_users)
     with _client_logged_in_as(user) as client:
         index = client.get('/').get_data(as_text=True)
         account = client.get('/account').get_data(as_text=True)
     assert 'data-default-recording-sort="created_at"' in index
-    assert re.search(r'value="created_at"\s+checked', account)
+    assert 'name="default_recording_sort"' not in account  # owner Q-ACCOUNT-SIMPLE
 
 
 def test_default_translation_language_follows_output_language(cleanup_users):
