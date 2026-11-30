@@ -2,25 +2,24 @@
 
 [Deutsch](../de/admin-guide/index.md)
 
-This guide describes the current clinic fork with `CLINIC_MODE` enabled. Recording, playback, correction and dictation management run in the web client. The only local application, `apps/windows-import`, imports files from approved devices and folders; it is not a native dictation, playback or Office-automation client.
+This guide describes Ploudrli, the standalone clinic dictation app. The clinic behaviour is the only behaviour; there is no mode switch, and a leftover `CLINIC_MODE` variable changes nothing. Recording, playback, correction and dictation management run in the web client. The only local application, `apps/windows-import`, imports files from approved devices and folders; it is not a native dictation, playback or Office-automation client.
 
 The shipped `local-web-parity-lab` contract is for synthetic data and sets `allow_real_data` and `production_approved` to `false`. A feature described as available here is present in the code; that is not clinical approval, proof of real-device operation or a claim of complete legacy parity.
 
 ## Open administration
 
-An account with **Administrationsrolle** (site administration) can open **Verwaltung** at `/admin`. Its landing page is **Benutzer und Rollen** (users and roles), which brings accounts, pool membership and **Fachrechte** (professional rights) together. The labels below match the German clinic interface.
+An account with **Administrationsrolle** (site administration) can open **Verwaltung** at `/admin`. Its landing page is **Benutzer** (users), which brings accounts, pool membership and **Fachrechte** (professional rights) together. The labels below match the German clinic interface.
 
 | Navigation group | Pages and direct addresses | Guidance |
 | --- | --- | --- |
-| **Konten und Pools** | **Benutzer und Rollen** (`/admin#/benutzer`), **Schreibkräfte-Pools** (`/admin#/schreibkraefte-pools`), **Diktierende und Autorenpools** (`/admin#/diktierende`), **Verzeichnis** (`/admin#/verzeichnis`) | [Accounts](user-management.md), [pools](group-management.md), [identity providers](sso-setup.md) |
-| **Inhalte** | **Kategorien** (`/admin#/kategorien`), **Regeln** (`/admin#/regeln`), **Spalten** (`/admin#/spalten`), **Wortschatz** (`/admin#/wortschatz`), **Befehle und Vorlagen** (`/admin#/befehle-vorlagen`) | Shared vocabulary, metadata and resource editors; [recognition guidance](whisperx-setup.md) |
-| **Richtlinien** | **Abnahme** (`/admin#/abnahme`) | Per-dictation acceptance policy; [release rights](group-management.md) |
-| **Betrieb** | **Vorgaben** (`/admin#/vorgaben`), **Sprachprofile** (`/admin#/sprachprofile`), **Import** (`/admin#/import`), **Verarbeitung** (`/admin#/verarbeitung`), **Aktivität und Audit** (`/admin#/aktivitaet`) | [Recording/import](recording-sessions.md), [local ASR](whisperx-setup.md), [statistics and job health](statistics.md) |
-| **System** | **Systemstatistik** (`/admin#/system/statistik`), **Systemeinstellungen** (`/admin#/system/einstellungen`), **Modellwahl** (`/admin#/system/modelle`), **System-Auditprotokoll** (`/admin#/system/audit`) | [Statistics](statistics.md), [settings](system-settings.md), [models](model-configuration.md), [audit](audit-log.md) |
+| **Personen** | **Benutzer** (`/admin#/benutzer`), **Schreibpools** (`/admin#/schreibkraefte-pools`), **Diktierende** (`/admin#/diktierende`), **Verzeichnis** (`/admin#/verzeichnis`) | [Accounts](user-management.md), [pools](group-management.md), [identity providers](sso-setup.md) |
+| **Diktate** | **Kategorien** (`/admin#/kategorien`), **Regeln** (`/admin#/regeln`), **Spalten** (`/admin#/spalten`), **Wortschatz** (`/admin#/wortschatz`), **Befehle und Vorlagen** (`/admin#/befehle-vorlagen`), **Abnahme** (`/admin#/abnahme`) | Shared vocabulary, metadata and resource editors; [recognition guidance](whisperx-setup.md); per-dictation acceptance policy and [release rights](group-management.md) |
+| **Betrieb** | **Sprachprofile** (`/admin#/sprachprofile`), **Import** (`/admin#/import`), **Verarbeitung** (`/admin#/verarbeitung`); under **Weitere Einstellungen**: **Vorgaben** (`/admin#/vorgaben`), **Systemeinstellungen** (`/admin#/system/einstellungen`), **Modellwahl** (`/admin#/system/modelle`) | [Recording/import](recording-sessions.md), [local ASR](whisperx-setup.md), [settings](system-settings.md), [models](model-configuration.md) |
+| **Auswertungen** | **Systemstatistik** (`/admin#/system/statistik`); under **Protokolle**: **Diktatverlauf und Statistik** (`/admin#/diktatverlauf`; the old address `/admin#/aktivitaet` leads there), **Systemprotokoll** (`/admin#/system/audit`) | [Statistics and job health](statistics.md), [audit](audit-log.md) |
 
-Most panels probe their API permissions before display. A refused probe can hide a page and show **Für dieses Konto nicht freigegeben: …**. A visible page does not establish that every action is enabled. In particular, the scoped statistics behind **Aktivität und Audit** lack an application workflow for granting access; the separate **Systemstatistik** remains available to site administration.
+Most panels probe their API permissions before display. A refused probe can hide a page and show **Für dieses Konto nicht freigegeben: …**. A visible page does not establish that every action is enabled. In particular, the scoped statistics behind **Diktatverlauf und Statistik** lack an application workflow for granting access; the separate **Systemstatistik** remains available to site administration.
 
-The header menu **Verwaltung & Seiten** links to selected administration pages. **Dateien und Geräteimport** opens the user import view `/#/import`, not the administration import page. The upstream user-management, default-prompt, groups and vector-store tabs are not the clinic navigation.
+The profile menu (avatar in the header) also links to selected administration pages.
 
 ## Choose the correct role
 
@@ -40,11 +39,11 @@ Local account administration requires both role flags, an active account and rec
 
 Author pools organise author resources and visibility. Staff pools organise responsibility for processing. They are distinct, with explicit routing between them. See [group management](group-management.md) for membership, leadership, validity and assignment rules.
 
-The **Abnahme** page configures whether a dictation requires acceptance and who may accept. Publishing the policy requires active site administration. Final release also depends on the workflow. The KIS integration is read-only: the KIS opens Speakr with a case (Fall) ID as URL context, and Speakr shows only dictations linked to that case that the user may already see. Nothing is delivered or written back to the KIS.
+The **Abnahme** page configures whether a dictation requires acceptance and who may accept. Publishing the policy requires active site administration. Final release also depends on the workflow. The KIS integration is read-only: the KIS opens Ploudrli with a case (Fall) ID as URL context, and Ploudrli shows only dictations linked to that case that the user may already see. Nothing is delivered or written back to the KIS.
 
-## Clinic mode and processing
+## Clinic policy and processing
 
-`CLINIC_MODE` accepts `1`, `true`, `yes` or `on`. Its contract files come from `clinic-spec/config` or `CLINIC_CONFIG_DIR`. Features are denied by default; unknown routes are refused. Ordinary system settings cannot lift clinic policy ceilings. Generative summaries require a local text model.
+The clinic policy always applies. Its contract files come from `clinic-spec/config` or `CLINIC_CONFIG_DIR`. Features are denied by default; unknown routes are refused. Ordinary system settings cannot lift clinic policy ceilings. Generative summaries require a local text model.
 
 Speech recognition uses local services. The OpenAI-compatible ASR path and optional GPU target check their endpoint's locality; the `asr_endpoint` connector does not, so operations must keep `ASR_BASE_URL` local. GPU-first processing is optional and falls back once to the CPU path for the documented failure cases. Hotwords and profile hints are not acoustic training. See [local ASR setup](whisperx-setup.md).
 
@@ -52,7 +51,7 @@ Speech recognition uses local services. The OpenAI-compatible ASR path and optio
 
 ## Removed upstream features
 
-The clinic fork does not offer event/calendar extraction, public share links, internal shares, webhooks, the general API v1, incognito mode, cloud ASR connectors, folders, self-registration, mail of any kind (no SMTP, no notification or processing mail, no EML download), Windows single sign-on (no IWA, Negotiate or Kerberos), PDF or image attachments, document import, Citrix/RDP/ICA sessions, the What's-New popup or hard automatic deletion. API tokens are reserved for the import agent. Retention archives instead of deleting. See [in-app workflow notices](privacy.md#in-app-workflow-notices) and [retention](retention.md).
+Ploudrli does not offer recording chat, the assistant (Inquire) page and its semantic index, event/calendar extraction, public share links, internal shares, webhooks, the general API v1, incognito mode, cloud ASR connectors, folders, self-registration, mail of any kind (no SMTP, no notification or processing mail, no EML download), Windows single sign-on (no IWA, Negotiate or Kerberos), PDF or image attachments, document import, Citrix/RDP/ICA sessions, the What's-New popup or hard automatic deletion. API tokens are reserved for the import agent. Retention archives instead of deleting. See [in-app workflow notices](privacy.md#in-app-workflow-notices) and [retention](retention.md).
 
 ## Status and evidence limits
 
