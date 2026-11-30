@@ -99,7 +99,7 @@ def speakr():
         env.update({
             # Where the example's container paths live on this machine.
             "ASR_BASE_URL": WHISPERX_URL,
-            "SQLALCHEMY_DATABASE_URI": f"sqlite:///{work}/transcriptions.db",
+            "SQLALCHEMY_DATABASE_URI": f"sqlite:///{work}/transcriptions.db", "PLOUDRLI_TEST_SQLITE": "1",
             "UPLOAD_FOLDER": f"{work}/uploads",
             "AUTO_EXPORT_DIR": f"{work}/exports",
             "AUTO_PROCESS_WATCH_DIR": f"{work}/auto-process",
@@ -248,7 +248,7 @@ def test_the_example_admin_account_is_created():
     try:
         env = {k: os.environ[k] for k in ("PATH", "HOME", "LANG") if k in os.environ}
         env.update(read_example())
-        env.update({"SQLALCHEMY_DATABASE_URI": f"sqlite:///{work}/t.db", "UPLOAD_FOLDER": f"{work}/uploads",
+        env.update({"SQLALCHEMY_DATABASE_URI": f"sqlite:///{work}/t.db", "PLOUDRLI_TEST_SQLITE": "1", "UPLOAD_FOLDER": f"{work}/uploads",
                     "AUTO_EXPORT_DIR": f"{work}/exports", "AUTO_PROCESS_WATCH_DIR": f"{work}/auto",
                     "SECRET_KEY": "e2e", "DISABLE_VOICE_EMBEDDING_CHECK": "true",
                     "ASR_BASE_URL": WHISPERX_URL})
