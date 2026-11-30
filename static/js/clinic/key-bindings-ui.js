@@ -1,6 +1,16 @@
 import { isControlTarget, isTypingTarget, keyToken } from '../modules/utils/keyboard-shortcuts.js';
 
-export const KEY_BINDING_SCOPE = 'Tastenkürzel gelten nur im aktiven Browserfenster. Systemweite Tastenkürzel ausserhalb des Browsers bleiben offen (WG-OPS-003).';
+export const KEY_BINDING_SCOPE = 'Tastenkürzel gelten nur, solange Ploudrli im Vordergrund ist.';
+
+const DISPLAY_KEYS = Object.freeze({
+    Ctrl: 'Strg', Shift: 'Umschalt', ArrowLeft: 'Pfeil links', ArrowRight: 'Pfeil rechts',
+    ArrowUp: 'Pfeil oben', ArrowDown: 'Pfeil unten', PageUp: 'Bild auf', PageDown: 'Bild ab',
+    Space: 'Leertaste', Enter: 'Eingabe', Home: 'Pos1', End: 'Ende', Delete: 'Entf', Backspace: 'Rücktaste',
+});
+
+export function displayChord(chord) {
+    return chord.split('+').map((key) => Object.hasOwn(DISPLAY_KEYS, key) ? DISPLAY_KEYS[key] : key).join('+');
+}
 
 export const KEY_BINDING_LABELS = Object.freeze({
     record_toggle: 'Aufnahme starten, pausieren oder fortsetzen',

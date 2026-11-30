@@ -15,8 +15,10 @@
 import { surfaceFor } from './tokens.js';
 
 const BASE = '/preferences';
+export const RECIPIENT_DEFAULT_PATH = BASE + '/recipient-default';
 
 export const MODES = Object.freeze(['all_eligible', 'person', 'staff_pool', 'self_correction']);
+const DISPLAY_MODES = ['staff_pool', 'person', 'self_correction', 'all_eligible'];
 export const CHOICES = Object.freeze(['default_only', 'staff_pools_only', 'open']);
 export const LOCKED_ORIGINS = Object.freeze(['central', 'ceiling']);
 
@@ -45,22 +47,23 @@ export const WORKSTATION_ORIGINS = Object.freeze({
 
 const LABELS = Object.freeze({
     'clinic.preferences.title': 'Persönliche Vorgaben',
-    'clinic.preferences.mode': 'Standardempfänger',
-    'clinic.preferences.mode.all_eligible': 'Alle berechtigten Personen',
-    'clinic.preferences.mode.person': 'Bestimmte Person',
-    'clinic.preferences.mode.staff_pool': 'Schreibteam',
-    'clinic.preferences.mode.self_correction': 'Selbstkorrektur',
+    'clinic.preferences.mode': 'An wen gehen Ihre Berichte normalerweise?',
+    'clinic.preferences.mode.all_eligible': 'Keine feste Vorgabe',
+    'clinic.preferences.mode.person': 'An eine bestimmte Person',
+    'clinic.preferences.mode.staff_pool': 'An ein Sekretariat',
+    'clinic.preferences.mode.self_correction': 'Ich schreibe selbst (Selbstkorrektur)',
     'clinic.preferences.target': 'Empfänger auswählen',
+    'clinic.preferences.target_pool': 'Sekretariat wählen',
     'clinic.preferences.target_unknown': 'Unbekannter Empfänger',
-    'clinic.preferences.choice': 'Abweichende Auswahl beim Diktat',
-    'clinic.preferences.choice.default_only': 'Nur der Standardempfänger',
-    'clinic.preferences.choice.staff_pools_only': 'Nur Schreibteams',
-    'clinic.preferences.choice.open': 'Personen und Schreibteams',
+    'clinic.preferences.choice': 'Beim Diktat darf ich davon abweichen',
+    'clinic.preferences.choice.default_only': 'Nein, immer an die Vorgabe',
+    'clinic.preferences.choice.staff_pools_only': 'Nur an ein anderes Sekretariat',
+    'clinic.preferences.choice.open': 'An Personen und Sekretariate',
     'clinic.preferences.default_missing': 'Noch kein Standardempfänger gespeichert.',
     'clinic.preferences.default_unavailable': 'Der bisherige Standardempfänger ist nicht mehr verfügbar.',
-    'clinic.preferences.teams_empty': 'Es ist kein Schreibteam verfügbar.',
+    'clinic.preferences.teams_empty': 'Es ist kein Sekretariat verfügbar.',
     'clinic.preferences.workstation': 'Arbeitsplatz',
-    'clinic.preferences.save': 'Übernehmen',
+    'clinic.preferences.save': 'Speichern',
     'clinic.preferences.cancel': 'Abbrechen',
     'clinic.preferences.retry': 'Erneut versuchen',
     'clinic.preferences.reload': 'Neu laden',
@@ -160,11 +163,7 @@ export function createPreferencesController(deps) {
     }
 
     function targetOptions(mode) {
-        const o = state.defaultTargets || state.overrides;
-        if (!o || typeof o !== 'object') return [];
-        const list = mode === 'person' ? (o.person || o.persons) : (o.staff_pool || o.staff_pools);
-        if (!Array.isArray(list)) return [];
-        return list.map((x) => {
+        return defaultTargets(mode, state.defaultTargets || state.overrides).map((x) => {
             const value = String(x && typeof x === 'object' ? x.id : x);
             return { value, name: x?.name || label('clinic.preferences.target_unknown') };
         });
@@ -178,13 +177,13 @@ export function createPreferencesController(deps) {
         return LOCKED_ORIGINS.includes(state.workstation.origins[key]);
     }
 
-    async function load() {
+    async function load(preserve) {
         const seen = generation;
         state.loading = true;
         state.error = null;
         state.notice = null;
         emit();
-        const def = await client.request(BASE + '/recipient-default');
+        const def = await client.request(RECIPIENT_DEFAULT_PATH);
         if (seen !== generation || def.outcome === 'cancelled') return false;
         if (def.outcome !== 'ok') {
             state.loading = false;
@@ -201,7 +200,6 @@ export function createPreferencesController(deps) {
         state.recipientChoiceGrant = CHOICES.includes(d.recipient_choice_grant) ? d.recipient_choice_grant : null;
         state.defaultTargets = d.default_targets || null;
         state.hasDefault = !!d.mode;
-        state.draft = { mode: state.mode, targetIds: state.targetIds.slice(), choice: state.choice, changes: {} };
         if (!workstationId && deps.issueWorkstation) {
             const issued = await client.request(BASE + '/workstations', { method: 'POST', body: { reuse: true } });
             if (seen !== generation || issued.outcome === 'cancelled') return false;
@@ -226,6 +224,13 @@ export function createPreferencesController(deps) {
             const w = ws.data || {};
             state.workstation = { values: { ...inherited, ...w.values }, origins: w.origins || {}, version: w.version || 0 };
         }
+        const { mode, targetIds, choice, changes } = state.draft;
+        state.draft = {
+            mode: preserve === 'recipient' ? mode : state.mode,
+            targetIds: preserve === 'recipient' ? targetIds : state.targetIds.slice(),
+            choice: preserve === 'recipient' ? choice : state.choice,
+            changes: preserve === 'workstation' ? changes : {},
+        };
         revalidate();
         state.loading = false;
         emit();
@@ -276,7 +281,7 @@ export function createPreferencesController(deps) {
         state.busy = true;
         state.error = null;
         emit();
-        const res = await client.request(BASE + '/recipient-default', {
+        const res = await client.request(RECIPIENT_DEFAULT_PATH, {
             method: 'PUT',
             body: {
                 mode: d.mode, target_ids: d.targetIds, expected_version: state.version,
@@ -290,7 +295,7 @@ export function createPreferencesController(deps) {
             emit();
             return false;
         }
-        const loaded = await load();
+        const loaded = await load('workstation');
         if (loaded) { state.notice = label("clinic.preferences.saved"); emit(); }
         return loaded;
     }
@@ -312,14 +317,19 @@ export function createPreferencesController(deps) {
             emit();
             return false;
         }
-        const loaded = await load();
+        const loaded = await load('recipient');
         if (loaded) { state.notice = label("clinic.preferences.saved"); emit(); }
         return loaded;
     }
 
-    function cancel() {
-        if (state.loading || state.busy || !view().dirty) return;
-        state.draft = { mode: state.mode, targetIds: state.targetIds.slice(), choice: state.choice, changes: {} };
+    function cancel(section) {
+        const { recipientDirty, workstationDirty } = view();
+        const dirty = { recipient: recipientDirty, workstation: workstationDirty };
+        if (state.loading || state.busy || !(dirty[section] ?? (recipientDirty || workstationDirty))) return;
+        if (section !== 'workstation') {
+            Object.assign(state.draft, { mode: state.mode, targetIds: state.targetIds.slice(), choice: state.choice });
+        }
+        if (section !== 'recipient') state.draft.changes = {};
         state.error = null;
         state.notice = 'Ungespeicherte Änderungen verworfen.';
         emit();
@@ -359,7 +369,8 @@ export function createPreferencesController(deps) {
     function view() {
         const d = state.draft;
         const errorSurface = state.error ? surfaceFor('error') : null;
-        const dirty = !sameDefault(d, state) || Object.keys(d.changes).length > 0;
+        const recipientDirty = !sameDefault(d, state);
+        const workstationDirty = Object.keys(d.changes).length > 0;
         const grant = state.recipientChoiceGrant;
         const namedDefault = state.mode === 'person' || state.mode === 'staff_pool';
         const defaultName = namedDefault
@@ -369,7 +380,9 @@ export function createPreferencesController(deps) {
             ? [] : targetOptions(d.mode).map((target) => ({ ...target, selected: d.targetIds.includes(target.value) }));
         return {
             title: label('clinic.preferences.title'),
-            dirty,
+            dirty: recipientDirty || workstationDirty,
+            recipientDirty,
+            workstationDirty,
             recipientChoiceGrant: grant && label('clinic.preferences.choice.' + grant),
             defaultOnly: grant === 'default_only',
             savedDefault: !state.hasDefault ? label('clinic.preferences.default_missing') :
@@ -377,7 +390,7 @@ export function createPreferencesController(deps) {
             targetMessage: grant && (!modeAllowed(d.mode) && grant !== 'default_only'
                 ? label('clinic.preferences.default_unavailable') :
                 (d.mode === 'staff_pool' && targets.length === 0 ? label('clinic.preferences.teams_empty') : null)),
-            modes: MODES.filter(modeAllowed).map((m) => ({
+            modes: DISPLAY_MODES.filter(modeAllowed).map((m) => ({
                 value: m,
                 label: label('clinic.preferences.mode.' + m),
                 selected: d.mode === m,
@@ -416,7 +429,7 @@ export function createPreferencesController(deps) {
                 cancel: label('clinic.preferences.cancel'),
                 retry: label('clinic.preferences.retry'),
                 reload: label('clinic.preferences.reload'),
-                target: label('clinic.preferences.target'),
+                target: label(d.mode === 'staff_pool' ? 'clinic.preferences.target_pool' : 'clinic.preferences.target'),
                 workstation: label('clinic.preferences.workstation'),
                 loading: label('clinic.preferences.loading'),
             },
@@ -449,6 +462,22 @@ export function createPreferencesController(deps) {
     };
 }
 
+function defaultTargets(mode, options) {
+    const list = mode === 'person' ? (options?.person || options?.persons) : (options?.staff_pool || options?.staff_pools);
+    return Array.isArray(list) ? list : [];
+}
+
+export function recipientSummary(data) {
+    const { mode } = data;
+    if (!mode) return LABELS['clinic.preferences.default_missing'];
+    if (mode === 'person' || mode === 'staff_pool') {
+        const ids = (data.target_ids ?? []).map(String);
+        const name = defaultTargets(mode, data.default_targets).find((target) => ids.includes(String(target?.id)))?.name;
+        return name ? `Ihre Berichte gehen an: ${name}` : LABELS['clinic.preferences.default_unavailable'];
+    }
+    return mode === 'self_correction' ? 'Sie schreiben Ihre Berichte selbst.' : 'Es gilt keine feste Vorgabe.';
+}
+
 /** Vue composable: reactive snapshot of the controller view (needs window.Vue). */
 export function usePreferences(deps, VueArg) {
     const controller = createPreferencesController(deps);
@@ -459,15 +488,34 @@ export function usePreferences(deps, VueArg) {
     return { controller, view, unsubscribe };
 }
 
-const PANEL_TEMPLATE = `
-<section class="clinic-preferences" :aria-label="view.title" data-testid="clinic-preferences" @keydown="onKeydown">
-  <h2 class="mb-3 text-lg font-semibold text-ui-text">{{ view.title }}</h2>
+const feedback = (section) => `
+<template v-if="feedbackSection === '${section}'">
   <p v-if="view.error" role="alert" aria-live="assertive" class="mb-3 p-2 border rounded" :style="errorStyle"
-     data-testid="clinic-preferences-error">{{ view.error.message }}</p>
+     ${section === 'recipient' ? 'data-testid="clinic-preferences-error"' : ''}>{{ view.error.message }}</p>
   <p v-if="view.notice" role="status" aria-live="polite" class="mb-3 p-2 border rounded" :style="noticeStyle"
-     data-testid="clinic-preferences-notice">{{ view.notice }}</p>
-  <p v-if="loading" role="status" aria-live="polite">{{ view.labels.loading }}</p>
-  <form v-else @submit.prevent="onSave" :aria-busy="busy ? 'true' : 'false'" novalidate>
+     ${section === 'recipient' ? 'data-testid="clinic-preferences-notice"' : ''}>{{ view.notice }}</p>
+</template>`;
+
+const preferenceActions = (section) => {
+    const dirty = `view.${section}Dirty`;
+    return `<div class="actions">
+      <button ${section === 'recipient' ? 'v-if="!view.defaultOnly" data-testid="clinic-preferences-save"' : 'v-if="view.settings.length"'}
+              type="submit" class="btn btn--primary min-h-12" :disabled="!${dirty} || busy">{{ view.labels.save }}</button>
+      <button ${section === 'recipient' ? 'v-if="!view.defaultOnly" data-testid="clinic-preferences-cancel"' : 'v-if="view.settings.length"'}
+              type="button" class="btn btn--ghost min-h-12" :disabled="!${dirty} || busy" @click="onCancel('${section}')">{{ view.labels.cancel }}</button>
+      <button v-if="view.error && view.error.retryable && feedbackSection === '${section}'" type="button" class="btn btn--ghost min-h-12" :disabled="busy"
+              @click="${dirty} ? onSave('${section}') : onReload('${section}')">{{ view.labels.retry }}</button>
+      <button v-if="view.error?.outcome === 'conflict' && feedbackSection === '${section}'" type="button"
+              class="btn btn--ghost min-h-12" :disabled="busy" @click="onReload('${section}')">{{ view.labels.reload }}</button>
+    </div>`;
+};
+
+const PANEL_TEMPLATE = `
+<Teleport v-if="recipientTarget && recipientReady" :to="recipientTarget">
+  <section class="clinic-preferences" :aria-label="view.title" data-testid="clinic-preferences">
+    <p v-if="loading" role="status">{{ view.labels.loading }}</p>
+    <form v-else @submit.prevent="onSave('recipient')" @keydown.esc="onCancel('recipient')" :aria-busy="busy" novalidate>
+    ${feedback('recipient')}
     <div v-if="view.defaultOnly" class="mb-4">
       <h3 class="text-sm font-semibold">{{ view.a11y.modeGroup.label }}</h3>
       <p data-testid="clinic-preferences-saved-default">{{ view.savedDefault }}</p>
@@ -489,6 +537,11 @@ const PANEL_TEMPLATE = `
       </select>
     </div>
     <p v-if="view.targetMessage" role="status" class="mb-4 text-sm">{{ view.targetMessage }}</p>
+    ${preferenceActions('recipient')}
+    <p v-if="!view.defaultOnly" class="hint mt-2">Erst mit «Speichern» übernommen.</p>
+    <button type="button" class="mt-4 min-h-12" :aria-expanded="more" aria-controls="clinic-recipient-more"
+            @click="more = !more">Mehr Möglichkeiten</button>
+    <div v-show="more" id="clinic-recipient-more" class="mt-4">
     <div v-if="view.recipientChoiceGrant" class="mb-4">
       <h3 class="text-sm font-semibold">Empfängerwahl beim Versand</h3>
       <p data-testid="clinic-preferences-recipient-limit">{{ view.recipientChoiceGrant }} (von der Verwaltung festgelegt)</p>
@@ -501,9 +554,16 @@ const PANEL_TEMPLATE = `
         {{ c.label }}
       </label>
     </fieldset>
-    <details v-if="view.settings.length" class="mb-4 min-w-0">
-      <summary class="cursor-pointer py-3 font-semibold">Weitere Einstellungen</summary>
-      <fieldset class="min-w-0" :aria-label="view.labels.workstation">
+    <slot></slot>
+    </div>
+    </form>
+  </section>
+</Teleport>
+<section :aria-label="view.labels.workstation">
+  <p v-if="loading" role="status">{{ view.labels.loading }}</p>
+  <form v-else @submit.prevent="onSave('workstation')" @keydown.esc="onCancel('workstation')" :aria-busy="busy" novalidate>
+    ${feedback('workstation')}
+    <fieldset v-if="view.settings.length" class="min-w-0" :aria-label="view.labels.workstation">
       <p v-if="view.noOverrides" class="hint mb-2">Es gelten Ihre Kontoeinstellungen.</p>
       <div v-for="s in view.settings" :key="s.key" class="py-1" :data-testid="'clinic-preferences-setting-' + s.key">
         <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
@@ -522,17 +582,8 @@ const PANEL_TEMPLATE = `
         </select>
         <input v-else :id="'clinic-workstation-' + s.key" :aria-describedby="'clinic-origin-' + s.key" type="text" class="field min-h-12 !border-ui-text-muted" :value="s.value" :disabled="busy" @input="controller.setWorkstationValue(s.key, $event.target.value)">
       </div>
-      </fieldset>
-    </details>
-    <div class="flex flex-wrap gap-2">
-      <button v-if="!view.defaultOnly || view.settings.length" type="submit" class="btn btn--primary min-h-12" :disabled="!view.dirty || busy" data-testid="clinic-preferences-save">{{ view.labels.save }}</button>
-      <button v-if="!view.defaultOnly || view.settings.length" type="button" class="btn btn--ghost min-h-12" :disabled="!view.dirty || busy" data-testid="clinic-preferences-cancel"
-              @click="controller.cancel()">{{ view.labels.cancel }}</button>
-      <button type="button" class="btn btn--ghost min-h-12" :disabled="busy || view.dirty && !view.error" data-testid="clinic-preferences-reload"
-              @click="onReload">{{ view.labels.reload }}</button>
-      <button v-if="view.error && view.error.retryable" type="button" class="btn btn--ghost min-h-12" :disabled="busy" data-testid="clinic-preferences-retry"
-              @click="view.dirty ? onSave() : controller.load()">{{ view.labels.retry }}</button>
-    </div>
+    </fieldset>
+    ${preferenceActions('workstation')}
   </form>
 </section>`;
 
@@ -547,8 +598,9 @@ function sameDefault(draft, state) {
 export function createPreferencesComponent(Vue, client, props = {}) {
     return {
         name: 'ClinicPreferences',
+        props: { recipientTarget: String, recipientRevision: Number },
         template: PANEL_TEMPLATE,
-        setup() {
+        setup(componentProps = {}) {
             const { controller, view, unsubscribe } = usePreferences(
                 { client, workstationId: props.workstationId || null, issueWorkstation: props.issueWorkstation, t: props.t },
                 Vue,
@@ -559,6 +611,9 @@ export function createPreferencesComponent(Vue, client, props = {}) {
             });
             const loading = Vue.ref(true);
             const busy = Vue.ref(false);
+            const more = Vue.ref(false);
+            const recipientReady = Vue.ref(false);
+            const feedbackSection = Vue.ref('workstation');
             const syncFlags = () => { loading.value = controller.state.loading; busy.value = controller.state.busy; };
             controller.subscribe(syncFlags);
             const errorStyle = Vue.computed(() => {
@@ -568,26 +623,32 @@ export function createPreferencesComponent(Vue, client, props = {}) {
             const success = surfaceFor('success');
             const noticeStyle = { background: success.background, color: success.color, borderColor: success.border };
 
-            // Default first: a successful save reloads and drops workstation edits, so those are re-applied.
-            async function onSave() {
-                const st = controller.state;
-                const changes = Object.assign({}, st.draft.changes);
-                if (!sameDefault(st.draft, st)) {
-                    if (!(await controller.saveDefault())) return false;
-                    for (const key of Object.keys(changes)) controller.setWorkstationValue(key, changes[key]);
-                }
-                if (Object.keys(changes).length) return controller.saveWorkstation();
-                return true;
+            function onSave(section) {
+                if (loading.value || busy.value) return;
+                feedbackSection.value = section;
+                if (section === 'recipient' && view.value.recipientDirty) return controller.saveDefault();
+                if (section === 'workstation' && view.value.workstationDirty) return controller.saveWorkstation();
             }
-            function onReload() {
-                if (!view.value.dirty || window.confirm('Neu laden und ungespeicherte Änderungen verwerfen?')) return controller.load();
+            function onReload(section) {
+                const dirty = section === 'recipient' ? view.value.recipientDirty : view.value.workstationDirty;
+                if (dirty && !window.confirm('Neu laden und ungespeicherte Änderungen verwerfen?')) return;
+                feedbackSection.value = section;
+                return controller.load(section === 'recipient' ? 'workstation' : 'recipient');
             }
-            function onKeydown(event) {
-                if (event && event.key === 'Escape') controller.cancel();
+            function onCancel(section) {
+                if (section === 'recipient' ? !view.value.recipientDirty : !view.value.workstationDirty) return;
+                if (!loading.value && !busy.value) feedbackSection.value = section;
+                controller.cancel(section);
             }
-            Vue.onMounted(async () => { await controller.load(); syncFlags(); });
+            if (componentProps.recipientTarget) Vue.watch(() => componentProps.recipientRevision, () => controller.load('workstation'));
+            Vue.onMounted(async () => {
+                // The shell initially mounts the settings tree off-DOM; resolve the target once attached.
+                await controller.load();
+                recipientReady.value = true;
+                syncFlags();
+            });
             Vue.onBeforeUnmount(() => { if (unsubscribe) unsubscribe(); });
-            return { controller, view, selectedTarget, loading, busy, errorStyle, noticeStyle, onSave, onReload, onKeydown };
+            return { controller, view, selectedTarget, loading, busy, more, recipientReady, feedbackSection, errorStyle, noticeStyle, onSave, onReload, onCancel };
         },
     };
 }
