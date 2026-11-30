@@ -1,8 +1,10 @@
 name: Tests
 
-# Forgejo Actions version of the test suite. Forgejo reads .forgejo/workflows
-# in preference to .github/workflows, so this file (not the GitHub one) runs on
-# git.murtaza.cc, while the GitHub copy keeps running on github.com untouched.
+# Forgejo Actions version of the Ploudrli test suite. Forgejo reads
+# .forgejo/workflows in preference to .github/workflows, so this file (not the
+# GitHub one) runs on a Forgejo mirror, while the GitHub copy keeps running on
+# github.com untouched. The PostgreSQL users and database names below are kept
+# from the Speakr base on purpose.
 #
 # Syntax is standard GitHub Actions. runs-on: ubuntu-latest is mapped by the
 # Forgejo runner to a real container image (see the runner's labels config).
