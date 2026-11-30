@@ -294,8 +294,8 @@ export function createLeaseController(options) {
 export function leaseActions(state) {
     if (state.releaseUnconfirmed) return [{ id: 'release', label: 'Erneut freigeben', disabled: false }];
     const actions = [];
-    if (state.mayAcquire !== false && (state.status === 'idle' || state.status === 'error')) actions.push({ id: 'acquire', label: 'Bearbeiten', disabled: false });
-    if (state.status === 'acquiring' || state.status === 'releasing') actions.push({ id: 'acquire', label: 'Bearbeiten', disabled: true });
+    if (state.mayAcquire !== false && (state.status === 'idle' || state.status === 'error')) actions.push({ id: 'acquire', label: 'Übernehmen und bearbeiten', disabled: false });
+    if (state.status === 'acquiring' || state.status === 'releasing') actions.push({ id: 'acquire', label: 'Übernehmen und bearbeiten', disabled: true });
     if (state.status === 'held') actions.push({ id: 'release', label: 'Freigeben', disabled: false });
     if (state.canTakeOver) actions.push({ id: 'takeOver', label: 'Übernehmen', disabled: false });
     if (state.conflict) {

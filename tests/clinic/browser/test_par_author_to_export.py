@@ -135,7 +135,7 @@ def test_par_author_to_export(browser: Browser, tmp_path: Path, monkeypatch: pyt
         panel.get_by_role("button", name="Wiedergabe pausieren").click()
         expect(player).to_have_js_property("paused", True)
 
-        edit = author.get_by_role("region", name="Bearbeitungsstatus").get_by_role("button", name="Bearbeiten", exact=True)
+        edit = author.get_by_role("region", name="Bearbeitungsstatus").get_by_role("button", name="Übernehmen und bearbeiten", exact=True)
         with response_at(author, path + "/leases", "POST") as acquired:
             edit.click()
         assert check(acquired.value)["holder_user_id"] == detail["author"]["user_id"]
