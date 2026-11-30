@@ -1406,7 +1406,7 @@ const LOCAL_CSS = `
 .v8-ui .editor-page :is(.subline,.document-id,.document-context dt,.word-sync-info,.font-size,.template-meta,.editor-status){color:var(--v8-text-2)}
 .v8-ui .editor-page .correction-vocabulary{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;color:var(--v8-text)}
 .v8-ui .editor-page .correction-vocabulary .button{min-height:48px}
-.v8-ui .editor-page :is(.context-tools,.player-controls,.word-sync-controls) .icon-button:not(:hover):not([aria-pressed=true]):not([aria-expanded=true]){background:transparent;border-color:transparent}
+.v8-ui .editor-page :is(.context-tools,.player-controls,.word-sync-controls) .icon-button:not(:hover):not([aria-pressed=true]):not([aria-expanded=true]){background:var(--surface);border-color:var(--line)}
 .v8-ui .editor-page :is(.context-tools,.player-controls,.word-sync-controls) .icon-button:is(:hover,[aria-expanded=true]):not([aria-pressed=true]){background:var(--v8-s2);border-color:var(--line)}
 .v8-ui .editor-page .compact-player select{appearance:auto}
 .v8-ui .correction-audio-panel {margin:16px 0;border-block:1px solid var(--line);padding-block:12px}
