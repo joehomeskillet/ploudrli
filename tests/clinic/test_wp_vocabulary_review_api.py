@@ -665,7 +665,7 @@ def test_security_guards_unauthenticated_and_csrf(app_env, monkeypatch):
     assert foreign.json["code"] == "POLICY_DENIED"
 
     # 4. Without the retired mode flag the same checks apply: foreign denied, owner served.
-    monkeypatch.delenv("CLINIC_MODE")
+    monkeypatch.delenv("CLINIC_MODE", raising=False)
     foreign = client.post(PATH_PARITY, headers=_login(client, 102), json=body)
     assert (foreign.status_code, foreign.json["code"]) == (403, "POLICY_DENIED")
     off = client.post(PATH_PARITY, headers=_login(client, 101), json=body)
@@ -705,7 +705,7 @@ def test_undo_transition_and_history(app_env, monkeypatch, legacy_mode):
 
     # 2. Undo decision via Blueprint endpoint
     if legacy_mode is None:
-        monkeypatch.delenv("CLINIC_MODE")
+        monkeypatch.delenv("CLINIC_MODE", raising=False)
     else:
         monkeypatch.setenv("CLINIC_MODE", legacy_mode)
     undo_headers = _login(client, 101)
@@ -750,7 +750,7 @@ def test_list_review_queue_and_etag(app_env, monkeypatch, legacy_mode):
 
     # Read user review queue
     if legacy_mode is None:
-        monkeypatch.delenv("CLINIC_MODE")
+        monkeypatch.delenv("CLINIC_MODE", raising=False)
     else:
         monkeypatch.setenv("CLINIC_MODE", legacy_mode)
     res = client.get(f"{PATH_REVIEWS}?scope_type=user&scope_id=101", headers=headers)

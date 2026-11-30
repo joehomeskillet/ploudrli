@@ -1,14 +1,11 @@
 """Exercise the cleanup policy and receipts with synthetic inventory and stored bytes."""
 
-import os
-import subprocess
-import sys
 from datetime import timedelta
 from uuid import uuid4
 
 from src.app import app, db
 from src.clinic import agent_channel, import_centre, import_source_config, policy
-from src.clinic.config import clinic_mode_enabled, dev_defaults
+from src.clinic.config import dev_defaults
 from src.clinic.identity import ClinicAccountPolicy
 from src.clinic.models import ClinicOriginal
 from src.clinic.parity_receipts import ClinicParityReceipt
@@ -29,17 +26,9 @@ def _call(client, method, path, body, *, key=None, csrf=True):
         return client.open(PREFIX + path, method=method, json=body, headers=headers)
 
 
-def test_manual_source_cleanup_is_a_bound_non_deleting_decision(env, monkeypatch, request):
-    if not clinic_mode_enabled():
-        # SA-29: the route mounts at every start; without the flag it stays closed (CSRF refusal).
-        assert _call(app.test_client(), "POST", "source-cleanup", {}, csrf=False).status_code == 400
-        result = subprocess.run(
-            [sys.executable, "-m", "pytest", request.node.nodeid, "-q", "-p", "no:cacheprovider", "--timeout=120"],
-            env={**os.environ, "CLINIC_MODE": "1", "PYTEST_DATABASE_URI": ""},
-            capture_output=True, text=True, timeout=110, check=False,
-        )
-        assert result.returncode == 0, result.stdout + result.stderr
-        return
+def test_manual_source_cleanup_is_a_bound_non_deleting_decision(env, monkeypatch):
+    # SA-47: no mode switch; the guard refuses an anonymous caller before CSRF.
+    assert _call(app.test_client(), "POST", "source-cleanup", {}, csrf=False).status_code == 401
 
     admin, operator, outsider = (env[name] for name in ("admin", "author", "other"))
     admin.is_admin = True
