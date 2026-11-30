@@ -266,6 +266,29 @@ describe('post-recording review and mobile delivery', () => {
         await c.dispose();
     });
 
+    it('keeps «Noch nicht gesendet» on the phone until the author taps (owner Q-UX-PANEL B3)', async () => {
+        vi.useFakeTimers();
+        const client = reportClient({ defaultLabel: null, defaultVersion: 1 });
+        const rec = recorder(async () => ({ dictation_id: 'report', recording_type: 'bericht' }));
+        const { c } = make({ recorder: rec, options: {
+            client, draftMetadata: true, inlineReview: true, isPhone: () => true,
+        } });
+        try {
+            await toReview(c);
+            await vi.advanceTimersByTimeAsync(10000);
+            expect(c.model()).toMatchObject({ saveConfirmed: true, canStartAnother: true,
+                mobileStatus: 'Noch nicht gesendet: kein Sekretariat hinterlegt.' });
+            expect(rec.startRecording).toHaveBeenCalledOnce();
+        } finally {
+            await c.dispose();
+        }
+    });
+
+    it('labels the send button the same before and after the target loads (owner Q-UX-PANEL B9)', () => {
+        expect(source()).toContain('@click="sendReviewed">Ans Sekretariat senden</button>');
+        expect(source()).not.toContain("'An ' + m.targetTeam + ' senden'");
+    });
+
     it.each([
         ['SUCCEEDED', 'Text erstellt'],
         ['FAILED', 'Text konnte nicht erstellt werden · Aufnahme gespeichert'],

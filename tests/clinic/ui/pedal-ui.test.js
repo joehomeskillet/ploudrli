@@ -398,8 +398,10 @@ describe('correction view wiring', () => {
         await c.start();
         await c.pedalReady();
         expect(c.pedalStatus.value).toBe('Keine Pedalzuordnung');
+        expect(c.pedalMapped()).toBe(false); // UX-02: the Schreibplatz shows no pedal line without a mapping
         c.setPedalSettings({ mapping: { F9: 'playPause' } });
         expect(c.pedalStatus.value).toBe('Pedal: Tastaturmodus aktiv');
+        expect(c.pedalMapped()).toBe(true);
         c.dispose();
     });
 });

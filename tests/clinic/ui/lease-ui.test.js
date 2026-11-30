@@ -183,7 +183,7 @@ describe('lease ui', () => {
         const completed = outcome === 'reject'
             ? expect(release).rejects.toThrow('release failed') : release;
         expect(controller.getState()).toMatchObject({ status: 'releasing', writable: false, generation: null, hasUnsaved: true });
-        expect(leaseActions(controller.getState())).toContainEqual({ id: 'acquire', label: 'Bearbeiten', disabled: true });
+        expect(leaseActions(controller.getState())).toContainEqual({ id: 'acquire', label: 'Übernehmen und bearbeiten', disabled: true });
         expect(leaseActions(controller.getState()).find((action) => action.id === 'reapply').disabled).toBe(true);
         expect(controller.setUnsaved('weiter')).toBe(false);
         await controller.acquire();
@@ -198,7 +198,7 @@ describe('lease ui', () => {
         await completed;
         expect(states.map((state) => state.status)).toEqual(['releasing', 'idle']);
         expect(controller.getState()).toMatchObject({ status: 'idle', writable: false, hasUnsaved: true });
-        expect(leaseActions(controller.getState())).toContainEqual({ id: 'acquire', label: 'Bearbeiten', disabled: false });
+        expect(leaseActions(controller.getState())).toContainEqual({ id: 'acquire', label: 'Übernehmen und bearbeiten', disabled: false });
         client.request.mockResolvedValueOnce(ok(2));
         expect(await controller.resolveConflict('reapply')).toBe('Entwurf');
         expect(controller.getState()).toMatchObject({ status: 'held', writable: true, generation: 2 });

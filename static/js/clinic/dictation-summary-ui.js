@@ -36,6 +36,9 @@ const PROPS = {
     dirty: { type: Boolean, default: false },
 };
 
+// Plain note under every summary: where it comes from and that the dictation text stays as it is.
+export const SUMMARY_NOTE = 'Automatisch erstellt vom lokalen Sprachmodell der Klinik. Ihr Diktattext bleibt unverändert.';
+
 const isPending = (status) => ['waiting_for_transcription', 'queued', 'processing'].includes(status);
 
 const SummaryBody = {
@@ -52,10 +55,10 @@ const SummaryBody = {
         let disposed = false;
         let timer;
         const messages = {
-            empty: 'Für dieses Diktat liegt noch keine KI-Zusammenfassung vor.',
+            empty: 'Für dieses Diktat liegt noch keine Zusammenfassung vor.',
             waiting_for_transcription: 'Die Zusammenfassung wird nach der Transkription automatisch erstellt.',
-            queued: 'Die KI-Zusammenfassung wartet auf die Verarbeitung.',
-            processing: 'Die KI-Zusammenfassung wird erstellt …',
+            queued: 'Die Zusammenfassung wartet auf die Verarbeitung.',
+            processing: 'Die Zusammenfassung wird erstellt …',
             failed: 'Die Erstellung ist fehlgeschlagen.',
             stale: 'Der Bezug zur aktuellen Textfassung ist nicht bestätigt.',
             ready: '',
@@ -82,16 +85,16 @@ const SummaryBody = {
                     if (!generate || [401, 403, 404].includes(result.status)) data.value = null;
                     const errors = {
                         403: 'Für diese Aktion fehlt die Berechtigung.',
-                        404: 'Für dieses Diktat ist keine KI-Zusammenfassung verfügbar.',
+                        404: 'Für dieses Diktat ist keine Zusammenfassung verfügbar.',
                         409: 'Zum Erstellen wird ein aktueller Diktattext benötigt.',
                         503: 'Der lokale KI-Dienst ist derzeit nicht verfügbar.',
                     };
-                    error.value = errors[result.status] || 'Der Stand der KI-Zusammenfassung konnte nicht geladen werden.';
+                    error.value = errors[result.status] || 'Der Stand der Zusammenfassung konnte nicht geladen werden.';
                 }
             } catch {
                 if (disposed || revision !== props.textRevisionId) return;
                 if (!generate) data.value = null;
-                error.value = 'Der Stand der KI-Zusammenfassung konnte nicht geladen werden.';
+                error.value = 'Der Stand der Zusammenfassung konnte nicht geladen werden.';
             } finally {
                 // A newer GET owns the busy state. An in-flight POST must settle before reading its outcome.
                 if (!disposed && (generate || revision === props.textRevisionId)) {
@@ -122,8 +125,9 @@ const SummaryBody = {
     },
     template: `
 <details class="panel clinic-dictation-summary" :open="expanded" @toggle="toggle">
-  <summary>KI-Zusammenfassung</summary>
+  <summary>Zusammenfassung</summary>
   <div class="clinic-summary-body">
+    <p class="hint">${SUMMARY_NOTE}</p>
     <p v-if="error" role="alert">{{ error }}</p>
     <p role="status" class="hint">{{ submitting ? 'Erstellung wird angefordert …' : (data ? messages[data.status] : (busy ? 'Stand wird geladen …' : '')) }}</p>
     <SummaryText v-if="data?.text" :text="data.text" />
@@ -144,4 +148,71 @@ export const DictationSummary = {
     props: PROPS,
     components: { SummaryBody },
     template: `<SummaryBody :key="dictationId" v-bind="$props" />`,
+};
+
+// Phone saved screen (Q-SUMMARY): read-only, polls the summary API until the automatic
+// summary is ready. A short grace period covers the moment before recognition is queued.
+const SAVED_POLL_MS = 4000;
+const SAVED_EMPTY_POLLS = 8;
+const SAVED_MAX_POLLS = 225;
+
+export const SavedSummary = {
+    name: 'ClinicSavedSummary',
+    components: { SummaryText },
+    props: { client: { type: Object, required: true }, dictationId: { type: String, required: true } },
+    setup(props) {
+        const { ref, onMounted, onBeforeUnmount } = globalThis.Vue;
+        // 'checking' renders nothing until the server reports a running summary.
+        const state = ref('checking');
+        const text = ref('');
+        const path = '/dictations/' + encodeURIComponent(props.dictationId) + '/summary';
+        let polls = 0;
+        let disposed = false;
+        let timer;
+
+        async function poll() {
+            if (disposed) return;
+            polls += 1;
+            let result = null;
+            try {
+                result = await props.client.request(path);
+            } catch {
+                result = null;
+            }
+            if (disposed) return;
+            const data = result?.outcome === 'ok' ? result.data : null;
+            if (data && typeof data.text === 'string' && data.text.trim() && ['ready', 'stale'].includes(data.status)) {
+                text.value = data.text;
+                state.value = 'ready';
+                return;
+            }
+            if (data?.status === 'failed') {
+                state.value = 'failed';
+                return;
+            }
+            if ([401, 403, 404].includes(result?.status)) {
+                state.value = 'hidden';
+                return;
+            }
+            const waiting = isPending(data?.status);
+            if (waiting) state.value = 'pending';
+            if (polls < (waiting || !data ? SAVED_MAX_POLLS : SAVED_EMPTY_POLLS)) {
+                timer = setTimeout(poll, SAVED_POLL_MS);
+            } else {
+                state.value = 'hidden';
+            }
+        }
+        onMounted(poll);
+        onBeforeUnmount(() => { disposed = true; clearTimeout(timer); });
+        return { state, text };
+    },
+    template: `
+<section v-if="!['checking', 'hidden'].includes(state)" class="panel clinic-saved-summary" aria-labelledby="clinic-saved-summary-title"
+         data-testid="saved-summary" style="display: grid; gap: var(--ui-space-2); box-sizing: border-box; inline-size: min(100%, 27.5rem); text-align: start">
+  <h2 id="clinic-saved-summary-title" style="font-size: 1.125rem; font-weight: 650">Zusammenfassung</h2>
+  <p v-if="state === 'pending'" role="status">Zusammenfassung wird erstellt …</p>
+  <p v-else-if="state === 'failed'" role="status">Die Zusammenfassung konnte nicht erstellt werden. Die Aufnahme ist gespeichert.</p>
+  <SummaryText v-else :text="text" />
+  <p class="hint">${SUMMARY_NOTE}</p>
+</section>`,
 };

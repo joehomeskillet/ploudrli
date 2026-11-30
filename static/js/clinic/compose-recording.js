@@ -40,6 +40,7 @@ import { CATEGORIES, RequiredCategories } from './categories-ui.js';
 import { PRIORITY_OPTIONS } from './dictation-properties-ui.js';
 import { surfaceFor } from './tokens.js';
 import { CorrectionView } from './compose-correction.js';
+import { SavedSummary } from './dictation-summary-ui.js';
 import { readAudioRevision } from './correction-editor-ui.js';
 import { continueSavedRecording, watchRecorderOnly } from './recorder-only.js';
 import { usePlaybackOutput } from './playback-gain-ui.js';
@@ -1018,9 +1019,10 @@ export function createRecordingViewController(options) {
     const mobileBusy = () => mobileDelivery === 'preparing' || retryTimer !== null || switchBusyExceptPendingSend();
 
     function scheduleMobileReset() {
-        // B3: a report that stayed a draft keeps its hint until the author taps «Weitere Aufnahme starten».
-        if (mobileDelivery === null || mobileDelivery === 'missing' || mobileBusy() || mobileResetTimer !== null
-            || state.disposed || !allowed()) return;
+        if (mobileDelivery === null || mobileBusy() || mobileResetTimer !== null || state.disposed || !allowed()) return;
+        // Owner Q-UX-PANEL B3: a report that stayed a draft («Noch nicht gesendet …») keeps its hint
+        // until the author taps «Weitere Aufnahme starten».
+        if (mobileDelivery === 'missing' || mobileDelivery === 'refused') return;
         mobileResetTimer = setTimeout(() => {
             mobileResetTimer = null;
             if (opts.active?.() !== false) another();
@@ -1892,6 +1894,7 @@ const RECORDER_REVIEW = `
       <p>{{ m.mobileStatus }}</p>
       <p>Sie finden den Entwurf am Computer unter «Aufnahmen».</p>
     </template>
+    <SavedSummary v-if="recorderOnly && client && m.created" :key="m.created.dictationId" :client="client" :dictation-id="m.created.dictationId" />
     <div v-if="recorderOnly" class="recorder-complete-actions recorder-review-bar">
       <button type="button" class="button recorder-primary" data-testid="another" :disabled="!m.canStartAnother" @click="c.another()">Weitere Aufnahme starten</button>
     </div>
@@ -2246,7 +2249,7 @@ export const RECORDING_TEMPLATE = `
 
 export const RecordingView = {
     name: 'ClinicRecordingView',
-    components: { CorrectionView, DraftSendFields, RequiredCategories },
+    components: { CorrectionView, DraftSendFields, RequiredCategories, SavedSummary },
     emits: ['open', 'worklist', 'overview', 'take'],
     props: {
         client: { type: Object, default: null },
@@ -2815,7 +2818,7 @@ export const ReportSend = {
     <div class="actions">
       <button v-if="m.draft?.canSend" type="button" class="button primary" data-testid="confirm-send"
               :disabled="!canSend" :aria-keyshortcuts="canSend ? shortcut : null"
-              @click="sendReviewed">{{ m.targetTeam ? 'An ' + m.targetTeam + ' senden' : 'Ans Sekretariat senden' }}</button>
+              @click="sendReviewed">Ans Sekretariat senden</button>
       <button type="button" class="button quiet" data-testid="send-later" :disabled="!canLeave" @click="$emit('later')">Später senden</button>
     </div>
   </template>

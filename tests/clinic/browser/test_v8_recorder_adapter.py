@@ -168,7 +168,7 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
             expect(audience.get_by_text(actor, exact=True)).to_be_visible()
         label = "Alle berechtigten Schreibkräfte (lead-v860, typist-v860)"
         with page.expect_response(lambda res: res.url.endswith(f"/{did}/send")) as sent:
-            report.get_by_role("button", name="An Schreibdienst V860 senden", exact=True).click()
+            report.get_by_role("button", name="Ans Sekretariat senden", exact=True).click()
         assert sent.value.status == 200, sent.value.text()
         done = report.get_by_test_id("report-sent")
         expect(done.get_by_role("heading", name="Aufnahme gespeichert", exact=True)).to_be_visible()
@@ -741,7 +741,7 @@ def test_protected_draft_before_submission(app_base, browser, role_states):
             expect(view.get_by_text('Der Schutz wurde aktiviert.', exact=True)).to_be_visible()
             if mobile:
                 expect(view.get_by_test_id('send-destination')).to_have_text('Geht an: Schreibdienst V860')
-                view.get_by_role('button', name='An Schreibdienst V860 senden', exact=True).click()
+                view.get_by_role('button', name='Ans Sekretariat senden', exact=True).click()
                 expect(view.get_by_test_id('saved-routing')).to_have_text('Beim Sekretariat eingegangen')
             else:
                 view.get_by_test_id('submit-draft').click()
@@ -984,7 +984,7 @@ def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, app_
         assert sends == []
         report = page.get_by_role('region', name='Versand ans Sekretariat', exact=True)
         expect(report.get_by_test_id('send-destination')).to_have_text('Geht an: Schreibdienst V860')
-        retry = report.get_by_role('button', name='An Schreibdienst V860 senden', exact=True)
+        retry = report.get_by_role('button', name='Ans Sekretariat senden', exact=True)
         retry.click()
         expect(report.get_by_text('Einreichung nicht bestätigt. Bitte erneut versuchen.', exact=True)).to_be_visible()
         expect(send).to_have_count(0)
@@ -1113,7 +1113,7 @@ def test_send_shows_real_upload_progress_and_a_calm_slow_note(browser, app_base,
         report = page.get_by_role('region', name='Versand ans Sekretariat', exact=True)
         expect(report.get_by_test_id('saved-routing')).to_have_text('Versand ans Sekretariat ausstehend')
         expect(report.get_by_test_id('send-destination')).to_have_text('Geht an: Schreibdienst V860')
-        report.get_by_role('button', name='An Schreibdienst V860 senden', exact=True).click()
+        report.get_by_role('button', name='Ans Sekretariat senden', exact=True).click()
         done = report.get_by_test_id('report-sent')
         expect(done.get_by_test_id('saved-routing')).to_have_text('Beim Sekretariat eingegangen')
         expect(done.get_by_text('Alle berechtigten Schreibkräfte (lead-v860, typist-v860)', exact=True)).to_be_visible()
