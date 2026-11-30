@@ -187,6 +187,12 @@ export function createAccountsAdmin(options) {
     function failFromResult(res, recovery) {
         if (res.code && Object.hasOwn(LABELS.errors, res.code)) return fail(res.code);
         if (recovery && !res.code && res.status === 403) return fail('admin_recovery_forbidden');
+        if ((res.status === 403 || res.status === 409) && typeof res.serverMessage === 'string' && res.serverMessage.trim()) {
+            // The server names the reason (owner Q-ACCOUNTS); show it instead of the generic text.
+            fail(res.outcome);
+            state.message = res.serverMessage.trim();
+            return false;
+        }
         return fail(LABELS.errors[res.outcome] ? res.outcome : 'UNKNOWN');
     }
 

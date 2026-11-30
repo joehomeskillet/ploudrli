@@ -120,13 +120,18 @@ def test_t074_last_local_admin_protected_then_change_is_audited(admin_client, mu
             assert db.session.get(User, first_id).password is None
 
 
-def test_technical_admin_cannot_manage_identities_without_explicit_grant(admin_client):
+def test_plain_admin_manages_accounts_but_not_the_identity_admin_flag(admin_client):
+    # Rewritten for owner Q-ACCOUNTS (2026-11-30): every administrator manages accounts.
     client, actor = admin_client
     with app.app_context():
         db.session.get(identity.ClinicAccountPolicy, actor).is_identity_admin = False
         db.session.commit()
     response = command(client, 'POST', '/admin/users', username='new_user', email='new@example.invalid')
-    assert response.status_code == 403 and response.json['code'] == 'unauthorized'
+    assert response.status_code == 201
+    refused = command(client, 'PUT', f'/admin/users/{actor}', expected_version=1, is_identity_admin=True)
+    assert refused.status_code == 403 and refused.json['code'] == 'identity_admin_required'
+    with app.app_context():
+        assert db.session.get(identity.ClinicAccountPolicy, actor).is_identity_admin is False
 
 
 def test_explicit_adoption_preserves_existing_account_and_retries(admin_client):
@@ -188,7 +193,7 @@ def test_explicit_adoption_preserves_existing_account_and_retries(admin_client):
         assert event.actor_user_id == actor and event.details == {'fields': ['local_account_policy_adopted']}
 
 
-def test_adoption_refuses_external_and_managed_accounts_and_requires_fresh_admin(admin_client):
+def test_adoption_refuses_external_and_managed_accounts_and_requires_admin(admin_client):
     from src.clinic.entra_link_intent import ClinicIdentityLinkRequest
 
     client, actor = admin_client
@@ -228,16 +233,8 @@ def test_adoption_refuses_external_and_managed_accounts_and_requires_fresh_admin
     path = f'/admin/users/{local}'
     outsider = app.test_client()
     assert command(outsider, 'PUT', path, **body).status_code in (302, 401, 403)
-    with client.session_transaction() as session:
-        fresh = session['clinic_reauth_at']
-        session['clinic_reauth_at'] = fresh - 301
-    assert command(client, 'PUT', path, **body).json['code'] == 'reauth_required'
-    with client.session_transaction() as session:
-        session['clinic_reauth_at'] = fresh
-    with app.app_context():
-        db.session.get(identity.ClinicAccountPolicy, actor).is_identity_admin = False
-        db.session.commit()
-    assert command(client, 'PUT', path, **body).status_code == 403
+    # Owner Q-ACCOUNTS (2026-11-30): no 5-minute step-up and no identity-admin flag for
+    # account management; the administrator role itself stays required.
     with app.app_context():
         db.session.get(User, actor).is_admin = False
         db.session.commit()
