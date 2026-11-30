@@ -76,10 +76,11 @@ def _capture(page: Page, state: str) -> None:
 def test_login_redeems_an_activation_code(browser, tmp_path: Path) -> None:
     with support.serve_app(tmp_path, support.SERVER) as base:
         code = _issue_code(browser, base)
-        page = browser.new_page(**support.theme_context_options("light"))
+        page = browser.new_page(**(support.theme_context_options("light") | {"locale": "en-US"}))
         try:
             login_url = re.compile(r"/login\?next=(?:%2F|/)account$")
             page.goto(base + "/login?next=/account")
+            expect(page).to_have_title("Anmelden - Ploudrli")
             activate = page.get_by_role("button", name="Konto aktivieren", exact=True)
             _capture(page, "login")
             activate.focus()
@@ -125,6 +126,7 @@ def test_login_redeems_an_activation_code(browser, tmp_path: Path) -> None:
             assert page.request.get(account_url, max_redirects=0).status == 302
             page.get_by_label("Benutzername oder E-Mail", exact=True).fill(USERNAME)
             page.locator("#password").fill(support.PASSWORD)
+            _capture(page, "login-filled")
             page.get_by_role("button", name="Anmelden", exact=True).click()
             expect(page).to_have_url(account_url)
         finally:
