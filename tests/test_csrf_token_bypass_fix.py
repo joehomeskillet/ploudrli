@@ -8,8 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from tests.clinic.clinic_support import csrf_header
 from src.app import app, db, csrf
-from src.models import User, APIToken
-from tests.clinic.clinic_support import hash_legacy_token
+from src.models import User
 
 
 def _make_user(prefix, **overrides):
@@ -23,18 +22,6 @@ def _make_user(prefix, **overrides):
     db.session.add(user)
     db.session.commit()
     return user
-
-
-def _make_token(user, value=None):
-    plaintext = value or uuid.uuid4().hex
-    api_token = APIToken(
-        user_id=user.id,
-        token_hash=hash_legacy_token(plaintext),
-        name='test',
-    )
-    db.session.add(api_token)
-    db.session.commit()
-    return plaintext, api_token
 
 
 def _login_session(client, user):
@@ -127,13 +114,14 @@ def test_valid_query_string_token_does_not_bypass_csrf_post():
     """The query-string token is fine for read-only data access (the
     historical use case) but must never be honoured as a CSRF-bypass
     signal because Simple Cross-Origin Requests can carry one without
-    preflight. Even when the token is genuinely valid."""
+    preflight. The app accepts no API token, so any bearer-like value
+    stands in for a once-valid one."""
     saved = app.config.get('WTF_CSRF_ENABLED', True)
     app.config['WTF_CSRF_ENABLED'] = True
     try:
         with app.app_context():
             user = _make_user('csrf_qvalid')
-            plaintext, _ = _make_token(user)
+            plaintext = uuid.uuid4().hex
             client = app.test_client()
             _login_session(client, user)
 
@@ -148,8 +136,6 @@ def test_valid_query_string_token_does_not_bypass_csrf_post():
                 'GHSA-x4q4-3ww4-h329.'
             )
 
-            for t in APIToken.query.filter_by(user_id=user.id).all():
-                db.session.delete(t)
             db.session.delete(user)
             db.session.commit()
     finally:
@@ -289,8 +275,6 @@ def test_change_password_happy_path_for_user_with_existing_password():
 def teardown_module(module):
     with app.app_context():
         for u in User.query.filter(User.username.like('csrf_%')).all():
-            for t in APIToken.query.filter_by(user_id=u.id).all():
-                db.session.delete(t)
             db.session.delete(u)
         for u in User.query.filter(User.username.like('sso_only_%')).all():
             db.session.delete(u)

@@ -351,6 +351,32 @@ def test_the_worker_answers_from_its_cache_only_for_its_own_release():
     assert "const CACHE_NAME = `${CACHE_PREFIX}${VERSION || 'unversioned'}`;" in text
 
 
+def test_the_worker_and_pages_show_ploudrli_and_keep_the_installed_app_identity():
+    """SA-34: visible text says Ploudrli. The manifest id and protocol handler
+    stay, so an app installed under the earlier name keeps its identity; the
+    worker's cache name changes, and activate deletes every other cache (the
+    Speakr-named ones included, static/js/sw.test.js)."""
+    import json
+    worker = open(os.path.join(ROOT, "static", "sw.js"), encoding="utf-8").read()
+    assert "const CACHE_PREFIX = 'ploudrli-static-';" in worker
+    assert "deleteCaches(CACHE_NAME)" in worker
+    offline = worker[worker.index("const OFFLINE_HTML"):worker.index("const offlineResponse")]
+    assert '<html lang="de">' in offline and "<title>Keine Verbindung - Ploudrli</title>" in offline
+    assert "Speakr" not in offline
+    manifest = json.load(open(os.path.join(ROOT, "static", "manifest.json"), encoding="utf-8"))
+    assert manifest["id"] == "com.speakr.app"
+    assert manifest["start_url"] == manifest["scope"] == "/"
+    assert [h["protocol"] for h in manifest["protocol_handlers"]] == ["web+speakr"]
+    assert manifest["name"] == manifest["short_name"] == "Ploudrli"
+    for page in ("index.html", "login.html", "admin.html", "account.html", "group-admin.html"):
+        text = _read(page)
+        assert "- Ploudrli</title>" in text or "<title>Ploudrli</title>" in text, page
+        for stale in ("Speakr &copy;", "Speakr ©", "Speakr ${", "<title>Speakr"):
+            assert stale not in text, (page, stale)
+    tokens = open(os.path.join(ROOT, "static", "css", "tokens.css"), encoding="utf-8").read()
+    assert '--footer-version-text: "Ploudrli";' in tokens
+
+
 SERVICE_WORKER_CLIENT = "filename='js/service-worker-client.js', v=app_version) }}\""
 
 

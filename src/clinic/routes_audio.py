@@ -90,6 +90,14 @@ def _problem(status: int, *, conflict: bool = False, pending: bool = False) -> R
     return response
 
 
+def _original_stored(original: ClinicOriginal) -> bool:
+    """True when the immutable original file is on disk (its audio may still be prepared)."""
+    try:
+        return Path(local_path_from_key(originals_root(current_app), original.storage_key)).is_file()
+    except (OSError, ValueError):
+        return False
+
+
 def _uuid(value: object) -> str:
     if not isinstance(value, str):
         raise ValueError('UUID must be a string')
@@ -188,8 +196,10 @@ def create_blueprint(
             head = init_deferred_audio_revision(dictation, originals_root(current_app))
             if head is None:
                 db.session.rollback()
-                # Same 404 as before; the code only tells an authorized reader that the original exists.
-                if ClinicOriginal.query.filter_by(dictation_id=str(dictation_id)).first() is not None:
+                # Same 404 as before; the code only tells an authorized reader that the original
+                # is stored. A row whose file is missing can never become playable: plain 404.
+                original = ClinicOriginal.query.filter_by(dictation_id=str(dictation_id)).first()
+                if original is not None and _original_stored(original):
                     return _problem(404, pending=True)
                 abort(404)
             db.session.commit()

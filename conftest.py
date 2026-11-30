@@ -28,6 +28,9 @@ _TEST_DB_PATH = os.path.join(_TEST_DIR, "test.db")
 os.environ["SQLALCHEMY_DATABASE_URI"] = (
     os.environ.get("PYTEST_DATABASE_URI") or f"sqlite:///{_TEST_DB_PATH}"
 )
+# The app requires PostgreSQL at runtime. The throwaway SQLite test database
+# is the one exception; app subprocesses started by tests inherit this flag.
+os.environ["PLOUDRLI_TEST_SQLITE"] = "1"
 
 # The app os.makedirs(UPLOAD_FOLDER) at import time; default is /data/uploads
 # which isn't writable in CI / outside Docker. Point it at the temp dir.
