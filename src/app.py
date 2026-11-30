@@ -219,7 +219,8 @@ app = Flask(__name__,
             template_folder='../templates',
             static_folder='../static')
 # Use environment variables or default paths for Docker compatibility
-app.config['SQLALCHEMY_DATABASE_URI'] = os.environ.get('SQLALCHEMY_DATABASE_URI', 'sqlite:////data/instance/transcriptions.db')
+from src.config.app_config import require_runtime_database_uri
+app.config['SQLALCHEMY_DATABASE_URI'] = require_runtime_database_uri()
 app.config['UPLOAD_FOLDER'] = os.environ.get('UPLOAD_FOLDER', '/data/uploads')
 
 # Static files ship with no Cache-Control by default, which lets browsers
@@ -407,7 +408,6 @@ from src.tasks.processing import (
 
 # Import configuration helpers
 from src.clinic.asset_version import clinic_asset_version
-from src.clinic.config import clinic_mode_enabled as _clinic_mode_enabled
 from src.clinic import error_pages as _clinic_errors
 from src.config.version import get_version
 
@@ -493,9 +493,8 @@ def exempt_status_endpoints():
             return True
     return False
 
-# Clinic mode (CLINIC_MODE): central route policy. Registered first so that a
-# refused request does nothing else, not even a last-active write. Inert when
-# clinic mode is off.
+# Central clinic route policy. Registered first so that a refused request does
+# nothing else, not even a last-active write.
 from src.clinic.guard import install_clinic_guard
 from src.clinic.policy import install_pool_policy
 
@@ -599,22 +598,13 @@ def handle_csrf_error(error):
         request.mimetype in ('application/x-www-form-urlencoded', 'multipart/form-data')
         and 'text/html' in request.headers.get('Accept', '')
     )
-    clinic_mode = _clinic_mode_enabled()
-    html_error = not _clinic_errors.wants_json() if clinic_mode else is_form_navigation
     if is_form_navigation and request.endpoint == 'auth.logout' and _same_origin_request():
         from src.api.auth import logout_session
         return logout_session()
-    if clinic_mode and html_error:
+    if not _clinic_errors.wants_json():
         g.clinic_csrf_error = True
         return error
     retryable, message = _csrf_rejection_message(reason.lower())
-    if not clinic_mode and is_form_navigation:
-        # Any other form with an expired or missing token: back to the page
-        # it was sent from, with a message, in place of a bare 400 page.
-        if retryable and _same_origin_request() and request.referrer:
-            flash(translate('server.flash.pageExpired'), 'warning')
-            return redirect(request.referrer)
-        return error
     return jsonify({
         'error': message,
         'csrf_reason': reason,
@@ -645,8 +635,7 @@ _app_version = get_version()
 
 @app.context_processor
 def inject_app_version():
-    cache_version = clinic_asset_version(_app_version, app.static_folder) if _clinic_mode_enabled() else _app_version
-    return {'app_version': cache_version}
+    return {'app_version': clinic_asset_version(_app_version, app.static_folder)}
 
 from src.utils.i18n_bootstrap import i18n_bootstrap as _i18n_bootstrap
 
@@ -1457,8 +1446,7 @@ def service_worker():
     return response
 
 
-if _clinic_mode_enabled():
-    _clinic_errors.register_error_pages(app)
+_clinic_errors.register_error_pages(app)
 
 
 def main(debug=False):

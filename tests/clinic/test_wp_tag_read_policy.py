@@ -90,8 +90,12 @@ def test_retry_reads_current_scope_after_provider_failure(clinic_on, tagged, mon
     with monkeypatch.context() as patch:
         patch.setattr(pools, 'grants_for', unavailable)
         patch.setitem(app.config, 'PROPAGATE_EXCEPTIONS', True)
-        with pytest.raises(RuntimeError, match='pool lookup failed'):
-            client.get('/api/tags')
+        # SA-47: the clinic error pages are always registered; the failure is a
+        # safe 500 without tag data instead of a propagated exception.
+        failed = client.get('/api/tags')
+        assert failed.status_code == 500
+        assert 'pool lookup failed' not in failed.get_data(as_text=True)
+        assert 'tags' not in (failed.get_json(silent=True) or {})
 
     target = db.session.get(ClinicDictation, target_id)
     ClinicDictation.query.filter_by(id=target_id).update(

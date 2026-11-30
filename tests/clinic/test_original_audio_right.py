@@ -159,7 +159,8 @@ def test_download_ui_binds_server_policy_only_in_clinic_mode(template, clinic):
 
 
 @pytest.mark.parametrize('url', DOWNLOADS)
-def test_enterprise_original_routes_keep_owner_access(clinic_off, world, tmp_path, url):
+def test_original_download_needs_audio_export_without_the_legacy_flag(clinic_off, world, tmp_path, url):
+    # SA-47: no mode switch; without the retired flag the owner still needs audio_export.
     path = tmp_path / 'original.wav'
     path.write_bytes(AUDIO)
     with app.app_context():
@@ -168,6 +169,6 @@ def test_enterprise_original_routes_keep_owner_access(clinic_off, world, tmp_pat
         db.session.commit()
     client = login(world['user_a'])
     response = client.get(url.format(rid=world['rec_a']))
-    assert response.status_code == 200
-    assert response.data == AUDIO
+    assert response.status_code == 403
+    assert AUDIO not in response.data
     assert client.get(f'/api/recordings/{world["rec_a"]}').json['can_download_audio'] is False

@@ -3,7 +3,8 @@
 The three places that render segments through a template are checked against
 outputs recorded from the code before they shared one renderer:
   - file_exporter.format_transcription_with_template (export, /export, API v1 text)
-  - GET /recording/<id>/download/transcript (web download, any template_id)
+  - GET /recording/<id>/download/transcript (web download, any template_id;
+    refused in Ploudrli, see test_the_unversioned_web_download_is_refused)
   - transcript_render.render_transcription (timestamps for the summarizer/chat)
 
 EXPECTED_USER holds the output of the first two (they were identical copies),
@@ -125,16 +126,13 @@ def render_export(world, template_key, transcript_key):
         return format_transcription_with_template(TRANSCRIPTS[transcript_key], user)
 
 
-def render_download(world, template_key, transcript_key, extra=""):
-    _set_default(world, None)
+def download_response(world, template_key, transcript_key):
     query = f"?template_id={world['templates'][template_key]}" if template_key in world["templates"] else "?"
     client = app.test_client()
     with client.session_transaction() as sess:
         sess["_user_id"] = str(world["user"])
         sess["_fresh"] = True
-    resp = client.get(f"/recording/{world['recordings'][transcript_key]}/download/transcript{query}{extra}")
-    assert resp.status_code == 200, resp.data
-    return resp.data.decode("utf-8")
+    return client.get(f"/recording/{world['recordings'][transcript_key]}/download/transcript{query}")
 
 
 def render_llm(template_key, transcript_key):
@@ -445,11 +443,18 @@ def test_export_matches_recorded_output(world, template_key, transcript_key):
     assert render_export(world, template_key, transcript_key) == expected
 
 
-@pytest.mark.parametrize("template_key,transcript_key", CASES)
-def test_download_matches_recorded_output(world, template_key, transcript_key):
-    case = f"{template_key}/{transcript_key}"
-    expected = FIXED_USER.get(case, EXPECTED_USER[case])
-    assert render_download(world, template_key, transcript_key) == expected
+@pytest.mark.parametrize("template_key", ["none", "simple"])
+def test_the_unversioned_web_download_is_refused(world, template_key):
+    # Ploudrli has no unversioned stock download: the clinic output is the only
+    # export. The shared renderer stays covered by the export cases above, which
+    # pin the same recorded output the download used to serve.
+    resp = download_response(world, template_key, "basic")
+    assert resp.status_code == 403
+    assert resp.get_json() == {
+        "code": "clinic_feature_disabled",
+        "error": "clinic feature disabled",
+        "feature": "stock_unversioned_export",
+    }
 
 
 @pytest.mark.parametrize("template_key,transcript_key", CASES)

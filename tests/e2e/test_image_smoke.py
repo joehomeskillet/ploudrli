@@ -1,9 +1,9 @@
-"""The built Docker image starts and serves the app.
+"""The built Ploudrli candidate image starts and serves the app.
 
-Run against a container of the image, started with the example settings and
-an empty database (the image-smoke job of .github/workflows/test.yml and the
-smoke-lite job of docker-publish.yml). It answers one question: does the
-image start and serve its pages with every script and style it refers to?
+Run against a container of the locally built, never pushed candidate image,
+started with the example settings and an empty PostgreSQL database (the
+image-smoke job of .github/workflows/test.yml). It answers one question: does
+the image start and serve its pages with every script and style it refers to?
 The tests are the page checks of test_browser_smoke.py that need no data.
 Tests of features do not belong here: they run against a seeded instance
 started from source.
@@ -25,4 +25,4 @@ from test_browser_smoke import (  # noqa: E402,F401
 # The skip mark of test_browser_smoke.py belongs to that module and does not
 # come along with the imported tests.
 pytestmark = pytest.mark.skipif(os.environ.get("SPEAKR_BROWSER_SMOKE") != "1",
-                                reason="image smoke test; set SPEAKR_BROWSER_SMOKE=1 with Speakr running")
+                                reason="image smoke test; set SPEAKR_BROWSER_SMOKE=1 with the Ploudrli image running")

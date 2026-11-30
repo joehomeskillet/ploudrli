@@ -17,7 +17,7 @@ def _tables(pool_db):
 
 
 def _world():
-    actor = _user()
+    actor = _user(admin=True)  # pool changes need an admin or a manage_pools grant
     author = _user()
     first = _user()
     second = _user()
@@ -130,7 +130,7 @@ def test_removed_recipient_cannot_receive_next_dictation():
 
 
 def test_self_correction_succeeds_with_no_staff_users():
-    actor = _user()
+    actor = _user(admin=True)  # pool changes need an admin or a manage_pools grant
     author = _user()
     authors = pools.create_author_pool("Solo-" + _suffix(), actor_id=actor.id)
     pools.add_author_member(authors.id, author.id, actor_id=actor.id)

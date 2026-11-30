@@ -70,7 +70,7 @@ def api(scene, monkeypatch):
 @pytest.mark.parametrize('legacy_mode', ['1', None, '0'])
 def test_rights_validation_and_conflict_leave_all_models_unchanged(api, monkeypatch, legacy_mode):
     if legacy_mode is None:
-        monkeypatch.delenv('CLINIC_MODE')
+        monkeypatch.delenv('CLINIC_MODE', raising=False)
     else:
         monkeypatch.setenv('CLINIC_MODE', legacy_mode)
     scene, _, _, _, _ = api

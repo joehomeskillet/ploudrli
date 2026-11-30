@@ -37,6 +37,7 @@ uploads/
 instance/
 exports/
 auto-process/
+pgdata/
 
 # Non-runtime directories
 .cache/
@@ -50,6 +51,8 @@ tests/
 .claude/
 .migrate/
 .github/
+.forgejo/
+.wp/
 
 # IDE and editor files
 .idea/

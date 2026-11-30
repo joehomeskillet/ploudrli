@@ -449,7 +449,8 @@ def test_pool_changes_log_ids_and_no_names_at_info(log):
     ]
 
 
-def test_speaker_rename_logs_the_id_and_no_name_at_info(world, log):
+def test_locked_speaker_rename_logs_no_name_at_info(world, log):
+    """The stock rename route is locked (SA-25/SA-53, speaker_identification)."""
     from src.models import Speaker
     prev = app.config.get("WTF_CSRF_ENABLED")
     app.config["WTF_CSRF_ENABLED"] = False
@@ -460,15 +461,17 @@ def test_speaker_rename_logs_the_id_and_no_name_at_info(world, log):
         speaker_id = speaker.id
     try:
         resp = _client_for(world.user).put(f"/speakers/{speaker_id}", json={"name": SPEAKER_NEW})
-        assert resp.status_code == 200, resp.get_data(as_text=True)
+        assert resp.status_code == 403, resp.get_data(as_text=True)
+        assert resp.get_json()["feature"] == "speaker_identification"
     finally:
         app.config["WTF_CSRF_ENABLED"] = prev
         with app.app_context():
             db.session.rollback()
             Speaker.query.filter_by(user_id=world.user).delete()
             db.session.commit()
-    _assert_only_at_debug(log, "Pipistrelle-speaker-marker", "Noctule-speaker-marker")
-    assert f"Renamed speaker {speaker_id} of user {world.user}:" in _default_log(log)
+    for marker in ("Pipistrelle-speaker-marker", "Noctule-speaker-marker"):
+        assert marker not in _default_log(log)
+    assert f"Renamed speaker {speaker_id} of user {world.user}:" not in _default_log(log)
 
 
 def test_conversion_and_probe_log_the_extension_and_no_filename_at_info(log, tmp_path):

@@ -88,9 +88,9 @@ def clinic_db():
             db.engine.dispose()
 
 
-def _user():
+def _user(admin=False):
     suffix = uuid.uuid4().hex[:10]
-    user = User(username="hw" + suffix, email=suffix + "@example.invalid", password="x")
+    user = User(username="hw" + suffix, email=suffix + "@example.invalid", password="x", is_admin=admin)
     db.session.add(user)
     db.session.flush()
     return user
@@ -397,7 +397,7 @@ def test_par_wf_006_second_dictation_history_is_isolated(clinic_db):
 
 def test_par_wf_006_pools_history_ordered_by_id_and_immutable(clinic_db):
     """AC5: pools.history() rows for same user are ordered by id and not modified by later changes."""
-    actor = _user()
+    actor = _user(admin=True)  # pool changes need an admin or a manage_pools grant
     user = _user()
 
     pool = create_author_pool("HistPool-" + uuid.uuid4().hex[:8], actor_id=actor.id)
@@ -537,7 +537,7 @@ def test_par_wf_006_pool_history_immutability_via_orm(clinic_db):
     are not installed (only clinic_original_version and clinic_transcript_revision
     have triggers via install_clinic_guards).
     """
-    actor = _user()
+    actor = _user(admin=True)  # pool changes need an admin or a manage_pools grant
     pool = create_author_pool("ImmutPool-" + uuid.uuid4().hex[:8], actor_id=actor.id)
 
     rows_before = pools_history()
