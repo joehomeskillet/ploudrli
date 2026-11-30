@@ -4,7 +4,7 @@ import { formatRecordingTime } from './compose-detail.js';
 import { readAudioRevision } from './correction-editor-ui.js';
 import { DictationProtectionComponent } from './dictation-protection-ui.js';
 import { DictationSummary } from './dictation-summary-ui.js';
-import { DocumentTabs, saveTextFile } from './document-ui.js';
+import { DictationDocument, saveTextFile } from './document-ui.js';
 import { createLeaseController } from './lease-ui.js';
 import { BACKGROUND_TRANSCRIPTION_HINT } from './recorder-phases-ui.js';
 import { isPrivateRecordingType, RECORDING_TYPES, RECORDING_TYPE_ICONS } from './recordings-ui.js';
@@ -149,7 +149,7 @@ export const PrivateRecordingView = {
     setup(props, { emit }) {
         const V = window.Vue;
         const state = V.reactive({ detail: null, audio: null, text: '', processing: false,
-            protected: false, loading: true, error: '', starting: false, startError: '', trashing: false, trashError: '' });
+            protected: false, loading: true, error: '', starting: false, startError: '', trashing: false, trashError: '', hasDocument: false });
         const controller = createPrivateRecordingController({ client: props.client, dictationId: props.dictationId,
             userId: props.currentUser.id, state });
         const type = V.computed(() => RECORDING_TYPES[state.detail?.recording_type]);
@@ -162,16 +162,16 @@ export const PrivateRecordingView = {
         });
         V.onMounted(controller.load);
         V.onBeforeUnmount(controller.dispose);
-        const tabs = V.ref(null);
+        const doc = V.ref(null);
         async function trash() {
             if (await controller.trash()) emit('back');
         }
         async function back() {
-            if (!tabs.value || await tabs.value.confirmLeave()) emit('back');
+            if (!doc.value || await doc.value.confirmLeave()) emit('back');
         }
-        return { state, controller, type, title, icon, date, duration, trash, back, tabs, Protection: DictationProtectionComponent(V) };
+        return { state, controller, type, title, icon, date, duration, trash, back, doc, Protection: DictationProtectionComponent(V) };
     },
-    components: { DictationSummary, DocumentTabs },
+    components: { DictationDocument, DictationSummary },
     template: `
       <section class="v8-page mx-auto max-w-3xl space-y-4" aria-labelledby="private-recording-title" data-testid="clinic-private-recording">
         <button class="button !min-h-12" type="button" @click="back()">Zurück zu Aufnahmen</button>
@@ -198,15 +198,14 @@ export const PrivateRecordingView = {
         </div>
         <component v-if="state.protected" :is="Protection" :client="client" :dictation-id="dictationId"
                    unlock-only @unlocked="controller.load()" />
-        <DocumentTabs v-if="state.detail" ref="tabs" :client="client" :dictation-id="dictationId"
-                      :recording-type="state.detail.recording_type" :recording-time="state.detail.recording_time"
-                      first-label="Aufnahme" id-prefix="private-doc">
+        <template v-if="state.detail">
           <audio v-if="state.audio?.src" class="w-full" controls controlslist="nodownload noremoteplayback"
                  disableremoteplayback preload="metadata" aria-label="Aufnahme anhören" :src="state.audio.src"></audio>
           <p v-else class="hint">Wiedergabe momentan nicht verfügbar.</p>
           <section class="panel space-y-3" aria-labelledby="private-transcript-title">
-            <h2 id="private-transcript-title">Transkript</h2>
-            <p v-if="state.text" class="whitespace-pre-wrap break-words select-text" v-text="state.text"></p>
+            <h2 id="private-transcript-title">Text</h2>
+            <p v-if="state.text" class="max-h-96 overflow-y-auto whitespace-pre-wrap break-words select-text" tabindex="0"
+               aria-labelledby="private-transcript-title" data-testid="private-text" v-text="state.text"></p>
             <p v-else-if="state.processing || state.starting" role="status">Text wird erstellt …</p>
             <template v-else>
               <p v-if="state.detail.status_axes?.processing === 'FAILED'">Text konnte nicht erstellt werden.</p>
@@ -216,16 +215,19 @@ export const PrivateRecordingView = {
             </template>
             <p v-if="state.processing" class="hint">${BACKGROUND_TRANSCRIPTION_HINT}</p>
             <p v-if="state.startError && !state.text && !state.processing" role="alert">{{ state.startError }}</p>
-            <button class="button primary !min-h-12" type="button" :disabled="!state.text"
-                    aria-describedby="private-download-hint"
+            <button class="button !min-h-12" :class="{ primary: !state.hasDocument }" type="button" :disabled="!state.text"
+                    aria-describedby="private-download-hint" data-testid="private-text-download"
                     @click="controller.download()">Text herunterladen</button>
             <p id="private-download-hint" class="hint">Erstellt eine Datei auf diesem Gerät.<template v-if="!state.text"> Der Download wird verfügbar, sobald Text vorliegt.</template></p>
           </section>
           <DictationSummary v-if="state.text" :client="client" :dictation-id="dictationId" expanded />
-          <button class="button quiet !min-h-12" type="button" :disabled="state.starting || state.trashing"
+          <DictationDocument ref="doc" :client="client" :dictation-id="dictationId"
+                             :recording-type="state.detail.recording_type" :recording-time="state.detail.recording_time"
+                             @has-document="state.hasDocument = $event" />
+          <button class="button !min-h-12" type="button" :disabled="state.starting || state.trashing"
                   @click="trash">Aufnahme löschen</button>
           <p v-if="state.trashError" role="alert">{{ state.trashError }}</p>
-        </DocumentTabs>
+        </template>
       </section>`,
 };
 

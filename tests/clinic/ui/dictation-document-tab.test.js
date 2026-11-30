@@ -3,7 +3,7 @@ import { runInNewContext } from 'node:vm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
-    DictationDocument, DocumentTabs, documentFileName, saveTextFile, templateHeadings,
+    DictationDocument, documentFileName, saveTextFile, templateHeadings,
 } from '../../../static/js/clinic/document-ui.js';
 
 const read = (path) => readFileSync(new URL('../../../' + path, import.meta.url), 'utf8');
@@ -190,7 +190,8 @@ describe('Dokument tab content', () => {
         vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
         try {
             await vi.waitFor(() => expect(byTestId('document-view')).toBeDefined());
-            expect(textOf(byTestId('document-no-patient-data'))).toBe('Nur für Sie sichtbar. Bitte keine Patientendaten.');
+            expect(textOf(byTestId('document-no-patient-data'))).toBe('Nur für Sie. Bitte keine Patientendaten.');
+            expect(byTestId('document-no-patient-data').props.class).toBe('hint');
             button('Markdown herunterladen').props.onClick();
             expect(link.download).toBe('Persönliche Notizen 29.11.2026 15-06.md');
             const blob = objectUrl.mock.calls[0][0];
@@ -218,71 +219,93 @@ describe('Dokument tab content', () => {
     });
 });
 
-describe('tab bar', () => {
-    function mountTabs(client) {
-        const root = node();
-        const app = renderer.createApp({
-            components: { DocumentTabs: { ...compiled(DocumentTabs), components: { DictationDocument: compiled(DictationDocument) } } },
-            template: undefined,
-            render: Vue.compile(`<DocumentTabs ref="tabs" :client="client" dictation-id="d-1" recording-type="bericht"
-                first-label="Diktat"><p data-testid="old-content">Bisheriger Inhalt</p></DocumentTabs>`),
-            setup: () => ({ client }),
-        });
-        const vm = app.mount(root);
-        const byTestId = (id) => findAll(root, (item) => item.props['data-testid'] === id)[0];
-        return { root, app, vm, byTestId };
-    }
-
-    it('switches with the arrow keys, keeps the first tab content and asks before leaving unsaved changes', async () => {
-        const client = { request: vi.fn(async () => ok(state({ status: 'ready', document: doc() }))) };
-        const { app, vm, byTestId, root } = mountTabs(client);
+// Owner Q-VIEW-CARDS (2026-11-30): the tabs «Diktat»/«Aufnahme» / «Dokument» are replaced by one page of cards.
+describe('cards instead of tabs', () => {
+    it('titles the card with the recording type, keeps «Selbst ausfüllen» a real button and says the AI runs locally', async () => {
+        const client = { request: vi.fn(async () => ok(state({ may_generate: true }))) };
+        const { app, byTestId, root } = mountDocument(client, { recordingType: 'notiz' });
         try {
-            const tablist = findAll(root, (item) => item.props.role === 'tablist')[0];
-            const tab = (id) => byTestId('document-tab-' + id);
-            expect(textOf(tab('first'))).toBe('Diktat');
-            expect(tab('first').props['aria-selected']).toBe('true');
-            expect(tab('document').props.tabindex).toBe(-1);
-            expect(textOf(byTestId('old-content'))).toBe('Bisheriger Inhalt');
-            expect(byTestId('dictation-document')).toBeUndefined();
+            await vi.waitFor(() => expect(byTestId('document-generate')).toBeDefined());
+            expect(textOf(findAll(root, (item) => item.tag === 'h2')[0])).toBe('Word-Dokument «Persönliche Notizen»');
+            expect(byTestId('document-generate').props.class).toContain('primary');
+            const fill = byTestId('document-fill');
+            expect(fill.props.class).toBe('button !min-h-12');
+            expect(JSON.stringify(fill.props.class)).not.toContain('quiet');
+            expect(textOf(byTestId('document-local-ai'))).toBe('Die KI läuft lokal, ohne Cloud-Dienst.');
+        } finally {
+            app.unmount();
+        }
+        const plain = mountDocument({ request: vi.fn(async () => ok(state())) }, { recordingType: '' });
+        try {
+            await vi.waitFor(() => expect(plain.byTestId('document-fill')).toBeDefined());
+            expect(textOf(findAll(plain.root, (item) => item.tag === 'h2')[0])).toBe('Word-Dokument');
+            expect(plain.byTestId('document-local-ai')).toBeUndefined();
+        } finally {
+            plain.app.unmount();
+        }
+    });
 
-            const key = (k) => ({ key: k, preventDefault: vi.fn() });
-            tablist.props.onKeydown(key('ArrowRight'));
-            await vi.waitFor(() => expect(byTestId('dictation-document')).toBeDefined());
-            expect(tab('document').props['aria-selected']).toBe('true');
-            expect(tab('document').props.tabindex).toBe(0);
-            expect(byTestId('old-content')).toBeDefined();
-
-            const panel = findAll(root, (item) => item.props.id === 'cdoc-panel-first')[0];
-            expect(panel.props.hidden).toBe(true);
-
-            await vi.waitFor(() => expect(findAll(root, (item) => item.tag === 'button' && textOf(item) === 'Bearbeiten')).toHaveLength(1));
-            findAll(root, (item) => item.tag === 'button' && textOf(item) === 'Bearbeiten')[0].props.onClick();
+    it('reports whether a document exists, so the parent can switch its primary action to Word', async () => {
+        const events = [];
+        const responses = [ok(state()), ok(state({ status: 'ready', document: doc() }), 201)];
+        const client = { request: vi.fn(async () => responses.shift()) };
+        const { app, byTestId, button } = mountDocument(client, { 'onHas-document': (value) => events.push(value) });
+        try {
+            await vi.waitFor(() => expect(button('Ausfüllen')).toBeDefined());
+            expect(events).toEqual([false]);
+            button('Ausfüllen').props.onClick();
             await vi.waitFor(() => expect(byTestId('document-textarea')).toBeDefined());
-            byTestId('document-textarea').props.onInput({ target: { value: 'geändert' } });
-            await Vue.nextTick();
-
-            tablist.props.onKeydown(key('Home'));
-            await vi.waitFor(() => expect(confirmDialog).toHaveBeenCalledTimes(1));
-            expect(tab('document').props['aria-selected']).toBe('true');
-            expect(await vm.$refs.tabs.confirmLeave()).toBe(false);
-
-            confirmDialog.mockResolvedValue(true);
-            tab('first').props.onClick();
-            await vi.waitFor(() => expect(tab('first').props['aria-selected']).toBe('true'));
-            expect(byTestId('dictation-document')).toBeUndefined();
-            expect(await vm.$refs.tabs.confirmLeave()).toBe(true);
+            button('Speichern').props.onClick();
+            await vi.waitFor(() => expect(byTestId('document-word')).toBeDefined());
+            expect(events).toEqual([false, true]);
+            expect(byTestId('document-word').props.class).toContain('primary');
         } finally {
             app.unmount();
         }
     });
 
-    it('is wired into the detail and the private view; the correction editor is not touched', () => {
+    it('asks before leaving unsaved changes through the card ref', async () => {
+        const client = { request: vi.fn(async () => ok(state({ status: 'ready', document: doc() }))) };
+        const root = node();
+        const app = renderer.createApp({
+            components: { DictationDocument: compiled(DictationDocument) },
+            render: Vue.compile('<DictationDocument ref="doc" :client="client" dictation-id="d-1" recording-type="bericht" />'),
+            setup: () => ({ client }),
+        });
+        const vm = app.mount(root);
+        const byTestId = (id) => findAll(root, (item) => item.props['data-testid'] === id)[0];
+        try {
+            expect(await vm.$refs.doc.confirmLeave()).toBe(true);
+            await vi.waitFor(() => expect(findAll(root, (item) => item.tag === 'button' && textOf(item) === 'Bearbeiten')).toHaveLength(1));
+            findAll(root, (item) => item.tag === 'button' && textOf(item) === 'Bearbeiten')[0].props.onClick();
+            await vi.waitFor(() => expect(byTestId('document-textarea')).toBeDefined());
+            byTestId('document-textarea').props.onInput({ target: { value: 'geändert' } });
+            await Vue.nextTick();
+            expect(await vm.$refs.doc.confirmLeave()).toBe(false);
+            expect(confirmDialog).toHaveBeenCalledTimes(1);
+            confirmDialog.mockResolvedValue(true);
+            expect(await vm.$refs.doc.confirmLeave()).toBe(true);
+        } finally {
+            app.unmount();
+        }
+    });
+
+    it('is wired as cards into the detail and the private view; no tabs; the correction editor is not touched', () => {
         const detail = read('static/js/clinic/compose-detail.js');
-        expect(detail).toMatch(/<DocumentTabs ref="documentTabs"[^>]*first-label="Diktat"/);
+        expect(detail).not.toMatch(/DocumentTabs|role="tablist"/);
+        expect(detail).toMatch(/<DictationSummary[^>]*\/>\s*<DictationDocument ref="documentCard"/);
+        expect(detail).toMatch(/documentCard\.value\.confirmLeave\(\)/);
         expect(detail).toMatch(/@click="goBack\(\)"/);
         const priv = read('static/js/clinic/private-recording-view.js');
-        expect(priv).toMatch(/<DocumentTabs v-if="state.detail" ref="tabs"[\s\S]*first-label="Aufnahme"/);
+        expect(priv).not.toMatch(/DocumentTabs|role="tablist"/);
+        expect(priv).toMatch(/<h2 id="private-transcript-title">Text<\/h2>/);
+        expect(priv).toMatch(/<audio[\s\S]*<h2 id="private-transcript-title">[\s\S]*<DictationSummary[\s\S]*<DictationDocument ref="doc"/);
+        expect(priv).toMatch(/@has-document="state.hasDocument = \$event"/);
+        expect(priv).toMatch(/:class="\{ primary: !state.hasDocument \}"[^>]*>?[\s\S]{0,200}Text herunterladen/);
+        expect(priv).toMatch(/doc\.value\.confirmLeave\(\)/);
         expect(priv).toMatch(/@click="back\(\)">Zurück zu Aufnahmen/);
-        expect(read('static/js/clinic/document-ui.js')).not.toMatch(/compose-correction/);
+        const ui = read('static/js/clinic/document-ui.js');
+        expect(ui).not.toMatch(/compose-correction/);
+        expect(ui).not.toMatch(/role="tab/);
     });
 });

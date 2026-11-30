@@ -1,5 +1,6 @@
 /**
- * Tab «Dokument» of a dictation (PLAN-templates section 5, TPL-06, owner decision Q-V3).
+ * Card «Word-Dokument «<Aufnahmeart>»» of a dictation (PLAN-templates section 5, TPL-06, owner decisions Q-V3
+ * and Q-VIEW-CARDS: one page of cards, no tabs).
  *
  * The document is its own artefact next to the transcript: the word-aligned
  * correction editor is not touched (Q-EDITOR). View and preview render only
@@ -8,9 +9,9 @@
  *
  * Exports:
  *   saveTextFile(name, text, type)  saves text as a file on this device (Blob, no server call).
- *   DictationDocument  props client, dictationId, recordingType, recordingTime; emits `dirty` (boolean).
- *   DocumentTabs  tab bar «<firstLabel>» / «Dokument»; the default slot is the unchanged first tab.
- *                 Exposes `confirmLeave()` and `select(id)` for the parent's back control.
+ *   DictationDocument  props client, dictationId, recordingType, recordingTime; emits `dirty` (boolean) and
+ *                      `has-document` (boolean, for the parent's primary action). `confirmLeave()` is reachable
+ *                      through a template ref for the parent's back control.
  */
 
 import { confirmDialog } from '../modules/utils/dialogs.js';
@@ -18,7 +19,8 @@ import { SummaryText } from './dictation-summary-ui.js';
 import { RECORDING_TYPES } from './recordings-ui.js';
 
 const ROOT = '/api/clinic/v1';
-const NO_PATIENT_DATA = 'Nur für Sie sichtbar. Bitte keine Patientendaten.';
+const NO_PATIENT_DATA = 'Nur für Sie. Bitte keine Patientendaten.';
+const LOCAL_AI = 'Die KI läuft lokal, ohne Cloud-Dienst.';
 const LEAVE = {
     title: 'Änderungen verwerfen?',
     message: 'Das Dokument hat ungespeicherte Änderungen. Wenn Sie weitergehen, gehen sie verloren.',
@@ -76,7 +78,7 @@ export const DictationDocument = {
         recordingType: { type: String, default: '' },
         recordingTime: { type: Object, default: null },
     },
-    emits: ['dirty'],
+    emits: ['dirty', 'has-document'],
     setup(props, { emit }) {
         const { ref, computed, watch, onMounted, onBeforeUnmount } = globalThis.Vue;
         const path = '/dictations/' + encodeURIComponent(props.dictationId) + '/document';
@@ -94,6 +96,8 @@ export const DictationDocument = {
         let timer;
 
         const label = computed(() => RECORDING_TYPES[props.recordingType] || 'Dokument');
+        const title = computed(() => (RECORDING_TYPES[props.recordingType]
+            ? 'Word-Dokument «' + RECORDING_TYPES[props.recordingType] + '»' : 'Word-Dokument'));
         const doc = computed(() => data.value?.document || null);
         const status = computed(() => data.value?.status);
         const headings = computed(() => templateHeadings(data.value?.template?.markdown));
@@ -108,6 +112,7 @@ export const DictationDocument = {
         });
 
         watch(dirty, (value) => emit('dirty', value));
+        watch(doc, (value) => emit('has-document', Boolean(value)), { immediate: true });
         const onUnload = (event) => {
             if (!dirty.value) return;
             event.preventDefault();
@@ -223,14 +228,14 @@ export const DictationDocument = {
             window.removeEventListener('beforeunload', onUnload);
             emit('dirty', false);
         });
-        return { data, doc, status, loading, loadError, busy, editing, draft, actionError, conflict, notice, label,
+        return { data, doc, status, loading, loadError, busy, editing, draft, actionError, conflict, notice, label, title,
             headings, dirty, wordHref, basis, load, edit, cancel, save, reload, generate, downloadMarkdown,
-            confirmLeave, pending, NO_PATIENT_DATA, isNote: computed(() => props.recordingType === 'notiz') };
+            confirmLeave, pending, NO_PATIENT_DATA, LOCAL_AI, isNote: computed(() => props.recordingType === 'notiz') };
     },
     template: `
 <section class="panel clinic-document space-y-3" data-testid="dictation-document" aria-labelledby="cdoc-title">
-  <h2 id="cdoc-title">Dokument</h2>
-  <p v-if="isNote" class="note warning" role="note" data-testid="document-no-patient-data">{{ NO_PATIENT_DATA }}</p>
+  <h2 id="cdoc-title">{{ title }}</h2>
+  <p v-if="isNote" class="hint" role="note" data-testid="document-no-patient-data">{{ NO_PATIENT_DATA }}</p>
   <p v-if="loading" role="status">Dokument wird geladen …</p>
   <div v-else-if="loadError">
     <p role="alert">{{ loadError }}</p>
@@ -287,84 +292,11 @@ export const DictationDocument = {
       <div class="flex flex-wrap gap-3">
         <button v-if="data.may_generate" type="button" class="button primary !min-h-12" :disabled="busy"
                 data-testid="document-generate" @click="generate()">{{ status === 'failed' ? 'Erneut versuchen' : 'Mit KI ausfüllen' }}</button>
-        <button v-if="data.may_edit" type="button" class="button !min-h-12" :class="data.may_generate ? 'quiet' : 'primary'"
+        <button v-if="data.may_edit" type="button" class="button !min-h-12" :class="{ primary: !data.may_generate }"
                 data-testid="document-fill" @click="edit()">{{ data.may_generate ? 'Selbst ausfüllen' : 'Ausfüllen' }}</button>
       </div>
+      <p v-if="data.may_generate" class="hint" data-testid="document-local-ai">{{ LOCAL_AI }}</p>
     </template>
   </template>
 </section>`,
-};
-
-/** Tab bar «<firstLabel>» / «Dokument». The first tab keeps its content mounted (unchanged, keeps playback state). */
-export const DocumentTabs = {
-    name: 'ClinicDocumentTabs',
-    components: { DictationDocument },
-    props: {
-        client: { type: Object, required: true },
-        dictationId: { type: String, required: true },
-        recordingType: { type: String, default: '' },
-        recordingTime: { type: Object, default: null },
-        firstLabel: { type: String, required: true },
-        idPrefix: { type: String, default: 'cdoc' },
-    },
-    setup(props, { expose }) {
-        const { ref, nextTick } = globalThis.Vue;
-        const active = ref('first');
-        const dirty = ref(false);
-        const tabs = [{ id: 'first', label: props.firstLabel }, { id: 'document', label: 'Dokument' }];
-        const tabRefs = {};
-
-        async function confirmLeave() {
-            if (!dirty.value) return true;
-            if (!(await confirmDialog(LEAVE))) return false;
-            dirty.value = false;
-            return true;
-        }
-
-        async function select(id, focus = false) {
-            if (id === active.value || !tabs.some((t) => t.id === id)) return active.value === id;
-            if (active.value === 'document' && !(await confirmLeave())) return false;
-            active.value = id;
-            if (focus) {
-                await nextTick();
-                tabRefs[id]?.focus?.();
-            }
-            return true;
-        }
-
-        function onKey(event) {
-            const at = tabs.findIndex((t) => t.id === active.value);
-            let next = -1;
-            if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (at + 1) % tabs.length;
-            else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (at - 1 + tabs.length) % tabs.length;
-            else if (event.key === 'Home') next = 0;
-            else if (event.key === 'End') next = tabs.length - 1;
-            if (next < 0) return;
-            event.preventDefault();
-            select(tabs[next].id, true);
-        }
-
-        const setTabRef = (id) => (el) => { tabRefs[id] = el; };
-        expose({ confirmLeave, select, active });
-        return { active, dirty, tabs, select, onKey, setTabRef, confirmLeave };
-    },
-    template: `
-<div class="clinic-document-tabs space-y-4">
-  <div class="tabs" role="tablist" aria-label="Ansicht" @keydown="onKey"
-       style="display: grid; grid-template-columns: repeat(2, minmax(0, 9rem)); max-width: 19rem">
-    <button v-for="t in tabs" :key="t.id" :ref="setTabRef(t.id)" type="button" role="tab" class="tab justify-center !min-h-12"
-            :id="idPrefix + '-tab-' + t.id" :class="{ 'is-active': active === t.id }"
-            :aria-selected="active === t.id ? 'true' : 'false'" :aria-controls="idPrefix + '-panel-' + t.id"
-            :tabindex="active === t.id ? 0 : -1" :data-testid="'document-tab-' + t.id" @click="select(t.id)">{{ t.label }}</button>
-  </div>
-  <div role="tabpanel" :id="idPrefix + '-panel-first'" :aria-labelledby="idPrefix + '-tab-first'"
-       :hidden="active !== 'first'" class="space-y-4">
-    <slot />
-  </div>
-  <div role="tabpanel" :id="idPrefix + '-panel-document'" :aria-labelledby="idPrefix + '-tab-document'"
-       :hidden="active !== 'document'">
-    <DictationDocument v-if="active === 'document'" :client="client" :dictation-id="dictationId"
-                       :recording-type="recordingType" :recording-time="recordingTime" @dirty="dirty = $event" />
-  </div>
-</div>`,
 };

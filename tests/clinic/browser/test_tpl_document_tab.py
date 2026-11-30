@@ -1,4 +1,6 @@
-"""TPL-08: tab «Dokument» from the recording-type template, end to end in the browser.
+"""TPL-08: card «Word-Dokument» from the recording-type template, end to end in the browser.
+
+Owner Q-VIEW-CARDS (2026-11-30): the tabs «Diktat»/«Aufnahme» / «Dokument» became one page of cards.
 
 Synthetic accounts and data only (the V8 seed plus one private «Sitzung» and one synthetic
 Word letterhead); no patient data, no local text model. Covers PLAN-templates TPL-08:
@@ -11,6 +13,7 @@ recording; at 390 px the dictation views show the desktop hint.
 from __future__ import annotations
 
 import io
+import re
 
 import pytest
 from docx import Document
@@ -157,10 +160,11 @@ def test_admin_template_v2_then_author_fills_saves_views_and_downloads_word(brow
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         detail = _open_report_detail(page, base)
-        tabs = detail.get_by_role("tablist", name="Ansicht")
-        expect(tabs.get_by_role("tab", name="Diktat", exact=True)).to_have_attribute("aria-selected", "true")
-        tabs.get_by_role("tab", name="Dokument", exact=True).click()
+        # Owner Q-VIEW-CARDS: no tabs; the Word-Dokument card is on the page next to the dictation details.
+        expect(detail.get_by_role("tablist")).to_have_count(0)
+        expect(detail.get_by_test_id("detail-playback")).to_be_visible()
         doc = detail.get_by_test_id("dictation-document")
+        expect(doc.get_by_role("heading", name="Word-Dokument «Bericht»", exact=True)).to_be_visible()
         expect(doc.get_by_test_id("document-template")).to_contain_text("Nachkontrolle",
                                                                          timeout=support.SHOW_TIMEOUT_MS)
         _shot(page, "report-empty")
@@ -204,11 +208,17 @@ def test_private_owner_downloads_markdown_and_word(browser, document_base, state
         row.click()
         view = page.get_by_test_id("clinic-private-recording")
         expect(view).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
-        tabs = view.get_by_role("tablist", name="Ansicht")
-        expect(tabs.get_by_role("tab", name="Aufnahme", exact=True)).to_have_attribute("aria-selected", "true")
-        tabs.get_by_role("tab", name="Dokument", exact=True).click()
-        _fill_and_save(page, SESSION_TEXT, 1)
+        # Owner Q-VIEW-CARDS: no tabs; player, card «Text», summary and card «Word-Dokument» on one page.
+        expect(view.get_by_role("tablist")).to_have_count(0)
+        expect(view.get_by_role("heading", name="Text", exact=True)).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
+        text_download = view.get_by_test_id("private-text-download")
+        expect(text_download).to_have_class(re.compile(r"\bprimary\b"))
         doc = view.get_by_test_id("dictation-document")
+        expect(doc.get_by_role("heading", name="Word-Dokument «Sitzung»", exact=True)).to_be_visible()
+        _fill_and_save(page, SESSION_TEXT, 1)
+        # Once a Word document exists, «Word herunterladen» is the primary action.
+        expect(text_download).not_to_have_class(re.compile(r"\bprimary\b"))
+        expect(doc.get_by_test_id("document-word")).to_have_class(re.compile(r"\bprimary\b"))
         expect(doc.get_by_test_id("document-view").get_by_role("heading", name="Vereinbarungen")).to_be_visible()
         expect(doc.get_by_role("button", name="Senden")).to_have_count(0)
         _shot(page, "private-ready")

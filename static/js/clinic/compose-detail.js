@@ -29,7 +29,7 @@ import { STATUS_LABELS, formatAudioDuration, formatPriority } from './worklist-u
 import { createDetailClient, ensureHostedStyles, statusTone } from './compose-worklist.js';
 import { WORKFLOW_ACTIONS_TEMPLATE, createWorkflowActions } from './workflow-actions-ui.js';
 import { DictationSummary } from './dictation-summary-ui.js';
-import { DocumentTabs } from './document-ui.js';
+import { DictationDocument } from './document-ui.js';
 import { DetailPlayback } from './detail-playback-ui.js';
 import { DictationProtectionComponent } from './dictation-protection-ui.js';
 import { MetadataEdit } from './metadata-edit-ui.js';
@@ -453,7 +453,7 @@ const BODY_PROPS = {
 /** Inner body: one instance per dictation. The outer view re-keys it, which disposes the lease and clears all data. */
 const DetailBody = {
     name: 'ClinicDetailBody',
-    components: { DetailPlayback, DictationSummary, DocumentTabs },
+    components: { DetailPlayback, DictationDocument, DictationSummary },
     props: BODY_PROPS,
     emits: ['back', 'open-editor'],
     setup(props, ctx) {
@@ -476,10 +476,10 @@ const DetailBody = {
         const root = V.ref(null);
         const shellBack = V.ref(false);
         const historySummary = V.ref(null);
-        const documentTabs = V.ref(null);
+        const documentCard = V.ref(null);
         // Leaving the view with unsaved document changes asks first (PLAN-templates section 5).
         async function goBack() {
-            if (!documentTabs.value || await documentTabs.value.confirmLeave()) c.back();
+            if (!documentCard.value || await documentCard.value.confirmLeave()) c.back();
         }
         const assignmentVersion = V.ref(0);
         const leaseActionError = V.ref('');
@@ -509,7 +509,6 @@ const DetailBody = {
         }
         if (typeof V.watch === 'function') {
             V.watch(c.historyVersion, async () => {
-                if (documentTabs.value && !(await documentTabs.value.select('first'))) return;
                 await V.nextTick();
                 historySummary.value?.focus();
             }, { flush: 'post' });
@@ -544,7 +543,7 @@ const DetailBody = {
         const axisText = (axes) => workflowAxis(axes).text || TEXT.notAvailable;
         // Owner Q-UX-PANEL B4: the author's header line says where the dictation goes.
         const authorView = props.currentUser?.role === 'author';
-        return { c, parts, TEXT, box, tone, axisText, root, authorView, shellBack, historySummary, documentTabs, goBack, assignmentVersion, metadataDone,
+        return { c, parts, TEXT, box, tone, axisText, root, authorView, shellBack, historySummary, documentCard, goBack, assignmentVersion, metadataDone,
             status: c.status, message: c.message, leaseState: c.leaseState, onHistoryKey: c.onHistoryKey,
             leaseRun, beforeMetadataOpen, leaseActionError, leaseActionBusy };
     },
@@ -588,8 +587,6 @@ const DetailBody = {
       <span class="status" :class="tone(c.header().axes)">{{ axisText(c.header().axes) }}</span>
     </header>
 
-    <DocumentTabs ref="documentTabs" :client="client" :dictation-id="dictationId" first-label="Diktat" id-prefix="cdv-doc"
-                  :recording-type="c.data.value?.recording_type || ''" :recording-time="c.data.value?.recording_time || null">
     <section v-if="status === 'ready'" class="record-player" :aria-label="TEXT.listen" data-testid="detail-playback">
       <DetailPlayback v-if="c.audio.value?.src" :key="c.audio.value.src" :audio="c.audio.value" :vue="c.vue"
                       :dictation-id="dictationId" @error="c.mediaFailed" />
@@ -600,6 +597,8 @@ const DetailBody = {
     <div class="record-detail-grid">
       <div style="display: grid; gap: 22px; align-content: start; min-width: 0">
         <DictationSummary v-if="status === 'ready'" :client="client" :dictation-id="dictationId" expanded />
+        <DictationDocument ref="documentCard" :client="client" :dictation-id="dictationId"
+                           :recording-type="c.data.value?.recording_type || ''" :recording-time="c.data.value?.recording_time || null" />
         <section class="panel" :aria-label="TEXT.axes" data-testid="status-axes">
           <h2 style="font-weight: 700">{{ TEXT.axes }}</h2>
           <ul class="chiprow" style="list-style: none; margin: 0; padding: 0">
@@ -659,7 +658,6 @@ const DetailBody = {
         <component :is="parts.ContextBinding" :binding="c.contextBinding" />
       </section>
     </div>
-    </DocumentTabs>
   </template>
 </section>`,
 };
