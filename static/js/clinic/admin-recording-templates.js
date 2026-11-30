@@ -228,7 +228,7 @@ export default {
     components: { TemplatePreview },
     props: { client: { type: Object, default: null }, ask: { type: Function, default: confirmDialog } },
     setup(props) {
-        const { ref, computed, onMounted, onBeforeUnmount } = globalThis.Vue;
+        const { ref, computed, nextTick, onMounted, onBeforeUnmount } = globalThis.Vue;
         const client = props.client || createClinicApiClient();
         const items = ref([]);
         const letterheads = ref([]);
@@ -242,6 +242,14 @@ export default {
         const saved = ref('');
         const versions = ref(null);
         const viewing = ref(null);
+        const agentDefault = ref('');
+        const agentCurrent = ref('');
+        const agentDraft = ref('');
+        const agentInput = ref(null);
+        const agentBusy = ref(false);
+        const agentError = ref('');
+        const agentSaved = ref('');
+        const agentDirty = computed(() => agentDraft.value.trim() !== agentCurrent.value);
         const selected = computed(() => items.value.find((row) => row.recording_type === selectedType.value) || null);
         const summaryText = computed(() => draft.value.summaryMarkdown ?? selected.value?.default_summary_markdown ?? '');
         const summaryBlank = computed(() => draft.value.summaryMarkdown !== null && !summaryText.value.trim());
@@ -283,6 +291,9 @@ export default {
                 }
                 const rank = (row) => (TYPE_ORDER.indexOf(row.recording_type) + 5) % 5;
                 items.value = [...(res.data.items || [])].sort((a, b) => rank(a) - rank(b));
+                agentDefault.value = res.data.default_summary_agent_prompt ?? '';
+                if (!agentDirty.value) agentDraft.value = res.data.summary_agent_prompt ?? '';
+                agentCurrent.value = res.data.summary_agent_prompt ?? '';
                 loaded.value = true;
                 letterheads.value = res.data.letterheads || [];
                 const keep = items.value.find((row) => row.recording_type === selectedType.value) || items.value[0];
@@ -291,6 +302,37 @@ export default {
                 error.value = '';
             } finally {
                 busy.value = false;
+            }
+        }
+
+        async function saveAgent(restore = false) {
+            if (agentBusy.value || busy.value) return;
+            if (restore && !(await props.ask({
+                title: 'Standard wiederherstellen?',
+                message: 'Die aktuelle Anweisung und ungespeicherte Änderungen werden durch den Standard ersetzt.',
+                confirmLabel: 'Standard wiederherstellen', cancelLabel: 'Abbrechen', danger: true,
+            }))) return;
+            if (agentBusy.value || busy.value) return;
+            agentBusy.value = true;
+            try {
+                agentSaved.value = '';
+                agentError.value = '';
+                const res = await client.request(PATH + '/summary-agent-prompt', {
+                    method: 'PUT', body: { prompt: restore ? null : agentDraft.value },
+                });
+                if (res.outcome === 'cancelled') return;
+                if (res.outcome !== 'ok') {
+                    agentError.value = res.status === 413 ? 'Die Anweisung ist zu lang (höchstens 8000 Zeichen).'
+                        : res.status === 422 ? 'Bitte prüfen Sie den Text der Anweisung.'
+                        : 'Die Anweisung konnte nicht gespeichert werden. Bitte erneut versuchen.';
+                    return;
+                }
+                agentDraft.value = agentCurrent.value = res.data.summary_agent_prompt;
+                agentSaved.value = restore ? 'Die Standardanweisung ist wieder aktiv.' : 'Die Anweisung wurde gespeichert.';
+            } finally {
+                agentBusy.value = false;
+                await nextTick();
+                if (document.activeElement === document.body) agentInput.value?.focus({ preventScroll: true });
             }
         }
 
@@ -342,7 +384,7 @@ export default {
         }
 
         async function reload() {
-            if (!(await leaveDraft())) return;
+            if (agentBusy.value || !(await leaveDraft())) return;
             saved.value = '';
             await load();
         }
@@ -423,6 +465,7 @@ export default {
         return { items, loaded, letterheads, selectedType, selected, draft, busy, loadError, error, conflict, saved, versions, viewing,
             dirty, check, viewingCheck, privacyMissing, letterheadChoices, letterheadName, changedText, when, PRIVACY_HINT,
             summaryText, summaryBlank, MAX_CHARS, edit, editSummary, restoreSummary, pickLetterhead, choose, reload,
+            agentDefault, agentCurrent, agentDraft, agentInput, agentDirty, agentBusy, agentError, agentSaved, saveAgent,
             save, showVersions, view, adopt };
     },
     template: `
@@ -436,6 +479,26 @@ export default {
         <span v-text="loadError"></span>
         <button type="button" class="!min-h-12" :disabled="busy" @click="reload">Neu laden</button>
     </div>
+    <section v-if="agentDefault && !loadError" class="panel mb-5" aria-labelledby="rt-agent-title">
+        <div class="panel-header"><h2 id="rt-agent-title">Anweisung an das Sprachmodell</h2></div>
+        <form @submit.prevent="saveAgent()">
+            <div class="field">
+                <label for="rt-agent-prompt">Anweisung für Zusammenfassungen</label>
+                <small id="rt-agent-help">Gilt für alle Zusammenfassungen. Die Vorlage der Aufnahmeart folgt danach.</small>
+                <textarea id="rt-agent-prompt" ref="agentInput" rows="4" class="w-full" :maxlength="MAX_CHARS" required
+                    aria-describedby="rt-agent-help" :disabled="busy || agentBusy" v-model="agentDraft"
+                    @input="agentSaved = ''; agentError = ''"></textarea>
+            </div>
+            <p v-if="agentError" class="note warning" role="alert" v-text="agentError"></p>
+            <div class="actions">
+                <button type="submit" class="primary !min-h-12"
+                    :disabled="busy || agentBusy || !agentDirty || !agentDraft.trim()">Speichern</button>
+                <button type="button" class="!min-h-12" @click="saveAgent(true)"
+                    :disabled="busy || agentBusy || (agentCurrent === agentDefault && !agentDirty)">Standard wiederherstellen</button>
+                <span role="status" v-text="agentSaved"></span>
+            </div>
+        </form>
+    </section>
     <p v-if="loaded && !items.length && !loadError" class="note" role="status" data-testid="rt-empty">
         Es sind keine Aufnahmearten eingerichtet. Bitte die technische Betreuung informieren.
     </p>
