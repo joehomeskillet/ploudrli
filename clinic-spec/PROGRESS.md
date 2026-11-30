@@ -1,5 +1,9 @@
 # Fortschritt V4
 
+## C8-M12 – Gesendete Berichte ansehen
+
+Eigene Berichte mit gespeichertem Versandziel beim Sekretariat öffnen aus «Aufnahmen» als lesbare Karten, ohne die Bearbeitung zu übernehmen. Versandziele erscheinen mit Namen; technische Diktatkennungen in den Details und im Schreibplatz bleiben der Administration vorbehalten.
+
 ## SET-03 – Sekretariat als Empfängergruppe
 
 Empfängerwahl, Arbeitsliste, Aufnahmen und Teamübersicht verwenden «Sekretariat» oder «Sekretariate». Die Staging-Abnahme und das Persona-Panel stehen aus.

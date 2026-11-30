@@ -80,7 +80,7 @@ describe('V8 Schreibplatz markup (prototype structure, test ids kept)', () => {
     it('keeps the author view calm (owner Q-UX-PANEL B4/B8)', () => {
         const t = body();
         // C8-B1 M5 (owner): the technical dictation id is shown to administrators only.
-        expect(t).toContain(`<details v-if="!authorView && currentUser?.role === 'admin'" class="document-id">`);
+        expect(t).toContain('<details v-if="!authorView && isAdmin" class="document-id">');
         expect(t).toContain('<dl v-if="!authorView" class="document-context">');
         expect(t).toContain("ownReportDraft && !lease.writable ? '' : lease.message");
         expect(t).toContain('handmicModel && (handmicTried || !handmicModel.canPair)');

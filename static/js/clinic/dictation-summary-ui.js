@@ -34,6 +34,7 @@ const PROPS = {
     expanded: { type: Boolean, default: false },
     textRevisionId: { type: String, default: null },
     dirty: { type: Boolean, default: false },
+    readOnly: Boolean,
 };
 
 // Plain note under every summary: where it comes from and that the dictation text stays as it is.
@@ -67,7 +68,7 @@ const SummaryBody = {
         async function refresh(generate = false) {
             if (disposed || !open || busy.value) return;
             const active = isPending(data.value?.status);
-            if (generate && (data.value?.may_generate !== true || active || error.value)) return;
+            if (generate && (props.readOnly || data.value?.may_generate !== true || active || error.value)) return;
             const revision = props.textRevisionId;
             clearTimeout(timer);
             busy.value = true;
@@ -133,7 +134,7 @@ const SummaryBody = {
     <SummaryText v-if="data?.text" :text="data.text" />
     <p v-if="dirty" class="hint">Die Zusammenfassung verwendet die zuletzt gespeicherte Textfassung.</p>
     <button v-if="error" type="button" class="button" :disabled="busy" @click="refresh()">Stand erneut laden</button>
-    <button v-else-if="data?.may_generate && !isPending(data.status)"
+    <button v-else-if="!readOnly && data?.may_generate && !isPending(data.status)"
             type="button" class="button" :disabled="busy" @click="refresh(true)">
       {{ data.text ? 'Zusammenfassung neu erstellen' : 'Zusammenfassung erstellen' }}
     </button>
