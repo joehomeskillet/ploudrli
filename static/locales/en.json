@@ -111,7 +111,7 @@
     "usageAndLimits": "Usage and limits",
     "aiTokensMonth": "AI tokens this month",
     "transcriptionMonth": "Transcription this month",
-    "usageHelp": "AI tokens and transcription minutes reset at the start of each month. Storage includes the audio and video you keep, not recordings whose audio was deleted.",
+    "usageHelp": "Transcription minutes reset at the start of each month. Storage includes the audio you keep, not recordings whose audio was deleted.",
     "applyingLanguageChange": "Applying language change…",
     "languageUpdateFailed": "Couldn't update language. Try again.",
     "promptPreview": {

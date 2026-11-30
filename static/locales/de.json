@@ -109,9 +109,9 @@
     "storageNoLimit": "{{used}} belegt, keine Begrenzung",
     "storageFull": "Der Speicher ist voll. Um wieder hochzuladen oder aufzunehmen, löschen Sie Aufnahmen oder deren Audio.",
     "usageAndLimits": "Nutzung und Limits",
-    "aiTokensMonth": "KI-Tokens diesen Monat",
+    "aiTokensMonth": "KI-Nutzung diesen Monat",
     "transcriptionMonth": "Transkription diesen Monat",
-    "usageHelp": "KI-Tokens und Transkriptionsminuten werden zu Beginn jedes Monats zurückgesetzt. Der Speicher umfasst das Audio und Video, das Sie behalten, aber keine Aufnahmen, deren Audio gelöscht wurde.",
+    "usageHelp": "Die Transkriptionsminuten beginnen jeden Monat neu. Der Speicher umfasst das Audio, das Sie behalten, aber keine Aufnahmen, deren Audio gelöscht wurde.",
     "applyingLanguageChange": "Sprachänderung wird angewendet…",
     "languageUpdateFailed": "Die Sprache konnte nicht geändert werden. Versuchen Sie es erneut.",
     "promptPreview": {
@@ -329,8 +329,8 @@
     "scrollTabsLeft": "Nach links scrollen",
     "scrollTabsRight": "Nach rechts scrollen",
     "tabsLabel": "Registerkarten",
-    "jobTitlePlaceholder": "z. B. Softwareentwickler",
-    "companyPlaceholder": "z. B. Acme GmbH",
+    "jobTitlePlaceholder": "z. B. Psychologin",
+    "companyPlaceholder": "z. B. Klinik Südhang",
     "autoSummarizeTitle": "Jede Aufnahme zusammenfassen, sobald ihr Transkript fertig ist",
     "autoSummarizeDisabledTitle": "Von Ihrem Administrator deaktiviert",
     "clickToCopy": "Zum Kopieren klicken",
@@ -2968,7 +2968,7 @@
     "recordingBlocked": "Der Speicher ist voll ({{used}} von {{quota}}). Löschen Sie Aufnahmen oder deren Audio, um wieder aufzunehmen."
   },
   "usageMeters": {
-    "tokenTooltip": "KI-Tokens diesen Monat: {{used}} von {{budget}}",
+    "tokenTooltip": "KI-Nutzung diesen Monat: {{used}} von {{budget}}",
     "storageTooltip": "Speicher: {{used}} von {{quota}}"
   },
   "server": {
@@ -3327,7 +3327,7 @@
     "linuxBIntro": "Schnell, aber das System-Audio ersetzt Ihr Mikrofon. Damit nehmen Sie auf, was gerade abgespielt wird, ohne Ihre Stimme.",
     "linuxB1": "Klicken Sie in Speakr auf <strong>Mikrofon</strong>",
     "linuxB2": "Öffnen Sie {{app}} → Reiter <strong>Aufnahme</strong>",
-    "linuxB3": "Ändern Sie die Aufnahmequelle von Speakr von Ihrem Mikrofon auf <strong>Monitor of &lt;Ihre Ausgabe&gt;</strong>",
+    "linuxB3": "Ändern Sie die Aufnahmequelle von Ploudrli von Ihrem Mikrofon auf <strong>Monitor of &lt;Ihre Ausgabe&gt;</strong>",
     "linuxOptionC": "Option C: Virtuelle Quelle bereitstellen, damit Chrome sie anzeigt (empfohlen)",
     "linuxCWhy": "<strong>Warum das nötig ist:</strong> In Chrome unter Linux sind „Monitor of …“-Quellen für Web-Apps verborgen. Deshalb fehlen sie in der Eingangsliste von Speakr, obwohl sie in pavucontrol erscheinen. Eine normale virtuelle Quelle, die eine Monitor-Quelle umschliesst, ist nicht verborgen. Die neue Quelle erscheint dann in Speakr, als Haupteingang oder unter „Zusätzlich einmischen“ neben Ihrem Mikrofon.",
     "quickSetup": "Schnelleinrichtung (einmalig)",
