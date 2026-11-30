@@ -558,6 +558,8 @@ def create_blueprint(
         dictation_id = dictation.id
         release_id = active.id
         revision_id = active.transcript_revision_id
+        # Durable idempotency key: a retry with the same Idempotency-Key after
+        # an update must find the job it created before, so the prefix stays.
         job_id = str(uuid5(NAMESPACE_URL, f'speakr/file-export/{actor_id}/{dictation_id}/{key}'))
         scope = (actor_id, 'file_export', dictation_id, job_id)
         # The template id and text mode belong to the idempotency digest: the same
