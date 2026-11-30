@@ -85,7 +85,7 @@ def test_text_pruefen_keyboard_and_details(browser, app_base, role_states, title
         expect(page).to_have_url(app_base + '/#/diktat/details')
         expect(page.get_by_test_id('clinic-detail-view')).to_be_visible()
         assert page.evaluate('history.state.dictationId') == dictation
-        expect(page.get_by_test_id('full-dictation-id')).to_have_text(dictation)
+        expect(page.get_by_test_id('full-dictation-id')).to_have_count(0)
         page.get_by_test_id('clinic-dictation-back').click()
         page.get_by_test_id('clinic-correction-back').click()
         expect(records).to_be_visible()
@@ -222,11 +222,9 @@ def test_render_recordings_rows_and_empty(browser, app_base, role_states, size, 
         # stored original without audio reads "Audio wird noch vorbereitet", not "keine Wiedergabe".
         no_team.click()
         page.get_by_test_id('clinic-dictation-link-detail').click()
-        identifier = page.get_by_test_id('full-dictation-id')
-        expect(identifier).to_be_visible()
+        expect(page.get_by_test_id('full-dictation-id')).to_have_count(0)
         expect(page.get_by_test_id('detail-playback')).to_contain_text('keine Wiedergabe verfügbar')
         expect(page.get_by_text('Stand wird geladen …', exact=True)).to_have_count(0)
-        identifier.scroll_into_view_if_needed()
         _capture(page, f'details-{size}-{theme}')
         page.get_by_test_id('clinic-dictation-back').click()
         page.get_by_test_id('clinic-correction-back').click()
@@ -246,3 +244,101 @@ def _capture(page, stem):
     out.mkdir(parents=True, exist_ok=True)
     page.screenshot(path=out / f'{stem}.png', animations='disabled', caret='hide')
     support.save_rendered_dom(page, out / f'{stem}.html')
+
+
+@pytest.fixture(scope='module')
+def sent_app(tmp_path_factory):
+    seed = '''
+    flow = db.session.get(workflow.ClinicWorkflowDictation, dic.id)
+    flow.routing_target_json = json.dumps(dict(mode='staff_pool', target_ids=[staff.id],
+                                         recipient_user_ids=[typist.id], default_version=1))
+    empty_rec = Recording(user_id=author.id, title='Synthetisch ohne Text', status='COMPLETED', original_filename='leer.wav')
+    db.session.add(empty_rec)
+    db.session.flush()
+    empty = ClinicDictation(recording_id=empty_rec.id, author_user_id=author.id, pool_id=pool.id, version_counter=0)
+    db.session.add(empty)
+    db.session.flush()
+    db.session.add(workflow.ClinicWorkflowDictation(
+        id=empty.id, author_user_id=author.id, pool_id=pool.id, status=workflow.TO_WRITE,
+        assignee_user_id=typist.id, routing_target_json=flow.routing_target_json))
+    db.session.commit()
+'''
+    with support.serve_app(tmp_path_factory.mktemp('sent_report'),
+                           support.SERVER.replace('server = make_server', seed + 'server = make_server')) as base:
+        yield base, support.ROLES['author']
+
+
+def test_sent_report_cards_without_taking_lease(browser, sent_app):
+    base, author = sent_app
+    state = support.login(browser, base, author)
+    for size in (*support.VIEWPORTS, '390x844'):
+        for theme in support.THEMES:
+            with browser.new_context(**support.recorder_context_options(size), storage_state=state,
+                                     service_workers='block', **support.theme_context_options(theme)) as context:
+                context.add_init_script(support.theme_init_script(theme))
+                page = context.new_page()
+                if size == '390x844':
+                    for name, route in (('aufnahmen', 'aufnahmen'), ('details', 'diktat/details'),
+                                        ('schreibplatz', 'diktat/00000000-0000-4000-8000-000000000001')):
+                        support._open_shell_view(page, base, '#/' + route)
+                        expect(page.get_by_role('heading', name='Diese Seite ist nur am Computer verfügbar.')).to_be_visible()
+                        assert not support.horizontal_overflow(page)['document']
+                        _capture(page, f'c8-{name}-{size}-{theme}-hint')
+                    continue
+
+                writes = []
+                page.on('request', lambda req: writes.append(req.url) if '/leases' in req.url and req.method != 'GET' else None)
+                support._show_recordings(page, base)
+                row = page.get_by_test_id('open-link').filter(has=page.get_by_text('Synthetisch', exact=True))
+                expect(row).to_be_visible()
+                dictation = row.get_attribute('data-id')
+                path = base + f'/api/clinic/v1/dictations/{dictation}'
+                lease = page.request.get(path + '/leases').json()
+                assert lease['held'] is False
+                _capture(page, f'c8-aufnahmen-{size}-{theme}-rows')
+                row.click()
+
+                details = page.get_by_test_id('clinic-detail-view')
+                expect(page).to_have_url(base + '/#/diktat/details')
+                expect(page.get_by_test_id('clinic-correction-view')).to_have_count(0)
+                expect(page.get_by_test_id('clinic-dictation-nav')).to_be_hidden()
+                expect(page.get_by_test_id('clinic-dictation-nav')).to_have_count(0)
+                expect(details.get_by_test_id('actions')).to_have_count(0)
+                expect(details.get_by_test_id('full-dictation-id')).to_have_count(0)
+                expect(details.get_by_test_id('routing-target')).to_have_text('Schreibdienst V860')
+                expect(details).not_to_contain_text(dictation)
+                text = details.get_by_test_id('detail-report-text')
+                expect(text).to_contain_text('Anamnese Husten seit drei Tagen.')
+                cards = details.locator('.record-detail-grid .panel').evaluate_all(
+                    "panels => panels.slice(0, 3).map(panel => panel.firstElementChild.textContent.trim())")
+                assert cards == ['Text', 'Zusammenfassung', 'Word-Dokument «Bericht»']
+                expect(details.get_by_text('Stand wird geladen …', exact=True)).to_have_count(0)
+                expect(details.get_by_test_id('dictation-document')).to_contain_text('noch kein Word-Dokument')
+                download_button = text.get_by_role('button', name='Text herunterladen')
+                assert download_button.bounding_box()['height'] >= 48
+                assert not support.horizontal_overflow(page)['document']
+                _capture(page, f'c8-details-{size}-{theme}-text')
+                with page.expect_download() as event:
+                    download_button.click()
+                assert event.value.path().read_text() == 'Anamnese Husten seit drei Tagen.'
+                expect(text.get_by_role('status')).to_have_text('Der Text wurde als Datei bereitgestellt.')
+                details.get_by_role('button', name='Details', exact=True).click()
+                expect(details.get_by_test_id('metadata').get_by_role('heading')).to_be_focused()
+                expect(page).to_have_url(base + '/#/diktat/details')
+                assert page.request.get(path + '/leases').json() == lease
+                assert not writes
+
+                page.get_by_test_id('clinic-dictation-back').click()
+                expect(row).to_be_focused()
+                page.get_by_test_id('open-link').filter(has_text='Synthetisch ohne Text').click()
+                expect(details.get_by_test_id('detail-report-text')).to_contain_text('Für diesen Bericht liegt noch kein Text vor.')
+                expect(details.get_by_test_id('detail-playback')).to_contain_text('keine Wiedergabe verfügbar')
+                expect(details.get_by_test_id('dictation-document')).to_contain_text('noch kein Word-Dokument')
+                expect(details.get_by_text('Stand wird geladen …', exact=True)).to_have_count(0)
+                expect(details.get_by_role('button', name='Text herunterladen')).to_have_count(0)
+                _capture(page, f'c8-details-{size}-{theme}-empty')
+                page.get_by_test_id('clinic-dictation-back').click()
+                assert not writes
+                page.get_by_test_id('filter-status').select_option('abgenommen')
+                expect(page.get_by_test_id('empty-state')).to_be_visible()
+                _capture(page, f'c8-aufnahmen-{size}-{theme}-empty')

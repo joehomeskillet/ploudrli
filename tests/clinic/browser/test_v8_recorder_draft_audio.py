@@ -30,7 +30,8 @@ _MATRIX = ([(size, theme) for size in RECORDER_VIEWPORTS for theme in THEMES] if
 
 # Q-PHONE-FALLBACK (owner 2026-11-30): with an author-pool route the phone sends the saved Bericht
 # at once. A phone draft that stays open for «Weiter aufnehmen» therefore needs an author without
-# any route (persona finding B3); the desktop case keeps the shared seed.
+# any route (persona finding B3). Since C8-M38 (owner Q-PC-AUTOSEND) the PC sends a routed Bericht
+# the same way, so the desktop draft that is reopened for audio editing needs the same seed.
 _NO_ROUTE_SEED = """
     db.session.query(ClinicPoolRoute).delete()
     db.session.commit()
@@ -38,10 +39,8 @@ _NO_ROUTE_SEED = """
 
 
 @pytest.fixture
-def recorder_app(tmp_path, request):
-    source = SERVER
-    if request.node.callspec.params["size"] in MOBILE_VIEWPORTS:
-        source = SERVER.replace("server = make_server", _NO_ROUTE_SEED + "server = make_server")
+def recorder_app(tmp_path):
+    source = SERVER.replace("server = make_server", _NO_ROUTE_SEED + "server = make_server")
     with serve_app(tmp_path, source) as base:
         yield base
 
