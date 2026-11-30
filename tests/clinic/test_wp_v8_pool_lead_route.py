@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from sqlalchemy.orm import Query
 
-from src.clinic import pools
+from src.clinic import pools, workflow
 from src.clinic.identity import ClinicAccountPolicy
 from src.clinic.models import ClinicDictation
 from src.clinic.routes_pools import save_pool, revision
@@ -52,6 +52,9 @@ def _exercise():
         pools.link_staff_pool(authors.id, staff_id, actor_id=admin)
         sent, _ = _dictation(author, authors.id, sent=True)
         draft, _ = _dictation(author, authors.id, sent=False)
+        # Sent, still in recognition: only the lead's Klärliste shows it, not the members' take list (C8-B1).
+        waiting, _ = _dictation(author, authors.id, sent=False)
+        workflow.transition(db.session(), waiting, 'send_online')
         foreign = pools.create_author_pool("Foreign authors", actor_id=admin)
         unseen, _ = _dictation(author, foreign.id, sent=True)
         db.session.commit()
@@ -72,7 +75,8 @@ def _exercise():
         return {row["dictation_id"]: row for row in response.json["items"]}
 
     assert ROUTE_POLICY["clinic_pool_admin.set_member_role"].kind == "auth"
-    assert sent not in rows()
+    # Owner Q-WORKLIST-POOL (C8-B1): a member sees the untaken dictation to write, the lead role adds the Klärliste.
+    assert sent in rows() and waiting not in rows()
     assert put("lead", headers={}).status_code in (400, 403)
     assert put("lead", client=app.test_client()).status_code in (302, 401)
     for actor in (lead, other, revoked, absent):
@@ -88,7 +92,7 @@ def _exercise():
     reply = put("lead")
     assert reply.status_code == 200, reply.json
     assert reply.json == {"pool_id": staff_id, "user_id": lead, "role": "lead"}
-    assert sent in rows() and draft not in rows() and unseen not in rows()
+    assert sent in rows() and waiting in rows() and draft not in rows() and unseen not in rows()
     with app.app_context():
         assert GroupMembership.query.filter_by(group_id=group_id, user_id=lead).one().role == "admin"
         assert not db.session.get(User, lead).is_admin
@@ -136,7 +140,7 @@ def _exercise():
         assert revision() == initial_revision + 1
 
     assert put("member").status_code == 200
-    assert sent not in rows()
+    assert waiting not in rows() and sent in rows()
     with app.app_context():
         assert pools.history()[-1]["detail"]["old"] == {"role": "lead"}
         assert pools.history()[-1]["detail"]["new"] == {"role": "member"}
