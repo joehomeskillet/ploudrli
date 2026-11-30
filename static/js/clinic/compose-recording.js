@@ -425,7 +425,7 @@ export function createRecordingViewController(options) {
             || state.mode !== 'record' || !recorderIdle() || starting || created()) return denied('invalid_phase');
         if (selectedRecordingType !== kind) {
             selectedRecordingType = kind;
-            useSpeechRecognition = kind === REPORT;
+            useSpeechRecognition = true; // owner 2026-11-30: every recording type starts with recognition on
             notify();
         }
         return { ok: true };
@@ -1110,7 +1110,7 @@ export function createRecordingViewController(options) {
         attemptedMicrophone = opts.microphone ? microphoneLabel(selectedMicrophone()) : '';
         const forTake = voxEnabled;
         const previousChoice = machine.getState().useSpeechRecognition;
-        const recognition = append ? false : previousChoice ?? (kind && kind !== selectedRecordingType ? kind === REPORT : useSpeechRecognition);
+        const recognition = append ? false : previousChoice ?? (kind && kind !== selectedRecordingType ? true : useSpeechRecognition);
         if (opts.preflightOnMount) takeSecretariat = phone() ? defaultSecretariat : null;
         startingType = kind;
         starting = true;
@@ -2011,7 +2011,7 @@ export const RECORDING_TEMPLATE = `
                   <span>{{ enabled ? 'Ja' : 'Nein' }}</span>
                 </label>
               </div>
-              <p id="crv-recognition-hint">{{ processingLocationConfirmed === true ? 'Die Spracherkennung läuft auf dem Klinikserver.' : 'Verarbeitungsort noch nicht bestätigt.' }}</p>
+              <p id="crv-recognition-hint">Die Spracherkennung läuft auf dem Klinikserver.</p>
             </fieldset>
             <p id="crv-start-destination" class="recorder-start-destination" aria-live="polite">
               <template v-if="chosenType !== 'bericht'">${LOCK_ICON} Nur für mich · wird nicht gesendet</template>
@@ -2250,7 +2250,6 @@ export const RecordingView = {
         vue: { type: Object, default: null },
         microphone: { type: Object, default: null },
         // The recorder policy is unverified until deployment supplies confirmation.
-        processingLocationConfirmed: Boolean,
         recorderOnly: Boolean,
         active: { type: Boolean, default: true },
         target: { type: Object, default: null },

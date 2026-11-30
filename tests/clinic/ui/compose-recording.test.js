@@ -157,7 +157,8 @@ describe('post-recording review and mobile delivery', () => {
         } });
         await toReview(c, type);
         expect(c.model()).toMatchObject({ saveConfirmed: true, privateSaved: true, canConfirm: false,
-            savedRouting: 'Nur für mich sichtbar · nicht gesendet', savedText: 'Keine automatische Textumwandlung' });
+            // owner 2026-11-30: every recording type starts with recognition on
+            savedRouting: 'Nur für mich sichtbar · nicht gesendet', savedText: 'Text wird erstellt' });
         expect(await c.sendReviewed()).toMatchObject({ ok: false });
         await vi.advanceTimersByTimeAsync(3000);
         expect(c.model()).toMatchObject({ phase: 'title', created: null, canStart: true });
@@ -256,12 +257,13 @@ it('requires one of four templates and saves private recordings without sending 
         await c.checkRouting();
         expect((await c.start(kind)).ok).toBe(true);
         await c.stop();
+        // owner 2026-11-30: choosing a type resets recognition to on for every type
         expect(c.model()).toMatchObject({ canOpenLocal: false, canSaveLocal: false,
-            useSpeechRecognition: false, canChangeSpeechRecognition: false,
+            useSpeechRecognition: true, canChangeSpeechRecognition: false,
             plannedDestination: '' });
         expect((await c.sendRecording()).ok).toBe(true);
         expect(rec.uploadRecordedAudio).toHaveBeenCalledWith(expect.objectContaining({
-            recordingType: kind, useSpeechRecognition: false,
+            recordingType: kind, useSpeechRecognition: true,
         }));
         expect(c.model()).toMatchObject({ phase: 'sent', canSubmit: false, recordingReceipt: null });
         expect((await c.submit()).ok).toBe(false);
@@ -279,10 +281,11 @@ it('resets the start choice by type and locks the chosen setting through a pause
     expect(c.model()).toMatchObject({ selectedRecordingType: 'bericht', useSpeechRecognition: true });
     c.setSpeechRecognition(false);
     c.selectRecordingType('sitzung');
-    expect(c.model()).toMatchObject({ selectedRecordingType: 'sitzung', useSpeechRecognition: false });
-    c.setSpeechRecognition(true);
+    // owner 2026-11-30: a type change resets the choice to on for every type
+    expect(c.model()).toMatchObject({ selectedRecordingType: 'sitzung', useSpeechRecognition: true });
+    c.setSpeechRecognition(false);
     c.selectRecordingType('patientengespraech');
-    expect(c.model().useSpeechRecognition).toBe(false);
+    expect(c.model().useSpeechRecognition).toBe(true);
     c.selectRecordingType('bericht');
     expect(c.model().useSpeechRecognition).toBe(true);
     c.selectRecordingType('sitzung');
@@ -359,7 +362,7 @@ describe('recording view controller', () => {
         expect((await c.sendRecording()).ok).toBe(true);
         expect(rec.startRecording).toHaveBeenCalledOnce();
         expect(rec.uploadRecordedAudio.mock.calls).toEqual([[{ title: 'Bericht', recordingType: type,
-            useSpeechRecognition: !isPrivate, clientUploadId: expect.any(String) }]]);
+            useSpeechRecognition: true, clientUploadId: expect.any(String) }]]); // owner 2026-11-30: on for every type
         if (isPrivate) {
             expect(c.model()).toMatchObject({ canSubmit: false, privateSaved: true, plannedDestination: '', localVisibility: '', submittedVisibility: '' });
             expect((await c.submit()).ok).toBe(false);
@@ -1431,7 +1434,7 @@ describe('view registration and setup', () => {
         expect(app.component).toHaveBeenCalledWith('clinic-recording-view', RecordingView);
         expect(Object.keys(RecordingView.props)).toEqual([
             'client', 'currentUser', 'recorder', 'uploadFile', 'player', 'authorized', 'vue', 'microphone',
-            'processingLocationConfirmed', 'recorderOnly', 'active', 'target',
+            'recorderOnly', 'active', 'target',
         ]);
         expect(RecordingView.emits).toEqual(['open', 'worklist', 'overview', 'take']);
     });
