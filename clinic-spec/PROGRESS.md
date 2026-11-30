@@ -3,6 +3,9 @@
 ## C8-M12 – Gesendete Berichte ansehen
 
 Eigene Berichte mit gespeichertem Versandziel beim Sekretariat öffnen aus «Aufnahmen» als lesbare Karten, ohne die Bearbeitung zu übernehmen. Versandziele erscheinen mit Namen; technische Diktatkennungen in den Details und im Schreibplatz bleiben der Administration vorbehalten.
+## SUM-02 – Zusammenfassung nach Aufnahmeart
+
+Bericht, Sitzung, Patientengespräch und persönliche Notizen haben eigene Zusammenfassungsvorlagen. Die Administration kann die Vorlage je Aufnahmeart bearbeiten oder als neue Version auf den Standard zurücksetzen. Die Staging-Abnahme mit dem lokalen Modell steht aus.
 
 ## SET-03 – Sekretariat als Empfängergruppe
 

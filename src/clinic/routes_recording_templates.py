@@ -17,6 +17,7 @@ from src.clinic import document_markdown, recording_templates
 from src.clinic.admin_dictation_access import _is_active_site_admin
 from src.clinic.document_docx import RECORDING_TYPE_LABELS
 from src.clinic.presets import ClinicTemplate
+from src.clinic.prompts import SUMMARY_TEMPLATES
 from src.database import db
 from src.models import User
 from src.services import audit
@@ -27,8 +28,8 @@ blueprint = Blueprint('clinic_recording_templates', __name__)
 BASE = '/api/clinic/v1/admin/recording-templates'
 
 
-def _error(status, code, **extra):
-    return jsonify(error=code, **extra), status
+def _error(status, error, **extra):
+    return jsonify(error=error, **extra), status
 
 
 def _refusal():
@@ -61,6 +62,8 @@ def _version(row):
         'label': RECORDING_TYPE_LABELS.get(row.recording_type, row.recording_type),
         'version': row.version,
         'markdown': row.body_markdown,
+        'summary_markdown': row.summary_markdown,
+        'default_summary_markdown': SUMMARY_TEMPLATES[row.recording_type],
         'letterhead_template_id': row.letterhead_template_id,
         'letterhead_name': letterhead.name if letterhead is not None else None,
         'updated_at': row.created_at.isoformat() if row.created_at else None,
@@ -79,6 +82,7 @@ def list_templates():
         items.append(_version(row) if row is not None else {
             'recording_type': kind, 'label': RECORDING_TYPE_LABELS.get(kind, kind), 'version': 0,
             'markdown': '', 'letterhead_template_id': None, 'letterhead_name': None,
+            'summary_markdown': None, 'default_summary_markdown': SUMMARY_TEMPLATES[kind],
             'updated_at': None, 'updated_by': None,
         })
     letterheads = [{'id': row.id, 'name': row.name, 'version': row.version} for row in _letterheads()]
@@ -125,7 +129,8 @@ def save_template(recording_type):
     if recording_type not in recording_templates.RECORDING_TYPES:
         return _error(400, 'unknown_recording_type')
     body = request.get_json(silent=True)
-    if (not isinstance(body, dict) or set(body) != {'expected_version', 'markdown', 'letterhead_template_id'}
+    fields = {'expected_version', 'markdown', 'letterhead_template_id'}
+    if (not isinstance(body, dict) or not fields <= body.keys() <= fields | {'summary_markdown'}
             or type(body['expected_version']) is not int or not isinstance(body['markdown'], str)):
         return _error(400, 'invalid_request')
     try:
@@ -141,12 +146,22 @@ def save_template(recording_type):
                 or letterhead.mime_type != DOCX_MIMETYPE):
             return _error(422, 'unknown_letterhead')
     try:
+        # Older clients save only the document and must preserve any summary override.
+        summary_markdown = body.get('summary_markdown')
+        if 'summary_markdown' not in body:
+            previous = recording_templates.current(recording_type)
+            if (previous.version if previous is not None else 0) != body['expected_version']:
+                return _error(409, 'stale_version')
+            if previous is not None:
+                summary_markdown = previous.summary_markdown
         row = recording_templates.save(recording_type, body['expected_version'], body['markdown'],
-                                       letterhead_id, current_user.id)
+                                       letterhead_id, current_user.id, summary_markdown=summary_markdown)
     except recording_templates.RecordingTemplateError as exc:
         db.session.rollback()
         if exc.code == 'stale_version':
             return _error(409, exc.code)
+        if exc.code in ('summary_markdown_too_large', 'invalid_summary_markdown'):
+            return _error(413 if exc.code == 'summary_markdown_too_large' else 422, exc.code, code=exc.code)
         return _error(422, exc.code)
     audit.record_in_tx('admin.setting.changed', actor_kind='session', actor_user_id=current_user.id,
                        details={'key': f'recording_template.{recording_type}',

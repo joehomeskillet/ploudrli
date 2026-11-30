@@ -583,7 +583,7 @@ def read_routing_target(row: ClinicWorkflowDictation) -> RoutingTarget | None:
 
 
 def routing_target_label(target: RoutingTarget | Assignment) -> str:
-    """Name the recipients of a resolved target for display."""
+    """Name the recipients of a resolved target for its author."""
     from src.clinic.dictation_roles import display_name
     from src.clinic.pools import ClinicStaffPool
     from src.models import User

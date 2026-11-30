@@ -392,6 +392,10 @@ def test_review_audience_can_be_opened_without_sending(browser, recipient_server
             expect(view.get_by_test_id("open-created")).to_have_count(0)
             expect(view.get_by_test_id("mode-file")).to_have_count(0)
         else:
+            # C8-M38, owner Q-PC-AUTOSEND: without a stored Sekretariat the desktop keeps the draft on the
+            # result view like the phone (was: automatic jump to the editor); «Aufnahme öffnen» leads there.
+            expect(view.get_by_test_id("saved-routing")).to_have_text("Versand ans Sekretariat ausstehend")
+            view.get_by_test_id("open-created").click()
             expect(page).to_have_url(base + f"/#/diktat/{dictation_id}")
             view = page.get_by_role("region", name="Versand ans Sekretariat", exact=True)
             details = view.get_by_test_id("recipient-audience")

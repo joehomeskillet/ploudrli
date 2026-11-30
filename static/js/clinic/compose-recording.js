@@ -59,7 +59,6 @@ const LINK = `${TOUCH}; display: inline-flex; align-items: center; text-decorati
 const MICROPHONE_ICON = 'M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z M5 10v2a7 7 0 0 0 14 0v-2 M12 19v3 M8 22h8';
 const DRAFT_EDIT_ACTION = { title: 'rename', notes: 'rename', priority: 'priority', deadline_date: 'priority' };
 const UPLOAD_STALL_MS = 10_000;
-const MOBILE_RESET_MS = 3000;
 const EDITOR_OPEN_MS = 1500;
 const SELF_CORRECTION_LABEL = 'Selbst korrigieren';
 const isSelfCorrectionLabel = (label) => label === SELF_CORRECTION_LABEL || label?.startsWith(SELF_CORRECTION_LABEL + ' (');
@@ -318,7 +317,6 @@ export function createRecordingViewController(options) {
     let mobileDelivery = null;
     let defaultSecretariat = null;
     let takeSecretariat;
-    let mobileResetTimer = null;
     let editorOpenTimer = null;
     let textStatusTimer = null;
     let textStatusReceipt = null;
@@ -481,7 +479,8 @@ export function createRecordingViewController(options) {
         if (available === true) fileTarget = preflight.file_target;
         plannedServices = available === true ? serviceNames(preflight.staff_service_names) : [];
         plannedDirectDestination = available === true ? directDestination(preflight) : '';
-        const canSave = phone() && preflight?.can_save_report === true;
+        // Q-PC-AUTOSEND: the PC follows the phone fallback (Q-PHONE-FALLBACK) and saves an unroutable Bericht as a draft.
+        const canSave = preflight?.can_save_report === true;
         routing = available === true || canSave ? null : available === false ? 'routingMissing' : 'routingError';
         notify();
     }
@@ -883,6 +882,14 @@ export function createRecordingViewController(options) {
     };
     const canSaveDefault = () => (inlineReview() || desktopFile()) && canSubmit() && !savingDefault && !pendingSend && !!chosenTarget();
 
+    // Q-F3: members of the routed Sekretariat play the audio through the pool rule, so they hear and read.
+    function fullAccess(entry) {
+        const choice = chosenTarget();
+        const routed = submission === 'submitted' ? confirmedTarget
+            : !choice || choice.mode === 'staff_pool' ? targetLabel() : '';
+        return Boolean((entry?.audio && entry.text) || (routed && entry?.teams?.includes(routed)));
+    }
+
     function selectTarget(index) {
         if (!allowed() || !sendPreview || submission || pendingSend || savingDefault) return;
         if (index !== -1 && !sendPreview.options[index]) return;
@@ -1009,25 +1016,13 @@ export function createRecordingViewController(options) {
                 submission = null;
                 submitError ||= TEXT.submitUnknown;
             }
-            if (!state.disposed) {
-                scheduleMobileReset();
-                notify();
-            }
+            if (!state.disposed) notify();
         }
     }
 
+    // Owner Q-UX-PANEL B3 and Q-SUMMARY: the result view (sent, draft hint or private save) stays
+    // until the author taps «Weitere Aufnahme starten»; there is no automatic return to the recorder.
     const mobileBusy = () => mobileDelivery === 'preparing' || retryTimer !== null || switchBusyExceptPendingSend();
-
-    function scheduleMobileReset() {
-        if (mobileDelivery === null || mobileBusy() || mobileResetTimer !== null || state.disposed || !allowed()) return;
-        // Owner Q-UX-PANEL B3: a report that stayed a draft («Noch nicht gesendet …») keeps its hint
-        // until the author taps «Weitere Aufnahme starten».
-        if (mobileDelivery === 'missing' || mobileDelivery === 'refused') return;
-        mobileResetTimer = setTimeout(() => {
-            mobileResetTimer = null;
-            if (opts.active?.() !== false) another();
-        }, MOBILE_RESET_MS);
-    }
 
     async function sendMobileReport() {
         if (submission === 'submitted') return;
@@ -1121,7 +1116,7 @@ export function createRecordingViewController(options) {
         const forTake = voxEnabled;
         const previousChoice = machine.getState().useSpeechRecognition;
         const recognition = append ? false : previousChoice ?? (kind && kind !== selectedRecordingType ? true : useSpeechRecognition);
-        if (opts.preflightOnMount) takeSecretariat = phone() ? defaultSecretariat : null;
+        if (opts.preflightOnMount) takeSecretariat = defaultSecretariat;
         startingType = kind;
         starting = true;
         notify();
@@ -1152,7 +1147,8 @@ export function createRecordingViewController(options) {
             textStatusReceipt = uploaded.receipt;
             void refreshTakeText(uploaded.receipt);
         }
-        if (inlineReview() && !phone() && !switchingUser && opts.active?.() !== false) {
+        // Owner Q-PC-AUTOSEND: on the PC a Bericht is sent like on the phone; only private takes open the editor.
+        if (inlineReview() && !phone() && privateTake() && !switchingUser && opts.active?.() !== false) {
             clearTimeout(editorOpenTimer);
             editorOpenTimer = setTimeout(() => {
                 editorOpenTimer = null;
@@ -1166,7 +1162,6 @@ export function createRecordingViewController(options) {
             if (mobileDelivery === 'preparing' && !privateTake()) await sendMobileReport();
         } finally {
             if (mobileDelivery === 'preparing') mobileDelivery = 'settled';
-            scheduleMobileReset();
             if (!state.disposed) notify();
         }
         return uploaded;
@@ -1231,8 +1226,6 @@ export function createRecordingViewController(options) {
         defaultNotice = '';
         clearTimeout(retryTimer);
         retryTimer = null;
-        clearTimeout(mobileResetTimer);
-        mobileResetTimer = null;
         clearTimeout(editorOpenTimer);
         editorOpenTimer = null;
         clearTimeout(textStatusTimer);
@@ -1378,7 +1371,9 @@ export function createRecordingViewController(options) {
         const stopped = await machine.stop();
         if (stopped.ok && inlineReview() && !state.disposed) {
             takeDuration = opts.recorder.elapsedSeconds;
-            if (phone() && !switchingUser && opts.active?.() !== false) mobileDelivery = 'awaitingSave';
+            if ((phone() || machine.getState().recordingType === REPORT) && !switchingUser && opts.active?.() !== false) {
+                mobileDelivery = 'awaitingSave';
+            }
             return sendRecording();
         }
         return stopped;
@@ -1700,8 +1695,6 @@ export function createRecordingViewController(options) {
         state.disposed = true;
         clearTimeout(retryTimer);
         retryTimer = null;
-        clearTimeout(mobileResetTimer);
-        mobileResetTimer = null;
         clearTimeout(editorOpenTimer);
         editorOpenTimer = null;
         clearTimeout(textStatusTimer);
@@ -1743,6 +1736,7 @@ export function createRecordingViewController(options) {
         machine,
         handmic,
         model,
+        fullAccess,
         saveRecording: whileActive(saveRecording),
         subscribe(listener) {
             listeners.add(listener);
@@ -1894,8 +1888,12 @@ const RECORDER_REVIEW = `
       <p>{{ m.mobileStatus }}</p>
       <p>Sie finden den Entwurf am Computer unter «Aufnahmen».</p>
     </template>
-    <SavedSummary v-if="recorderOnly && client && m.created" :key="m.created.dictationId" :client="client" :dictation-id="m.created.dictationId" />
-    <div v-if="recorderOnly" class="recorder-complete-actions recorder-review-bar">
+    <template v-else-if="!m.privateTake && m.mobileCompletion">
+      <p v-if="m.phase !== 'submitted'" data-testid="mobile-status">{{ m.mobileStatus }}</p>
+      <p>Sie finden den {{ m.phase === 'submitted' ? 'Bericht' : 'Entwurf' }} unter «Aufnahmen».</p>
+    </template>
+    <SavedSummary v-if="client && m.created && (recorderOnly || !m.privateTake)" :key="m.created.dictationId" :client="client" :dictation-id="m.created.dictationId" />
+    <div v-if="recorderOnly || !m.privateTake" class="recorder-complete-actions recorder-review-bar">
       <button type="button" class="button recorder-primary" data-testid="another" :disabled="!m.canStartAnother" @click="c.another()">Weitere Aufnahme starten</button>
     </div>
     <div class="recorder-complete-progress" aria-hidden="true"></div>
@@ -2026,8 +2024,7 @@ export const RECORDING_TEMPLATE = `
             </fieldset>
             <p id="crv-start-destination" class="recorder-start-destination" aria-live="polite">
               <template v-if="chosenType !== 'bericht'">${LOCK_ICON} Nur für mich · wird nicht gesendet</template>
-              <template v-else-if="recorderOnly">{{ m.mobileDestination }}</template>
-              <template v-else>${ENVELOPE_ICON} Ans Sekretariat senden Sie am Schreibplatz.</template>
+              <template v-else>{{ m.mobileDestination }}</template>
             </p>
             <button type="button" class="button recorder-primary recorder-start" data-testid="rec-begin"
                     :aria-keyshortcuts="shortcuts.start" :disabled="!m.starting && !captureReady"
@@ -2079,7 +2076,7 @@ export const RECORDING_TEMPLATE = `
           <div class="recorder-capture-summary">
             <output class="recorder-elapsed" aria-label="Aufnahmedauer" aria-live="off" data-testid="elapsed">{{ elapsed }}</output>
             <div v-if="selectedType" class="recorder-capture-choices">
-              <p data-testid="recording-type">{{ selectedType.label }} · {{ m.privateTake ? 'Nur für mich' : recorderOnly ? m.mobileDestination : 'Versand am Schreibplatz' }}</p>
+              <p data-testid="recording-type">{{ selectedType.label }} · {{ m.privateTake ? 'Nur für mich' : m.mobileDestination }}</p>
               <p data-testid="capture-recognition">Automatische Textumwandlung: {{ m.useSpeechRecognition ? 'Ja' : 'Nein' }}</p>
             </div>
           </div>
@@ -2773,7 +2770,7 @@ export const ReportSend = {
       <ul>
         <li v-for="(entry, index) in m.targetAudience" :key="index">
           <strong>{{ entry.name }}</strong><template v-if="entry.teams.length"> ({{ entry.teams.join(', ') }})</template>
-          · {{ entry.audio && entry.text ? 'Ton und Text' : entry.audio ? 'Nur Ton' : 'Nur Text' }}
+          · {{ c.fullAccess(entry) ? 'Ton und Text' : entry.audio ? 'Nur Ton' : 'Nur Text' }}
         </li>
       </ul>
     </div>
