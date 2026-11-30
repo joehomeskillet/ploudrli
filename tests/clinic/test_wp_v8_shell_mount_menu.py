@@ -70,8 +70,8 @@ def _hash(page):
     return page.evaluate("window.location.hash")
 
 
-def _start(browser, base, dictation, width, height):
-    page = _login(browser, base, width, height)
+def _start(browser, base, dictation, width, height, email=None):
+    page = _login(browser, base, width, height, email)
     _stub(page, dictation)
     page.goto(base + "/?dictation=" + dictation + "#/aufnahmen")
     _mounted(page)
@@ -190,7 +190,7 @@ def test_toolbar_is_not_a_primary_tab_and_archive_opens_the_correction_view(live
     with sync_playwright() as p:
         browser = _launch(p)
         try:
-            page = _start(browser, base, dictation, 1280, 720)
+            page = _start(browser, base, dictation, 1280, 720, _nav._mc.ADMIN)
             tabs = page.locator("[data-testid=clinic-primary-nav] button")
             assert [t.strip() for t in tabs.all_inner_texts()] == ["Aufnahmen", "Arbeitsliste"]
             assert [t.strip() for t in page.locator("[data-testid=clinic-menu-actions] button").all_inner_texts()] == [

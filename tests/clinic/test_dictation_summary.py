@@ -18,8 +18,9 @@ from src.clinic import (dictation_summary, parity_receipts, pools, presets, reci
                         revisions, routes_dictation_detail, routes_workflow, workflow)
 from src.clinic.identity import ClinicAccountPolicy
 from src.clinic.models import ClinicAudioRevision, ClinicDictation, ClinicDictationSummary, ClinicOriginal
+from src.clinic.prompts import CLINIC_DEFAULT_SUMMARY_AGENT_PROMPT, SUMMARY_AGENT_PROMPT_KEY
 from src.database import db
-from src.models import ProcessingJob, Recording, User
+from src.models import ProcessingJob, Recording, SystemSetting, User
 from src.services import llm
 from src.services.job_queue import DICTATION_SUMMARY_JOB, job_queue
 
@@ -169,6 +170,43 @@ def test_explicit_regular_queue_uses_corrected_text_and_is_independent_of_title(
     revisions.add_human_revision(row, revisions.current_revision(row), 'Zweite synthetische Korrektur.', owner)
     db.session.commit()
     assert client.get(url).json['status'] == 'stale'
+
+
+@pytest.mark.parametrize(('optimized', 'breakpoints'), [(False, False), (True, False), (True, True)])
+def test_summary_agent_instruction_changes_next_job_without_changing_title_prefix(scene, monkeypatch,
+                                                                                   optimized, breakpoints):
+    from src.tasks import processing
+    from src.transcription_prompts import build_title_prompt, build_user_content, shared_user_prefix
+
+    client, url, signin, calls, row, owner, *_ = scene
+    headers = signin(owner)
+    monkeypatch.setattr(processing, 'prefix_cache_flags', lambda: (optimized, breakpoints))
+    transcript = revisions.current_revision(row).body
+    custom = 'Synthetische Anweisung: Beobachtungen in zwei Sätzen zusammenfassen.'
+    for instruction in (CLINIC_DEFAULT_SUMMARY_AGENT_PROMPT, custom):
+        if instruction == custom:
+            SystemSetting.set_setting(SUMMARY_AGENT_PROMPT_KEY, custom)
+        assert client.post(url, json={}, headers=headers).status_code == 202
+        job_queue._process_job(job_queue._claim_next_job([DICTATION_SUMMARY_JOB], 'summary'))
+        system, user = calls[-1]['messages']
+        content = user['content']
+        if optimized:
+            title_system, title_prompt = build_title_prompt(transcript, 'Kurzer Titel', None, True)
+            assert system['content'] == title_system
+            if breakpoints:
+                assert content[0] == build_user_content(title_prompt, transcript, True, True)[0]
+                suffix = content[1]['text']
+            else:
+                prefix = shared_user_prefix(transcript)
+                assert title_prompt.startswith(prefix) and content.startswith(prefix)
+                suffix = content[len(prefix):]
+            assert suffix.startswith(f'{instruction}\n\nVorlage der Aufnahmeart:')
+        else:
+            assert system['content'] == instruction
+        for old in ('generates comprehensive summaries', 'Task: produce a comprehensive Markdown summary',
+                    'Summarization Instructions:'):
+            assert old not in str(calls[-1]['messages'])
+    assert len(calls) == 2 and CLINIC_DEFAULT_SUMMARY_AGENT_PROMPT not in str(calls[-1]['messages'])
 
 
 @pytest.mark.parametrize(('kind', 'headings'), [

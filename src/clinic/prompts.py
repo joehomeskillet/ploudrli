@@ -6,6 +6,22 @@ prompt resolution still uses the German defaults if no custom prompt wins.
 
 from __future__ import annotations
 
+SUMMARY_AGENT_PROMPT_KEY = 'clinic_summary_agent_prompt'
+SUMMARY_AGENT_PROMPT_MAX_CHARS = 8000
+CLINIC_DEFAULT_SUMMARY_AGENT_PROMPT = (
+    'Du bist der Schreibassistent der Klinik Südhang. Du fasst die Aufnahme sachlich und knapp '
+    'auf Deutsch zusammen. Gib nur Markdown aus, ohne Codeblöcke, ohne Einleitung und ohne Kommentar. '
+    'Halte dich an die Vorlage der Aufnahmeart.'
+)
+
+
+def summary_agent_prompt() -> str:
+    """Return the active global instruction, falling back to the clinic default."""
+    from src.models import SystemSetting
+
+    return SystemSetting.get_setting(SUMMARY_AGENT_PROMPT_KEY, CLINIC_DEFAULT_SUMMARY_AGENT_PROMPT)
+
+
 SUMMARY_RULES = """Regeln:
 - Verwende ausschliesslich Inhalte aus dem Transkript. Erfinde nichts.
 - Lasse einen Abschnitt vollständig weg, wenn das Diktat dazu nichts sagt.

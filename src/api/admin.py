@@ -1132,11 +1132,12 @@ def admin_get_settings():
         return jsonify(api_error('unauthorized')), 403
     
     from sqlalchemy import func
+    from src.clinic.prompts import SUMMARY_AGENT_PROMPT_KEY
     from src.utils.system_settings import ENV_BACKED_SETTINGS, env_backed_display_value
     settings = SystemSetting.query.order_by(func.lower(SystemSetting.key)).all()
     result = []
     for setting in settings:
-        if setting.key == 'clinic_task_models':
+        if setting.key in ('clinic_task_models', SUMMARY_AGENT_PROMPT_KEY):
             continue
         data = setting.to_dict()
         if setting.key in ENV_BACKED_SETTINGS:
@@ -1162,6 +1163,9 @@ def admin_update_setting():
         return jsonify(api_error('no_data_provided')), 400
     
     key = data.get('key')
+    from src.clinic.prompts import SUMMARY_AGENT_PROMPT_KEY
+    if key == SUMMARY_AGENT_PROMPT_KEY:
+        return jsonify(error='use_recording_templates_api'), 400
     if key == 'clinic_task_models':
         return jsonify(error='use_task_models_api'), 400
     value = data.get('value')
