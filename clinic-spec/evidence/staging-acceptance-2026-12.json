@@ -1,0 +1,1710 @@
+{
+  "package": "QA-01",
+  "date": "2026-11-30",
+  "build": {
+    "branch": "clinic/par-qa-01-staging-abnahme-der-owner-ablaeufe-mit-synthetischen-konten",
+    "base": "stack/qa-01",
+    "commit": "9f251886a4bb820fd04199555cda75939ee84c5f"
+  },
+  "scope_note": "Owner flows were run in a local throwaway instance of this build (SQLite test database, synthetic V860 seed: author, typist, team lead, site admin) with headless Chromium and a fake microphone. This is not the staging deployment: the orchestrator deploys and runs the persona panel afterwards. The Q-25 asset check ran against the live public URL and loopback 8899.",
+  "data_policy": "Synthetic accounts and synthetic audio only. No patient data, no private fixtures, no secrets.",
+  "artifact_root": "/root/work/wp-backlog/qa-01/evidence",
+  "artifact_root_note": "Screenshots and raw outputs stay outside the repository; every file is pinned by SHA-256 here.",
+  "route_catalog": {
+    "method": "Fresh app process per value; Flask url_map sorted as '<endpoint> <methods without HEAD/OPTIONS> <rule>'.",
+    "script": "scripts/route_catalog.py (artifact root)",
+    "results": {
+      "CLINIC_MODE=unset": {
+        "routes": 417,
+        "sha256": "31985e76a0088461ec693e13d525d73a6822fb840644a3aceb67308b83fb9c3d"
+      },
+      "CLINIC_MODE=0": {
+        "routes": 417,
+        "sha256": "31985e76a0088461ec693e13d525d73a6822fb840644a3aceb67308b83fb9c3d"
+      },
+      "CLINIC_MODE=1": {
+        "routes": 417,
+        "sha256": "31985e76a0088461ec693e13d525d73a6822fb840644a3aceb67308b83fb9c3d"
+      }
+    },
+    "identical": true,
+    "verbatim": [
+      "CLINIC_MODE=unset routes=417 sha256=31985e76a0088461ec693e13d525d73a6822fb840644a3aceb67308b83fb9c3d",
+      "CLINIC_MODE=0 routes=417 sha256=31985e76a0088461ec693e13d525d73a6822fb840644a3aceb67308b83fb9c3d",
+      "CLINIC_MODE=1 routes=417 sha256=31985e76a0088461ec693e13d525d73a6822fb840644a3aceb67308b83fb9c3d"
+    ]
+  },
+  "public_asset_check_q25": {
+    "public_url": "https://speakr.joelduss.xyz/static/js/...",
+    "loopback": "http://127.0.0.1:8899/static/js/...",
+    "assets": {
+      "compose-recording.js": {
+        "public": "cb9b7064d2e3179c5ccdb907849131cdf6748e25d062ae94936c5a925021581b",
+        "loopback_8899": "cb9b7064d2e3179c5ccdb907849131cdf6748e25d062ae94936c5a925021581b",
+        "bytes": 158974
+      },
+      "app.modular.js": {
+        "public": "062bae9f180710aaa60d9466b624306f3b970ee92c0330cf080e084c49769b49",
+        "loopback_8899": "062bae9f180710aaa60d9466b624306f3b970ee92c0330cf080e084c49769b49",
+        "bytes": 312234
+      }
+    },
+    "identical": true,
+    "verbatim": [
+      "200 158974 (public compose-recording.js)",
+      "200 158974 (loopback compose-recording.js)",
+      "200 312234 (public app.modular.js)",
+      "200 312234 (loopback app.modular.js)"
+    ],
+    "note": "Both public assets equal the loopback 8899 assets and the files of this build (same SHA-256)."
+  },
+  "walkthrough": {
+    "script": "scripts/walkthrough.py (artifact root)",
+    "devices": {
+      "desktop-1440x900": "fine pointer",
+      "phone-390x844": "touch, is_mobile",
+      "tablet-820x1180-coarse": "touch, is_mobile, pointer: coarse"
+    },
+    "roles": {
+      "author": "author-v860@local.test",
+      "typist": "typist-v860@local.test",
+      "lead": "lead-v860@local.test (admin of the typists' group, not site admin)",
+      "admin": "admin-v860@local.test (site admin)"
+    },
+    "verbatim_summary": "steps=61 failed=0 []",
+    "steps": [
+      {
+        "step": "desktop-1440x900__author__01-start",
+        "note": "landing view after login",
+        "screenshot": "screens/desktop-1440x900__author__01-start.png",
+        "sha256": "04f08d9cd1967992ac3714669268e48fd8cc10a45112ed478b267c542b6832da",
+        "url": "/#/aufnahmen",
+        "headings": [
+          "Aufnahmen",
+          "Heute"
+        ],
+        "nav": [
+          "Aufnahmen",
+          "Arbeitsliste"
+        ],
+        "pointer_coarse": false,
+        "header_background": "rgb(255, 255, 255)",
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "desktop-1440x900__author__02-neue-aufnahme",
+        "note": "recorder: types, default type, speech recognition default",
+        "screenshot": "screens/desktop-1440x900__author__02-neue-aufnahme.png",
+        "sha256": "5f37fe265f672ec07393d78d70f9f6609e10f2adcadec59fc376b287e3179a80",
+        "url": "/#/neu",
+        "headings": [
+          "Neue Aufnahme",
+          "Einstellungen"
+        ],
+        "nav": [
+          "Aufnahmen",
+          "Arbeitsliste"
+        ],
+        "pointer_coarse": false,
+        "header_background": "rgb(255, 255, 255)",
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0,
+        "radios": [
+          {
+            "name": "crv-recording-purpose",
+            "value": "bericht",
+            "checked": true,
+            "label": "Bericht Ans Sekretariat"
+          },
+          {
+            "name": "crv-recording-purpose",
+            "value": "sitzung",
+            "checked": false,
+            "label": "Sitzung Nur für mich · wird nicht gesendet"
+          },
+          {
+            "name": "crv-recording-purpose",
+            "value": "patientengespraech",
+            "checked": false,
+            "label": "Patientengespräch Nur für mich · wird nicht gesendet"
+          },
+          {
+            "name": "crv-recording-purpose",
+            "value": "notiz",
+            "checked": false,
+            "label": "Persönliche Notizen Nur für mich · wird nicht gesendet"
+          },
+          {
+            "name": "crv-recognition",
+            "value": "true",
+            "checked": true,
+            "label": "Ja"
+          },
+          {
+            "name": "crv-recognition",
+            "value": "false",
+            "checked": false,
+            "label": "Nein"
+          }
+        ]
+      },
+      {
+        "step": "desktop-1440x900__author__03-arbeitsliste",
+        "note": "worklist",
+        "screenshot": "screens/desktop-1440x900__author__03-arbeitsliste.png",
+        "sha256": "6634ee37362414ce21124b754669780132348e67bcb712c413ecacf30ea520d9",
+        "url": "/#/arbeitsliste",
+        "headings": [
+          "Arbeitsliste",
+          "Gespeicherte Filter",
+          "Heute"
+        ],
+        "nav": [
+          "Aufnahmen",
+          "Arbeitsliste"
+        ],
+        "pointer_coarse": false,
+        "header_background": "rgb(255, 255, 255)",
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "desktop-1440x900__author__04-aufnahmen",
+        "note": "recordings list",
+        "screenshot": "screens/desktop-1440x900__author__04-aufnahmen.png",
+        "sha256": "04f08d9cd1967992ac3714669268e48fd8cc10a45112ed478b267c542b6832da",
+        "url": "/#/aufnahmen",
+        "headings": [
+          "Aufnahmen",
+          "Heute"
+        ],
+        "nav": [
+          "Aufnahmen",
+          "Arbeitsliste"
+        ],
+        "pointer_coarse": false,
+        "header_background": "rgb(255, 255, 255)",
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "desktop-1440x900__author__05-konto",
+        "note": "account page",
+        "screenshot": "screens/desktop-1440x900__author__05-konto.png",
+        "sha256": "d1157d43c4fa40cd82d3f03387b2686e10769143139335c21afe0d376b843161",
+        "url": "/account",
+        "headings": [
+          "Konto"
+        ],
+        "nav": [
+          "Aufnahmen",
+          "Arbeitsliste"
+        ],
+        "pointer_coarse": false,
+        "header_background": "rgb(255, 255, 255)",
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "desktop-1440x900__typist__01-start",
+        "note": "landing view after login",
+        "screenshot": "screens/desktop-1440x900__typist__01-start.png",
+        "sha256": "a8ff1ec7bed2de01f9a748563078c22eeee6ddbaecb05a28adf4c57ab14bcce4",
+        "url": "/#/aufnahmen",
+        "headings": [
+          "Aufnahmen",
+          "Heute"
+        ],
+        "nav": [
+          "Aufnahmen",
+          "Arbeitsliste"
+        ],
+        "pointer_coarse": false,
+        "header_background": "rgb(255, 255, 255)",
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "desktop-1440x900__typist__02-neue-aufnahme",
+        "note": "recorder: types, default type, speech recognition default",
+        "screenshot": "screens/desktop-1440x900__typist__02-neue-aufnahme.png",
+        "sha256": "abdf67f79b096cacfa122a2c91765a195add3b188f83ba0fa52a51df3ee37d7c",
+        "url": "/#/neu",
+        "headings": [
+          "Neue Aufnahme",
+          "Einstellungen"
+        ],
+        "nav": [
+          "Aufnahmen",
+          "Arbeitsliste"
+        ],
+        "pointer_coarse": false,
+        "header_background": "rgb(255, 255, 255)",
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0,
+        "radios": [
+          {
+            "name": "crv-recording-purpose",
+            "value": "bericht",
+            "checked": true,
+            "label": "Bericht Ans Sekretariat"
+          },
+          {
+            "name": "crv-recording-purpose",
+            "value": "sitzung",
+            "checked": false,
+            "label": "Sitzung Nur für mich · wird nicht gesendet"
+          },
+          {
+            "name": "crv-recording-purpose",
+            "value": "patientengespraech",
+            "checked": false,
+            "label": "Patientengespräch Nur für mich · wird nicht gesendet"
+          },
+          {
+            "name": "crv-recording-purpose",
+            "value": "notiz",
+            "checked": false,
+            "label": "Persönliche Notizen Nur für mich · wird nicht gesendet"
+          },
+          {
+            "name": "crv-recognition",
+            "value": "true",
+            "checked": true,
+            "label": "Ja"
+          },
+          {
+            "name": "crv-recognition",
+            "value": "false",
+            "checked": false,
+            "label": "Nein"
+          }
+        ]
+      },
+      {
+        "step": "desktop-1440x900__typist__03-arbeitsliste",
+        "note": "worklist",
+        "screenshot": "screens/desktop-1440x900__typist__03-arbeitsliste.png",
+        "sha256": "795dbd7dc69c9cfe7b0bb2541640d318ecc5be63fa6455e1d78de0623e31fae9",
+        "url": "/#/arbeitsliste",
+        "headings": [
+          "Arbeitsliste",
+          "Gespeicherte Filter",
+          "Heute"
+        ],
+        "nav": [
+          "Aufnahmen",
+          "Arbeitsliste"
+        ],
+        "pointer_coarse": false,
+        "header_background": "rgb(255, 255, 255)",
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "desktop-1440x900__typist__04-aufnahmen",
+        "note": "recordings list",
+        "screenshot": "screens/desktop-1440x900__typist__04-aufnahmen.png",
+        "sha256": "a8ff1ec7bed2de01f9a748563078c22eeee6ddbaecb05a28adf4c57ab14bcce4",
+        "url": "/#/aufnahmen",
+        "headings": [
+          "Aufnahmen",
+          "Heute"
+        ],
+        "nav": [
+          "Aufnahmen",
+          "Arbeitsliste"
+        ],
+        "pointer_coarse": false,
+        "header_background": "rgb(255, 255, 255)",
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "desktop-1440x900__typist__05-konto",
+        "note": "account page",
+        "screenshot": "screens/desktop-1440x900__typist__05-konto.png",
+        "sha256": "3c1887e37ed6700fca336c728103ea21726e0b0672bd38b60763fce75cedd857",
+        "url": "/account",
+        "headings": [
+          "Konto"
+        ],
+        "nav": [
+          "Aufnahmen",
+          "Arbeitsliste"
+        ],
+        "pointer_coarse": false,
+        "header_background": "rgb(255, 255, 255)",
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "desktop-1440x900__typist__07-schreibplatz",
+        "note": "typist opens the seeded Bericht in the Schreibplatz",
+        "screenshot": "screens/desktop-1440x900__typist__07-schreibplatz.png",
+        "sha256": "ddf8c1f97d67946f1af76ca8250f6e048a7ce5be288aa5cb54394b14e9a57f9a",
+        "url": "/#/diktat/e846bf6f-21f7-4829-9cc6-9d381f7421fa",
+        "headings": [
+          "Wiedergabe",
+          "Diktat",
+          "Zu prüfende Wörter",
+          "Text und Audio",
+          "Korrekturmodus",
+          "Wiedergabeoptionen"
+        ],
+        "nav": [
+          "Aufnahmen",
+          "Arbeitsliste"
+        ],
+        "pointer_coarse": false,
+        "header_background": "rgb(255, 255, 255)",
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "desktop-1440x900__lead__01-start",
+        "note": "landing view after login",
+        "screenshot": "screens/desktop-1440x900__lead__01-start.png",
+        "sha256": "e751ce6f6a7e68799840fd1b1bfe496bb4bbc6f6754e56c6c11679d0a8a99174",
+        "url": "/#/aufnahmen",
+        "headings": [
+          "Aufnahmen",
+          "Noch keine Aufnahmen"
+        ],
+        "nav": [
+          "Aufnahmen",
+          "Arbeitsliste"
+        ],
+        "pointer_coarse": false,
+        "header_background": "rgb(255, 255, 255)",
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "desktop-1440x900__lead__02-neue-aufnahme",
+        "note": "recorder: types, default type, speech recognition default",
+        "screenshot": "screens/desktop-1440x900__lead__02-neue-aufnahme.png",
+        "sha256": "585cf9e53968b101c00dd10d11cf09a27dc7f795855a1a544ee4bae90a5d12ec",
+        "url": "/#/neu",
+        "headings": [
+          "Neue Aufnahme",
+          "Einstellungen"
+        ],
+        "nav": [
+          "Aufnahmen",
+          "Arbeitsliste"
+        ],
+        "pointer_coarse": false,
+        "header_background": "rgb(255, 255, 255)",
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0,
+        "radios": [
+          {
+            "name": "crv-recording-purpose",
+            "value": "bericht",
+            "checked": true,
+            "label": "Bericht Ans Sekretariat"
+          },
+          {
+            "name": "crv-recording-purpose",
+            "value": "sitzung",
+            "checked": false,
+            "label": "Sitzung Nur für mich · wird nicht gesendet"
+          },
+          {
+            "name": "crv-recording-purpose",
+            "value": "patientengespraech",
+            "checked": false,
+            "label": "Patientengespräch Nur für mich · wird nicht gesendet"
+          },
+          {
+            "name": "crv-recording-purpose",
+            "value": "notiz",
+            "checked": false,
+            "label": "Persönliche Notizen Nur für mich · wird nicht gesendet"
+          },
+          {
+            "name": "crv-recognition",
+            "value": "true",
+            "checked": true,
+            "label": "Ja"
+          },
+          {
+            "name": "crv-recognition",
+            "value": "false",
+            "checked": false,
+            "label": "Nein"
+          }
+        ]
+      },
+      {
+        "step": "desktop-1440x900__lead__03-arbeitsliste",
+        "note": "worklist",
+        "screenshot": "screens/desktop-1440x900__lead__03-arbeitsliste.png",
+        "sha256": "3be17531ec0710ab48a3e1997b7d5505a5263b51cf6c7b3666c78e52df9a4fce",
+        "url": "/#/arbeitsliste",
+        "headings": [
+          "Arbeitsliste",
+          "Gespeicherte Filter",
+          "Keine offenen Diktate in deinen Schreibteams"
+        ],
+        "nav": [
+          "Aufnahmen",
+          "Arbeitsliste"
+        ],
+        "pointer_coarse": false,
+        "header_background": "rgb(255, 255, 255)",
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "desktop-1440x900__lead__04-aufnahmen",
+        "note": "recordings list",
+        "screenshot": "screens/desktop-1440x900__lead__04-aufnahmen.png",
+        "sha256": "e751ce6f6a7e68799840fd1b1bfe496bb4bbc6f6754e56c6c11679d0a8a99174",
+        "url": "/#/aufnahmen",
+        "headings": [
+          "Aufnahmen",
+          "Noch keine Aufnahmen"
+        ],
+        "nav": [
+          "Aufnahmen",
+          "Arbeitsliste"
+        ],
+        "pointer_coarse": false,
+        "header_background": "rgb(255, 255, 255)",
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "desktop-1440x900__lead__05-konto",
+        "note": "account page",
+        "screenshot": "screens/desktop-1440x900__lead__05-konto.png",
+        "sha256": "d3baa01c5efcea701788b60965ae5418da91086ee8d40a625f2367c6335ab06f",
+        "url": "/account",
+        "headings": [
+          "Konto"
+        ],
+        "nav": [
+          "Aufnahmen",
+          "Arbeitsliste"
+        ],
+        "pointer_coarse": false,
+        "header_background": "rgb(255, 255, 255)",
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "desktop-1440x900__lead__06-verwaltung",
+        "note": "administration; nav groups",
+        "screenshot": "screens/desktop-1440x900__lead__06-verwaltung.png",
+        "sha256": "f8ba005e2954eeae1cbfa30ab94ed5afcf3cd1656ba536f36c1519e535f54d27",
+        "url": "/admin",
+        "headings": [
+          "Kein Zugriff"
+        ],
+        "nav": [],
+        "pointer_coarse": false,
+        "header_background": "rgb(255, 255, 255)",
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "desktop-1440x900__admin__01-start",
+        "note": "landing view after login",
+        "screenshot": "screens/desktop-1440x900__admin__01-start.png",
+        "sha256": "46cc31ff9282947a27ce19b588c8b2d30f525d807f6d44a42001da537e2e37b4",
+        "url": "/#/aufnahmen",
+        "headings": [
+          "Aufnahmen",
+          "Heute"
+        ],
+        "nav": [
+          "Aufnahmen",
+          "Arbeitsliste"
+        ],
+        "pointer_coarse": false,
+        "header_background": "rgb(255, 255, 255)",
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "desktop-1440x900__admin__02-neue-aufnahme",
+        "note": "recorder: types, default type, speech recognition default",
+        "screenshot": "screens/desktop-1440x900__admin__02-neue-aufnahme.png",
+        "sha256": "3be1c09465f7a06dfa684e93678e7ae51958025008ca2b0b8dbabc2f027dee4e",
+        "url": "/#/neu",
+        "headings": [
+          "Neue Aufnahme",
+          "Einstellungen"
+        ],
+        "nav": [
+          "Aufnahmen",
+          "Arbeitsliste"
+        ],
+        "pointer_coarse": false,
+        "header_background": "rgb(255, 255, 255)",
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0,
+        "radios": [
+          {
+            "name": "crv-recording-purpose",
+            "value": "bericht",
+            "checked": true,
+            "label": "Bericht Ans Sekretariat"
+          },
+          {
+            "name": "crv-recording-purpose",
+            "value": "sitzung",
+            "checked": false,
+            "label": "Sitzung Nur für mich · wird nicht gesendet"
+          },
+          {
+            "name": "crv-recording-purpose",
+            "value": "patientengespraech",
+            "checked": false,
+            "label": "Patientengespräch Nur für mich · wird nicht gesendet"
+          },
+          {
+            "name": "crv-recording-purpose",
+            "value": "notiz",
+            "checked": false,
+            "label": "Persönliche Notizen Nur für mich · wird nicht gesendet"
+          },
+          {
+            "name": "crv-recognition",
+            "value": "true",
+            "checked": true,
+            "label": "Ja"
+          },
+          {
+            "name": "crv-recognition",
+            "value": "false",
+            "checked": false,
+            "label": "Nein"
+          }
+        ]
+      },
+      {
+        "step": "desktop-1440x900__admin__03-arbeitsliste",
+        "note": "worklist",
+        "screenshot": "screens/desktop-1440x900__admin__03-arbeitsliste.png",
+        "sha256": "e0981d2a3996d34718aa361e06f391a48f273eb4fcaa8efe6603b2e7a437d2be",
+        "url": "/#/arbeitsliste",
+        "headings": [
+          "Arbeitsliste",
+          "Gespeicherte Filter",
+          "Heute"
+        ],
+        "nav": [
+          "Aufnahmen",
+          "Arbeitsliste"
+        ],
+        "pointer_coarse": false,
+        "header_background": "rgb(255, 255, 255)",
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "desktop-1440x900__admin__04-aufnahmen",
+        "note": "recordings list",
+        "screenshot": "screens/desktop-1440x900__admin__04-aufnahmen.png",
+        "sha256": "46cc31ff9282947a27ce19b588c8b2d30f525d807f6d44a42001da537e2e37b4",
+        "url": "/#/aufnahmen",
+        "headings": [
+          "Aufnahmen",
+          "Heute"
+        ],
+        "nav": [
+          "Aufnahmen",
+          "Arbeitsliste"
+        ],
+        "pointer_coarse": false,
+        "header_background": "rgb(255, 255, 255)",
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "desktop-1440x900__admin__05-konto",
+        "note": "account page",
+        "screenshot": "screens/desktop-1440x900__admin__05-konto.png",
+        "sha256": "6a8df6d20f2916ef381e134cd18b86599460c3d99f19d29b5b66b9960ca96e53",
+        "url": "/account",
+        "headings": [
+          "Konto"
+        ],
+        "nav": [
+          "Aufnahmen",
+          "Arbeitsliste"
+        ],
+        "pointer_coarse": false,
+        "header_background": "rgb(255, 255, 255)",
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "desktop-1440x900__admin__06-verwaltung",
+        "note": "administration; nav groups",
+        "screenshot": "screens/desktop-1440x900__admin__06-verwaltung.png",
+        "sha256": "698f596185dc891af693cd6eaf7abbf93bf81f928cf0c41e887b8d658c8d368e",
+        "url": "/admin",
+        "headings": [
+          "Verwaltung",
+          "Benutzer und Rollen",
+          "Konten"
+        ],
+        "nav": [
+          "Aufnahmen",
+          "Arbeitsliste"
+        ],
+        "pointer_coarse": false,
+        "header_background": "rgb(255, 255, 255)",
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "phone-390x844__author__01-start",
+        "note": "landing view after login",
+        "screenshot": "screens/phone-390x844__author__01-start.png",
+        "sha256": "911268788dcd6998405fba00ed680af0661b90a3ad2fdad225021d6a6ed57e88",
+        "url": "/",
+        "headings": [
+          "Meine offenen Aufnahmen"
+        ],
+        "nav": [],
+        "pointer_coarse": true,
+        "header_background": null,
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "phone-390x844__author__02-neue-aufnahme",
+        "note": "recorder: types, default type, speech recognition default",
+        "screenshot": "screens/phone-390x844__author__02-neue-aufnahme.png",
+        "sha256": "0ad93c71c4f4ce10898675aaaed227ac3ec08b68c770fbd8af127383e14411cd",
+        "url": "/#/neu",
+        "headings": [
+          "Neue Aufnahme",
+          "Einstellungen"
+        ],
+        "nav": [],
+        "pointer_coarse": true,
+        "header_background": null,
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0,
+        "radios": [
+          {
+            "name": "crv-recording-purpose",
+            "value": "bericht",
+            "checked": true,
+            "label": "Bericht"
+          },
+          {
+            "name": "crv-recording-purpose",
+            "value": "sitzung",
+            "checked": false,
+            "label": "Sitzung Nur für mich · wird nicht gesendet"
+          },
+          {
+            "name": "crv-recording-purpose",
+            "value": "patientengespraech",
+            "checked": false,
+            "label": "Patientengespräch Nur für mich · wird nicht gesendet"
+          },
+          {
+            "name": "crv-recording-purpose",
+            "value": "notiz",
+            "checked": false,
+            "label": "Persönliche Notizen Nur für mich · wird nicht gesendet"
+          },
+          {
+            "name": "crv-recognition",
+            "value": "true",
+            "checked": true,
+            "label": "Ja"
+          },
+          {
+            "name": "crv-recognition",
+            "value": "false",
+            "checked": false,
+            "label": "Nein"
+          }
+        ]
+      },
+      {
+        "step": "phone-390x844__author__03-arbeitsliste-mobil",
+        "note": "mobile = recorder only: worklist route",
+        "screenshot": "screens/phone-390x844__author__03-arbeitsliste-mobil.png",
+        "sha256": "51f99ac325da0e08757222d99a90252f2b109eef78e5347397decb2fc8981282",
+        "url": "/#/arbeitsliste",
+        "headings": [
+          "Diese Seite ist nur am Computer verfügbar."
+        ],
+        "nav": [],
+        "pointer_coarse": true,
+        "header_background": null,
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "phone-390x844__author__04-admin-mobil",
+        "note": "mobile = recorder only: /admin",
+        "screenshot": "screens/phone-390x844__author__04-admin-mobil.png",
+        "sha256": "304c543af8397c6ba3f7d1d2ce3f0904e9a303c6a5b2b3c5fdacf845f2625a8c",
+        "url": "/admin",
+        "headings": [
+          "Diese Seite ist nur am Computer verfügbar."
+        ],
+        "nav": [],
+        "pointer_coarse": true,
+        "header_background": "rgb(255, 255, 255)",
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "phone-390x844__typist__01-start",
+        "note": "landing view after login",
+        "screenshot": "screens/phone-390x844__typist__01-start.png",
+        "sha256": "911268788dcd6998405fba00ed680af0661b90a3ad2fdad225021d6a6ed57e88",
+        "url": "/",
+        "headings": [
+          "Meine offenen Aufnahmen"
+        ],
+        "nav": [],
+        "pointer_coarse": true,
+        "header_background": null,
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "phone-390x844__typist__02-neue-aufnahme",
+        "note": "recorder: types, default type, speech recognition default",
+        "screenshot": "screens/phone-390x844__typist__02-neue-aufnahme.png",
+        "sha256": "104751d8189cdf4423966a88714ee67539b8e613044d2dc2cb2f100b049699d3",
+        "url": "/#/neu",
+        "headings": [
+          "Neue Aufnahme",
+          "Einstellungen"
+        ],
+        "nav": [],
+        "pointer_coarse": true,
+        "header_background": null,
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0,
+        "radios": [
+          {
+            "name": "crv-recording-purpose",
+            "value": "bericht",
+            "checked": true,
+            "label": "Bericht"
+          },
+          {
+            "name": "crv-recording-purpose",
+            "value": "sitzung",
+            "checked": false,
+            "label": "Sitzung Nur für mich · wird nicht gesendet"
+          },
+          {
+            "name": "crv-recording-purpose",
+            "value": "patientengespraech",
+            "checked": false,
+            "label": "Patientengespräch Nur für mich · wird nicht gesendet"
+          },
+          {
+            "name": "crv-recording-purpose",
+            "value": "notiz",
+            "checked": false,
+            "label": "Persönliche Notizen Nur für mich · wird nicht gesendet"
+          },
+          {
+            "name": "crv-recognition",
+            "value": "true",
+            "checked": true,
+            "label": "Ja"
+          },
+          {
+            "name": "crv-recognition",
+            "value": "false",
+            "checked": false,
+            "label": "Nein"
+          }
+        ]
+      },
+      {
+        "step": "phone-390x844__typist__03-arbeitsliste-mobil",
+        "note": "mobile = recorder only: worklist route",
+        "screenshot": "screens/phone-390x844__typist__03-arbeitsliste-mobil.png",
+        "sha256": "51f99ac325da0e08757222d99a90252f2b109eef78e5347397decb2fc8981282",
+        "url": "/#/arbeitsliste",
+        "headings": [
+          "Diese Seite ist nur am Computer verfügbar."
+        ],
+        "nav": [],
+        "pointer_coarse": true,
+        "header_background": null,
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "phone-390x844__typist__04-admin-mobil",
+        "note": "mobile = recorder only: /admin",
+        "screenshot": "screens/phone-390x844__typist__04-admin-mobil.png",
+        "sha256": "304c543af8397c6ba3f7d1d2ce3f0904e9a303c6a5b2b3c5fdacf845f2625a8c",
+        "url": "/admin",
+        "headings": [
+          "Diese Seite ist nur am Computer verfügbar."
+        ],
+        "nav": [],
+        "pointer_coarse": true,
+        "header_background": "rgb(255, 255, 255)",
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "phone-390x844__lead__01-start",
+        "note": "landing view after login",
+        "screenshot": "screens/phone-390x844__lead__01-start.png",
+        "sha256": "911268788dcd6998405fba00ed680af0661b90a3ad2fdad225021d6a6ed57e88",
+        "url": "/",
+        "headings": [
+          "Meine offenen Aufnahmen"
+        ],
+        "nav": [],
+        "pointer_coarse": true,
+        "header_background": null,
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "phone-390x844__lead__02-neue-aufnahme",
+        "note": "recorder: types, default type, speech recognition default",
+        "screenshot": "screens/phone-390x844__lead__02-neue-aufnahme.png",
+        "sha256": "104751d8189cdf4423966a88714ee67539b8e613044d2dc2cb2f100b049699d3",
+        "url": "/#/neu",
+        "headings": [
+          "Neue Aufnahme",
+          "Einstellungen"
+        ],
+        "nav": [],
+        "pointer_coarse": true,
+        "header_background": null,
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0,
+        "radios": [
+          {
+            "name": "crv-recording-purpose",
+            "value": "bericht",
+            "checked": true,
+            "label": "Bericht"
+          },
+          {
+            "name": "crv-recording-purpose",
+            "value": "sitzung",
+            "checked": false,
+            "label": "Sitzung Nur für mich · wird nicht gesendet"
+          },
+          {
+            "name": "crv-recording-purpose",
+            "value": "patientengespraech",
+            "checked": false,
+            "label": "Patientengespräch Nur für mich · wird nicht gesendet"
+          },
+          {
+            "name": "crv-recording-purpose",
+            "value": "notiz",
+            "checked": false,
+            "label": "Persönliche Notizen Nur für mich · wird nicht gesendet"
+          },
+          {
+            "name": "crv-recognition",
+            "value": "true",
+            "checked": true,
+            "label": "Ja"
+          },
+          {
+            "name": "crv-recognition",
+            "value": "false",
+            "checked": false,
+            "label": "Nein"
+          }
+        ]
+      },
+      {
+        "step": "phone-390x844__lead__03-arbeitsliste-mobil",
+        "note": "mobile = recorder only: worklist route",
+        "screenshot": "screens/phone-390x844__lead__03-arbeitsliste-mobil.png",
+        "sha256": "51f99ac325da0e08757222d99a90252f2b109eef78e5347397decb2fc8981282",
+        "url": "/#/arbeitsliste",
+        "headings": [
+          "Diese Seite ist nur am Computer verfügbar."
+        ],
+        "nav": [],
+        "pointer_coarse": true,
+        "header_background": null,
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "phone-390x844__lead__04-admin-mobil",
+        "note": "mobile = recorder only: /admin",
+        "screenshot": "screens/phone-390x844__lead__04-admin-mobil.png",
+        "sha256": "304c543af8397c6ba3f7d1d2ce3f0904e9a303c6a5b2b3c5fdacf845f2625a8c",
+        "url": "/admin",
+        "headings": [
+          "Diese Seite ist nur am Computer verfügbar."
+        ],
+        "nav": [],
+        "pointer_coarse": true,
+        "header_background": "rgb(255, 255, 255)",
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "phone-390x844__admin__01-start",
+        "note": "landing view after login",
+        "screenshot": "screens/phone-390x844__admin__01-start.png",
+        "sha256": "911268788dcd6998405fba00ed680af0661b90a3ad2fdad225021d6a6ed57e88",
+        "url": "/",
+        "headings": [
+          "Meine offenen Aufnahmen"
+        ],
+        "nav": [],
+        "pointer_coarse": true,
+        "header_background": null,
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "phone-390x844__admin__02-neue-aufnahme",
+        "note": "recorder: types, default type, speech recognition default",
+        "screenshot": "screens/phone-390x844__admin__02-neue-aufnahme.png",
+        "sha256": "104751d8189cdf4423966a88714ee67539b8e613044d2dc2cb2f100b049699d3",
+        "url": "/#/neu",
+        "headings": [
+          "Neue Aufnahme",
+          "Einstellungen"
+        ],
+        "nav": [],
+        "pointer_coarse": true,
+        "header_background": null,
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0,
+        "radios": [
+          {
+            "name": "crv-recording-purpose",
+            "value": "bericht",
+            "checked": true,
+            "label": "Bericht"
+          },
+          {
+            "name": "crv-recording-purpose",
+            "value": "sitzung",
+            "checked": false,
+            "label": "Sitzung Nur für mich · wird nicht gesendet"
+          },
+          {
+            "name": "crv-recording-purpose",
+            "value": "patientengespraech",
+            "checked": false,
+            "label": "Patientengespräch Nur für mich · wird nicht gesendet"
+          },
+          {
+            "name": "crv-recording-purpose",
+            "value": "notiz",
+            "checked": false,
+            "label": "Persönliche Notizen Nur für mich · wird nicht gesendet"
+          },
+          {
+            "name": "crv-recognition",
+            "value": "true",
+            "checked": true,
+            "label": "Ja"
+          },
+          {
+            "name": "crv-recognition",
+            "value": "false",
+            "checked": false,
+            "label": "Nein"
+          }
+        ]
+      },
+      {
+        "step": "phone-390x844__admin__03-arbeitsliste-mobil",
+        "note": "mobile = recorder only: worklist route",
+        "screenshot": "screens/phone-390x844__admin__03-arbeitsliste-mobil.png",
+        "sha256": "51f99ac325da0e08757222d99a90252f2b109eef78e5347397decb2fc8981282",
+        "url": "/#/arbeitsliste",
+        "headings": [
+          "Diese Seite ist nur am Computer verfügbar."
+        ],
+        "nav": [],
+        "pointer_coarse": true,
+        "header_background": null,
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "phone-390x844__admin__04-admin-mobil",
+        "note": "mobile = recorder only: /admin",
+        "screenshot": "screens/phone-390x844__admin__04-admin-mobil.png",
+        "sha256": "51f99ac325da0e08757222d99a90252f2b109eef78e5347397decb2fc8981282",
+        "url": "/admin",
+        "headings": [
+          "Diese Seite ist nur am Computer verfügbar."
+        ],
+        "nav": [],
+        "pointer_coarse": true,
+        "header_background": "rgb(255, 255, 255)",
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "tablet-820x1180-coarse__author__01-start",
+        "note": "landing view after login",
+        "screenshot": "screens/tablet-820x1180-coarse__author__01-start.png",
+        "sha256": "f812e5caf8920d9a692194c938d3f1110234e32e591b792930c800726d22854a",
+        "url": "/",
+        "headings": [
+          "Meine offenen Aufnahmen"
+        ],
+        "nav": [],
+        "pointer_coarse": true,
+        "header_background": null,
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "tablet-820x1180-coarse__author__02-neue-aufnahme",
+        "note": "recorder: types, default type, speech recognition default",
+        "screenshot": "screens/tablet-820x1180-coarse__author__02-neue-aufnahme.png",
+        "sha256": "8f725cbb641b89eb585e56ad1e0ae8b6f7c1f3275ebbbe2ca7ac2838bb8cfd79",
+        "url": "/#/neu",
+        "headings": [
+          "Neue Aufnahme",
+          "Einstellungen"
+        ],
+        "nav": [],
+        "pointer_coarse": true,
+        "header_background": null,
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0,
+        "radios": [
+          {
+            "name": "crv-recording-purpose",
+            "value": "bericht",
+            "checked": true,
+            "label": "Bericht"
+          },
+          {
+            "name": "crv-recording-purpose",
+            "value": "sitzung",
+            "checked": false,
+            "label": "Sitzung Nur für mich · wird nicht gesendet"
+          },
+          {
+            "name": "crv-recording-purpose",
+            "value": "patientengespraech",
+            "checked": false,
+            "label": "Patientengespräch Nur für mich · wird nicht gesendet"
+          },
+          {
+            "name": "crv-recording-purpose",
+            "value": "notiz",
+            "checked": false,
+            "label": "Persönliche Notizen Nur für mich · wird nicht gesendet"
+          },
+          {
+            "name": "crv-recognition",
+            "value": "true",
+            "checked": true,
+            "label": "Ja"
+          },
+          {
+            "name": "crv-recognition",
+            "value": "false",
+            "checked": false,
+            "label": "Nein"
+          }
+        ]
+      },
+      {
+        "step": "tablet-820x1180-coarse__author__03-arbeitsliste-mobil",
+        "note": "mobile = recorder only: worklist route",
+        "screenshot": "screens/tablet-820x1180-coarse__author__03-arbeitsliste-mobil.png",
+        "sha256": "a9e526a1f1f984cde75415ca8a7a694a1d2f8214c3fc60a03da02651123cd044",
+        "url": "/#/arbeitsliste",
+        "headings": [
+          "Diese Seite ist nur am Computer verfügbar."
+        ],
+        "nav": [],
+        "pointer_coarse": true,
+        "header_background": null,
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "tablet-820x1180-coarse__author__04-admin-mobil",
+        "note": "mobile = recorder only: /admin",
+        "screenshot": "screens/tablet-820x1180-coarse__author__04-admin-mobil.png",
+        "sha256": "9c07e66163df1d202bdc41b8f0ec9a1c0bfb4d34c5395f8a9ed5581d0ed529c1",
+        "url": "/admin",
+        "headings": [
+          "Diese Seite ist nur am Computer verfügbar."
+        ],
+        "nav": [],
+        "pointer_coarse": true,
+        "header_background": "rgb(255, 255, 255)",
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "tablet-820x1180-coarse__typist__01-start",
+        "note": "landing view after login",
+        "screenshot": "screens/tablet-820x1180-coarse__typist__01-start.png",
+        "sha256": "f812e5caf8920d9a692194c938d3f1110234e32e591b792930c800726d22854a",
+        "url": "/",
+        "headings": [
+          "Meine offenen Aufnahmen"
+        ],
+        "nav": [],
+        "pointer_coarse": true,
+        "header_background": null,
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "tablet-820x1180-coarse__typist__02-neue-aufnahme",
+        "note": "recorder: types, default type, speech recognition default",
+        "screenshot": "screens/tablet-820x1180-coarse__typist__02-neue-aufnahme.png",
+        "sha256": "4a3861064052c424cc729759a62876ca0641e32013707afd8413a309e72c4285",
+        "url": "/#/neu",
+        "headings": [
+          "Neue Aufnahme",
+          "Einstellungen"
+        ],
+        "nav": [],
+        "pointer_coarse": true,
+        "header_background": null,
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0,
+        "radios": [
+          {
+            "name": "crv-recording-purpose",
+            "value": "bericht",
+            "checked": true,
+            "label": "Bericht"
+          },
+          {
+            "name": "crv-recording-purpose",
+            "value": "sitzung",
+            "checked": false,
+            "label": "Sitzung Nur für mich · wird nicht gesendet"
+          },
+          {
+            "name": "crv-recording-purpose",
+            "value": "patientengespraech",
+            "checked": false,
+            "label": "Patientengespräch Nur für mich · wird nicht gesendet"
+          },
+          {
+            "name": "crv-recording-purpose",
+            "value": "notiz",
+            "checked": false,
+            "label": "Persönliche Notizen Nur für mich · wird nicht gesendet"
+          },
+          {
+            "name": "crv-recognition",
+            "value": "true",
+            "checked": true,
+            "label": "Ja"
+          },
+          {
+            "name": "crv-recognition",
+            "value": "false",
+            "checked": false,
+            "label": "Nein"
+          }
+        ]
+      },
+      {
+        "step": "tablet-820x1180-coarse__typist__03-arbeitsliste-mobil",
+        "note": "mobile = recorder only: worklist route",
+        "screenshot": "screens/tablet-820x1180-coarse__typist__03-arbeitsliste-mobil.png",
+        "sha256": "a9e526a1f1f984cde75415ca8a7a694a1d2f8214c3fc60a03da02651123cd044",
+        "url": "/#/arbeitsliste",
+        "headings": [
+          "Diese Seite ist nur am Computer verfügbar."
+        ],
+        "nav": [],
+        "pointer_coarse": true,
+        "header_background": null,
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "tablet-820x1180-coarse__typist__04-admin-mobil",
+        "note": "mobile = recorder only: /admin",
+        "screenshot": "screens/tablet-820x1180-coarse__typist__04-admin-mobil.png",
+        "sha256": "9c07e66163df1d202bdc41b8f0ec9a1c0bfb4d34c5395f8a9ed5581d0ed529c1",
+        "url": "/admin",
+        "headings": [
+          "Diese Seite ist nur am Computer verfügbar."
+        ],
+        "nav": [],
+        "pointer_coarse": true,
+        "header_background": "rgb(255, 255, 255)",
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "tablet-820x1180-coarse__lead__01-start",
+        "note": "landing view after login",
+        "screenshot": "screens/tablet-820x1180-coarse__lead__01-start.png",
+        "sha256": "f812e5caf8920d9a692194c938d3f1110234e32e591b792930c800726d22854a",
+        "url": "/",
+        "headings": [
+          "Meine offenen Aufnahmen"
+        ],
+        "nav": [],
+        "pointer_coarse": true,
+        "header_background": null,
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "tablet-820x1180-coarse__lead__02-neue-aufnahme",
+        "note": "recorder: types, default type, speech recognition default",
+        "screenshot": "screens/tablet-820x1180-coarse__lead__02-neue-aufnahme.png",
+        "sha256": "4a3861064052c424cc729759a62876ca0641e32013707afd8413a309e72c4285",
+        "url": "/#/neu",
+        "headings": [
+          "Neue Aufnahme",
+          "Einstellungen"
+        ],
+        "nav": [],
+        "pointer_coarse": true,
+        "header_background": null,
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0,
+        "radios": [
+          {
+            "name": "crv-recording-purpose",
+            "value": "bericht",
+            "checked": true,
+            "label": "Bericht"
+          },
+          {
+            "name": "crv-recording-purpose",
+            "value": "sitzung",
+            "checked": false,
+            "label": "Sitzung Nur für mich · wird nicht gesendet"
+          },
+          {
+            "name": "crv-recording-purpose",
+            "value": "patientengespraech",
+            "checked": false,
+            "label": "Patientengespräch Nur für mich · wird nicht gesendet"
+          },
+          {
+            "name": "crv-recording-purpose",
+            "value": "notiz",
+            "checked": false,
+            "label": "Persönliche Notizen Nur für mich · wird nicht gesendet"
+          },
+          {
+            "name": "crv-recognition",
+            "value": "true",
+            "checked": true,
+            "label": "Ja"
+          },
+          {
+            "name": "crv-recognition",
+            "value": "false",
+            "checked": false,
+            "label": "Nein"
+          }
+        ]
+      },
+      {
+        "step": "tablet-820x1180-coarse__lead__03-arbeitsliste-mobil",
+        "note": "mobile = recorder only: worklist route",
+        "screenshot": "screens/tablet-820x1180-coarse__lead__03-arbeitsliste-mobil.png",
+        "sha256": "a9e526a1f1f984cde75415ca8a7a694a1d2f8214c3fc60a03da02651123cd044",
+        "url": "/#/arbeitsliste",
+        "headings": [
+          "Diese Seite ist nur am Computer verfügbar."
+        ],
+        "nav": [],
+        "pointer_coarse": true,
+        "header_background": null,
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "tablet-820x1180-coarse__lead__04-admin-mobil",
+        "note": "mobile = recorder only: /admin",
+        "screenshot": "screens/tablet-820x1180-coarse__lead__04-admin-mobil.png",
+        "sha256": "9c07e66163df1d202bdc41b8f0ec9a1c0bfb4d34c5395f8a9ed5581d0ed529c1",
+        "url": "/admin",
+        "headings": [
+          "Diese Seite ist nur am Computer verfügbar."
+        ],
+        "nav": [],
+        "pointer_coarse": true,
+        "header_background": "rgb(255, 255, 255)",
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "tablet-820x1180-coarse__admin__01-start",
+        "note": "landing view after login",
+        "screenshot": "screens/tablet-820x1180-coarse__admin__01-start.png",
+        "sha256": "f812e5caf8920d9a692194c938d3f1110234e32e591b792930c800726d22854a",
+        "url": "/",
+        "headings": [
+          "Meine offenen Aufnahmen"
+        ],
+        "nav": [],
+        "pointer_coarse": true,
+        "header_background": null,
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "tablet-820x1180-coarse__admin__02-neue-aufnahme",
+        "note": "recorder: types, default type, speech recognition default",
+        "screenshot": "screens/tablet-820x1180-coarse__admin__02-neue-aufnahme.png",
+        "sha256": "4a3861064052c424cc729759a62876ca0641e32013707afd8413a309e72c4285",
+        "url": "/#/neu",
+        "headings": [
+          "Neue Aufnahme",
+          "Einstellungen"
+        ],
+        "nav": [],
+        "pointer_coarse": true,
+        "header_background": null,
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0,
+        "radios": [
+          {
+            "name": "crv-recording-purpose",
+            "value": "bericht",
+            "checked": true,
+            "label": "Bericht"
+          },
+          {
+            "name": "crv-recording-purpose",
+            "value": "sitzung",
+            "checked": false,
+            "label": "Sitzung Nur für mich · wird nicht gesendet"
+          },
+          {
+            "name": "crv-recording-purpose",
+            "value": "patientengespraech",
+            "checked": false,
+            "label": "Patientengespräch Nur für mich · wird nicht gesendet"
+          },
+          {
+            "name": "crv-recording-purpose",
+            "value": "notiz",
+            "checked": false,
+            "label": "Persönliche Notizen Nur für mich · wird nicht gesendet"
+          },
+          {
+            "name": "crv-recognition",
+            "value": "true",
+            "checked": true,
+            "label": "Ja"
+          },
+          {
+            "name": "crv-recognition",
+            "value": "false",
+            "checked": false,
+            "label": "Nein"
+          }
+        ]
+      },
+      {
+        "step": "tablet-820x1180-coarse__admin__03-arbeitsliste-mobil",
+        "note": "mobile = recorder only: worklist route",
+        "screenshot": "screens/tablet-820x1180-coarse__admin__03-arbeitsliste-mobil.png",
+        "sha256": "a9e526a1f1f984cde75415ca8a7a694a1d2f8214c3fc60a03da02651123cd044",
+        "url": "/#/arbeitsliste",
+        "headings": [
+          "Diese Seite ist nur am Computer verfügbar."
+        ],
+        "nav": [],
+        "pointer_coarse": true,
+        "header_background": null,
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "tablet-820x1180-coarse__admin__04-admin-mobil",
+        "note": "mobile = recorder only: /admin",
+        "screenshot": "screens/tablet-820x1180-coarse__admin__04-admin-mobil.png",
+        "sha256": "a9e526a1f1f984cde75415ca8a7a694a1d2f8214c3fc60a03da02651123cd044",
+        "url": "/admin",
+        "headings": [
+          "Diese Seite ist nur am Computer verfügbar."
+        ],
+        "nav": [],
+        "pointer_coarse": true,
+        "header_background": "rgb(255, 255, 255)",
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "desktop-1440x900__author__flow__10-bericht-gespeichert",
+        "note": "desktop: Bericht saved, transcript opens in the Schreibplatz",
+        "screenshot": "screens/desktop-1440x900__author__flow__10-bericht-gespeichert.png",
+        "sha256": "40aa97cdebf3f21c0a943ae45361760514f46577178ea46706f9cba52ca2c32d",
+        "url": "/#/diktat/3cf1b7bb-4d7f-444e-a75b-2ece13b1f0cf",
+        "headings": [
+          "Schreibplatz",
+          "Diktat",
+          "Zu prüfende Wörter",
+          "Text und Audio",
+          "Korrekturmodus",
+          "Wiedergabeoptionen"
+        ],
+        "nav": [
+          "Aufnahmen",
+          "Arbeitsliste"
+        ],
+        "pointer_coarse": false,
+        "header_background": "rgb(255, 255, 255)",
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0,
+        "upload_answer": {
+          "status": 202,
+          "recording_type": "bericht",
+          "use_speech_recognition": true,
+          "dictation_id": "3cf1b7bb-4d7f-444e-a75b-2ece13b1f0cf"
+        },
+        "send_button": 1
+      },
+      {
+        "step": "desktop-1440x900__author__flow__11-notiz-gespeichert",
+        "note": "desktop: private note saved, opens read-only",
+        "screenshot": "screens/desktop-1440x900__author__flow__11-notiz-gespeichert.png",
+        "sha256": "32cad7cb023dc81da040d00209384ec2d7a91ee551a89ada0f22be48c2c4eac9",
+        "url": "/#/diktat/privat",
+        "headings": [
+          "Diktat 30.11.2026 13:11",
+          "Transkript"
+        ],
+        "nav": [
+          "Aufnahmen",
+          "Arbeitsliste"
+        ],
+        "pointer_coarse": false,
+        "header_background": "rgb(255, 255, 255)",
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0,
+        "upload_answer": {
+          "status": 202,
+          "recording_type": "notiz",
+          "use_speech_recognition": true,
+          "dictation_id": "47d66edf-0a18-4e79-898a-a065f7f3044f"
+        },
+        "send_button": 0,
+        "download_button": 1,
+        "editable_fields": 0
+      },
+      {
+        "step": "desktop-1440x900__author__flow__12-notiz-loeschen-dialog",
+        "note": "trash confirmation",
+        "screenshot": "screens/desktop-1440x900__author__flow__12-notiz-loeschen-dialog.png",
+        "sha256": "541b0df2bdf9bc8a6e8c13a031a3116f4f366b94e9ff63905049157a056e3f09",
+        "url": "/#/diktat/privat",
+        "headings": [
+          "Diktat 30.11.2026 13:11",
+          "Transkript"
+        ],
+        "nav": [
+          "Aufnahmen",
+          "Arbeitsliste"
+        ],
+        "pointer_coarse": false,
+        "header_background": "rgb(255, 255, 255)",
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0,
+        "trash_status": 204
+      },
+      {
+        "step": "desktop-1440x900__author__flow__13-papierkorb",
+        "note": "Papierkorb with Wiederherstellen and final deletion date",
+        "screenshot": "screens/desktop-1440x900__author__flow__13-papierkorb.png",
+        "sha256": "cd628fbf4cb1e44bcd11f6661eb539129b06a6e2b49391e6c62e888bc58abbf0",
+        "url": "/#/aufnahmen",
+        "headings": [
+          "Aufnahmen",
+          "Papierkorb",
+          "Noch nicht beim Schreibdienst",
+          "Heute"
+        ],
+        "nav": [
+          "Aufnahmen",
+          "Arbeitsliste"
+        ],
+        "pointer_coarse": false,
+        "header_background": "rgb(255, 255, 255)",
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      },
+      {
+        "step": "desktop-1440x900__author__flow__14-wiederhergestellt",
+        "note": "note back in the recordings list",
+        "screenshot": "screens/desktop-1440x900__author__flow__14-wiederhergestellt.png",
+        "sha256": "43de40ef2ae996ee2ad42b4624bda35ca077b87e157d117afb3f045a5a22bba8",
+        "url": "/#/aufnahmen",
+        "headings": [
+          "Aufnahmen",
+          "Papierkorb",
+          "Noch nicht beim Schreibdienst",
+          "Heute"
+        ],
+        "nav": [
+          "Aufnahmen",
+          "Arbeitsliste"
+        ],
+        "pointer_coarse": false,
+        "header_background": "rgb(255, 255, 255)",
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0,
+        "restored_row_visible": 1
+      },
+      {
+        "step": "desktop-1440x900__author__flow__15-archiv",
+        "note": "archive view (no archived row in this seed)",
+        "screenshot": "screens/desktop-1440x900__author__flow__15-archiv.png",
+        "sha256": "578e03cb572869541338561802712d36e9f96f9ccf6e00c59d794ccdb5c4f96e",
+        "url": "/#/archiv",
+        "headings": [
+          "Archiv",
+          "Archivierte Diktate"
+        ],
+        "nav": [
+          "Aufnahmen",
+          "Arbeitsliste"
+        ],
+        "pointer_coarse": false,
+        "header_background": "rgb(255, 255, 255)",
+        "horizontal_overflow": false,
+        "speakr_mentions_in_page_text": 0
+      }
+    ]
+  },
+  "flow_checks": [
+    {
+      "flow": "Vier Aufnahmetypen, Bericht vorausgewählt, Spracherkennung an",
+      "result": "observed",
+      "evidence": "desktop/phone/tablet __02-neue-aufnahme: radios Bericht checked, Sitzung, Patientengespräch, Persönliche Notizen; 'Automatisch in Text umwandeln?' Ja checked; text 'Die Spracherkennung läuft auf dem Klinikserver.'"
+    },
+    {
+      "flow": "Nur Bericht geht ans Sekretariat; private Typen 'Nur für mich · wird nicht gesendet'",
+      "result": "observed",
+      "evidence": "__02-neue-aufnahme screenshots; flow 11: send_button=0 for notiz"
+    },
+    {
+      "flow": "Desktop: Bericht speichern öffnet Schreibplatz mit 'Ans Sekretariat senden'",
+      "result": "observed",
+      "evidence": "flow__10-bericht-gespeichert: upload 202 recording_type=bericht use_speech_recognition=true; URL /#/diktat/<id>; heading Schreibplatz; send_button=1"
+    },
+    {
+      "flow": "Desktop: privater Typ öffnet schreibgeschützt mit 'Text herunterladen'",
+      "result": "observed",
+      "evidence": "flow__11-notiz-gespeichert: upload 202 recording_type=notiz; URL /#/diktat/privat; download_button=1, send_button=0, editable_fields=0"
+    },
+    {
+      "flow": "Papierkorb für private Typen (Q-27)",
+      "result": "observed",
+      "evidence": "flow__12..14: trash 204; Papierkorb 'Wird am Mittwoch, 30.12.2026 endgültig gelöscht.'; Wiederherstellen -> restored_row_visible=1"
+    },
+    {
+      "flow": "Handy und Tablet: nur Aufnahme; Bericht geht automatisch ans Standard-Sekretariat; 'Gespeichert'-Häkchen",
+      "result": "observed",
+      "evidence": "tests/clinic/browser/test_mobile_recorder_only.py passed (see test_runs); screenshots tests-out/mb01/recorder-sent-{390x844,820x1180}-{light,dark}.png: 'Aufnahme gespeichert', 'Beim Sekretariat eingegangen'; walkthrough __03/__04 mobil: 'Diese Seite ist nur am Computer verfügbar.'"
+    },
+    {
+      "flow": "Schreibkraft: finden, anhören, übernehmen, korrigieren, freigeben, revisionsgebunden exportieren",
+      "result": "observed",
+      "evidence": "tests/clinic/browser/test_par_author_to_export.py passed; walkthrough typist __03-arbeitsliste, __07-schreibplatz"
+    },
+    {
+      "flow": "Archiv mit 'Wiederherstellen' (Q-26)",
+      "result": "deviation",
+      "evidence": "tests-out/wp-artifacts/p110-archive-1440x900-light-rows.png: archive rows offer 'Öffnen' and 'Bearbeiten' (reopen), no button labelled 'Wiederherstellen'. Q-26 asks for a visible 'Wiederherstellen' in the archive."
+    },
+    {
+      "flow": "Weisse Kopfzeile",
+      "result": "observed",
+      "evidence": "header_background rgb(255, 255, 255) on every desktop step; test_v8_header_menus.py passed"
+    },
+    {
+      "flow": "Verwaltung mit 4 Gruppen",
+      "result": "observed",
+      "evidence": "desktop admin __06-verwaltung: groups Personen, Diktate, Betrieb, Auswertungen; team lead gets 403 'Kein Zugriff' on /admin"
+    },
+    {
+      "flow": "Hinweise nur in der App, ohne E-Mail (Q-07)",
+      "result": "observed",
+      "evidence": "test_wfb_notification_navigation.py passed; tests-out/wp-artifacts/notices-*.png (bell menu in the header)"
+    },
+    {
+      "flow": "KIS nur lesend: Fallkontext per URL, keine Lieferung (Q-05, Q-05b)",
+      "result": "mock_only",
+      "evidence": "test_par_kis_case_context_view.py and test_par_kis_delivery_off.py passed with mocks; mocks are no KIS evidence, KIS tests stay not_run"
+    },
+    {
+      "flow": "Keine Speakr-Oberfläche, Name Ploudrli",
+      "result": "observed_in_ui",
+      "evidence": "speakr_mentions_in_page_text=0 on all 61 steps; account footer 'Ploudrli v1.0.0-preview © 2026'"
+    }
+  ],
+  "test_runs": [
+    {
+      "command": "venv/bin/python -m pytest tests/clinic/browser/test_par_author_to_export.py tests/clinic/browser/test_mobile_recorder_only.py tests/clinic/browser/test_wfb_archive_projection.py tests/clinic/browser/test_wfb_notification_navigation.py tests/clinic/browser/test_v8_header_menus.py tests/clinic/test_par_kis_case_context_view.py tests/clinic/test_par_kis_delivery_off.py tests/clinic/test_par_route_catalog_parity.py -q -p no:cacheprovider -n 4 --dist loadfile --timeout=180",
+      "verbatim": "196 passed in 495.03s (0:08:15)"
+    }
+  ],
+  "acceptance_tests_set_passed": {
+    "WB-003": {
+      "check": "grep -rniE 'electron|tauri|nativeMessaging|connectNative|chrome\\.runtime|browser\\.runtime|localhost:[0-9]+|127\\.0\\.0\\.1:[0-9]+|\\.msi\\b|setup\\.exe' static/js templates package.json Dockerfile -l",
+      "verbatim": "exit 1, no matches; git ls-files apps lists only apps/windows-import (import agent)"
+    },
+    "WB-017": {
+      "check": "Validator on a temp copy with one BT 'then' weakened",
+      "verbatim": "WB-017 weaken BT then {\"exit\": 1, \"status\": \"failed\", \"errors\": [\"Original then retained BT-ADM-001\", \"Build SHA256 tests/acceptance.json\"]}"
+    },
+    "WB-019": {
+      "check": "Validator on temp copies with MUST->SHOULD and full_parity_claim_allowed=true",
+      "verbatim": [
+        "WB-019 MUST->optional {\"exit\": 1, \"status\": \"failed\", \"errors\": [\"MUST priority PAR-ADM-001\", \"Build SHA256 planning/parity-matrix.json\"]}",
+        "WB-019 full parity claim {\"exit\": 1, \"status\": \"failed\", \"errors\": [\"No unsupported full-parity claim\", \"Build SHA256 planning/web-parity-gaps.json\"]}"
+      ]
+    },
+    "WB-020": {
+      "check": "Validator on the unchanged package",
+      "verbatim": "baseline {\"exit\": 0, \"status\": \"passed\", \"errors\": []}; report fields \"product_tests_executed\": false, \"full_parity_validated\": false, \"production_approved\": false"
+    }
+  },
+  "acceptance_tests_left_not_run": {
+    "all BT-*": "No reference comparison (dual run) was executed.",
+    "hardware, pedal, Philips device tests": "No real hardware in this run.",
+    "Entra/OIDC tests": "Entra is not configured; mocks are no evidence.",
+    "KIS tests": "Read-only KIS path was checked only with mocks.",
+    "WB-001, WB-006 and the other owner-flow related T/WB tests": "The local run lacks parts of their preconditions (managed browser, blocked IdP/Internet, logout, audit review, real staging). The observations above are recorded as evidence but do not satisfy the full test."
+  },
+  "findings": [
+    "Q-26 deviation: the archive offers 'Bearbeiten' (reopen) but no button labelled 'Wiederherstellen'.",
+    "Schreibplatz right after saving a Bericht shows 'Diktiert von: Nicht angegeben' and 'Schreibdienst: Nicht angegeben' while the recordings list shows author-v860 / Schreibdienst V860 (flow__10 screenshot).",
+    "Schreibplatz shows a collapsed 'KI-Zusammenfassung' panel (typist __07, flow__10). Check against the rule 'no generative rewriting' and the Speakr removal scope.",
+    "Server log still prints '=== Speakr v1.0.0-preview Starting Up ===' (not user-visible).",
+    "The import agent projects and namespaces are still named Speakr.Clinic.ImportAgent (apps/windows-import).",
+    "Phone recorder in the base seed shows 'Kein Sekretariat hinterlegt – wird nur als Entwurf gespeichert.' when the author has no default secretary; staging accounts need a default recipient for the autosend flow.",
+    "Tablet/phone desktop-only page (/admin): heading and the small 'Zur Aufnahme' button sit in the left part of a wide empty page without header (tablet-820x1180-coarse__*__04-admin-mobil)."
+  ]
+}
