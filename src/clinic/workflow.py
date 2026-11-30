@@ -583,7 +583,7 @@ def read_routing_target(row: ClinicWorkflowDictation) -> RoutingTarget | None:
 
 
 def routing_target_label(target: RoutingTarget | Assignment) -> str:
-    """Name the recipients of a resolved target for display."""
+    """Name the recipients of a resolved target for its author."""
     from src.clinic.dictation_roles import display_name
     from src.clinic.pools import ClinicStaffPool
     from src.models import User
@@ -599,7 +599,11 @@ def routing_target_label(target: RoutingTarget | Assignment) -> str:
     return f"{label} ({', '.join(names)})" if names else label
 
 
-def routing_public(row: ClinicWorkflowDictation | None) -> dict | None:
+def routing_public(row: ClinicWorkflowDictation | None, *, named: bool = False) -> dict | None:
+    """Public routing target. The label is always a name, never a technical id (C8-B1 M5).
+
+    ``named`` is kept for existing callers; every caller now gets the readable label.
+    """
     target = None if row is None else read_routing_target(row)
     if target is None:
         return None
