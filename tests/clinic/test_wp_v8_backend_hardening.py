@@ -53,6 +53,9 @@ def test_training_guard_rejects_inactive_user_and_session_mismatch(clinic_db):  
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(user_cls, "is_active", property(lambda self: False), raising=False)
         assert client.get(P + "/schedule").status_code == 401
+    # The clinic guard ends the session of an inactive account: a fresh sign-in is needed.
+    assert client.get(P + "/schedule").status_code == 401
+    client = login(admin.id)
     assert client.get(P + "/schedule").status_code == 200
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(user_cls, "get_id", lambda self: "not-the-session-user", raising=False)
@@ -82,7 +85,7 @@ def test_training_post_without_csrf_header_is_403(clinic_db, monkeypatch):  # no
 
 
 def _author_with(*names, actor=None):
-    actor = actor or _user()
+    actor = actor or _user(admin=True)  # pool changes need an admin or a manage_pools grant
     author = _user()
     made = {}
     for name in names:
@@ -147,7 +150,7 @@ def _rd_tables(pool_db):  # noqa: F811
 
 
 def _world():
-    actor = _user()
+    actor = _user(admin=True)  # pool changes need an admin or a manage_pools grant
     author = _user()
     staff_user = _user()
     authors = pools.create_author_pool("Autoren-" + _suffix(), actor_id=actor.id)

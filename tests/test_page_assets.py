@@ -291,8 +291,11 @@ def test_templates_version_every_script_and_stylesheet_url():
 
 
 def _app_version_value():
+    # The asset version is always the clinic version: the release plus a hash
+    # of the static files (the stock release-only version is gone since SA-47).
     from src.app import _app_version
-    return _app_version
+    from src.clinic.asset_version import clinic_asset_version
+    return clinic_asset_version(_app_version, app.static_folder)
 
 
 def test_an_english_page_embeds_english_as_before(english_client):
@@ -317,7 +320,7 @@ def _version_query():
     from urllib.parse import quote
     from src.app import _app_version
     assert _app_version
-    return "?v=" + quote(_app_version, safe="")
+    return "?v=" + quote(_app_version_value(), safe="")
 
 
 def test_rendered_index_has_versioned_entry_asset_urls(german_client):

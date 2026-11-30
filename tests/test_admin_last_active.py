@@ -301,8 +301,10 @@ def test_an_anonymous_request_records_nothing(accounts):
 
         resp = app.test_client().get('/admin/users')
 
-        assert resp.status_code == 302
-        assert '/login' in resp.headers['Location']
+        # Clinic answer: an anonymous call to a data route is a JSON 401, not
+        # the stock redirect to the sign-in page.
+        assert resp.status_code == 401
+        assert resp.get_json()['code'] == 'authentication_required'
         assert _stored_last_seen(user) is None
 
 

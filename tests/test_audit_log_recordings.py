@@ -11,6 +11,7 @@ import os
 import struct
 import uuid
 import wave
+from contextlib import contextmanager
 from unittest import mock
 
 import pytest
@@ -54,6 +55,27 @@ def _dump(rows):
     return json.dumps([r.to_dict() for r in rows])
 
 
+@contextmanager
+def own_grant(*actions):
+    """Clinic setup: grant the caller these actions on their own recordings."""
+    from src.clinic import policy
+
+    def provider(_user_id):
+        return [policy.Grant('own', frozenset(actions))]
+
+    policy.register_grant_provider(provider)
+    try:
+        yield
+    finally:
+        policy._grant_providers.remove(provider)
+
+
+def _locked(resp, feature):
+    """The clinic feature-lock refusal, answered before the handler runs."""
+    return resp.status_code == 403 and resp.get_json() == {
+        'code': 'clinic_feature_disabled', 'error': 'clinic feature disabled', 'feature': feature}
+
+
 # --- Views --------------------------------------------------------------------
 
 def test_web_view_is_written_once_for_the_eight_refetches(created):
@@ -73,30 +95,38 @@ def test_web_view_is_written_once_for_the_eight_refetches(created):
     assert SENTINEL not in _dump(rows)
 
 
-def test_a_refused_view_of_an_existing_recording_is_denied_and_a_missing_one_is_nothing(created):
+def test_a_refused_view_of_an_existing_recording_matches_a_missing_one(created):
+    # Clinic answer: the guard refuses a foreign recording before the handler,
+    # with the same body as a missing one, and nothing is recorded as a view.
     owner = make_user(created)
     other = make_user(created, prefix='oth')
     recording = make_recording(owner)
     client = client_for(other)
     start = max_id()
     for _ in range(3):
-        assert client.get(f'/api/recordings/{recording.id}').status_code == 404
-    assert client.get('/api/recordings/99999999').status_code == 404
+        foreign = client.get(f'/api/recordings/{recording.id}')
+        assert foreign.status_code == 404
+    missing = client.get('/api/recordings/99999999')
+    assert missing.status_code == 404
+    assert foreign.get_json() == missing.get_json() == {'code': 'not_found', 'error': 'not found'}
     rows = rows_after(start)
-    assert names(rows) == ['recording.viewed']
-    assert rows[0].outcome == 'denied' and rows[0].actor_user_id == other.id
-    assert rows[0].recording_owner_id == owner.id
+    assert [r for r in rows if r.outcome == 'success'] == []
 
 
-def test_views_off_drops_the_view_and_keeps_the_download(created):
+def test_views_off_drops_the_view_and_keeps_the_download(created, tmp_path):
+    # The stock summary download is locked (stock_unversioned_export); the
+    # download that stays is the original-file download with an audio_export grant.
     owner = make_user(created)
-    recording = make_recording(owner)
+    recording = make_recording(owner, audio_path=_wav(tmp_path), mime_type='audio/wav')
     set_setting('audit_log_record_views', 'false')
     client = client_for(owner)
     start = max_id()
     assert client.get(f'/api/recordings/{recording.id}').status_code == 200
-    assert client.get(f'/recording/{recording.id}/download/summary?format=md').status_code == 200
-    assert names(rows_after(start)) == ['recording.downloaded']
+    with own_grant('audio_export'):
+        resp = client.get(f'/audio/{recording.id}?download=true')
+        assert resp.status_code == 200
+        resp.close()
+    assert names(rows_after(start)) == ['recording.media.downloaded']
 
 
 # --- Media ----------------------------------------------------------------------
@@ -111,13 +141,15 @@ def test_fifty_range_requests_are_one_play_and_a_download_is_its_own_event(creat
         resp = client.get(f'/audio/{recording.id}', headers={'Range': f'bytes={i * 10}-{i * 10 + 9}'})
         assert resp.status_code == 206, resp.status_code
         resp.close()
-    for _ in range(2):
-        resp = client.get(f'/audio/{recording.id}?download=true')
+    # Clinic setup: original-file downloads need an explicit audio_export grant.
+    with own_grant('audio_export'):
+        for _ in range(2):
+            resp = client.get(f'/audio/{recording.id}?download=true')
+            assert resp.status_code == 200
+            resp.close()
+        resp = client.get(f'/api/v1/recordings/{recording.id}/audio')
         assert resp.status_code == 200
         resp.close()
-    resp = client.get(f'/api/v1/recordings/{recording.id}/audio')
-    assert resp.status_code == 200
-    resp.close()
     rows = rows_after(start)
     by_event = sorted((r.event, r.actor_kind) for r in rows if r.event.startswith('recording.'))
     assert by_event == [('recording.media.downloaded', 'session'), ('recording.media.played', 'session')]
@@ -125,41 +157,43 @@ def test_fifty_range_requests_are_one_play_and_a_download_is_its_own_event(creat
     assert SENTINEL not in _dump(rows)
 
 
-def test_a_refused_play_is_denied(created, tmp_path):
+def test_a_refused_play_serves_nothing(created, tmp_path):
+    # Clinic answer: the guard refuses before the media handler runs.
     owner = make_user(created)
     other = make_user(created, prefix='oth')
     recording = make_recording(owner, audio_path=_wav(tmp_path), mime_type='audio/wav')
     start = max_id()
-    assert client_for(other).get(f'/audio/{recording.id}').status_code == 404
+    resp = client_for(other).get(f'/audio/{recording.id}')
+    assert resp.status_code == 404
+    assert resp.get_json() == {'code': 'not_found', 'error': 'not found'}
     rows = rows_after(start)
-    assert [(r.event, r.outcome) for r in rows] == [('recording.media.played', 'denied')]
+    assert [r for r in rows if r.outcome == 'success'] == []
 
 
 # --- Downloads --------------------------------------------------------------------
 
-def test_downloads_record_part_and_format_from_fixed_codes(created):
+def test_stock_downloads_are_locked_and_write_no_download_row(created):
+    # Clinic answer: the stock unversioned downloads are locked
+    # (stock_unversioned_export) before the handler runs, for the owner and for
+    # everyone else, so no recording.downloaded row is written.
     owner = make_user(created)
     recording = make_recording(owner, title=SENTINEL)
     client = client_for(owner)
+    lock = 'stock_unversioned_export'
     start = max_id()
-    assert client.get(f'/recording/{recording.id}/download/transcript?format={SENTINEL}').status_code == 200
-    assert client.get(f'/recording/{recording.id}/download/transcript?format=md').status_code == 200
-    assert client.get(f'/recording/{recording.id}/download/summary').status_code == 200
-    assert client.get(f'/recording/{recording.id}/download/summary?format=md').status_code == 200
-    assert client.get(f'/recording/{recording.id}/download/notes').status_code == 200
+    assert _locked(client.get(f'/recording/{recording.id}/download/transcript?format={SENTINEL}'), lock)
+    assert _locked(client.get(f'/recording/{recording.id}/download/transcript?format=md'), lock)
+    assert _locked(client.get(f'/recording/{recording.id}/download/summary'), lock)
+    assert _locked(client.get(f'/recording/{recording.id}/download/summary?format=md'), lock)
+    assert _locked(client.get(f'/recording/{recording.id}/download/notes'), lock)
     rows = rows_after(start, 'recording.downloaded')
-    assert [r.details for r in rows] == [
-        {'part': 'transcript', 'format': 'txt'}, {'part': 'transcript', 'format': 'md'},
-        {'part': 'summary', 'format': 'docx'}, {'part': 'summary', 'format': 'md'},
-        {'part': 'notes', 'format': 'docx'}]
-    assert all(r.dedup_key is None and r.recording_id == recording.id for r in rows)
+    assert rows == []
     assert SENTINEL not in _dump(rows_after(start))
     other = make_user(created, prefix='oth')
     start = max_id()
-    assert client_for(other).get(f'/recording/{recording.id}/download/summary').status_code == 404
+    assert _locked(client_for(other).get(f'/recording/{recording.id}/download/summary'), lock)
     rows = rows_after(start)
-    assert [(r.event, r.outcome, r.details) for r in rows] == [
-        ('recording.downloaded', 'denied', {'part': 'summary', 'format': 'docx'})]
+    assert [(r.event, r.outcome) for r in rows if r.event == 'recording.downloaded'] == []
 
 
 # --- API v1 reads -------------------------------------------------------------------
@@ -183,16 +217,17 @@ def test_api_reads_record_the_session_and_the_part(created):
     assert SENTINEL not in _dump(rows)
 
 
-def test_an_api_read_of_another_users_recording_is_denied(created):
+def test_an_api_read_of_another_users_recording_is_refused(created):
+    # Clinic answer: the guard refuses before the API handler runs.
     owner = make_user(created)
     other = make_user(created, prefix='oth')
     recording = make_recording(owner)
     start = max_id()
     resp = client_for(other).get(f'/api/v1/recordings/{recording.id}/transcript')
     assert resp.status_code == 404
+    assert resp.get_json() == {'code': 'not_found', 'error': 'not found'}
     rows = rows_after(start)
-    assert [(r.event, r.outcome, r.details, r.actor_token_id) for r in rows] == [
-        ('recording.content.read', 'denied', {'part': 'transcript'}, None)]
+    assert [r for r in rows if r.outcome == 'success'] == []
 
 
 # --- Changes ------------------------------------------------------------------------
@@ -256,19 +291,19 @@ def test_an_edit_that_is_rolled_back_leaves_no_row(created):
 
 # --- Deletion -------------------------------------------------------------------------
 
-def test_api_deletion_is_recorded_once_and_the_rows_survive(created):
+def test_api_deletion_is_refused_and_the_rows_survive(created):
+    # Clinic answer: a user hard delete is locked (clinical_user_hard_delete).
     owner = make_user(created)
     recording = make_recording(owner, title=SENTINEL)
     recording_id = recording.id
     client = client_for(owner)
     assert client.get(f'/api/recordings/{recording_id}').status_code == 200
     start = max_id()
-    assert client.delete(f'/api/v1/recordings/{recording_id}').status_code == 200
+    assert _locked(client.delete(f'/api/v1/recordings/{recording_id}'), 'clinical_user_hard_delete')
     rows = rows_after(start, 'recording.deleted')
-    assert [(r.recording_id, r.recording_owner_id, r.details, r.actor_kind) for r in rows] == [
-        (recording_id, owner.id, {'reason': 'user'}, 'session')]
-    assert db.session.get(Recording, recording_id) is None
-    # The view before the deletion is still there.
+    assert rows == []
+    assert db.session.get(Recording, recording_id) is not None
+    # The view before the refused deletion is still there.
     assert AuditEvent.query.filter_by(event='recording.viewed', recording_id=recording_id).count() >= 1
     assert SENTINEL not in _dump(rows)
 
@@ -284,7 +319,9 @@ def test_account_deletion_refusal_preserves_content_and_audit_rows(created):
     assert viewed
     resp = client_for(admin).delete(f'/admin/users/{user_id}')
     assert resp.status_code == 403, resp.data[:300]
-    assert resp.json['code'] == 'disable_instead'
+    # The guard's lock answers before the handler's disable_instead refusal.
+    assert resp.json['code'] == 'clinic_feature_disabled'
+    assert resp.json['feature'] == 'clinical_user_hard_delete'
     assert rows_after(start, 'recording.deleted') == []
     assert db.session.get(Recording, recording_id).user_id == user_id
     assert db.session.get(AuditEvent, viewed[-1].id) is not None
@@ -309,11 +346,13 @@ def test_audio_deletion(created, tmp_path):
     kept = make_recording(owner, audio_path=_wav(tmp_path))
     client = client_for(owner)
     start = max_id()
-    assert client.post(f'/api/v1/recordings/{recording.id}/delete-audio').status_code == 200
+    # Clinic answer: a user's audio deletion is locked (clinical_user_hard_delete);
+    # the retention path still removes audio and records a system event.
+    assert _locked(client.post(f'/api/v1/recordings/{recording.id}/delete-audio'), 'clinical_user_hard_delete')
     remove_recording_audio(db.session.get(Recording, kept.id), reason='retention')
     rows = rows_after(start, 'recording.audio.deleted')
     assert [(r.recording_id, r.details, r.actor_kind) for r in rows] == [
-        (recording.id, {'reason': 'user'}, 'session'), (kept.id, {'reason': 'retention'}, 'system')]
+        (kept.id, {'reason': 'retention'}, 'system')]
 
 
 # --- Reprocessing and job cancel ------------------------------------------------------

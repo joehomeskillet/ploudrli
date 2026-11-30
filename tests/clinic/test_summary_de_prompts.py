@@ -76,7 +76,7 @@ def test_chat_default_language_in_clinic_mode(monkeypatch):
     assert effective_output_language(None) == 'German'
     assert effective_output_language('') == 'German'
     assert effective_output_language('Spanish') == 'Spanish'
-    monkeypatch.delenv('CLINIC_MODE')
+    monkeypatch.delenv('CLINIC_MODE', raising=False)
     assert effective_output_language(None) == 'German'
 
 
@@ -121,7 +121,7 @@ def test_title_resolution_in_clinic_mode(monkeypatch):
             SystemSetting.set_setting('admin_default_title_prompt', '- Eigener Titel', setting_type='string')
             assert user_title_instructions(None) == ('- Eigener Titel', 'admin')
             # SA-24: without the retired switch the stock title still maps to the clinic default.
-            monkeypatch.delenv('CLINIC_MODE')
+            monkeypatch.delenv('CLINIC_MODE', raising=False)
             SystemSetting.set_setting('admin_default_title_prompt', UPSTREAM_TITLE, setting_type='string')
             assert user_title_instructions(None)[0] == CLINIC_DEFAULT_TITLE_PROMPT
         finally:

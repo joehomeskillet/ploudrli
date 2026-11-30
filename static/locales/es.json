@@ -2974,8 +2974,7 @@
   "server": {
     "flash": {
       "accountUpdated": "Datos de la cuenta guardados",
-      "loginRequired": "Inicie sesión para ver esta página.",
-      "pageExpired": "La página había caducado. Vuelva a intentarlo."
+      "loginRequired": "Inicie sesión para ver esta página."
     },
     "password": {
       "needsLowercase": "La contraseña debe contener al menos una letra minúscula.",

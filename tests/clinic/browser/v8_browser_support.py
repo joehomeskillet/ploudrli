@@ -147,7 +147,7 @@ def serve_app(tmp: Path, source: str):
 def server_env(tmp: Path) -> dict:
     env = {**os.environ, "SQLALCHEMY_DATABASE_URI": f"sqlite:///{tmp / 'v860.db'}",
            "UPLOAD_FOLDER": str(tmp / "uploads"), "RATELIMIT_ENABLED": "false",
-           "DISABLE_VOICE_EMBEDDING_CHECK": "true", "ENABLE_AUTO_PROCESSING": "false", "CLINIC_MODE": "1"}
+           "DISABLE_VOICE_EMBEDDING_CHECK": "true", "ENABLE_AUTO_PROCESSING": "false"}
     return env
 
 

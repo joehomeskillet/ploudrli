@@ -377,7 +377,7 @@ def test_bulk_suppress_and_delete_check_version_and_permission(world):
 @pytest.mark.parametrize("legacy_mode", ["1", None, "0"])
 def test_vocabulary_access_and_csrf(world, monkeypatch, legacy_mode):
     if legacy_mode is None:
-        monkeypatch.delenv("CLINIC_MODE")
+        monkeypatch.delenv("CLINIC_MODE", raising=False)
     else:
         monkeypatch.setenv("CLINIC_MODE", legacy_mode)
     anon = world["client"](world["author"])[0].application.test_client()

@@ -182,42 +182,14 @@ def test_export_with_an_explicit_template(world):
         assert format_transcription_with_template(json.dumps(SEGMENTS), user, tmpl) == "WEBVTT\n\n" + VTT_BODY
 
 
-def test_download_txt_with_header(world):
+def test_the_web_transcript_download_is_refused(world):
+    # Ploudrli locks the unversioned stock download (stock_unversioned_export).
+    # The header stays covered by the export and API v1 cases in this file.
     resp = _client(world["owner"]).get(f"/recording/{world['rec']}/download/transcript?template_id={world['vtt']}")
-    assert resp.status_code == 200
-    assert resp.data.decode() == "WEBVTT\n\n" + VTT_BODY
-    assert 'filename="Weekly_WebVTT.txt"' in resp.headers["Content-Disposition"]
-
-
-def test_download_md_puts_the_title_heading_before_the_header(world):
-    resp = _client(world["owner"]).get(
-        f"/recording/{world['rec']}/download/transcript?template_id={world['vtt']}&format=md")
-    assert resp.status_code == 200
-    assert resp.data.decode() == "# Weekly\n\nWEBVTT\n\n" + VTT_BODY + "\n"
-
-
-def test_download_translation_with_header(world):
-    resp = _client(world["owner"]).get(
-        f"/recording/{world['rec']}/download/transcript?template_id={world['vtt']}&translation=1")
-    assert resp.data.decode().startswith("WEBVTT\n\n00:01.500 --> 00:04.299\n<v Alice>Hola.\n")
-
-
-def test_download_plain_text_ignores_the_header(world):
-    resp = _client(world["owner"]).get(
-        f"/recording/{world['plain_rec']}/download/transcript?template_id={world['vtt']}")
-    assert resp.data.decode() == "Just words."
-
-
-def test_download_without_header_is_unchanged(world):
-    resp = _client(world["owner"]).get(f"/recording/{world['rec']}/download/transcript")
-    assert resp.data.decode() == "Alice: Hello there.\nBob: Hi back."
-
-
-def test_download_with_a_foreign_template_id_uses_the_basic_format(world):
-    """Existing behaviour of the web download, kept: no 404, no foreign header."""
-    resp = _client(world["owner"]).get(
-        f"/recording/{world['rec']}/download/transcript?template_id={world['foreign']}")
-    assert resp.data.decode() == "[00:00:01] [Alice]: Hello there.\n[00:00:04] [Bob]: Hi back."
+    assert resp.status_code == 403
+    assert resp.get_json()["code"] == "clinic_feature_disabled"
+    assert resp.get_json()["feature"] == "stock_unversioned_export"
+    assert "WEBVTT" not in resp.get_data(as_text=True)
 
 
 # --- template API -----------------------------------------------------------

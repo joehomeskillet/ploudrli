@@ -258,7 +258,7 @@ def test_mounted_content_routes_remain_guarded_and_audited_without_legacy_flag(m
         rec_id = _recording(author, audio_path=str(audio))
     monkeypatch.delenv('CLINIC_MODE', raising=False)
     client = login(admin)
-    assert client.get(LIST).status_code == 404  # The separate listing is still gated in src/api/admin.py.
+    assert client.get(LIST).status_code == 200  # SA-47: the listing has no mode gate left (src/api/admin.py).
     media = client.get(f'{LIST}/{rec_id}/audio')
     assert media.status_code == 200 and media.data.startswith(b'RIFF0000')
     transcript = client.get(f'{LIST}/{rec_id}/transcript')

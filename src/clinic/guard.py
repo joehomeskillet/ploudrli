@@ -1,12 +1,12 @@
-"""Flask guard: one app-level before_request hook for clinic mode.
+"""Flask guard: one app-level before_request hook for the clinic policy.
 
 Every request is looked up in the route-policy table (src/clinic/route_policy.py)
 before its handler runs. An endpoint that is not in the table is refused, so a
 new route is denied until someone classifies it. Requests that address a
 recording are decided by src/clinic/policy.py, whatever the handler does after.
 
-The route table and the policy decisions are unconditional. Only the request
-check is still inert while the app starts without the clinic mounts.
+The route table, the policy decisions and the request check are unconditional:
+there is no mode switch.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from flask import Flask, g, jsonify, request
 from flask_login import current_user
 
 from src.clinic import lease, live_session, policy
-from src.clinic.config import clinic_mode_enabled, feature_locked, setting_ceiling
+from src.clinic.config import feature_locked, setting_ceiling
 from src.clinic.request_ids import as_id, body_flag, request_ids
 from src.services.session_policy import enforce_clinic_session
 from src.clinic.route_policy import ADMIN, AUTH, DISABLED, PUBLIC, RECORDING, ROUTE_POLICY, RouteRule
@@ -264,8 +264,6 @@ def clinic_guard():
     expired = enforce_clinic_session()
     if expired is not None:
         return expired
-    if not clinic_mode_enabled():
-        return None
     if request.endpoint == 'recordings.index':
         from .case_handoff import is_handoff_request
         if is_handoff_request():
