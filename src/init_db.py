@@ -858,13 +858,6 @@ def _run_migrations(app, engine):
             app.logger.warning(f"Error during meeting_date migration: {e}")
             app.logger.warning("New recordings will work correctly, but existing dates may need manual migration")
 
-    with _migration_section(app, failures, "webhook secret rotation grace"):
-        # mailr spec W2: the previous secret signs a second V2 value for a while.
-        if add_column_if_not_exists(engine, 'webhook', 'previous_secret', 'VARCHAR(120)'):
-            app.logger.info("Added previous_secret column to webhook table")
-        if add_column_if_not_exists(engine, 'webhook', 'previous_secret_expires_at', 'DATETIME'):
-            app.logger.info("Added previous_secret_expires_at column to webhook table")
-
     with _migration_section(app, failures, "notifications"):
         # The table itself comes from create_all(); these cover a database
         # that already had an earlier version of it. Columns are added
@@ -965,16 +958,6 @@ def _run_migrations(app, engine):
                 app.logger.info("Created index ix_recording_user_file_hash on recording (user_id, file_hash)")
         except Exception as e:
             app.logger.warning(f"Could not create index on recording (user_id, file_hash): {e}")
-
-        # Composite index that backs the webhook dispatcher's main query:
-        # `status IN ('pending','failed') AND next_retry_at <= now`.
-        # Without this the dispatcher scans the full webhook_delivery
-        # table every poll once a few thousand deliveries accumulate.
-        try:
-            if create_index_if_not_exists(engine, 'idx_delivery_status_retry', 'webhook_delivery', 'status, next_retry_at'):
-                app.logger.info("Created composite index idx_delivery_status_retry on webhook_delivery (status, next_retry_at)")
-        except Exception as e:
-            app.logger.warning(f"Could not create composite index on webhook_delivery: {e}")
 
         # Add folder_id column to recording table for folders feature
         if add_column_if_not_exists(engine, 'recording', 'folder_id', 'INTEGER'):

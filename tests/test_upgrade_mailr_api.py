@@ -114,8 +114,8 @@ def test_recording_updated_at_and_tombstones(tmp_path, fixture):
 
 
 @pytest.mark.parametrize("fixture", FIXTURES, ids=[f[:-4] for f in FIXTURES])
-def test_webhook_rotation_grace_columns(tmp_path, fixture):
-    """W2: previous_secret columns arrive empty; the current secret is untouched."""
+def test_webhook_tables_are_dropped_on_upgrade(tmp_path, fixture):
+    """DB-01: the retired webhook tables go on upgrade; the user row stays."""
     db_path, con = _load(tmp_path, fixture)
     if "webhook" not in {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}:
         con.close()
@@ -133,13 +133,14 @@ def test_webhook_rotation_grace_columns(tmp_path, fixture):
     con.close()
 
     _upgrade(db_path)
-    _upgrade(db_path)
+    _upgrade(db_path)   # second start: no-op, no error
 
     con = sqlite3.connect(db_path)
-    assert {"previous_secret", "previous_secret_expires_at"} <= _columns(con, "webhook")
-    row = con.execute("SELECT secret, previous_secret, previous_secret_expires_at FROM webhook WHERE id = 3").fetchone()
+    tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    user = con.execute('SELECT id, username FROM "user" WHERE id = 1').fetchone()
     con.close()
-    assert row == ("s" * 40, None, None)
+    assert not {"webhook", "webhook_delivery"} & tables
+    assert user == (1, "u")
 
 
 @pytest.mark.parametrize("fixture", FIXTURES, ids=[f[:-4] for f in FIXTURES])

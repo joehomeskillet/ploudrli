@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "purpose": "clinic-spec/CLAUDE.md section 3: record the sources read and the actual upstream paths the clinic build reuses. This is a map, not evidence that any feature or test passed.",
+  "upstream": {
+    "id": "speakr",
+    "repository": "https://github.com/murtaza-nasir/speakr.git",
+    "ref": "v0.11.1",
+    "commit": "48d3018fb7d80b77f897bedd86bcc89b5034d1f5",
+    "license": "AGPL-3.0",
+    "sync": "none; historical source only, read-only (AGENTS.md)",
+    "lock": "evidence/upstream-lock.json"
+  },
+  "sources_read": {
+    "order": "clinic-spec/CLAUDE.md section 3",
+    "files": [
+      "README.md",
+      "docs/00_Entscheidungen.md",
+      "docs/11_Paritaet_und_Webgrenze.md",
+      "docs/12_Webclient_und_Importagent.md",
+      "docs/10_Local_Entra.md",
+      "planning/requirements.json",
+      "planning/parity-matrix.json",
+      "planning/conflicts-resolved.json",
+      "planning/web-parity-gaps.json",
+      "planning/backlog.json",
+      "tests/acceptance.json",
+      "contracts/clinic-api.openapi.json",
+      "contracts/parity-api.openapi.json",
+      "contracts/identity-contract.json",
+      "contracts/parity-domain-contract.json",
+      "contracts/parity-command-catalog.json"
+    ],
+    "paths_relative_to": "clinic-spec/"
+  },
+  "upstream_paths": {
+    "paths_relative_to": "repository root; every path exists in the upstream commit",
+    "entries": [
+      {"path": "src/app.py", "reuse": "Flask application factory; clinic blueprints, guard and error pages are registered here."},
+      {"path": "src/models/user.py", "reuse": "User: one internal user.id for every sign-in route."},
+      {"path": "src/models/recording.py", "reuse": "Recording: anchor and source row of every clinic dictation."},
+      {"path": "src/models/organization.py", "reuse": "Group and GroupMembership: base for author pools and typing teams."},
+      {"path": "src/models/processing_job.py", "reuse": "ProcessingJob: the only job table; clinic ASR, import and alignment jobs use it."},
+      {"path": "src/services/job_queue.py", "reuse": "JobQueue: the only queue; no new general-purpose queue."},
+      {"path": "src/models/audit.py", "reuse": "AuditEvent: clinic audit rows."},
+      {"path": "src/services/audit.py", "reuse": "Audit writer used by clinic modules."},
+      {"path": "src/models/system.py", "reuse": "SystemSetting: clinic settings."},
+      {"path": "src/models/notification.py", "reuse": "Notification: in-app notifications only (Q-07)."},
+      {"path": "src/services/storage", "reuse": "Storage service and locator: originals and audio revisions."},
+      {"path": "src/services/transcription", "reuse": "Transcription base, exceptions and connectors; local-only ASR guard."},
+      {"path": "src/services/transcript_segments.py", "reuse": "Transcript segments for the word-aligned editor."},
+      {"path": "src/services/waveform_peaks.py", "reuse": "Waveform peaks for the web player."},
+      {"path": "src/services/recording_deletion.py", "reuse": "Recording deletion service imported by clinic modules."},
+      {"path": "src/services/reprocessing.py", "reuse": "Repeat transcription of a dictation."},
+      {"path": "src/services/upload_cancel.py", "reuse": "Upload cancel of the web recorder."},
+      {"path": "src/services/session_policy.py", "reuse": "Session policy for the clinic sign-in."},
+      {"path": "src/services/document.py", "reuse": "Document helper imported by clinic modules."},
+      {"path": "src/api/auth.py", "reuse": "Local sign-in and account API."},
+      {"path": "src/auth", "reuse": "Permission helpers."},
+      {"path": "src/config/app_config.py", "reuse": "Application configuration."},
+      {"path": "templates/index.html", "reuse": "Main web shell (Vue and Tailwind)."},
+      {"path": "templates/admin.html", "reuse": "Administration shell."},
+      {"path": "templates/account.html", "reuse": "Account page."},
+      {"path": "static/js/app.modular.js", "reuse": "Vue application entry; clinic modules under static/js/clinic mount here."},
+      {"path": "static/js/modules", "reuse": "Upstream Vue modules loaded by the application entry."},
+      {"path": "LICENSE", "reuse": "AGPL-3.0 licence and attribution, kept."}
+    ]
+  },
+  "clinic_code": {
+    "domain_modules": "src/clinic/",
+    "web_modules": "static/js/clinic/",
+    "tests": "tests/clinic/",
+    "import_agent": "apps/windows-import/"
+  },
+  "note": "Speakr-only features removed under Q-STANDALONE are not listed. Paths were checked against the upstream commit with git ls-tree on 2026-11-30."
+}

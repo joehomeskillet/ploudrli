@@ -571,13 +571,6 @@ class FairJobQueue:
                 # id after a delete (SQLite reuses the highest id, #597).
                 loaded_created_at = recording.created_at
 
-                # Webhook fan-out for "started" events (#275) is now
-                # emitted INSIDE each job handler after the
-                # file-existence and recording-validity checks, so
-                # subscribers don't see misleading started→failed
-                # sequences when the audio file is missing on disk.
-                # (Previously fired here, immediately after claim.)
-
                 # Dispatch based on job type (registry lookup).
                 runner_name = JOB_RUNNERS.get(job_type)
                 if runner_name is None:

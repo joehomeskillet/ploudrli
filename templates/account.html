@@ -580,11 +580,11 @@
                                     </div>
                                     <div>
                                         <label for="user_job_title" class="block text-sm font-medium text-[var(--text-muted)]" data-i18n="account.jobTitle">Job title</label>
-                                        <input type="text" name="user_job_title" id="user_job_title" value="{{ current_user.job_title or '' }}" placeholder="e.g., Software Engineer" data-i18n-placeholder="account.jobTitlePlaceholder" class="mt-1 block w-full px-3 py-2 border border-[var(--border-secondary)] rounded-md shadow-sm focus:outline-none focus:ring-[var(--border-focus)] focus:border-[var(--border-focus)] sm:text-sm bg-[var(--bg-input)] text-[var(--text-primary)]">
+                                        <input type="text" name="user_job_title" id="user_job_title" value="{{ current_user.job_title or '' }}" class="mt-1 block w-full px-3 py-2 border border-[var(--border-secondary)] rounded-md shadow-sm focus:outline-none focus:ring-[var(--border-focus)] focus:border-[var(--border-focus)] sm:text-sm bg-[var(--bg-input)] text-[var(--text-primary)]">
                                     </div>
                                     <div>
                                         <label for="user_company" class="block text-sm font-medium text-[var(--text-muted)]" data-i18n="account.companyOrganization">Company / organization</label>
-                                        <input type="text" name="user_company" id="user_company" value="{{ current_user.company or '' }}" placeholder="e.g., Acme Corp" data-i18n-placeholder="account.companyPlaceholder" class="mt-1 block w-full px-3 py-2 border border-[var(--border-secondary)] rounded-md shadow-sm focus:outline-none focus:ring-[var(--border-focus)] focus:border-[var(--border-focus)] sm:text-sm bg-[var(--bg-input)] text-[var(--text-primary)]">
+                                        <input type="text" name="user_company" id="user_company" value="{{ current_user.company or '' }}" class="mt-1 block w-full px-3 py-2 border border-[var(--border-secondary)] rounded-md shadow-sm focus:outline-none focus:ring-[var(--border-focus)] focus:border-[var(--border-focus)] sm:text-sm bg-[var(--bg-input)] text-[var(--text-primary)]">
                                     </div>
                                 </div>
                             </div>
@@ -612,18 +612,20 @@
 
                     <!-- Right Column: usage and limits, sign-in -->
                     <div class="space-y-6">
-                        <!-- Usage and limits: AI tokens and transcription this
-                             month, and storage, each against its limit when the
-                             administrator set one (#413). -->
-                        {% if usage_limits %}
+                        <!-- Usage and limits: transcription this month and
+                             storage, each against its limit when the
+                             administrator set one (#413). The AI-token row is
+                             not shown in Ploudrli (ACC-01). -->
+                        {% set usage_rows = (usage_limits or [])|rejectattr('key', 'equalto', 'tokens')|list %}
+                        {% if usage_rows %}
                         <div>
                             <h3 class="text-lg font-medium text-[var(--text-secondary)] mb-2" data-i18n="account.usageAndLimits">Usage and limits</h3>
                             <div class="bg-[var(--bg-tertiary)] p-4 rounded-lg border border-[var(--border-primary)] space-y-4" id="account-storage">
-                                {% for row in usage_limits %}
+                                {% for row in usage_rows %}
                                 {% set pct = row.percentage %}
                                 <div>
                                     <div class="flex items-baseline justify-between gap-3 text-sm">
-                                        <span class="font-medium text-[var(--text-secondary)]"><i class="fas {{ row.icon }} mr-1.5 text-[var(--text-muted)]"></i>{% if row.key == 'tokens' %}<span data-i18n="account.aiTokensMonth">AI tokens this month</span>{% elif row.key == 'transcription' %}<span data-i18n="account.transcriptionMonth">Transcription this month</span>{% else %}<span data-i18n="account.storage">Storage</span>{% endif %}</span>
+                                        <span class="font-medium text-[var(--text-secondary)]"><i class="fas {{ row.icon }} mr-1.5 text-[var(--text-muted)]"></i>{% if row.key == 'transcription' %}<span data-i18n="account.transcriptionMonth">Transcription this month</span>{% else %}<span data-i18n="account.storage">Storage</span>{% endif %}</span>
                                         {% if row.limit %}
                                         <span class="text-[var(--text-primary)] tabular-nums whitespace-nowrap" data-i18n="account.storageOfQuota" data-i18n-params='{"used": "{{ row.used }}", "quota": "{{ row.limit }}"}'>{{ row.used }} of {{ row.limit }}</span>
                                         {% else %}
@@ -640,7 +642,7 @@
                                     {% endif %}
                                 </div>
                                 {% endfor %}
-                                <p class="text-xs text-[var(--text-muted)] border-t border-[var(--border-primary)] pt-3" data-i18n="account.usageHelp">AI tokens and transcription minutes reset at the start of each month. Storage includes the audio and video you keep, not recordings whose audio was deleted.</p>
+                                <p class="text-xs text-[var(--text-muted)] border-t border-[var(--border-primary)] pt-3" data-i18n="account.usageHelp">Transcription minutes reset at the start of each month. Storage includes the audio you keep, not recordings whose audio was deleted.</p>
                             </div>
                         </div>
                         {% endif %}
@@ -1372,30 +1374,33 @@
                                 </div>
                             </section>
 
-                            <!-- Project Links -->
-                            <div class="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg p-5">
-                                <h3 class="text-sm font-semibold text-[var(--text-secondary)] mb-4" data-i18n="aboutPage.projectLinks">Project links</h3>
-                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                                    <a href="https://github.com/murtaza-nasir/speakr" target="_blank" rel="noopener noreferrer"
-                                       class="flex items-center gap-2 px-3 py-2 border border-[var(--border-secondary)] rounded-md hover:bg-[var(--bg-tertiary)] hover:border-[var(--border-accent)] transition-colors text-sm">
-                                        <i class="fab fa-github text-base text-[var(--text-secondary)]"></i>
-                                        <span class="flex-1 text-[var(--text-primary)]" data-i18n="aboutPage.githubRepository">GitHub repository</span>
-                                        <i class="fas fa-external-link-alt text-xs text-[var(--text-muted)]"></i>
+                            <!-- Source offer (AGPL-3.0 §13) and handbook. Ploudrli
+                                 is based on Speakr; the attribution and the
+                                 upstream link stay (ACC-01). -->
+                            <section class="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg p-5" aria-labelledby="account-source-title">
+                                <h3 id="account-source-title" class="text-sm font-semibold text-[var(--text-secondary)] mb-4">Quellcode und Handbuch</h3>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    <a id="about-source-link" href="https://github.com/joehomeskillet/ploudrli" target="_blank" rel="noopener noreferrer"
+                                       class="flex items-center gap-2 px-3 py-2 min-h-12 border border-[var(--border-secondary)] rounded-md hover:bg-[var(--bg-tertiary)] hover:border-[var(--border-accent)] transition-colors text-sm">
+                                        <i class="fab fa-github text-base text-[var(--text-secondary)]" aria-hidden="true"></i>
+                                        <span class="flex-1 text-[var(--text-primary)]">Quellcode von Ploudrli</span>
+                                        <i class="fas fa-external-link-alt text-xs text-[var(--text-muted)]" aria-hidden="true"></i>
                                     </a>
-                                    <a href="https://hub.docker.com/r/learnedmachine/speakr" target="_blank" rel="noopener noreferrer"
-                                       class="flex items-center gap-2 px-3 py-2 border border-[var(--border-secondary)] rounded-md hover:bg-[var(--bg-tertiary)] hover:border-[var(--border-accent)] transition-colors text-sm">
-                                        <i class="fab fa-docker text-base text-[var(--text-secondary)]"></i>
-                                        <span class="flex-1 text-[var(--text-primary)]" data-i18n="aboutPage.dockerHub">Docker Hub</span>
-                                        <i class="fas fa-external-link-alt text-xs text-[var(--text-muted)]"></i>
-                                    </a>
-                                    <a href="https://murtaza-nasir.github.io/speakr" target="_blank" rel="noopener noreferrer"
-                                       class="flex items-center gap-2 px-3 py-2 border border-[var(--border-secondary)] rounded-md hover:bg-[var(--bg-tertiary)] hover:border-[var(--border-accent)] transition-colors text-sm">
-                                        <i class="fas fa-book text-base text-[var(--text-secondary)]"></i>
-                                        <span class="flex-1 text-[var(--text-primary)]" data-i18n="aboutPage.documentation">Documentation</span>
-                                        <i class="fas fa-external-link-alt text-xs text-[var(--text-muted)]"></i>
+                                    <a id="about-handbook-link" href="https://joehomeskillet.github.io/ploudrli/de/" target="_blank" rel="noopener noreferrer"
+                                       class="flex items-center gap-2 px-3 py-2 min-h-12 border border-[var(--border-secondary)] rounded-md hover:bg-[var(--bg-tertiary)] hover:border-[var(--border-accent)] transition-colors text-sm">
+                                        <i class="fas fa-book text-base text-[var(--text-secondary)]" aria-hidden="true"></i>
+                                        <span class="flex-1 text-[var(--text-primary)]">Handbuch</span>
+                                        <i class="fas fa-external-link-alt text-xs text-[var(--text-muted)]" aria-hidden="true"></i>
                                     </a>
                                 </div>
-                            </div>
+                                <p id="about-attribution" class="mt-4 text-xs text-[var(--text-muted)]">
+                                    Ploudrli ist freie Software unter der
+                                    <a href="https://github.com/joehomeskillet/ploudrli/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" class="underline text-[var(--text-secondary)]">GNU AGPL-3.0</a>.
+                                    Basiert auf
+                                    <a href="https://github.com/murtaza-nasir/speakr" target="_blank" rel="noopener noreferrer" class="underline text-[var(--text-secondary)]">Speakr</a>,
+                                    Version 0.11.1, von Murtaza Nasir (AGPL-3.0).
+                                </p>
+                            </section>
                         </div>
                       </div><!-- /.tab-scroll (about) -->
                       <div class="tab-footer"></div>
@@ -1674,7 +1679,7 @@
                         const data = await response.json();
                         const footerText = document.getElementById('footer-text');
                         if (footerText && data.version) {
-                            const value = `Speakr ${data.version} © {{ now.year }}`;
+                            const value = `Ploudrli ${data.version} © {{ now.year }}`;
                             footerText.textContent = value;
                             document.documentElement.style.setProperty(
                                 '--footer-version-text',
