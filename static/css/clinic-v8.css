@@ -1119,3 +1119,38 @@
 .v8-ui .correction-mode-panel>summary h2{display:inline;margin:0}
 .v8-ui .correction-mode-panel>summary .hint{margin:0 0 0 12px}
 .v8-ui .correction-mode-panel[open]>summary{margin-bottom:var(--ui-space-2)}
+/* UX-04 (owner Q-BUTTONS 2026-11-30): every action looks like a button: a border or a fill, at least
+   44 px (48 px on touch) and a visible focus ring. Text and link looks for actions are gone. The header
+   navigation, the breadcrumbs, the admin section list and the dictation tabs stay navigation; links
+   inside running text (licence, source) stay links. The doubled class only raises specificity above
+   the list and admin rules that load after this file. */
+:where(.v8-ui) :where(button,a,summary,[role=button]):focus-visible{outline:3px solid var(--border-focus);outline-offset:2px}
+.v8-ui button:is(.quiet,.btn--quiet,.back-link,.regen-link,.record-list-link,.underline,.hover\:underline),
+.v8-ui a:is(.quiet,.btn--quiet,.back-link,.record-list-link,.recorder-overview,.underline,.hover\:underline):not(p a),
+.v8-ui.v8-ui .clinic-list-page :is(button,a):is(.record-list-link,.record-refresh,.quiet),
+.v8-ui .recorder-header a.recorder-home-link{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 13px;border:1px solid var(--v8-input-line);border-radius:8px;background-color:var(--surface);font-weight:600;text-decoration:none}
+.v8-ui :is(button,a):is(.quiet,.btn--quiet,.back-link,.regen-link,.record-list-link,.recorder-overview,.underline,.hover\:underline):hover:not(:disabled),
+.v8-ui.v8-ui .clinic-list-page :is(button,a):is(.record-list-link,.record-refresh,.quiet):hover:not(:disabled){background-color:var(--v8-s1);text-decoration:none}
+.v8-ui.v8-ui .clinic-list-page .record-refresh{padding:0}
+.v8-ui.v8-ui .clinic-list-page .record-sort select{border:1px solid var(--v8-input-line);border-radius:8px;background-color:var(--surface);padding-inline:10px}
+.v8-ui.v8-ui .icon-button.icon-button:where(:not(.save-button,.record-button,.large-play,.play-btn,[aria-pressed=true])){border-color:var(--line);border-style:solid;border-width:1px}
+.v8-ui.v8-ui .icon-button.icon-button{min-width:44px;min-height:44px}
+.v8-ui.v8-ui .cadm .v8-admin-page .filterbar .tool-wrap>.icon-button{border:1px solid var(--line);background-color:var(--surface)}
+.v8-ui.v8-ui .cadm .clinic-jobs-view .cadm-jobs-filter :is(select,button){height:44px;min-height:44px}
+.v8-ui .button,.v8-ui :where(:is(.v8-page,.v8-chrome) button){min-height:44px}
+.v8-ui :is(button,a,.button).small,.v8-ui .editor-workflow .button{min-height:44px}
+.v8-ui .btn{min-height:44px}
+.v8-ui .btn--icon{min-width:44px}
+.v8-ui.v8-ui.v8-ui .v8-admin-page :is(td,li) button{min-height:44px}
+.v8-ui.v8-ui.v8-ui :is(.v8-page,.cadm,.v8-chrome) :is(button,a.button,.button):not(.icon-button){min-height:44px}
+/* Disclosure toggles («Wer hat Zugriff?», «Verlauf», Diktatkennung) are actions too: 44 px high, text centred. */
+.v8-ui.v8-ui :is(.v8-page,.cadm) details:not(.recorder-settings,.session-files)>summary{min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer}
+.v8-ui.v8-ui :is(.v8-page,.cadm) details:not(.recorder-settings,.session-files)>summary::before{content:"";flex:none;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg);margin-inline:2px 4px}
+.v8-ui.v8-ui :is(.v8-page,.cadm) details[open]:not(.recorder-settings,.session-files)>summary::before{transform:rotate(45deg)}
+.v8-ui.v8-ui [data-testid=clinic-private-recording] header details>summary{display:inline-flex;padding:0 13px;border:1px solid var(--v8-input-line);border-radius:8px;background-color:var(--surface);font-weight:600}
+.v8-ui.v8-ui [data-testid=clinic-private-recording] header>div{align-items:center}
+@media(pointer:coarse){
+  .v8-ui :is(button,a):is(.quiet,.btn--quiet,.back-link,.regen-link,.record-list-link,.recorder-overview,.underline,.hover\:underline),
+  .v8-ui.v8-ui .icon-button.icon-button,.v8-ui .button,.v8-ui :is(button,a,.button).small,.v8-ui .btn{min-height:var(--ui-touch-min)}
+  .v8-ui.v8-ui .icon-button.icon-button,.v8-ui .btn--icon{min-width:var(--ui-touch-min)}
+}
