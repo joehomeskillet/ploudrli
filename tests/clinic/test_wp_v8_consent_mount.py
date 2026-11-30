@@ -181,7 +181,8 @@ def test_enrollment_module_own_consent_routes_work_and_gate_enrollment(clinic_ap
     assert steps["enroll_after_revoke_2"] == [403, None, None, "CONSENT_REQUIRED"]
 
 
-def test_none_of_them_exists_with_clinic_mode_off(plain_app):
-    assert not {"clinic_voice_consent", "voice_enrollment"} & set(plain_app["blueprints"])
-    assert plain_app["endpoints"] == {name: None for name in EXPECTED}
-    assert plain_app["anonymous"] == {name: 404 for name in EXPECTED}, plain_app["anonymous"]
+def test_all_of_them_exist_without_the_legacy_flag(plain_app):
+    """SA-29: the clinic routes mount at every start; anonymous callers are still refused."""
+    assert {"clinic_voice_consent", "voice_enrollment"} <= set(plain_app["blueprints"])
+    assert plain_app["endpoints"] == {name: [method] for name, (method, _path) in EXPECTED.items()}
+    assert all(status in (302, 401, 403) for status in plain_app["anonymous"].values()), plain_app["anonymous"]

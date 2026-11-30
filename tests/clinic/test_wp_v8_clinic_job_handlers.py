@@ -50,8 +50,9 @@ def test_real_app_registers_every_clinic_job_type_in_clinic_mode(tmp_path):
     assert result["handlers"] == result["jobs"]
 
 
-def test_real_app_registers_nothing_with_clinic_mode_off(tmp_path):
-    assert _build(tmp_path, False)["handlers"] == []
+def test_real_app_registers_every_clinic_job_type_without_the_legacy_flag(tmp_path):
+    """SA-29: the clinic job handlers are registered at every start."""
+    assert _build(tmp_path, False)["handlers"] == ["clinic_alignment", "clinic_finalize", "clinic_notify"]
 
 
 @pytest.fixture

@@ -4,6 +4,7 @@ import os
 import subprocess
 import sys
 
+import pytest
 from sqlalchemy.exc import OperationalError
 
 from src.app import app, db
@@ -18,6 +19,14 @@ from test_wp_v8_import_routes import _client
 
 
 PREFIX = '/api/clinic/v1/imports/'
+
+
+@pytest.fixture(autouse=True)
+def _stock_request_config(monkeypatch):
+    # SA-29: the routes now run in this process, not in a CLINIC_MODE subprocess. Other modules
+    # set TESTING (exceptions propagate instead of a 500) or turn CSRF off at import.
+    monkeypatch.setitem(app.config, 'PROPAGATE_EXCEPTIONS', False)
+    monkeypatch.setitem(app.config, 'WTF_CSRF_ENABLED', True)
 
 
 def test_import_assignment(env, monkeypatch, request):

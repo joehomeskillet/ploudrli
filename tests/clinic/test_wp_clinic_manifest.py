@@ -18,8 +18,9 @@ SHORTCUTS = {
 MANIFEST_URL = '/static/manifest.json'
 
 
-@pytest.mark.parametrize('clinic_mode', ['0', '1'])
-def test_manifest_response_by_mode(monkeypatch, clinic_mode):
+@pytest.mark.parametrize('clinic_mode', ['', '0', '1'])
+def test_manifest_response_without_mode_flag(monkeypatch, clinic_mode):
+    """Standalone: every legacy flag value serves the clinic manifest."""
     monkeypatch.setenv('CLINIC_MODE', clinic_mode)
     client = app.test_client()
     response = client.get(MANIFEST_URL)
@@ -32,11 +33,10 @@ def test_manifest_response_by_mode(monkeypatch, clinic_mode):
     assert manifest['name'] == manifest['short_name'] == 'Ploudrli'
     assert all(shortcut['icons'][0]['src'] == '/static/img/brand/icon-192.png'
                for shortcut in manifest['shortcuts'])
-    if clinic_mode == '0':
-        assert manifest == upstream
-        assert manifest['lang'] == 'en'
-        assert [shortcut['url'] for shortcut in manifest['shortcuts']] == ['/#upload', '/#gallery']
-        return
+    # The legacy flag no longer selects the stock Speakr manifest.
+    assert manifest != upstream
+    assert upstream['lang'] == 'en'
+    assert [shortcut['url'] for shortcut in upstream['shortcuts']] == ['/#upload', '/#gallery']
 
     assert response.mimetype == 'application/manifest+json'
     assert response.cache_control.no_store
