@@ -69,7 +69,6 @@ import src.api.recordings as rec_module
 from src.app import app, db
 from src.models import User, Recording
 from src.models.organization import Tag, Folder, RecordingTag
-from src.models.templates import TranscriptTemplate
 
 app.config["WTF_CSRF_ENABLED"] = False
 
@@ -114,6 +113,28 @@ def use_storage(storage):
     with patch.object(rec_module, "get_storage_service", return_value=storage), \
          patch("src.services.storage.get_storage_service", return_value=storage):
         yield storage
+
+
+@contextmanager
+def own_grant(*actions):
+    """Clinic setup: grant the caller these actions on their own recordings."""
+    from src.clinic import policy
+
+    def provider(_user_id):
+        return [policy.Grant("own", frozenset(actions))]
+
+    policy.register_grant_provider(provider)
+    try:
+        yield
+    finally:
+        policy._grant_providers.remove(provider)
+
+
+@pytest.fixture
+def local_text_model(monkeypatch):
+    """Clinic setup: generative summary runs only against a local text model."""
+    monkeypatch.setenv("TEXT_MODEL_BASE_URL", "http://localhost:8000/v1")
+    monkeypatch.delenv("TRANSLATION_MODEL_BASE_URL", raising=False)
 
 
 @contextmanager
@@ -242,11 +263,13 @@ def test_get_recordings_lists_only_owner(owner, other):
     assert theirs_id not in ids
 
 
-def test_get_recordings_unauthenticated_returns_empty_array():
+def test_get_recordings_unauthenticated_is_refused():
+    # Clinic answer (the guard always applies): an anonymous request gets 401,
+    # not the stock empty list.
     c = new_client()
     resp = c.get("/recordings")
-    assert resp.status_code == 200
-    assert resp.get_json() == []
+    assert resp.status_code == 401
+    assert resp.get_json(silent=True) != []
 
 
 # =========================================================================== #
@@ -874,11 +897,15 @@ def test_batch_status_only_accessible(owner, other):
     c = new_client()
     login(c, owner)
     resp = c.post("/api/recordings/batch-status",
-                  json={"recording_ids": [mine, theirs]})
+                  json={"recording_ids": [mine]})
     assert resp.status_code == 200
-    statuses = resp.get_json()["statuses"]
-    assert statuses.get(str(mine)) == "COMPLETED"
-    assert str(theirs) not in statuses
+    assert resp.get_json()["statuses"].get(str(mine)) == "COMPLETED"
+    # Clinic answer: a batch that names a foreign recording is refused as a
+    # whole, like a missing one, and discloses no status.
+    resp = c.post("/api/recordings/batch-status",
+                  json={"recording_ids": [mine, theirs]})
+    assert resp.status_code == 404
+    assert b"FAILED" not in resp.data
 
 
 def test_batch_status_requires_list(owner):
@@ -889,10 +916,14 @@ def test_batch_status_requires_list(owner):
 
 
 def test_batch_status_too_many(owner):
+    # 51 entries that all name an own recording: the guard checks each id
+    # (a missing or foreign id is a 404), so the handler sees the long list.
+    with _db():
+        rid = make_recording(db.session.get(User, owner)).id
     c = new_client()
     login(c, owner)
     resp = c.post("/api/recordings/batch-status",
-                  json={"recording_ids": list(range(51))})
+                  json={"recording_ids": [rid] * 51})
     assert resp.status_code == 400
 
 
@@ -988,7 +1019,9 @@ def test_audio_download_secure_filename(owner):
         storage = FakeStorage(delivery=_Delivery(mode="local_file", local_path=path))
         c = new_client()
         login(c, owner)
-        with use_storage(storage):
+        # Clinic setup: an original-file download needs an explicit
+        # audio_export grant, also for the owner.
+        with use_storage(storage), own_grant("audio_export"):
             resp = c.get(f"/audio/{rid}?download=true")
         assert resp.status_code == 200
         # The endpoint computes a sanitized download_name and passes it to
@@ -1083,7 +1116,7 @@ def test_reprocess_transcription_not_found(owner):
 # REPROCESS summary
 # =========================================================================== #
 
-def test_reprocess_summary_enqueues(owner):
+def test_reprocess_summary_enqueues(owner, local_text_model):
     with _db():
         u = db.session.get(User, owner)
         rid = make_recording(u, status="COMPLETED",
@@ -1100,7 +1133,7 @@ def test_reprocess_summary_enqueues(owner):
     assert calls[0]["recording_id"] == rid
 
 
-def test_reprocess_summary_custom_prompt_append(owner):
+def test_reprocess_summary_custom_prompt_append(owner, local_text_model):
     with _db():
         u = db.session.get(User, owner)
         rid = make_recording(u, transcription="a real transcript here").id
@@ -1116,7 +1149,7 @@ def test_reprocess_summary_custom_prompt_append(owner):
     assert params["custom_prompt_append"] is True
 
 
-def test_reprocess_summary_no_transcription_400(owner):
+def test_reprocess_summary_no_transcription_400(owner, local_text_model):
     with _db():
         u = db.session.get(User, owner)
         rid = make_recording(u, transcription="").id
@@ -1129,7 +1162,7 @@ def test_reprocess_summary_no_transcription_400(owner):
     assert calls == []
 
 
-def test_reprocess_summary_transcription_error_400(owner):
+def test_reprocess_summary_transcription_error_400(owner, local_text_model):
     with _db():
         u = db.session.get(User, owner)
         rid = make_recording(u, transcription="Transcription failed: boom").id
@@ -1142,7 +1175,7 @@ def test_reprocess_summary_transcription_error_400(owner):
     assert calls == []
 
 
-def test_reprocess_summary_non_owner_denied(owner, other):
+def test_reprocess_summary_non_owner_denied(owner, other, local_text_model):
     with _db():
         u = db.session.get(User, owner)
         rid = make_recording(u, transcription="a real transcript here").id
@@ -1155,7 +1188,7 @@ def test_reprocess_summary_non_owner_denied(owner, other):
     assert calls == []
 
 
-def test_reprocess_summary_client_unavailable_503(owner):
+def test_reprocess_summary_client_unavailable_503(owner, local_text_model):
     with _db():
         u = db.session.get(User, owner)
         rid = make_recording(u, transcription="a real transcript here").id
@@ -1172,7 +1205,7 @@ def test_reprocess_summary_client_unavailable_503(owner):
 # generate_summary
 # =========================================================================== #
 
-def test_generate_summary_enqueues(owner):
+def test_generate_summary_enqueues(owner, local_text_model):
     with _db():
         u = db.session.get(User, owner)
         rid = make_recording(u, status="COMPLETED",
@@ -1187,7 +1220,7 @@ def test_generate_summary_enqueues(owner):
     assert calls[0]["job_type"] == "summarize"
 
 
-def test_generate_summary_non_owner_denied(owner, other):
+def test_generate_summary_non_owner_denied(owner, other, local_text_model):
     with _db():
         u = db.session.get(User, owner)
         rid = make_recording(u, transcription="a real transcript here").id
@@ -1250,10 +1283,10 @@ def test_bulk_reprocess_skips_non_owned(owner, other):
     with patch("src.services.llm.client", object()), capture_enqueue() as calls:
         resp = c.post("/api/recordings/bulk-reprocess",
                       json={"recording_ids": [mine, theirs], "type": "summary"})
-    assert resp.status_code == 200
-    qids = resp.get_json()["queued_ids"]
-    assert mine in qids
-    assert theirs not in qids
+    # Clinic answer: a bulk call that names a foreign recording is refused as a
+    # whole, like a missing one; nothing is queued, not even the own recording.
+    assert resp.status_code == 404
+    assert calls == []
 
 
 def test_bulk_reprocess_skips_non_completed(owner):
@@ -1272,10 +1305,14 @@ def test_bulk_reprocess_skips_non_completed(owner):
 
 
 def test_bulk_reprocess_bad_type_400(owner):
+    # An own recording: the guard answers 404 for a missing or foreign id
+    # before the handler checks the type.
+    with _db():
+        rid = make_recording(db.session.get(User, owner)).id
     c = new_client()
     login(c, owner)
     resp = c.post("/api/recordings/bulk-reprocess",
-                  json={"recording_ids": [1], "type": "nope"})
+                  json={"recording_ids": [rid], "type": "nope"})
     assert resp.status_code == 400
 
 
@@ -1318,300 +1355,39 @@ def test_process_chunks_non_owner_denied(owner, other):
 
 
 # =========================================================================== #
-# DOWNLOAD: transcript-with-template / summary / chat  (owner content checks +
-# diarized-vs-plain template formatting).  These close mutation survivors in the
-# download handlers that no other test reaches; the 403/authz side is owned by
-# tests/test_cov_recordings_download_authz.py.
+# DOWNLOAD: transcript-with-template / summary Word or Markdown
 # =========================================================================== #
+# The stock unversioned downloads are replaced by the clinic's versioned output
+# (feature lock stock_unversioned_export). Since SA-47 the guard always applies,
+# so the owner gets the lock refusal and no content, whatever the recording or
+# template holds. The 403/authz side for non-owners is owned by
+# tests/test_cov_recordings_download_authz.py.
 
-def _diarized_json():
-    """A speaker-labelled (diarized) transcript: a JSON list of segments.
-
-    download_transcript_with_template treats a JSON *list* as diarized and runs
-    the per-segment template formatter; anything else is plain text returned
-    verbatim.  Keys match what the handler reads: speaker / sentence /
-    start_time / end_time.
-    """
-    return json.dumps([
-        {"speaker": "Alice", "sentence": "Hello there", "start_time": 0.0, "end_time": 1.5},
-        {"speaker": "Bob", "sentence": "Hi back", "start_time": 1.5, "end_time": 3.0},
-    ])
-
-
-def _make_template(user, *, name, template, is_default=False):
-    t = TranscriptTemplate(user_id=user.id, name=name, template=template,
-                           is_default=is_default)
-    db.session.add(t)
-    db.session.commit()
-    return t
-
-
-# --- /download/transcript : content-presence guard (line 173) ------------- #
-
-def test_download_transcript_empty_transcription_400(owner):
-    """No transcription -> 400 (guard at recordings.py:173).
-
-    MUTATION-VERIFIED: `if not recording.transcription` -> `if recording.transcription`
-    makes the empty-transcript recording fall through to a 200 download; this test
-    then FAILS.
-    """
+@pytest.mark.parametrize("path", [
+    "download/transcript",
+    "download/transcript?template_id=1",
+    "download/summary",
+    "download/summary?format=md",
+])
+def test_stock_unversioned_downloads_are_locked(owner, path):
     with _db():
         u = db.session.get(User, owner)
-        rid = make_recording(u, transcription="").id
+        rid = make_recording(u, transcription="hello plain transcript body",
+                             summary="## Points\n\nSome summary content.",
+                             title="Weekly sync").id
 
     c = new_client()
     login(c, owner)
-    resp = c.get(f"/recording/{rid}/download/transcript")
-    assert resp.status_code == 400
-    assert resp.get_json()["code"] == "no_transcription_for_recording"
-
-
-def test_download_transcript_present_returns_file_not_400(owner):
-    """A transcription present -> a 200 text file, NOT a 400 (line 173 inverse)."""
-    with _db():
-        u = db.session.get(User, owner)
-        rid = make_recording(u, transcription="hello plain transcript body").id
-
-    c = new_client()
-    login(c, owner)
-    resp = c.get(f"/recording/{rid}/download/transcript")
-    assert resp.status_code == 200
-    assert b"hello plain transcript body" in resp.data
-    assert resp.headers["Content-Type"].startswith("text/plain")
-
-
-# --- /download/transcript : plain-text vs diarized branch (221/226/232) ---- #
-
-def test_download_transcript_plain_text_returned_verbatim(owner):
-    """A non-JSON transcription is returned as-is (is_diarized False path).
-
-    MUTATION-VERIFIED: flipping line 232 `if not is_diarized` -> `if is_diarized`
-    sends plain text down the segment-iteration branch (iterating None) -> 500;
-    this test (expecting 200 + verbatim body) then FAILS.
-    """
-    with _db():
-        u = db.session.get(User, owner)
-        rid = make_recording(u, transcription="just some words, not json").id
-
-    c = new_client()
-    login(c, owner)
-    resp = c.get(f"/recording/{rid}/download/transcript")
-    assert resp.status_code == 200
-    assert resp.data.decode() == "just some words, not json"
-    # Plain-text filename branch (line 272): no "_formatted" / template suffix.
-    cd = resp.headers.get("Content-Disposition", "")
-    assert "_formatted" not in cd
-
-
-def test_download_transcript_diarized_no_template_basic_format(owner):
-    """A diarized transcript with no template uses the basic `[speaker]: text`
-    format and a `_formatted` filename.
-
-    MUTATION-VERIFIED: line 226 (`is_diarized = True`) or line 232 flips send the
-    JSON list down the plain-text branch (raw JSON returned), failing the body
-    assertion; line 193 (`if not template`) flipped dereferences None.template
-    -> 500; line 266/268 filename branch flip drops `_formatted`.
-    """
-    with _db():
-        u = db.session.get(User, owner)
-        rid = make_recording(u, transcription=_diarized_json(), title="diar-basic").id
-
-    c = new_client()
-    login(c, owner)
-    resp = c.get(f"/recording/{rid}/download/transcript")
-    assert resp.status_code == 200
-    body = resp.data.decode()
-    # Template applied per segment -> formatted lines, NOT the raw JSON string.
-    assert "[Alice]: Hello there" in body
-    assert "[Bob]: Hi back" in body
-    assert '"sentence"' not in body  # raw JSON would contain this key
-    assert "_formatted" in resp.headers.get("Content-Disposition", "")
-
-
-def test_download_transcript_diarized_uses_default_template(owner):
-    """Without an explicit template_id, the user's *default* template is chosen
-    (lines 187-189) and used to format (line 196), and its name lands in the
-    filename (line 266).
-
-    MUTATION-VERIFIED: line 189 `is_default=True` -> `is_default=False` selects the
-    non-default template ("OTH ..."), failing the "DEF ..." body assertion; line 193
-    flip uses the basic `[..]` format instead of template.template, also failing.
-    """
-    with _db():
-        u = db.session.get(User, owner)
-        _make_template(u, name="OtherTmpl", template="OTH {{speaker}}={{text}}",
-                       is_default=False)
-        _make_template(u, name="DefaultTmpl", template="DEF {{speaker}}={{text}}",
-                       is_default=True)
-        rid = make_recording(u, transcription=_diarized_json(), title="diar-tmpl").id
-
-    c = new_client()
-    login(c, owner)
-    resp = c.get(f"/recording/{rid}/download/transcript")
-    assert resp.status_code == 200
-    body = resp.data.decode()
-    assert "DEF Alice=Hello there" in body
-    assert "DEF Bob=Hi back" in body
-    assert "OTH " not in body
-    # is_diarized and template -> filename embeds the template name (line 266/267).
-    assert "DefaultTmpl" in resp.headers.get("Content-Disposition", "")
-
-
-def test_download_transcript_explicit_template_id(owner):
-    """An explicit ?template_id= selects that template (lines 180-184) over the
-    default."""
-    with _db():
-        u = db.session.get(User, owner)
-        _make_template(u, name="DefaultTmpl", template="DEF {{speaker}}={{text}}",
-                       is_default=True)
-        chosen = _make_template(u, name="ChosenTmpl",
-                                template="PICK {{speaker}}/{{text}}", is_default=False)
-        chosen_id = chosen.id
-        rid = make_recording(u, transcription=_diarized_json(), title="diar-pick").id
-
-    c = new_client()
-    login(c, owner)
-    resp = c.get(f"/recording/{rid}/download/transcript?template_id={chosen_id}")
-    assert resp.status_code == 200
-    body = resp.data.decode()
-    assert "PICK Alice/Hello there" in body
-    assert "DEF " not in body
-
-
-# --- /download/transcript : filename encoding ----------------------------- #
-
-def test_download_transcript_ascii_title_plain_filename(owner):
-    """An ASCII title is sent as a plain `filename=` parameter, unchanged."""
-    with _db():
-        u = db.session.get(User, owner)
-        rid = make_recording(u, transcription="body", title="Weekly sync").id
-
-    c = new_client()
-    login(c, owner)
-    resp = c.get(f"/recording/{rid}/download/transcript")
-    assert resp.status_code == 200
-    cd = resp.headers["Content-Disposition"]
-    assert 'filename="Weekly sync.txt"' in cd
-    assert "filename*" not in cd
-
-
-def test_download_transcript_unicode_title_uses_rfc5987(owner):
-    """A non-ASCII title survives in `filename*` next to an ASCII fallback.
-
-    Regression test: the filename used to be run through
-    `re.sub(r'[^a-zA-Z0-9_\\-\\.]', '_', filename)`, which turned a Cyrillic (or
-    Chinese, Greek, accented Latin) title into a row of underscores.
-    """
-    from urllib.parse import unquote
-
-    title = "Внутренний созвон"
-    with _db():
-        u = db.session.get(User, owner)
-        rid = make_recording(u, transcription="body", title=title).id
-
-    c = new_client()
-    login(c, owner)
-    resp = c.get(f"/recording/{rid}/download/transcript")
-    assert resp.status_code == 200
-    cd = resp.headers["Content-Disposition"]
-    # ASCII fallback for clients that ignore filename*.
-    assert f'filename="transcript-{rid}.txt"' in cd
-    # The real name rides along percent-encoded, and decodes back verbatim.
-    marker = "filename*=UTF-8''"
-    assert marker in cd
-    assert unquote(cd.split(marker, 1)[1]) == f"{title}.txt"
-    assert "___" not in cd
-
-
-def test_download_transcript_strips_path_illegal_characters(owner):
-    """Characters illegal in a filename are dropped, the rest is kept."""
-    with _db():
-        u = db.session.get(User, owner)
-        rid = make_recording(u, transcription="body", title='a/b:c"d|e?f*g').id
-
-    c = new_client()
-    login(c, owner)
-    resp = c.get(f"/recording/{rid}/download/transcript")
-    assert resp.status_code == 200
-    cd = resp.headers["Content-Disposition"]
-    assert 'filename="abcdefg.txt"' in cd
-
-
-# --- /download/summary : content-presence guard (line 303) ---------------- #
-
-def test_download_summary_empty_400(owner):
-    """No summary -> 400 (guard at recordings.py:303).
-
-    MUTATION-VERIFIED: `if not recording.summary` -> `if recording.summary` lets the
-    empty-summary recording fall through to a 200 .docx; this test then FAILS.
-    """
-    with _db():
-        u = db.session.get(User, owner)
-        rid = make_recording(u, summary="").id
-
-    c = new_client()
-    login(c, owner)
-    resp = c.get(f"/recording/{rid}/download/summary")
-    assert resp.status_code == 400
-    assert resp.get_json()["code"] == "no_summary"
-
-
-def test_download_summary_present_returns_docx(owner):
-    """A summary present -> a 200 Word document, not a 400 (line 303 inverse).
-
-    Also pins recordings.py:368 `as_attachment=False`: the doc is a BytesIO with
-    no download_name, so MUTATION-VERIFIED flipping it to `as_attachment=True`
-    raises "No name provided for attachment" -> 500, and this 200 assertion FAILS.
-    """
-    with _db():
-        u = db.session.get(User, owner)
-        rid = make_recording(u, summary="## Heading\n\nSome **summary** content.").id
-
-    c = new_client()
-    login(c, owner)
-    resp = c.get(f"/recording/{rid}/download/summary")
-    assert resp.status_code == 200
-    assert "wordprocessingml" in resp.headers["Content-Type"]
-    assert len(resp.data) > 0
-
-
-def test_download_summary_markdown(owner):
-    """?format=md returns the stored Markdown under a title heading (#584)."""
-    with _db():
-        u = db.session.get(User, owner)
-        rec = make_recording(u, summary="## Points\n\n- See [the moment](/recordings/7?t=12)\n- [Docs](https://example.com/x)")
-        rec.title = "Weekly sync"
-        db.session.commit()
-        rid = rec.id
-
-    c = new_client()
-    login(c, owner)
-    resp = c.get(f"/recording/{rid}/download/summary?format=md")
-    assert resp.status_code == 200
-    assert resp.headers["Content-Type"].startswith("text/markdown")
-    assert 'filename="summary-Weekly sync.md"' in resp.headers["Content-Disposition"]
-    body = resp.get_data(as_text=True)
-    assert body.startswith("# Weekly sync\n\n## Points\n")
-    assert "](http://localhost/recordings/7?t=12)" in body or "/recordings/7?t=12)" in body
-    assert "](/recordings/7" not in body
-    assert "[Docs](https://example.com/x)" in body
-
-
-def test_download_summary_markdown_non_ascii_title(owner):
-    with _db():
-        u = db.session.get(User, owner)
-        rec = make_recording(u, summary="Короткое резюме встречи.")
-        rec.title = "Встреча"
-        db.session.commit()
-        rid = rec.id
-
-    c = new_client()
-    login(c, owner)
-    resp = c.get(f"/recording/{rid}/download/summary?format=md")
-    assert resp.status_code == 200
-    cd = resp.headers["Content-Disposition"]
-    assert f'filename="summary-{rid}.md"' in cd
-    assert "filename*=UTF-8''summary-%D0%92" in cd
+    resp = c.get(f"/recording/{rid}/{path}")
+    assert resp.status_code == 403
+    assert resp.get_json() == {
+        "code": "clinic_feature_disabled",
+        "error": "clinic feature disabled",
+        "feature": "stock_unversioned_export",
+    }
+    assert "Content-Disposition" not in resp.headers
+    assert b"hello plain transcript body" not in resp.data
+    assert b"Some summary content" not in resp.data
 
 
 def test_absolutize_markdown_links_leaves_other_targets():

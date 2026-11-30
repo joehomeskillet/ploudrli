@@ -10,8 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import pytest
 
 from src.app import app, db
-from src.models import User, APIToken, Recording
-from tests.clinic.clinic_support import hash_legacy_token
+from src.models import User, Recording
 
 
 @pytest.fixture
@@ -35,10 +34,8 @@ def _make_user():
 
 
 def _make_token(user):
-    plaintext = uuid.uuid4().hex
-    db.session.add(APIToken(user_id=user.id, token_hash=hash_legacy_token(plaintext), name='test'))
-    db.session.commit()
-    return plaintext
+    """Any bearer string: the app accepts no API token, so no row exists."""
+    return uuid.uuid4().hex
 
 
 def _session_client(user):
@@ -69,6 +66,13 @@ def _is_csrf_rejection(resp):
     return resp.status_code == 400 and b'csrf_reason' in resp.data
 
 
+def _is_hard_delete_lock(resp):
+    """The clinic guard refuses the locked hard delete before any CSRF check."""
+    body = resp.get_json(silent=True) or {}
+    return (resp.status_code == 403 and body.get('code') == 'clinic_feature_disabled'
+            and body.get('feature') == 'clinical_user_hard_delete')
+
+
 def test_session_patch_without_csrf_token_is_rejected(csrf_on):
     user = _make_user()
     rec = _recording(user)
@@ -80,12 +84,12 @@ def test_session_patch_without_csrf_token_is_rejected(csrf_on):
     assert rec.title == 'original'
 
 
-def test_session_delete_without_csrf_token_is_rejected(csrf_on):
+def test_session_delete_without_csrf_token_is_refused(csrf_on):
     user = _make_user()
     rec = _recording(user)
     client = _session_client(user)
     resp = client.delete(f'/api/v1/recordings/{rec.id}')
-    assert _is_csrf_rejection(resp), (resp.status_code, resp.data)
+    assert _is_hard_delete_lock(resp), (resp.status_code, resp.data)
     assert db.session.get(Recording, rec.id) is not None
 
 
@@ -98,14 +102,14 @@ def test_session_post_to_removed_webhooks_is_json_not_found(csrf_on):
     assert b'csrf_reason' not in resp.data
 
 
-def test_remember_cookie_without_csrf_token_is_rejected(csrf_on):
-    """A remember-me cookie alone signs the user in, so it counts as a session."""
+def test_remember_cookie_without_csrf_token_is_refused(csrf_on):
+    """A remember-me cookie alone deletes no audio: the hard delete is locked."""
     user = _make_user()
     client = app.test_client()
     client.set_cookie(app.config.get('REMEMBER_COOKIE_NAME', 'remember_token'), 'anything')
     rec = _recording(user)
     resp = client.post(f'/api/v1/recordings/{rec.id}/delete-audio')
-    assert _is_csrf_rejection(resp), (resp.status_code, resp.data)
+    assert _is_hard_delete_lock(resp), (resp.status_code, resp.data)
     db.session.refresh(rec)
     assert rec.audio_deleted_at is None
 
@@ -139,7 +143,12 @@ def test_legacy_bearer_cannot_bypass_csrf(csrf_on, signed_in, value):
     if value is not None:
         headers['X-CSRFToken'] = value
     response = client.patch(f'/api/v1/recordings/{rec.id}', json={'title': 'changed'}, headers=headers)
-    assert _is_csrf_rejection(response), (response.status_code, response.data)
+    if signed_in:
+        assert _is_csrf_rejection(response), (response.status_code, response.data)
+    else:
+        # No session: the clinic guard asks for a sign-in before any CSRF check.
+        assert response.status_code == 401, (response.status_code, response.data)
+        assert response.get_json()['code'] == 'authentication_required'
     db.session.refresh(rec)
     assert rec.title == 'original'
 
@@ -148,6 +157,5 @@ def teardown_module(module):
     with app.app_context():
         for u in User.query.filter(User.username.like('csrfv1_%')).all():
             Recording.query.filter_by(user_id=u.id).delete()
-            APIToken.query.filter_by(user_id=u.id).delete()
             db.session.delete(u)
         db.session.commit()

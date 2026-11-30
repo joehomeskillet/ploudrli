@@ -25,6 +25,14 @@ from tests.clinic.clinic_support import csrf_header, login as session_client
 TRANSCRIPT = "Speaker 1: We agreed to move the launch to next quarter."
 
 
+@pytest.fixture(autouse=True)
+def _local_text_model(monkeypatch):
+    # Ploudrli offers summaries (generative_summary) only against a local text
+    # model (src/clinic/config.py LOCAL_MODEL_FEATURES).
+    monkeypatch.setenv("TEXT_MODEL_BASE_URL", "http://127.0.0.1:1/v1")
+    monkeypatch.delenv("TRANSLATION_MODEL_BASE_URL", raising=False)
+
+
 @pytest.fixture
 def world():
     with app.app_context():

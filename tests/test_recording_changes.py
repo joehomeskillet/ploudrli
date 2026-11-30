@@ -23,10 +23,9 @@ from flask.testing import FlaskClient
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
-from src.models import (APIToken, Recording, RecordingTag, RecordingTombstone,
+from src.models import (Recording, RecordingTag, RecordingTombstone,
                         Speaker, SystemSetting, Tag, User)
 from src.services import recording_changes as rc
-from tests.clinic.clinic_support import hash_legacy_token
 
 app.config["WTF_CSRF_ENABLED"] = False
 PAST = datetime(2020, 1, 1, 12, 0, 0)
@@ -67,7 +66,6 @@ def world():
         RecordingTombstone.query.filter(RecordingTombstone.user_id.in_(users)).delete(synchronize_session=False)
         Tag.query.filter(Tag.user_id.in_(users)).delete(synchronize_session=False)
         Speaker.query.filter(Speaker.user_id.in_(users)).delete(synchronize_session=False)
-        APIToken.query.filter(APIToken.user_id.in_(users)).delete(synchronize_session=False)
         User.query.filter(User.id.in_(users)).delete(synchronize_session=False)
         db.session.commit()
 
@@ -92,10 +90,8 @@ def _session(uid):
 
 
 def _add_token(uid, scopes=None):
-    plain = f"tok-{secrets.token_urlsafe(16)}"
-    db.session.add(APIToken(user_id=uid, token_hash=hash_legacy_token(plain), name="chg",
-                            scopes=json.dumps(scopes) if scopes else None))
-    return plain
+    """Any bearer string: the app accepts no personal API token, so no row exists."""
+    return f"tok-{secrets.token_urlsafe(16)}"
 
 
 # ------------------------------------------------------------ updated_at
@@ -248,11 +244,13 @@ def test_the_feed_returns_each_change_once(world, no_settle):
     edited = _feed(c, cursor=idle["next_cursor"]).get_json()
     assert [(ch["type"], ch["recording"]["title"]) for ch in edited["changes"]] == [("upsert", "Edited")]
 
+    # SA-47: the clinic policy always applies and locks the hard delete, so the
+    # refused DELETE adds no change. Delete entries: test_retention_deletes_are_marked.
     with patch("src.services.storage.get_storage_service"):
-        assert c.delete(f"/api/v1/recordings/{second_id}").status_code == 200
-    gone = _feed(c, cursor=edited["next_cursor"]).get_json()
-    assert gone["changes"] == [{"type": "delete", "id": second_id, "deleted_at": gone["changes"][0]["deleted_at"],
-                                "reason": "deleted"}]
+        refused = c.delete(f"/api/v1/recordings/{second_id}")
+    assert refused.status_code == 403
+    assert refused.get_json()["code"] == "clinic_feature_disabled"
+    assert _feed(c, cursor=edited["next_cursor"]).get_json()["changes"] == []
 
 
 def test_retention_deletes_are_marked(world, no_settle):

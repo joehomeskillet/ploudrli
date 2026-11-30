@@ -22,9 +22,8 @@ from sqlalchemy import text
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db, bcrypt  # noqa: E402
-from src.models import APIToken, Group, GroupMembership, User  # noqa: E402
+from src.models import Group, GroupMembership, User  # noqa: E402
 from src.services import last_active  # noqa: E402
-from tests.clinic.clinic_support import hash_legacy_token  # noqa: E402
 
 app.config['WTF_CSRF_ENABLED'] = False
 
@@ -53,7 +52,6 @@ def accounts():
         for user_id in created:
             row = db.session.get(User, user_id)
             if row is not None:
-                APIToken.query.filter_by(user_id=row.id).delete()
                 GroupMembership.query.filter_by(user_id=row.id).delete()
                 db.session.delete(row)
         db.session.commit()
@@ -110,11 +108,8 @@ def _set_last_seen(user, value):
 
 
 def _api_token(user, scopes=None):
-    plain = uuid.uuid4().hex + uuid.uuid4().hex
-    db.session.add(APIToken(user_id=user.id, name='last active test', token_hash=hash_legacy_token(plain),
-                            scopes=scopes))
-    db.session.commit()
-    return plain
+    """Any bearer string: the app accepts no API token, so no row exists."""
+    return uuid.uuid4().hex + uuid.uuid4().hex
 
 
 @contextlib.contextmanager
@@ -301,8 +296,10 @@ def test_an_anonymous_request_records_nothing(accounts):
 
         resp = app.test_client().get('/admin/users')
 
-        assert resp.status_code == 302
-        assert '/login' in resp.headers['Location']
+        # Clinic answer: an anonymous call to a data route is a JSON 401, not
+        # the stock redirect to the sign-in page.
+        assert resp.status_code == 401
+        assert resp.get_json()['code'] == 'authentication_required'
         assert _stored_last_seen(user) is None
 
 

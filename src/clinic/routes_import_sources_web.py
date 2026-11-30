@@ -17,7 +17,7 @@ from src.clinic import policy
 from src.clinic.admin_dictation_access import _is_active_site_admin
 from src.clinic.agent_channel import AgentChannelError
 from src.clinic.backup_retention_plan import BackupEntry, plan_cleanup
-from src.clinic.config import clinic_mode_enabled, dev_defaults, feature_locked
+from src.clinic.config import dev_defaults, feature_locked
 from src.clinic.identity import ClinicAccountPolicy
 from src.clinic.models import ClinicDictation
 from src.clinic.parity_dispatch import CommandProblem, _problem
@@ -230,7 +230,7 @@ def may_manage_source_deletion(actor, config):
 
 
 def source_cleanup_enabled():
-    return clinic_mode_enabled() and not feature_locked("device_delete_runtime_enabled")
+    return not feature_locked("device_delete_runtime_enabled")
 
 
 def source_cleanup_policy_refusal(config):

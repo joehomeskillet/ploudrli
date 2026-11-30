@@ -101,8 +101,9 @@ def test_speaker_to_dict_handles_null_dates():
                 _cleanup(user)
 
 
-def test_speakers_endpoint_returns_iso_dates():
-    """GET /speakers (the page's own endpoint) must not emit RFC-1123 dates."""
+def test_speaker_dict_returns_iso_dates_and_the_stock_list_is_locked():
+    """Speaker.to_dict (what GET /speakers served) must not emit RFC-1123 dates.
+    GET /speakers itself is locked (SA-25/SA-53, speaker_identification)."""
     with app.app_context():
         user, cu = _get_or_create_test_user()
         speaker = Speaker(name="Endpoint ISO", user_id=user.id,
@@ -116,8 +117,9 @@ def test_speakers_endpoint_returns_iso_dates():
             sess["_fresh"] = True
         try:
             resp = client.get("/speakers")
-            assert resp.status_code == 200, f"Expected 200, got {resp.status_code}"
-            speakers = resp.get_json()
+            assert resp.status_code == 403, f"Expected 403, got {resp.status_code}"
+            assert resp.get_json()["feature"] == "speaker_identification"
+            speakers = [speaker.to_dict()]
             ours = [s for s in speakers if s.get("name") == "Endpoint ISO"]
             assert ours, "created speaker missing from /speakers response"
             for field in ("created_at", "last_used"):

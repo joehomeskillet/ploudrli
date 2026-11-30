@@ -305,7 +305,8 @@ def test_hard_delete_refusal_preserves_login_failure_rows(_ctx):
     uid = user.id
     resp = _as(admin).delete(f'/admin/users/{uid}')
     assert resp.status_code == 403
-    assert resp.json['code'] == 'disable_instead'
+    assert resp.json['code'] == 'clinic_feature_disabled'  # guard: locked hard delete
+    assert resp.json['feature'] == 'clinical_user_hard_delete'
     db.session.expire_all()
     assert LoginFailure.query.filter_by(user_id=uid).count() == 2
 

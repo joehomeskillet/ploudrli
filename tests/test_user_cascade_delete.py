@@ -26,7 +26,7 @@ from src.app import app, db
 from src.models import (
     User, Recording, ProcessingJob,
     TokenUsage, TranscriptionUsage, GroupMembership, Group, Tag, Folder,
-    Speaker, APIToken, ExportTemplate, TranscriptTemplate,
+    Speaker, ExportTemplate, TranscriptTemplate,
     NamingTemplate, TranscriptChunk,
 )
 
@@ -220,7 +220,9 @@ class TestUserDeletionIntegration(unittest.TestCase):
 
             resp = client.delete(f'/admin/users/{user_id}')
             self.assertEqual(resp.status_code, 403, resp.get_json())
-            self.assertEqual(resp.get_json()['code'], 'disable_instead')
+            # The guard refuses the locked hard delete before the handler's 'disable_instead'.
+            self.assertEqual(resp.get_json()['code'], 'clinic_feature_disabled')
+            self.assertEqual(resp.get_json()['feature'], 'clinical_user_hard_delete')
 
         db.session.expire_all()
         self.assertIsNotNone(db.session.get(User, user_id))
@@ -249,7 +251,9 @@ class TestUserDeletionIntegration(unittest.TestCase):
                 sess['_user_id'] = str(admin.id)
             resp = client.delete(f'/admin/users/{user_id}')
         self.assertEqual(resp.status_code, 403, resp.get_json())
-        self.assertEqual(resp.get_json()['code'], 'disable_instead')
+        # The guard refuses the locked hard delete before the handler's 'disable_instead'.
+        self.assertEqual(resp.get_json()['code'], 'clinic_feature_disabled')
+        self.assertEqual(resp.get_json()['feature'], 'clinical_user_hard_delete')
 
         db.session.expire_all()
         self.assertIsNotNone(db.session.get(User, user_id))

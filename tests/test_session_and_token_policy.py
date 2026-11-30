@@ -26,11 +26,10 @@ from flask import Flask
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
-from src.models import APIToken, SystemSetting, User
+from src.models import SystemSetting, User
 from src.services import session_policy
 from src.config import outbound_warnings as ow
 from src.utils.system_settings import ENV_BACKED_SETTINGS
-from tests.clinic.clinic_support import hash_legacy_token
 
 app.config['WTF_CSRF_ENABLED'] = False
 app.config['TESTING'] = True
@@ -54,14 +53,11 @@ def world(monkeypatch):
         user = User(username=f"sp_{s}", email=f"sp_{s}@local.test", password="x")
         db.session.add(user)
         db.session.commit()
-        plain = f"tok-{secrets.token_urlsafe(16)}"
-        db.session.add(APIToken(user_id=user.id, token_hash=hash_legacy_token(plain), name="t"))
-        db.session.commit()
+        plain = f"tok-{secrets.token_urlsafe(16)}"  # any bearer string: no API token is accepted
         ids = dict(user=user.id, session_id=user.get_id(), plain=plain)
     yield ids
     with app.app_context():
         db.session.rollback()
-        APIToken.query.filter_by(user_id=ids["user"]).delete()
         User.query.filter_by(id=ids["user"]).delete()
         db.session.commit()
         for key, value in saved.items():
