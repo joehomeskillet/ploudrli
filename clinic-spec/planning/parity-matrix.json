@@ -40,9 +40,13 @@
       "tests": [
         "BT-ADM-001"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-096 [Ledger: merged] 031a6cbc6: clinic(P-096): persist versioned account notes through clinic administration",
+        "P-118 [Ledger: merged] 949235880: clinic(P-118): add account note editor",
+        "S-ADM-1 [Ledger: merged] 8665167b4: clinic(S-ADM-1): salvage admin page heading regression"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -82,9 +86,14 @@
       "tests": [
         "BT-ADM-002"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-097 [Ledger: merged] 0d14d1fa7: clinic(P-097): create author pools and assign members in the authors view",
+        "P-146 [Ledger: merged] 7b974644b, 8c6bc0a35, c2a3e640d: clinic(P-146): persist and revalidate the active author pool",
+        "P-157 [Ledger: merged] 6e513f0d1, ac1794f3c, 492c7b455: clinic(P-157): select and apply the active author pool",
+        "P-161 [Ledger: merged] 61bee43d8: clinic(P-161): scope templates and commands to the active author pool"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -123,9 +132,11 @@
       "tests": [
         "BT-ADM-003"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-037 [Ledger: merged] ca897d590: clinic(P-037): record route and editor receipts for seven parity rows"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -163,9 +174,12 @@
       "tests": [
         "BT-ADM-004"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-034 [Ledger: merged] 51346bb78: clinic(P-034): persist author ids and deny exceptions on grants",
+        "P-098 [Ledger: merged] 05617506f: clinic(P-098): choose grant authors and exclusions by name"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -207,9 +221,13 @@
       "tests": [
         "BT-ADM-005"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-006 [Ledger: merged] 0edbdc694: clinic(P-006): align central policy with granular action grants",
+        "P-030 [Ledger: merged] ffea7bdce: clinic(P-030): wire rename, priority and reopen to their own grants",
+        "P-047 [Ledger: merged] 977ea149b, 6ce864d70: clinic(P-047): expose and verify separate action grants"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -248,9 +266,13 @@
       "tests": [
         "BT-ADM-006"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-046 [Ledger: merged] 2f09495c5: clinic(P-046): enforce administrative recipient choice grants",
+        "P-066 [Ledger: merged] c02984a14: clinic(P-066): revalidate active recipients and default choices",
+        "P-119 [Ledger: merged] b858188d1: clinic(P-119): expose administrative recipient choice in Fachrechte"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -290,9 +312,17 @@
       "tests": [
         "BT-ADM-007"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-004 [Ledger: merged] 3fda50262: clinic(P-004): persist routing targets separately from typist assignments",
+        "P-024 [Ledger: merged] dc197df8b: clinic(P-024): verify PAR model registration and additive upgrades",
+        "P-045 [Ledger: merged] dca22b0ef, 0e8c7fb89: clinic(P-045): store the resolved shipping target on the workflow",
+        "P-073 [Ledger: merged] 38aaa7001: clinic(P-073): validate recipient selections on submit",
+        "P-086 [Ledger: merged] 19e54ec76, f94f32e39: clinic(P-086): enable author self-correction without a staff pool",
+        "P-116 [Ledger: merged] d1206ceb0: clinic(P-116): connect author pools to staff pools via the link API (PAR-ADM-007)",
+        "P-123 [Ledger: merged] 4a6e21e88: clinic(P-123): confirm named recipients before submitting drafts"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -332,9 +362,16 @@
       "tests": [
         "BT-ADM-008"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-018 [Ledger: merged] 46e0c0b16: clinic(P-018): partition clinic route catalogs with parity checks",
+        "P-020 [Ledger: merged] 6b19f966f: clinic(P-020): persist scoped aggregate grants and revocations",
+        "P-024 [Ledger: merged] dc197df8b: clinic(P-024): verify PAR model registration and additive upgrades",
+        "P-099 [Ledger: merged] 4dd71f3d7: clinic(P-099): persist statistics access grants",
+        "P-120 [Ledger: merged] 23ab0d355, e290c250c: clinic(P-120): add versioned statistics grants API",
+        "P-131 [Ledger: merged] 8c9928b51: clinic(P-131): manage aggregate-only statistics access"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -376,9 +413,15 @@
       "tests": [
         "BT-ADM-009"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "partial",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-104 [Ledger: merged] feb4bfc5c: clinic(P-104): cover synthetic directory and identity boundaries",
+        "P-208 [Ledger: merged] 51dc0989a: clinic(P-208): Wire the read-only synthetic directory provider",
+        "P-219 [Ledger: merged] e6b447a27: clinic(P-219): confirm directory email changes separately",
+        "P-226 [Ledger: merged] c7d1988eb: clinic(P-226): link selected directory entries to pending accounts",
+        "P-232 [Ledger: merged] 4b46bf159: clinic(P-232): confirm directory links and selected changes"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "strict_web_conflict",
@@ -390,7 +433,11 @@
         "status": "open",
         "satisfies_legacy_clause": false,
         "automatic_acceptance": false
-      }
+      },
+      "implementation_gaps": [
+        "nicht umgesetzte Pakete: P-237 (nicht im Ledger: nie dispatcht oder verworfen)",
+        "offener Webkonflikt WG-ADM-009"
+      ]
     },
     {
       "id": "PAR-ADM-010",
@@ -424,14 +471,27 @@
       "tests": [
         "BT-ADM-010"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "partial",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-104 [Ledger: merged] feb4bfc5c: clinic(P-104): cover synthetic directory and identity boundaries"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "dependency_validation",
       "feasibility_is_implementation_proof": false,
-      "scope_waived": false
+      "scope_waived": false,
+      "owner_scope_deviation_ref": {
+        "register": "planning/owner-scope-deviations.json",
+        "package": "REG-01",
+        "deviations": [
+          "OSD-Q-15"
+        ]
+      },
+      "implementation_gaps": [
+        "nicht umgesetzte Pakete: P-023 (nicht im Ledger: nie dispatcht oder verworfen), P-184 (nicht im Ledger: nie dispatcht oder verworfen), P-199 (nicht im Ledger: nie dispatcht oder verworfen), P-227 (nicht im Ledger: nie dispatcht oder verworfen), P-233 (nicht im Ledger: nie dispatcht oder verworfen), P-237 (nicht im Ledger: nie dispatcht oder verworfen)",
+        "Owner-Abweichung OSD-Q-15 (REG-01)"
+      ]
     },
     {
       "id": "PAR-ADM-011",
@@ -468,9 +528,13 @@
       "tests": [
         "BT-ADM-011"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-135 [Ledger: merged] d595affc1: clinic(P-135): persist last selection per user and derive allowances from current roles",
+        "P-151 [Ledger: merged] 3dd84e0e2: clinic(P-151): apply sign-in and verified group start hints",
+        "P-234 [Ledger: merged] fb6de6c7d, 59363b63f, 446a1f303, f5d6accf1: clinic(P-234): protect unsaved drafts during user switches"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -512,9 +576,15 @@
       "tests": [
         "BT-CFG-001"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-018 [Ledger: merged] 46e0c0b16: clinic(P-018): partition clinic route catalogs with parity checks",
+        "P-022 [Ledger: merged] 85a60cb7a: clinic(P-022): persist versioned workstation overrides",
+        "P-024 [Ledger: merged] dc197df8b: clinic(P-024): verify PAR model registration and additive upgrades",
+        "P-235 [Ledger: merged] 6ae7675b1: clinic(P-235): persist central workstation locks and workflow presets",
+        "P-239 [Ledger: merged] c83aa671a: clinic(P-239): edit workstation settings and central presets"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -554,9 +624,16 @@
       "tests": [
         "BT-CFG-002"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-018 [Ledger: merged] 46e0c0b16: clinic(P-018): partition clinic route catalogs with parity checks",
+        "P-043 [Ledger: merged] e6e1f96cc: clinic(P-043): preview documents without replacing saved text",
+        "P-064 [Ledger: merged] e86a7ab14, 4384c364d, bb5cb4a96: clinic(P-064): preview and insert correction documents",
+        "P-071 [Ledger: merged] 0436cbb1f: clinic(P-071): export a released dictation into a permitted template",
+        "P-102 [Ledger: merged] 84d79be2a: clinic(P-102): add template upload assignment and preview controls",
+        "P-112 [Ledger: merged] a72e7350f, a9bcb05d3: clinic(P-112): expose DOCX/ODT templates, mode selection and 422 mark errors in output view"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -593,9 +670,13 @@
       "tests": [
         "BT-CFG-003"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-018 [Ledger: merged] 46e0c0b16: clinic(P-018): partition clinic route catalogs with parity checks",
+        "P-036 [Ledger: merged] 1267b6f5c: clinic(P-036): add category set writes and the send guard",
+        "P-074 [Ledger: merged] 9e846c1e0: clinic(P-074): manage category sets and require selections on send"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -636,9 +717,13 @@
       "tests": [
         "BT-CFG-004"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-018 [Ledger: merged] 46e0c0b16: clinic(P-018): partition clinic route catalogs with parity checks",
+        "P-240 [Ledger: merged] 1b28ad379: clinic(P-240): persist regex rules and map metadata targets",
+        "P-244 [Ledger: merged] a74886288, 3dd3e7e6e: clinic(P-244): manage central regex rules in admin"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -676,9 +761,13 @@
       "tests": [
         "BT-CFG-005"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-103 [Ledger: merged] cc847924e: clinic(P-103): columns UI creates new fields and edits display_format",
+        "P-245 [Ledger: merged] 4e8f94929: clinic(P-245): project XML metadata in worklist rows and layouts",
+        "P-249 [Ledger: merged] 0f6c28b20: clinic(P-249): display XML worklist columns and restore defaults"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -719,9 +808,15 @@
       "tests": [
         "BT-REC-001"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-025 [Ledger: merged] 9f0068659: clinic(P-025): keep title editable until save",
+        "P-048 [Ledger: merged] 616be74d3: clinic(P-048): own title on Aufnahmen via server-scoped projection",
+        "P-062 [Ledger: merged] a3e6e2cc3, 98a1c4b8b: clinic(P-062): confirm draft metadata before submission",
+        "P-075 [Ledger: merged] c1d6f75af, d3bf8b863, 93b36fc6d: clinic(P-075): cover author-to-export browser journey",
+        "X-NEU-1 [Ledger: merged] 65fdf7443, 4215d3588: clinic(X-NEU-1): streamline microphone recording and send"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -761,9 +856,12 @@
       "tests": [
         "BT-REC-002"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-039 [Ledger: merged] 32933bd0e: clinic(P-039): enable in-page recording review playback",
+        "X-NEU-1 [Ledger: merged] 65fdf7443, 4215d3588: clinic(X-NEU-1): streamline microphone recording and send"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -803,9 +901,11 @@
       "tests": [
         "BT-REC-003"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-087 [Ledger: merged] 9d1b74943, fd3b22275: clinic(P-087): open draft audio edits from the recorder"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -844,9 +944,11 @@
       "tests": [
         "BT-REC-004"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-108 [Ledger: merged] 61d23f096: clinic(P-108): gate the next recording with Stimmsteuerung"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "dependency_validation",
@@ -886,9 +988,13 @@
       "tests": [
         "BT-REC-005"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-132 [Ledger: merged] c3ddfbaa2, 658dbcf35, 4e856442e, f75ad7414: clinic(P-132): select the recording microphone on Neue Aufnahme",
+        "P-144 [Ledger: merged] 405ce6eb4: clinic(P-144): show browser recording level on the new recording view",
+        "P-154 [Ledger: merged] 4aa0d0fe2, 50a4351d8: clinic(P-154): offer output device on review player when setSinkId exists"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "dependency_validation",
@@ -931,9 +1037,16 @@
       "tests": [
         "BT-REC-006"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-049 [Ledger: merged] cf92b18b4: clinic(P-049): skip transcript jobs when recognition is off",
+        "P-062 [Ledger: merged] a3e6e2cc3, 98a1c4b8b: clinic(P-062): confirm draft metadata before submission",
+        "P-075 [Ledger: merged] c1d6f75af, d3bf8b863, 93b36fc6d: clinic(P-075): cover author-to-export browser journey",
+        "P-165 [Ledger: merged] 46a2fb219, cbcdea93d, 23d96dfd2, 462ef59f2, 555526619: clinic(P-165): protect saved dictation drafts before submission",
+        "P-206 [Ledger: merged] 031511012, 5dc173272, e6da3e903, 42ab77b3a, 4255e8a47: clinic(P-206): preserve the recording ASR choice through upload",
+        "X-NEU-1 [Ledger: merged] 65fdf7443, 4215d3588: clinic(X-NEU-1): streamline microphone recording and send"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -973,9 +1086,12 @@
       "tests": [
         "BT-REC-007"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-260 [Ledger: merged] 4da379410: clinic(P-260): gate encrypted recorder recovery on managed staging grants",
+        "P-261 [Ledger: merged] ad50433b6: clinic(P-261): save and reopen managed recorder takes"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "dependency_validation",
@@ -1016,9 +1132,14 @@
       "tests": [
         "BT-REC-008"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-067 [Ledger: merged] b48cb5bb2: clinic(P-067): put the current dictation audio in the sdict export",
+        "P-076 [Ledger: merged] 7bcf01e9e, 1ce9d627e: clinic(P-076): persist imported dictation bundles",
+        "P-124 [Ledger: merged] 5ad7e07fa, 4544aa491, b7e483d6f: clinic(P-124): save and open dictation files",
+        "P-167 [Ledger: merged] 5b9db2264, fe812312f: clinic(P-167): use canonical snapshots for bundle and clipboard output"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "dependency_validation",
@@ -1059,9 +1180,17 @@
       "tests": [
         "BT-LIVE-001"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-018 [Ledger: merged] 46e0c0b16: clinic(P-018): partition clinic route catalogs with parity checks",
+        "P-136 [Ledger: merged] aef49f7f6: clinic(P-136): follow paused recovery and the stop revision",
+        "P-137 [Ledger: merged] e13dd174d, 5df45e841: clinic(P-137): dispatch partials and reject unverified live transport",
+        "P-147 [Ledger: merged] e21dd4040: clinic(P-147): commit final ASR phrases with audio and text revisions",
+        "P-158 [Ledger: merged] 6e1bc2d67: clinic(P-158): stream fenced browser audio to local ASR",
+        "P-166 [Ledger: merged] a7530a5b0, 3b4f4edb5: clinic(P-166): connect microphone and local live results",
+        "P-231 [Ledger: merged] 6b485dddc, 1b0fa1c19, 1453ba9ee, 805b9da65: clinic(P-231): hand off saved live dictation for correction"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "dependency_validation",
@@ -1100,9 +1229,13 @@
       "tests": [
         "BT-LIVE-002"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "partial",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-007 [Ledger: merged] f03f3e087, 450abebc3, 54de71a38: clinic(P-007): persist scoped clipboard claims and outcomes",
+        "P-024 [Ledger: merged] dc197df8b: clinic(P-024): verify PAR model registration and additive upgrades",
+        "P-238 [Ledger: merged] e2f7d8953, 4b4fafe57, 1d2e74f5e: clinic(P-238): add released handoff from Live"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "strict_web_conflict",
@@ -1114,7 +1247,10 @@
         "status": "open",
         "satisfies_legacy_clause": false,
         "automatic_acceptance": false
-      }
+      },
+      "implementation_gaps": [
+        "offener Webkonflikt WG-LIVE-002"
+      ]
     },
     {
       "id": "PAR-LIVE-003",
@@ -1152,12 +1288,18 @@
       ],
       "implementation_status": "partial",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-159 [Ledger: merged] 534bfe0e4: clinic(P-159): page live phrase recovery and authorize playback",
+        "P-195 [Ledger: merged] 90bafb7b2: clinic(P-195): restore saved live dictation text and audio"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "dependency_validation",
       "feasibility_is_implementation_proof": false,
-      "scope_waived": false
+      "scope_waived": false,
+      "implementation_gaps": [
+        "bereits vorher partial"
+      ]
     },
     {
       "id": "PAR-LIVE-004",
@@ -1192,9 +1334,16 @@
       "tests": [
         "BT-LIVE-004"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-008 [Ledger: merged] 74ab3d4cb: clinic(P-008): persist draft identity versions and discard markers",
+        "P-018 [Ledger: merged] 46e0c0b16: clinic(P-018): partition clinic route catalogs with parity checks",
+        "P-024 [Ledger: merged] dc197df8b: clinic(P-024): verify PAR model registration and additive upgrades",
+        "P-138 [Ledger: merged] a2117a63e, 5147cf2b3: clinic(P-138): coordinate durable live draft holders",
+        "P-148 [Ledger: merged] 9693c626a, cc3b634d3, 7a1e174c3: clinic(P-148): expose durable live draft operations",
+        "P-215 [Ledger: merged] 84f3ff084, b5ca950ae, 3889a371a: clinic(P-215): carry draft holder through live controls"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -1238,14 +1387,40 @@
       "tests": [
         "BT-LIVE-005"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "partial",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-009 [Ledger: merged] 71ea0431e: clinic(P-009): validate and persist bounded rich-text layout",
+        "P-012 [Ledger: merged] f8a59eaab: clinic(P-012): add scoped immutable local graphic store",
+        "P-018 [Ledger: merged] 46e0c0b16: clinic(P-018): partition clinic route catalogs with parity checks",
+        "P-024 [Ledger: merged] dc197df8b: clinic(P-024): verify PAR model registration and additive upgrades",
+        "P-032 [Ledger: merged] 27776b459: clinic(P-032): save canonical document in one correction transaction",
+        "P-044 [Ledger: merged] f031edbc4: clinic(P-044): expose canonical document on correction save",
+        "P-072 [Ledger: merged] 448fbcb7c: clinic(P-072): adapt rich text to correction saves and audio",
+        "P-076 [Ledger: merged] 7bcf01e9e, 1ce9d627e: clinic(P-076): persist imported dictation bundles",
+        "P-167 [Ledger: merged] 5b9db2264, fe812312f: clinic(P-167): use canonical snapshots for bundle and clipboard output",
+        "P-180 [Ledger: merged] dfb22eb5e: clinic(P-180): add a local graphic node with a fixed plain-text line",
+        "P-196 [Ledger: merged] 061b2f49b: clinic(P-196): preserve graphic snapshot offsets",
+        "P-197 [Ledger: merged] c2f3c6923: clinic(P-197): add faithful offline HTML export",
+        "P-216 [Ledger: merged] 60300566f: clinic(P-216): serve scoped immutable inline PNG graphics",
+        "P-224 [Ledger: merged] 2d82a6d45: clinic(P-224): mount the correction document editor in Live",
+        "P-243 [Ledger: merged] fa8fa9a22: clinic(P-243): bind live follow-up to confirmed clipboard copy"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
       "feasibility_is_implementation_proof": false,
-      "scope_waived": false
+      "scope_waived": false,
+      "owner_scope_deviation_ref": {
+        "register": "planning/owner-scope-deviations.json",
+        "package": "REG-01",
+        "deviations": [
+          "OSD-Q-EDITOR"
+        ]
+      },
+      "implementation_gaps": [
+        "Owner-Abweichung OSD-Q-EDITOR (REG-01)"
+      ]
     },
     {
       "id": "PAR-LIVE-006",
@@ -1280,9 +1455,11 @@
       "tests": [
         "BT-LIVE-006"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "partial",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-248 [Ledger: merged] 930a82609, a7fc390a2, 676ebe974, 0003fb4fb, 5225762e7, 81b583772, 0ad71b637, 7bb9b1360, 1e44baab4, 41e0f9a7c, 58c434b26, 8eda3aa15, 057630ddb, 5b17bab10, 84d39a3d3, 8ebfb834e, 7c8c71e1f, 70916d3d2, 8c5afa80b, 8da740044, 89b960dbb, 09877be08, c13ea4f84, b602820e4, b8a30e740, d3bd4c918, dc840785e, 69cdb5ade, 7b08e657a, d623eef7f, 1daec8271, 99299f781, 50a352adb, 3d54196b9, f31d8da03, 44d0d4567, 47cab4dce, 4796f65fd, 7be656f0f, 10565f42b, 5fa7c1510, c56211c14, 37b3d2ca8, b25816cc9, b7158498c, 22f5ed374, 637155efb, 0fe9d3620, dcaa20f1b, 97c6c4e97, 4720b4e5c, 60fdbe0ce, 6ebae9614, f7e6aa114, 7e45f5b21, 78ef4c836, 4d52ff141, 037d3439c, 4fb0ad19e, aec3d4df4, a013df7ab, e9a390244, 8c9eaa2af, 81ba2d435, ad71c186c, 851fc8205, fc44172ae, 1ce2042fc, 55327b0f9, 8f25c6cfd, 216ccaa9d, daf97bab0, dba538a0e, 30a14af46, 0c904ae28, 4f251c1c9, 4f7deaaad, c38e7dbbc, 2e9c32ffe, 125778ffe, db7806399, 35bc2debc, cdd24bb7c, 0ee7884ab, 36b52904d, 0eef8f607, dfa7b2425, 6149bd0ec, 12231403a, da2af2f93, e690fb4de, 3e0592429, 3a75054eb, 99f147e20, b48956388, 92df45aa4, 805b9da65, 999aa427e, eb1e40f34, 96bf7973c, 05d4b31b7, 7896da6ad, d2a9f3bef, 5192c5609, ea60f1057, 52081a0ae, 6d2b02e88, e5953a1d4, 796e8f59e, e590a4093, 90c731ab1, 1eba7b8af, 812d53857, 8b6ff09a9, b0cb5d8c1, dabddf36a, 1f5a6d545, 2a3825d59, bc67457db, a428013cf, 263c830ac, 81aac637c, b97e4d435, 3899e4aac, bc18b45fe, f14801194, a73d0503c, c99b17725, 826013d75, f919d26d1, 9800d93a2, 1453ba9ee, d9f3c5634, c857c480b, 52cdd3ea7, d31a077cd, 915b77edd, 93d591809, f857f7e93, 4d93c9331, 5312f5e60, e380cce16, f64c8fd01, 5527687c9, 79f9fe476, 9da887750, 1a67095ca, 7165bded3, bbb625b7c, 7cbcb923d, 5f26d303f, dc91258c6, 438e5976c, 4f73950b4, 484bb3b97, 7e029512b, 3bd94cbd2, c7e87f00a, 1c1dd512e, 7f65485be, d2f4c9402, 34f8e97f7, 92e0910c6, 0b5a0c533, 125dc24a1, 3b4f4edb5, 6fab75311, 492c7b455, 721979756, 74191462a, 0e10c1363, 457835483, 4fbc121db, d23c27db2, 23ffc6ac4, 9677f1c8f, 5fa019b7b, 9b5718130, c5c7a2dee, ac1794f3c, 8b637033a, 0e26ed695, 702f9ac0c, 2c2c32cae, 0403cebe7, 024538bce, ee694cdf2, 93c305c8e, d18920af9, 76fd4862e, 3fd6b446d, 6c7b93c45, 7a5fdfaf9, 2644a6308, 90b516956, 9e6f69f71, 1d582a406, 81cb0509c, 0298e8604, add49758b, 45b17d3da, 956c1e3df, bb5bb08e3, 1ab90d3e7, 0f3e88e5a, 8cdc80523, f745ab5a6, eb52400a4, 7d7d589ff, 734812d47, 037db58c0, 905ebb520, 6caf5ec52, 1602acf39, 891bbda69, 8d49f9ce6, 14ec9aabb, f3b164aa5, 559ad4b64, 550e2bf7a, f73a422dc, e870e293a, f87775425, 961d9de81, ef1fbc18a, 03dfc2823, 01fcc1bb1, aba61c7ee, d217813de, 0390a7b9c, 6f315a3dc, fce6043a4, 9f7ce5ee9, d34be3d47, 97e19154a, 0ef1448a1, 0064474fb, b4eb21b2c, 4ba32cd24, eca3419c9, e69a8e225, 1f7239c47, 5e9a67e6b, 7cc1ec75f, fc2b3da56, 722610d10, 861a3a3fb, 37298d1d5, 164c3ee3f, a4de41dcb, 15c38996c, 38ffbf12d, fcd646166, eb6322984, a8164065c, b848b72e6, 0a8683e88, 31e78a63b, 9dc86fef9, 61dc610f8, 4aa127e7f, c59e9ae65, 18fb152ce, edd8337c6, ddc2e0fbe, e598c3749, 6e5dcfe5e, b3e7d9f87, 88590f4c7, 51b4a6492, 5b770dcd7, 6ce84e4de, 67b4155b4, fb1627481, 4fbdf23d5, 3fc2f693c, e71732375, 46258bd7f, 5048be33b, 919d7fca8, 27dd4759f, 465108a7b, ff120835e, 39b2596f0, 99cacf884, 6f26926ef, 9267df582, 5ebcb4dc7, 2353162c6, b4e4cdb7f, 5794c1dac, 335d0e600, bb5cb4a96, b8a70e55b, 3116acf68, 909381a04, 231780734, d29e8c734, 2ecd7953b, 8923be1f3, 8d834c7c7, 3da6ff41b, d66559737, cd3b502e7, 4d2cb4874, b5a8f0c7e, 1d6ca1a42, df248c27d, 52d974835, 5a7d40f62, f1807395d, d298ad2a1, 3470f801c, ac978360c, 26ee5cbdd, 6bf770ed3, 6e7ee1573, b1fbe61b5, e13014b4a, fedc33f34, e837c618f, 420a96307, a9bcb05d3, 08576c2e9, 8997e16a7, 738b74783, ba459a27b, 49d8b8605, a8168e034, e5a4e870b, a5afa595a, 41b3fff03, c23b029c6, 00fb0d4d3, 42e022692, 9096d7a70, 96055e2a6, e914940d6, 54bc25855, 314c10ea3, c8aaaa6be, 0148c4675, ac5f0d5e0, de6526967, 2eebb61d1, b28576072, c354e7223, 16cf2ad20, a581c3161, 756ffa81e, 2dab120a0, 3c46ef38b, 5e62c61d8, 071919869, 0b7dce1ca, 2cc273df5, b7e483d6f, b9a60c6d2, bbba68af1, 059bf88aa, 2fb9d2199, 69d56ea24, c281a3645, 1a7848837, 6e509b14f, 9c6c023ab, 44a1c604a, 714c6d229, cadff141d, 7ccef037a, 6910a300d, 22087269d, c41231d49, 72944a6d4, de4c4fa06, 85137acc1, 8f1152988, 1a7376bcd, d43622079, 81d3c42cb, f73666585, 72be3e337, 5120ee3c0, 4eadb3fdc, 1592c7846, 5a1d0d82a, bbe40dd62, 8e36b9845, 81bc90044, b2428e106, 73cd1175a, 08f1a48ae, d490360b5, 8e62cf078, 540866773, 4d698e1f9, 4f49f9180, 4d5e3d2a4, fce194494, 548fc1128, 1ddc6b521, 1dca80dce, a9a87f3b9, bd1b2ccb4, ddfb17aeb, 056a01c41, 6b51601a4, 17d80b118, 579c8d977, b87cf6f64, 81e9b82aa, b7928e94c, 664141e96, ee61d9333, 4724b7820, daf3e555b, accdeb39f, 4ec53678b, d19693d59, 0a49d2c0b, 1eaea9e7a, d95a10aa7, 89742aace, 70e26b74b, d49ee115c, 7e63129b1, 2709b3b85, 946157884, 9a7fff8d4, f728ac203, dd3fc8a1f, b8e9d312c, 1af76adf4, 1e7400ef7, 3d0b94c77, 83b3da417, 97b572791, 14dc2db10, 228f05a87, 00d6f7757, df1124c44, 17e3e91d5, d7910b1ca, 9c1d3a528, 9b1faee2d, 4544aa491, c5e601c43, c2a3e640d, 88a8e1324, a71d65253, a12d03ccf, 1eb39b153, 3889a371a, d4c118523, 268d53d89, b5ca950ae, 5b9e6a511, 1b0fa1c19, 84f3ff084, 81bbe81bf, 43ab2752a, 13da12866, c91fe1720, 71f23f182, 6b485dddc, f6638e6de, 58c6bea70, f6dded75e, 10356dd29, 4811b9f99, d1a93f68b, 4b31d1add, 32b2d568c, 9af3f0f61, edee2b503, 3dd3e7e6e, d674b3694, f6824955b, 6097d50d9, 6eb620702, 8dd6b7b75, a395adf77, 1bbfe643e, c87d3ac83, 349bd1098, 585fbfde0, d46dc5201, bfb545e48, 1666ad60b, 9cf7756fd, 94fedf830, 8c049b854, e6d72329b, 96ab3bad2, 17c1de14f, 7a72c9d52, a0ea96d61, 21efed0bb, 83a884d6d, fa23e93ca, 3eacd79ae, fd37c40c4, 4074c7971, dc5f3e078, 0fdd309d8, 93a543c61, bb760b9aa, 24451f9cf, 99f4e0bf8, 8c676eb11, 084a06c6a, 29f37897d, 2795c207a, f7077a019, 56b0784e2, d01af3380, 6b0d2c3bb, 466f9d25e, a5a0274fc, d8614e4a3, e0f56b93e, dd42d8b3f, 6a7f97d3f, 6257ef2af, 2472b6db8, a77a62707, 4c6d5db26, 3e03057f6, 48e698200, 12f3b6131, d79b06d7b, 0b61d6061, 7e0e9ad00, c33b04124, 39edb6563, a808fecb9, 1c264fcbf, 87997b410, 8f14db59e, 9c1c7c10a, 499a6b8f0, 82582f18a, fd20fd48d, 05c81fbd4, e40ef686b, dd3380a3d, 8c6bc0a35, 4384c364d, fef9628ca, b41acb861, a532b76fd, b421b790c, f21971f8a, 6aad60e3b, 7b990cc2a, cf6037f88, 0def6cdf1, e1f89339b, f44bdca97, 70d3d379d, 32bac108d, f5e35b3ea, f36f29a63, 066984193, f9a91c201, e1627f964, 9e5982812, bdda182cd, 559b38128, 3a26be00f, 2111449a7, a0af98fc6, 1d931c753, 4255e8a47, 820e320aa, 33cb0ed84, be9c1f209, ab018077d, e99fbf4e3, 5308e03c8, 42ab77b3a, e6da3e903, 6edb59ba0, a4c1aeb84, 90ef70670, f49f5b1dd, 67becb260, 5cfc5a4ce, 89c28de02, b4bc6550c, 2b0673254, e82202e74, c2b8c9d29, eeb1be453, ef43a54d4, bdd0194c7, 09afd3fa3, 520eb1543, 4ed5675bf, af3ec1af6, aad7c8d94, fd0b32502, 955ff8164, 4fcb2e589, f36f727b1, beca123d1, 1d378189d, b944fc4da, d48d5a093, f4470a0a3, be209503b, 63d2f6833, b97bd0f5a, 095d63a2c, a3b4db875, 4175ed29f, c5d3ec2ab, e63107cfb, 3f3bb41ca, a5aa02d4d, 32eaf8fd9, 84a8ba8cb, 9790ca406, 5e89fc10a, 8936d5098, bca2abd5d, 67c5505a1, c92c8f3ae, 65257ca8d, 3f1001982, dfef8654e, c8dda438e, 9d0465e66, 96326e9f8, dd8fc11f1, 2acae6bfb, d62511445, b28a7d7cf, 3ac276332, 2b7d01842, 4a036cb12, b007a614b, 4afab07f8, 2e635092a, 5e709d7c3, e8cb48da3, 9f20516f0, 463047e2b, 6818052ac, df1fc7263, e44199013, b9527282d, e8ec377f6, e470d8557, 32e887134, 5de88f037, 5daa6963e, f423b785c, 560f26362, 28c52dcf8, 0dd44f1ef, e86a7ab14, 4135f0749, ebc4b14e8, 5419f7b9c, 25b51e539, 17e790b14, 9dde885f4, dacaad700, 3b5ccdc18, 647358d38, 40135e131, 2d7116a9d, 11945bcc0, 7906514b7, f0fd2de02, 7bc46baed, e3e622542, bfe91cdf1, 5dc173272, 70ce3a300, df7cebecf, a6c442f5c, efb8d9ff3, 506155147, 6975be4ab, 32e96846e, fba4273ca, d965aaff7, d8cdcede3, d892f0c5b, 6fd01165b, b243cf8a9, 2d82a6d45, 6927e70e2, 5bc10b123, a48ea6c5b, 8f2c2895a, 4096c438d, 78d712332, c7fc75cbe, 636199c2d, a35c2bd52, ed3c75fd2, a359b6ed7, 3c5714fba, 5fa76e003, e0a5cb913, 426aff8a8, a619800ef, 94b2dcea9, 2e6937232, 0db20eff9, 2e118584f, a7530a5b0, 7280e5b21, 90bafb7b2, da324cc0a, a72e7350f, c9fa4f145, 0ab698a7d, 6e1bc2d67, 534bfe0e4, b807558dc, aa50e6b2b, 6628c2a29, 7d53287ea, 6e513f0d1, e0be0fe6a, 1aa8c46ab, 5508c5a21, e33e1cbfc, 444312b7c, 54a85b633, 4b46bf159, 5ad7e07fa, 500b9b369, ad50433b6, 9106f1383, a87cd82f2, 405ce6eb4, 61bee43d8, b6f818897, 89e8a67f9, fa8171bf4, e52ae4d07, 0a522eecc, c83aa671a, 0f6c28b20, 448fbcb7c, c7d1988eb, dba9754eb, 9e8a6985c, a74886288, d3ef86233, 6d1edef68, 7b1210d6f, 3dd84e0e2, 8c9928b51, 2e2edd61a, 9e1d4277a, a845a10a5, 30e2520b4, 913fd83c6, 7822a8cb2, 904409911, 8f8efa46b, 00bf65e6f, 38aaa7001, 7b974644b, e6d3521fa, 419db0068, e6b447a27, a32937832, dcd2e12b0, 7b5da60ce, 5cea5c72a, 769614325, 65d7c13b0, 81fa3994a, b97bc2e14, f4555edf2, c540aea48, 320dc2fec, eb3c55348, 5687226e0, 32af09165, 315733a93, 02cf69b16, b8324c5d9, f33d2d4d8, 2e89753db, 5c23f45fb, ec4ab2c38, f04951f04, 183fa57c4, c71ee69fd, ad23f7024, 952ac9aa2, 8b5638a71, e93710d91, 8ad1b7d93, d888b26de, c5ec909d6, d13fbccf9, 4da379410, c2dccfee5, b64cdf48b, c02984a14, 0e158f201, 85a5422cd, 12d1c3ced, 1e1890d56, f0f34387a, 731924797, 1da07f456, 3642228a3, 30ac57b58, 5e46c56da, 809afc606, 0a873fb54, f7aa03bad, e6bfc9896, 3e9d9da70, 031511012, 8c85461f4, 889ff8df6: Merge pull request #56"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "strict_web_conflict",
@@ -1294,7 +1471,10 @@
         "status": "open",
         "satisfies_legacy_clause": false,
         "automatic_acceptance": false
-      }
+      },
+      "implementation_gaps": [
+        "offener Webkonflikt WG-LIVE-006"
+      ]
     },
     {
       "id": "PAR-LIVE-007",
@@ -1329,9 +1509,11 @@
       "tests": [
         "BT-LIVE-007"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "partial",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-253 [Ledger: merged] d893df528, c7c857869: clinic(P-253): bind live drafts and pin web recording controls"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "strict_web_conflict",
@@ -1343,7 +1525,10 @@
         "status": "open",
         "satisfies_legacy_clause": false,
         "automatic_acceptance": false
-      }
+      },
+      "implementation_gaps": [
+        "offener Webkonflikt WG-LIVE-007"
+      ]
     },
     {
       "id": "PAR-LIVE-008",
@@ -1379,9 +1564,13 @@
       "tests": [
         "BT-LIVE-008"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-175 [Ledger: merged] b0ee295ef: clinic(P-175): speak with the approved local Speaches voice",
+        "P-258 [Ledger: merged] 1e1890d56: clinic(P-258): wire verified local Speaches TTS",
+        "P-259 [Ledger: merged] 4135f0749: clinic(P-259): add local read-aloud to live dictation"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "dependency_validation",
@@ -1427,9 +1616,17 @@
       "tests": [
         "BT-IMP-001"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-018 [Ledger: merged] 46e0c0b16: clinic(P-018): partition clinic route catalogs with parity checks",
+        "P-093 [Ledger: merged] d6dc99544: clinic(P-093): add import agent administration API",
+        "P-105 [Ledger: merged] b2fa7b346: clinic(P-105): add synthetic device inventory reconnect replays",
+        "P-114 [Ledger: merged] d2f4c9402: clinic(P-114): report approved removable device presence and driver state",
+        "P-150 [Ledger: merged] c7fc75cbe, a48ea6c5b: clinic(P-150): expose scoped import device observations",
+        "P-156 [Ledger: merged] 6feb92c4e: clinic(P-156): show import device reports and manage stations",
+        "P-223 [Ledger: merged] 1c1dd512e: clinic(P-223): document pending Philips import lab evidence"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "dependency_validation",
@@ -1472,9 +1669,19 @@
       "tests": [
         "BT-IMP-002"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-011 [Ledger: merged] 9e5db04fe: clinic(P-011): persist authorized author aliases without silent rebinding",
+        "P-018 [Ledger: merged] 46e0c0b16: clinic(P-018): partition clinic route catalogs with parity checks",
+        "P-024 [Ledger: merged] dc197df8b: clinic(P-024): verify PAR model registration and additive upgrades",
+        "P-083 [Ledger: merged] aeb74faf1: clinic(P-083): assign unmatched import deliveries through W13",
+        "P-105 [Ledger: merged] b2fa7b346: clinic(P-105): add synthetic device inventory reconnect replays",
+        "P-181 [Ledger: merged] aa612d66b: clinic(P-181): send optional inventory provenance hints",
+        "P-193 [Ledger: merged] 3331cf1bf: clinic(P-193): resolve import authors from verified DSS headers",
+        "P-194 [Ledger: merged] 00bf65e6f: clinic(P-194): add optional voice hints to import clarification",
+        "P-223 [Ledger: merged] 1c1dd512e: clinic(P-223): document pending Philips import lab evidence"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "dependency_validation",
@@ -1517,9 +1724,17 @@
       "tests": [
         "BT-IMP-003"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-015 [Ledger: merged] 130fc9b14: clinic(P-015): carry keep/set overrides and tri-state ASR on import intents",
+        "P-018 [Ledger: merged] 46e0c0b16: clinic(P-018): partition clinic route catalogs with parity checks",
+        "P-024 [Ledger: merged] dc197df8b: clinic(P-024): verify PAR model registration and additive upgrades",
+        "P-084 [Ledger: merged] af36af460: clinic(P-084): apply device import metadata and ASR mode",
+        "P-115 [Ledger: merged] 92a978696, 7c2b83ab3: clinic(P-115): queue and retry selected import snapshots",
+        "P-128 [Ledger: merged] 30e2520b4: clinic(P-128): send selected device dictations from inventory",
+        "P-223 [Ledger: merged] 1c1dd512e: clinic(P-223): document pending Philips import lab evidence"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -1561,9 +1776,18 @@
       "tests": [
         "BT-IMP-004"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-013 [Ledger: merged] 7aed6e934: clinic(P-013): store inventory hint provenance without guessing EOL",
+        "P-024 [Ledger: merged] dc197df8b: clinic(P-024): verify PAR model registration and additive upgrades",
+        "P-094 [Ledger: merged] c094c09e7: clinic(P-094): return and update autosend and EOL flags",
+        "P-105 [Ledger: merged] b2fa7b346: clinic(P-105): add synthetic device inventory reconnect replays",
+        "P-181 [Ledger: merged] aa612d66b: clinic(P-181): send optional inventory provenance hints",
+        "P-207 [Ledger: merged] d8cdcede3, 231780734: clinic(P-207): wire EOL autosend to agent inventory",
+        "P-217 [Ledger: merged] ebc4b14e8: clinic(P-217): configure import autosend and show EOL status",
+        "P-223 [Ledger: merged] 1c1dd512e: clinic(P-223): document pending Philips import lab evidence"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -1604,9 +1828,16 @@
       "tests": [
         "BT-IMP-005"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-018 [Ledger: merged] 46e0c0b16: clinic(P-018): partition clinic route catalogs with parity checks",
+        "P-105 [Ledger: merged] b2fa7b346: clinic(P-105): add synthetic device inventory reconnect replays",
+        "P-139 [Ledger: merged] 419db0068: clinic(P-139): gate and record manual source cleanup requests",
+        "P-223 [Ledger: merged] 1c1dd512e: clinic(P-223): document pending Philips import lab evidence",
+        "P-262 [Ledger: merged] 0a522eecc: clinic(P-262): gate machine cleanup on source policy and verified backup",
+        "P-263 [Ledger: merged] ea860ee4b: clinic(P-263): add source cleanup controls"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -1647,9 +1878,16 @@
       "tests": [
         "BT-IMP-006"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-014 [Ledger: merged] 53e458614: clinic(P-014): extend import source backup options",
+        "P-024 [Ledger: merged] dc197df8b: clinic(P-024): verify PAR model registration and additive upgrades",
+        "P-117 [Ledger: merged] bee919c8f, 9dd832821, 120723219: clinic(P-117): persist import source backup settings and preview retention",
+        "P-129 [Ledger: merged] b64cdf48b, daf3e555b: clinic(P-129): verify backup copies before agent upload",
+        "P-140 [Ledger: merged] 659c62c4b: clinic(P-140): configure import source backups in the existing form",
+        "P-223 [Ledger: merged] 1c1dd512e: clinic(P-223): document pending Philips import lab evidence"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "dependency_validation",
@@ -1693,14 +1931,28 @@
       "tests": [
         "BT-IMP-007"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "partial",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-018 [Ledger: merged] 46e0c0b16: clinic(P-018): partition clinic route catalogs with parity checks",
+        "P-095 [Ledger: merged] c9485cf4d: clinic(P-095): decode AMR-NB and AMR-WB from magic bytes"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "dependency_validation",
       "feasibility_is_implementation_proof": false,
-      "scope_waived": false
+      "scope_waived": false,
+      "owner_scope_deviation_ref": {
+        "register": "planning/owner-scope-deviations.json",
+        "package": "REG-01",
+        "deviations": [
+          "OSD-Q-13"
+        ]
+      },
+      "implementation_gaps": [
+        "nicht umgesetzte Pakete: P-082 (nicht im Ledger: nie dispatcht oder verworfen), P-127 (Ledger merged, aber kein Commit in der Integrationshistorie; SA-04 hat die Dokumentaufnahme entfernt), P-182 (nicht im Ledger: nie dispatcht oder verworfen), P-198 (nicht im Ledger: nie dispatcht oder verworfen), P-225 (nicht im Ledger: nie dispatcht oder verworfen)",
+        "Owner-Abweichung OSD-Q-13 (REG-01)"
+      ]
     },
     {
       "id": "PAR-IMP-008",
@@ -1737,9 +1989,14 @@
       "tests": [
         "BT-IMP-008"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-018 [Ledger: merged] 46e0c0b16: clinic(P-018): partition clinic route catalogs with parity checks",
+        "P-130 [Ledger: merged] 441611ebb, 775ad0585, e7bb93a2e: clinic(P-130): add dropfolder source CRUD API",
+        "P-149 [Ledger: merged] 506155147: clinic(P-149): manage dropfolder configurations in the import view",
+        "P-218 [Ledger: merged] 7906514b7: clinic(P-218): apply dropfolder settings to autosend imports"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -1786,9 +2043,15 @@
       "tests": [
         "BT-IMP-009"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "partial",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-018 [Ledger: merged] 46e0c0b16: clinic(P-018): partition clinic route catalogs with parity checks",
+        "P-105 [Ledger: merged] b2fa7b346: clinic(P-105): add synthetic device inventory reconnect replays",
+        "P-150 [Ledger: merged] c7fc75cbe, a48ea6c5b: clinic(P-150): expose scoped import device observations",
+        "P-156 [Ledger: merged] 6feb92c4e: clinic(P-156): show import device reports and manage stations",
+        "P-223 [Ledger: merged] 1c1dd512e: clinic(P-223): document pending Philips import lab evidence"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "strict_web_conflict",
@@ -1800,7 +2063,10 @@
         "status": "open",
         "satisfies_legacy_clause": false,
         "automatic_acceptance": false
-      }
+      },
+      "implementation_gaps": [
+        "offener Webkonflikt WG-IMP-009"
+      ]
     },
     {
       "id": "PAR-IMP-010",
@@ -1836,9 +2102,15 @@
       "tests": [
         "BT-IMP-010"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "partial",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-018 [Ledger: merged] 46e0c0b16: clinic(P-018): partition clinic route catalogs with parity checks",
+        "P-105 [Ledger: merged] b2fa7b346: clinic(P-105): add synthetic device inventory reconnect replays",
+        "P-160 [Ledger: merged] 4096c438d, 5bc10b123: clinic(P-160): add firmware catalog and inventory comparison API",
+        "P-168 [Ledger: merged] efb8d9ff3: clinic(P-168): show read-only firmware catalog and version comparison",
+        "P-223 [Ledger: merged] 1c1dd512e: clinic(P-223): document pending Philips import lab evidence"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "strict_web_conflict",
@@ -1850,7 +2122,10 @@
         "status": "open",
         "satisfies_legacy_clause": false,
         "automatic_acceptance": false
-      }
+      },
+      "implementation_gaps": [
+        "offener Webkonflikt WG-IMP-010"
+      ]
     },
     {
       "id": "PAR-WF-001",
@@ -1887,9 +2162,17 @@
       "tests": [
         "BT-WF-001"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-002 [Ledger: merged] 536b5878d: clinic(P-002): add nullable assignment timestamp migration",
+        "P-024 [Ledger: merged] dc197df8b: clinic(P-024): verify PAR model registration and additive upgrades",
+        "P-026 [Ledger: merged] e42dffcc0, 7ca174131: clinic(P-026): route worklist open by role",
+        "P-041 [Ledger: merged] 377bb3ea8: clinic(P-041): stamp assignment time and the assigned typist",
+        "P-068 [Ledger: merged] 35150b6e2, 9e06957d2: clinic(P-068): show scoped worklist metadata columns",
+        "P-075 [Ledger: merged] c1d6f75af, d3bf8b863, 93b36fc6d: clinic(P-075): cover author-to-export browser journey",
+        "X-KIS-2 [Ledger: merged] 8407dffd7: clinic(X-KIS-2): show authorized dictations for a KIS case handoff"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -1930,9 +2213,11 @@
       "tests": [
         "BT-WF-002"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-077 [Ledger: merged] 516a7b9d5: clinic(P-077): scope worklist refresh and editor F5"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -1972,9 +2257,13 @@
       "tests": [
         "BT-WF-003"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-050 [Ledger: merged] 230b5b00e: clinic(P-050): highlight authorized worklist search metadata",
+        "P-051 [Ledger: merged] 60b43ad4f: clinic(P-051): offer only supported worklist filter fields",
+        "X-KIS-2 [Ledger: merged] 8407dffd7: clinic(X-KIS-2): show authorized dictations for a KIS case handoff"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -2016,9 +2305,11 @@
       "tests": [
         "BT-WF-004"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-052 [Ledger: merged] a0cc79eab: clinic(P-052): persist ordered grouping and expose column move controls"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -2060,9 +2351,13 @@
       "tests": [
         "BT-WF-005"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-005 [Ledger: merged] 4537b8a53: clinic(P-005): validate bounded notes with rename permission and content-free audit",
+        "P-027 [Ledger: merged] 9bee658c8: clinic(P-027): version dictation notes under rename",
+        "P-088 [Ledger: merged] c6d7a3580: clinic(P-088): Diktatangaben im Detail bearbeitbar machen"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -2102,9 +2397,12 @@
       "tests": [
         "BT-WF-006"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-053 [Ledger: merged] 0992ffdee: clinic(P-053): list output receipts and delivery states in history",
+        "P-109 [Ledger: merged] 840338ca2, 95690b7e4: clinic(P-109): open the dictation Verlauf with Strg+I"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -2146,9 +2444,12 @@
       "tests": [
         "BT-WF-007"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-040 [Ledger: merged] 889ff8df6: clinic(P-040): acquire leases on authorized writing opens",
+        "P-075 [Ledger: merged] c1d6f75af, d3bf8b863, 93b36fc6d: clinic(P-075): cover author-to-export browser journey"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -2191,9 +2492,12 @@
       "tests": [
         "BT-WF-008"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-037 [Ledger: merged] ca897d590: clinic(P-037): record route and editor receipts for seven parity rows",
+        "P-075 [Ledger: merged] c1d6f75af, d3bf8b863, 93b36fc6d: clinic(P-075): cover author-to-export browser journey"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -2239,9 +2543,12 @@
       "tests": [
         "BT-WF-009"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-033 [Ledger: merged] 10c5772b0: clinic(P-033): version acceptance pool and deny ids on the policy API",
+        "P-054 [Ledger: merged] b337e6f50: clinic(P-054): edit acceptance author pools and exclusions"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -2280,9 +2587,11 @@
       "tests": [
         "BT-WF-010"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-028 [Ledger: merged] b40382625: clinic(P-028): list waiting cases for authorised reviewers"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -2324,14 +2633,32 @@
       "tests": [
         "BT-WF-011"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "partial",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-035 [Ledger: merged] f2767dcce: clinic(P-035): keep failed file exports visible per target",
+        "P-038 [Ledger: merged] 08e18e1b4: clinic(P-038): exercise MockKIS grant, ACK and UNKNOWN fixtures",
+        "P-055 [Ledger: merged] 1a13698be: clinic(P-055): add deliberate finish and output confirmations",
+        "P-075 [Ledger: merged] c1d6f75af, d3bf8b863, 93b36fc6d: clinic(P-075): cover author-to-export browser journey",
+        "P-107 [Ledger: merged] 9106f1383, ee61d9333: clinic(P-107): mount finish dialog in review and correction",
+        "X-KIS-1 [Ledger: merged] b4448a10f: clinic(X-KIS-1): default KIS delivery to read-only"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
       "feasibility_is_implementation_proof": false,
-      "scope_waived": false
+      "scope_waived": false,
+      "owner_scope_deviation_ref": {
+        "register": "planning/owner-scope-deviations.json",
+        "package": "REG-01",
+        "deviations": [
+          "OSD-Q-05"
+        ]
+      },
+      "implementation_gaps": [
+        "nicht umgesetzte Pakete: P-187 (nicht im Ledger: nie dispatcht oder verworfen)",
+        "Owner-Abweichung OSD-Q-05 (REG-01)"
+      ]
     },
     {
       "id": "PAR-WF-012",
@@ -2368,14 +2695,31 @@
       "tests": [
         "BT-WF-012"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "partial",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-006 [Ledger: merged] 0edbdc694: clinic(P-006): align central policy with granular action grants",
+        "P-030 [Ledger: merged] ffea7bdce: clinic(P-030): wire rename, priority and reopen to their own grants",
+        "P-038 [Ledger: merged] 08e18e1b4: clinic(P-038): exercise MockKIS grant, ACK and UNKNOWN fixtures",
+        "P-047 [Ledger: merged] 977ea149b, 6ce864d70: clinic(P-047): expose and verify separate action grants",
+        "P-056 [Ledger: merged] 42ab5ed59: clinic(P-056): append a working revision on reopen"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
       "feasibility_is_implementation_proof": false,
-      "scope_waived": false
+      "scope_waived": false,
+      "owner_scope_deviation_ref": {
+        "register": "planning/owner-scope-deviations.json",
+        "package": "REG-01",
+        "deviations": [
+          "OSD-Q-05"
+        ]
+      },
+      "implementation_gaps": [
+        "nicht umgesetzte Pakete: P-078 (nicht im Ledger: nie dispatcht oder verworfen), P-187 (nicht im Ledger: nie dispatcht oder verworfen)",
+        "Owner-Abweichung OSD-Q-05 (REG-01)"
+      ]
     },
     {
       "id": "PAR-WF-013",
@@ -2417,9 +2761,14 @@
       "tests": [
         "BT-WF-013"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-057 [Ledger: merged] 99b654814: clinic(P-057): archive finished dictations after release retention",
+        "P-069 [Ledger: merged] 7b8d4ca9a: clinic(P-069): project retention archives into the workflow",
+        "P-110 [Ledger: merged] e5f7ced90, 75f9c5e0a, f473a0d15, 86cac5c2d, 4fc36dd5e, 4361e8c28: clinic(P-110): group archived dictations and allow guarded reopen",
+        "P-125 [Ledger: merged] 593c054ac, 085b6c3a9, 2557c7da0: clinic(P-125): implement non-destructive deletion-request disposition"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -2463,14 +2812,33 @@
       "tests": [
         "BT-WF-014"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "partial",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-018 [Ledger: merged] 46e0c0b16: clinic(P-018): partition clinic route catalogs with parity checks",
+        "P-019 [Ledger: merged] 90ff85626: clinic(P-019): store versioned per-account notification choices",
+        "P-024 [Ledger: merged] dc197df8b: clinic(P-024): verify PAR model registration and additive upgrades",
+        "P-058 [Ledger: merged] 65d22abb9, 345d9c945: clinic(P-058): expose in-app notification preferences",
+        "P-059 [Ledger: merged] 211170d45: clinic(P-059): render and navigate workflow notices",
+        "P-070 [Ledger: merged] d3ef86233, 6eb620702: clinic(P-070): respect in-app workflow notification choices",
+        "P-079 [Ledger: merged] 769614325, 70e26b74b: clinic(P-079): deliver workflow notices from committed receipts"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
       "feasibility_is_implementation_proof": false,
-      "scope_waived": false
+      "scope_waived": false,
+      "owner_scope_deviation_ref": {
+        "register": "planning/owner-scope-deviations.json",
+        "package": "REG-01",
+        "deviations": [
+          "OSD-Q-07"
+        ]
+      },
+      "implementation_gaps": [
+        "nicht umgesetzte Pakete: P-089 (nicht im Ledger: nie dispatcht oder verworfen), P-212 (nicht im Ledger: nie dispatcht oder verworfen)",
+        "Owner-Abweichung OSD-Q-07 (REG-01)"
+      ]
     },
     {
       "id": "PAR-COR-001",
@@ -2507,14 +2875,23 @@
       "tests": [
         "BT-COR-001"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "partial",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-018 [Ledger: merged] 46e0c0b16: clinic(P-018): partition clinic route catalogs with parity checks",
+        "P-031 [Ledger: merged] bc8ab1194, e46a74036: clinic(P-031): bind template reads to the assigned dictation",
+        "P-043 [Ledger: merged] e6e1f96cc: clinic(P-043): preview documents without replacing saved text",
+        "P-064 [Ledger: merged] e86a7ab14, 4384c364d, bb5cb4a96: clinic(P-064): preview and insert correction documents",
+        "P-133 [Ledger: merged] 7085a3fca, 702a62c61: clinic(P-133): make the correction player movable"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
       "feasibility_is_implementation_proof": false,
-      "scope_waived": false
+      "scope_waived": false,
+      "implementation_gaps": [
+        "nicht umgesetzte Pakete: P-127 (Ledger merged, aber kein Commit in der Integrationshistorie; SA-04 hat die Dokumentaufnahme entfernt)"
+      ]
     },
     {
       "id": "PAR-COR-002",
@@ -2550,9 +2927,16 @@
       "tests": [
         "BT-COR-002"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-003 [Ledger: merged] d044c08db: clinic(P-003): declare additive correction snapshot payloads",
+        "P-032 [Ledger: merged] 27776b459: clinic(P-032): save canonical document in one correction transaction",
+        "P-044 [Ledger: merged] f031edbc4: clinic(P-044): expose canonical document on correction save",
+        "P-065 [Ledger: merged] d13fbccf9, 4f438b0bf: clinic(P-065): preserve segment audio through canonical document moves",
+        "P-072 [Ledger: merged] 448fbcb7c: clinic(P-072): adapt rich text to correction saves and audio",
+        "P-085 [Ledger: merged] 1aa8c46ab, edee2b503: clinic(P-085): mount correction document in the writing workspace"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "dependency_validation",
@@ -2591,9 +2975,16 @@
       "tests": [
         "BT-COR-003"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-010 [Ledger: merged] 8c7373510: clinic(P-010): persist revision-bound recognition evidence",
+        "P-024 [Ledger: merged] dc197df8b: clinic(P-024): verify PAR model registration and additive upgrades",
+        "P-080 [Ledger: merged] a32937832, cf6037f88: clinic(P-080): wire sourced recognition evidence",
+        "P-090 [Ledger: merged] b6f818897: clinic(P-090): play sourced recognition marks in correction waveform",
+        "P-111 [Ledger: merged] 54a85b633: clinic(P-111): add zoom and visibility controls to correction waveform",
+        "S-REC-1 [Ledger: merged] 409ea0dbd: clinic(S-REC-1): show revision-bound ASR recognition marks"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "dependency_validation",
@@ -2633,9 +3024,13 @@
       "tests": [
         "BT-COR-004"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-060 [Ledger: merged] 50d49ec2b: clinic(P-060): reset playback tempo to 1.0 by right click or Delete/Backspace",
+        "P-106 [Ledger: merged] eea9d0c6f: clinic(P-106): replay synthetic keyboard-pedal events across focus changes",
+        "P-230 [Ledger: merged] 65d7c13b0: clinic(P-230): prepare pedal and handmic lab evidence"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "dependency_validation",
@@ -2680,12 +3075,18 @@
       ],
       "implementation_status": "partial",
       "reference_evidence": [],
-      "target_evidence": ["P-145: tests/clinic/test_cor_backstep_browser.py (lokaler Chromium-Test mit synthetischem Audio für zeitbasierten Rücksprung)"],
+      "target_evidence": [
+        "P-145: tests/clinic/test_cor_backstep_browser.py (lokaler Chromium-Test mit synthetischem Audio für zeitbasierten Rücksprung)",
+        "P-145 [Ledger: merged] bcb96d773: clinic(P-145): configure correction playback backstep"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "dependency_validation",
       "feasibility_is_implementation_proof": false,
-      "scope_waived": false
+      "scope_waived": false,
+      "implementation_gaps": [
+        "bereits vorher partial"
+      ]
     },
     {
       "id": "PAR-COR-006",
@@ -2721,9 +3122,12 @@
       "tests": [
         "BT-COR-006"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-037 [Ledger: merged] ca897d590: clinic(P-037): record route and editor receipts for seven parity rows",
+        "P-075 [Ledger: merged] c1d6f75af, d3bf8b863, 93b36fc6d: clinic(P-075): cover author-to-export browser journey"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -2763,9 +3167,11 @@
       "tests": [
         "BT-COR-007"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-061 [Ledger: merged] 5e087dfb0: clinic(P-061): name audio indices in the marks drawer (PAR-COR-007)"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -2804,9 +3210,11 @@
       "tests": [
         "BT-COR-008"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-037 [Ledger: merged] ca897d590: clinic(P-037): record route and editor receipts for seven parity rows"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "dependency_validation",
@@ -2851,9 +3259,15 @@
       "tests": [
         "BT-COR-009"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-018 [Ledger: merged] 46e0c0b16: clinic(P-018): partition clinic route catalogs with parity checks",
+        "P-155 [Ledger: merged] 8c85461f4, 9b1faee2d: clinic(P-155): add case conversion for the correction selection",
+        "P-177 [Ledger: merged] 2ccd581a2: clinic(P-177): register pending vocabulary proposal commands",
+        "P-204 [Ledger: merged] 033d53cb3: clinic(P-204): bind the editor phrase mark to one pending vocabulary proposal",
+        "P-213 [Ledger: merged] 57c96f85f: clinic(P-213): add vocabulary proposals to the correction workspace"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -2893,9 +3307,11 @@
       "tests": [
         "BT-COR-010"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-037 [Ledger: merged] ca897d590: clinic(P-037): record route and editor receipts for seven parity rows"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -2935,9 +3351,13 @@
       "tests": [
         "BT-VOC-001"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-018 [Ledger: merged] 46e0c0b16: clinic(P-018): partition clinic route catalogs with parity checks",
+        "P-209 [Ledger: merged] c8ab76f6a, 1af82ac82: clinic(P-209): edit vocabulary entries with optimistic versioning",
+        "P-220 [Ledger: merged] 2e2edd61a: clinic(P-220): add vocabulary entry dialog"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -2973,9 +3393,12 @@
       "tests": [
         "BT-VOC-002"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-176 [Ledger: merged] 7b9a1c850: clinic(P-176): vocabulary import encoding and dry_run preview",
+        "P-201 [Ledger: merged] d95df4d61: clinic(P-201): add word-list preview, import report and UTF-8 downloads"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -3015,14 +3438,27 @@
       "tests": [
         "BT-VOC-003"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "partial",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-185 [Ledger: merged] c1ef84acc: clinic(P-185): report unavailable decoder suppression",
+        "P-236 [Ledger: merged] 384c36b78: clinic(P-236): show unavailable ASR word suppression"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "dependency_validation",
       "feasibility_is_implementation_proof": false,
-      "scope_waived": false
+      "scope_waived": false,
+      "owner_scope_deviation_ref": {
+        "register": "planning/owner-scope-deviations.json",
+        "package": "REG-01",
+        "deviations": [
+          "OSD-Q-18"
+        ]
+      },
+      "implementation_gaps": [
+        "Owner-Abweichung OSD-Q-18 (REG-01)"
+      ]
     },
     {
       "id": "PAR-VOC-004",
@@ -3056,9 +3492,17 @@
       "tests": [
         "BT-VOC-004"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-018 [Ledger: merged] 46e0c0b16: clinic(P-018): partition clinic route catalogs with parity checks",
+        "P-177 [Ledger: merged] 2ccd581a2: clinic(P-177): register pending vocabulary proposal commands",
+        "P-178 [Ledger: merged] 532f5995b: clinic(P-178): caution word matching with revision-bound confirmations (PAR-VOC-004)",
+        "P-189 [Ledger: merged] e49ed7cbf: clinic(P-189): gate release on revision-bound review markers",
+        "P-192 [Ledger: merged] 99fac021b: clinic(P-192): administer caution-word lists (global baseline and pool additions)",
+        "P-210 [Ledger: merged] 647b91a4f, 9714b12e3, e8f3fdece: clinic(P-210): Autorenpool-Vorschläge und Prüfbereich ergänzen",
+        "P-242 [Ledger: merged] a37387c68: clinic(P-242): mount review-marker confirmation at the affected span in the editor"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -3101,9 +3545,12 @@
       "tests": [
         "BT-VOC-005"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-202 [Ledger: merged] 161f702b3: clinic(P-202): capture session vocabulary reviews and list open items",
+        "P-211 [Ledger: merged] 0dd44f1ef: clinic(P-211): Review vocabulary changes when editing sessions end"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -3142,9 +3589,13 @@
       "tests": [
         "BT-VOC-006"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-018 [Ledger: merged] 46e0c0b16: clinic(P-018): partition clinic route catalogs with parity checks",
+        "P-221 [Ledger: merged] 06a6f0059: clinic(P-221): search spoken vocabulary and bulk-delete with versions",
+        "P-228 [Ledger: merged] b243cf8a9: clinic(P-228): edit selected phrases and confirm vocabulary deletion"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -3184,9 +3635,11 @@
       "tests": [
         "BT-VOC-007"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-179 [Ledger: merged] c7eaee271: clinic(P-179): add pronunciation hints panel to vocabulary"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "dependency_validation",
@@ -3230,9 +3683,14 @@
       "tests": [
         "BT-VOC-008"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-018 [Ledger: merged] 46e0c0b16: clinic(P-018): partition clinic route catalogs with parity checks",
+        "P-247 [Ledger: merged] 4e0c2e93a: clinic(P-247): versioned command export/import with conflict confirmation and allowlisted hooks",
+        "P-252 [Ledger: merged] a4033ca9f, 25b87ee9e: clinic(P-252): expose scoped text blocks and editor insertion",
+        "P-255 [Ledger: merged] fa1f1a786, 3d4f5fb5b, 4e9359584, 8b595f75a, f4c2a9ad4, 2a6271a61, ea7c8b45c, 07ec39745, f7f01fa82, 2522540f6, c9697738e, 1adfa6fa5, b52f05c19, 918c3bd9c, 3b215c51b, 1f81ceee7, 62c773f36, 1e9a896e2, 028e309e3, 4424af30e, d19a16819, a4c08fc96, 8ae005d8e, 33e0015dd, 325ab54e7, c6c765f95, 685e838cd, ce69bbb1d, 2e7348ecd, 4652172bb, 8e76bfdce, 1ac295131, f75ad7414, 1d22dc3e2, 636ab1c8d, 875ca78b0, d8860e026, 1f03bafa7, cde3caf34, d04d1c76a, 7ff4bf5f7, cfd2f3af6, 5968b2ac9, fb0fd0c3c, a561e6dab, 4263ca547, f443a4d4f, ce0b4babe, cd1f569ce, 4fe8a6b6f, 593370287, 8b8015931, 7c34ad315, 75ee186b4, 6e1486d6c, 48b613c03, b3e40d64b, b83968e8a, a19ecffc5, 762c21f81, 33d224620, 64a2829a6, 4b4f57e58, 24bafd5e3, 4ea1b4350, e7bb93a2e, 775ad0585, c7b0ca289, aca228aff, 9aef371c1, 7a1e174c3, 21a73196c, ba3328609, 20069ba13, 552e87094, 63bba0ede, 0b0b54d8e, 3f658c4ea, 9c6a99c95, b7f717257, d4db0f56c, 681a878f9, 0a963e27d, 14c258fae, 3a3f62ed2, 68d1db8f5, cb6261c84, aa9c66fb3, 7c2b83ab3, 4ab3e7b5b, e8f3fdece, e5d71e030, 6567a208b, c0063eedc, 9ffd26485, be4646c6d, 88d726aaf, 5db3b2a8f, 868808ef3, 0e8381926, 5b9c32789, 4f32c727c, 12c5c4957, cd368cfaa, 9339b54e4, 75e32d501, 702a62c61, 6cde3bbc8, eec51d89b, 4a0046cd7, 84d5b7428, fc034eb4e, 16be9f539, aa070b566, 353d40433, 81f324f90, 4a84731cd, 831bb2179, c9fcd673c, 80114a631, 2b1e58290, 82716f69e, 6e97b0bd2, 0f62f93f3, 09c01157f, 482213800, 79d774237, 2d114be2c, a3b0898a0, 6bc472bc5, 65b550ca0, 96ba07ce3, 886e53ea2, 5e576271c, 98a1c4b8b, 43be25892, 5e4e5b965, ce66be6c8, 6ff43aebe, a8128faf1, 1cff1e4ea, 5760ddd6e, aff34a0e5, d9035e84e, 9448a0617, 40e652d91, 19f637a7e, 3be6d7d10, 18f292081, c9d4f3103, b0542ddd9, 1271fdd42, 4d16006bc, 4176b2a3f, cada92cd5, 640e1066e, 95690b7e4, 64b6a1c68, 1af82ac82, fd3b22275, 57a61bcdc, 4e856442e, cc3b634d3, 658dbcf35, 140edb6c3, dfebd5dbf, 2b1a8bf14, 03bb97f76, c07801012, 410ce8754, 9714b12e3, cc6526dd3, 0721b98b9, 58608dd74, 91721f4c5, 63fa28e6e, 62204eb00, 20d986c94, 9e06957d2, 52903c621, 8190154cd, a6954759e, e8ca5f0c1, 9f66e63d5, da68eac22, aa9c3b420, bd5034336, ea45deff6, 784e30122, a4cd06f04, 191d10c61, 37b2221d2, e2fdcbd07, 188fa9a22, 0f005b622, 663f2436e, e290c250c, 1ce9d627e, dd8fb2c3f, 345d9c945, 01f31cdf0, d2123894e, a4047ca2f, 3effa4899, e50dbc286, 120723219, 9dd832821, a59355729, a05bfed03, c929bd090, 14232a459, a8690b3f7, db244aa02, 62829fd77, ab5ad3971, 711f3c1c1, 4c9356edd, 656a9fc85, 8c02bc2d2, 3e30de531, c3a97ed97, 4e8f94929, 1b28ad379, 7c9742eea, b1bdc6a29, 51dc0989a, 9693c626a, 3331cf1bf, c5f70d0b8, 516a7b9d5, d595affc1, 61d23f096, a37387c68, bcb96d773, e6e1f96cc, c3ddfbaa2, 06a6f0059, 7085a3fca, c8ab76f6a, 9b061cec2, 9d1b74943, 7bcf01e9e, 647b91a4f, 92a978696, af5f4bc16, 9e846c1e0, 99fac021b, d6dc99544, 441611ebb, 23ab0d355, 840338ca2, febc5c27c, 033d53cb3, 65d22abb9, 35150b6e2, a3e6e2cc3, 161f702b3, 384c36b78, 0436cbb1f, ece555028, 8e5583159, bee919c8f, e21dd4040: Merge remote-tracking branch 'fork/dev' into clinic/par-p-252-scoped-text-blocks"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "dependency_validation",
@@ -3276,9 +3734,12 @@
       "tests": [
         "BT-ASR-001"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-037 [Ledger: merged] ca897d590: clinic(P-037): record route and editor receipts for seven parity rows",
+        "P-250 [Ledger: merged] c3a97ed97: clinic(P-250): show the observed ASR engine for a job"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -3318,9 +3779,11 @@
       "tests": [
         "BT-ASR-002"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-100 [Ledger: merged] 4244e56b5: clinic(P-100): persist ASR source mappings and save rules"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "dependency_validation",
@@ -3358,9 +3821,14 @@
       "tests": [
         "BT-ASR-003"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-018 [Ledger: merged] 46e0c0b16: clinic(P-018): partition clinic route catalogs with parity checks",
+        "P-121 [Ledger: merged] c91237faf: clinic(P-121): store own ASR wait minutes and shutdown",
+        "P-141 [Ledger: merged] 8e5583159: clinic(P-141): allow editors to skip the ASR wait",
+        "P-169 [Ledger: merged] d965aaff7: clinic(P-169): offer manual writing after recognition wait"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -3399,9 +3867,12 @@
       "tests": [
         "BT-ASR-004"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-122 [Ledger: merged] 0d29c1030: clinic(P-122): separate adaptation proof from training runs",
+        "P-186 [Ledger: merged] e46280907: clinic(P-186): prove the local adaptation provider on reviewed pairs"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "dependency_validation",
@@ -3440,9 +3911,11 @@
       "tests": [
         "BT-ASR-005"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-101 [Ledger: merged] b6c1cb4bb: clinic(P-101): accept training window and data floors"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "dependency_validation",
@@ -3486,9 +3959,11 @@
       "tests": [
         "BT-ASR-006"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-100 [Ledger: merged] 4244e56b5: clinic(P-100): persist ASR source mappings and save rules"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "dependency_validation",
@@ -3530,9 +4005,13 @@
       "tests": [
         "BT-ASR-007"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-172 [Ledger: merged] 0978ba0ca: clinic(P-172): reject uploads whose bytes do not match the declared audio format",
+        "P-230 [Ledger: merged] 65d7c13b0: clinic(P-230): prepare pedal and handmic lab evidence",
+        "P-241 [Ledger: merged] dba9754eb: clinic(P-241): confirm microphone changes at recording boundaries"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "dependency_validation",
@@ -3574,14 +4053,36 @@
       "tests": [
         "BT-EXP-001"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "partial",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-017 [Ledger: merged] e988e87d1: clinic(P-017): persist versioned output preferences",
+        "P-018 [Ledger: merged] 46e0c0b16: clinic(P-018): partition clinic route catalogs with parity checks",
+        "P-024 [Ledger: merged] dc197df8b: clinic(P-024): verify PAR model registration and additive upgrades",
+        "P-038 [Ledger: merged] 08e18e1b4: clinic(P-038): exercise MockKIS grant, ACK and UNKNOWN fixtures",
+        "P-042 [Ledger: merged] 9ccf80f83: clinic(P-042): download the rendered export of one released dictation",
+        "P-063 [Ledger: merged] 592c97024, 7d2a9be49: clinic(P-063): expose ready file downloads in output view",
+        "P-075 [Ledger: merged] c1d6f75af, d3bf8b863, 93b36fc6d: clinic(P-075): cover author-to-export browser journey",
+        "P-081 [Ledger: merged] 9b061cec2: clinic(P-081): save per-user output format preferences",
+        "P-091 [Ledger: merged] 6d1edef68: clinic(P-091): persist output defaults and start selected files",
+        "X-KIS-1 [Ledger: merged] b4448a10f: clinic(X-KIS-1): default KIS delivery to read-only"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
       "feasibility_is_implementation_proof": false,
-      "scope_waived": false
+      "scope_waived": false,
+      "owner_scope_deviation_ref": {
+        "register": "planning/owner-scope-deviations.json",
+        "package": "REG-01",
+        "deviations": [
+          "OSD-Q-05"
+        ]
+      },
+      "implementation_gaps": [
+        "nicht umgesetzte Pakete: P-187 (nicht im Ledger: nie dispatcht oder verworfen)",
+        "Owner-Abweichung OSD-Q-05 (REG-01)"
+      ]
     },
     {
       "id": "PAR-EXP-002",
@@ -3615,9 +4116,15 @@
       "tests": [
         "BT-EXP-002"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-007 [Ledger: merged] f03f3e087, 450abebc3, 54de71a38: clinic(P-007): persist scoped clipboard claims and outcomes",
+        "P-024 [Ledger: merged] dc197df8b: clinic(P-024): verify PAR model registration and additive upgrades",
+        "P-167 [Ledger: merged] 5b9db2264, fe812312f: clinic(P-167): use canonical snapshots for bundle and clipboard output",
+        "P-190 [Ledger: merged] a5a70cda5: clinic(P-190): Bind released clipboard and label working copies",
+        "P-205 [Ledger: merged] 79f9ba234, c68b1ee95: clinic(P-205): Verify working-copy clipboard and file output in Chromium"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "dependency_validation",
@@ -3658,9 +4165,11 @@
       "tests": [
         "BT-EXP-003"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-029 [Ledger: merged] fe548f88e: clinic(P-029): bind RTF export to the released revision"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "dependency_validation",
@@ -3702,9 +4211,12 @@
       "tests": [
         "BT-EXP-004"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "partial",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-071 [Ledger: merged] 0436cbb1f: clinic(P-071): export a released dictation into a permitted template",
+        "P-112 [Ledger: merged] a72e7350f, a9bcb05d3: clinic(P-112): expose DOCX/ODT templates, mode selection and 422 mark errors in output view"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "strict_web_conflict",
@@ -3716,7 +4228,10 @@
         "status": "open",
         "satisfies_legacy_clause": false,
         "automatic_acceptance": false
-      }
+      },
+      "implementation_gaps": [
+        "offener Webkonflikt WG-EXP-004"
+      ]
     },
     {
       "id": "PAR-EXP-005",
@@ -3753,9 +4268,15 @@
       "tests": [
         "BT-EXP-005"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "partial",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-018 [Ledger: merged] 46e0c0b16: clinic(P-018): partition clinic route catalogs with parity checks",
+        "P-042 [Ledger: merged] 9ccf80f83: clinic(P-042): download the rendered export of one released dictation",
+        "P-063 [Ledger: merged] 592c97024, 7d2a9be49: clinic(P-063): expose ready file downloads in output view",
+        "P-071 [Ledger: merged] 0436cbb1f: clinic(P-071): export a released dictation into a permitted template",
+        "P-112 [Ledger: merged] a72e7350f, a9bcb05d3: clinic(P-112): expose DOCX/ODT templates, mode selection and 422 mark errors in output view"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "strict_web_conflict",
@@ -3767,7 +4288,10 @@
         "status": "open",
         "satisfies_legacy_clause": false,
         "automatic_acceptance": false
-      }
+      },
+      "implementation_gaps": [
+        "offener Webkonflikt WG-EXP-005"
+      ]
     },
     {
       "id": "PAR-EXP-006",
@@ -3804,9 +4328,13 @@
       "tests": [
         "BT-EXP-006"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-018 [Ledger: merged] 46e0c0b16: clinic(P-018): partition clinic route catalogs with parity checks",
+        "P-092 [Ledger: merged] febc5c27c: clinic(P-092): wire export filenames and server alias placement",
+        "P-126 [Ledger: merged] 8f2c2895a: clinic(P-126): add named downloads and approved output destinations"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "dependency_validation",
@@ -3847,9 +4375,17 @@
       "tests": [
         "BT-EXP-007"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "partial",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-007 [Ledger: merged] f03f3e087, 450abebc3, 54de71a38: clinic(P-007): persist scoped clipboard claims and outcomes",
+        "P-018 [Ledger: merged] 46e0c0b16: clinic(P-018): partition clinic route catalogs with parity checks",
+        "P-024 [Ledger: merged] dc197df8b: clinic(P-024): verify PAR model registration and additive upgrades",
+        "P-042 [Ledger: merged] 9ccf80f83: clinic(P-042): download the rendered export of one released dictation",
+        "P-063 [Ledger: merged] 592c97024, 7d2a9be49: clinic(P-063): expose ready file downloads in output view",
+        "P-167 [Ledger: merged] 5b9db2264, fe812312f: clinic(P-167): use canonical snapshots for bundle and clipboard output",
+        "P-238 [Ledger: merged] e2f7d8953, 4b4fafe57, 1d2e74f5e: clinic(P-238): add released handoff from Live"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "strict_web_conflict",
@@ -3861,7 +4397,10 @@
         "status": "open",
         "satisfies_legacy_clause": false,
         "automatic_acceptance": false
-      }
+      },
+      "implementation_gaps": [
+        "offener Webkonflikt WG-EXP-007"
+      ]
     },
     {
       "id": "PAR-EXP-008",
@@ -3896,14 +4435,27 @@
       "tests": [
         "BT-EXP-008"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "partial",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-038 [Ledger: merged] 08e18e1b4: clinic(P-038): exercise MockKIS grant, ACK and UNKNOWN fixtures"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "dependency_validation",
       "feasibility_is_implementation_proof": false,
-      "scope_waived": false
+      "scope_waived": false,
+      "owner_scope_deviation_ref": {
+        "register": "planning/owner-scope-deviations.json",
+        "package": "REG-01",
+        "deviations": [
+          "OSD-Q-10"
+        ]
+      },
+      "implementation_gaps": [
+        "nicht umgesetzte Pakete: P-134 (nicht im Ledger: nie dispatcht oder verworfen), P-187 (nicht im Ledger: nie dispatcht oder verworfen)",
+        "Owner-Abweichung OSD-Q-10 (REG-01)"
+      ]
     },
     {
       "id": "PAR-EXP-009",
@@ -3938,9 +4490,12 @@
       "tests": [
         "BT-EXP-009"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "partial",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-018 [Ledger: merged] 46e0c0b16: clinic(P-018): partition clinic route catalogs with parity checks",
+        "P-113 [Ledger: merged] c5f70d0b8: clinic(P-113): authorize and verify original audio downloads"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "strict_web_conflict",
@@ -3952,7 +4507,19 @@
         "status": "open",
         "satisfies_legacy_clause": false,
         "automatic_acceptance": false
-      }
+      },
+      "owner_scope_deviation_ref": {
+        "register": "planning/owner-scope-deviations.json",
+        "package": "REG-01",
+        "deviations": [
+          "OSD-Q-11"
+        ]
+      },
+      "implementation_gaps": [
+        "nicht umgesetzte Pakete: P-183 (nicht im Ledger: nie dispatcht oder verworfen), P-214 (nicht im Ledger: nie dispatcht oder verworfen)",
+        "Owner-Abweichung OSD-Q-11 (REG-01)",
+        "offener Webkonflikt WG-EXP-009"
+      ]
     },
     {
       "id": "PAR-EXP-010",
@@ -3988,9 +4555,11 @@
       "tests": [
         "BT-EXP-010"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "partial",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-018 [Ledger: merged] 46e0c0b16: clinic(P-018): partition clinic route catalogs with parity checks"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "strict_web_conflict",
@@ -4002,7 +4571,11 @@
         "status": "open",
         "satisfies_legacy_clause": false,
         "automatic_acceptance": false
-      }
+      },
+      "implementation_gaps": [
+        "nicht umgesetzte Pakete: P-127 (Ledger merged, aber kein Commit in der Integrationshistorie; SA-04 hat die Dokumentaufnahme entfernt), P-191 (Ledger blocked; Dokument-Upload nach Q-10/Q-13 unzulässig)",
+        "offener Webkonflikt WG-EXP-010"
+      ]
     },
     {
       "id": "PAR-OPS-001",
@@ -4043,9 +4616,14 @@
       "tests": [
         "BT-OPS-001"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-106 [Ledger: merged] eea9d0c6f: clinic(P-106): replay synthetic keyboard-pedal events across focus changes",
+        "P-222 [Ledger: merged] b1bdc6a29, 7c9742eea: clinic(P-222): wire keyboard pedal into the recorder",
+        "P-229 [Ledger: merged] a845a10a5: clinic(P-229): add optional WebHID foot pedal controls",
+        "P-230 [Ledger: merged] 65d7c13b0: clinic(P-230): prepare pedal and handmic lab evidence"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "dependency_validation",
@@ -4091,9 +4669,14 @@
       "tests": [
         "BT-OPS-002"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-106 [Ledger: merged] eea9d0c6f: clinic(P-106): replay synthetic keyboard-pedal events across focus changes",
+        "P-203 [Ledger: merged] c80e88ca1: clinic(P-203): add allowlisted handmic WebHID pairing and reports",
+        "P-230 [Ledger: merged] 65d7c13b0: clinic(P-230): prepare pedal and handmic lab evidence",
+        "P-257 [Ledger: merged] 0e158f201, bfe91cdf1: clinic(P-257): wire handmic at recording and correction"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "dependency_validation",
@@ -4141,9 +4724,16 @@
       "tests": [
         "BT-OPS-003"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "partial",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-016 [Ledger: merged] f94835a34: clinic(P-016): persist per-user key bindings with versioned resets",
+        "P-018 [Ledger: merged] 46e0c0b16: clinic(P-018): partition clinic route catalogs with parity checks",
+        "P-024 [Ledger: merged] dc197df8b: clinic(P-024): verify PAR model registration and additive upgrades",
+        "P-106 [Ledger: merged] eea9d0c6f: clinic(P-106): replay synthetic keyboard-pedal events across focus changes",
+        "P-142 [Ledger: merged] af5f4bc16: clinic(P-142): expose per-user key-binding preferences",
+        "P-246 [Ledger: merged] db96f8acd: clinic(P-246): add personal browser shortcuts"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "strict_web_conflict",
@@ -4155,7 +4745,10 @@
         "status": "open",
         "satisfies_legacy_clause": false,
         "automatic_acceptance": false
-      }
+      },
+      "implementation_gaps": [
+        "offener Webkonflikt WG-OPS-003"
+      ]
     },
     {
       "id": "PAR-OPS-004",
@@ -4202,9 +4795,11 @@
       "tests": [
         "BT-OPS-004"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "partial",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-254 [Ledger: merged] 85a5422cd: clinic(P-254): add authenticated PWA shortcut destinations"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "strict_web_conflict",
@@ -4216,7 +4811,10 @@
         "status": "open",
         "satisfies_legacy_clause": false,
         "automatic_acceptance": false
-      }
+      },
+      "implementation_gaps": [
+        "offener Webkonflikt WG-OPS-004"
+      ]
     },
     {
       "id": "PAR-OPS-005",
@@ -4254,9 +4852,19 @@
       "tests": [
         "BT-OPS-005"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-018 [Ledger: merged] 46e0c0b16: clinic(P-018): partition clinic route catalogs with parity checks",
+        "P-020 [Ledger: merged] 6b19f966f: clinic(P-020): persist scoped aggregate grants and revocations",
+        "P-021 [Ledger: merged] c55f34a68: clinic(P-021): model usage and history collection retention",
+        "P-024 [Ledger: merged] dc197df8b: clinic(P-024): verify PAR model registration and additive upgrades",
+        "P-099 [Ledger: merged] 4dd71f3d7: clinic(P-099): persist statistics access grants",
+        "P-120 [Ledger: merged] 23ab0d355, e290c250c: clinic(P-120): add versioned statistics grants API",
+        "P-131 [Ledger: merged] 8c9928b51: clinic(P-131): manage aggregate-only statistics access",
+        "P-152 [Ledger: merged] ece555028: clinic(P-152): expose synthetic statistics collection and retention",
+        "P-162 [Ledger: merged] 33cb0ed84: clinic(P-162): add statistics collection controls and coverage"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -4300,9 +4908,12 @@
       "tests": [
         "BT-OPS-006"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-163 [Ledger: merged] 78d712332, 92e0910c6: clinic(P-163): add scoped deadlines, turnaround and usage reports",
+        "P-170 [Ledger: merged] c7e87f00a: clinic(P-170): finish scoped activity report filters and results"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -4344,9 +4955,13 @@
       "tests": [
         "BT-OPS-007"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-018 [Ledger: merged] 46e0c0b16: clinic(P-018): partition clinic route catalogs with parity checks",
+        "P-171 [Ledger: merged] e6d3521fa: clinic(P-171): expose scoped statistics CSV in HTTP and CLI",
+        "P-200 [Ledger: merged] 4d93c9331: clinic(P-200): download activity statistics as CSV"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -4393,9 +5008,12 @@
       "tests": [
         "BT-OPS-008"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-143 [Ledger: merged] 9fe65d82b: clinic(P-143): classify safe operational job failure codes",
+        "P-153 [Ledger: merged] 747cc7619: clinic(P-153): show safe job diagnostics and verify retry"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -4439,9 +5057,12 @@
       "tests": [
         "BT-OPS-009"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "implemented",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-037 [Ledger: merged] ca897d590: clinic(P-037): record route and editor receipts for seven parity rows",
+        "P-223 [Ledger: merged] 1c1dd512e: clinic(P-223): document pending Philips import lab evidence"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "web_design",
@@ -4483,15 +5104,30 @@
       "tests": [
         "BT-OPS-010"
       ],
-      "implementation_status": "not_started",
+      "implementation_status": "partial",
       "reference_evidence": [],
-      "target_evidence": [],
+      "target_evidence": [
+        "P-164 [Ledger: merged] 6cde1c3f1: clinic(P-164): report server-configured session transport",
+        "P-251 [Ledger: merged] 3e9d9da70, 3b5ccdc18, 17e790b14, 90ef70670, a4c1aeb84, f36f29a63: clinic(P-251): show unverified remote device status"
+      ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
       "web_feasibility": "dependency_validation",
       "feasibility_is_implementation_proof": false,
-      "scope_waived": false
+      "scope_waived": false,
+      "owner_scope_deviation_ref": {
+        "register": "planning/owner-scope-deviations.json",
+        "package": "REG-01",
+        "deviations": [
+          "OSD-Q-21"
+        ]
+      },
+      "implementation_gaps": [
+        "nicht umgesetzte Pakete: P-188 (nicht im Ledger: nie dispatcht oder verworfen)",
+        "Owner-Abweichung OSD-Q-21 (REG-01)"
+      ]
     }
   ],
-  "architecture": "speakr_fork_web_only_import_agent_only"
+  "architecture": "speakr_fork_web_only_import_agent_only",
+  "implementation_status_basis": "REG-02 (2026-11-30): implementation_status and target_evidence come from the packages that the audit plan maps to each row (/root/work/wp-backlog/par-audit-20261127/plan.json) and their ledger state (/root/work/wp-backlog/par-impl/ledger.json); each entry names the package ID, the commit(s) on the integration history and the commit subject. implemented = every mapped package is merged and the row has no owner scope deviation and no open web gap. partial = a mapped package was not merged or its code was removed, an owner scope deviation (planning/owner-scope-deviations.json, REG-01) waives a clause, or a web gap is open; the reasons are in implementation_gaps. This is implementation evidence only: no reference comparison was run, so parity_result, reference_status and reference_evidence are unchanged and no row is passed. P-001 (matrix refresh) is not counted."
 }
