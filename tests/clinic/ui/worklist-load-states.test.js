@@ -98,7 +98,7 @@ it('leaves initial loading after cancellation and renders an empty team list or 
         retry.props.onClick();
         await vi.waitFor(() => expect(textOf(byTestId('empty-state'))).toContain('Schreibdienst Nord, Schreibdienst West'));
         expect(load).toHaveBeenCalledTimes(2);
-        expect(textOf(byTestId('empty-state'))).toContain('Keine offenen Diktate in deinen Schreibteams');
+        expect(textOf(byTestId('empty-state'))).toContain('Keine offenen Diktate in Ihren Sekretariaten');
         expect(textOf(byTestId('empty-state'))).not.toContain('Fremdes Team');
         const [recordings] = findAll(byTestId('empty-state'), (item) => item.props.href === '/#/aufnahmen');
         expect(textOf(recordings)).toBe('Aufnahmen');

@@ -134,7 +134,7 @@ export const TEXT = Object.freeze({
     loading: 'Wird geladen …',
     loadFailed: 'Laden fehlgeschlagen',
     empty: 'Keine Diktate vorhanden.',
-    emptyInTeams: 'Keine offenen Diktate in deinen Schreibteams',
+    emptyInTeams: 'Keine offenen Diktate in Ihren Sekretariaten',
     recordings: 'Aufnahmen',
     noMatch: 'Keine Treffer für den gewählten Filter oder die Suche.',
     denied: 'Keine Berechtigung für diese Aktion.',
