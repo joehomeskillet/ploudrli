@@ -26,7 +26,8 @@ from src.clinic.append_only_guards import (
     trigger_names,
 )
 from src.models import (
-    AuditEvent, ProcessingJob, Recording, RecordingTag, SystemSetting, Tag, User,
+    AuditEvent, Group, GroupMembership, ProcessingJob, Recording, RecordingTag, SystemSetting,
+    Tag, User,
 )
 from tests.clinic.clinic_support import SECRET_MARKER
 
@@ -260,6 +261,12 @@ def _purge_orphan_jobs():
         RecordingTag.tag_id.in_(select(Tag.id).where(Tag.user_id.notin_(select(User.id))))
     ).delete(synchronize_session=False)
     Tag.query.filter(Tag.user_id.notin_(select(User.id))).delete(synchronize_session=False)
+    # Bulk deletes skip the ORM cascade: memberships of deleted accounts would attach to
+    # the next account that reuses the id (PAR-ADM-001 admin saw foreign memberships).
+    GroupMembership.query.filter(
+        GroupMembership.user_id.notin_(select(User.id))
+        | GroupMembership.group_id.notin_(select(Group.id))
+    ).delete(synchronize_session=False)
     db.session.commit()
 
 
