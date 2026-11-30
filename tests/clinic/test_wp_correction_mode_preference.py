@@ -87,3 +87,6 @@ def test_route_is_served_without_legacy_flag(world, monkeypatch):
     monkeypatch.delenv("CLINIC_MODE", raising=False)
     got = c.get(URL)
     assert (got.status_code, got.json["mode"]) == (200, "stop_on_typing")
+    # From SA-29 on the app process mounts the clinic preferences at every start.
+    rules = {rule.rule for rule in real_app.url_map.iter_rules()}
+    assert URL in rules

@@ -167,10 +167,11 @@ def _run_child(tmp_path: Path, mode: str) -> dict:
     return json.loads(line[-1][len("RESULT "):])
 
 
-def test_clinic_mode_off_has_no_alignment_endpoint(tmp_path):
+def test_alignment_endpoint_and_handler_exist_without_the_legacy_flag(tmp_path):
+    """SA-29: the alignment routes and job handler are wired at every start."""
     out = _run_child(tmp_path, "off")
-    assert not any(out["present"].values())
-    assert out["handler"] is False
+    assert all(out["present"].values()), out["present"]
+    assert out["handler"] is True
 
 
 def test_mounted_app_save_request_handler_read(tmp_path):

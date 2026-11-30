@@ -21,6 +21,13 @@ from test_wp_v8_import_routes import _client
 PREFIX = "/api/clinic/v1/imports/"
 
 
+@pytest.fixture(autouse=True)
+def _csrf_enabled(monkeypatch):
+    # SA-29: the routes now run in this process, not in a CLINIC_MODE subprocess. Other modules
+    # turn CSRF off for the whole process at import (tests/test_recording_list_batch.py).
+    monkeypatch.setitem(app.config, "WTF_CSRF_ENABLED", True)
+
+
 def _call(client, path, *, body=None, key="synthetic-send-1", csrf=True):
     with app.app_context():
         if body is None:
