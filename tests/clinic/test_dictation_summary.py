@@ -4,6 +4,7 @@ import json
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
@@ -12,7 +13,7 @@ from flask_login import LoginManager, login_user
 from flask_wtf.csrf import generate_csrf
 from openai import OpenAI
 
-from src.clinic import revisions, routes_dictation_detail
+from src.clinic import recording_templates, revisions, routes_dictation_detail
 from src.clinic.identity import ClinicAccountPolicy
 from src.clinic.models import ClinicDictation, ClinicOriginal
 from src.database import db
@@ -161,6 +162,66 @@ def test_explicit_regular_queue_uses_corrected_text_and_is_independent_of_title(
     revisions.add_human_revision(row, revisions.current_revision(row), 'Zweite synthetische Korrektur.', owner)
     db.session.commit()
     assert client.get(url).json['status'] == 'stale'
+
+
+@pytest.mark.parametrize(('kind', 'headings'), [
+    ('bericht', ['Anlass / Fragestellung', 'Suchtanamnese', 'Aktueller Befund / Psychischer Status',
+                 'Diagnosen', 'Medikation / Entzugsbehandlung', 'Procedere / Nächste Schritte',
+                 'Offene Punkte / Unklarheiten']),
+    ('sitzung', ['Teilnehmende', 'Themen', 'Besprochenes', 'Beschlüsse', 'Aufgaben (wer, was, bis wann)',
+                 'Offene Punkte', 'Nächster Termin']),
+    ('patientengespraech', ['Anlass des Gesprächs', 'Anliegen der Patientin oder des Patienten',
+                            'Wichtigste Inhalte', 'Vereinbarungen', 'Nächste Schritte', 'Offene Punkte']),
+    ('notiz', ['Gedanken', 'Ideen', 'Zu erledigen']),
+    ('unbekannt', []),
+])
+def test_summary_job_uses_current_recording_type_template(scene, monkeypatch, kind, headings):
+    from src.clinic import dictation_summary
+    from src.tasks import processing
+
+    client, url, signin, calls, row, owner, *_ = scene
+    row.configured_recording_type = kind
+    db.session.commit()
+    if kind == 'unbekannt':
+        # Normal policy rejects unknown types before they reach the worker.
+        monkeypatch.setattr(dictation_summary, 'may_use_dictation', lambda *_: True)
+    recording_templates.seed_defaults(db.engine)
+    generic = Mock(return_value=('Generische Ersatzanweisung', 'admin'))
+    monkeypatch.setattr(processing, 'resolve_summary_instructions', generic)
+    completion = Mock(return_value=SimpleNamespace(choices=[SimpleNamespace(
+        message=SimpleNamespace(content='Synthetisches Ergebnis.'), finish_reason='stop')]))
+    monkeypatch.setattr(llm, 'call_llm_completion', completion)
+    headers = signin(owner)
+
+    def run_job():
+        assert client.post(url, json={}, headers=headers).status_code == 202
+        job_queue._process_job(job_queue._claim_next_job([DICTATION_SUMMARY_JOB], 'summary'))
+        db.session.expire_all()
+        assert client.get(url).json['status'] == 'ready'
+        content = completion.call_args.args[0][-1]['content']
+        return content if isinstance(content, str) else '\n'.join(block['text'] for block in content)
+
+    prompt = run_job()
+    if kind == 'unbekannt':
+        assert 'Generische Ersatzanweisung' in prompt
+        generic.assert_called_once()
+    else:
+        def prompt_headings(text):
+            return [line[4:] for line in text.splitlines() if line.startswith('### ')]
+
+        assert prompt_headings(prompt) == headings
+        assert '[bitte prüfen]' in prompt and 'ausschliesslich Inhalte aus dem Transkript' in prompt
+        assert 'ß' not in prompt
+        for version, summary in enumerate(('### Frühere Fassung', '### Eigene Zusammenfassung'), 1):
+            recording_templates.save(kind, version, '## Synthetisches Dokument', None, actor=owner,
+                                     summary_markdown=summary)
+        db.session.commit()
+        assert prompt_headings(run_job()) == ['Eigene Zusammenfassung']
+        recording_templates.save(kind, 3, '## Synthetisches Dokument', None, actor=owner, summary_markdown=None)
+        db.session.commit()
+        assert prompt_headings(run_job()) == headings
+        generic.assert_not_called()
+    assert calls == []
 
 
 def test_privacy_feature_gate_and_markers(scene, monkeypatch):

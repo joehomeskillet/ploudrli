@@ -129,3 +129,13 @@ def test_login_redeems_an_activation_code(browser, tmp_path: Path) -> None:
             expect(page).to_have_url(account_url)
         finally:
             page.close()
+
+        page = browser.new_page(**support.theme_context_options("light"))
+        try:
+            page.goto(base + "/login?next=/account")
+            page.get_by_label("Benutzername oder E-Mail", exact=True).fill(USERNAME)
+            page.locator("#password").fill(support.PASSWORD)
+            page.locator("#password").press("Enter")
+            expect(page).to_have_url(account_url)
+        finally:
+            page.close()

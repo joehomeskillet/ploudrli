@@ -27,7 +27,7 @@ HEADINGS = (
 def test_default_prompt_has_german_headings_and_rules():
     for heading in HEADINGS:
         assert f"### {heading}" in DEFAULT_SUMMARY_PROMPT
-    for needle in ("CIWA-Ar", "COWS", "ICD-10", "[bitte prüfen]", "ausschließlich Inhalte aus dem Transkript",
+    for needle in ("CIWA-Ar", "COWS", "ICD-10", "[bitte prüfen]", "ausschliesslich Inhalte aus dem Transkript",
                    "keine zusätzlichen Diagnosen, Dosierungen oder Empfehlungen", "exakt", "weg"):
         assert needle in DEFAULT_SUMMARY_PROMPT
 

@@ -29,7 +29,7 @@ import { STATUS_LABELS, formatAudioDuration, formatPriority } from './worklist-u
 import { createDetailClient, ensureHostedStyles, statusTone } from './compose-worklist.js';
 import { WORKFLOW_ACTIONS_TEMPLATE, createWorkflowActions } from './workflow-actions-ui.js';
 import { DictationSummary } from './dictation-summary-ui.js';
-import { DictationDocument } from './document-ui.js';
+import { DictationDocument, saveTextFile } from './document-ui.js';
 import { DetailPlayback } from './detail-playback-ui.js';
 import { DictationProtectionComponent } from './dictation-protection-ui.js';
 import { MetadataEdit } from './metadata-edit-ui.js';
@@ -194,6 +194,11 @@ export function createDetailViewController(options) {
     const leaseState = shallowRef(null);
     const confirmedAt = ref(null);
     const audio = shallowRef(null);
+    const reportText = shallowRef(null);
+    const downloadNotice = ref('');
+    const sentReport = () => !options.returnToEditor && data.value?.recording_type === 'bericht'
+        && String(data.value.author?.user_id) === String(user.id)
+        && Boolean(data.value.routing_target?.mode) && data.value.routing_target.mode !== 'self_correction';
     let lease = null; // { ctrl, unsubscribe }
     let handedOff = false;
     let openingEditor = false;
@@ -254,6 +259,22 @@ export function createDetailViewController(options) {
         }
     }
 
+    async function loadReportText(mine) {
+        const response = await detailClient.request('/dictations/' + encodeURIComponent(dictationId) + '/correction');
+        if (disposed || mine !== seq) return;
+        const result = response.data;
+        reportText.value = response.outcome === 'ok' && result?.dictation_id === dictationId
+            && typeof result.text === 'string' ? { text: result.text } : { error: true };
+    }
+
+    function downloadReportText() {
+        const text = reportText.value?.text;
+        if (status.value !== 'ready' || !sentReport() || !text?.trim()) return;
+        const date = formatRecordingTime(data.value.recording_time).text.replace(', ', ' ').replace(':', '-');
+        saveTextFile('Bericht ' + date + '.txt', text, 'text/plain;charset=utf-8');
+        downloadNotice.value = 'Der Text wurde als Datei bereitgestellt.';
+    }
+
     function mediaFailed(event) {
         if (audio.value?.src && event.currentTarget.getAttribute('src') === audio.value.src) {
             audio.value = { status: 'error', src: null, message: TEXT.mediaFailed };
@@ -265,6 +286,8 @@ export function createDetailViewController(options) {
         const mine = (seq += 1);
         status.value = 'loading';
         audio.value = null;
+        reportText.value = null;
+        downloadNotice.value = '';
         contextBinding.reset();
         message.value = '';
         const res = await detailClient.request('/dictations/' + encodeURIComponent(dictationId) + '/detail');
@@ -279,8 +302,8 @@ export function createDetailViewController(options) {
             data.value = res.data;
             confirmedAt.value = Date.now();
             status.value = 'ready';
-            applyWorkflow(res.data);
-            await Promise.all([contextBinding.load(), loadAudio(mine)]);
+            applyWorkflow(sentReport() ? null : res.data);
+            await Promise.all([sentReport() ? loadReportText(mine) : contextBinding.load(), loadAudio(mine)]);
             return res;
         }
         if (res.outcome === 'network') {
@@ -334,7 +357,7 @@ export function createDetailViewController(options) {
         return s === 'foreign' || s === 'lost';
     };
     const offline = () => status.value === 'offline';
-    const canOpenEditor = () => status.value === 'ready' && !leaseBlocksOpen()
+    const canOpenEditor = () => status.value === 'ready' && !sentReport() && !leaseBlocksOpen()
         && leaseState.value?.mayAcquire !== false && leaseState.value?.status !== 'acquiring'
         && leaseState.value?.status !== 'releasing';
     const trashBusy = ref(false);
@@ -412,6 +435,7 @@ export function createDetailViewController(options) {
             Promise.resolve(done).catch(() => {});
         }
         data.value = null;
+        reportText.value = null;
         applyWorkflow(null);
         leaseState.value = null;
     }
@@ -419,6 +443,7 @@ export function createDetailViewController(options) {
     return {
         vue: V, status, message, data, leaseState, confirmedAt, leaseRun, workflow, detailClient,
         header, offline, leaseBlocksOpen, canOpenEditor, contextBinding, audio, mediaFailed,
+        sentReport, reportText, downloadReportText, downloadNotice,
         hasMetadataLease: ctrl.canWrite,
         start, load, openEditor, back, dispose,
         canTrash, moveToTrash, trashBusy, trashError,
@@ -464,6 +489,7 @@ const DetailBody = {
             currentUser: props.currentUser,
             vue: props.vue || undefined,
             origin: props.origin,
+            returnToEditor: props.returnToEditor,
             heartbeatMs: props.heartbeatMs,
             onBack: (payload) => emit('back', payload),
             onOpenEditor: (payload) => emit('open-editor', payload),
@@ -477,6 +503,11 @@ const DetailBody = {
         const shellBack = V.ref(false);
         const historySummary = V.ref(null);
         const documentCard = V.ref(null);
+        const metadataHeading = V.ref(null);
+        function showMetadata() {
+            metadataHeading.value?.focus();
+            metadataHeading.value?.scrollIntoView({ block: 'start' });
+        }
         // Leaving the view with unsaved document changes asks first (PLAN-templates section 5).
         async function goBack() {
             if (!documentCard.value || await documentCard.value.confirmLeave()) c.back();
@@ -544,10 +575,12 @@ const DetailBody = {
         // Owner Q-UX-PANEL B4: the author's header line says where the dictation goes.
         const authorView = props.currentUser?.role === 'author';
         return { c, parts, TEXT, box, tone, axisText, root, authorView, shellBack, historySummary, documentCard, goBack, assignmentVersion, metadataDone,
+            metadataHeading, showMetadata,
             status: c.status, message: c.message, leaseState: c.leaseState, onHistoryKey: c.onHistoryKey,
             leaseRun, beforeMetadataOpen, leaseActionError, leaseActionBusy };
     },
     template: `
+<slot name="chrome" :show-tabs="!c.sentReport() && (returnToEditor || status !== 'loading')" />
 <section ref="root" class="v8-page clinic-detail-view" data-testid="clinic-detail-view" aria-labelledby="cdv-title" :aria-busy="status === 'loading' ? 'true' : 'false'" @keydown="onHistoryKey($event)">
   <div v-if="!shellBack" class="record-backbar">
     <button type="button" class="back-link" data-testid="back" @click="goBack()">← {{ TEXT.back }}</button>
@@ -573,14 +606,19 @@ const DetailBody = {
       <div>
         <h1 id="cdv-title" tabindex="-1" style="font-weight: 700">{{ TEXT.title }}</h1>
         <p>{{ c.header().recordingTime }}</p>
-        <p v-if="authorView" data-testid="detail-goes-to"><strong>{{ TEXT.goesTo }}:</strong> {{ c.header().goesTo }}</p>
+        <p v-if="authorView || c.sentReport()" data-testid="detail-goes-to"><strong>{{ TEXT.goesTo }}:</strong> {{ c.header().goesTo }}</p>
         <p v-else>{{ TEXT.author }}: {{ c.header().author }} · {{ TEXT.pool }}: {{ c.header().pool }}</p>
-        <div class="head-actions">
+        <div v-if="!c.sentReport()" class="head-actions">
           <button v-if="!returnToEditor" type="button" class="primary" data-testid="open-editor"
                   :disabled="!c.canOpenEditor()" @click="c.openEditor()">{{ TEXT.openEditor }}</button>
           <button v-if="c.canTrash()" type="button" class="secondary" :disabled="c.trashBusy.value"
                   data-testid="trash-recording" @click="c.moveToTrash()">In den Papierkorb</button>
           <slot v-if="status === 'ready'" name="recording-worklist" />
+        </div>
+        <div v-else-if="status === 'ready'" class="head-actions flex flex-wrap gap-2">
+          <button type="button" class="button !min-h-12" data-testid="clinic-dictation-link-detail"
+                  @click="showMetadata()">Details</button>
+          <slot v-if="c.data.value?.status_axes?.output === 'RELEASED'" name="report-output" />
         </div>
         <p v-if="c.trashError.value" role="alert">{{ c.trashError.value }}</p>
       </div>
@@ -596,9 +634,23 @@ const DetailBody = {
 
     <div class="record-detail-grid">
       <div style="display: grid; gap: 22px; align-content: start; min-width: 0">
-        <DictationSummary v-if="status === 'ready'" :client="client" :dictation-id="dictationId" expanded />
+        <section v-if="c.sentReport() && status === 'ready'" class="panel space-y-3" aria-labelledby="cdv-report-text" data-testid="detail-report-text">
+          <h2 id="cdv-report-text" class="font-semibold">Text</h2>
+          <p v-if="!c.reportText.value" role="status">Text wird geladen …</p>
+          <template v-else-if="c.reportText.value.error">
+            <p role="alert">Der Text konnte nicht geladen werden.</p>
+            <button type="button" class="button !min-h-12" @click="c.load()">Erneut versuchen</button>
+          </template>
+          <template v-else-if="c.reportText.value.text.trim()">
+            <p class="whitespace-pre-wrap break-words">{{ c.reportText.value.text }}</p>
+            <button type="button" class="button primary !min-h-12 whitespace-nowrap" @click="c.downloadReportText()">Text herunterladen</button>
+            <p v-if="c.downloadNotice.value" class="hint" role="status">{{ c.downloadNotice.value }}</p>
+          </template>
+          <p v-else>Für diesen Bericht liegt noch kein Text vor.</p>
+        </section>
+        <DictationSummary v-if="status === 'ready'" :client="client" :dictation-id="dictationId" :read-only="c.sentReport()" expanded />
         <DictationDocument ref="documentCard" :client="client" :dictation-id="dictationId"
-                           :recording-type="c.data.value?.recording_type || ''" :recording-time="c.data.value?.recording_time || null" />
+                           :read-only="c.sentReport()" :recording-type="c.data.value?.recording_type || ''" :recording-time="c.data.value?.recording_time || null" />
         <section class="panel" :aria-label="TEXT.axes" data-testid="status-axes">
           <h2 style="font-weight: 700">{{ TEXT.axes }}</h2>
           <ul class="chiprow" style="list-style: none; margin: 0; padding: 0">
@@ -608,7 +660,7 @@ const DetailBody = {
           </ul>
         </section>
 
-        <section class="panel v8-hosted" :aria-label="TEXT.actions" data-testid="actions">
+        <section v-if="!c.sentReport()" class="panel v8-hosted" :aria-label="TEXT.actions" data-testid="actions">
           <h2 class="cl-sr-only">{{ TEXT.actions }}</h2>
           <p v-if="c.leaseBlocksOpen()" role="note" class="hint" style="margin: 0">{{ TEXT.openBlocked }}</p>
           <component :is="parts.Lease" v-if="leaseState" :state="leaseState" :run="leaseRun" :inert="leaseActionBusy" />
@@ -631,10 +683,10 @@ const DetailBody = {
       </div>
 
       <section class="record-metadata" :aria-label="TEXT.metadata" data-testid="metadata">
-        <h2>{{ TEXT.metadata }}</h2>
+        <h2 ref="metadataHeading" tabindex="-1">{{ TEXT.metadata }}</h2>
         <dl>
           <div class="metadata-pair"><dt>{{ TEXT.author }}</dt><dd data-testid="author">{{ c.header().author }}</dd></div>
-          <div class="metadata-pair"><dt>{{ TEXT.pool }}</dt><dd data-testid="pool">{{ c.header().pool }}</dd></div>
+          <div class="metadata-pair"><dt>{{ c.sentReport() ? 'Sekretariat' : TEXT.pool }}</dt><dd data-testid="pool">{{ c.header().pool }}</dd></div>
           <div class="metadata-pair"><dt>{{ TEXT.takeover }}</dt><dd data-testid="takeover">{{ c.header().takeover }}</dd></div>
           <div class="metadata-pair"><dt>{{ TEXT.target }}</dt><dd data-testid="routing-target">{{ c.header().target }}</dd></div>
           <div class="metadata-pair">
@@ -652,10 +704,10 @@ const DetailBody = {
             <dt>Vollständige Diktatkennung</dt><dd class="break-all" data-testid="full-dictation-id">{{ dictationId }}</dd>
           </div>
         </dl>
-        <component :is="parts.Metadata" :client="client" :vue="c.vue" :dictation-id="dictationId"
+        <component v-if="!c.sentReport()" :is="parts.Metadata" :client="client" :vue="c.vue" :dictation-id="dictationId"
           :allowed="!c.offline() && c.data.value?.can_edit_metadata" :has-lease="c.hasMetadataLease"
           :before-open="beforeMetadataOpen" @saved="metadataDone" />
-        <component :is="parts.ContextBinding" :binding="c.contextBinding" />
+        <component v-if="!c.sentReport()" :is="parts.ContextBinding" :binding="c.contextBinding" />
       </section>
     </div>
   </template>
@@ -671,6 +723,8 @@ export const DetailView = {
     template: `<DetailBody :key="dictationId" :client="client" :dictation-id="dictationId" :current-user="currentUser"
         :vue="vue" :origin="origin" :heartbeat-ms="heartbeatMs" :return-to-editor="returnToEditor"
         :before-lease-action="beforeLeaseAction" @back="$emit('back', $event)" @open-editor="$emit('open-editor', $event)">
+        <template #chrome="scope"><slot name="chrome" v-bind="scope" /></template>
+        <template #report-output><slot name="report-output" /></template>
         <template #recording-worklist><slot name="recording-worklist" /></template>
         </DetailBody>`,
 };
