@@ -1,8 +1,8 @@
 site_name: Ploudrli · Klinikdiktat
 site_description: Bilingual handbook for the self-hosted Ploudrli clinic dictation workflow.
-site_url: https://joehomeskillet.github.io/speakr/
-repo_url: https://github.com/joehomeskillet/speakr
-repo_name: joehomeskillet/speakr
+site_url: https://joehomeskillet.github.io/ploudrli/
+repo_url: https://github.com/joehomeskillet/ploudrli
+repo_name: joehomeskillet/ploudrli
 edit_uri: edit/main/docs/
 
 theme:
@@ -122,7 +122,7 @@ markdown_extensions:
 extra:
   social:
     - icon: fontawesome/brands/github
-      link: https://github.com/joehomeskillet/speakr
+      link: https://github.com/joehomeskillet/ploudrli
 
 extra_css:
   - stylesheets/extra.css
@@ -177,7 +177,7 @@ nav:
       - Privacy and Regulated Data: admin-guide/privacy.md
       - Audit Log: admin-guide/audit-log.md
       - File Storage: admin-guide/storage.md
-      - Migration Guide: admin-guide/migration-guide.md
+      - Upgrade and Migration: admin-guide/migration-guide.md
 
     - Advanced:
       - Custom Connectors: advanced/custom-connectors.md
@@ -226,7 +226,7 @@ nav:
       - Datenschutz und regulierte Daten: de/admin-guide/privacy.md
       - Auditprotokoll: de/admin-guide/audit-log.md
       - Dateispeicher: de/admin-guide/storage.md
-      - Migration: de/admin-guide/migration-guide.md
+      - Aktualisierung und Migration: de/admin-guide/migration-guide.md
 
     - Erweiterte Themen:
       - Eigene Konnektoren: de/advanced/custom-connectors.md
