@@ -3,7 +3,7 @@
   "info": {
     "title": "Südhang Clinic Extension – own implementation contract",
     "version": "3.2",
-    "description": "New Speakr clinic extension to implement, not existing Speakr or ines endpoints. Reuse upstream session/storage/queue handlers behind these policy envelopes, do not build a second generic media engine. Development values; synthetic data only until production gates. All replies Cache-Control: no-store. All objects require object-level policy and trusted ingress channel. No patient content in logs or URLs. Unsuitable vendor APIs must be adapted behind internal interfaces, not assumed."
+    "description": "Ploudrli clinic endpoints to implement, not inherited Speakr or ines endpoints. Reuse the inherited session/storage/queue handlers behind these policy envelopes, do not build a second generic media engine. Development values; synthetic data only until production gates. All replies Cache-Control: no-store. All objects require object-level policy and trusted ingress channel. No patient content in logs or URLs. Unsuitable vendor APIs must be adapted behind internal interfaces, not assumed."
   },
   "servers": [
     {
@@ -3531,7 +3531,7 @@
     "content_access_requires_case_policy": true,
     "idempotency_default_retention": "Development 7 days, production set by approved policy; delivery/source identity ledger retained independently.",
     "text_hash_canonicalization": "UTF-8 of editor serialized plain text, LF line endings, Unicode NFC; no trimming or semantic rewriting. Document format version and this normalization version persist with release.",
-    "public_upstream_api": "All unclassified legacy routes denied in CLINIC_MODE.",
+    "public_upstream_api": "All unclassified inherited routes are denied (default-deny; there is no mode switch).",
     "development_mocks": "Enabled only in dev-mock profile. Production mock refusal is a required startup test."
   },
   "x-identity-contract": "identity-contract.json; existing guarded auth routes reused; not extra clinical login endpoints"
