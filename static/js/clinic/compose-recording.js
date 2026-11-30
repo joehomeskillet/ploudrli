@@ -425,7 +425,7 @@ export function createRecordingViewController(options) {
             || state.mode !== 'record' || !recorderIdle() || starting || created()) return denied('invalid_phase');
         if (selectedRecordingType !== kind) {
             selectedRecordingType = kind;
-            useSpeechRecognition = kind === REPORT;
+            useSpeechRecognition = true; // owner 2026-11-30: every recording type starts with recognition on
             notify();
         }
         return { ok: true };
@@ -1110,7 +1110,7 @@ export function createRecordingViewController(options) {
         attemptedMicrophone = opts.microphone ? microphoneLabel(selectedMicrophone()) : '';
         const forTake = voxEnabled;
         const previousChoice = machine.getState().useSpeechRecognition;
-        const recognition = append ? false : previousChoice ?? (kind && kind !== selectedRecordingType ? kind === REPORT : useSpeechRecognition);
+        const recognition = append ? false : previousChoice ?? (kind && kind !== selectedRecordingType ? true : useSpeechRecognition);
         if (opts.preflightOnMount) takeSecretariat = phone() ? defaultSecretariat : null;
         startingType = kind;
         starting = true;
