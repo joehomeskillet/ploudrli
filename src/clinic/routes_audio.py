@@ -29,6 +29,7 @@ from src.clinic import audio_invalidation, audio_render, audio_revisions, audio_
 from src.clinic.audio_format_choice import FormatError, parse_mime
 from src.clinic.config import client_profile
 from src.clinic.decoder import detect_container
+from src.clinic.ingest import init_deferred_audio_revision
 from src.clinic.models import ClinicDictation, ClinicOriginal
 from src.clinic.original_audio_output import export_allowed
 from src.clinic.parity_dispatch import JSON, CommandProblem, RunOnce
@@ -179,7 +180,14 @@ def create_blueprint(
         dictation = object_for(dictation_id, 'play')
         head = audio_revisions.current_audio_revision(dictation)
         if head is None:
-            abort(404)
+            # Ingest defers the first revision when the duration probe fails; retry it for an
+            # authorized reader. The row lock keeps concurrent readers to one initial revision.
+            dictation = object_for(dictation_id, 'play', lock=True)
+            head = init_deferred_audio_revision(dictation, originals_root(current_app))
+            if head is None:
+                db.session.rollback()
+                abort(404)
+            db.session.commit()
         edl = audio_revisions.get_revision_edl(dictation, head)
         audit.record('recording.content.read', recording_id=dictation.recording_id,
                      actor_kind='session', actor_user_id=current_user.id, details={'part': 'audio_revision'})
