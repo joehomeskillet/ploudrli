@@ -2,17 +2,21 @@
 few changes a page-load test needs.
 
 Used two ways:
-- ``python tests/e2e/smoke_env.py > smoke.env`` writes a file for
-  ``docker run --env-file`` (the image's entrypoint then creates the database
-  and the example's admin account);
-- ``run_speakr.py`` imports ``smoke_settings()`` to start Speakr from source.
+- ``python tests/e2e/smoke_env.py --database-uri postgresql://... > smoke.env``
+  writes a file for ``docker run --env-file`` (the image's entrypoint then
+  creates the schema and the example's admin account). The Ploudrli image only
+  runs on PostgreSQL, so the candidate image is smoked against the PostgreSQL
+  database given here instead of the example's SQLite path;
+- ``run_speakr.py`` imports ``smoke_settings()`` to start Ploudrli from source.
 
 Changes to the example, and why:
 - DISABLE_VOICE_EMBEDDING_CHECK=true: no ASR service runs in this test, and
   the check would only log a warning about it.
 - SECRET_KEY: a fixed test value.
+- SQLALCHEMY_DATABASE_URI: the ``--database-uri`` value, when given.
 """
 
+import argparse
 import os
 import sys
 
@@ -37,12 +41,19 @@ def read_example(path=EXAMPLE):
     return values
 
 
-def smoke_settings():
+def smoke_settings(database_uri=None):
     values = read_example()
     values.update(OVERRIDES)
+    if database_uri:
+        values["SQLALCHEMY_DATABASE_URI"] = database_uri
     return values
 
 
 if __name__ == "__main__":
-    for key, value in smoke_settings().items():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--database-uri", help="PostgreSQL URI the image under test uses")
+    args = parser.parse_args()
+    if args.database_uri and not args.database_uri.startswith("postgresql"):
+        parser.error("--database-uri must select PostgreSQL")
+    for key, value in smoke_settings(args.database_uri).items():
         sys.stdout.write(f"{key}={value}\n")

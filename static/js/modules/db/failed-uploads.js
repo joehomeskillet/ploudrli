@@ -3,6 +3,9 @@
  * Handles storing and retrying failed uploads with background sync
  */
 
+// Kept from before the Ploudrli rename (SA-49): a browser upgraded from an
+// earlier release finds its failed uploads under this name, and the sign-out
+// wipe in service-worker-client.js clears it. Renaming would orphan them.
 const DB_NAME = 'SpeakrFailedUploads';
 const DB_VERSION = 1;
 const STORE_NAME = 'failedUploads';

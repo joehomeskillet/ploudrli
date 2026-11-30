@@ -122,14 +122,14 @@
                     if (!r.ok) return;
                     const data = await r.json();
                     if (!data.version) return;
-                    const value = `Speakr ${data.version} © {{ now.year }}`;
+                    const value = `Ploudrli ${data.version} © {{ now.year }}`;
                     const ft = document.getElementById('footer-text');
                     if (ft) ft.textContent = value;
                     document.documentElement.style.setProperty(
                         '--footer-version-text',
                         `"${value.replace(/"/g, '\\"')}"`
                     );
-                } catch (e) { /* leave the fallback "Speakr" string */ }
+                } catch (e) { /* leave the fallback "Ploudrli" string (tokens.css) */ }
             })();
         });
     </script>

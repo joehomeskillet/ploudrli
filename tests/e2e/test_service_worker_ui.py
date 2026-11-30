@@ -71,7 +71,7 @@ CACHED = """async () => {
     }
     return out;
 }"""
-OFFLINE_TITLE = "You are offline"
+OFFLINE_TITLE = "Keine Verbindung"
 # The HTTP status of the document in the tab
 NAVIGATION_STATUS = "() => performance.getEntriesByType('navigation')[0].responseStatus"
 DIALOG = "[data-app-dialog]"
@@ -215,7 +215,7 @@ def test_only_static_files_are_in_cache_storage_after_browsing(context, signed_i
     entries = page.evaluate(CACHED)
     assert len(entries) > 10, f"the worker stored almost nothing: {entries}"
     version = app_version(page)
-    assert {e["cache"] for e in entries} == {f"speakr-static-{version}"}
+    assert {e["cache"] for e in entries} == {f"ploudrli-static-{version}"}
     assert {e["origin"] for e in entries} == {BASE}
     outside = [e["path"] for e in entries if not e["path"].startswith("/static/")]
     assert not outside, f"entries outside /static/: {outside}"
@@ -239,7 +239,7 @@ def test_a_recording_page_loaded_offline_is_the_offline_page(context, signed_in)
         page.goto(url)
         page.wait_for_load_state("load")
         assert page.evaluate(NAVIGATION_STATUS) == 503
-        assert page.locator("#speakr-offline h1").inner_text() == OFFLINE_TITLE
+        assert page.locator("#ploudrli-offline h1").inner_text() == OFFLINE_TITLE
         body = page.inner_text("body")
         assert title not in body, "the recording is shown without a network"
         assert len(page.content()) < 4000
@@ -251,7 +251,7 @@ def test_a_recording_page_loaded_offline_is_the_offline_page(context, signed_in)
             page.goto(f"{BASE}{path}")
             page.wait_for_load_state("load")
             assert page.evaluate(NAVIGATION_STATUS) == 503, path
-            assert page.locator("#speakr-offline h1").inner_text() == OFFLINE_TITLE, path
+            assert page.locator("#ploudrli-offline h1").inner_text() == OFFLINE_TITLE, path
         page.goto(url)
     finally:
         context.set_offline(False)
@@ -259,7 +259,7 @@ def test_a_recording_page_loaded_offline_is_the_offline_page(context, signed_in)
     # With the network back, the offline page loads the page it stands for
     # (it asks the server every five seconds, and when the browser reports a connection).
     page.get_by_text(title).first.wait_for(state="visible", timeout=20000)
-    assert page.locator("#speakr-offline").count() == 0
+    assert page.locator("#ploudrli-offline").count() == 0
     assert page.url == url
 
 
@@ -375,7 +375,7 @@ def test_sign_out_empties_cache_storage(context, signed_in):
         localStorage.setItem('speakr.slicedUploads', JSON.stringify({
             'Jane Doe intake.mp4|900000000|1700000000000': { sessionId: 'gone', sliceBytes: 1, savedAt: 1 } }));
         localStorage.setItem('e2eKeptPreference', 'kept');
-    }""", f"speakr-static-{version}")
+    }""", f"ploudrli-static-{version}")
     assert page.evaluate("() => window.SpeakrServiceWorker.localCopies()") == 0
     before = page.evaluate(CACHED)
     assert len(before) > 10 and any("sentinel" in e["path"] for e in before)
@@ -513,7 +513,7 @@ def test_an_earlier_registration_at_static_ends_as_one_worker_at_the_root(contex
     page.wait_for_function("async () => (await navigator.serviceWorker.getRegistrations()).length === 1", timeout=10000)
     assert page.evaluate(REGISTRATIONS) == [{"scope": f"{BASE}/", "script": f"{BASE}/sw.js?v={version}"}]
     names = page.evaluate("() => caches.keys()")
-    assert "Speakr-cache-0.0.1" not in names and all(n == f"speakr-static-{version}" for n in names), names
+    assert "Speakr-cache-0.0.1" not in names and all(n == f"ploudrli-static-{version}" for n in names), names
     assert not [e for e in page.evaluate(CACHED) if not e["path"].startswith("/static/")]
 
     # Again after another load: still one, and the earlier page is not shown offline.
@@ -526,7 +526,7 @@ def test_an_earlier_registration_at_static_ends_as_one_worker_at_the_root(contex
         page.goto(f"{BASE}/")
         page.wait_for_load_state("load")
         assert page.evaluate(NAVIGATION_STATUS) == 503
-        assert page.locator("#speakr-offline h1").inner_text() == OFFLINE_TITLE
+        assert page.locator("#ploudrli-offline h1").inner_text() == OFFLINE_TITLE
         assert "earlier user" not in page.content()
     finally:
         context.set_offline(False)
