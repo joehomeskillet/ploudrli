@@ -113,6 +113,27 @@ def test_recipient_default_positive_and_use_time_revalidation(world):
     assert (denied.status_code, denied.json["code"]) == (422, "not_author_pool")
 
 
+def test_recipient_default_without_grant_lists_named_save_targets(world):
+    client, headers = world["client"](world["author"])
+    url = PREFIX + "/recipient-default"
+    person, team = world["first"], world["staff"]
+    person.name = "Schreibkraft Bern"
+    db.session.commit()
+
+    response = client.get(url)
+    assert response.status_code == 200
+    assert "recipient_choice_grant" not in response.json
+    assert response.json["default_targets"] == {
+        "persons": [{"id": str(person.id), "name": "Schreibkraft Bern"}],
+        "staff_pools": [{"id": team.id, "name": team.group.name}],
+    }
+    for version, (mode, target_id) in enumerate((("person", str(person.id)), ("staff_pool", team.id))):
+        saved = client.put(url, headers=headers, json={
+            "mode": mode, "target_ids": [target_id], "expected_version": version,
+        })
+        assert saved.status_code == 200
+
+
 def test_foreign_ids_stale_version_and_untrusted_body(world):
     c, h = world["client"](world["author"])
     url = PREFIX + "/recipient-default"
