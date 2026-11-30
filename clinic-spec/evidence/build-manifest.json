@@ -288,13 +288,13 @@
     },
     {
       "path": "planning/parity-matrix.csv",
-      "bytes": 63849,
-      "sha256": "3e6ce29aa589ca93b2618f99bb268f23d677159299b6c7664bfa0eb104ac26ce"
+      "bytes": 63745,
+      "sha256": "ad41cb98904534ceee58c6b2769f9b7a37d076407148ce2283c31ab02a5c9c02"
     },
     {
       "path": "planning/parity-matrix.json",
-      "bytes": 175769,
-      "sha256": "a39bd7c0ad596445ae72555fb8afbdff1b5b5af0f26fb0eec256faa75de163d1"
+      "bytes": 236220,
+      "sha256": "ee2b1f9bfde56e69603e704b1f2575b81efd338b46e944810111a2e07fdac035"
     },
     {
       "path": "planning/reference-questions.json",
