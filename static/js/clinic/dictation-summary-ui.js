@@ -1,6 +1,6 @@
 // Marked is already shipped with Speakr. Render its tokens as fixed Vue elements;
 // model-provided strings only become text nodes, including raw HTML and link labels.
-const SummaryText = {
+export const SummaryText = {
     props: { text: { type: String, required: true } },
     render() {
         const h = globalThis.Vue.h;
