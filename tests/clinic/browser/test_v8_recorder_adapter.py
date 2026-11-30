@@ -152,30 +152,15 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
         receipt = upload.value.json()
         assert re.fullmatch(r"Diktat \d{2}\.\d{2}\.\d{4} \d{2}:\d{2}", receipt["title"]), receipt
         did = receipt["dictation_id"]
-        expect(page).to_have_url(app_base + f"/#/diktat/{did}")
-        expect(view).to_be_hidden()
-        editor = page.get_by_test_id("clinic-correction-view")
-        expect(editor.get_by_role("heading", name="Schreibplatz", exact=True)).to_be_visible()
-        report = editor.get_by_role("region", name="Versand ans Sekretariat", exact=True)
-        expect(report.get_by_text("Aufnahme gespeichert", exact=True)).to_be_visible()
-        expect(report.get_by_test_id("saved-routing")).to_have_text("Versand ans Sekretariat ausstehend")
-        expect(report.get_by_test_id("send-destination")).to_have_text("Geht an: Schreibdienst V860")
-        assert page.request.get(app_base + f"/api/clinic/v1/dictations/{did}/detail").json()["status_axes"]["workflow"] == "neu_angelegt"
-        capture("saved")
-        audience = report.get_by_test_id("recipient-audience")
-        expect(audience.get_by_role("listitem")).to_have_count(2)
-        for actor in ("lead-v860", "typist-v860"):
-            expect(audience.get_by_text(actor, exact=True)).to_be_visible()
-        label = "Alle berechtigten Schreibkräfte (lead-v860, typist-v860)"
-        with page.expect_response(lambda res: res.url.endswith(f"/{did}/send")) as sent:
-            report.get_by_role("button", name="Ans Sekretariat senden", exact=True).click()
-        assert sent.value.status == 200, sent.value.text()
-        done = report.get_by_test_id("report-sent")
-        expect(done.get_by_role("heading", name="Aufnahme gespeichert", exact=True)).to_be_visible()
+        # C8-M38, owner Q-PC-AUTOSEND: the desktop Bericht is sent after saving and the result view
+        # stays on the recorder (was: jump to the editor and send there by hand).
+        done = view.get_by_test_id("created")
+        expect(done.get_by_test_id("send-receipt")).to_have_text("Aufnahme gespeichert")
         expect(done.get_by_test_id("saved-routing")).to_have_text("Beim Sekretariat eingegangen")
-        expect(done.get_by_text(label, exact=True)).to_be_visible()
+        assert page.request.get(app_base + f"/api/clinic/v1/dictations/{did}/detail").json()["status_axes"]["workflow"] != "neu_angelegt"
+        expect(done.get_by_test_id("another")).to_be_enabled()
         capture("submitted")
-        expect(page).to_have_url(app_base + f"/#/diktat/{did}")
+        expect(page).to_have_url(app_base + "/#/neu")
         assert page.evaluate("window.stockUploadUsed") is False
         assert posts == [app_base + "/upload"] * 2
         page.get_by_test_id("nav-recordings").click()
@@ -526,8 +511,9 @@ def test_ploudrli_recorder_states(browser, app_base, recorder_author, size, them
         with page.expect_response(app_base + "/upload") as saved:
             view.get_by_test_id("rec-stop").click()
         assert saved.value.status == 202, saved.value.text()
-        expect(page).to_have_url(app_base + f'/#/diktat/{saved.value.json()["dictation_id"]}')
-        expect(page.get_by_role("heading", name="Schreibplatz", exact=True)).to_be_visible()
+        # C8-M38, owner Q-PC-AUTOSEND: the result view stays (was: jump to the editor).
+        expect(view.get_by_test_id("send-receipt")).to_have_text("Aufnahme gespeichert")
+        expect(page).to_have_url(app_base + "/#/neu")
         assert len(posts) == 1
         assert errors == []
     finally:
@@ -664,8 +650,9 @@ def _check_offline_take(context, base, managed):
     with page.expect_response(base + '/upload') as upload:
         view.get_by_test_id('rec-send').click()
     assert upload.value.status == 202, upload.value.text()
-    expect(page).to_have_url(base + f'/#/diktat/{upload.value.json()["dictation_id"]}')
-    expect(page.get_by_role('heading', name='Schreibplatz', exact=True)).to_be_visible()
+    # C8-M38, owner Q-PC-AUTOSEND: the result view stays (was: jump to the editor).
+    expect(view.get_by_test_id('send-receipt')).to_have_text('Aufnahme gespeichert')
+    expect(page).to_have_url(base + '/#/neu')
     page.evaluate("location.hash = '#/offline'")
     expect(page.get_by_test_id('no-drafts')).to_be_visible()
 
@@ -979,41 +966,23 @@ def test_lost_confirmations_keep_one_take_and_offer_keyboard_retry(browser, app_
             send.click()
         assert lookup.value.json() == uploads[0]
         did = uploads[0]['dictation_id']
-        expect(page).to_have_url(app_base + f'/#/diktat/{did}')
-        expect(page.get_by_role('heading', name='Schreibplatz', exact=True)).to_be_visible()
-        assert sends == []
-        report = page.get_by_role('region', name='Versand ans Sekretariat', exact=True)
-        expect(report.get_by_test_id('send-destination')).to_have_text('Geht an: Schreibdienst V860')
-        retry = report.get_by_role('button', name='Ans Sekretariat senden', exact=True)
-        retry.click()
-        expect(report.get_by_text('Einreichung nicht bestätigt. Bitte erneut versuchen.', exact=True)).to_be_visible()
-        expect(send).to_have_count(0)
-        expect(retry).to_have_count(1)
-        expect(report.get_by_test_id('send-destination')).to_have_text('Geht an: Schreibdienst V860')
-        assert retry.bounding_box()['height'] >= 48
-        report.get_by_text('Details (optional)', exact=True).click()
-        expect(report.get_by_role('button', name='Schutz aktivieren', exact=True)).to_have_count(0)
-        assert draft_detail.value.json()['use_speech_recognition'] is False
-        capture('failure')
-
-        page.evaluate('document.activeElement.blur()')
-        for _ in range(32):
-            page.keyboard.press('Tab')
-            if retry.evaluate('node => node === document.activeElement'):
-                break
-        expect(retry).to_be_focused()
-        with page.expect_response(lambda res: res.url.endswith(f'/{did}/send')) as repeated:
-            page.keyboard.press('Enter')
-        assert repeated.value.status == 200, repeated.value.text()
-        done = report.get_by_test_id('report-sent')
+        # C8-M38, owner Q-PC-AUTOSEND: the desktop Bericht is sent automatically after saving; a lost send
+        # receipt is retried once with the same take key (was: jump to the editor and retry by keyboard).
+        done = view.get_by_test_id('created')
         expect(done.get_by_test_id('saved-routing')).to_have_text('Beim Sekretariat eingegangen')
-        expect(done.get_by_text('Alle berechtigten Schreibkräfte (lead-v860, typist-v860)', exact=True)).to_be_visible()
+        expect(page).to_have_url(app_base + '/#/neu')
+        assert draft_detail.value.json()['use_speech_recognition'] is False
         assert len(uploads) == 1
         assert len(sends) == 1
-        assert sends[0][0] == repeated.value.request.post_data_json == {'expected_version': 0}
-        assert sends[0][1] == repeated.value.request.header_value('idempotency-key')
-        done.get_by_role('button', name='Zur Übersicht', exact=True).click()
-        expect(page.locator(f'[data-row][data-id="{uploads[0]["dictation_id"]}"]')).to_have_count(1)
+        assert sends[0][0]['expected_version'] == 0
+        detail = page.request.get(app_base + f'/api/clinic/v1/dictations/{did}/detail').json()
+        assert detail['status_axes']['workflow'] != 'neu_angelegt'
+        another = done.get_by_test_id('another')
+        expect(another).to_be_enabled()
+        assert another.bounding_box()['height'] >= 48
+        capture('failure')
+        page.get_by_test_id('nav-recordings').click()
+        expect(page.locator(f'[data-row][data-id="{did}"]')).to_have_count(1)
     finally:
         context.close()
 
@@ -1108,15 +1077,10 @@ def test_send_shows_real_upload_progress_and_a_calm_slow_note(browser, app_base,
         with page.expect_response(app_base + '/upload') as upload:
             page.evaluate('window.__heldUploads[0].release()')
         assert upload.value.status == 202, upload.value.text()
-        did = upload.value.json()['dictation_id']
-        expect(page).to_have_url(app_base + f'/#/diktat/{did}')
-        report = page.get_by_role('region', name='Versand ans Sekretariat', exact=True)
-        expect(report.get_by_test_id('saved-routing')).to_have_text('Versand ans Sekretariat ausstehend')
-        expect(report.get_by_test_id('send-destination')).to_have_text('Geht an: Schreibdienst V860')
-        report.get_by_role('button', name='Ans Sekretariat senden', exact=True).click()
-        done = report.get_by_test_id('report-sent')
+        # C8-M38, owner Q-PC-AUTOSEND: sent automatically, the result view stays (was: send in the editor).
+        done = view.get_by_test_id('created')
         expect(done.get_by_test_id('saved-routing')).to_have_text('Beim Sekretariat eingegangen')
-        expect(done.get_by_text('Alle berechtigten Schreibkräfte (lead-v860, typist-v860)', exact=True)).to_be_visible()
+        expect(page).to_have_url(app_base + '/#/neu')
         expect(view.get_by_test_id('upload-slow')).to_have_count(0)
         assert page.evaluate('window.__heldUploads.length') == 1
     finally:
