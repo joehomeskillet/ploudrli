@@ -76,10 +76,12 @@ SourceLoader = Callable[[ClinicDictation, audio_revisions.EditDecisionList],
                         Mapping[tuple[str, str], audio_render.AudioSource]]
 
 
-def _problem(status: int, *, conflict: bool = False) -> Response:
+def _problem(status: int, *, conflict: bool = False, pending: bool = False) -> Response:
     code, title = _PROBLEMS[status]
     if conflict:
         code, title = 'IDEMPOTENCY_CONFLICT', 'Anfrageschlüssel bereits verwendet'
+    if pending:
+        code, title = 'AUDIO_PENDING', 'Audio wird noch vorbereitet'
     response = jsonify(type='about:blank', title=title, status=status, code=code,
                        correlation_id=str(uuid4()))
     response.status_code = status
@@ -186,6 +188,9 @@ def create_blueprint(
             head = init_deferred_audio_revision(dictation, originals_root(current_app))
             if head is None:
                 db.session.rollback()
+                # Same 404 as before; the code only tells an authorized reader that the original exists.
+                if ClinicOriginal.query.filter_by(dictation_id=str(dictation_id)).first() is not None:
+                    return _problem(404, pending=True)
                 abort(404)
             db.session.commit()
         edl = audio_revisions.get_revision_edl(dictation, head)

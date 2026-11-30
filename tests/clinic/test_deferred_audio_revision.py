@@ -23,7 +23,7 @@ from src.clinic.audio_revisions import ClinicAudioSessionState
 from src.clinic.ingest import IngestError, IngestService, init_deferred_audio_revision
 from src.clinic.models import ClinicAudioRevision, ClinicDictation, ClinicOriginal
 from src.clinic.routes_audio import PATH, create_blueprint
-from src.models import User
+from src.models import Recording, User
 
 NOW = datetime(2026, 11, 30, 8, 0, tzinfo=timezone.utc)
 MS = 500
@@ -158,3 +158,28 @@ def test_service_is_idempotent(deferred):
         assert first is not None and again.id == first.id
         assert _revisions(deferred['dictation']) == 1
     assert deferred['stored'].read_bytes() == deferred['bytes']
+
+
+def test_pending_code_only_for_an_authorized_reader_with_an_original(deferred, client_for, monkeypatch):
+    """FX-AUDIO-02: the 404 tells the Schreibplatz "still being prepared" apart from "no audio"."""
+    def refuse(path, content_hash):
+        raise IngestError('audio_unsupported', 'synthetic: still not decodable')
+
+    monkeypatch.setattr('src.clinic.ingest.probe_original_duration_ms', refuse)
+    pending = client_for(deferred['author']).get(_current(deferred))
+    assert pending.status_code == 404
+    assert pending.get_json()['code'] == 'AUDIO_PENDING'
+    hidden = client_for(deferred['stranger']).get(_current(deferred))
+    assert hidden.status_code == 404
+    assert hidden.get_json()['code'] == 'NOT_FOUND'
+    with app.app_context():
+        recording = Recording(user_id=deferred['author'], title='Synthetisch ohne Original', status='PENDING')
+        db.session.add(recording)
+        db.session.flush()
+        bare = ClinicDictation(recording_id=recording.id, author_user_id=deferred['author'])
+        db.session.add(bare)
+        db.session.commit()
+        bare_id = bare.id
+    missing = client_for(deferred['author']).get(_current({**deferred, 'dictation': bare_id}))
+    assert missing.status_code == 404
+    assert missing.get_json()['code'] == 'NOT_FOUND'

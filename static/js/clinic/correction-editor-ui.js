@@ -64,6 +64,7 @@ export const LABELS = Object.freeze({
     failed: 'Das Laden ist fehlgeschlagen.',
     unsaved: 'Nicht gespeicherte Änderungen sind vorhanden.',
     audioMissing: 'Kein Audio verfügbar.',
+    audioPending: 'Audio wird noch vorbereitet. Bitte später neu laden.',
     audioDenied: 'Keine Berechtigung für das Audio.',
     audioFailed: 'Das Audio konnte nicht geladen werden.',
     readOnly: 'Schreibgeschützt: Bearbeitung zuerst anfordern.',
@@ -85,6 +86,8 @@ export function readAudioRevision(dictationId, res) {
         return { status: 'ready', revisionId: id, etag: '"' + id + '"', src: derivedAudioSource(dictationId, id), message: '' };
     }
     const none = { revisionId: null, etag: null, src: null };
+    // The server sends AUDIO_PENDING while the original exists but its playable audio is not ready yet.
+    if (res.status === 404 && res.code === 'AUDIO_PENDING') return { status: 'pending', ...none, message: LABELS.audioPending };
     if (res.status === 404) return { status: 'unavailable', ...none, message: LABELS.audioMissing };
     if (res.outcome === 'permission') return { status: 'denied', ...none, message: LABELS.audioDenied };
     return { status: 'error', ...none, message: LABELS.audioFailed };
@@ -200,7 +203,7 @@ export function useCorrectionEditor(options) {
             }
             return problem;
         }
-        if (preserve && !['ready', 'unavailable'].includes(nextAudio.status)) {
+        if (preserve && !['ready', 'pending', 'unavailable'].includes(nextAudio.status)) {
             return { ok: false, code: 'audio', message: nextAudio.message };
         }
         error.value = null;
