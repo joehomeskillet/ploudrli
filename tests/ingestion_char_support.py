@@ -34,11 +34,11 @@ from flask.testing import FlaskClient
 
 from src.app import app
 from src.database import db
-from src.models import (APIToken, Folder, ProcessingJob, Recording, RecordingTag, SystemSetting, Tag,
+from src.models import (Folder, ProcessingJob, Recording, RecordingTag, SystemSetting, Tag,
                         User)
 from src.services.job_queue import job_queue
 from src.services.storage import get_storage_service
-from tests.clinic.clinic_support import drop_clinic_intake, hash_legacy_token, join_author_pool
+from tests.clinic.clinic_support import drop_clinic_intake, join_author_pool
 
 app.config["WTF_CSRF_ENABLED"] = False
 
@@ -226,10 +226,8 @@ class World:
         return u
 
     def token(self):
-        plaintext = f"ing0-{uuid.uuid4().hex}"
-        db.session.add(APIToken(user_id=self.uid, token_hash=hash_legacy_token(plaintext), name="ing0"))
-        db.session.commit()
-        return plaintext
+        """Any bearer string: the app accepts no API token."""
+        return f"ing0-{uuid.uuid4().hex}"
 
     def sent(self, payload):
         self.uploads.setdefault(sha256(payload), f"upload#{len(self.uploads) + 1}")
