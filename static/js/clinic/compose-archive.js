@@ -80,7 +80,7 @@ export const TEXT = Object.freeze({
     statOldest: 'Ältestes Archivdatum',
     statOldestNote: 'Unter den geladenen Einträgen',
     historyNote: 'Bereits bestätigte Ausgaben bleiben unverändert.',
-    resumed: 'Das Diktat kann jetzt wieder bearbeitet werden. Bisherige Freigaben bleiben erhalten.',
+    resumed: 'Das Diktat ist wiederhergestellt und kann jetzt wieder bearbeitet werden. Bisherige Freigaben bleiben erhalten.',
     filters: 'Filter',
     moreLoaded: 'Weitere Einträge sind verfügbar.',
 });
@@ -353,7 +353,7 @@ const ArchiveResumeAction = {
         const dialog = ref(null);
         const submitted = ref(false);
         const error = ref('');
-        const failed = 'Die Bearbeitung konnte nicht gestartet werden. Bitte versuchen Sie es erneut.';
+        const failed = 'Das Diktat konnte nicht wiederhergestellt werden. Bitte versuchen Sie es erneut.';
 
         function start() {
             if (props.disabled || submitted.value) return;
@@ -383,7 +383,7 @@ const ArchiveResumeAction = {
                 } else if (res?.outcome === 'conflict') {
                     error.value = 'Das Diktat wurde inzwischen geändert. Bitte laden Sie die Liste neu.';
                 } else if (res?.outcome === 'permission') {
-                    error.value = 'Sie dürfen dieses Diktat nicht wieder zur Bearbeitung öffnen.';
+                    error.value = 'Sie dürfen dieses Diktat nicht wiederherstellen.';
                 } else if (!workflow.state.error) {
                     error.value = failed;
                 }
@@ -396,19 +396,19 @@ const ArchiveResumeAction = {
     },
     template: `
 <div style="margin-top: var(--sp-2)">
-  <button v-if="!submitted" type="button" class="button small" style="${TARGET}; white-space: nowrap" :disabled="disabled" data-testid="archive-reopen" @click="start">Bearbeiten</button>
-  <dialog ref="dialog" class="panel" style="background: var(--surface); margin: auto" aria-label="Diktat weiterbearbeiten" @cancel.prevent="close">
-    <div class="dialoghead"><h2 style="${H2}">Diktat wieder öffnen?</h2></div>
-    <p>Sie öffnen das Diktat zur Bearbeitung in einer neuen Fassung. Bisherige Freigaben bleiben erhalten.</p>
+  <button v-if="!submitted" type="button" class="button small" style="${TARGET}; white-space: nowrap" :disabled="disabled" data-testid="archive-reopen" @click="start">Wiederherstellen</button>
+  <dialog ref="dialog" class="panel" style="background: var(--surface); margin: auto" aria-label="Diktat wiederherstellen" @cancel.prevent="close">
+    <div class="dialoghead"><h2 style="${H2}">Diktat wiederherstellen?</h2></div>
+    <p>Das Diktat kommt aus dem Archiv zurück in die Arbeitsliste und kann wieder bearbeitet werden. Bisherige Freigaben bleiben erhalten.</p>
     <form :aria-busy="state.busy" @submit.prevent="confirm">
       <label style="${FIELD}; margin-top: var(--sp-3)">
-        <span style="${LABEL}">Warum soll das Diktat weiterbearbeitet werden?</span>
+        <span style="${LABEL}">Warum soll das Diktat wiederhergestellt werden?</span>
         <textarea v-model="state.reason" style="${INPUT}" data-testid="archive-reopen-reason" rows="3" maxlength="2000" autofocus required :readonly="state.busy || state.stale"></textarea>
       </label>
       <p v-if="error || state.error" class="note warning" role="alert">{{ error || state.error }}</p>
       <div class="actions">
         <button type="button" class="button" style="${TARGET}" :disabled="state.busy" @click="close">{{ state.stale ? 'Schliessen und Liste neu laden' : 'Abbrechen' }}</button>
-        <button type="submit" class="button primary" style="${TARGET}" :disabled="state.busy || state.stale" data-testid="archive-reopen-confirm">{{ state.busy ? 'Bitte warten …' : 'Bearbeitung starten' }}</button>
+        <button type="submit" class="button primary" style="${TARGET}" :disabled="state.busy || state.stale" data-testid="archive-reopen-confirm">{{ state.busy ? 'Bitte warten …' : 'Wiederherstellen' }}</button>
       </div>
     </form>
   </dialog>
