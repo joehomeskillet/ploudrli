@@ -5,7 +5,7 @@
     {
       "id": "D01",
       "topic": "base",
-      "decision": "Controlled Speakr fork v0.11.1 at verified commit; no new standalone clinical web product",
+      "decision": "Ploudrli: standalone clinic web app derived from Speakr v0.11.1 at verified commit (owner decision Q-STANDALONE); no upstream sync; AGPL-3.0 licence and Speakr attribution kept",
       "ask_user": false
     },
     {
@@ -95,7 +95,7 @@
     {
       "id": "D16",
       "topic": "mode",
-      "decision": "Dedicated CLINIC_MODE with default-deny classified endpoints; no mixed personal instance",
+      "decision": "Clinic behaviour is the only behaviour (no CLINIC_MODE switch) with default-deny classified endpoints; no mixed personal instance",
       "ask_user": false
     },
     {
