@@ -121,7 +121,8 @@ def _exercise():
     for browser in (typist_browser, *(_client(app, user) for user in (author, other_lead, revoked))):
         assert candidates(browser).status_code == 403
         assert post(browser, typist).status_code == 403
-    assert sent not in worklist(typist_browser)
+    # Owner Q-WORKLIST-POOL (C8-B1): the routed Sekretariat member sees the untaken dictation, unassigned.
+    assert worklist(typist_browser)[sent]['assignee_user_id'] is None
     assert post(admin_browser, typist, omit=('X-CSRFToken',)).status_code == 400
     assert post(admin_browser, typist, omit=('Idempotency-Key',)).status_code == 400
     assert post(admin_browser, typist, omit=('If-Match',)).status_code == 428
@@ -170,7 +171,7 @@ def _exercise():
             current = _utc(row['assigned_at'])
             assert current > previous
             previous = current
-    assert sent not in worklist(typist_browser)
+    assert worklist(typist_browser)[sent]['assignee_user_id'] is None  # back in the pool (C8-B1)
     with app.app_context():
         assert lease.current(sent).expires_at <= datetime.now(timezone.utc)
         assert db.session.get(workflow.ClinicWorkflowDictation, sent).status == workflow.TO_CORRECT
