@@ -21,7 +21,7 @@ from flask.testing import FlaskClient
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
-from src.models import Recording, Speaker, TranscriptChunk, User, Webhook, WebhookDelivery
+from src.models import Recording, Speaker, TranscriptChunk, User
 
 app.config["WTF_CSRF_ENABLED"] = False
 
@@ -98,12 +98,6 @@ def _speakers(rid):
 
 
 def test_a_merge_renames_the_merged_speaker_in_every_recording(world):
-    with app.app_context():
-        hook = Webhook(user_id=world["me"], name="t", url="https://example.com/h", secret="s" * 32,
-                       events=json.dumps(["recording.updated"]))
-        db.session.add(hook)
-        db.session.commit()
-        hook_id = hook.id
     # The stock merge route is locked; the merge service it called is checked directly.
     assert _locked(_client(world["me"]).post("/speakers/merge",
                                              json={"target_id": world["keep"], "source_ids": [world["old"]]}))
@@ -111,10 +105,6 @@ def test_a_merge_renames_the_merged_speaker_in_every_recording(world):
         from src.services.speaker_merge import merge_speakers
         merged = merge_speakers(world["keep"], [world["old"]], world["me"])
         assert merged.recordings_updated == 2
-    with app.app_context():
-        assert WebhookDelivery.query.filter_by(webhook_id=hook_id).count() == 0
-        db.session.delete(db.session.get(Webhook, hook_id))
-        db.session.commit()
     with app.app_context():
         segs, parts, label_map = _speakers(world["only_old"])
         assert segs == ["Murtaza", "Bob"] and parts == "Bob, Murtaza"

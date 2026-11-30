@@ -32,7 +32,6 @@ from src.app import app, db
 from src.utils.log_filters import loggable_locator, loggable_path
 from src.models import (
     Folder, Group, GroupMembership, ProcessingJob, Recording, RecordingTag, Tag, User,
-    WebhookDelivery,
 )
 from src.services import recording_ingestion
 from src.services.recording_ingestion import (
@@ -896,13 +895,11 @@ PARAMS = {"language": "de", "min_speakers": 2, "transcription_model": "whisper-1
 
 def _enqueue(uid, rec, deferred, limit=None):
     events = []
-    before = WebhookDelivery.query.count()
     with patch("src.api.recordings.job_queue") as queue, \
             patch.object(app.logger, "info") as info:
         queue.enqueue.side_effect = lambda **kw: events.append(("enqueue", kw["job_type"]))
         result = enqueue_ingestion_jobs(rec, owner=db.session.get(User, uid), resolved_params=PARAMS,
                                         conversion_deferred=deferred, extracted_audio_limit_mb=limit)
-    assert WebhookDelivery.query.count() == before
     return result, queue, info, events
 
 
@@ -944,13 +941,11 @@ def test_without_deferral_enqueues_transcribe_job(owner):
 def test_enqueue_failure_emits_nothing(owner):
     with app.app_context():
         rec = _recording(owner, status="PENDING")
-        before = WebhookDelivery.query.count()
         with patch("src.api.recordings.job_queue") as queue:
             queue.enqueue.side_effect = RuntimeError("queue down")
             with pytest.raises(RuntimeError):
                 enqueue_ingestion_jobs(rec, owner=db.session.get(User, owner), resolved_params=PARAMS,
                                        conversion_deferred=False, extracted_audio_limit_mb=None)
-        assert WebhookDelivery.query.count() == before
 
 
 # --- ingest and the ingest_uploaded_recording facade ------------------------------------

@@ -1,7 +1,6 @@
-"""Recording lifecycle operations complete without enqueueing webhooks."""
+"""Recording lifecycle operations complete; the webhook dispatcher stays gone (DB-01 dropped its tables)."""
 
 import ast
-import json
 import uuid
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -9,7 +8,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from src.app import app, db
-from src.models import ProcessingJob, Recording, RecordingTombstone, User, Webhook, WebhookDelivery
+from src.models import ProcessingJob, Recording, RecordingTombstone, User
 import src.tasks.processing as proc
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,11 +44,6 @@ def test_edit_and_delete_preserve_change_tracking_without_enqueuing(rec):
 
     uid, rid = rec
     with app.app_context():
-        hook = Webhook(user_id=uid, name="synthetic", url="https://example.invalid/hook",
-                       secret="a" * 40, events=json.dumps(["recording.updated", "recording.deleted"]))
-        db.session.add(hook)
-        db.session.commit()
-        hook_id = hook.id
         # SQLite reuses ids: another file may have left a tombstone for the same pair.
         older = [t.id for t in RecordingTombstone.query.filter_by(recording_id=rid, user_id=uid)]
         ours = RecordingTombstone.query.filter_by(recording_id=rid, user_id=uid).filter(
@@ -60,16 +54,12 @@ def test_edit_and_delete_preserve_change_tracking_without_enqueuing(rec):
             recording.title = "Synthetic edit"
             db.session.commit()
             assert recording.updated_at > previous
-            assert WebhookDelivery.query.filter_by(webhook_id=hook_id).count() == 0
 
             delete_recording_completely(recording, reason="retention")
             assert db.session.get(Recording, rid) is None
             tombstone = ours.one()
             assert tombstone.reason == "retention"
-            assert WebhookDelivery.query.filter_by(webhook_id=hook_id).count() == 0
         finally:
-            WebhookDelivery.query.filter_by(webhook_id=hook_id).delete()
-            Webhook.query.filter_by(id=hook_id).delete()
             ours.delete(synchronize_session=False)
             db.session.commit()
 
@@ -84,21 +74,17 @@ def local_text_model(monkeypatch):
 def test_a_summary_completes_without_a_webhook(rec, local_text_model):
     _, rid = rec
     with app.app_context(), patch.object(proc, "call_llm_completion", return_value=_completion("## Summary")):
-        before = WebhookDelivery.query.count()
         proc.generate_summary_only_task(app.app_context(), rid)
         assert db.session.get(Recording, rid).summary == "## Summary"
         assert db.session.get(Recording, rid).status == "COMPLETED"
-        assert WebhookDelivery.query.count() == before
 
 
 def test_a_failed_summary_step_raises_without_a_webhook(rec, local_text_model):
     from src.services.error_classification import SummaryStepFailed
     _, rid = rec
     with app.app_context(), patch.object(proc, "call_llm_completion", side_effect=RuntimeError("model unavailable")):
-        before = WebhookDelivery.query.count()
         with pytest.raises(SummaryStepFailed):
             proc.generate_summary_only_task(app.app_context(), rid)
-        assert WebhookDelivery.query.count() == before
 
 
 @pytest.mark.parametrize("module", [
@@ -137,11 +123,9 @@ def test_merge_enqueues_job_without_a_webhook(rec):
         b = Recording(user_id=uid, title="Sync 2", original_filename="t.wav", status="COMPLETED")
         db.session.add(b)
         db.session.commit()
-        before = WebhookDelivery.query.count()
         with patch.object(recording_merge, "_validate_sources", return_value=[a, b]):
             merged = recording_merge.create_merge_recording(user, [a.id, b.id])
         try:
-            assert WebhookDelivery.query.count() == before
             assert ProcessingJob.query.filter_by(recording_id=merged.id, job_type="merge").one().status == "queued"
         finally:
             ProcessingJob.query.filter_by(recording_id=merged.id).delete()

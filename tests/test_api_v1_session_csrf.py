@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import pytest
 
 from src.app import app, db
-from src.models import User, APIToken, Recording, Webhook
+from src.models import User, APIToken, Recording
 from tests.clinic.clinic_support import hash_legacy_token
 
 
@@ -159,7 +159,6 @@ def test_legacy_bearer_cannot_bypass_csrf(csrf_on, signed_in, value):
 def teardown_module(module):
     with app.app_context():
         for u in User.query.filter(User.username.like('csrfv1_%')).all():
-            Webhook.query.filter_by(user_id=u.id).delete()
             Recording.query.filter_by(user_id=u.id).delete()
             APIToken.query.filter_by(user_id=u.id).delete()
             db.session.delete(u)

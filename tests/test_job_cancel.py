@@ -27,7 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
 from src.clinic.job_lease import LEASE_SECONDS
-from src.models import ProcessingJob, Recording, User, WebhookDelivery
+from src.models import ProcessingJob, Recording, User
 from src.services import job_cancel, job_control
 from src.services.job_cancel import CANCELED_MESSAGE
 from src.services.job_queue import FairJobQueue, job_queue
@@ -704,7 +704,6 @@ def test_a_cancel_after_the_last_safe_point_comes_too_late(notices):
         db.session.commit()
         _mark(job.id)
 
-    deliveries_before = WebhookDelivery.query.count()
     with patch.object(FairJobQueue, '_run_summarization', side_effect=finish_then_cancel):
         job_queue._process_job(claimed)
     job = _fresh(ProcessingJob, job.id)
@@ -712,7 +711,6 @@ def test_a_cancel_after_the_last_safe_point_comes_too_late(notices):
     assert job.cancel_requested_at is None           # the mark is taken back
     assert job.restore_state is None                 # and the copy of the old state is dropped
     assert _fresh(Recording, recording.id).summary == 'A finished summary.'
-    assert WebhookDelivery.query.count() == deliveries_before
 
 
 def test_a_job_that_fails_while_a_cancel_waits_reports_no_failure(notices):
@@ -740,12 +738,10 @@ def test_a_failed_job_drops_the_copy_of_the_old_state(notices):
     class Permanent(Exception):
         permanent = True
 
-    deliveries_before = WebhookDelivery.query.count()
     with patch.object(FairJobQueue, '_run_audio_job', side_effect=Permanent('audio_too_long')):
         job_queue._process_job(claimed)
     job = _fresh(ProcessingJob, job_id)
     assert job.status == 'failed' and job.restore_state is None
-    assert WebhookDelivery.query.count() == deliveries_before
 
 
 def test_a_restart_finishes_a_cancel_the_worker_never_reached(notices, monkeypatch):

@@ -18,10 +18,6 @@ Every other host warns, private address ranges included (10.0.0.0/8,
 172.16.0.0/12, 192.168.0.0/16): the content still crosses a network there.
 The line names the service, the variable and the host. It never holds the
 path, the query, a user name or a key.
-
-Webhook addresses are set per webhook by each user, and an http address is
-refused there unless the user allows it for that webhook; there is no global
-webhook address to check at startup.
 """
 
 import ipaddress

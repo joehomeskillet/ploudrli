@@ -1,6 +1,5 @@
 """Retained web tag assignment enforces access and notifies recording clients."""
 
-import json
 import os
 import secrets
 import sys
@@ -11,7 +10,7 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
-from src.models import Recording, RecordingTag, Tag, User, Webhook, WebhookDelivery
+from src.models import Recording, RecordingTag, Tag, User
 
 app.config["WTF_CSRF_ENABLED"] = False
 
@@ -37,9 +36,6 @@ def world():
     with app.app_context():
         db.session.rollback()
         users = [ids["owner"], ids["viewer"]]
-        hooks = [w.id for w in Webhook.query.filter(Webhook.user_id.in_(users))]
-        WebhookDelivery.query.filter(WebhookDelivery.webhook_id.in_(hooks)).delete(synchronize_session=False)
-        Webhook.query.filter(Webhook.id.in_(hooks)).delete(synchronize_session=False)
         RecordingTag.query.filter_by(recording_id=ids["rec"]).delete()
         Recording.query.filter_by(id=ids["rec"]).delete()
         Tag.query.filter(Tag.user_id.in_(users)).delete(synchronize_session=False)
@@ -74,18 +70,14 @@ def test_adding_a_foreign_tag_changes_nothing(world):
 
 
 @pytest.mark.parametrize("call", ["post", "put", "delete"])
-def test_each_route_moves_updated_at_without_a_webhook(world, call):
+def test_each_route_moves_updated_at(world, call):
     with app.app_context():
         if call == "put":
             db.session.add(RecordingTag(recording_id=world["rec"], tag_id=world["b"], order=2))
             db.session.commit()
         r = db.session.get(Recording, world["rec"])
         r.updated_at = datetime(2020, 1, 1)
-        hook = Webhook(user_id=world["owner"], name="m", url="https://example.com/h", secret="s" * 40,
-                       events=json.dumps(["recording.updated"]))
-        db.session.add(hook)
         db.session.commit()
-        hook_id = hook.id
     with app.test_client() as c:
         _session(c, world["owner"])
         url = f"/api/recordings/{world['rec']}/tags"
@@ -100,4 +92,3 @@ def test_each_route_moves_updated_at_without_a_webhook(world, call):
         assert _tags(world) == [world["b"], world["a"]]
     with app.app_context():
         assert db.session.get(Recording, world["rec"]).updated_at > datetime(2025, 1, 1)
-        assert WebhookDelivery.query.filter_by(webhook_id=hook_id).count() == 0

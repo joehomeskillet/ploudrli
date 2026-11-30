@@ -252,6 +252,11 @@
       "sha256": "8162a539c210103cde588dfe921cddc4b33e0955c928b95261aa99993917b2fd"
     },
     {
+      "path": "evidence/upstream-map.json",
+      "bytes": 4566,
+      "sha256": "ccc32a374f4f498c05d0e44402888fa0d1e23a801129c9337b3c775a51c6cc04"
+    },
+    {
       "path": "evidence/v4-source-review.json",
       "bytes": 495,
       "sha256": "490dcf1b793a5aceba5da8a5a9f35495741baf42957ddcbf3979f08967c050e4"
@@ -275,6 +280,11 @@
       "path": "planning/conflicts-resolved.json",
       "bytes": 8647,
       "sha256": "f6203f18a3f0b7ce668a9d19a6dedada1c18a6754cc0700d0e5ff2c51c2bc433"
+    },
+    {
+      "path": "planning/owner-scope-deviations.json",
+      "bytes": 12128,
+      "sha256": "8ea269b7cff457271a13f52d9ae3d45673339ec27b1cf5d98c493c24cd9be461"
     },
     {
       "path": "planning/parity-matrix.csv",
