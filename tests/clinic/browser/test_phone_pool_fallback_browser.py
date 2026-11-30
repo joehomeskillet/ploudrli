@@ -96,12 +96,34 @@ def test_phone_without_route_keeps_draft_hint_until_tapped(browser, tmp_path, th
             assert sends == []
 
 
+# C8-M38, owner Q-PC-AUTOSEND: on the PC a Bericht behaves like on the phone (was: no destination
+# hint on the desktop, sending in the editor). The result stays until «Weitere Aufnahme starten».
 @pytest.mark.parametrize("size", ("1440x900", "1280x720"))
 @pytest.mark.parametrize("theme", support.THEMES)
-def test_desktop_recorder_unchanged(browser, tmp_path, size, theme):
+def test_desktop_report_sends_automatically_and_stays(browser, tmp_path, size, theme):
     with _serve(tmp_path) as base, _capture_browser(browser) as capture:
         context, page = _open_recorder(capture, base, size, theme)
         with context:
             expect(page.get_by_test_id("rec-begin")).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
-            expect(page.get_by_text("Geht nach dem Speichern automatisch an:", exact=False)).to_have_count(0)
+            expect(page.get_by_text("Geht nach dem Speichern automatisch an: Schreibdienst V860", exact=True)) \
+                .to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
             support.capture_recorder_only(page, f"desktop-ready-{size}-{theme}")
+            _record(page)
+            with (
+                page.expect_response(base + "/upload") as saved,
+                page.expect_response(lambda response: response.url.endswith("/send")) as receipt,
+            ):
+                page.get_by_test_id("rec-stop").click()
+            assert saved.value.status == 202, saved.value.text()
+            assert receipt.value.status == 200, receipt.value.text()
+            assert receipt.value.json()["status"] == "zu_schreiben"
+            routing = page.get_by_test_id("saved-routing")
+            expect(routing).to_have_text("Beim Sekretariat eingegangen")
+            page.wait_for_timeout(4500)  # longer than the former 3 s auto-return and 1.5 s editor jump
+            expect(routing).to_have_text("Beim Sekretariat eingegangen")
+            another = page.get_by_test_id("another")
+            expect(another).to_be_enabled()
+            assert another.bounding_box()["height"] >= 48
+            support.capture_recorder_only(page, f"desktop-sent-{size}-{theme}")
+            another.click()
+            expect(page.get_by_test_id("rec-begin")).to_be_visible()

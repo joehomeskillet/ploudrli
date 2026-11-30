@@ -113,6 +113,33 @@ def test_tables_and_seed_on_an_existing_database(tmp_path):
         engine.dispose()
 
 
+def test_summary_column_is_added_to_existing_template_versions(tmp_path):
+    engine = create_engine(f"sqlite:///{tmp_path / 'old-templates.db'}")
+    try:
+        with engine.begin() as conn:
+            # Pre-SUM-02 shape, with two versions of the same type already in use.
+            conn.execute(text("""CREATE TABLE clinic_recording_template (
+                id VARCHAR(36) PRIMARY KEY, recording_type VARCHAR(32) NOT NULL, version INTEGER NOT NULL,
+                body_markdown TEXT NOT NULL, body_hash VARCHAR(64) NOT NULL, letterhead_template_id VARCHAR(36),
+                created_by_user_id INTEGER, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+                UNIQUE (recording_type, version))"""))
+            conn.execute(text("""INSERT INTO clinic_recording_template
+                (id, recording_type, version, body_markdown, body_hash, created_by_user_id)
+                VALUES ('old-1', 'bericht', 1, 'Original', 'hash-1', NULL),
+                       ('old-2', 'bericht', 2, 'Bearbeitet', 'hash-2', 7)"""))
+        for _ in range(2):
+            templates.create_tables(engine)
+            with engine.connect() as conn:
+                rows = conn.execute(text("""SELECT id, version, body_markdown, body_hash,
+                    created_by_user_id, summary_markdown FROM clinic_recording_template
+                    WHERE recording_type = 'bericht' ORDER BY version""")).all()
+            assert rows == [('old-1', 1, 'Original', 'hash-1', None, None),
+                            ('old-2', 2, 'Bearbeitet', 'hash-2', 7, None)]
+            assert len(_seeded(engine)) == len(templates.RECORDING_TYPES) + 1
+    finally:
+        engine.dispose()
+
+
 def test_seed_keeps_an_existing_type_and_fills_only_missing_ones():
     with app.app_context():
         _seed_in_app()

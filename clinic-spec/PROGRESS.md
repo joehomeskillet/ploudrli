@@ -1,5 +1,9 @@
 # Fortschritt V4
 
+## SUM-02 – Zusammenfassung nach Aufnahmeart
+
+Bericht, Sitzung, Patientengespräch und persönliche Notizen haben eigene Zusammenfassungsvorlagen. Die Administration kann die Vorlage je Aufnahmeart bearbeiten oder als neue Version auf den Standard zurücksetzen. Die Staging-Abnahme mit dem lokalen Modell steht aus.
+
 ## SET-03 – Sekretariat als Empfängergruppe
 
 Empfängerwahl, Arbeitsliste, Aufnahmen und Teamübersicht verwenden «Sekretariat» oder «Sekretariate». Die Staging-Abnahme und das Persona-Panel stehen aus.

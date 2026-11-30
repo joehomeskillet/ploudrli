@@ -2,7 +2,6 @@
 
 import re
 from datetime import datetime, timedelta, timezone
-from urllib.parse import urlsplit
 
 import pytest
 from lxml import html
@@ -107,7 +106,7 @@ def test_login_page_redeems_activation_code_then_offers_sign_in():
     assert not page.xpath('//input[@name="code"]')
     button, = page.xpath('//button[normalize-space()="Konto aktivieren"]')
     entry = button.getparent()
-    view = client.get(urlsplit(entry.action).path, query_string=dict(entry.form_values()))
+    view = client.get(entry.action, query_string={**dict(entry.form_values()), button.get('name'): button.get('value')})
     form, = html.fromstring(view.data).xpath('//form[.//input[@name="code"]]')
     data = dict(form.form_values(), code=activation.code, new_password=PASSWORD, confirmation=PASSWORD)
 
