@@ -41,16 +41,16 @@ def test_summary_from_recording_row_and_detail(live_server, width, height):
             page.route(f"**/api/clinic/v1/dictations/{did}/summary", respond)
             page.get_by_test_id("clinic-recordings-view").locator(f'[data-row][data-id="{did}"]').click()
             editor = page.get_by_test_id("clinic-correction-view")
-            control = editor.get_by_text("KI-Zusammenfassung", exact=True)
+            control = editor.get_by_text("Zusammenfassung", exact=True)
             expect(control).to_be_visible()
             assert not calls
             control.focus()
             control.press("Enter")
-            expect(editor.get_by_text("Für dieses Diktat liegt noch keine KI-Zusammenfassung vor.")).to_be_visible()
+            expect(editor.get_by_text("Für dieses Diktat liegt noch keine Zusammenfassung vor.")).to_be_visible()
             assert calls == ["GET"]
             original = editor.get_by_test_id("text").input_value()
             editor.get_by_role("button", name="Zusammenfassung erstellen").click()
-            expect(editor.get_by_text("Die KI-Zusammenfassung wartet auf die Verarbeitung.")).to_be_visible()
+            expect(editor.get_by_text("Die Zusammenfassung wartet auf die Verarbeitung.")).to_be_visible()
             state.update(text=saved, status="ready")
             expect(editor.locator(".clinic-summary-text")).to_have_text(saved, timeout=8000)
             assert editor.locator(".clinic-summary-text em").count() == 0
