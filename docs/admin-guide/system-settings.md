@@ -2,7 +2,7 @@
 
 [Deutsch](../de/admin-guide/system-settings.md)
 
-Open **Verwaltung → System → Systemeinstellungen**, at `/admin#/system/einstellungen`, as a site administrator. Identity administration and pool leadership do not independently grant access to this page. Dictation rights such as release and original-audio export remain separate; see [User management](user-management.md).
+Open **Verwaltung → Betrieb → Weitere Einstellungen → Systemeinstellungen**, at `/admin#/system/einstellungen`, as a site administrator. Identity administration and pool leadership do not independently grant access to this page. Dictation rights such as release and original-audio export remain separate; see [User management](user-management.md).
 
 ## Change and verify a setting
 
@@ -44,13 +44,13 @@ The clinic recorder sends a whole take through `/upload`. Size the proxy for tha
 | `default_color_scheme` | `emerald` | Color scheme for new accounts |
 | `default_audio_player_position` | `top` | Player position for new accounts |
 
-The idle timeout counts user activity, not the application's excluded background polling requests. Account lock recovery and changes to existing accounts belong in **Benutzer und Rollen**, under their separate identity-administration checks. The appearance defaults do not rewrite existing accounts. See [User management](user-management.md) and [Sign-in](sso-setup.md).
+The idle timeout counts user activity, not the application's excluded background polling requests. Account lock recovery and changes to existing accounts belong in **Benutzer**, under their separate identity-administration checks. The appearance defaults do not rewrite existing accounts. See [User management](user-management.md) and [Sign-in](sso-setup.md).
 
 ## Speech recognition and summaries
 
-Use **System → Modellwahl** for GPU and CPU ASR model identifiers and the dictation-summary text model. That page is part of this build. Service URLs and credentials stay in deployment configuration. The internal `clinic_task_models` setting is hidden from the general list; writes through the general settings endpoint are refused with `use_task_models_api`.
+Use **Modellwahl** (`/admin#/system/modelle`) for GPU and CPU ASR model identifiers and the dictation-summary text model. That page is part of this build. Service URLs and credentials stay in deployment configuration. The internal `clinic_task_models` setting is hidden from the general list; writes through the general settings endpoint are refused with `use_task_models_api`.
 
-The inherited **Modellkatalog für die Aufnahme** panel still appears on the settings page. Its discovery and save routes are locked by `cloud_provider_selection` in clinic mode and can return `403 clinic_feature_disabled`. Adding a row in the browser does not mean it was saved. Use the clinic **Modellwahl** page for task assignments; see [Model configuration](model-configuration.md).
+The settings page shows **Modelle für die Aufnahme** as a read-only list of the stored recording models and their default. It cannot add, discover or save models; the inherited discovery and save routes return `403 clinic_feature_disabled` (`cloud_provider_selection`). Use **Modellwahl** for task assignments; see [Model configuration](model-configuration.md).
 
 | Setting | Default | Effect |
 |---|---|---|
@@ -65,7 +65,7 @@ Automatic clinic summaries are bound to a text revision and are queued for the f
 
 ## Archiving and audit
 
-The clinic fork does not offer hard automatic deletion. The inherited retention keys now control archival and preserve recording files and data:
+Ploudrli does not offer hard automatic deletion. The inherited retention keys now control archival and preserve recording files and data:
 
 | Setting | Default | Clinic meaning |
 |---|---|---|
@@ -73,7 +73,7 @@ The clinic fork does not offer hard automatic deletion. The inherited retention 
 | `global_retention_days` | `0` | **Archivieren nach Tagen**: age since creation; `0` uses only tag periods |
 | `deletion_mode` | `archive` | Preserve files and data; legacy `audio_only` and `full_recording` values also archive |
 | `audit_log_enabled` | `true` | General audit switch; mandatory clinic events have additional rules |
-| `audit_log_retention_days` | `365` | Retention value; clinic-mode audit pruning is withheld |
+| `audit_log_retention_days` | `365` | Retention value; audit pruning is withheld |
 | `audit_log_store_ip` | `full` | `full`, `truncated` or `off` |
 | `audit_log_record_views` | `true` | View and playback event recording |
 
@@ -87,15 +87,15 @@ This is separate from `video_retention` / `VIDEO_RETENTION`, also off by default
 
 ## Clinic policy limits and deployment settings
 
-While their clinic features are locked, `api_query_tokens_enabled` and `sso_api_tokens_enabled` are effectively `false`. Attempts to enable them return `403 clinic_policy_ceiling`. A displayed stored value is not proof that a feature is usable.
+`api_query_tokens_enabled` and `sso_api_tokens_enabled` are always effectively `false` and are hidden from the settings list. Attempts to enable them through the settings API return `403 clinic_policy_ceiling`. A stored value is not proof that a feature is usable.
 
-The clinic fork does not offer public or internal shares, webhooks, general API v1 access, incognito mode, cloud ASR, organizer folders, self-registration, mail of any kind (no SMTP, no notification mail, no EML download; notifications are in-app only), password reset by mail, calendar extraction or a What's-New popup. API tokens are reserved for the import-agent purpose. Inherited settings do not restore these removed features.
+Ploudrli does not offer recording chat or the assistant page, public or internal shares, webhooks, general API v1 access, incognito mode, cloud ASR, organizer folders, self-registration, mail of any kind (no SMTP, no notification mail, no EML download; notifications are in-app only), password reset by mail, calendar extraction or a What's-New popup. API tokens are reserved for the import-agent purpose. Inherited settings do not restore these removed features.
 
 Operations manages these values outside the settings page:
 
 | Configuration | Purpose |
 |---|---|
-| `CLINIC_MODE`, `CLINIC_CONFIG_DIR` | Clinic policy and contract location |
+| `CLINIC_CONFIG_DIR` | Location of the clinic policy contracts; defaults to `clinic-spec/config`. `CLINIC_MODE` is no longer read |
 | `TRANSCRIPTION_*`, `ASR_*`, `CLINIC_GPU_ASR_*` | Local recognition endpoints and connector settings |
 | `TEXT_MODEL_BASE_URL`, `TEXT_MODEL_NAME`, `TEXT_MODEL_API_KEY` | Local text service; never set a key alone with no approved local URL |
 | `CLINIC_ORIGINALS_ROOT` | Durable originals store; defaults to `UPLOAD_FOLDER` |
@@ -104,4 +104,4 @@ Operations manages these values outside the settings page:
 | `JOB_MAX_RETRIES` | Processing attempts, default `3` |
 | `SESSION_COOKIE_SECURE`, trusted-proxy configuration | HTTPS cookies and trusted forwarded headers |
 
-Keep upstream automatic watch-folder ingestion and automatic exports off. Their presence in inherited code is not an approved clinic workflow. Local file import belongs to the import agent. See [Migration](migration-guide.md) before carrying environment values from an upstream installation forward.
+Ploudrli has no watch-folder ingestion and no automatic file export; old environment values for them have no effect. Local file import belongs to the import agent. See [Migration](migration-guide.md) before carrying environment values from a Speakr installation forward.
