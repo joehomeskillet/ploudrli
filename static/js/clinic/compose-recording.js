@@ -472,6 +472,10 @@ export function createRecordingViewController(options) {
         const version = preflight?.default_secretariat?.version;
         if (available === true && names.length && Number.isInteger(version) && version > 0) {
             defaultSecretariat = { label: names.join(', '), version };
+        } else if (available === true && preflight.pool_route?.version === 0) {
+            // Q-PHONE-FALLBACK: no stored default, the phone uses the author-pool route like the desktop.
+            const route = serviceNames(preflight.pool_route.names);
+            if (route.length) defaultSecretariat = { label: route.join(', '), version: 0 };
         }
         if (available === true) fileTarget = preflight.file_target;
         plannedServices = available === true ? serviceNames(preflight.staff_service_names) : [];
@@ -1014,7 +1018,9 @@ export function createRecordingViewController(options) {
     const mobileBusy = () => mobileDelivery === 'preparing' || retryTimer !== null || switchBusyExceptPendingSend();
 
     function scheduleMobileReset() {
-        if (mobileDelivery === null || mobileBusy() || mobileResetTimer !== null || state.disposed || !allowed()) return;
+        // B3: a report that stayed a draft keeps its hint until the author taps «Weitere Aufnahme starten».
+        if (mobileDelivery === null || mobileDelivery === 'missing' || mobileBusy() || mobileResetTimer !== null
+            || state.disposed || !allowed()) return;
         mobileResetTimer = setTimeout(() => {
             mobileResetTimer = null;
             if (opts.active?.() !== false) another();
@@ -1031,7 +1037,9 @@ export function createRecordingViewController(options) {
             mobileDelivery = 'refused';
             return;
         }
-        if (sendPreview.default_version < 1 || !sendPreview.default_label || !Array.isArray(sendPreview.default_audience)) {
+        const poolRoute = takeSecretariat?.version === 0;
+        if ((sendPreview.default_version < 1 && !poolRoute) || !sendPreview.default_label
+            || !Array.isArray(sendPreview.default_audience)) {
             mobileDelivery = 'missing';
             return;
         }
