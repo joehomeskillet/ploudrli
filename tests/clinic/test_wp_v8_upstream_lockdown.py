@@ -135,6 +135,21 @@ def test_clinic_mode_keeps_the_functional_entries(clinic_pages, upstream_pages):
         assert 'id="clinic-admin-root"' in pages["/admin"]
 
 
+def test_account_offers_the_ploudrli_source_and_keeps_the_speakr_attribution(clinic_pages, upstream_pages):
+    # ACC-01: AGPL-3.0 §13 source offer, Speakr attribution, no Speakr branding or upstream
+    # placeholders, no AI-token usage row.
+    for pages in (clinic_pages, upstream_pages):
+        body = pages["/account"]
+        for absent in ("Speakr v", "Speakr ${data.version}", "Acme", "Software Engineer", "KI-Tokens",
+                       "account.aiTokensMonth", "account.companyPlaceholder",
+                       "account.jobTitlePlaceholder", "hub.docker.com", "murtaza-nasir.github.io"):
+            assert absent not in body, absent
+        for present in ('id="about-source-link" href="https://github.com/joehomeskillet/ploudrli"',
+                        'id="about-handbook-link" href="https://joehomeskillet.github.io/ploudrli/de/"',
+                        'href="https://github.com/murtaza-nasir/speakr"', "Version 0.11.1", "AGPL-3.0",
+                        "Ploudrli ${data.version}"):
+            assert present in body, present
+
 
 def test_both_pages_mount_the_desktop_hint_without_the_flag(upstream_pages):
     for path in ("/admin", "/account"):
