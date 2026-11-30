@@ -219,7 +219,8 @@ app = Flask(__name__,
             template_folder='../templates',
             static_folder='../static')
 # Use environment variables or default paths for Docker compatibility
-app.config['SQLALCHEMY_DATABASE_URI'] = os.environ.get('SQLALCHEMY_DATABASE_URI', 'sqlite:////data/instance/transcriptions.db')
+from src.config.app_config import require_runtime_database_uri
+app.config['SQLALCHEMY_DATABASE_URI'] = require_runtime_database_uri()
 app.config['UPLOAD_FOLDER'] = os.environ.get('UPLOAD_FOLDER', '/data/uploads')
 
 # Static files ship with no Cache-Control by default, which lets browsers

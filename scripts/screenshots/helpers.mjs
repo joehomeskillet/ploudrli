@@ -1,6 +1,15 @@
-// Shared helpers for reproducible Speakr documentation screenshots.
+// Shared helpers for reproducible Ploudrli documentation screenshots.
 
-export const BASE_URL = process.env.SPEAKR_URL || 'https://spdev.murtaza.cc';
+/**
+ * Settings are read as PLOUDRLI_<NAME>; the former SPEAKR_<NAME> is still
+ * accepted so existing shells and shot files keep working.
+ */
+export function setting(name) {
+    return process.env[`PLOUDRLI_${name}`] || process.env[`SPEAKR_${name}`] || '';
+}
+
+// Local instance by default; screenshots use synthetic data only.
+export const BASE_URL = setting('URL') || 'http://127.0.0.1:8899';
 
 /** Exact 4:3 desktop viewport used for every documentation screenshot. */
 export const VIEWPORT = { width: 1440, height: 1080 };
@@ -37,12 +46,12 @@ export async function makeContext(browser, { dark = true, scheme = 'blue', mobil
 /** Kill animations/transitions and hide carets so pixels are stable. */
 /**
  * Recordings that must never appear in published screenshots (real meetings
- * with real names). Comma-separated SPEAKR_PRIVATE_TITLES extends the list.
+ * with real names). Comma-separated PLOUDRLI_PRIVATE_TITLES extends the list.
  */
 export const PRIVATE_TITLES = [
     'Unified AI Curriculum and Course Track Planning',
     'Road Trip Reflections and Future Research Plans',
-    ...(process.env.SPEAKR_PRIVATE_TITLES || '').split(',').map((t) => t.trim()).filter(Boolean),
+    ...setting('PRIVATE_TITLES').split(',').map((t) => t.trim()).filter(Boolean),
 ];
 
 /** Remove sidebar and list rows of private recordings. Returns how many were hidden. */
@@ -88,11 +97,11 @@ export async function settle(page, extraMs = 800) {
 
 /** Log in and return a storageState the runner reuses for every shot.
  *
- * SPEAKR_SESSION_COOKIE (name=value of a signed-in session) skips the login
+ * PLOUDRLI_SESSION_COOKIE (name=value of a signed-in session) skips the login
  * form, for instances where a session is easier to provide than a password.
  */
 export async function login(browser) {
-    const sessionCookie = process.env.SPEAKR_SESSION_COOKIE;
+    const sessionCookie = setting('SESSION_COOKIE');
     if (sessionCookie) {
         const at = sessionCookie.indexOf('=');
         const url = new URL(BASE_URL);
@@ -105,10 +114,10 @@ export async function login(browser) {
             origins: [],
         };
     }
-    const email = process.env.SPEAKR_EMAIL;
-    const password = process.env.SPEAKR_PASSWORD;
+    const email = setting('EMAIL');
+    const password = setting('PASSWORD');
     if (!email || !password) {
-        throw new Error('Set SPEAKR_SESSION_COOKIE, or SPEAKR_EMAIL and SPEAKR_PASSWORD, in the environment');
+        throw new Error('Set PLOUDRLI_SESSION_COOKIE, or PLOUDRLI_EMAIL and PLOUDRLI_PASSWORD, in the environment');
     }
     const context = await browser.newContext({ viewport: VIEWPORT });
     const page = await context.newPage();
