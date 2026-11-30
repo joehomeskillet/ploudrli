@@ -255,8 +255,10 @@ def test_13_personal_stats_still_work(clinic_on, world):
     assert login(world['user_admin']).get('/api/v1/stats?scope=user').status_code == 200
 
 
-def test_13_stats_scope_all_is_unchanged_outside_clinic_mode(clinic_off, world):
-    assert login(world['user_admin']).get('/api/v1/stats?scope=all').status_code == 200
+def test_13_stats_scope_all_stays_forbidden_without_the_legacy_flag(clinic_off, world):
+    # SA-47: no mode switch; the retired flag unset gives the same refusal.
+    response = login(world['user_admin']).get('/api/v1/stats?scope=all')
+    assert response.status_code == 403 and _code(response) == 'clinic_scope_forbidden'
 
 
 # --- own findings -------------------------------------------------------------------------

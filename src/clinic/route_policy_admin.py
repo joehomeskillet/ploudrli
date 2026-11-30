@@ -81,6 +81,11 @@ ADMIN: tuple[str, ...] = (
     'clinic_statistics.list_grants',
     'clinic_statistics.change_grant',
     'clinic_task_models.settings',
+    # Recording-type templates (TPL-04); the handler also requires an active site admin.
+    'clinic_recording_templates.list_templates',
+    'clinic_recording_templates.list_versions',
+    'clinic_recording_templates.get_version',
+    'clinic_recording_templates.save_template',
     # Admin dictation transcript and audio (w308): own blueprint, mounted by
     # register_clinic_identity in clinic mode only.
     'clinic_admin_dictations.transcript',

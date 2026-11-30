@@ -17,6 +17,14 @@ def _disable_csrf():
     app.config['WTF_CSRF_ENABLED'] = prev
 
 
+@pytest.fixture(autouse=True)
+def _local_text_model(monkeypatch):
+    # Ploudrli offers translation (generative_summary) only against a local
+    # text model (src/clinic/config.py LOCAL_MODEL_FEATURES).
+    monkeypatch.setenv('TEXT_MODEL_BASE_URL', 'http://localhost:8000/v1')
+    monkeypatch.delenv('TRANSLATION_MODEL_BASE_URL', raising=False)
+
+
 @pytest.fixture
 def app_ctx():
     with app.app_context():
@@ -159,8 +167,11 @@ def test_dedup(cleanup_users):
     assert r1.get_json()['job_id'] == r2.get_json()['job_id']
 
 
-def test_download_translation_uses_the_same_template_as_the_transcript(cleanup_users):
-    """?translation=1 formats the translated segments, not the raw JSON blob."""
+def test_the_translation_web_download_is_refused(cleanup_users):
+    """Ploudrli locks the unversioned stock download (stock_unversioned_export).
+
+    The translated segments stay reachable through API v1
+    (tests/test_transcript_template_header_vtt.py, test_v1_translation_*)."""
     owner = _mk_user(cleanup_users)
     rec = _mk_recording(
         owner,
@@ -179,8 +190,7 @@ def test_download_translation_uses_the_same_template_as_the_transcript(cleanup_u
 
     resp = client.get(f'/recording/{rec.id}/download/transcript?format=txt&translation=1')
 
-    assert resp.status_code == 200
-    body = resp.data.decode()
-    assert '[Alice]: Hola' in body
-    assert '[Bob]: Adios' in body
-    assert '"sentence"' not in body
+    assert resp.status_code == 403
+    assert resp.get_json()['code'] == 'clinic_feature_disabled'
+    assert resp.get_json()['feature'] == 'stock_unversioned_export'
+    assert 'Hola' not in resp.data.decode()

@@ -169,11 +169,27 @@ def test_non_admin_forbidden(normal_client, method, path, body):
     )
 
 
+# SA-47: the clinic policy always applies. These routes belong to a locked
+# feature, so the guard refuses them for everyone before authentication.
+_CLINIC_DISABLED = {
+    ('DELETE', '/admin/users/1'): 'clinical_user_hard_delete',
+    ('GET', '/admin/transcription/discover-models'): 'cloud_provider_selection',
+    ('POST', '/admin/transcription/visible-models'): 'cloud_provider_selection',
+}
+
+
 @pytest.mark.parametrize("method,path,body", _ADMIN_ENDPOINTS)
 def test_anonymous_redirected_or_unauthorized(method, path, body):
-    """An anonymous caller is bounced by @login_required (302 redirect or 401)."""
+    """An anonymous caller is bounced by @login_required (302 redirect or 401),
+    or refused by the clinic guard when the route's feature is locked."""
     c = app.test_client()
     resp = c.open(path, method=method, json=body)
+    feature = _CLINIC_DISABLED.get((method, path))
+    if feature:
+        assert resp.status_code == 403, (method, path, resp.status_code)
+        assert resp.get_json()['code'] == 'clinic_feature_disabled'
+        assert resp.get_json()['feature'] == feature
+        return
     assert resp.status_code in (301, 302, 401), (
         f"{method} {path} expected auth bounce, got {resp.status_code}"
     )
@@ -429,11 +445,14 @@ def test_toggle_admin_demote_other_admin_ok(identity_admin_client, managed_user)
 
 @pytest.mark.parametrize('target', ['self', 'missing', 'another'])
 def test_delete_user_is_refused(identity_admin_client, admin_user, managed_user, monkeypatch, target):
+    # SA-47: the retired flag set to false changes nothing; the clinic guard refuses
+    # the locked hard delete before the handler's own 'disable_instead' answer.
     monkeypatch.setenv('CLINIC_MODE', '0')
     user_id = {'self': admin_user.id, 'missing': 99999999, 'another': managed_user.id}[target]
     resp = identity_admin_client.delete(f'/admin/users/{user_id}')
     assert resp.status_code == 403
-    assert resp.get_json()['code'] == 'disable_instead'
+    assert resp.get_json()['code'] == 'clinic_feature_disabled'
+    assert resp.get_json()['feature'] == 'clinical_user_hard_delete'
     assert db.session.get(User, admin_user.id) is not None
     assert db.session.get(User, managed_user.id) is not None
 
@@ -610,7 +629,7 @@ def test_delete_user_preserves_storage_and_chunks(identity_admin_client, managed
         with patch('src.services.storage.get_storage_service', return_value=storage):
             resp = identity_admin_client.delete(f'/admin/users/{managed_user.id}')
         assert resp.status_code == 403, resp.data
-        assert resp.get_json()['code'] == 'disable_instead'
+        assert resp.get_json()['code'] == 'clinic_feature_disabled'
         storage.delete.assert_not_called()
         db.session.refresh(rec)
         db.session.refresh(chunk)

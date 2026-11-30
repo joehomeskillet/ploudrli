@@ -11,7 +11,6 @@ from flask import Blueprint, render_template, request, redirect, url_for, jsonif
 from flask_login import login_required, current_user
 
 from src.clinic import identity, pools
-from src.clinic.config import clinic_mode_enabled
 from src.clinic.guard import refuse_admin_page
 from src.clinic.worklist_entries import LEAD_ROLE
 from src.database import db
@@ -1512,12 +1511,10 @@ def admin_clinic_dictations():
     """All-user dictation metadata for the admin overview; never content."""
     from src.clinic.admin_dictation_access import AdminDictationAccessError, list_dictations
     from src.clinic.admin_dictations import AdminQueryError, parse_query
-    if not clinic_mode_enabled():
-        return _clinic_refuse(404, 'not_found')
     try:
         page = list_dictations(db.session, current_user, parse_query(_clinic_filters()))
     except AdminDictationAccessError as exc:
-        return _clinic_refuse(404 if exc.code == 'clinic_mode_off' else 403, exc.code)
+        return _clinic_refuse(403, exc.code)
     except AdminQueryError as exc:
         return _clinic_refuse(400, exc.code)
     return _clinic_response(jsonify(page.as_dict()))
