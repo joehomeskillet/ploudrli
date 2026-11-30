@@ -40,6 +40,7 @@ import { CATEGORIES, RequiredCategories } from './categories-ui.js';
 import { PRIORITY_OPTIONS } from './dictation-properties-ui.js';
 import { surfaceFor } from './tokens.js';
 import { CorrectionView } from './compose-correction.js';
+import { SavedSummary } from './dictation-summary-ui.js';
 import { readAudioRevision } from './correction-editor-ui.js';
 import { continueSavedRecording, watchRecorderOnly } from './recorder-only.js';
 import { usePlaybackOutput } from './playback-gain-ui.js';
@@ -1884,6 +1885,7 @@ const RECORDER_REVIEW = `
       <p>{{ m.mobileStatus }}</p>
       <p>Sie finden den Entwurf am Computer unter «Aufnahmen».</p>
     </template>
+    <SavedSummary v-if="recorderOnly && client && m.created" :key="m.created.dictationId" :client="client" :dictation-id="m.created.dictationId" />
     <div v-if="recorderOnly" class="recorder-complete-actions recorder-review-bar">
       <button type="button" class="button recorder-primary" data-testid="another" :disabled="!m.canStartAnother" @click="c.another()">Weitere Aufnahme starten</button>
     </div>
@@ -2238,7 +2240,7 @@ export const RECORDING_TEMPLATE = `
 
 export const RecordingView = {
     name: 'ClinicRecordingView',
-    components: { CorrectionView, DraftSendFields, RequiredCategories },
+    components: { CorrectionView, DraftSendFields, RequiredCategories, SavedSummary },
     emits: ['open', 'worklist', 'overview', 'take'],
     props: {
         client: { type: Object, default: null },

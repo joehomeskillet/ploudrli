@@ -3,6 +3,7 @@ import { confirmDialog } from '../modules/utils/dialogs.js';
 import { formatRecordingTime } from './compose-detail.js';
 import { readAudioRevision } from './correction-editor-ui.js';
 import { DictationProtectionComponent } from './dictation-protection-ui.js';
+import { DictationSummary } from './dictation-summary-ui.js';
 import { createLeaseController } from './lease-ui.js';
 import { BACKGROUND_TRANSCRIPTION_HINT } from './recorder-phases-ui.js';
 import { isPrivateRecordingType, RECORDING_TYPES, RECORDING_TYPE_ICONS } from './recordings-ui.js';
@@ -148,6 +149,7 @@ export function createPrivateRecordingController({ client, dictationId, userId, 
 export const PrivateRecordingView = {
     name: 'ClinicPrivateRecordingView',
     props: { client: Object, dictationId: String, currentUser: Object },
+    components: { DictationSummary },
     emits: ['back'],
     setup(props, { emit }) {
         const V = window.Vue;
@@ -217,6 +219,7 @@ export const PrivateRecordingView = {
                     @click="controller.download()">Text herunterladen</button>
             <p id="private-download-hint" class="hint">Erstellt eine Datei auf diesem Gerät.<template v-if="!state.text"> Der Download wird verfügbar, sobald Text vorliegt.</template></p>
           </section>
+          <DictationSummary v-if="state.text" :client="client" :dictation-id="dictationId" expanded />
           <button class="button quiet !min-h-12" type="button" :disabled="state.starting || state.trashing"
                   @click="trash">Aufnahme löschen</button>
           <p v-if="state.trashError" role="alert">{{ state.trashError }}</p>
