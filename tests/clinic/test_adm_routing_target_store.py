@@ -101,7 +101,11 @@ def test_default_person_pool_and_all_survive_reload(world):
         assert row.assignee_user_id is None
         public = workflow.routing_public(row)
         assert public["mode"] == mode and public["default_version"] == 1
-        assert "Default v1" in public["label"]
+        # C8-B1 M5 (owner): the label is the readable name, never a technical id or default version.
+        assert public["label"] == workflow.routing_target_label(snapshot)
+        assert "Default v" not in public["label"]
+        if mode == "staff_pool":
+            assert public["label"] == "Schreib" and targets[0] not in public["label"]
 
     rd.set_default(author_id, "all_eligible", actor_id=author_id, expected_version=1)
     db.session.remove()

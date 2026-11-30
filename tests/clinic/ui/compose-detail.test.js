@@ -157,7 +157,7 @@ describe('render of the header', () => {
     it('shows authors «Geht an» instead of the staff line (owner Q-UX-PANEL B4)', () => {
         const t = DetailView.components.DetailBody.template;
         expect(TEXT.goesTo).toBe('Geht an');
-        expect(t).toContain('<p v-if="authorView" data-testid="detail-goes-to"><strong>{{ TEXT.goesTo }}:</strong> {{ c.header().goesTo }}</p>');
+        expect(t).toContain('<p v-if="authorView || c.sentReport()" data-testid="detail-goes-to"><strong>{{ TEXT.goesTo }}:</strong> {{ c.header().goesTo }}</p>');
         expect(t).toContain('<p v-else>{{ TEXT.author }}: {{ c.header().author }}');
     });
 });
