@@ -89,7 +89,7 @@ def test_active_job_of_another_operation_is_not_returned_as_this_one(env):
 @pytest.mark.parametrize("legacy_flag", [None, "0", "1"])
 def test_operation_deduplication_ignores_legacy_mode_flag(env, monkeypatch, legacy_flag):
     if legacy_flag is None:
-        monkeypatch.delenv("CLINIC_MODE")
+        monkeypatch.delenv("CLINIC_MODE", raising=False)
     else:
         monkeypatch.setenv("CLINIC_MODE", legacy_flag)
     first = _enqueue(env, "clinic_notify")
@@ -245,7 +245,7 @@ def test_missing_handler_fails_without_retry_and_registered_handler_runs(env, mo
     job = _run(_enqueue(env, "clinic_finalize"))
     assert (job.status, job.retry_count) == ("failed", 1)
     jq.register_clinic_handler("clinic_finalize", lambda *_: None)
-    monkeypatch.delenv("CLINIC_MODE")
+    monkeypatch.delenv("CLINIC_MODE", raising=False)
     job.status, job.retry_count = "queued", 0
     db.session.commit()
     assert _run(job.id).status == "completed"

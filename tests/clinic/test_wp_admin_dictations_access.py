@@ -367,7 +367,7 @@ def test_can_open_content_does_not_write_audit_row(audit_baseline: int):
 @pytest.mark.parametrize("mode", [None, "false"])
 def test_admin_access_does_not_require_clinic_mode(monkeypatch, mode):
     if mode is None:
-        monkeypatch.delenv("CLINIC_MODE")
+        monkeypatch.delenv("CLINIC_MODE", raising=False)
     else:
         monkeypatch.setenv("CLINIC_MODE", mode)
 

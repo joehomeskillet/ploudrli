@@ -136,6 +136,13 @@ def _client(user):
     return c
 
 
+def _locked(resp):
+    """The stock speaker routes are locked (SA-25/SA-53, speaker_identification)."""
+    body = resp.get_json() or {}
+    return (resp.status_code == 403 and body.get("code") == "clinic_feature_disabled"
+            and body.get("feature") == "speaker_identification")
+
+
 def _save_names(user, rec, mapping):
     """Name speakers through the real save route."""
     body = {"speaker_map": {k: {"name": v} for k, v in mapping.items()}, "regenerate_summary": False}
@@ -167,8 +174,10 @@ def test_any_dimension_works_end_to_end(ctx):
     ana = person(192)
     _named(user, "Ana", ana)
     rec2 = _recording(user, {"SPEAKER_00": near(ana)})
-    r = _client(user).get(f"/speakers/suggestions/{rec2.id}")
-    names = [m["name"] for m in r.get_json()["suggestions"]["SPEAKER_00"]]
+    # The suggestions route is locked; the matcher it called is checked directly.
+    assert _locked(_client(user).get(f"/speakers/suggestions/{rec2.id}"))
+    suggestions = vp.suggestions_for_recording(rec2, user.id)
+    names = [m["name"] for m in suggestions["SPEAKER_00"]]
     assert names == ["Ana"]
 
 
@@ -310,12 +319,12 @@ def test_merge_speakers_keeps_every_sample(ctx):
     assert sorted(r.source for r in rows) == ["confirmed"]
 
 
-def test_clearing_a_profile_deletes_its_samples(ctx):
+def test_the_stock_clear_profile_route_is_locked(ctx):
     user = _user()
     sp, _ = _named(user, "Ana", person())
     assert SpeakerVoiceSample.query.filter_by(speaker_id=sp.id).count() == 1
-    assert _client(user).post(f"/speakers/{sp.id}/clear_embeddings").status_code == 200
-    assert SpeakerVoiceSample.query.filter_by(speaker_id=sp.id).count() == 0
+    assert _locked(_client(user).post(f"/speakers/{sp.id}/clear_embeddings"))
+    assert SpeakerVoiceSample.query.filter_by(speaker_id=sp.id).count() == 1
 
 
 def test_retranscription_forgets_the_old_labels(ctx):
@@ -430,36 +439,25 @@ def test_existing_reference_becomes_the_legacy_space(ctx):
 
 # ------------------------------------------------------------ endpoints
 
-def test_sample_list_and_removal_rebuild_the_profile(ctx):
+def test_the_stock_sample_list_and_removal_routes_are_locked(ctx):
     user = _user()
     ana = person()
-    recs = [_named(user, "Ana", near(ana, 0.05))[1] for _ in range(2)]
+    for _ in range(2):
+        _named(user, "Ana", near(ana, 0.05))
     sp = Speaker.query.filter_by(user_id=user.id, name="Ana").first()
+    sample = SpeakerVoiceSample.query.filter_by(speaker_id=sp.id).first()
     c = _client(user)
-    body = c.get(f"/speakers/{sp.id}/voice_samples").get_json()
-    assert body["summary"]["sample_count"] == 2 and len(body["samples"]) == 2
-    assert {s["recording_id"] for s in body["samples"]} == {r.id for r in recs}
-    r = c.delete(f"/speakers/{sp.id}/voice_samples/{body['samples'][0]['id']}")
-    assert r.status_code == 200 and r.get_json()["summary"]["sample_count"] == 1
+    assert _locked(c.get(f"/speakers/{sp.id}/voice_samples"))
+    assert _locked(c.delete(f"/speakers/{sp.id}/voice_samples/{sample.id}"))
+    assert _locked(_client(_user()).delete(f"/speakers/{sp.id}/voice_samples/{sample.id}"))
     db.session.expire_all()
-    assert db.session.get(Speaker, sp.id).embedding_count == 1
-    # Another user cannot touch it.
-    assert _client(_user()).delete(f"/speakers/{sp.id}/voice_samples/{body['samples'][1]['id']}").status_code == 404
+    assert SpeakerVoiceSample.query.filter_by(speaker_id=sp.id).count() == 2
 
 
-def test_pre_sample_profile_is_listed(ctx):
-    user = _user()
-    sp = _speaker(user, "Old", average=person(), count=3)
-    body = _client(user).get(f"/speakers/{sp.id}/voice_samples").get_json()
-    assert [(s["id"], s["source"], s["weight"]) for s in body["samples"]] == [(None, "legacy", 3.0)]
-
-
-def test_speaker_list_carries_voice_counts(ctx):
+def test_the_stock_speaker_list_is_locked(ctx):
     user = _user()
     _named(user, "Ana", person())
-    rows = _client(user).get("/speakers").get_json()
-    ana = next(r for r in rows if r["name"] == "Ana")
-    assert ana["voice"]["sample_count"] == 1 and ana["voice"]["variant_count"] == 1
+    assert _locked(_client(user).get("/speakers"))
 
 
 def test_admin_space_status_counts_old_profiles_in_the_legacy_space(ctx):

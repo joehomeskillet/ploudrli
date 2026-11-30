@@ -69,6 +69,13 @@ def _is_csrf_rejection(resp):
     return resp.status_code == 400 and b'csrf_reason' in resp.data
 
 
+def _is_hard_delete_lock(resp):
+    """The clinic guard refuses the locked hard delete before any CSRF check."""
+    body = resp.get_json(silent=True) or {}
+    return (resp.status_code == 403 and body.get('code') == 'clinic_feature_disabled'
+            and body.get('feature') == 'clinical_user_hard_delete')
+
+
 def test_session_patch_without_csrf_token_is_rejected(csrf_on):
     user = _make_user()
     rec = _recording(user)
@@ -80,12 +87,12 @@ def test_session_patch_without_csrf_token_is_rejected(csrf_on):
     assert rec.title == 'original'
 
 
-def test_session_delete_without_csrf_token_is_rejected(csrf_on):
+def test_session_delete_without_csrf_token_is_refused(csrf_on):
     user = _make_user()
     rec = _recording(user)
     client = _session_client(user)
     resp = client.delete(f'/api/v1/recordings/{rec.id}')
-    assert _is_csrf_rejection(resp), (resp.status_code, resp.data)
+    assert _is_hard_delete_lock(resp), (resp.status_code, resp.data)
     assert db.session.get(Recording, rec.id) is not None
 
 
@@ -98,14 +105,14 @@ def test_session_post_to_removed_webhooks_is_json_not_found(csrf_on):
     assert b'csrf_reason' not in resp.data
 
 
-def test_remember_cookie_without_csrf_token_is_rejected(csrf_on):
-    """A remember-me cookie alone signs the user in, so it counts as a session."""
+def test_remember_cookie_without_csrf_token_is_refused(csrf_on):
+    """A remember-me cookie alone deletes no audio: the hard delete is locked."""
     user = _make_user()
     client = app.test_client()
     client.set_cookie(app.config.get('REMEMBER_COOKIE_NAME', 'remember_token'), 'anything')
     rec = _recording(user)
     resp = client.post(f'/api/v1/recordings/{rec.id}/delete-audio')
-    assert _is_csrf_rejection(resp), (resp.status_code, resp.data)
+    assert _is_hard_delete_lock(resp), (resp.status_code, resp.data)
     db.session.refresh(rec)
     assert rec.audio_deleted_at is None
 
@@ -139,7 +146,12 @@ def test_legacy_bearer_cannot_bypass_csrf(csrf_on, signed_in, value):
     if value is not None:
         headers['X-CSRFToken'] = value
     response = client.patch(f'/api/v1/recordings/{rec.id}', json={'title': 'changed'}, headers=headers)
-    assert _is_csrf_rejection(response), (response.status_code, response.data)
+    if signed_in:
+        assert _is_csrf_rejection(response), (response.status_code, response.data)
+    else:
+        # No session: the clinic guard asks for a sign-in before any CSRF check.
+        assert response.status_code == 401, (response.status_code, response.data)
+        assert response.get_json()['code'] == 'authentication_required'
     db.session.refresh(rec)
     assert rec.title == 'original'
 

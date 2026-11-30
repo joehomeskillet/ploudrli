@@ -1,14 +1,13 @@
-"""Clinic mode switch, contract loaders and feature locks.
+"""Clinic contract loaders and feature locks.
 
-Clinic mode is off unless CLINIC_MODE is a true value. With it off every
-function here answers "nothing is locked", so upstream behaviour is unchanged.
-With it on, features are denied by default: a feature is usable only when the
+The clinic policy always applies; there is no mode switch (CLINIC_MODE is not
+read). Features are denied by default: a feature is usable only when the
 dev/production defaults name it and set it to ``true``.
 
 The contract files (dev defaults, client capabilities, import-agent boundary)
 are read from clinic-spec/config next to the repository root, or from the
-directory in CLINIC_CONFIG_DIR. A missing file raises: clinic mode must not
-start with an unknown policy.
+directory in CLINIC_CONFIG_DIR. A missing file raises: the app must not start
+with an unknown policy.
 """
 
 from __future__ import annotations
@@ -21,8 +20,6 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
-
-_TRUE = ('1', 'true', 'yes', 'on')
 
 DEV_DEFAULTS_FILE = 'dev.defaults.json'
 CLIENT_CAPABILITIES_FILE = 'client-capabilities.json'
@@ -40,17 +37,13 @@ SETTING_CEILINGS: dict[str, tuple[str, Any]] = {
 }
 
 
-def clinic_mode_enabled() -> bool:
-    """True when CLINIC_MODE is on. Read on every call, never cached."""
-    return os.environ.get('CLINIC_MODE', '').strip().lower() in _TRUE
-
-
 def web_only() -> bool:
     """A temporary HTTP worker for an already initialized clinic deployment."""
     value = os.environ.get('CLINIC_WEB_ONLY', '')
     if value in ('', '0'):
         return False
-    if value != '1' or not clinic_mode_enabled():
+    if value != '1':
+        # Message kept verbatim: startup records and checks match on it.
         raise RuntimeError('CLINIC_WEB_ONLY=1 requires enabled clinic mode')
     return True
 
@@ -176,13 +169,11 @@ def text_model_is_local() -> bool:
 
 
 def feature_locked(name: str) -> bool:
-    """True when clinic mode is on and the feature is not explicitly enabled.
+    """True when the feature is not explicitly enabled.
 
     Deny by default: a name the defaults do not know is locked.
     Generative summary is locked unless the text model is local.
     """
-    if not clinic_mode_enabled():
-        return False
     if name in LOCAL_MODEL_FEATURES:
         return not text_model_is_local()
     return (dev_defaults().get('features') or {}).get(name) is not True
@@ -199,10 +190,8 @@ def setting_ceiling(key: str) -> tuple[bool, Any]:
 def find_setting_conflicts() -> list[dict[str, Any]]:
     """Stored System Settings that the clinic ceiling overrides (startup check).
 
-    Needs an app context. Empty list when clinic mode is off.
+    Needs an app context.
     """
-    if not clinic_mode_enabled():
-        return []
     from src.models import SystemSetting
 
     conflicts = []

@@ -196,7 +196,8 @@ def test_retention_audio_only_path_uses_the_shared_helper(ctx):
 
 # -------------------------------------------------------------------- API v1
 
-def test_api_v1_archive_and_delete_audio(ctx):
+def test_api_v1_archive_and_refused_delete_audio(ctx):
+    """Archiving stays; the audio delete is a locked hard delete (clinical_user_hard_delete)."""
     user = _user()
     rec = _rec(user)
     c = _client(user)
@@ -210,7 +211,9 @@ def test_api_v1_archive_and_delete_audio(ctx):
 
     with patch("src.services.retention.get_storage_service", return_value=_fake_storage()):
         r = c.post(f'/api/v1/recordings/{rec.id}/delete-audio')
-    assert r.status_code == 200 and r.get_json()['audio_deleted_at']
+    assert r.status_code == 403 and r.get_json()['feature'] == 'clinical_user_hard_delete'
+    db.session.expire_all()
+    assert db.session.get(Recording, rec.id).audio_deleted_at is None
 
 
 

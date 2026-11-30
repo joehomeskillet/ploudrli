@@ -64,7 +64,14 @@ def test_a_rename_through_the_web_api_reaches_the_recordings(world):
             session["_user_id"] = str(world["owner"])
             session["_fresh"] = True
         resp = c.put(f"/speakers/{world['dana']}", json={"name": "Dana Lee"})
-    assert resp.status_code == 200
+    # The stock rename route is locked (speaker_identification); its rename service is used directly.
+    assert resp.status_code == 403 and resp.get_json()["feature"] == "speaker_identification"
+    from src.services.speaker_merge import rename_speaker_in_recordings
+    with app.app_context():
+        dana = db.session.get(Speaker, world["dana"])
+        old_name, dana.name = dana.name, "Dana Lee"
+        rename_speaker_in_recordings(world["owner"], old_name, "Dana Lee", speaker_id=dana.id, new_speaker_id=dana.id)
+        db.session.commit()
     with app.app_context():
         segs = json.loads(db.session.get(Recording, world["rec"]).transcription)
     assert [s["speaker"] for s in segs] == ["Dana Lee", "SPEAKER_01", "Dana Lee"]

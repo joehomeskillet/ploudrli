@@ -2974,8 +2974,7 @@
   "server": {
     "flash": {
       "accountUpdated": "Account details saved",
-      "loginRequired": "Sign in to see this page.",
-      "pageExpired": "The page had expired. Try again."
+      "loginRequired": "Sign in to see this page."
     },
     "password": {
       "needsLowercase": "Password must contain at least one lowercase letter.",

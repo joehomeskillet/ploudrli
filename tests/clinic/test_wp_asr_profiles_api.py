@@ -278,7 +278,7 @@ def test_users_only_see_and_change_their_own_profile(world):
 @pytest.mark.parametrize("legacy_mode", ["1", None, "0"])
 def test_profile_access_and_payload_validation(world, monkeypatch, legacy_mode):
     if legacy_mode is None:
-        monkeypatch.delenv("CLINIC_MODE")
+        monkeypatch.delenv("CLINIC_MODE", raising=False)
     else:
         monkeypatch.setenv("CLINIC_MODE", legacy_mode)
     c, h = world["client"](world["a"])
