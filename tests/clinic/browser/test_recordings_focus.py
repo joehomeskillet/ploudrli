@@ -11,6 +11,15 @@ import v8_browser_support as support
 from v8_browser_support import _wait_loading_overlay_gone
 
 
+# Own seeded app per module: the session app is shared with other browser files on the same
+# xdist worker, and their saved recordings (for example a "Persönliche Notizen" take from
+# test_mobile_recorder_only.py) would become the author's first row here.
+@pytest.fixture(scope="module")
+def app_base(tmp_path_factory):
+    with support.serve_app(tmp_path_factory.mktemp("recordings-focus"), support.SERVER) as base:
+        yield base
+
+
 def test_return_to_recordings_keeps_the_users_keyboard_focus(browser, app_base, role_states):
     context = browser.new_context(storage_state=role_states["author"], viewport={"width": 1440, "height": 900})
     try:
