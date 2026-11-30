@@ -90,6 +90,9 @@ def test_admin_recipient_rule_survives_reload_and_limits_alpha(browser, recipien
     try:
         admin_page, author_page = admin.new_page(), author.new_page()
         view, grants = open_grants(admin_page, base)
+        expect(view.get_by_label("Empfängerwahl beim Versand").locator("option")).to_have_text([
+            "Nur der Standardempfänger", "Nur Sekretariate", "Personen und Sekretariate",
+        ])
         set_rule(admin_page, view, grants, "default_only")
         preferences = open_settings(author_page, base)
         limit = preferences.get_by_test_id("clinic-preferences-recipient-limit")

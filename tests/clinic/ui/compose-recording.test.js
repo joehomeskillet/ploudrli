@@ -1273,10 +1273,10 @@ describe('file upload path', () => {
     });
 
     it.each([
-        ['bericht', { mode: 'staff_pool', label: 'Schreibteam Bern' }, 'Ziel beim Einreichen: Schreibteam Bern'],
+        ['bericht', { mode: 'staff_pool', label: 'Sekretariat Bern' }, 'Ziel beim Einreichen: Sekretariat Bern'],
         ['bericht', { mode: 'self_correction', label: 'Eigene Korrektur' }, 'Sie korrigieren den Bericht selbst.'],
         ['bericht', null, 'Der Schreibdienst konnte noch nicht bestätigt werden.'],
-        ['sitzung', { mode: 'staff_pool', label: 'Schreibteam Bern' }, 'Die Aufnahme bleibt bei Ihnen.'],
+        ['sitzung', { mode: 'staff_pool', label: 'Sekretariat Bern' }, 'Die Aufnahme bleibt bei Ihnen.'],
         ['patientengespraech', null, 'Die Aufnahme bleibt bei Ihnen.'],
         ['notiz', null, 'Nur für Sie sichtbar. Bitte keine Patientendaten.'],
     ])('uses the matching confirmation copy for %s and target %j', async (type, target, copy) => {

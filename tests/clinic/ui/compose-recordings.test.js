@@ -43,8 +43,8 @@ describe('recordings view component', () => {
         });
         expect(row.ariaLabel).toMatch(/^Testaufnahme, Diktiert von Angela, Schreibdienst: Nord/);
         const shared = { ...item, original_stored: true, shared_with_staff_pools: [{ name: 'Nord' }] };
-        expect(toViewRow(shared, 1)).toMatchObject({ originalStored: true, audience: 'Sie und Schreibteam Nord' });
-        expect(toViewRow(shared, 2).audience).toBe('Diktierende Person und Schreibteam Nord');
+        expect(toViewRow(shared, 1)).toMatchObject({ originalStored: true, audience: 'Sie und Sekretariat Nord' });
+        expect(toViewRow(shared, 2).audience).toBe('Diktierende Person und Sekretariat Nord');
         expect(toViewRow({ ...shared, recording_type: 'notiz' }, 1)).toMatchObject({
             isReport: false, audience: '', originalStored: true, nextStep: 'Nur für Sie',
         });

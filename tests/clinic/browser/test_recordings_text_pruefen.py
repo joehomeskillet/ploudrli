@@ -199,7 +199,7 @@ def test_render_recordings_rows_and_empty(browser, app_base, role_states, size, 
         expect(long_row.get_by_test_id('recording-audience')).to_have_count(0)
         expect(long_row).to_have_accessible_description(re.compile('Status unbekannt.*Text konnte nicht erstellt werden'))
         no_team = records.get_by_test_id('open-link').filter(has_text='Text wird geschrieben')
-        expect(no_team.locator('[data-cell=pool]')).to_have_text('Kein Schreibteam zugeordnet')
+        expect(no_team.locator('[data-cell=pool]')).to_have_text('Kein Sekretariat zugeordnet')
         expect(no_team.get_by_test_id('recording-audience')).to_have_count(0)
         expect(no_team.get_by_test_id('original-stored')).to_have_count(0)
         card = records.locator('.cl-reference-row').filter(has_text='Text wartet auf Prüfung')
