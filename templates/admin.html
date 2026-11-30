@@ -1993,7 +1993,8 @@
                     try { data = text ? JSON.parse(text) : null; } catch (e) { if (response.ok) return row('UNKNOWN', response.status, 'UNKNOWN'); }
                     if (response.ok) return row('ok', response.status, null, data);
                     const code = data && typeof data.code === 'string' && /^[A-Za-z0-9_]{1,80}$/.test(data.code) ? data.code : null;
-                    return row(OUTCOME[response.status] || (response.status >= 500 || response.status === 408 || response.status === 429 ? 'network' : 'UNKNOWN'), response.status, code);
+                    const detail = data && (typeof data.error === 'string' ? data.error : typeof data.title === 'string' ? data.title : null);
+                    return Object.assign(row(OUTCOME[response.status] || (response.status >= 500 || response.status === 408 || response.status === 429 ? 'network' : 'UNKNOWN'), response.status, code), detail ? { serverMessage: detail.slice(0, 300) } : {});
                 } catch (error) {
                     return error && error.name === 'AbortError' ? row('cancelled', null, 'CANCELLED') : row('network', null, 'NETWORK');
                 } finally {
