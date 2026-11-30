@@ -202,7 +202,7 @@ describe('mayStore', () => {
 
 describe('the fetch handler', () => {
     it('does not answer an API request, read a cache for it, or store its response', async () => {
-        const worker = loadWorker({ existing: { 'speakr-static-1.2.3': [`${ORIGIN}/api/recordings`] } });
+        const worker = loadWorker({ existing: { 'ploudrli-static-1.2.3': [`${ORIGIN}/api/recordings`] } });
         for (const path of ['/api/recordings', '/api/recordings/3', '/audio/3', '/share/abc', '/admin/users']) {
             const { handled } = await worker.dispatchFetch(fakeRequest(path, { mode: 'cors' }));
             expect(handled, path).toBe(false);
@@ -226,7 +226,7 @@ describe('the fetch handler', () => {
         const request = fakeRequest('/static/js/app.modular.js?v=1.2.3', { destination: 'script' });
         const first = await worker.dispatchFetch(request);
         expect(first.response.body).toBe('fresh');
-        expect(worker.cached()).toEqual({ 'speakr-static-1.2.3': [request.url] });
+        expect(worker.cached()).toEqual({ 'ploudrli-static-1.2.3': [request.url] });
         worker.online.value = false;
         const second = await worker.dispatchFetch(request);
         expect(second.response.body).toBe('fresh');
@@ -235,7 +235,7 @@ describe('the fetch handler', () => {
 
     it('answers from the cache without the network when the file is there', async () => {
         const url = `${ORIGIN}/static/css/styles.css?v=1.2.3`;
-        const worker = loadWorker({ existing: { 'speakr-static-1.2.3': [url] } });
+        const worker = loadWorker({ existing: { 'ploudrli-static-1.2.3': [url] } });
         const { response } = await worker.dispatchFetch(fakeRequest('/static/css/styles.css?v=1.2.3'));
         expect(response.body).toBe('cached');
         expect(worker.fetch).not.toHaveBeenCalled();
@@ -246,7 +246,7 @@ describe('the fetch handler', () => {
         const worker = loadWorker({ network: () => answers.shift() });
         await worker.dispatchFetch(fakeRequest('/static/js/a.js?v=1.2.3'));
         await worker.dispatchFetch(fakeRequest('/static/js/b.js?v=1.2.3'));
-        expect(worker.cached()['speakr-static-1.2.3'] || []).toEqual([]);
+        expect(worker.cached()['ploudrli-static-1.2.3'] || []).toEqual([]);
     });
 
     it('asks the network first for an unversioned static file and uses the copy only offline', async () => {
@@ -263,7 +263,7 @@ describe('the fetch handler', () => {
     });
 
     it('leaves a static file of another release to the browser', async () => {
-        const worker = loadWorker({ existing: { 'speakr-static-1.2.3': [`${ORIGIN}/static/js/app.modular.js?v=1.2.3`] } });
+        const worker = loadWorker({ existing: { 'ploudrli-static-1.2.3': [`${ORIGIN}/static/js/app.modular.js?v=1.2.3`] } });
         const { handled } = await worker.dispatchFetch(fakeRequest('/static/js/app.modular.js?v=1.2.4'));
         expect(handled).toBe(false);
         expect(worker.fetch).not.toHaveBeenCalled();
@@ -280,7 +280,7 @@ describe('the fetch handler', () => {
 
     it('answers the offline page when a page cannot be fetched, never a stored page', async () => {
         // A page left in a cache by any earlier code must not come back.
-        const worker = loadWorker({ existing: { 'speakr-static-1.2.3': [`${ORIGIN}/`, `${ORIGIN}/account`] } });
+        const worker = loadWorker({ existing: { 'ploudrli-static-1.2.3': [`${ORIGIN}/`, `${ORIGIN}/account`] } });
         worker.online.value = false;
         for (const path of ['/', '/account', '/share/abc123']) {
             const { response } = await worker.dispatchFetch(fakeRequest(path, { mode: 'navigate', destination: 'document' }));
@@ -288,14 +288,14 @@ describe('the fetch handler', () => {
             expect(response.headers.get('Content-Type')).toBe('text/html; charset=utf-8');
             expect(response.headers.get('Cache-Control')).toBe('no-store');
             const html = await response.text();
-            expect(html).toContain('You are offline');
+            expect(html).toContain('Keine Verbindung');
             expect(html).not.toContain('cached');
         }
         expect(worker.caches.open).not.toHaveBeenCalled();
     });
 
     it('carries an offline page that needs no file and asks the server only whether it is back', () => {
-        expect(api.OFFLINE_HTML).toContain('<h1>You are offline</h1>');
+        expect(api.OFFLINE_HTML).toContain('<h1>Keine Verbindung</h1>');
         expect(api.OFFLINE_HTML).not.toMatch(/src=|href=|url\(/);
         // One kind of request: a HEAD, which the worker leaves to the browser.
         expect(api.OFFLINE_HTML.match(/fetch\(/g)).toHaveLength(1);
@@ -355,23 +355,35 @@ describe('install, activate and sign-out', () => {
         const worker = loadWorker({
             existing: {
                 'Speakr-cache-1.2.2': [`${ORIGIN}/`, `${ORIGIN}/api/recordings`],
+                'ploudrli-static-1.2.2': [`${ORIGIN}/static/js/app.modular.js?v=1.2.2`],
+                'ploudrli-static-1.2.3': [`${ORIGIN}/static/js/app.modular.js?v=1.2.3`],
+            },
+        });
+        await worker.dispatch('activate');
+        expect(worker.cached()).toEqual({ 'ploudrli-static-1.2.3': [`${ORIGIN}/static/js/app.modular.js?v=1.2.3`] });
+        expect(worker.self.clients.claim).toHaveBeenCalledTimes(1);
+        expect(worker.self.registration.unregister).not.toHaveBeenCalled();
+    });
+
+    it('deletes the Speakr-named caches of an installed app on its first Ploudrli activation', async () => {
+        const worker = loadWorker({
+            existing: {
                 'speakr-static-1.2.2': [`${ORIGIN}/static/js/app.modular.js?v=1.2.2`],
                 'speakr-static-1.2.3': [`${ORIGIN}/static/js/app.modular.js?v=1.2.3`],
             },
         });
         await worker.dispatch('activate');
-        expect(worker.cached()).toEqual({ 'speakr-static-1.2.3': [`${ORIGIN}/static/js/app.modular.js?v=1.2.3`] });
+        expect(worker.cached()).toEqual({});
         expect(worker.self.clients.claim).toHaveBeenCalledTimes(1);
-        expect(worker.self.registration.unregister).not.toHaveBeenCalled();
     });
 
     it('names its cache after its release', () => {
-        expect(loadWorker({ version: '0.41.0' }).api.CACHE_NAME).toBe('speakr-static-0.41.0');
-        expect(loadWorker({ version: '' }).api.CACHE_NAME).toBe('speakr-static-unversioned');
+        expect(loadWorker({ version: '0.41.0' }).api.CACHE_NAME).toBe('ploudrli-static-0.41.0');
+        expect(loadWorker({ version: '' }).api.CACHE_NAME).toBe('ploudrli-static-unversioned');
     });
 
     it('deletes every cache on the SIGN_OUT message and answers', async () => {
-        const worker = loadWorker({ existing: { 'speakr-static-1.2.3': [`${ORIGIN}/static/a.js?v=1.2.3`], other: ['x'] } });
+        const worker = loadWorker({ existing: { 'ploudrli-static-1.2.3': [`${ORIGIN}/static/a.js?v=1.2.3`], other: ['x'] } });
         const port = { postMessage: vi.fn() };
         await worker.dispatch('message', { data: { type: 'SIGN_OUT' }, ports: [port] });
         expect(worker.cached()).toEqual({});
@@ -379,24 +391,24 @@ describe('install, activate and sign-out', () => {
     });
 
     it('ignores every other message', async () => {
-        const worker = loadWorker({ existing: { 'speakr-static-1.2.3': ['x'] } });
+        const worker = loadWorker({ existing: { 'ploudrli-static-1.2.3': ['x'] } });
         for (const data of [null, {}, { type: 'RECORDING_STATE', isRecording: true }, { type: 'SKIP_WAITING' }, { type: 'UPDATE_SHORTCUTS' }]) {
             await worker.dispatch('message', { data });
         }
-        expect(worker.cached()).toEqual({ 'speakr-static-1.2.3': ['x'] });
+        expect(worker.cached()).toEqual({ 'ploudrli-static-1.2.3': ['x'] });
         expect(worker.self.skipWaiting).not.toHaveBeenCalled();
     });
 
     it('deletes every cache when the sign-out request is sent, without answering it', async () => {
-        const worker = loadWorker({ existing: { 'speakr-static-1.2.3': ['x'] } });
+        const worker = loadWorker({ existing: { 'ploudrli-static-1.2.3': ['x'] } });
         const { handled } = await worker.dispatchFetch(fakeRequest('/logout', { method: 'POST', mode: 'navigate' }));
         expect(handled).toBe(false);
         expect(worker.cached()).toEqual({});
         // Another POST deletes nothing.
-        const other = loadWorker({ existing: { 'speakr-static-1.2.3': ['x'] } });
+        const other = loadWorker({ existing: { 'ploudrli-static-1.2.3': ['x'] } });
         await other.dispatchFetch(fakeRequest('/login', { method: 'POST', mode: 'navigate' }));
         await other.dispatchFetch(fakeRequest('https://elsewhere.test/logout', { method: 'POST', mode: 'navigate' }));
-        expect(other.cached()).toEqual({ 'speakr-static-1.2.3': ['x'] });
+        expect(other.cached()).toEqual({ 'ploudrli-static-1.2.3': ['x'] });
     });
 
     it('has no push, notification or background sync handler', () => {
@@ -408,7 +420,7 @@ describe('install, activate and sign-out', () => {
 
 describe('a registration left at /static/ by an earlier release', () => {
     it('removes itself and touches nothing', async () => {
-        const existing = { 'speakr-static-1.2.3': [`${ORIGIN}/static/js/app.modular.js?v=1.2.3`] };
+        const existing = { 'ploudrli-static-1.2.3': [`${ORIGIN}/static/js/app.modular.js?v=1.2.3`] };
         const worker = loadWorker({ version: '1.2.2', scope: `${ORIGIN}/static/`, existing });
         await worker.dispatch('install');
         await worker.dispatch('activate');
