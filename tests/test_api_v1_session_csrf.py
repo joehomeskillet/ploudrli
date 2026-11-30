@@ -10,8 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import pytest
 
 from src.app import app, db
-from src.models import User, APIToken, Recording
-from tests.clinic.clinic_support import hash_legacy_token
+from src.models import User, Recording
 
 
 @pytest.fixture
@@ -35,10 +34,8 @@ def _make_user():
 
 
 def _make_token(user):
-    plaintext = uuid.uuid4().hex
-    db.session.add(APIToken(user_id=user.id, token_hash=hash_legacy_token(plaintext), name='test'))
-    db.session.commit()
-    return plaintext
+    """Any bearer string: the app accepts no API token, so no row exists."""
+    return uuid.uuid4().hex
 
 
 def _session_client(user):
@@ -160,6 +157,5 @@ def teardown_module(module):
     with app.app_context():
         for u in User.query.filter(User.username.like('csrfv1_%')).all():
             Recording.query.filter_by(user_id=u.id).delete()
-            APIToken.query.filter_by(user_id=u.id).delete()
             db.session.delete(u)
         db.session.commit()

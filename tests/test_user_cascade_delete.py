@@ -26,7 +26,7 @@ from src.app import app, db
 from src.models import (
     User, Recording, ProcessingJob,
     TokenUsage, TranscriptionUsage, GroupMembership, Group, Tag, Folder,
-    Speaker, APIToken, ExportTemplate, TranscriptTemplate,
+    Speaker, ExportTemplate, TranscriptTemplate,
     NamingTemplate, TranscriptChunk,
 )
 

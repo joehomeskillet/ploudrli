@@ -1,4 +1,4 @@
-// Speakr service worker.
+// Ploudrli service worker.
 //
 // It is served at /sw.js (src/app.py) and registered with scope / by
 // static/js/service-worker-client.js, as /sw.js?v=<app version>.
@@ -32,7 +32,9 @@
 // Storage.
 
 const VERSION = new URLSearchParams(self.location.search).get('v') || '';
-const CACHE_PREFIX = 'speakr-static-';
+// Releases before Ploudrli used 'speakr-static-'; activate deletes those
+// caches with every other cache that is not CACHE_NAME.
+const CACHE_PREFIX = 'ploudrli-static-';
 const CACHE_NAME = `${CACHE_PREFIX}${VERSION || 'unversioned'}`;
 
 // Never stored and never answered from a cache, whatever a later rule says.
@@ -140,34 +142,42 @@ const isLeftoverScope = (scope) => {
 const LEFTOVER = isLeftoverScope(self.registration ? self.registration.scope : `${self.location.origin}/`);
 
 const OFFLINE_HTML = `<!DOCTYPE html>
-<html lang="en">
+<html lang="de">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex">
-<title>Offline - Speakr</title>
+<meta name="description" content="Ploudrli ist gerade nicht erreichbar.">
+<title>Keine Verbindung - Ploudrli</title>
 <style>
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-         background: #f0f2f5; color: #1c1e21; display: flex; justify-content: center; align-items: center;
-         min-height: 100vh; margin: 0; padding: 20px; box-sizing: border-box; text-align: center; }
-  main { background: #fff; padding: 40px; border-radius: 8px; max-width: 28rem;
-         box-shadow: 0 2px 4px rgba(0,0,0,.1), 0 8px 16px rgba(0,0,0,.1); }
-  h1 { font-size: 24px; margin: 0 0 10px; }
-  p { font-size: 16px; color: #606770; margin: 0 0 20px; }
-  button { font: inherit; padding: 8px 20px; border-radius: 6px; border: 1px solid #8a8d91;
-           background: transparent; color: inherit; cursor: pointer; }
+  /* The page loads no file, so the brand kit values of static/css/tokens.css
+     are written out here (--brand-cream, --ui-text, --ui-surface, ...). */
+  :root { --bg: #F7F6F2; --surface: #FFFFFF; --text: #183237; --muted: #53666A; --line: #D5DDDA;
+          --primary: #1C3D42; --on-primary: #FFFFFF; --focus: #7A1C3E;
+          --font: Inter, "Segoe UI", system-ui, sans-serif; }
   @media (prefers-color-scheme: dark) {
-    body { background: #1c1e21; color: #e4e6eb; }
-    main { background: #242526; }
-    p { color: #b0b3b8; }
+    :root { --bg: #101C1F; --surface: #1C3D42; --text: #F7F6F2; --muted: #C9D3D1; --line: #53666A;
+            --primary: #F7F6F2; --on-primary: #101C1F; --focus: #D18BA3; }
   }
+  html, body { overflow-x: clip; }
+  body { font-family: var(--font);
+         background: var(--bg); color: var(--text); display: flex; justify-content: center; align-items: center;
+         min-height: 100vh; margin: 0; padding: 20px; box-sizing: border-box; text-align: center; }
+  main { background: var(--surface); padding: 40px; border-radius: 12px; max-width: 28rem;
+         border: 1px solid var(--line); }
+  h1 { font-size: 24px; margin: 0 0 12px; text-wrap: balance; }
+  p { font-size: 16px; color: var(--muted); margin: 0 0 20px; }
+  button { font: inherit; font-weight: 600; min-height: 48px; padding: 8px 20px; border-radius: 8px;
+           border: 1px solid var(--primary); background: var(--primary); color: var(--on-primary); cursor: pointer; }
+  button:active { transform: translateY(1px); }
+  button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 </style>
 </head>
 <body>
-<main id="speakr-offline">
-  <h1>You are offline</h1>
-  <p>Speakr cannot be reached. This page is loaded again when the connection is back.</p>
-  <button type="button" onclick="location.reload()">Try again</button>
+<main id="ploudrli-offline">
+  <h1>Keine Verbindung</h1>
+  <p>Ploudrli ist gerade nicht erreichbar. Die Seite lädt von selbst neu, sobald die Verbindung wieder da ist.</p>
+  <button type="button" onclick="location.reload()">Erneut versuchen</button>
 </main>
 <script>
 // The page is loaded again once the server answers: asked when the browser
@@ -267,7 +277,7 @@ self.addEventListener('activate', (event) => {
     return;
   }
   // Every cache of another release, and the caches of the workers before
-  // this one (Speakr-cache-*), are deleted.
+  // this one (speakr-static-*, Speakr-cache-*), are deleted.
   event.waitUntil(deleteCaches(CACHE_NAME).then(() => self.clients.claim()));
 });
 
