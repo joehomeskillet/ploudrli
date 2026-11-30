@@ -18,8 +18,8 @@
     },
     {
       "path": "PROGRESS.md",
-      "bytes": 22235,
-      "sha256": "397bd1aa2d6c1ff86e00431297a9c4b79a84d750459d7325c8277c1fd5529a53"
+      "bytes": 19896,
+      "sha256": "786f707afd50b040943c600a857245f63035df22523b3af70f3c844fc4582e12"
     },
     {
       "path": "README.md",
@@ -63,8 +63,8 @@
     },
     {
       "path": "config/decisions.json",
-      "bytes": 9673,
-      "sha256": "a69647f69e1edab20c7b23c681636487facb18f55b686f864e42aa0429f89afe"
+      "bytes": 9801,
+      "sha256": "9b07fe6c113ea447ff15ae3ab0cc0c37bc798606b0d6bc20c2b951ca81a5b12d"
     },
     {
       "path": "config/dev.defaults.json",
@@ -88,8 +88,8 @@
     },
     {
       "path": "contracts/clinic-api.openapi.json",
-      "bytes": 98748,
-      "sha256": "ccb21eac80b872e54c489bab3328cc73668c95d8a04bb6ae471fd80f8bbbd551"
+      "bytes": 98784,
+      "sha256": "e6b62ac5c38aac0cb9e9a752821ccc76f625d1610b7cd154e868f7deb416a780"
     },
     {
       "path": "contracts/data-model.md",

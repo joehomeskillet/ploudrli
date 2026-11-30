@@ -10,8 +10,6 @@ Die Adapter für Diktatpakete, Zwischenablage, Dateiausgabe und Statistik prüfe
 
 ## SA-40 – Identitäts-, Pool- und Importadapter
 Registrierte Klinikadapter prüfen die Maschinenidentität, Rollen, Anbieterfreigaben und Einstellungsbereiche unabhängig vom alten Modusschalter. Lesezugriff auf Diktatinhalte in der Administration setzt einen gespeicherten Audit-Eintrag voraus. Die Staging-Prüfung der Simulatorregistrierung und des Imports steht aus.
-## SA-44 – Ausgabe und Statistik ohne Modusschalter
-Die Adapter für Diktatpakete, Zwischenablage, Dateiausgabe und Statistik prüfen den Zugriff unabhängig vom bisherigen Modusschalter. Ausgaben bleiben an die berechtigte Fassung gebunden. Berichte bleiben auf die explizit gewährten Autorinnen, Autoren und Autorenpools begrenzt. Die Staging-Abnahme steht aus.
 
 ## SA-27 – Klinikstandards für Sprache, Transkript und Audit
 Deutsch ist der Standard ohne Sprachwahl. Bestehende Einstellungen bleiben erhalten. Der einfache Transkriptexport verwendet Zeitstempel. Die Anwendung löscht keine Audit-Einträge. Historische Ereignisse bleiben filterbar. Die Staging-Abnahme steht aus.
@@ -97,13 +95,8 @@ Der Chromium-Test mit synthetischem Ton prüft nach «Stopp» den lokalen Gerät
 ## FX-p05live – Browserregression P05
 Der sichtbare Statusbereich im Live-Diktat bleibt während und nach der Wiederherstellung über denselben Testanker auffindbar. Alle sechs P05-Varianten sowie 63 benachbarte Prüfungen bestanden lokal. Keine Änderung am Ablauf oder Paritätsstatus; Staging-Prüfung ausstehend.
 
-Auf «Neue Aufnahme» startet die gewählte Vorlage direkt das Mikrofon. Der Bericht verwendet den bestehenden Versandweg. Sitzung, Patientengespräch und persönliche Notizen werden nach bestätigtem Upload als gespeichert angezeigt. Die vier Vorlagen stehen auch beim Datei-Upload zur Auswahl. Vitest prüft die Typwahl, die Zuordnung der Uploads und den ausbleibenden Versand der drei privaten Typen. Die Abnahme nach Integration der serverseitigen Privatregeln aus RT-02 steht aus.
-
 ## LY-10 – Arbeitsliste und Schreibplatz
 Ein Klick oder eine Tastaturaktivierung auf einer Diktatzeile öffnet am Computer den vorhandenen Schreibplatz. In der Tabellenansicht haben Vorschau und Mehrfachauswahl eigene Bedienelemente. Schutzcode und Rechte für das Anhören oder Übernehmen einer laufenden Bearbeitung werden weiterhin geprüft. Die lokalen Browsertests prüfen den bereits integrierten Öffnungsweg. Die Staging-Abnahme steht aus.
-
-## LY-11 – Aufnahmen in der Arbeitsliste finden
-Die Aufnahmen-API meldet die Zugehörigkeit zur Standard-Arbeitsliste für den angemeldeten Nutzer. Die vorhandene Arbeitslisten-API kann ein Diktat per UUID im aktuellen Rollen- und Fallkontext laden. Synthetische HTTP-Tests decken eigene, zugewiesene, private, archivierte und nicht zugängliche Diktate sowie Treffer auf späteren Seiten ab. Staging und der Referenzvergleich für BT-WF-001 stehen aus.
 
 ## LY-11 – Aufnahmen in der Arbeitsliste finden
 Die Aufnahmen-API meldet die Zugehörigkeit zur Standard-Arbeitsliste für den angemeldeten Nutzer. Die vorhandene Arbeitslisten-API kann ein Diktat per UUID im aktuellen Rollen- und Fallkontext laden. Synthetische HTTP-Tests decken eigene, zugewiesene, private, archivierte und nicht zugängliche Diktate sowie Treffer auf späteren Seiten ab. Staging und der Referenzvergleich für BT-WF-001 stehen aus.
@@ -111,18 +104,12 @@ Die Aufnahmen-API meldet die Zugehörigkeit zur Standard-Arbeitsliste für den a
 Fehlerseiten stellen die gemeinsamen Theme-Standardwerte als Metadaten bereit und bleiben ohne JavaScript funktionsfähig. Die minimale Fehlerseite benötigt weiterhin keine App-Kontextprozessoren. Keine Änderung am Paritätsstatus.
 ## SA-07 – SMTP-Versand entfernt
 Ploudrli verarbeitet keine SMTP-Einstellungen mehr. Die lokale Anmeldung, die Cookie-Warnung, absolute Dokumentlinks und In-App-Hinweise wurden mit synthetischen Daten geprüft. Der Staging-Durchlauf folgt nach der Integration.
-## RT-03 – Aufnahmevorlagen vor dem Start
-
-Auf «Neue Aufnahme» startet die gewählte Vorlage direkt das Mikrofon. Der Bericht verwendet den bestehenden Versandweg. Sitzung, Patientengespräch und persönliche Notizen werden nach bestätigtem Upload als gespeichert angezeigt. Die vier Vorlagen stehen auch beim Datei-Upload zur Auswahl. Vitest prüft die Typwahl, die Zuordnung der Uploads und den ausbleibenden Versand der drei privaten Typen. Die Abnahme nach Integration der serverseitigen Privatregeln aus RT-02 steht aus.
-
 ## LY-10 – Arbeitsliste und Schreibplatz
 Ein Klick auf eine Diktatzeile oder die Tastaturaktivierung ihres Titels öffnet am Computer den vorhandenen Schreibplatz. Vorschau und Mehrfachauswahl haben eigene Bedienelemente. Schutzcode und Rechte für das Anhören oder Übernehmen einer laufenden Bearbeitung werden weiterhin geprüft. Staging-Abnahme ausstehend.
 
 ## LY-15 – Rückkehr zur Arbeitsliste oder zu Aufnahmen
 
 Nach dem Verlassen des Schreibplatzes stellt der Desktop Filter, Suche, Seitenstand, Scrollposition und den Auslöser wieder her. Ist die Zeile nicht mehr sichtbar, erhält die Listenüberschrift den Fokus. Die Fallbindung der Arbeitsliste und der Aufnahmemodus auf Mobilgeräten bleiben unverändert. Staging-Abnahme ausstehend.
-## SA-07 – SMTP-Versand entfernt
-Ploudrli verarbeitet keine SMTP-Einstellungen mehr. Die lokale Anmeldung, die Cookie-Warnung, absolute Dokumentlinks und In-App-Hinweise wurden mit synthetischen Daten geprüft. Der Staging-Durchlauf folgt nach der Integration.
 ## FX-4dbff8 – Wortvorschläge vor der Live-Übergabe
 «Zurück zum Live-Diktat» zeigt nach bestätigter Freigabe der Korrektursperre offene Wortvorschläge. Andere Navigationsziele stellen die Vorschläge zurück. Die synthetische Chromium-Regression bestätigt die Übergabe der korrigierten Textrevision und die Audiowiedergabe im Schreibdienst.
 
@@ -146,12 +133,6 @@ Die Test-Fixture legt die Autorenpool-Mitgliedschaft nur einmal an. Die Chromium
 ## RX-152 – Aufnahmeansicht nach Ploudrli 1.5.2
 
 Bericht ist in der Aufnahmeansicht vorausgewählt. Vier Radiofelder mit Piktogrammen wählen den Aufnahmezweck. Die Aufnahme beginnt mit einer ausdrücklichen Startaktion. Die Mikrofonwahl und die weiteren Einstellungen stehen am Desktop neben dem Aufnahmebereich und auf dem Handy darunter. Die Prüfprotokolle stehen im Arbeitspaketbericht.
-## LY-10 – Arbeitsliste und Schreibplatz
-Ein Klick auf eine Diktatzeile oder die Tastaturaktivierung ihres Titels öffnet am Computer den vorhandenen Schreibplatz. Vorschau und Mehrfachauswahl haben eigene Bedienelemente. Schutzcode und Rechte für das Anhören oder Übernehmen einer laufenden Bearbeitung werden weiterhin geprüft. Staging-Abnahme ausstehend.
-
-## LY-15 – Rückkehr zur Arbeitsliste oder zu Aufnahmen
-
-Nach dem Verlassen des Schreibplatzes stellt der Desktop Filter, Suche, Seitenstand, Scrollposition und den Auslöser wieder her. Ist die Zeile nicht mehr sichtbar, erhält die Listenüberschrift den Fokus. Die Fallbindung der Arbeitsliste und der Aufnahmemodus auf Mobilgeräten bleiben unverändert. Staging-Abnahme ausstehend.
 ## SA-23 – Audio und Aufbewahrung
 Neue Aufnahmen speichern Audio statt Video. Der Detailplayer spielt synthetische ältere MP4- und WebM-Aufnahmen über die Audioableitung ab; die Originaldateien bleiben unverändert. Die generischen Löschrouten entfallen. Klinikarchiv und privater Papierkorb wurden lokal mit synthetischen Daten geprüft. Staging-Abnahme ausstehend.
 
@@ -178,3 +159,6 @@ Klinik-Intake, Fallbindung, Offline-Freigaben und Workflow-Dienste gelten unabh�
 ## SA-41 – Klinik-Routen für Arbeitsliste und Workflow
 
 Elf HTTP-Adapter wenden die Klinikregeln unabhängig vom Modusschalter an. Die lokalen Tests prüfen Anmeldung, Objekt- und Feldrechte, Versionsbindung und Eingabevalidierung. Chromium hat mit synthetischen Konten die Arbeitslisten von Autor, Schreibkraft und Teamleitung sowie die Ablehnung fremder Pool-Diktate geprüft. Das flagfreie App-Startup und die Staging-Abnahme folgen separat.
+
+## SA-55 – Betriebsdokumentation und Paketinventar
+Das Administrationshandbuch, die Seiten zu Systemeinstellungen und Modellwahl sowie die Fehlersuche beschreiben Ploudrli ohne Modusschalter. `CLINIC_MODE` wirkt nicht mehr. Die Aufnahmemodellliste in den Systemeinstellungen ist nur lesbar, und das KIS erhält keine Lieferungen. Doppelte Einträge in dieser Datei sind zusammengeführt. Das Paketmanifest entspricht den geänderten Dateien. WG- und Hardwarestatus bleiben unverändert. Die Staging-Abnahme steht aus.
