@@ -1434,7 +1434,7 @@ describe('view registration and setup', () => {
         expect(app.component).toHaveBeenCalledWith('clinic-recording-view', RecordingView);
         expect(Object.keys(RecordingView.props)).toEqual([
             'client', 'currentUser', 'recorder', 'uploadFile', 'player', 'authorized', 'vue', 'microphone',
-            'processingLocationConfirmed', 'recorderOnly', 'active', 'target',
+            'recorderOnly', 'active', 'target',
         ]);
         expect(RecordingView.emits).toEqual(['open', 'worklist', 'overview', 'take']);
     });

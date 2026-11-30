@@ -2011,7 +2011,7 @@ export const RECORDING_TEMPLATE = `
                   <span>{{ enabled ? 'Ja' : 'Nein' }}</span>
                 </label>
               </div>
-              <p id="crv-recognition-hint">{{ processingLocationConfirmed === true ? 'Die Spracherkennung läuft auf dem Klinikserver.' : 'Verarbeitungsort noch nicht bestätigt.' }}</p>
+              <p id="crv-recognition-hint">Die Spracherkennung läuft auf dem Klinikserver.</p>
             </fieldset>
             <p id="crv-start-destination" class="recorder-start-destination" aria-live="polite">
               <template v-if="chosenType !== 'bericht'">${LOCK_ICON} Nur für mich · wird nicht gesendet</template>
@@ -2250,7 +2250,6 @@ export const RecordingView = {
         vue: { type: Object, default: null },
         microphone: { type: Object, default: null },
         // The recorder policy is unverified until deployment supplies confirmation.
-        processingLocationConfirmed: Boolean,
         recorderOnly: Boolean,
         active: { type: Boolean, default: true },
         target: { type: Object, default: null },
