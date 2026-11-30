@@ -279,6 +279,7 @@ export const CorrectionModes = {
         alignment: { type: Object, default: null },
         client: { type: Object, default: null },
         vue: { type: Object, default: null },
+        legend: { type: String, default: '' },
     },
     setup(props) {
         const V = props.vue || globalThis.Vue;
@@ -299,8 +300,8 @@ export const CorrectionModes = {
     },
     template: `
 <fieldset class="clinic-correction-modes v8-page" :aria-busy="status === 'saving'" :data-mode="mode">
-  <legend>{{ LABELS.title }}</legend>
-  <div role="radiogroup" :aria-label="LABELS.group">
+  <legend>{{ legend || LABELS.title }}</legend>
+  <div role="radiogroup" :aria-label="legend || LABELS.group">
     <label v-for="opt in options" :key="opt.id" class="clinic-correction-mode">
       <input type="radio" :name="groupId" :value="opt.id" :checked="mode === opt.id"
         :aria-describedby="groupId + '-' + opt.id" :style="focusStyle" @change="choose(opt.id)">

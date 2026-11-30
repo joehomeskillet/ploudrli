@@ -48,6 +48,43 @@ const routes = (path) => {
 };
 
 describe('settings view composition', () => {
+    it('orders the visible cards by author-pool membership and opens only one section', async () => {
+        for (const [overrides, expected] of [
+            [{}, ['recipient', 'notices', 'devices', 'shortcuts']],
+            [null, ['devices', 'shortcuts', 'notices']],
+        ]) {
+            const vue = fakeVue();
+            const client = fakeClient(() => ok({ mode: 'staff_pool', target_ids: ['pool-1'], overrides,
+                default_targets: { staff_pools: [{ id: 'pool-1', name: 'Sekretariat Bern' }] } }));
+            const view = SettingsView.setup({ client, currentUser: { id: 7 }, vue });
+            await view.client.request('/preferences/recipient-default');
+            expect(view.cards.value.filter((card) => card !== 'recipient' || view.hasRecipientCard.value)).toEqual(expected);
+            expect(view.summaries.value.recipient).toBe('Ihre Berichte gehen an: Sekretariat Bern');
+            expect(view.open.value).toBeNull();
+            view.toggle('devices');
+            expect(view.open.value).toBe('devices');
+            view.toggle('shortcuts');
+            expect(view.open.value).toBe('shortcuts');
+            view.toggle('shortcuts');
+            expect(view.open.value).toBeNull();
+        }
+    });
+
+    it('offers a row reset only for a custom shortcut and translates the display only', async () => {
+        const defaults = { play_pause: 'Alt+Shift+Space', rewind: 'Alt+Shift+ArrowLeft' };
+        const vue = fakeVue();
+        const client = fakeClient(() => ok({ defaults, bindings: { ...defaults, play_pause: 'Alt+PageDown' }, version: 1 }));
+        const view = SettingsView.setup({ client, currentUser: { id: 7 }, vue });
+        const child = view.keyBindings.setup();
+        await vue.hooks.mounted[0]();
+        expect(child.isCustomized('play_pause')).toBe(true);
+        expect(child.isCustomized('rewind')).toBe(false);
+        expect(view.keyBindings.template).toMatch(/<button v-if="isCustomized\(action\)"[^>]+auf Standard zurücksetzen/);
+        expect(child.displayChord(child.state.bindings.play_pause)).toBe('Alt+Bild ab');
+        expect(child.displayChord(child.state.bindings.rewind)).toBe('Alt+Umschalt+Pfeil links');
+        expect(child.state.bindings.play_pause).toBe('Alt+PageDown');
+    });
+
     it('exports the registration contract and reuses the existing building blocks', () => {
         const app = { component: vi.fn() };
         registerSettingsView(app);

@@ -21,10 +21,12 @@
  * which carries expected_consent_id; the client adds X-CSRF-Token and Idempotency-Key).
  */
 
-import { createPreferencesComponent, WORKSTATION_FIELDS, WORKSTATION_ORIGINS } from './preferences-ui.js';
+import {
+    createPreferencesComponent, recipientSummary, RECIPIENT_DEFAULT_PATH, WORKSTATION_FIELDS, WORKSTATION_ORIGINS,
+} from './preferences-ui.js';
 import { createHandmicController } from './handmic-webhid.js';
 import { CorrectionModes } from './correction-modes-ui.js';
-import { captureChord, KEY_BINDING_LABELS, KEY_BINDING_SCOPE, useKeyBindings } from './key-bindings-ui.js';
+import { captureChord, displayChord, KEY_BINDING_LABELS, KEY_BINDING_SCOPE, useKeyBindings } from './key-bindings-ui.js';
 import { surfaceFor } from './tokens.js';
 import {
     CONFIGURABLE_ACTIONS as ACTIONS, TEXT as PEDAL_TEXT, createKeyCapture, loadSettings, normalizeSettings, saveSettings,
@@ -53,7 +55,7 @@ function emptyActivePool() {
 }
 
 export const SessionTransportNotice = {
-    props: { client: { type: Object, default: null }, vue: { type: Object, default: null } },
+    props: { client: { type: Object, default: null }, vue: { type: Object, default: null }, remoteOnly: Boolean },
     setup(props) {
         const V = props.vue || globalThis.Vue;
         const message = V.ref('');
@@ -64,7 +66,7 @@ export const SessionTransportNotice = {
             const policy = response?.outcome === 'ok' ? response.data : null;
             const mode = policy?.transport_mode;
             if (mode === 'local') {
-                message.value = 'An diesem Arbeitsplatz: Angeschlossene Geräte werden hier nicht geprüft.';
+                if (!props.remoteOnly) message.value = 'An diesem Arbeitsplatz: Angeschlossene Geräte werden hier nicht geprüft.';
             } else if (mode === 'rdp' || mode === 'ica') {
                 const session = mode === 'rdp' ? 'Remotedesktop (RDP)' : 'Citrix (ICA)';
                 blocked.value = policy.device_redirection_verified !== true;
@@ -86,8 +88,8 @@ export const ORIGIN_LABELS = WORKSTATION_ORIGINS;
 
 export const LABELS = Object.freeze({
     title: 'Einstellungen',
-    eyebrow: 'Verwaltung',
-    subline: 'Persönliche Darstellung, Arbeitsplatzwerte, Fusspedal und Einwilligung getrennt pflegen.',
+    eyebrow: 'Konto',
+    subline: 'Wählen Sie, was Sie ändern möchten. Es ist immer nur ein Bereich offen.',
     denied: 'Kein Zugriff. Bitte anmelden.',
     forbidden: 'Keine Berechtigung für diese Einstellungen.',
     origins: 'Herkunft der Werte',
@@ -97,14 +99,14 @@ export const LABELS = Object.freeze({
 
 export const PEDAL_LABELS = Object.freeze({
     title: 'Fusspedal (Tastaturmodus)',
-    hint: 'Das Pedal sendet eine Taste. Zugeordnet werden können F2 bis F24 (ohne F5, F11, F12), Medientasten, Pause und Rollen.',
+    hint: 'Drücken Sie «Pedaltaste erfassen» und dann das Pedal.',
     empty: 'Keine Pedalzuordnung.',
     key: 'Taste',
     action: 'Aktion',
     remove: 'Entfernen',
     rewindSeconds: 'Zurückspulen (Sekunden)',
     skipSeconds: 'Vorspringen (Sekunden)',
-    autoRewindSeconds: 'Automatisch zurückspulen beim Loslassen (Sekunden)',
+    autoRewindSeconds: 'Beim Loslassen zurückspulen (Sekunden)',
     notSaved: 'Nicht gespeichert: Der Browser-Speicher ist nicht verfügbar.',
     actions: Object.freeze({
         playPause: 'Wiedergabe / Pause',
@@ -118,7 +120,7 @@ export const PEDAL_LABELS = Object.freeze({
 
 const PEDAL_WEBHID_MESSAGES = Object.freeze({
     unavailable: 'Dieser Browser kann das Fusspedal nicht direkt verbinden. Sie können den Tastaturmodus verwenden.',
-    idle: 'Kein Fusspedal direkt verbunden.',
+    idle: 'Kein Fusspedal verbunden.',
     connecting: 'Das Fusspedal wird verbunden …',
     connected: 'Fusspedal verbunden.',
     disconnecting: 'Das Fusspedal wird getrennt …',
@@ -159,7 +161,7 @@ export function createSettingsController(deps) {
     const client = deps.client;
     const state = (deps.makeState || ((o) => o))({
         userId: null, epoch: 0, denied: true, forbidden: false, origins: {},
-        activePool: emptyActivePool(), recipientRevision: 0,
+        activePool: emptyActivePool(), recipientRevision: 0, isAuthor: false, recipientSummary: '',
     });
     let disposed = false;
 
@@ -170,6 +172,10 @@ export function createSettingsController(deps) {
         if (method === 'GET' && WORKSTATION_PATH.test(path) && res.outcome === 'ok') {
             const origins = res.data && typeof res.data.origins === 'object' ? res.data.origins : null;
             state.origins = origins ? Object.assign({}, origins) : {};
+        }
+        if (method === 'GET' && path === RECIPIENT_DEFAULT_PATH && res.outcome === 'ok' && res.data) {
+            state.isAuthor = res.data.overrides != null;
+            state.recipientSummary = recipientSummary(res.data);
         }
     }
 
@@ -195,6 +201,8 @@ export function createSettingsController(deps) {
         state.forbidden = false;
         state.origins = {};
         state.activePool = emptyActivePool();
+        state.isAuthor = false;
+        state.recipientSummary = '';
         state.epoch += 1;
         client.switchContext({ accountId: id, dictationId: null });
     }
@@ -276,6 +284,7 @@ function historyRows(history) {
 
 const TAG = Object.freeze({ granted: 'neutral', revoked: 'wait', none: 'neutral' });
 const PILL = Object.freeze({ granted: 'pill-status--success', revoked: 'pill-status--warn', none: 'pill-status--pending' });
+const CONSENT_SUMMARY = Object.freeze({ granted: 'Einwilligung erteilt', revoked: 'Einwilligung widerrufen', none: 'keine Einwilligung' });
 
 /**
  * Pedal section: capture a key through pedal-ui, map it to a recording or playback action, set the step seconds. Every change
@@ -285,8 +294,9 @@ export function createPedalSettingsComponent(Vue, options = {}) {
     const store = options.storage;
     return {
         name: 'ClinicPedalSettings',
+        props: { active: { type: Boolean, default: true } },
         template: PEDAL_TEMPLATE,
-        setup() {
+        setup(props) {
             const settings = Vue.ref(loadSettings(store));
             const saveError = Vue.ref(false);
             const webHid = options.webHid || getPedalWebHid();
@@ -316,6 +326,12 @@ export function createPedalSettingsComponent(Vue, options = {}) {
                 persist(Object.assign({}, settings.value, { mapping }));
             }
             const capture = createKeyCapture({ vue: Vue, target: options.target, onCapture });
+            const keyboard = Vue.ref(false);
+            function toggleKeyboard() {
+                keyboard.value = !keyboard.value;
+                if (!keyboard.value) capture.stop();
+            }
+            if (props) Vue.watch(() => props.active, (active) => { if (!active) capture.stop(); });
             function setAction(code, action) {
                 if (!ACTIONS.includes(action)) return;
                 persist(Object.assign({}, settings.value, { mapping: Object.assign({}, settings.value.mapping, { [code]: action }) }));
@@ -333,7 +349,7 @@ export function createPedalSettingsComponent(Vue, options = {}) {
             return {
                 settings, saveError, rows, capture, capturing: capture.capturing, message: capture.message,
                 setAction, removeKey, setSeconds, labels: PEDAL_LABELS, actions: ACTIONS, text: PEDAL_TEXT,
-                webHidStatus, toggleWebHid, webHidMessages: PEDAL_WEBHID_MESSAGES,
+                webHidStatus, toggleWebHid, webHidMessages: PEDAL_WEBHID_MESSAGES, keyboard, toggleKeyboard,
             };
         },
     };
@@ -393,10 +409,10 @@ const CHOICES = '[&_legend]:mb-2 [&_legend]:text-[12px] [&_legend]:font-bold [&_
 
 const PEDAL_TEMPLATE = `
 <section class="panel col-span-full" aria-labelledby="clinic-settings-webhid-title">
-  <h2 id="clinic-settings-webhid-title">Direkte Pedalverbindung</h2>
+  <h3 id="clinic-settings-webhid-title" class="font-semibold mb-2">Fusspedal</h3>
   <div class="actions">
-    <button v-if="webHidStatus !== 'unavailable'" type="button" class="!min-h-12"
-            :disabled="webHidStatus === 'connecting' || webHidStatus === 'disconnecting'"
+    <button type="button" class="!min-h-12" :class="!keyboard && webHidStatus !== 'unavailable' ? '${PRIMARY}' : ''"
+            :disabled="['unavailable', 'connecting', 'disconnecting'].includes(webHidStatus)"
             data-testid="clinic-settings-pedal-webhid" @click="toggleWebHid">
       {{ webHidStatus === 'connected' || webHidStatus === 'disconnecting' ? 'Fusspedal trennen' : 'Fusspedal verbinden' }}
     </button>
@@ -406,10 +422,10 @@ const PEDAL_TEMPLATE = `
     Halten Sie die mittlere Pedaltaste zum Aufnehmen oder Abspielen.
     Links spulen Sie zurück, rechts springen Sie bei der Wiedergabe vor.
   </p>
-</section>
-<section class="panel col-span-full" role="region" :aria-label="labels.title" data-testid="clinic-settings-pedal"
+  <button type="button" class="mt-4 min-h-12" :aria-expanded="keyboard" aria-controls="clinic-settings-pedal-keyboard"
+          @click="toggleKeyboard">Pedal wird nicht erkannt?</button>
+<div v-show="keyboard" id="clinic-settings-pedal-keyboard" class="mt-4" role="region" :aria-label="labels.title" data-testid="clinic-settings-pedal"
          style="--v8-input-line: var(--ui-text-muted)">
-  <h2>{{ labels.title }}</h2>
   <p class="hint mb-3">{{ labels.hint }}</p>
   <div class="actions">
     <button type="button" :class="capturing ? '${PRIMARY}' : ''" :aria-pressed="String(capturing)"
@@ -421,44 +437,48 @@ const PEDAL_TEMPLATE = `
   <p v-if="!rows().length" class="hint mt-3" role="status" data-testid="clinic-settings-pedal-empty">{{ labels.empty }}</p>
   <div v-else class="table-wrap mt-4">
     <table :aria-label="labels.title">
-      <thead><tr><th scope="col">{{ labels.key }}</th><th scope="col">{{ labels.action }}</th><th scope="col"><span class="sr-only">{{ labels.remove }}</span></th></tr></thead>
+      <thead><tr><th scope="col">{{ labels.key }}</th><th scope="col">{{ labels.action }}</th></tr></thead>
       <tbody>
         <tr v-for="r in rows()" :key="r.code" :data-code="r.code">
           <td><kbd class="tag neutral">{{ r.code }}</kbd></td>
           <td>
-            <select class="w-full min-w-0 !pl-3 !pr-8 !text-[13px]" style="border-color: var(--v8-input-line)"
-                    :value="r.action" :aria-label="labels.action + ' ' + r.code" @change="setAction(r.code, $event.target.value)">
-              <option v-for="a in actions" :key="a" :value="a">{{ labels.actions[a] }}</option>
-            </select>
+            <div class="flex flex-col sm:flex-row items-start gap-2">
+              <select class="w-full min-w-0 !pl-3 !pr-8 !text-[13px]" style="border-color: var(--v8-input-line)"
+                      :value="r.action" :aria-label="labels.action + ' ' + r.code" @change="setAction(r.code, $event.target.value)">
+                <option v-for="a in actions" :key="a" :value="a">{{ labels.actions[a] }}</option>
+              </select>
+              <button type="button" :aria-label="labels.remove + ': ' + r.code" @click="removeKey(r.code)">{{ labels.remove }}</button>
+            </div>
           </td>
-          <td class="text-right"><button type="button" @click="removeKey(r.code)">{{ labels.remove }}</button></td>
         </tr>
       </tbody>
     </table>
   </div>
-  <div class="grid three mt-4 [&_input]:min-w-0">
+  <div class="grid sm:grid-cols-3 gap-3 mt-4 [&_input]:min-w-0">
     <div class="flex flex-col gap-1.5 mb-4 [&_label]:text-xs [&_label]:font-bold">
       <label for="clinic-settings-pedal-rewind">{{ labels.rewindSeconds }}</label>
-      <input id="clinic-settings-pedal-rewind" type="number" min="0" max="60" step="1" :value="settings.rewindSeconds"
+      <input id="clinic-settings-pedal-rewind" class="!min-h-12" type="number" min="0" max="60" step="1" :value="settings.rewindSeconds"
              data-testid="clinic-settings-pedal-rewind" @change="setSeconds('rewindSeconds', $event.target.value, $event.target)">
     </div>
     <div class="flex flex-col gap-1.5 mb-4 [&_label]:text-xs [&_label]:font-bold">
       <label for="clinic-settings-pedal-skip">{{ labels.skipSeconds }}</label>
-      <input id="clinic-settings-pedal-skip" type="number" min="0" max="60" step="1" :value="settings.skipSeconds"
+      <input id="clinic-settings-pedal-skip" class="!min-h-12" type="number" min="0" max="60" step="1" :value="settings.skipSeconds"
              data-testid="clinic-settings-pedal-skip" @change="setSeconds('skipSeconds', $event.target.value, $event.target)">
     </div>
     <div class="flex flex-col gap-1.5 mb-4 [&_label]:text-xs [&_label]:font-bold">
       <label for="clinic-settings-pedal-autorewind">{{ labels.autoRewindSeconds }}</label>
-      <input id="clinic-settings-pedal-autorewind" type="number" min="0" max="60" step="1" :value="settings.autoRewindSeconds"
+      <input id="clinic-settings-pedal-autorewind" class="!min-h-12" type="number" min="0" max="60" step="1" :value="settings.autoRewindSeconds"
              data-testid="clinic-settings-pedal-autorewind" @change="setSeconds('autoRewindSeconds', $event.target.value, $event.target)">
     </div>
   </div>
+  <p class="hint">Änderungen werden sofort gespeichert.</p>
   <p v-if="saveError" class="${NOTE_WARNING}" role="alert">{{ labels.notSaved }}</p>
+</div>
 </section>`;
 
 const KEY_BINDINGS_TEMPLATE = `
 <section ref="panel" class="panel col-span-full" aria-labelledby="clinic-settings-shortcuts-title" data-testid="clinic-settings-key-bindings">
-  <h2 id="clinic-settings-shortcuts-title">Tastenkürzel</h2>
+  <h3 id="clinic-settings-shortcuts-title" class="sr-only">Tastenkürzel bearbeiten</h3>
   <p class="hint">{{ scope }}</p>
   <p v-if="state.error && state.errorAction == null" id="clinic-shortcut-error" class="${NOTE_BURGUNDY}" role="alert">{{ state.error }}</p>
   <p v-if="state.version === null && !state.error" class="hint mt-3" role="status">Tastenkürzel werden geladen …</p>
@@ -470,14 +490,14 @@ const KEY_BINDINGS_TEMPLATE = `
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-2">
             <span class="font-semibold">{{ label }}</span>
-            <kbd v-if="state.bindings[action]" class="tag neutral" style="white-space: normal; overflow-wrap: anywhere">{{ state.bindings[action] }}</kbd>
+            <kbd v-if="state.bindings[action]" class="tag neutral" style="white-space: normal; overflow-wrap: anywhere">{{ displayChord(state.bindings[action]) }}</kbd>
             <span v-else class="hint">Nicht zugewiesen</span>
           </div>
           <div class="flex flex-wrap gap-2">
             <button :id="'clinic-shortcut-edit-' + action" type="button" class="!min-h-12" :disabled="state.busy"
                     :aria-label="label + ': Kürzel ändern'" :aria-expanded="editing === action"
                     :aria-controls="editing === action ? 'clinic-shortcut-form-' + action : null" @click="edit(action)">Ändern</button>
-            <button type="button" class="!min-h-12" :disabled="state.busy" :aria-label="label + ': auf Standard zurücksetzen'"
+            <button v-if="isCustomized(action)" type="button" class="!min-h-12" :disabled="state.busy" :aria-label="label + ': auf Standard zurücksetzen'"
                     :aria-describedby="state.error && state.errorAction === action ? 'clinic-shortcut-error-' + action : null"
                     @click="restore(action)">Zurücksetzen</button>
           </div>
@@ -517,8 +537,8 @@ function createKeyBindingsSettingsComponent(Vue, client, accountId) {
             const draft = Vue.ref('');
             const capturing = Vue.ref(false);
             const panel = Vue.ref(null);
-            const hasOverrides = Vue.computed(() => Object.keys(KEY_BINDING_LABELS)
-                .some((action) => state.bindings[action] !== state.defaults[action]));
+            const isCustomized = (action) => state.bindings[action] !== state.defaults[action];
+            const hasOverrides = Vue.computed(() => Object.keys(KEY_BINDING_LABELS).some(isCustomized));
             const focus = (id) => Vue.nextTick(() => panel.value?.querySelector(`#${id}`)?.focus());
 
             function edit(action) {
@@ -560,14 +580,17 @@ function createKeyBindingsSettingsComponent(Vue, client, accountId) {
                     ? 'Alle Tastenkürzel auf die Standardwerte zurücksetzen?'
                     : `Tastenkürzel für «${KEY_BINDING_LABELS[action]}» auf den Standardwert zurücksetzen?`;
                 if (!globalThis.confirm(prompt)) return;
-                if (await reset(action) && editing.value !== null && (action == null || editing.value === action)) {
-                    draft.value = state.bindings[editing.value] ?? '';
+                if (await reset(action)) {
+                    if (editing.value !== null && (action == null || editing.value === action)) {
+                        draft.value = state.bindings[editing.value] ?? '';
+                    }
+                    if (action != null) await focus(`clinic-shortcut-edit-${action}`);
                 }
             }
 
             return {
                 state, load, actionLabels: KEY_BINDING_LABELS, scope: KEY_BINDING_SCOPE,
-                panel, editing, draft, capturing, hasOverrides, edit, toggleCapture, capture, save, restore,
+                panel, editing, draft, capturing, hasOverrides, isCustomized, edit, toggleCapture, capture, save, restore, displayChord,
             };
         },
     };
@@ -584,38 +607,49 @@ function createHandmicSettingsComponent(Vue, hid) {
     return {
         template: `
 <section class="panel col-span-full" aria-labelledby="clinic-settings-handmic-title" data-testid="clinic-settings-handmic">
-  <h2 id="clinic-settings-handmic-title">Handmikrofon (WebHID)</h2>
-  <p class="hint mb-3">Für unterstützte Geräte im HID-Modus. Alternativ den Tastaturmodus des Geräts verwenden.</p>
+  <h3 id="clinic-settings-handmic-title" class="font-semibold mb-2">Handmikrofon</h3>
   <div class="actions">
-    <button v-if="available" type="button"
-            :disabled="state.status === 'pairing' || state.status === 'connected'" @click="pair">Handmikrofon koppeln</button>
+    <button type="button" :disabled="!available || state.status === 'pairing' || state.status === 'connected'"
+            @click="pair">Handmikrofon verbinden</button>
   </div>
   <div class="mt-3" role="status">
     <p>{{ state.status === 'connected' ? state.name + ' verbunden.' : messages[state.status] }}</p>
-    <p v-if="!available" class="hint">WebHID ist in diesem Browser nicht verfügbar.</p>
-    <p class="hint">{{ state.ledAvailable ? 'LED-Steuerung verfügbar.' : 'LED-Rückmeldung nicht verfügbar.' }}</p>
+    <p v-if="!available" class="hint">Dieser Browser kann das Handmikrofon nicht direkt verbinden.</p>
+    <template v-if="attempted">
+      <p class="hint">Für unterstützte Geräte im HID-Modus. Alternativ den Tastaturmodus des Geräts verwenden.</p>
+      <p class="hint">{{ state.ledAvailable ? 'LED-Steuerung verfügbar.' : 'LED-Rückmeldung nicht verfügbar.' }}</p>
+    </template>
   </div>
 </section>`,
         setup() {
             const state = Vue.ref({ status: 'disconnected', ledAvailable: false });
+            const attempted = Vue.ref(false);
             const controller = createHandmicController(hid, { onState: (value) => { state.value = value; } });
             Vue.onBeforeUnmount(() => controller.dispose().catch((error) => console.warn('WebHID close failed', error)));
-            return { state, messages: HANDMIC_STATUS, available: Boolean(hid), pair: controller.pair };
+            function pair(event) {
+                if (!event.isTrusted) return;
+                attempted.value = true;
+                return controller.pair(event);
+            }
+            return { state, messages: HANDMIC_STATUS, available: Boolean(hid), attempted, pair };
         },
     };
 }
 
 const CONSENT_TEMPLATE = `
-<section class="panel" role="region" :aria-label="view.title" data-testid="clinic-settings-consent"
+<section class="panel" role="region" aria-labelledby="clinic-settings-consent-title" data-testid="clinic-settings-consent"
          :aria-busy="String(view.busy)" @keydown="onKeydown">
-  <div class="panel-header">
-    <h2>{{ view.title }}</h2>
+  <div class="actions mb-3">
+    <h3 id="clinic-settings-consent-title" class="font-semibold">Eigene Stimme (freiwillig)</h3>
     <span class="tag dot" :class="tagClass(view.status.value)" role="status" aria-live="polite"
           data-testid="clinic-settings-consent-state" :data-state="view.status.value">{{ view.status.label }}</span>
   </div>
   <p class="hint mb-2">{{ labels.optIn }}</p>
   <dl class="keyvalues">
-    <div><dt>{{ view.statement.label }}</dt><dd data-testid="clinic-settings-consent-statement">{{ view.statement.text }}</dd></div>
+    <div class="!block sm:!grid">
+      <dt>{{ view.statement.label }}</dt>
+      <dd class="mt-1 sm:mt-0" data-testid="clinic-settings-consent-statement">{{ view.statement.text }}</dd>
+    </div>
     <div><dt>{{ labels.embeddings }}</dt><dd data-testid="clinic-settings-consent-count">{{ view.embeddingCount }}</dd></div>
   </dl>
   <ul v-if="view.history.length" role="list" class="hint mt-3" :aria-label="labels.history">
@@ -642,16 +676,16 @@ const CONSENT_TEMPLATE = `
     <div class="actions">
       <button v-if="canRecord" type="button" :disabled="view.busy" :aria-pressed="String(recording)"
               data-testid="clinic-settings-consent-record" @click="toggleRecord()">{{ recording ? view.labels.stopRecord : view.labels.record }}</button>
-      <label class="btn cursor-pointer" for="clinic-settings-consent-upload">{{ view.labels.upload }}</label>
-      <input id="clinic-settings-consent-upload" type="file" accept="audio/wav,audio/x-wav,.wav" class="sr-only"
+      <button type="button" :disabled="view.busy" @click="$refs.sampleFile.click()">{{ view.labels.upload }}</button>
+      <input ref="sampleFile" id="clinic-settings-consent-upload" type="file" accept="audio/wav,audio/x-wav,.wav" hidden
              :disabled="view.busy" data-testid="clinic-settings-consent-upload" @change="upload($event)">
     </div>
     <p v-if="!canRecord" class="hint mt-2">{{ view.labels.unsupported }}</p>
   </div>
   <div v-if="!view.confirmingRevoke" class="actions mt-4">
-    <button type="button" class="${PRIMARY}" :disabled="!view.canGrant" data-testid="clinic-settings-consent-grant"
+    <button type="button" :disabled="!view.canGrant" data-testid="clinic-settings-consent-grant"
             @click="controller.grant()">{{ view.labels.grant }}</button>
-    <button type="button" class="${DANGER}" :disabled="!view.canRevoke" data-testid="clinic-settings-consent-revoke"
+    <button type="button" :disabled="!view.canRevoke" data-testid="clinic-settings-consent-revoke"
             @click="controller.requestRevoke()">{{ view.labels.revoke }}</button>
     <button type="button" :disabled="view.busy" @click="controller.load()">{{ view.labels.reload }}</button>
   </div>
@@ -667,13 +701,14 @@ const NOTIFICATION_LABELS = Object.freeze({
 
 const NOTIFICATION_TEMPLATE = `
 <section class="panel" aria-labelledby="clinic-settings-notifications-title" data-testid="clinic-settings-notifications">
-  <h2 id="clinic-settings-notifications-title" style="overflow-wrap: break-word">Benachrichtigungen</h2>
+  <h3 id="clinic-settings-notifications-title" class="font-semibold mb-2">Benachrichtigungen</h3>
   <p v-if="rows.length" class="hint">Wählen Sie, welche Hinweise Sie in Ploudrli erhalten möchten.</p>
   <label v-for="row in rows" :key="row.event" class="inline-label min-h-12">
     <input type="checkbox" class="shrink-0" :name="row.event" :checked="row.enabled" :aria-disabled="busy"
            @change="save(row, $event)">
     <span>{{ row.label }}</span>
   </label>
+  <p v-if="rows.length" class="hint mt-2">Änderungen werden sofort gespeichert.</p>
   <p v-if="choices && !rows.length" class="hint">Für Sie sind keine Benachrichtigungen zur Auswahl verfügbar.</p>
   <p role="status" :class="message && (warning ? '${NOTE_WARNING}' : 'note')">{{ message }}</p>
   <button v-if="!choices && warning && !busy" class="secondary mt-ui-2 min-h-12" type="button" @click="load">
@@ -768,8 +803,15 @@ function createNotificationSettingsComponent(Vue, client, settingsState) {
     };
 }
 
+const SETTINGS_CARDS = Object.freeze({
+    recipient: { title: 'Wohin gehen meine Berichte?', action: 'Ändern' },
+    devices: { title: 'Abtippen und Geräte', action: 'Einrichten' },
+    shortcuts: { title: 'Tastenkürzel', action: 'Ansehen und ändern' },
+    notices: { title: 'Benachrichtigungen und Stimmprofil', action: 'Ändern' },
+});
+
 export const SETTINGS_TEMPLATE = `
-<div class="clinic-settings-view v8-page ${HEADINGS}">
+<div class="clinic-settings-view v8-page ${HEADINGS} [&_button]:!min-h-12 [&_select]:!min-h-12 [&_select]:max-w-full">
   <nav class="breadcrumb" aria-label="Brotkrumennavigation">
     <a href="#/aufnahmen">Ploudrli</a><span aria-hidden="true">›</span><span>{{ labels.eyebrow }}</span><span aria-hidden="true">›</span><span aria-current="page">{{ labels.title }}</span>
   </nav>
@@ -783,13 +825,49 @@ export const SETTINGS_TEMPLATE = `
   <p v-if="state.denied" class="${NOTE_WARNING}" role="alert">{{ labels.denied }}</p>
   <p v-else-if="state.forbidden" class="${NOTE_BURGUNDY}" role="alert" :style="errorStyle" data-testid="clinic-settings-forbidden">{{ labels.forbidden }}</p>
   <template v-else>
-    <SessionTransportNotice :key="state.epoch" :client="client" :vue="vue" />
-    <div class="grid equal">
-      <div class="space-y-5 min-w-0">
-        <section class="panel" aria-labelledby="active-pool-title" data-testid="active-pool-settings">
+    <div class="space-y-3">
+      <section v-for="card in cards" v-show="card !== 'recipient' || hasRecipientCard" :key="card"
+               class="panel" :aria-labelledby="'clinic-settings-title-' + card" :data-settings-card="card">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="min-w-0 break-words">
+            <h2 :id="'clinic-settings-title-' + card" class="!mb-1">{{ cardLabels[card].title }}</h2>
+            <p class="!m-0 text-sm text-ui-text" aria-live="polite">{{ summaries[card] }}</p>
+          </div>
+          <button type="button"
+                  :aria-expanded="open === card" :aria-controls="'clinic-settings-panel-' + card"
+                  :aria-describedby="'clinic-settings-title-' + card"
+                  :data-testid="'settings-toggle-' + card" @click="toggle(card)">
+            {{ open === card ? 'Schliessen' : cardLabels[card].action }}
+          </button>
+        </div>
+        <div v-show="open === card" :id="'clinic-settings-panel-' + card" class="mt-4 space-y-3 min-w-0">
+          <div v-if="card === 'recipient'" id="clinic-settings-recipient-content" class="clinic-settings-prefs ${CHILD_BUTTONS} ${CHOICES}"></div>
+          <template v-else-if="card === 'devices'">
+            <SessionTransportNotice :key="state.epoch" :client="client" :vue="vue" remote-only />
+            <component :is="pedal" ref="pedalPanel" :active="open === 'devices'"></component>
+            <component :is="handmic" ref="handmicPanel" :key="'hid:' + state.epoch"></component>
+            <section class="panel clinic-settings-correction ${CHOICES} [&_label]:min-h-12 [&_legend]:!text-[16px] [&_legend]:!mb-[14px] [&_legend]:tracking-[-0.2px] [&_[role=alert]]:mt-3 [&_[role=alert]]:rounded-lg [&_[role=alert]]:border [&_[role=alert]]:border-[color:var(--line)] [&_[role=alert]]:bg-[var(--v8-s2)] [&_[role=alert]]:p-3 [&_[role=alert]]:text-xs [&_.clinic-correction-mode]:grid [&_.clinic-correction-mode]:grid-cols-[auto_1fr] [&_.clinic-correction-mode]:gap-x-2 [&_.clinic-correction-mode]:items-baseline [&_.clinic-correction-mode]:text-[13px] [&_.clinic-correction-mode_small]:col-start-2 [&_.clinic-correction-mode_small]:text-[color:var(--v8-muted)]">
+              <component :is="correction" :audio="audio" :client="client" :vue="vue" :key="'c:' + state.epoch"
+                         legend="Wiedergabe beim Abtippen"></component>
+            </section>
+          </template>
+          <component v-else-if="card === 'shortcuts'" :is="keyBindings" :key="'keys:' + state.epoch" ref="shortcutPanel"></component>
+          <template v-else>
+            <component :is="notifications" ref="notificationPanel" :key="'n:' + state.epoch"></component>
+            <component :is="consent" ref="consentPanel" :key="'v:' + state.epoch"></component>
+          </template>
+        </div>
+      </section>
+    </div>
+    <button type="button" class="mt-3" data-testid="settings-toggle-display" aria-controls="clinic-settings-display"
+            :aria-expanded="open === 'display'" @click="toggle('display')">Darstellung an diesem Arbeitsplatz</button>
+    <section v-show="open === 'display'" id="clinic-settings-display" class="panel mt-3 ${CHILD_BUTTONS} ${CHOICES}">
+      <component :is="preferences" :key="'p:' + state.epoch" :recipient-revision="state.recipientRevision"
+                 recipient-target="#clinic-settings-recipient-content">
+        <section v-show="showActivePool" class="mt-4" aria-labelledby="active-pool-title" data-testid="active-pool-settings">
           <div class="space-y-2">
             <h2 id="active-pool-title"><label for="active-pool-select">{{ activePoolLabels.title }}</label></h2>
-            <select id="active-pool-select" data-testid="active-pool-select" style="min-height: 48px; border-color: var(--v8-muted)"
+            <select v-show="canChooseActivePool" id="active-pool-select" data-testid="active-pool-select" style="min-height: 48px; border-color: var(--v8-muted)"
                     aria-describedby="active-pool-status" v-model="state.activePool.selected"
                     :disabled="!state.activePool.pools.length || ['loading', 'saving'].includes(state.activePool.status)"
                     @change="saveActivePool($event.target.value)">
@@ -801,9 +879,9 @@ export const SETTINGS_TEMPLATE = `
                     @click="loadActivePool()">Erneut laden</button>
           </div>
         </section>
-        <section class="panel clinic-settings-prefs ${CHILD_BUTTONS} ${CHOICES}"><component :is="preferences" :key="'p:' + state.epoch + ':' + state.recipientRevision"></component></section>
-        <details class="panel" data-testid="clinic-settings-origins">
-          <summary class="min-h-12 cursor-pointer">{{ labels.origins }}</summary>
+      </component>
+        <section class="mt-4" data-testid="clinic-settings-origins" aria-labelledby="clinic-settings-origins-title">
+          <h2 id="clinic-settings-origins-title">{{ labels.origins }}</h2>
           <p v-if="!rows().length" class="hint" role="status" aria-live="polite" data-testid="clinic-settings-empty">{{ labels.empty }}</p>
           <dl v-else class="keyvalues" :aria-label="labels.origins">
             <div v-for="r in rows()" :key="r.key" :data-key="r.key" :data-origin="r.origin">
@@ -811,17 +889,8 @@ export const SETTINGS_TEMPLATE = `
               <dd><span class="tag" :class="r.locked ? 'burgundy' : 'neutral'">{{ r.label }}</span></dd>
             </div>
           </dl>
-        </details>
-        <component :is="notifications" :key="'n:' + state.epoch"></component>
-      </div>
-      <div class="space-y-5 min-w-0">
-        <section class="panel clinic-settings-correction ${CHOICES} [&_legend]:!text-[16px] [&_legend]:!mb-[14px] [&_legend]:tracking-[-0.2px] [&_[role=alert]]:mt-3 [&_[role=alert]]:rounded-lg [&_[role=alert]]:border [&_[role=alert]]:border-[color:var(--line)] [&_[role=alert]]:bg-[var(--v8-s2)] [&_[role=alert]]:p-3 [&_[role=alert]]:text-xs [&_.clinic-correction-mode]:grid [&_.clinic-correction-mode]:grid-cols-[auto_1fr] [&_.clinic-correction-mode]:gap-x-2 [&_.clinic-correction-mode]:items-baseline [&_.clinic-correction-mode]:text-[13px] [&_.clinic-correction-mode_small]:col-start-2 [&_.clinic-correction-mode_small]:text-[color:var(--v8-muted)]"><component :is="correction" :audio="audio" :client="client" :vue="vue" :key="'c:' + state.epoch"></component></section>
-        <component :is="consent" :key="'v:' + state.epoch"></component>
-      </div>
-      <component :is="keyBindings" :key="'keys:' + state.epoch"></component>
-      <component :is="pedal"></component>
-      <component :is="handmic" :key="'hid:' + state.epoch"></component>
-    </div>
+        </section>
+    </section>
   </template>
 </div>`;
 
@@ -852,9 +921,49 @@ export const SettingsView = {
         const consent = Vue.markRaw(createConsentComponent(Vue, ctrl.client, { t: props.t }));
         const keyBindings = Vue.markRaw(createKeyBindingsSettingsComponent(Vue, ctrl.client, () => ctrl.state.userId));
         const notifications = Vue.markRaw(createNotificationSettingsComponent(Vue, ctrl.client, ctrl.state));
+        const open = Vue.ref(null);
+        const hasRecipientCard = Vue.computed(() => ctrl.state.isAuthor || ctrl.state.activePool.pools.length > 0);
+        // Retain the hidden recipient target even before the role request completes.
+        const cards = Vue.computed(() => hasRecipientCard.value
+            ? ['recipient', 'notices', 'devices', 'shortcuts']
+            : ['devices', 'shortcuts', 'notices', 'recipient']);
+        const canChooseActivePool = Vue.computed(() => ctrl.state.activePool.pools.length > 1
+            || ctrl.state.activePool.status === 'reselection');
+        const showActivePool = Vue.computed(() => canChooseActivePool.value
+            || ['saved', 'unavailable', 'readError', 'writeError'].includes(ctrl.state.activePool.status));
+        const pedalPanel = Vue.ref(null);
+        const handmicPanel = Vue.ref(null);
+        const shortcutPanel = Vue.ref(null);
+        const notificationPanel = Vue.ref(null);
+        const consentPanel = Vue.ref(null);
+        const summaries = Vue.computed(() => {
+            const pedal = pedalPanel.value?.[0];
+            const shortcuts = shortcutPanel.value?.[0];
+            const notices = notificationPanel.value?.[0];
+            const voice = consentPanel.value?.[0]?.view;
+            const pedalStatus = pedal?.webHidStatus === 'connected' ? 'verbunden'
+                : Object.keys(pedal?.settings.mapping ?? {}).length ? 'eingerichtet' : 'nicht eingerichtet';
+            const handmicStatus = handmicPanel.value?.[0]?.state.status === 'connected' ? 'verbunden' : 'nicht verbunden';
+            const noticeStatus = notices?.choices
+                ? notices.rows.length ? `${notices.rows.filter((row) => row.enabled).length} von ${notices.rows.length} Hinweisen eingeschaltet`
+                    : 'Keine Hinweise zur Auswahl'
+                : notices?.warning ? 'Hinweise nicht geladen' : 'Hinweise werden geladen';
+            const voiceStatus = !voice || voice.loading ? 'wird geladen' : voice.error ? 'Status nicht verfügbar'
+                : CONSENT_SUMMARY[voice.status.value];
+            return {
+                recipient: ctrl.state.recipientSummary || 'Vorgabe wird geladen …',
+                devices: `Fusspedal: ${pedalStatus} · Handmikrofon: ${handmicStatus}`,
+                shortcuts: shortcuts?.state.version != null
+                    ? shortcuts.hasOverrides ? 'Sie verwenden eigene Kürzel.' : 'Es gelten die Standard-Kürzel.'
+                    : shortcuts?.state.error ? 'Tastenkürzel konnten nicht geladen werden.' : 'Tastenkürzel werden geladen …',
+                notices: `${noticeStatus} · Stimmprofil: ${voiceStatus}`,
+            };
+        });
+        const toggle = (card) => { open.value = open.value === card ? null : card; };
         const s = surfaceFor('error');
         const errorStyle = { background: s.background, color: s.color, borderColor: s.border };
         Vue.watch(() => userIdOf(props.currentUser), () => {
+            open.value = null;
             ctrl.setUser(props.currentUser);
             return ctrl.loadActivePool();
         }, { immediate: true });
@@ -864,6 +973,8 @@ export const SettingsView = {
             audio: NO_AUDIO, preferences, correction, pedal, handmic, consent, notifications, keyBindings, errorStyle,
             activePoolLabels: ACTIVE_POOL_LABELS, loadActivePool: ctrl.loadActivePool, saveActivePool: ctrl.saveActivePool,
             fieldLabels: WORKSTATION_FIELDS,
+            open, toggle, cards, hasRecipientCard, showActivePool, canChooseActivePool, cardLabels: SETTINGS_CARDS, summaries,
+            pedalPanel, handmicPanel, shortcutPanel, notificationPanel, consentPanel,
         };
     },
 };

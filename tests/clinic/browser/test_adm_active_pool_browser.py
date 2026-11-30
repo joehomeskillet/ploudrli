@@ -58,6 +58,7 @@ def _open_view(page: Page, base: str, view: str) -> None:
 
 
 def _select_pool(page: Page, pool_id: str) -> None:
+    _open_pool_preferences(page)
     picker = page.get_by_test_id('active-pool-select')
     with page.expect_response(lambda r: r.url.endswith(ACTIVE_POOL) and r.request.method == 'PUT') as saved:
         picker.select_option(pool_id)
@@ -65,6 +66,11 @@ def _select_pool(page: Page, pool_id: str) -> None:
     assert saved.value.json()['pool_id'] == pool_id
     expect(picker).to_have_value(pool_id)
     expect(page.get_by_test_id('active-pool-status')).to_have_text('Auswahl gespeichert.')
+
+
+def _open_pool_preferences(page: Page) -> None:
+    page.get_by_test_id('settings-toggle-recipient').click()
+    page.get_by_role('button', name='Mehr Möglichkeiten').click()
 
 
 def _assert_words(page: Page, pool_id: str, spoken: str) -> None:
@@ -212,9 +218,11 @@ def _exercise_active_pool(browser: Browser, base: str, db_path: Path) -> None:
     with browser.new_context(storage_state=beta_state) as beta_context:
         beta = beta_context.new_page()
         _open_view(beta, base, 'einstellungen')
+        _open_pool_preferences(beta)
         beta_pool = beta.get_by_test_id('active-pool-select')
-        expect(beta_pool.get_by_role('option', name=POOL_A, exact=True)).to_have_count(1)
-        expect(beta_pool.get_by_role('option', name=POOL_B, exact=True)).to_have_count(0)
+        expect(beta_pool.get_by_role('option', name=POOL_A, exact=True, include_hidden=True)).to_have_count(1)
+        expect(beta_pool.get_by_role('option', name=POOL_B, exact=True, include_hidden=True)).to_have_count(0)
+        expect(beta_pool).to_be_hidden()
         a_id = beta_pool.input_value()
         assert a_id
         _open_view(beta, base, 'ressourcen')
@@ -224,6 +232,7 @@ def _exercise_active_pool(browser: Browser, base: str, db_path: Path) -> None:
           browser.new_context(storage_state=admin_state) as admin_context):
         alpha, admin = alpha_context.new_page(), admin_context.new_page()
         _open_view(alpha, base, 'einstellungen')
+        _open_pool_preferences(alpha)
         settings = alpha.get_by_test_id('active-pool-settings')
         picker = settings.get_by_test_id('active-pool-select')
         expect(picker).to_have_value(a_id)
@@ -272,6 +281,7 @@ def _exercise_active_pool(browser: Browser, base: str, db_path: Path) -> None:
             expect(page.get_by_test_id('active-pool-status')).to_contain_text('Bitte wählen Sie neu.')
 
         alpha.reload()
+        _open_pool_preferences(alpha)
         needs_reselection(alpha)
         _assert_effective_resources(alpha, base, pool=None, previous_etag=a_etag)
         denied = _upload_dictation(alpha, base, 2, expected_status=403)
@@ -295,7 +305,8 @@ def _exercise_active_pool(browser: Browser, base: str, db_path: Path) -> None:
             def no_pools(page: Page) -> None:
                 select = page.get_by_test_id('active-pool-select')
                 expect(select).to_be_disabled()
-                expect(select.get_by_role('option')).to_have_count(1)
+                expect(select.get_by_role('option', include_hidden=True)).to_have_count(1)
+                expect(select).to_be_hidden()
                 expect(page.get_by_test_id('active-pool-status')).to_contain_text('keine gemeinsamen Wörter')
 
             _capture(browser, base, beta_state, 'einstellungen', 'empty', no_pools)

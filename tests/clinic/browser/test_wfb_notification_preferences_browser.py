@@ -33,6 +33,7 @@ def _open_preferences(page: Page, base: str, *, reload: bool = False) -> Respons
         else:
             show_settings(page, base)
     assert loaded.value.ok
+    page.get_by_test_id("settings-toggle-notices").click()
     return loaded.value
 
 

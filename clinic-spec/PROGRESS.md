@@ -1,4 +1,9 @@
 # Fortschritt V4
+
+## SET-02 – Einstellungen in Karten
+
+Die Einstellungen zeigen vier Karten für Personen mit Autorenpool und drei für den Schreibdienst ohne Autorenpool. Jeweils ein Bereich ist offen. Lokale Chromium-Prüfungen mit synthetischen Konten decken die Reihenfolge, Tastaturbedienung und Einstellungszustände in heller und dunkler Darstellung ab. Die Staging-Abnahme und das Persona-Panel stehen aus.
+
 ## FX-cd9ace – Mit der Tastatur zur Arbeitsliste
 
 Wechselt der Schreibplatz zu den Diktatdetails, wartet eine ausstehende automatische Lock-Anforderung bis zur Rückkehr zum Schreibplatz. Die Arbeitslistensuche aus den Details kann dadurch keinen neuen Bearbeitungslock auslösen.
