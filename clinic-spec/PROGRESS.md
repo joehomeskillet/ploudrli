@@ -3,6 +3,10 @@
 ## C8-M12 – Gesendete Berichte ansehen
 
 Eigene Berichte mit gespeichertem Versandziel beim Sekretariat öffnen aus «Aufnahmen» als lesbare Karten, ohne die Bearbeitung zu übernehmen. Versandziele erscheinen mit Namen; technische Diktatkennungen in den Details und im Schreibplatz bleiben der Administration vorbehalten.
+## SUM-04 – Globale Anweisung für Zusammenfassungen
+
+Die Administration kann unter «Diktatvorlagen» die Anweisung für alle Zusammenfassungen bearbeiten oder den deutschen Standard wiederherstellen. Lokale Prüfungen mit synthetischen Daten belegen Speichern, Wiederherstellen und die Übernahme in den nächsten Zusammenfassungsauftrag. Die Staging-Abnahme mit dem lokalen Sprachmodell und das Persona-Panel stehen aus.
+
 ## SUM-03 – Persönliche Zusammenfassungsvorlagen
 
 In den Einstellungen kann jede Person pro Aufnahmeart die eigene Vorlage anpassen oder wieder die Klinik-Vorlage wählen. Berichte für das Sekretariat verwenden die Klinik-Vorlage. Falls bereits eine persönliche Zusammenfassung besteht, wird sie beim Senden mit der Klinik-Vorlage neu erstellt. Staging-Abnahme und Persona-Panel folgen nach Integration.
