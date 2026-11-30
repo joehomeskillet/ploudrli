@@ -137,6 +137,13 @@ RUN tailwindcss -c tailwind.config.js -i static/css/tailwind.input.css -o static
 ###############################################################################
 FROM python:3.11-slim@sha256:e88e9763f943ec1834f992a4b51e0f24500486803e8bc534e5767af9ea65f6ce
 
+# Ploudrli is built locally and never published to a registry. Derived from
+# Speakr (AGPL-3.0); the source stays available to users of the web app.
+LABEL org.opencontainers.image.title="Ploudrli" \
+      org.opencontainers.image.description="Clinic dictation web app for Klinik Südhang, derived from Speakr" \
+      org.opencontainers.image.licenses="AGPL-3.0" \
+      org.opencontainers.image.source="https://github.com/joehomeskillet/ploudrli"
+
 WORKDIR /app
 
 # Copy static ffmpeg binaries (~150MB vs ~450MB from apt)

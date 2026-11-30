@@ -2,6 +2,7 @@
 services:
   gpu-asr:
     build: ./deployment/gpu-asr-service
+    image: ploudrli-gpu-asr:local  # local build only, never pushed
     restart: unless-stopped        # Prozess-Abbruch bei OpenCL-Fehler -> automatischer Neustart
     devices:
       - /dev/dri:/dev/dri
