@@ -1,8 +1,7 @@
-"""Recording edits still work and do not generate historical webhook deliveries."""
+"""Recording edits still work after the webhook models were dropped (DB-01)."""
 
 import json
 import secrets
-from datetime import datetime
 from unittest.mock import patch
 
 import pytest
@@ -10,8 +9,7 @@ from flask import g, has_app_context
 from flask.testing import FlaskClient
 
 from src.app import app, db
-from src.models import (Recording, RecordingTag, Speaker, Tag, User, Webhook,
-                        WebhookDelivery)
+from src.models import Recording, RecordingTag, Speaker, Tag, User
 
 app.config["WTF_CSRF_ENABLED"] = False
 SEGMENTS = [{"speaker": "SPEAKER_00", "sentence": "Launch moves to Q3.", "start_time": 0.0, "end_time": 2.0}]
@@ -34,29 +32,18 @@ def world():
         rec = Recording(user_id=me.id, title="Sync", status="COMPLETED", original_filename="s.wav",
                         transcription=json.dumps(SEGMENTS))
         tag = Tag(name=f"t-{s}", user_id=me.id)
-        hook = Webhook(user_id=me.id, name="mailr", url="https://example.com/hook", secret="a" * 40,
-                       events=json.dumps(["recording.updated", "recording.transcription.completed"]))
-        db.session.add_all([rec, tag, hook])
+        db.session.add_all([rec, tag])
         db.session.commit()
-        ids = dict(me=me.id, rec=rec.id, tag=tag.id, hook=hook.id)
+        ids = dict(me=me.id, rec=rec.id, tag=tag.id)
     yield ids
     with app.app_context():
         db.session.rollback()
-        WebhookDelivery.query.filter_by(webhook_id=ids["hook"]).delete()
-        Webhook.query.filter_by(user_id=ids["me"]).delete()
         RecordingTag.query.filter_by(recording_id=ids["rec"]).delete()
         Recording.query.filter_by(user_id=ids["me"]).delete()
         Tag.query.filter_by(user_id=ids["me"]).delete()
         Speaker.query.filter_by(user_id=ids["me"]).delete()
         User.query.filter_by(id=ids["me"]).delete()
         db.session.commit()
-
-
-def _updates(world):
-    with app.app_context():
-        rows = (WebhookDelivery.query.filter_by(webhook_id=world["hook"], event_type="recording.updated")
-                .order_by(WebhookDelivery.id).all())
-        return [json.loads(d.payload) for d in rows]
 
 
 def _session(uid):
@@ -67,7 +54,7 @@ def _session(uid):
 
 
 @pytest.mark.parametrize("action", ["save_title", "tag_add", "put_notes", "speaker_rename", "v1_patch"])
-def test_edits_succeed_without_recording_updated_delivery(world, action):
+def test_edits_succeed(world, action):
     c = _session(world["me"])
     with patch("src.services.speaker.update_voice_profiles", return_value=(0, 0)):
         if action == "save_title":
@@ -82,24 +69,11 @@ def test_edits_succeed_without_recording_updated_delivery(world, action):
         else:
             resp = c.patch(f"/api/v1/recordings/{world['rec']}", json={"title": "Patched"})
     assert resp.status_code in (200, 201), resp.get_data(as_text=True)[:300]
-    assert _updates(world) == []
 
 
-def test_processing_status_changes_fire_no_update(world):
-    with app.app_context():
-        r = db.session.get(Recording, world["rec"])
-        r.status = "SUMMARIZING"
-        db.session.commit()
-        r.status = "COMPLETED"
-        r.completed_at = datetime.utcnow()
-        db.session.commit()
-    assert _updates(world) == []
-
-
-def test_quick_note_saves_create_no_deliveries(world):
+def test_quick_note_saves_keep_the_last_text(world):
     c = _session(world["me"])
     for text in ("first", "second", "third"):
         assert c.put(f"/api/v1/recordings/{world['rec']}/notes", json={"notes": text}).status_code == 200
     with app.app_context():
         assert db.session.get(Recording, world["rec"]).notes == "third"
-    assert _updates(world) == []

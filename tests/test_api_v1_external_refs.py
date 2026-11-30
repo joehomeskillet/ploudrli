@@ -1,6 +1,5 @@
 """Read coverage for stored external references and their change tracking."""
 
-import json
 import os
 import secrets
 import sys
@@ -11,7 +10,7 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
-from src.models import Folder, Recording, RecordingExternalRef, RecordingTag, Tag, User, Webhook, WebhookDelivery
+from src.models import Folder, Recording, RecordingExternalRef, RecordingTag, Tag, User
 from tests.clinic.clinic_support import login as session_client
 
 EVENT = {"system": "mailr", "kind": "event", "ref": "5f1c@example.com@2026-10-06T15:00:00Z",
@@ -41,9 +40,6 @@ def world():
     with app.app_context():
         RecordingExternalRef.query.filter_by(recording_id=ids["rec"]).delete()
         RecordingTag.query.filter_by(recording_id=ids["rec"]).delete()
-        for hook in Webhook.query.filter_by(user_id=ids["owner"]).all():
-            WebhookDelivery.query.filter_by(webhook_id=hook.id).delete()
-            db.session.delete(hook)
         db.session.delete(db.session.get(Recording, ids["rec"]))
         db.session.delete(db.session.get(Tag, ids["tag"]))
         db.session.delete(db.session.get(Folder, ids["folder"]))
@@ -88,16 +84,11 @@ def test_recording_list_serializes_metadata_with_external_refs(world, stored_ref
     assert [r["ref"] for r in item["external_refs"]] == [EVENT["ref"]]
 
 
-def test_a_ref_change_moves_updated_at_without_a_webhook(world):
+def test_a_ref_change_moves_updated_at(world):
     with app.app_context():
         r = db.session.get(Recording, world["rec"])
         r.updated_at = datetime(2020, 1, 1)
-        hook = Webhook(user_id=world["owner"], name="m", url="https://example.com/h", secret="s" * 40,
-                       events=json.dumps(["recording.updated"]))
-        db.session.add(hook)
         db.session.commit()
-        hook_id = hook.id
         db.session.add(RecordingExternalRef(recording_id=r.id, user_id=r.user_id, **EVENT))
         db.session.commit()
         assert db.session.get(Recording, world["rec"]).updated_at > datetime(2025, 1, 1)
-        assert WebhookDelivery.query.filter_by(webhook_id=hook_id).count() == 0

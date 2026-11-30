@@ -21,7 +21,7 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
-from src.models import ProcessingJob, Recording, User, WebhookDelivery
+from src.models import ProcessingJob, Recording, User
 from src.services.error_classification import SummaryStepFailed, is_permanent_error
 import src.tasks.processing as proc
 
@@ -79,14 +79,9 @@ def _run(rid):
 
 def test_a_length_cut_reply_fails_the_summary_with_the_token_advice(rec_id, caplog):
     caplog.set_level(logging.INFO)
-    with app.app_context():
-        before = WebhookDelivery.query.count()
     with _llm(_completion(None, "length", 3000, 2990)):
         with pytest.raises(SummaryStepFailed) as exc:
             _run(rec_id)
-    with app.app_context():
-        # The caller reports the final outcome (#583); nothing is delivered.
-        assert WebhookDelivery.query.count() == before
     reason = str(exc.value)
     for part in ("finish_reason=length", "completion_tokens=3000", "reasoning_tokens=2990",
                  "SUMMARY_MAX_TOKENS", "TEXT_MODEL_EXTRA_BODY"):
@@ -142,15 +137,12 @@ def test_every_locale_has_the_messages():
 
 def test_a_summary_logs_its_finish_reason(rec_id, caplog):
     caplog.set_level(logging.INFO)
-    with app.app_context():
-        before = WebhookDelivery.query.count()
     with _llm(_completion("Minutes of the meeting.", "stop", 40)):
         _run(rec_id)
     assert any("finish_reason=stop" in r.getMessage() and r.levelno == logging.INFO for r in caplog.records)
     with app.app_context():
         rec = db.session.get(Recording, rec_id)
         assert (rec.status, rec.summary) == ("COMPLETED", "Minutes of the meeting.")
-        assert WebhookDelivery.query.count() == before
 
 
 def test_a_summary_job_with_an_empty_reply_is_retried_then_fails(rec_id, monkeypatch):
@@ -167,14 +159,12 @@ def test_a_summary_job_with_an_empty_reply_is_retried_then_fails(rec_id, monkeyp
 
     def run_once():
         with app.app_context():
-            before = WebhookDelivery.query.count()
             job = job_queue._claim_next_job(SUMMARY_JOBS, "summary")
             assert job is not None and job.id == jid
             with _llm(_completion(None, "length", 3000, 2990)):
                 job_queue._process_job(job)
-            return WebhookDelivery.query.count() - before
 
-    assert run_once() == 0
+    run_once()
     with app.app_context():
         job = db.session.get(ProcessingJob, jid)
         assert (job.status, job.retry_count) == ("queued", 1)
@@ -182,7 +172,7 @@ def test_a_summary_job_with_an_empty_reply_is_retried_then_fails(rec_id, monkeyp
         db.session.get(ProcessingJob, jid).retry_count = MAX_RETRIES - 1
         db.session.commit()
 
-    assert run_once() == 0
+    run_once()
     with app.app_context():
         job = db.session.get(ProcessingJob, jid)
         assert job.status == "failed"

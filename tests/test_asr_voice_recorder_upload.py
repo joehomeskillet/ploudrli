@@ -14,7 +14,7 @@ from werkzeug.datastructures import FileStorage, MultiDict
 
 from src.api.recordings import ingest_uploaded_recording
 from src.app import app, db
-from src.models import ProcessingJob, Recording, User, WebhookDelivery
+from src.models import ProcessingJob, Recording, User
 from src.utils.ffprobe import FFProbeError
 from tests.clinic.clinic_support import drop_clinic_intake, join_author_pool, not_dictation_anchor
 
@@ -106,17 +106,13 @@ def _upload_mocks(staging_dir):
         db.session.commit()
         return job.id
 
-    before = {row.id for row in WebhookDelivery.query.all()}
-    try:
-        with patch("src.api.recordings.get_storage_service", return_value=storage), \
-             patch("src.services.recording_ingestion.get_codec_info", return_value={"has_video": False, "audio_codec": "aac", "format_name": "mp4"}), \
-             patch("src.services.recording_ingestion.convert_if_needed", side_effect=convert), \
-             patch("src.services.recording_ingestion.get_duration", return_value=12.5), \
-             patch("src.services.recording_ingestion.get_creation_date", return_value=None), \
-             patch("src.services.job_queue.job_queue.enqueue", side_effect=enqueue) as enqueue_mock:
-            yield storage, enqueue_mock
-    finally:
-        assert {row.id for row in WebhookDelivery.query.all()} == before
+    with patch("src.api.recordings.get_storage_service", return_value=storage), \
+         patch("src.services.recording_ingestion.get_codec_info", return_value={"has_video": False, "audio_codec": "aac", "format_name": "mp4"}), \
+         patch("src.services.recording_ingestion.convert_if_needed", side_effect=convert), \
+         patch("src.services.recording_ingestion.get_duration", return_value=12.5), \
+         patch("src.services.recording_ingestion.get_creation_date", return_value=None), \
+         patch("src.services.job_queue.job_queue.enqueue", side_effect=enqueue) as enqueue_mock:
+        yield storage, enqueue_mock
 
 
 def _post(client, payload=b"audio-bytes", filename="voice.m4a", **fields):

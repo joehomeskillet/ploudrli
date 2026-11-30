@@ -1,9 +1,9 @@
-"""Regression tests for the retained historical models and recording PATCH."""
+"""Recording PATCH still saves changes after the webhook models were dropped (DB-01)."""
 
 import uuid
 
 from src.app import app, db
-from src.models import User, Webhook, WebhookDelivery, generate_webhook_secret
+from src.models import User
 
 
 app.config["WTF_CSRF_ENABLED"] = False
@@ -34,51 +34,11 @@ def _login(client, user):
 
 
 
-def test_event_list_setter_dedupes_and_validates():
-    with app.app_context():
-        user = _make_user("wh_model")
-        wh = Webhook(user_id=user.id, name="t", url="https://example.com/x")
-        wh.event_list = ['recording.created', 'recording.created', 'recording.deleted']
-        assert wh.event_list == ['recording.created', 'recording.deleted']
-        try:
-            wh.event_list = ['not.a.real.event']
-            assert False, "expected ValueError"
-        except ValueError:
-            pass
-        db.session.delete(user)
-        db.session.commit()
-
-
-def test_generate_webhook_secret_returns_distinct_values():
-    a = generate_webhook_secret()
-    b = generate_webhook_secret()
-    assert a and b and a != b
-    assert len(a) >= 32
-
-
-def test_to_dict_omits_secret_by_default():
-    with app.app_context():
-        user = _make_user("wh_secret")
-        wh = Webhook(user_id=user.id, name="t", url="https://example.com/x", secret="topsecret")
-        wh.event_list = ['recording.created']
-        db.session.add(wh)
-        db.session.commit()
-        assert 'secret' not in wh.to_dict()
-        assert wh.to_dict(include_secret=True)['secret'] == 'topsecret'
-        db.session.delete(wh)
-        db.session.delete(user)
-        db.session.commit()
-
-
-
 def test_api_v1_patch_recording_saves_changes_without_a_webhook():
     with app.app_context():
         from src.models import Recording
 
         user = _make_user('wh_upd')
-        wh = Webhook(user_id=user.id, name='u', url='https://example.com/u', enabled=True)
-        wh.event_list = ['recording.updated']
-        db.session.add(wh)
         recording = Recording(
             user_id=user.id, title='before', audio_path='/tmp/u.mp3', status='COMPLETED',
         )
@@ -96,8 +56,6 @@ def test_api_v1_patch_recording_saves_changes_without_a_webhook():
 
         db.session.refresh(recording)
         assert (recording.title, recording.notes) == ('after', 'fresh notes')
-        assert WebhookDelivery.query.filter_by(webhook_id=wh.id).count() == 0
-        db.session.delete(wh)
         db.session.delete(recording)
         db.session.delete(user)
         db.session.commit()
