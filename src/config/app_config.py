@@ -193,7 +193,7 @@ def initialize_config(app):
     # Use module-level chunking_service (already created above)
     version = get_version()
 
-    app.logger.info(f"=== Speakr {version} Starting Up ===")
+    app.logger.info(f"=== Ploudrli {version} Starting Up ===")
 
     from src.services.transcription import get_registry
     registry = get_registry()
