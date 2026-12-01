@@ -34,6 +34,15 @@ def test_details_return_and_reload_draft(browser, app_base, role_states):
         expect(back).to_be_focused()
         expect(editor).to_have_attribute("inert", "")
         expect(details.get_by_test_id("full-dictation-id")).to_have_count(0)
+        author_page, author_details = page, details
+        with browser.new_context(storage_state=role_states["admin"], viewport={"width": 1280, "height": 720}) as admin:
+            page = admin.new_page()
+            support._show_recordings(page, app_base)
+            page.locator(f'[data-testid="open-link"][data-id="{dictation}"]').click()
+            page.get_by_test_id("clinic-dictation-link-detail").click()
+            details = page.get_by_test_id("clinic-dictation-mount")
+            expect(details.get_by_test_id("full-dictation-id")).to_have_text(dictation)
+        page, details = author_page, author_details
         expect(text).to_have_value(DRAFT)
         back.click()
         expect(trigger).to_be_focused()

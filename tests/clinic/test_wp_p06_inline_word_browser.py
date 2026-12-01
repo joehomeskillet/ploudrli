@@ -22,7 +22,7 @@ def test_inline_timed_words_and_accessible_full_reference(request, monkeypatch):
     with sync_playwright() as playwright:
         browser = mount._launch(playwright)
         try:
-            page = mount._login(browser, base, mount.TYPIST)
+            page = mount._login(browser, base, mount.ADMIN)
             page.locator(f'[data-testid=open-link][data-id="{did}"]').click()
             field = page.get_by_test_id("text")
             expect(field).to_have_value("Anamnese Husten seit drei Tagen.")

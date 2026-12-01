@@ -228,7 +228,8 @@ def _assignee_names(rows: Iterable[workflow.ClinicWorkflowDictation]) -> dict[in
     return names
 
 
-def load_entries(actor: int, *, include_own_private: bool = False) -> list[routes_worklist.WorklistEntry]:
+def load_entries(actor: int, *, include_own_private: bool = False,
+                 include_unassigned_pool: bool = True) -> list[routes_worklist.WorklistEntry]:
     """Entries the actor may see (W12/W13); the live view policy still decides every row."""
     item = workflow.ClinicWorkflowDictation
     query = (
@@ -253,7 +254,7 @@ def load_entries(actor: int, *, include_own_private: bool = False) -> list[route
         if led:
             conditions.append(and_(item.assignee_user_id.is_(None), item.status != workflow.DRAFT,
                                    ClinicDictation.pool_id.in_(led)))
-        pool = _member_author_pools(actor)
+        pool = _member_author_pools(actor) if include_unassigned_pool else []
         if pool:
             conditions.append(and_(item.assignee_user_id.is_(None),
                                    item.status.in_((workflow.TO_WRITE, workflow.TO_CORRECT)),

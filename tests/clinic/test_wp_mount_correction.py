@@ -35,6 +35,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 PASSWORD = "Synthetic-pass-213!"
 TYPIST = "typist213@local.test"
+ADMIN = "admin213@local.test"
 FILE_AUTHOR = "files213@local.test"
 STRANGER = "stranger213@local.test"
 WORD = "Synthetikwort"

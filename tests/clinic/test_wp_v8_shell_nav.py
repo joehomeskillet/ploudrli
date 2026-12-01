@@ -40,13 +40,13 @@ VIEWPORTS = [(1440, 900), (1280, 720), (768, 844)]
 SIDEBAR_DOM = "aside, .sidebar, .sidebar-content-wrapper, .sidebar-list, .ph-list"
 
 
-def _login(browser, base, width, height):
+def _login(browser, base, width, height, email=None):
     page = browser.new_context(viewport={"width": width, "height": height}).new_page()
     page.js_errors, page.responses = [], []  # uncaught exceptions only; refused upstream calls are not shell failures
     page.on("pageerror", lambda exc: page.js_errors.append(str(exc)))
     page.on("response", lambda r: page.responses.append(f"{r.status} {r.url}") if "/api/clinic/" in r.url else None)
     page.goto(base + "/login")
-    page.fill("input[name=email]", _mc.TYPIST)
+    page.fill("input[name=email]", email or _mc.TYPIST)
     page.fill("input[name=password]", _mc.PASSWORD)
     page.locator("form:has(input[name=password]) [type=submit]:visible").first.click()
     page.wait_for_load_state("load")
@@ -144,7 +144,7 @@ def test_open_dictation_and_close_returns_to_origin(live_server, width, height):
     with sync_playwright() as p:
         browser = _launch(p)
         try:
-            page = _login(browser, base, width, height)
+            page = _login(browser, base, width, height, _mc.ADMIN)
             _stub_recordings_api(page, dictation)
             page.goto(base + "/")
             recordings = page.locator("[data-testid=clinic-recordings-view]")
