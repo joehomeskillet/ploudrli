@@ -257,7 +257,7 @@ export const DictationDocument = {
         </div>
         <div class="space-y-2 min-w-0" aria-labelledby="cdoc-preview-title" role="region">
           <p id="cdoc-preview-title" class="font-semibold">Vorschau</p>
-          <div class="panel" data-testid="document-preview"><SummaryText :text="draft" /></div>
+          <div class="panel" data-testid="document-preview"><SummaryText :text="draft" cls="clinic-document-text" /></div>
         </div>
       </div>
       <div class="flex flex-wrap gap-3">
@@ -273,7 +273,7 @@ export const DictationDocument = {
     <template v-else-if="doc">
       <p class="hint" data-testid="document-basis">{{ basis }}</p>
       <p v-if="status === 'stale'" class="note warning" data-testid="document-stale">Der Diktattext wurde seither geändert.</p>
-      <div data-testid="document-view"><SummaryText :text="doc.markdown" /></div>
+      <div data-testid="document-view"><SummaryText :text="doc.markdown" cls="clinic-document-text" /></div>
       <div class="flex flex-wrap gap-3">
         <a class="button !min-h-12" :class="{ primary: !readOnly }" :href="wordHref" download data-testid="document-word">Word herunterladen</a>
         <button v-if="!readOnly && data.may_edit" type="button" class="button !min-h-12" :disabled="busy" @click="edit()">Bearbeiten</button>
@@ -289,7 +289,7 @@ export const DictationDocument = {
       <p v-else-if="data.may_generate">Noch kein Dokument. Die Vorlage «{{ label }}» hat die Abschnitte: {{ headings.join(', ') }}.</p>
       <template v-else>
         <p>Noch kein Dokument. So sieht die Vorlage «{{ label }}» aus:</p>
-        <div class="panel" data-testid="document-template"><SummaryText :text="data.template?.markdown || ''" /></div>
+        <div class="panel" data-testid="document-template"><SummaryText :text="data.template?.markdown || ''" cls="clinic-document-text" /></div>
       </template>
       <div v-if="!readOnly" class="flex flex-wrap gap-3">
         <button v-if="data.may_generate" type="button" class="button primary !min-h-12" :disabled="busy"
