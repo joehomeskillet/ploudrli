@@ -17,9 +17,12 @@ from src.clinic import document_markdown, recording_templates
 from src.clinic.admin_dictation_access import _is_active_site_admin
 from src.clinic.document_docx import RECORDING_TYPE_LABELS
 from src.clinic.presets import ClinicTemplate
-from src.clinic.prompts import SUMMARY_TEMPLATES
+from src.clinic.prompts import (
+    CLINIC_DEFAULT_SUMMARY_AGENT_PROMPT, SUMMARY_AGENT_PROMPT_KEY, SUMMARY_AGENT_PROMPT_MAX_CHARS,
+    SUMMARY_TEMPLATES, summary_agent_prompt,
+)
 from src.database import db
-from src.models import User
+from src.models import SystemSetting, User
 from src.services import audit
 from src.services.document import DOCX_MIMETYPE
 
@@ -86,7 +89,36 @@ def list_templates():
             'updated_at': None, 'updated_by': None,
         })
     letterheads = [{'id': row.id, 'name': row.name, 'version': row.version} for row in _letterheads()]
-    return jsonify(items=items, letterheads=letterheads)
+    return jsonify(items=items, letterheads=letterheads, summary_agent_prompt=summary_agent_prompt(),
+                   default_summary_agent_prompt=CLINIC_DEFAULT_SUMMARY_AGENT_PROMPT)
+
+
+@blueprint.route(BASE + '/summary-agent-prompt', methods=['PUT'])
+def save_summary_agent_prompt():
+    refused = _refusal()
+    if refused:
+        return refused
+    try:
+        validate_csrf(request.headers.get('X-CSRF-Token') or request.headers.get('X-CSRFToken'))
+    except ValidationError:
+        return _error(403, 'forbidden')
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict) or body.keys() != {'prompt'}:
+        return _error(400, 'invalid_request')
+    value = body['prompt']
+    if value is not None:
+        if not isinstance(value, str):
+            return _error(422, 'invalid_prompt')
+        value = value.replace('\r\n', '\n').replace('\r', '\n')
+        if len(value) > SUMMARY_AGENT_PROMPT_MAX_CHARS:
+            return _error(413, 'prompt_too_large')
+        if not value.strip() or '\x00' in value or any('\ud800' <= c <= '\udfff' for c in value):
+            return _error(422, 'invalid_prompt')
+        value = value.strip()
+    audit.record_in_tx('admin.setting.changed', actor_kind='session', actor_user_id=current_user.id,
+                       details={'key': SUMMARY_AGENT_PROMPT_KEY})
+    SystemSetting.set_setting(SUMMARY_AGENT_PROMPT_KEY, value)
+    return jsonify(summary_agent_prompt=summary_agent_prompt())
 
 
 @blueprint.route(BASE + '/<recording_type>/versions', methods=['GET'])

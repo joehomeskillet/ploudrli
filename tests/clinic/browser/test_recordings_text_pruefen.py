@@ -89,6 +89,20 @@ def test_text_pruefen_keyboard_and_details(browser, app_base, role_states, title
         page.get_by_test_id('clinic-dictation-back').click()
         page.get_by_test_id('clinic-correction-back').click()
         expect(records).to_be_visible()
+        # The technical identifier remains covered in a real administrator context.
+        with browser.new_context(storage_state=role_states['admin'], viewport={'width': 1440, 'height': 900}) as admin:
+            page = admin.new_page()
+            records = page.get_by_test_id('clinic-recordings-view')
+            support._show_recordings(page, app_base)
+            page.locator(f'[data-testid="open-link"][data-id="{dictation}"]').click()
+            page.get_by_test_id('clinic-dictation-link-detail').click()
+            expect(page).to_have_url(app_base + '/#/diktat/details')
+            expect(page.get_by_test_id('clinic-detail-view')).to_be_visible()
+            assert page.evaluate('history.state.dictationId') == dictation
+            expect(page.get_by_test_id('full-dictation-id')).to_have_text(dictation)
+            page.get_by_test_id('clinic-dictation-back').click()
+            page.get_by_test_id('clinic-correction-back').click()
+            expect(records).to_be_visible()
     finally:
         context.close()
 

@@ -38,6 +38,8 @@ AUTH: tuple[str, ...] = (
     # Own-user focused key and pedal bindings (PAR-OPS-003). The handler reads current_user only.
     'clinic_preferences.key_bindings',
     'clinic_preferences.notifications',
+    'clinic_preferences.summary_templates',
+    'clinic_preferences.summary_template',
     'clinic_vocabulary.edit_entry',
     # Metadata field definitions (x28), mounted by register_clinic_identity in clinic mode only.
     # Reading is for any signed-in user; the handler lists inactive fields to admins only.
@@ -86,6 +88,7 @@ ADMIN: tuple[str, ...] = (
     'clinic_recording_templates.list_versions',
     'clinic_recording_templates.get_version',
     'clinic_recording_templates.save_template',
+    'clinic_recording_templates.save_summary_agent_prompt',
     # Admin dictation transcript and audio (w308): own blueprint, mounted by
     # register_clinic_identity in clinic mode only.
     'clinic_admin_dictations.transcript',
