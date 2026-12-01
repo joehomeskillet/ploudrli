@@ -1,8 +1,5 @@
 """Word times are painted inside the actual writing surface without moving the caret."""
 from playwright.sync_api import expect, sync_playwright
-from sqlalchemy import update
-
-from src.models import User
 
 import test_wp_mount_correction as mount
 from test_wp_mount_correction import live_server  # noqa: F401
@@ -21,11 +18,11 @@ def test_inline_timed_words_and_admin_only_reference(request, monkeypatch):
     """
     at = "    init_audio_revision(dic, original, 4000)"
     monkeypatch.setattr(mount, "SERVER", mount.SERVER.replace(at, at + "\n" + seed))
-    base, did, _, engine = request.getfixturevalue("review_scene")
+    base, did, _, _engine = request.getfixturevalue("review_scene")
     with sync_playwright() as playwright:
         browser = mount._launch(playwright)
         try:
-            page = mount._login(browser, base, mount.ADMIN)
+            page = mount._login(browser, base, mount.TYPIST)
             page.locator(f'[data-testid=open-link][data-id="{did}"]').click()
             field = page.get_by_test_id("text")
             expect(field).to_have_value("Anamnese Husten seit drei Tagen.")
@@ -51,9 +48,8 @@ def test_inline_timed_words_and_admin_only_reference(request, monkeypatch):
             expect(field).to_have_value("Anamnese Husten seit drei Tagen.")
             page.get_by_test_id("clinic-correction-back").click()
             expect(page.get_by_role("heading", name="Aufnahmen", exact=True)).to_be_visible()
-            with engine.begin() as conn:
-                conn.execute(update(User).where(User.email == mount.TYPIST).values(is_admin=True))
-            page.reload()
+            page.context.close()
+            page = mount._login(browser, base, mount.ADMIN)
             page.locator(f'[data-testid=open-link][data-id="{did}"]').click()
             reference = page.locator(".document-id summary")
             expect(reference.locator("[aria-hidden=true]")).to_have_text(f"#{did[:8]}…{did[-4:]}")
