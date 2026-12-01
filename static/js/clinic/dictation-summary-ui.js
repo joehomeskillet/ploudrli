@@ -1,7 +1,8 @@
 // Marked is already shipped with Ploudrli. Render its tokens as fixed Vue elements;
 // model-provided strings only become text nodes, including raw HTML and link labels.
 export const SummaryText = {
-    props: { text: { type: String, required: true } },
+    // cls: the Word-document card renders the same Markdown under its own class, so the summary stays unique on a page.
+    props: { text: { type: String, required: true }, cls: { type: String, default: 'clinic-summary-text' } },
     render() {
         const h = globalThis.Vue.h;
         const lexer = globalThis.marked?.lexer;
@@ -24,7 +25,7 @@ export const SummaryText = {
             default: return t.raw || '';
             }
         }
-        return h('div', { class: 'clinic-summary-text' }, blocks.length ? blocks.map(renderToken) : this.text);
+        return h('div', { class: this.cls }, blocks.length ? blocks.map(renderToken) : this.text);
     },
 };
 
