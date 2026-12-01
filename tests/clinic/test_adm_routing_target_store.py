@@ -106,6 +106,10 @@ def test_default_person_pool_and_all_survive_reload(world):
         assert "Default v" not in public["label"]
         if mode == "staff_pool":
             assert public["label"] == "Schreib" and targets[0] not in public["label"]
+        assert public["label"] == {
+            "default": "first", "person": "second", "pool": "Schreib",
+            "all": "Alle berechtigten Schreibkräfte (first, second)",
+        }[name]
 
     rd.set_default(author_id, "all_eligible", actor_id=author_id, expected_version=1)
     db.session.remove()
