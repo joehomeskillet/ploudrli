@@ -15,7 +15,7 @@ def test_admin_heading_and_keyboard_permission_notice(live_server, browser, widt
     response = page.request.post(base + "/api/user/preferences", data={"dark_mode": dark},
                                 headers={"X-CSRFToken": page.locator('meta[name="csrf-token"]').get_attribute("content")})
     assert response.status == 200
-    for slug, title in [("benutzer", "Benutzer und Rollen"), ("schreibkraefte-pools", "Schreibkräfte-Pools")]:
+    for slug, title in [("benutzer", "Benutzer und Rollen"), ("schreibkraefte-pools", "Sekretariate")]:
         page.goto(base + "/admin#/" + slug)
         heading = page.get_by_role("heading", name=title, exact=True)
         expect(heading).to_be_visible()
@@ -36,7 +36,7 @@ def test_admin_heading_and_keyboard_permission_notice(live_server, browser, widt
         pools = nav.get_by_test_id("clinic-v8-panel-admin-pools")
         expect(pools).to_be_focused()
         pools.press("Enter")
-        expect(page.get_by_role("heading", name="Schreibkräfte-Pools", exact=True)).to_be_visible()
+        expect(page.get_by_role("heading", name="Sekretariate", exact=True)).to_be_visible()
         expect(pools).to_have_attribute("aria-current", "page")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.goto(base + "/admin#/aktivitaet")

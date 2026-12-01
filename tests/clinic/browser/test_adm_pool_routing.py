@@ -54,10 +54,10 @@ def test_admin_links_author_pool_to_staff_pool(browser, app_base, role_states):
         assert made.value.status == 201
         # No link yet, whatever the memberships are.
         routes = _card(view, POOL_A).get_by_test_id("author-pool-routes")
-        expect(routes).to_have_text("Kein Pool zugewiesen")
+        expect(routes).to_have_text("Kein Sekretariat zugeordnet")
 
         card = _card(view, POOL_A)
-        card.get_by_label("Schreibpool verbinden").select_option(label=STAFF)
+        card.get_by_label("Sekretariat verbinden").select_option(label=STAFF)
         with page.expect_response(lambda r: r.url.endswith("/links") and r.request.method == "POST") as sent:
             card.get_by_role("button", name="Verbinden", exact=True).click()
         assert sent.value.status == 201
@@ -68,7 +68,7 @@ def test_admin_links_author_pool_to_staff_pool(browser, app_base, role_states):
         view = page.get_by_test_id("clinic-authors-view")
         expect(_card(view, POOL_A).get_by_test_id("author-pool-routes")).to_have_text(STAFF, timeout=support.SHOW_TIMEOUT_MS)
         # The linked pool is no longer offered again.
-        expect(_card(view, POOL_A).get_by_label("Schreibpool verbinden")).to_be_disabled()
+        expect(_card(view, POOL_A).get_by_label("Sekretariat verbinden")).to_be_disabled()
 
         _shoot(browser, role_states["admin"], app_base, "rows")
     finally:

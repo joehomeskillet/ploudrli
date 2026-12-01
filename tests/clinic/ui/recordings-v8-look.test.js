@@ -190,10 +190,10 @@ describe('recordings review fixes (V8 P01)', () => {
         expect(toViewRow(item(1, { workflow_status: 'zu_schreiben' })).statusClass).toBe('wartet');
         expect(toViewRow(item(1, { workflow_status: 'unbekannt' })).statusClass).toBe('neu');
         const row = toViewRow(item(1));
-        expect(row.ariaLabel.startsWith(row.heading + ', Diktiert von Dr. Zeller, Schreibdienst: Radiologie')).toBe(true);
+        expect(row.ariaLabel.startsWith(row.heading + ', Diktiert von Dr. Zeller, Sekretariat: Radiologie')).toBe(true);
         expect(row.ariaLabel).toMatch(/09:30, 01:05$/);
         expect(row.ariaLabel).not.toContain('Zu schreiben');
-        expect(row.nextStep).toBe('Schreibdienst ist zuständig – Sie müssen nichts tun');
+        expect(row.nextStep).toBe('Sekretariat ist zuständig – Sie müssen nichts tun');
         expect(tpl).toContain("'crv-workflow-' + r.key");
         expect(row.datetime).toBe('2026-11-20T08:30:00Z');
         expect(tpl).toContain(':datetime="r.datetime || null"');
