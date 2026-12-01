@@ -88,6 +88,7 @@ ADMIN: tuple[str, ...] = (
     'clinic_recording_templates.list_versions',
     'clinic_recording_templates.get_version',
     'clinic_recording_templates.save_template',
+    'clinic_recording_templates.save_summary_agent_prompt',
     # Admin dictation transcript and audio (w308): own blueprint, mounted by
     # register_clinic_identity in clinic mode only.
     'clinic_admin_dictations.transcript',

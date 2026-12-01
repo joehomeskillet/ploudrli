@@ -15,7 +15,7 @@ from src.clinic import policy, pool_policy, presets, recording_templates, revisi
 from src.clinic.identity import ClinicAccountPolicy
 from src.clinic.llm_limits import local_text_client_ready
 from src.clinic.models import ClinicDictation, ClinicDictationSummary, ClinicOriginal
-from src.clinic.prompts import SUMMARY_TEMPLATES
+from src.clinic.prompts import SUMMARY_TEMPLATES, summary_agent_prompt
 from src.database import db
 from src.models import ProcessingJob, Recording, SystemSetting, User
 from src.services import audit, job_control, llm
@@ -279,7 +279,7 @@ def _generate(row, head, user, personal):
     from src.clinic.task_models import override
     from src.tasks import processing
     from src.services.llm_settings import get_temperature
-    from src.transcription_prompts import build_summary_prompt, build_user_content, clean_llm_response
+    from src.transcription_prompts import build_transcript_prompt_parts, clean_llm_response
 
     user_id = user.id
     kind = row.recording_type
@@ -291,9 +291,16 @@ def _generate(row, head, user, personal):
     limit = SystemSetting.get_setting('transcript_length_limit', 30000)
     text = head.body if limit == -1 else head.body[:limit]
     optimized, breaks = processing.prefix_cache_flags()
-    system, prompt = build_summary_prompt(text, '', instructions, user.output_language, optimized)
+    agent = summary_agent_prompt()
+    suffix = f'Vorlage der Aufnahmeart:\n{instructions}'
+    if user.output_language:
+        suffix += f'\n\nSprache für die Zusammenfassung: {user.output_language}.'
+    # Follow build_summary_prompt's shared-prefix contract with the title prompt.
+    if optimized:
+        suffix = f'{agent}\n\n{suffix}'
+    system, content = build_transcript_prompt_parts(text, suffix, optimized, agent, breaks)
     messages = [{'role': 'system', 'content': system},
-                {'role': 'user', 'content': build_user_content(prompt, text, optimized, breaks)}]
+                {'role': 'user', 'content': content}]
     temperature = get_temperature('summary')
     model_name = override('summary')
     db.session.rollback()

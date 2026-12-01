@@ -19,7 +19,7 @@ API = '/api/clinic/v1/admin/recording-templates'
 SECRET = 'Synthetische Vorlagenzeile 4711'
 
 
-@pytest.mark.parametrize('scenario', ['document', 'summary'])
+@pytest.mark.parametrize('scenario', ['document', 'summary', 'summary_agent_prompt'])
 def test_template_admin_routes_through_real_app(tmp_path, scenario):
     env = {**os.environ, 'CLINIC_MODE': '1', 'SPEAKR_SKIP_BACKGROUND_TASKS': 'true', 'PYTHONPATH': str(ROOT),
            'TRANSCRIPTION_BASE_URL': 'http://127.0.0.1:9/v1',
@@ -161,5 +161,53 @@ def _exercise_summary():
     assert client.get(f'{path}/versions/2').json == saved.json
 
 
+def _exercise_summary_agent_prompt():
+    from src.app import app
+    from src.clinic.prompts import CLINIC_DEFAULT_SUMMARY_AGENT_PROMPT, SUMMARY_AGENT_PROMPT_KEY
+    from src.database import db
+    from src.init_db import initialize_database
+    from src.models import AuditEvent
+
+    app.config.update(TESTING=True, WTF_CSRF_ENABLED=True)
+    with app.app_context():
+        initialize_database(app)
+        admin, author = _user('admin', admin=True), _user('author')
+        db.session.commit()
+    client, headers = _client(app, admin)
+    other, other_headers = _client(app, author)
+    path = f'{API}/summary-agent-prompt'
+    body = {'prompt': SECRET}
+
+    def current():
+        listed = client.get(API).json
+        assert listed['default_summary_agent_prompt'] == CLINIC_DEFAULT_SUMMARY_AGENT_PROMPT
+        return listed['summary_agent_prompt']
+
+    assert current() == CLINIC_DEFAULT_SUMMARY_AGENT_PROMPT
+    assert other.put(path, json=body, headers=other_headers).status_code == 403
+    assert client.put(path, json=body).status_code == 400
+    app.config['WTF_CSRF_CHECK_DEFAULT'] = False
+    try:
+        assert client.put(path, json=body).status_code == 403
+    finally:
+        app.config['WTF_CSRF_CHECK_DEFAULT'] = True
+    for value, status in (([], 422), (' \n', 422), ('x\x00', 422), ('\ud800', 422), ('x' * 8001, 413)):
+        assert client.put(path, json={'prompt': value}, headers=headers).status_code == status
+    assert current() == CLINIC_DEFAULT_SUMMARY_AGENT_PROMPT
+    saved = client.put(path, json=body, headers=headers)
+    assert saved.status_code == 200 and saved.json['summary_agent_prompt'] == current() == SECRET
+    generic = client.post('/admin/settings', json={'key': SUMMARY_AGENT_PROMPT_KEY, 'value': 'x' * 8001},
+                          headers=headers)
+    assert generic.status_code == 400 and generic.json['error'] == 'use_recording_templates_api'
+    assert SUMMARY_AGENT_PROMPT_KEY not in {row['key'] for row in client.get('/admin/settings').json}
+    restored = client.put(path, json={'prompt': None}, headers=headers)
+    assert restored.status_code == 200
+    assert restored.json['summary_agent_prompt'] == current() == CLINIC_DEFAULT_SUMMARY_AGENT_PROMPT
+    with app.app_context():
+        rows = AuditEvent.query.filter_by(event='admin.setting.changed').all()
+        assert [row.details for row in rows] == [{'key': SUMMARY_AGENT_PROMPT_KEY}] * 2
+
+
 if __name__ == '__main__':
-    {'document': _exercise, 'summary': _exercise_summary}[sys.argv[1]]()
+    {'document': _exercise, 'summary': _exercise_summary,
+     'summary_agent_prompt': _exercise_summary_agent_prompt}[sys.argv[1]]()

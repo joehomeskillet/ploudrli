@@ -40,6 +40,9 @@ SEED = """
 def lookup_scene(tmp_path_factory):
     root = tmp_path_factory.mktemp("ly16")
     source = support.SERVER.replace("    db.session.commit()\nserver =", SEED + "    db.session.commit()\nserver =")
+    # This contract covers a directly assigned non-member: clearing the assignment must hide the row.
+    source = source.replace('    db.session.add(GroupMembership(group_id=group.id, user_id=typist.id, role="member"))\n', '')
+    source = source.replace('actions=("play", "edit", "release")', 'actions=("view", "play", "edit", "release")')
     with support.serve_app(root, source) as base:
         yield base, root / "v860.db"
 

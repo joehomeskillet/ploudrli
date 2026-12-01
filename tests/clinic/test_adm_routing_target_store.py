@@ -142,7 +142,8 @@ def test_pool_and_all_grant_no_extra_content_and_stay_on_the_klaerliste(world):
         assert pools.ClinicVisibilityGrant.query.count() == grants
         member = {entry.row["dictation_id"] for entry in worklist_entries.load_entries(second_id)}
         lead = {entry.row["dictation_id"] for entry in worklist_entries.load_entries(first_id)}
-        assert dictation_id not in member
+        # Owner Q-WORKLIST-POOL (C8-B1): a Sekretariat member sees the untaken dictation to take it.
+        assert dictation_id in member
         assert dictation_id in lead
         shown = next(entry.row for entry in worklist_entries.load_entries(first_id)
                      if entry.row["dictation_id"] == dictation_id)
@@ -153,6 +154,7 @@ def test_pool_and_all_grant_no_extra_content_and_stay_on_the_klaerliste(world):
     assert pools.grants_for(outsider.id, db.session.get(ClinicDictation, dictation_id)) == {
         "allowed": {}, "denies": [],
     }
+    assert dictation_id not in {entry.row["dictation_id"] for entry in worklist_entries.load_entries(outsider.id)}
 
 
 def test_foreign_actor_stores_nothing(world):
