@@ -299,8 +299,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 openRecordingsClient: createClinicApiClient(),
                 startSelection: readStartSelection(client, !appRootElement.dataset.clinicCaseView
                     && ['', '#/aufnahmen'].includes(window.location.hash)),
-                user: { id: appRootElement.dataset.currentUserId, name: appRootElement.dataset.currentUserName,
-                    role: appRootElement.dataset.clinicRole || 'author', is_admin: appRootElement.dataset.clinicAdmin === 'True' },
+                user: { id: appRootElement.dataset.currentUserId, name: appRootElement.dataset.currentUserName, role: appRootElement.dataset.clinicRole || 'author' },
             };
             // V8 dictation views (v8-70)
             const [{ registerDetailView }, { registerReviewView }, { registerOutputView }, { registerJobsView }, { registerActivityView }, privateRecording] = await Promise.all([

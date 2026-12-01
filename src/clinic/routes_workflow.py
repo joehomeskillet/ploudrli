@@ -778,6 +778,10 @@ def create_blueprint(
 
             workflow.transition(db.session(), row.id, 'send_online')
             settled = recognition_state.settle(db.session(), row.id)
+            if target.mode != 'self_correction':
+                from src.clinic.dictation_summary import queue_routed_replacement
+
+                queue_routed_replacement(row)
             row.version_counter += 1
             if audit.record_in_tx('recording.edited', recording_id=row.recording_id,
                                   recording_owner_id=row.author_user_id, actor_kind='session',
@@ -787,7 +791,7 @@ def create_blueprint(
             result = {'dictation_id': row.id, 'status': settled.status,
                       'version': row.version_counter, 'etag': _etag(row)}
             if default_version is not None:
-                result['routing_target'] = workflow.routing_public(item)
+                result['routing_target'] = workflow.routing_public(item, named=True)
                 # Access confirmed at submission. A replay returns the same facts; the detail view rechecks.
                 result['audience'] = recipient_audience(row, item)
             if 'take_id' in body:

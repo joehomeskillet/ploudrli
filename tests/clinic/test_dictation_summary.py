@@ -4,7 +4,9 @@ import json
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
+from types import SimpleNamespace
 from unittest.mock import Mock
+from uuid import uuid4
 
 import pytest
 from flask import Flask
@@ -12,9 +14,10 @@ from flask_login import LoginManager, login_user
 from flask_wtf.csrf import generate_csrf
 from openai import OpenAI
 
-from src.clinic import revisions, routes_dictation_detail
+from src.clinic import (dictation_summary, parity_receipts, pools, presets, recipient_defaults, recording_templates,
+                        revisions, routes_dictation_detail, routes_workflow, workflow)
 from src.clinic.identity import ClinicAccountPolicy
-from src.clinic.models import ClinicDictation, ClinicOriginal
+from src.clinic.models import ClinicAudioRevision, ClinicDictation, ClinicDictationSummary, ClinicOriginal
 from src.database import db
 from src.models import ProcessingJob, Recording, User
 from src.services import llm
@@ -59,6 +62,11 @@ def scene(tmp_path, monkeypatch, request):
     login = LoginManager(app)
     login.user_loader(lambda uid: db.session.get(User, int(uid)))
     app.register_blueprint(routes_dictation_detail.create_blueprint(authorize=None, dictation_snapshot=None))
+    app.register_blueprint(routes_workflow.create_blueprint(
+        authorize=lambda *_: True, run_once=parity_receipts.run_once, allowed_actions=None,
+        record_audit=None, trusted_context=None, open_review_flags=None, acceptance_policy=None,
+        job_type='clinic_finalize', book=None,
+    ))
 
     @app.get('/test-login/<int:uid>')
     def sign_in(uid):
@@ -161,6 +169,140 @@ def test_explicit_regular_queue_uses_corrected_text_and_is_independent_of_title(
     revisions.add_human_revision(row, revisions.current_revision(row), 'Zweite synthetische Korrektur.', owner)
     db.session.commit()
     assert client.get(url).json['status'] == 'stale'
+
+
+@pytest.mark.parametrize(('kind', 'headings'), [
+    ('bericht', ['Anlass / Fragestellung', 'Suchtanamnese', 'Aktueller Befund / Psychischer Status',
+                 'Diagnosen', 'Medikation / Entzugsbehandlung', 'Procedere / Nächste Schritte',
+                 'Offene Punkte / Unklarheiten']),
+    ('sitzung', ['Teilnehmende', 'Themen', 'Besprochenes', 'Beschlüsse', 'Aufgaben (wer, was, bis wann)',
+                 'Offene Punkte', 'Nächster Termin']),
+    ('patientengespraech', ['Anlass des Gesprächs', 'Anliegen der Patientin oder des Patienten',
+                            'Wichtigste Inhalte', 'Vereinbarungen', 'Nächste Schritte', 'Offene Punkte']),
+    ('notiz', ['Gedanken', 'Ideen', 'Zu erledigen']),
+    ('unbekannt', []),
+])
+def test_summary_job_uses_current_recording_type_template(scene, monkeypatch, kind, headings):
+    from src.clinic import dictation_summary
+    from src.tasks import processing
+
+    client, url, signin, calls, row, owner, *_ = scene
+    row.configured_recording_type = kind
+    db.session.commit()
+    if kind == 'unbekannt':
+        # Normal policy rejects unknown types before they reach the worker.
+        monkeypatch.setattr(dictation_summary, 'may_use_dictation', lambda *_: True)
+    recording_templates.seed_defaults(db.engine)
+    generic = Mock(return_value=('Generische Ersatzanweisung', 'admin'))
+    monkeypatch.setattr(processing, 'resolve_summary_instructions', generic)
+    completion = Mock(return_value=SimpleNamespace(choices=[SimpleNamespace(
+        message=SimpleNamespace(content='Synthetisches Ergebnis.'), finish_reason='stop')]))
+    monkeypatch.setattr(llm, 'call_llm_completion', completion)
+    headers = signin(owner)
+
+    def run_job():
+        assert client.post(url, json={}, headers=headers).status_code == 202
+        job_queue._process_job(job_queue._claim_next_job([DICTATION_SUMMARY_JOB], 'summary'))
+        db.session.expire_all()
+        assert client.get(url).json['status'] == 'ready'
+        content = completion.call_args.args[0][-1]['content']
+        return content if isinstance(content, str) else '\n'.join(block['text'] for block in content)
+
+    prompt = run_job()
+    if kind == 'unbekannt':
+        assert 'Generische Ersatzanweisung' in prompt
+        generic.assert_called_once()
+    else:
+        def prompt_headings(text):
+            return [line[4:] for line in text.splitlines() if line.startswith('### ')]
+
+        assert prompt_headings(prompt) == headings
+        assert '[bitte prüfen]' in prompt and 'ausschliesslich Inhalte aus dem Transkript' in prompt
+        assert 'ß' not in prompt
+        for version, summary in enumerate(('### Frühere Fassung', '### Eigene Zusammenfassung'), 1):
+            recording_templates.save(kind, version, '## Synthetisches Dokument', None, actor=owner,
+                                     summary_markdown=summary)
+        db.session.commit()
+        assert prompt_headings(run_job()) == ['Eigene Zusammenfassung']
+        recording_templates.save(kind, 3, '## Synthetisches Dokument', None, actor=owner, summary_markdown=None)
+        db.session.commit()
+        assert prompt_headings(run_job()) == headings
+        generic.assert_not_called()
+    assert calls == []
+
+
+def test_private_note_uses_authors_personal_template(scene):
+    client, url, signin, calls, row, owner, *_ = scene
+    row.configured_recording_type = 'notiz'
+    presets.set_preset(dictation_summary.personal_template_key('notiz'), '### Meine eigenen Notizen',
+                       scope='user', scope_id=owner)
+    db.session.commit()
+    assert client.post(url, json={}, headers=signin(owner)).status_code == 202
+    job_queue._process_job(job_queue._claim_next_job([DICTATION_SUMMARY_JOB], 'summary'))
+    assert 'Meine eigenen Notizen' in str(calls[0]['messages'])
+    assert client.get(url).json['status'] == 'ready'
+
+
+@pytest.mark.parametrize('when', ['before_generation', 'during_generation', 'after_generation'])
+def test_send_to_secretariat_uses_global_summary(scene, monkeypatch, when):
+    client, url, signin, calls, row, owner, typist, admin, _ = scene
+    pool = pools.create_author_pool('Synthetische Autoren', actor_id=admin)
+    staff = pools.create_staff_pool('Synthetisches Sekretariat', actor_id=admin)
+    pools.add_author_member(pool.id, owner, actor_id=admin)
+    pools.add_staff_member(staff.id, typist, actor_id=admin)
+    pools.link_staff_pool(pool.id, staff.id, actor_id=admin)
+    row.pool_id = pool.id
+    db.session.add_all([workflow.ClinicWorkflowDictation(id=row.id, author_user_id=owner, pool_id=pool.id,
+                                                        status=workflow.DRAFT),
+                        ClinicAudioRevision(dictation_id=row.id, content_hash='a' * 64)])
+    recipient_defaults.set_default(owner, 'staff_pool', actor_id=owner, expected_version=0, target_ids=[staff.id])
+    recording_templates.save('bericht', 0, '## Synthetisches Dokument', None, actor=admin,
+                             summary_markdown='### Klinik-Bericht')
+    presets.set_preset(dictation_summary.personal_template_key('bericht'), '### Persönlicher Bericht',
+                       scope='user', scope_id=owner)
+    db.session.commit()
+
+    headers = signin(owner)
+    send_url = url.removesuffix('/summary') + '/send'
+    send_headers = {**headers, 'If-Match': f'"{row.id}:{row.version_counter}"', 'Idempotency-Key': str(uuid4())}
+
+    def send():
+        response = client.post(send_url, headers=send_headers, json={'expected_version': 1})
+        assert response.status_code == 200, response.json
+        assert response.json['routing_target']['mode'] == 'staff_pool'
+
+    def run_job():
+        job = job_queue._claim_next_job([DICTATION_SUMMARY_JOB], 'summary')
+        assert job is not None
+        job_queue._process_job(job)
+        db.session.expire_all()
+
+    if when == 'before_generation':
+        send()
+    assert client.post(url, json={}, headers=headers).status_code == 202
+    if when == 'during_generation':
+        completion = llm.call_llm_completion
+
+        def send_during_completion(*args, **kwargs):
+            if not calls:
+                with client.application.app_context():
+                    send()
+            return completion(*args, **kwargs)
+
+        monkeypatch.setattr(llm, 'call_llm_completion', send_during_completion)
+    run_job()
+    if when == 'after_generation':
+        assert db.session.get(ClinicDictationSummary, row.id).used_personal_template
+        send()
+        send()  # An idempotent replay cannot queue a second replacement.
+        assert client.get(url).json == {'text': None, 'status': 'queued', 'may_generate': True}
+        db.session.rollback()  # Release the test request's audit transaction before claiming on another connection.
+        run_job()
+    assert len(calls) == (1 if when == 'before_generation' else 2)
+    assert 'Klinik-Bericht' in str(calls[-1]['messages'])
+    assert 'Persönlicher Bericht' not in str(calls[-1]['messages'])
+    assert not db.session.get(ClinicDictationSummary, row.id).used_personal_template
+    assert client.get(url).json['status'] == 'ready'
 
 
 def test_privacy_feature_gate_and_markers(scene, monkeypatch):

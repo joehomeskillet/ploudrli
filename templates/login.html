@@ -1,12 +1,14 @@
 {% from 'components/brand-lockup.html' import brand_lockup -%}
+{% set activating = request.args.get('activate') == '1' %}
+{% set page_title = 'Konto aktivieren' if activating else t('authPages.loginTitle') %}
 <!DOCTYPE html>
-<html lang="{{ page_language }}">
+<html lang="{{ 'de-CH' if activating else page_language }}">
 <head>
     {% include 'includes/theme_account.html' %}
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
-    <title>{{ t('authPages.loginTitle') }} - Ploudrli</title>
+    <title>{{ page_title }} - Ploudrli</title>
     {% include 'includes/brand-head.html' %}
         <!-- All dependencies bundled locally for offline support -->
         <!-- All dependencies bundled locally for offline support -->
@@ -78,12 +80,16 @@
     </div>
     <main id="main" class="v8-page mx-auto w-full max-w-[1600px] px-4 sm:px-8 py-6 [&_h1]:text-[30px] [&_h1]:max-[760px]:text-[26px] [&_h1]:font-bold [&_h1]:leading-[1.2] [&_h1]:tracking-[-0.8px] [&_h1]:mb-[9px] [&_h1]:text-[color:var(--v8-text)] [&_h2]:text-[16px] [&_h2]:font-bold [&_h2]:leading-[1.35] [&_h2]:tracking-[-0.2px] [&_h2]:mb-[14px] [&_h2]:text-[color:var(--v8-text)] [&_button]:px-[13px]">
         <nav class="breadcrumb" aria-label="Brotkrumennavigation">
-            <a href="{{ url_for('recordings.index') }}">Ploudrli</a><span aria-hidden="true">›</span><span>Zugriff</span><span aria-hidden="true">›</span><span aria-current="page">{{ t('authPages.loginTitle') }}</span>
+            <a href="{{ url_for('recordings.index') }}">Ploudrli</a><span aria-hidden="true">›</span><span>Zugriff</span><span aria-hidden="true">›</span><span aria-current="page">{{ page_title }}</span>
         </nav>
         <div class="pagehead">
             <div>
-                <h1 class="font-sans">{{ t('authPages.loginTitle') }}</h1>
+                <h1 class="font-sans">{{ page_title }}</h1>
+                {% if activating %}
+                <p class="subline">Geben Sie den Einmalcode ein, den Sie von der IT erhalten haben.</p>
+                {% else %}
                 <p class="subline">Lokale Anmeldung am Arbeitsplatz. Der Zugriff richtet sich nach Ihrer Rolle und Ihren Berechtigungen.</p>
+                {% endif %}
             </div>
             <div class="head-actions"></div>
         </div>
@@ -91,7 +97,7 @@
         <div class="login-wrap">
             <div class="grid equal">
                 <section class="panel" aria-labelledby="login-panel-title">
-                    <h2 id="login-panel-title">{{ t('authPages.loginTitle') }}</h2>
+                    <h2 id="login-panel-title">{{ 'Neues Passwort festlegen' if activating else page_title }}</h2>
 
                     {% with messages = get_flashed_messages(with_categories=true) %}
                         {% for category, message in messages %}
@@ -104,6 +110,28 @@
                     {% set case_next = request.script_root ~ '/fall' %}
                     {% set requested_next = request.args.get('next') %}
                     {% set login_next = clinic_safe_login_next(requested_next) if clinic_safe_login_next is defined else (case_next if requested_next == case_next else none) %}
+                    {% if activating %}
+                    <form method="POST" action="{{ url_for('auth.login', activate=1, next=login_next) }}">
+                        {{ form.csrf_token }}
+                        <input type="hidden" name="purpose" value="activate_local">
+                        <div class="flex flex-col gap-1.5 mb-4 [&_label]:text-xs [&_label]:font-bold">
+                            <label for="activation-code">Einmalcode</label>
+                            <input id="activation-code" name="code" type="text" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" maxlength="128" required class="!min-h-12 focus-visible:!outline-ui-text-muted">
+                        </div>
+                        <div class="flex flex-col gap-1.5 mb-4 [&_label]:text-xs [&_label]:font-bold">
+                            <label for="activation-password">Neues Passwort</label>
+                            <input id="activation-password" name="new_password" type="password" autocomplete="new-password" aria-describedby="activation-password-hint" maxlength="128" required class="!min-h-12 focus-visible:!outline-ui-text-muted">
+                            <p id="activation-password-hint" class="hint">Verwenden Sie mindestens 15 Zeichen.</p>
+                        </div>
+                        <div class="flex flex-col gap-1.5 mb-4 [&_label]:text-xs [&_label]:font-bold">
+                            <label for="activation-confirmation">Passwort wiederholen</label>
+                            <input id="activation-confirmation" name="confirmation" type="password" autocomplete="new-password" maxlength="128" required class="!min-h-12 focus-visible:!outline-ui-text-muted">
+                        </div>
+                        <div class="actions">
+                            <button type="submit" class="primary !min-h-12 !text-[color:var(--v8-on-ink)] !bg-[var(--ink)] !border-[color:var(--ink)] !text-[13px] !font-semibold hover:!bg-[var(--brand2)] focus-visible:!outline-ui-text-muted w-full">Konto aktivieren</button>
+                        </div>
+                    </form>
+                    {% else %}
                     <form method="POST" action="{{ url_for('auth.login', next=login_next) if login_next else url_for('auth.login') }}"
                           data-clinic-start="{{ url_for('recordings.index') }}" data-last-login="{{ request.cookies.get('clinic_last_login', '') }}">
                         {{ form.hidden_tag() }}
@@ -122,6 +150,15 @@
                             {% for error in form.password.errors %}<span class="text-status error">{{ error }}</span>{% endfor %}
                         </div>
                         <div class="actions">{{ form.submit(value=t('authPages.loginTitle'), class="primary !min-h-12 !text-[color:var(--v8-on-ink)] !bg-[var(--ink)] !border-[color:var(--ink)] !text-[13px] !font-semibold hover:!bg-[var(--brand2)] focus-visible:!outline-ui-text-muted w-full") }}</div>
+                    </form>
+                    {% endif %}
+                    <form method="GET" action="{{ url_for('auth.login') if activating else url_for('auth.login', _anchor='konto-aktivieren') }}" class="mt-3" id="konto-aktivieren">
+                        {% if login_next %}<input type="hidden" name="next" value="{{ login_next }}">{% endif %}
+                        {% if activating %}
+                        <button type="submit" class="button !min-h-12 w-full focus-visible:!outline-ui-text-muted">Zurück zur Anmeldung</button>
+                        {% else %}
+                        <button type="submit" name="activate" value="1" class="button !min-h-12 w-full focus-visible:!outline-ui-text-muted">Konto aktivieren</button>
+                        {% endif %}
                     </form>
                 </section>
 
