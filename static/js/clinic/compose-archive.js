@@ -56,11 +56,11 @@ export const TEXT = Object.freeze({
     month: 'Archivmonat',
     unknownMonth: 'Archivmonat nicht bekannt',
     author: 'Diktiert von',
-    pool: 'Schreibdienst',
+    pool: 'Sekretariat',
     recorded: 'Aufnahmezeit',
     archived: 'Archiviert am',
     retention: 'Aufbewahrung',
-    noPool: 'Kein Schreibdienst zugeordnet',
+    noPool: 'Kein Sekretariat zugeordnet',
     noAuthor: 'Nicht angegeben',
     noValue: '–',
     createdMark: 'erfasst',
@@ -75,7 +75,7 @@ export const TEXT = Object.freeze({
     statArchivedNote: 'Nach Archivmonat gruppiert',
     statAuthors: 'Diktierende',
     statAuthorsNote: 'Als eigene Metadaten sichtbar',
-    statPools: 'Schreibdienste',
+    statPools: 'Sekretariate',
     statPoolsNote: 'Zuordnung bleibt erhalten',
     statOldest: 'Ältestes Archivdatum',
     statOldestNote: 'Unter den geladenen Einträgen',
@@ -475,7 +475,7 @@ export const ArchiveView = {
       <div style="${FIELD}; flex: 1 1 150px; margin: 0"><label style="${LABEL}" for="cav-from">{{ c.text.from }}</label><input style="${INPUT}" id="cav-from" type="date" v-model="c.filters.from" data-testid="filter-from"></div>
       <div style="${FIELD}; flex: 1 1 150px; margin: 0"><label style="${LABEL}" for="cav-to">{{ c.text.to }}</label><input style="${INPUT}" id="cav-to" type="date" v-model="c.filters.to" data-testid="filter-to"></div>
       <div style="${FIELD}; flex: 1 1 12rem; margin: 0"><label style="${LABEL}" for="cav-author">{{ c.text.author }}</label><select style="${INPUT}" id="cav-author" v-model="c.filters.authorId" data-testid="filter-author"><option value="">Alle Diktierenden</option><option v-for="o in c.choices.authors" :key="o.value" :value="o.value">{{ o.label }}</option></select></div>
-      <div style="${FIELD}; flex: 1 1 150px; margin: 0"><label style="${LABEL}" for="cav-pool">{{ c.text.pool }}</label><select style="${INPUT}" id="cav-pool" v-model="c.filters.poolId" data-testid="filter-pool"><option value="">Alle Schreibdienste</option><option v-for="o in c.choices.pools" :key="o.value" :value="o.value">{{ o.label }}</option></select></div>
+      <div style="${FIELD}; flex: 1 1 150px; margin: 0"><label style="${LABEL}" for="cav-pool">{{ c.text.pool }}</label><select style="${INPUT}" id="cav-pool" v-model="c.filters.poolId" data-testid="filter-pool"><option value="">Alle Sekretariate</option><option v-for="o in c.choices.pools" :key="o.value" :value="o.value">{{ o.label }}</option></select></div>
       <p id="cav-month-hint" class="hint">Ohne Monat sehen Sie alle Monate. Die Auswahl stammt aus den geladenen Archivaufnahmen.</p>
       <div class="actions text-sm">
         <button type="submit" class="button" style="background: var(--ink); border-color: var(--ink); color: var(--v8-on-ink)">{{ c.text.apply }}</button>

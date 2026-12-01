@@ -115,7 +115,7 @@ export const LiveHandoff = {
   <form v-if="['confirm', 'sending', 'retry'].includes(step)" style="display:grid;gap:8px"
         aria-labelledby="live-handoff-confirm" @submit.prevent="submit">
     <p v-if="step === 'confirm'" ref="heading" id="live-handoff-confirm" tabindex="-1" style="margin:0">
-      Gespeicherten Text und Aufnahme an den Schreibdienst weitergeben?
+      Gespeicherten Text und Aufnahme an das Sekretariat weitergeben?
     </p>
     <span v-else id="live-handoff-confirm">Diktat einreichen</span>
     <RequiredCategories v-if="categories.length" :items="categories" :disabled="step !== 'confirm'" @select="select" />

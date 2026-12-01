@@ -41,7 +41,7 @@ describe('recordings view component', () => {
             statusClass: 'neu', nextStep: 'Der nächste Schritt ist nicht bekannt',
             processing: 'Text konnte nicht erstellt werden',
         });
-        expect(row.ariaLabel).toMatch(/^Testaufnahme, Diktiert von Angela, Schreibdienst: Nord/);
+        expect(row.ariaLabel).toMatch(/^Testaufnahme, Diktiert von Angela, Sekretariat: Nord/);
         const shared = { ...item, original_stored: true, shared_with_staff_pools: [{ name: 'Nord' }] };
         expect(toViewRow(shared, 1)).toMatchObject({ originalStored: true, audience: 'Sie und Sekretariat Nord' });
         expect(toViewRow(shared, 2).audience).toBe('Diktierende Person und Sekretariat Nord');

@@ -20,7 +20,7 @@ export const POOL_TYPES = Object.freeze({
 
 const LABELS = {
     'clinic.pools.title': 'Pools verwalten',
-    'clinic.pools.description': 'Autoren- und Schreibpools mit ihren Mitgliedern. Änderungen gelten sofort und werden mit dem Stand abgeglichen.',
+    'clinic.pools.description': 'Autorenpools und Sekretariate mit ihren Mitgliedern. Änderungen gelten sofort und werden mit dem Stand abgeglichen.',
     'clinic.pools.leadTitle': 'Meine Teams',
     'clinic.pools.leadDescription': 'Hier sehen Sie die Zahlen für die Sekretariate, die Sie leiten.',
     'clinic.pools.openDictations': 'Offene Diktate',
@@ -34,7 +34,7 @@ const LABELS = {
     'clinic.pools.noPools': 'Keine Pools vorhanden.',
     'clinic.pools.userId': 'Kontonummer',
     'clinic.pools.author': 'Autorenpools',
-    'clinic.pools.staff': 'Schreibkräfte-Pools',
+    'clinic.pools.staff': 'Sekretariate',
     'clinic.pools.members': 'Mitglieder',
     'clinic.pools.add': 'Mitglied hinzufügen',
     'clinic.pools.addLabel': 'Kontonummer des neuen Mitglieds',

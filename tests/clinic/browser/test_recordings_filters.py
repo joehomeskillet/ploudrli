@@ -24,7 +24,7 @@ FILTERS = {
     "search": "Suche",
     "status": "Status",
     "period": "Zeitraum",
-    "pool": "Schreibdienst",
+    "pool": "Sekretariat",
     "author": "Diktiert von",
     "type": "Art",
 }
@@ -128,6 +128,16 @@ def test_filters_stay_visible_at_desktop_sizes(browser, app_base, role_states):
         expect(listing.locator("[data-row]").first).to_be_visible()
 
 
+def test_secretariat_label_keeps_the_saved_pool_name(browser, app_base, role_states):
+    with browser.new_context(storage_state=role_states["author"], viewport={"width": 1440, "height": 900}) as context:
+        page = context.new_page()
+        listing = open_recordings(page, app_base)
+        secretariat = listing.get_by_label("Sekretariat", exact=True)
+        expect(secretariat).to_have_attribute("placeholder", "Alle Sekretariate")
+        expect(listing.get_by_test_id("open-link").first).to_have_accessible_name(
+            re.compile(r"Sekretariat: Schreibdienst V860"))
+
+
 def test_combined_filters_reset_and_open_template_step(browser, app_base, role_states):
     with browser.new_context(storage_state=role_states["author"], viewport={"width": 1280, "height": 720}) as context:
         context.add_init_script("""(() => {
@@ -154,7 +164,7 @@ def test_combined_filters_reset_and_open_template_step(browser, app_base, role_s
         author = first["dictated_by"]
         expect(listing.locator("#crv-pools option[value='" + pool["name"] + "']")).to_have_count(1)
         expect(listing.locator("#crv-authors option[value='" + author["display_name"] + "']")).to_have_count(1)
-        listing.get_by_label("Schreibdienst", exact=True).fill(pool["name"])
+        listing.get_by_label("Sekretariat", exact=True).fill(pool["name"])
         listing.get_by_label("Diktiert von", exact=True).fill(author["display_name"])
         for label in ("Von", "Bis"):
             date = listing.get_by_label(label, exact=True)

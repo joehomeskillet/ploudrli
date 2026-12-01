@@ -129,7 +129,7 @@ export const TEXT = Object.freeze({
     toWorklist: 'Zur Arbeitsliste',
     workspace: 'Schreibplatz',
     dictatedBy: 'Diktiert von',
-    pool: 'Schreibdienst',
+    pool: 'Sekretariat',
     editing: 'Bearbeitung',
     workerHeld: 'Von Ihnen übernommen',
     workerForeign: 'Von anderer Person übernommen',
@@ -140,7 +140,7 @@ export const TEXT = Object.freeze({
     blocksMore: 'Weitere Bausteine',
     blocksFailed: 'Textbaustein konnte nicht geladen werden.',
     openAssignment: 'Zuordnung offen',
-    noPool: 'Kein Schreibdienst zugeordnet',
+    noPool: 'Kein Sekretariat zugeordnet',
     options: 'Wiedergabeoptionen',
     audioUnsynced: 'Text und Audio sind nicht synchronisiert.',
     highlightOn: 'Wortmarkierung ausschalten',
@@ -380,7 +380,7 @@ export function createCorrectionViewController(options) {
     const dictationPath = '/dictations/' + encodeURIComponent(dictationId);
     const asrWait = shallowRef(null);
     const ownReportDraft = ref(false);
-    // Author and Schreibdienst from the detail payload, for opens without a list row (e.g. right after saving a recording).
+    // Author and Sekretariat from the detail payload, for opens without a list row (e.g. right after saving a recording).
     const detailPeople = shallowRef(null);
     const asrSkipBusy = ref(false);
     const asrSkipError = ref('');
@@ -2367,7 +2367,8 @@ export const CorrectionBody = {
             formatDictationReference,
             c, FOCUS, MODES, box, styleFor, TEXT, showDiff, finishOptions, finishWorkflow, onFinishKeydown,
             ...playbackOutput, bindEditorAudio,
-            ownReportDraft: c.ownReportDraft, take: c.take, handmicTried, authorView, detailPeople: c.detailPeople, reportSend, reportSubmitted, sendShortcut, sendLater, onReportSent, leaveSentReport,
+            ownReportDraft: c.ownReportDraft, take: c.take, handmicTried, authorView,
+            detailPeople: c.detailPeople, reportSend, reportSubmitted, sendShortcut, sendLater, onReportSent, leaveSentReport,
             reloadDialog, requestReload, finishReloadPrompt, reloadBusy: c.reloadBusy, reloadMessage: c.reloadMessage,
             SESSION_FORMATS, fileInput, onSessionFile, fileAction: c.fileAction, fileMessage: c.fileMessage, fileError: c.fileError,
             leaseBar, sessionReviewOpen, dismissSessionReview, SessionVocabularyReview,

@@ -56,7 +56,7 @@ export const LABELS = Object.freeze({
         in: 'ist eines von', is_null: 'ist leer',
     },
     fields: {
-        status: 'Status', priority: 'Priorität', author: 'Diktiert von (ID)', staff_pool: 'Schreibkräfte-Pool (ID)',
+        status: 'Status', priority: 'Priorität', author: 'Diktiert von (ID)', staff_pool: 'Sekretariat (ID)',
         lease_holder: 'Übernommen von (ID)', pool: 'Gruppe der Diktierenden', title: 'Titel',
         created: 'Erstellt', deadline: 'Frist', assignee: 'Zugewiesen an', audio_seconds: 'Audiodauer',
     },

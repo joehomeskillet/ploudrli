@@ -46,7 +46,7 @@ export const LABELS = Object.freeze({
     user: 'Benutzer',
     pickUser: 'Wählen Sie einen Benutzer.',
     authorPools: 'Autorenpools',
-    staffPools: 'Schreibkräfte-Pools',
+    staffPools: 'Sekretariate',
     noPools: 'Keine Poolzugehörigkeit',
     reload: 'Erneut laden',
     retry: 'Erneut versuchen',

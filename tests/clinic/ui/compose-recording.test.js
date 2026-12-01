@@ -595,7 +595,7 @@ describe('recording view controller', () => {
         expect((await c.sendRecording()).ok).toBe(false);
         await vi.runAllTimersAsync();
         expect(c.model()).toMatchObject({ phase: 'sent', canSubmit: true,
-            message: 'Aufnahme gespeichert. Einreichung nicht bestätigt.', plannedDestination: 'Vorgesehen: Schreibdienst Süd' });
+            message: 'Aufnahme gespeichert. Einreichung nicht bestätigt.', plannedDestination: 'Vorgesehen: Süd' });
         expect(await c.submit()).toEqual({ ok: true });
         expect(rec.uploadRecordedAudio).toHaveBeenCalledOnce();
         expect(client.request.mock.calls.slice(1)).toEqual(Array(3).fill([
@@ -710,7 +710,7 @@ describe('recording view controller', () => {
         expect(c.model()).toMatchObject({ phase: 'submitting', localVisibility: '', submittedVisibility: '' });
         expect(await retry).toEqual({ ok: true });
         expect(c.model().recordingReceipt).toEqual({
-            title: saved.title, duration: '01:05', availableServices: 'Für diesen Bericht verfügbar: Schreibdienst Nord',
+            title: saved.title, duration: '01:05', availableServices: 'Für diesen Bericht verfügbar: Nord',
         });
         expect(c.model()).toMatchObject({ showStatusBySend: false, plannedDestination: '' });
         expect(c.model()).toMatchObject({
@@ -765,7 +765,7 @@ describe('recording view controller', () => {
         expect(c.model()).toMatchObject({
             phase: 'sent', localVisibility: '', submittedVisibility: '',
             draftVisibility: 'Entwurf gespeichert. Noch nicht eingereicht.', audience: null,
-            plannedDestination: 'Für diesen Bericht verfügbar: Schreibdienst Süd',
+            plannedDestination: 'Für diesen Bericht verfügbar: Süd',
         });
         expect(request.mock.calls.map(([path]) => path)).toEqual([
             '/dictations/draft-7/detail', '/dictations/draft-7/acceptance-policy',
@@ -1351,7 +1351,7 @@ describe('file upload path', () => {
     it.each([
         ['bericht', { mode: 'staff_pool', label: 'Sekretariat Bern' }, 'Ziel beim Einreichen: Sekretariat Bern'],
         ['bericht', { mode: 'self_correction', label: 'Eigene Korrektur' }, 'Sie korrigieren den Bericht selbst.'],
-        ['bericht', null, 'Der Schreibdienst konnte noch nicht bestätigt werden.'],
+        ['bericht', null, 'Das Sekretariat konnte noch nicht bestätigt werden.'],
         ['sitzung', { mode: 'staff_pool', label: 'Sekretariat Bern' }, 'Die Aufnahme bleibt bei Ihnen.'],
         ['patientengespraech', null, 'Die Aufnahme bleibt bei Ihnen.'],
         ['notiz', null, 'Nur für Sie sichtbar. Bitte keine Patientendaten.'],

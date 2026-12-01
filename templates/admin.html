@@ -2270,7 +2270,7 @@
             return aggregates;
         }
         const v8defs = [
-            { id: 'admin-pools', label: 'Schreibpools', probe: '/pool-admin/pools', comp: 'clinic-admin-pools-view', props: { ...v8props, userClient: routingClient } },
+            { id: 'admin-pools', label: 'Sekretariate', probe: '/pool-admin/pools', comp: 'clinic-admin-pools-view', props: { ...v8props, userClient: routingClient } },
             { id: 'authors', label: 'Diktierende', probe: '/admin/users', probeVia: adminClient, comp: 'clinic-authors-view', props: { ...v8props, client: routingClient } },
             { id: 'users', label: 'Benutzer', probe: '/admin/users', probeVia: adminClient, comp: 'clinic-users-view', props: { ...v8props, adminClient } },
             { id: 'vocabulary', label: 'Wortschatz', probe: '/vocabulary/search?scope=user&q=&mode=contains&status=all', comp: 'clinic-vocabulary-view', props: v8props },

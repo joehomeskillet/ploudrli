@@ -72,7 +72,7 @@ export const TEXT = Object.freeze({
     failed: 'Der Prüfstand konnte nicht geladen werden.',
     head: 'Prüfstand',
     author: 'Diktiert von',
-    pool: 'Schreibkräfte-Pool',
+    pool: 'Sekretariat',
     correctedBy: 'Korrigiert von',
     required: 'Zusatzabnahme erforderlich',
     acceptance: 'Abnahme',

@@ -170,7 +170,7 @@ describe('P04 draft submission', () => {
         expect((await controller.prepareSubmit()).ok).toBe(true);
         expect((await controller.submit()).ok).toBe(false);
         expect(controller.model()).toMatchObject({
-            canSubmit: true, message: 'Das Diktat wurde nicht gesendet. Es ist kein Schreibdienst zugeordnet.', created: { dictationId: id },
+            canSubmit: true, message: 'Das Diktat wurde nicht gesendet. Es ist kein Sekretariat zugeordnet.', created: { dictationId: id },
         });
         request.mockResolvedValueOnce(preview);
         const retry = controller.prepareSubmit();
