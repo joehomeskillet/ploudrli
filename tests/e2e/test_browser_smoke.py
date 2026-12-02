@@ -254,6 +254,7 @@ def test_admin_account_editor_shows_last_active(clinic_account_page):
         view.get_by_role("searchbox", name="Suche", exact=True).fill(email)
         playwright_api.expect(table.locator("tbody td[id$='-email']")).to_have_text([email])
         table.get_by_role("button", name=f"Bearbeiten: {account['username']}", exact=True).click()
+        view.get_by_text("Weitere Einstellungen", exact=True).click()
         playwright_api.expect(view.get_by_text(f"Zuletzt aktiv: {shown} ·", exact=False)).to_be_visible()
         view.get_by_role("button", name="Abbrechen", exact=True).click()
     _check_common(page, problems, "/admin")

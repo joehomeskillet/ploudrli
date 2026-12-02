@@ -438,9 +438,19 @@ def test_view_activity_opens_the_tab_for_one_user(activity_admin):
     # The account as actor, or as the target of an event without an account
     # (the refused sign-in).
     assert rows and all(row["user"] in (username, "Nicht angemeldet") for row in rows), rows[:3]
-    assert all(row["event"] == "auth.login.failed" for row in rows if row["user"] != username)
-    admin.filter("outcome", "failed")
-    assert {row["event"] for row in admin.rows()} == {"auth.login.failed"}
+    failed_label = "Anmeldung fehlgeschlagen"
+    anonymous = [row for row in rows if row["user"] == "Nicht angemeldet"]
+    assert anonymous and all(row["event"] == failed_label for row in anonymous)
+    page.locator(TAB).get_by_text("Weitere Filter", exact=True).click()
+    with page.expect_response(PAGE_REQUEST) as filtered:
+        admin.filter("outcome", "failed")
+    assert filtered.value.ok
+    events = filtered.value.json()["events"]
+    assert events and all(event["event"] == "auth.login.failed" for event in events)
+    for event, row in zip(events, admin.rows(), strict=True):
+        assert event["actor_kind"] == "anonymous" and event["actor_user_id"] is None
+        assert event["target_user_id"] == user["id"]
+        assert (row["user"], row["event"]) == ("Nicht angemeldet", failed_label)
     admin.shot("audit-log-04-user-activity")
     page.locator(f"{TAB} [data-audit-clear]").click()
     admin.loaded()
