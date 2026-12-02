@@ -20,8 +20,8 @@ running Speakr at SPEAKR_BASE_URL, the instance of the browser smoke test.
 
 import json
 import os
-import re
 import sys
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -34,13 +34,8 @@ pytestmark = pytest.mark.skipif(os.environ.get("SPEAKR_BROWSER_SMOKE") != "1",
 playwright_api = pytest.importorskip("playwright.sync_api") if os.environ.get("SPEAKR_BROWSER_SMOKE") == "1" else None
 
 from browser_checks import ROOT, PageProblems, login  # noqa: E402
-from seed_recordings import TITLES  # noqa: E402
-from smoke_env import read_example  # noqa: E402
 
 BASE = os.environ.get("SPEAKR_BASE_URL", "http://127.0.0.1:8899").rstrip("/")
-_example = read_example()
-ADMIN_EMAIL = os.environ.get("SPEAKR_SMOKE_USER", _example.get("ADMIN_EMAIL", "admin@example.com"))
-ADMIN_PASSWORD = os.environ.get("SPEAKR_SMOKE_PASSWORD", _example.get("ADMIN_PASSWORD", "changeme"))
 
 BOOTSTRAP = """() => ({
     locale: window.__I18N_BOOTSTRAP.locale,
@@ -72,6 +67,13 @@ def locale_requests(page):
     return seen
 
 
+def open_user_menu(page):
+    page.locator("[data-user-menu-toggle]:visible").first.click()
+    menu = page.locator("[data-user-menu-dropdown]:visible").first
+    menu.wait_for(state="visible", timeout=5000)
+    return menu
+
+
 @pytest.fixture(scope="module")
 def browser():
     with playwright_api.sync_playwright() as p:
@@ -82,12 +84,35 @@ def browser():
 
 @pytest.fixture(scope="module")
 def owner(browser):
-    """The signed-in admin: one sign-in for the file."""
-    context = browser.new_context(viewport={"width": 1400, "height": 900}, locale="en-US")
-    page = context.new_page()
-    login(page, BASE, ADMIN_EMAIL, ADMIN_PASSWORD)
-    yield context, page
-    context.close()
+    """Temporarily use English on the local smoke job's own account."""
+    assert urlsplit(BASE).hostname in {"localhost", "127.0.0.1", "::1"}
+    email = os.environ["SPEAKR_SMOKE_USER"]
+    with browser.new_context(viewport={"width": 1400, "height": 900}, locale="en-US") as context:
+        page = context.new_page()
+        login(page, BASE, email, os.environ["SPEAKR_SMOKE_PASSWORD"])
+        def account_language():
+            me = page.request.get(f"{BASE}/api/v1/users/me")
+            assert me.ok
+            profile = me.json()
+            assert profile["email"] == email
+            return profile["preferences"]["ui_language"]
+
+        original = account_language()
+        csrf = page.locator('meta[name="csrf-token"]').get_attribute("content")
+
+        def set_language(language):
+            saved = page.request.post(f"{BASE}/api/user/preferences", data={"language": language},
+                                      headers={"X-CSRFToken": csrf})
+            assert saved.ok and saved.json()["ui_language"] == language
+
+        try:
+            if original != "en":
+                set_language("en")
+            yield context, page
+        finally:
+            if original != "en":
+                set_language(original)
+                assert account_language() == original
 
 
 def test_the_sign_in_page_of_a_german_browser(browser):
@@ -124,6 +149,8 @@ def test_an_english_main_page_is_unchanged_and_a_saved_language_fetches_only_its
         state = page.evaluate(BOOTSTRAP)
         assert state["locale"] == "en" and state["tables"] == ["en"] and state["fallback"] is None, state
         assert state["ready"] is True and state["loaded"] == ["en"], state
+        menu = open_user_menu(page)
+        assert menu.get_by_role("button", name=text(strings("en"), "nav.notifications"), exact=True).is_visible()
         assert requests == [], requests
         assert not problems.failed and not problems.errors, (problems.failed, problems.errors)
 
@@ -136,11 +163,17 @@ def test_an_english_main_page_is_unchanged_and_a_saved_language_fetches_only_its
         page.wait_for_timeout(2000)
         state = page.evaluate(BOOTSTRAP)
         assert state["current"] == "de" and state["loaded"] == ["de", "en"], state
+        menu = open_user_menu(page)
+        assert menu.get_by_role("button", name=text(de, "nav.notifications"), exact=True).is_visible()
+        assert menu.get_by_role("menuitem", name="Benutzer wechseln", exact=True).is_visible()
         assert requests == [f"/static/locales/de.json?v={state['version']}"], requests
-        page.locator("[data-user-menu-toggle]:visible").first.click()
-        menu = page.locator("[data-user-menu-dropdown]:visible").first
-        menu.wait_for(state="visible", timeout=5000)
-        assert text(de, "nav.signOut") in menu.inner_text()
+        assert not problems.failed and not problems.errors, (problems.failed, problems.errors)
+
+        # The clinic offers sign-out in the account menu and a user switch on the main page.
+        menu.locator('a[href="/account"]').click()
+        page.wait_for_url(f"{BASE}/account")
+        menu = open_user_menu(page)
+        assert menu.get_by_role("menuitem", name=text(de, "nav.signOut"), exact=True).is_visible()
         assert not problems.failed and not problems.errors, (problems.failed, problems.errors)
     finally:
         context.close()
