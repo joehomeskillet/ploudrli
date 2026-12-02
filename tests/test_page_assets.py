@@ -463,20 +463,19 @@ def test_loading_overlay_hides_the_page_from_the_first_paint():
 
 # --- Sign-in pages (server-side text) ----------------------------------------
 
-@pytest.mark.parametrize("accept, locale", [("fr-FR,fr;q=0.9", "fr"), ("pt", "pt-BR"), (None, "de")])
+@pytest.mark.parametrize("accept", ["fr-FR,fr;q=0.9", "pt", "en", None])
 @pytest.mark.parametrize("path, key", [("/login", "authPages.loginTitle")])
-def test_sign_in_pages_follow_the_visitors_browser_language(path, key, accept, locale):
-    """The forms are rendered on the server in the Accept-Language locale, so
-    they read correctly without JavaScript."""
+def test_sign_in_pages_are_always_german(path, key, accept):
+    """The forms are rendered in German on the server without JavaScript."""
     from markupsafe import escape
     from src.utils.localization import translate
     headers = {"Accept-Language": accept} if accept else {}
     response = app.test_client().get(path, headers=headers)
     assert response.status_code == 200, path
     html = response.get_data(as_text=True)
-    assert f'<html lang="{locale}">' in html
+    assert '<html lang="de">' in html
     with app.test_request_context():
-        heading = translate(key, locale)
+        heading = translate(key, "de")
     assert heading != key
     assert str(escape(heading)) in html
     # No catalog key leaks into the page as literal text.

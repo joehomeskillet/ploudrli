@@ -922,6 +922,17 @@
       "needs_production_access": false,
       "real_lab_evidence_required": true,
       "no_routine_clarification": true
+    },
+    {
+      "id": "UX-LOGIN",
+      "title": "Anmeldeseite überarbeiten",
+      "depends_on": [],
+      "requirements": [],
+      "tests": [],
+      "implementation_inputs": "Der Auftraggeber ist mit der aktuellen Anmeldeseite unzufrieden. Als Referenz die Anmeldevorlage app/templates/auth/login.html und die Entwürfe für 390 und 1440 px im Nachbarprojekt flask-tabler-starter prüfen.",
+      "deliverable": "Einen Gestaltungsvorschlag für /login auf Handy und Desktop zur Entscheidung vorlegen. Anmeldung und Kontoaktivierung müssen klar erkennbar und mit der Tastatur erreichbar sein.",
+      "status": "implemented_locally",
+      "needs_production_access": false
     }
   ],
   "execution_policy": "S00 -> P00 + P03 early; independent tasks continue. Web-only and local-first fixed. Open WG blocks full parity, not allowed implementation."
