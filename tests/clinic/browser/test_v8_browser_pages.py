@@ -65,13 +65,18 @@ def firmware_base(request, tmp_path_factory, app_base):
         yield label, base
 
 
+@pytest.fixture(scope="module")
+def firmware_admin(browser, firmware_base):
+    _, base = firmware_base
+    return support.login(browser, base, support.ROLES["admin"])
+
+
 @pytest.mark.parametrize("size", support.VIEWPORTS)
 @pytest.mark.parametrize("theme", support.THEMES)
-def test_p09_firmware(browser, firmware_base, size, theme, axe_js):
+def test_p09_firmware(browser, firmware_base, firmware_admin, size, theme, axe_js):
     label, base = firmware_base
     width, height = support.VIEWPORTS[size]
-    state = support.login(browser, base, support.ROLES["admin"])
-    with browser.new_context(viewport={"width": width, "height": height}, storage_state=state,
+    with browser.new_context(viewport={"width": width, "height": height}, storage_state=firmware_admin,
                              **support.theme_context_options(theme)) as context:
         context.add_init_script(support.theme_init_script(theme))
         page = context.new_page()
