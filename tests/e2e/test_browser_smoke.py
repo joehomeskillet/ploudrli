@@ -49,7 +49,7 @@ from smoke_env import read_example  # noqa: E402
 if playwright_api is not None:
     sys.path.insert(0, str(Path(HERE).parent / "clinic"))
     from test_wp_mount_admin import (  # noqa: F401
-        ADMIN_EMAIL, AUTHOR_EMAIL, PASSWORD as CLINIC_PASSWORD, browser, live_server,
+        ADMIN_EMAIL, AUTHOR_EMAIL, PASSWORD as CLINIC_PASSWORD, live_server,
     )
 
 BASE = os.environ.get("SPEAKR_BASE_URL", "http://127.0.0.1:8899").rstrip("/")
@@ -64,17 +64,23 @@ TRANSLATION_KEY = re.compile(r"\b[a-z][a-zA-Z]*(?:\.[a-zA-Z]+)+\b")
 
 
 @pytest.fixture(scope="module")
-def browser_page():
+def smoke_browser():
     with playwright_api.sync_playwright() as p:
-        browser = p.chromium.launch()
-        context = browser.new_context(viewport={"width": 1400, "height": 900}, locale="en-US")
+        browser = p.chromium.launch(executable_path=os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE") or None)
+        try:
+            yield browser
+        finally:
+            browser.close()
+
+
+@pytest.fixture(scope="module")
+def browser_page(smoke_browser):
+    with smoke_browser.new_context(viewport={"width": 1400, "height": 900}, locale="en-US") as context:
         page = context.new_page()
         problems = PageProblems(page, BASE)
         login(page, BASE, USER, PASSWORD)
         problems.reset()
         yield page, problems
-        context.close()
-        browser.close()
 
 
 def _open(page, problems, path):
@@ -211,9 +217,9 @@ def _admin_users_table(page):
 
 
 @pytest.fixture
-def clinic_account_page(live_server, browser):
+def clinic_account_page(live_server, smoke_browser):
     base, _ = live_server
-    with browser.new_context(viewport={"width": 1400, "height": 900}, locale="en-US",
+    with smoke_browser.new_context(viewport={"width": 1400, "height": 900}, locale="en-US",
                              service_workers="block") as context:
         # This fixture exercises only the loopback server, not third-party assets.
         context.route(re.compile(r"^https?://"), lambda route: (
