@@ -109,6 +109,15 @@ def _check_user_menu(page, path):
     page.mouse.click(5, 400)
 
 
+def test_signed_in_smoke_administrator(browser_page):
+    page, _ = browser_page
+    response = page.request.get(f"{BASE}/api/v1/users/me", max_redirects=0)
+    assert response.status == 200
+    profile = response.json()
+    expected_admin = profile["is_admin"] and USER.casefold() in (profile["email"].casefold(), profile["username"].casefold())
+    assert expected_admin, "the session belongs to a different account or lacks admin rights"
+
+
 def test_main_view(browser_page):
     page, problems = browser_page
     _open(page, problems, "/")

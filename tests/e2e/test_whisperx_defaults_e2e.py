@@ -9,7 +9,7 @@ nothing else:
   by hand, see tests/e2e/README.md) and reached at WHISPERX_URL.
 - Speakr: config/env.whisperx.example, pointed at WHISPERX_URL, run by
   gunicorn exactly as the image runs it, with a fresh SQLite database and
-  the example's admin account created the way docker-entrypoint.sh does. The
+  a synthetic clinic administrator provisioned for this run. The
   example's language model is replaced by a local stand-in, since titles and
   summaries are outside what this test covers.
 
@@ -44,26 +44,15 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, ROOT)
 
 from tests.e2e.fake_llm_server import FakeLLMServer
+from tests.e2e.smoke_account import new_account
+from tests.e2e.smoke_env import read_example
 
 pytestmark = pytest.mark.skipif(os.environ.get("SPEAKR_E2E") != "1",
                                 reason="end-to-end test; set SPEAKR_E2E=1 with a whisperx stub server running")
 
 WHISPERX_URL = os.environ.get("WHISPERX_URL", "http://127.0.0.1:9000").rstrip("/")
 WHISPERX_LOG = os.environ.get("WHISPERX_LOG", "")
-EXAMPLE = os.path.join(ROOT, "config", "env.whisperx.example")
 ERROR_LINE = re.compile(r"\b(ERROR|CRITICAL)\b|Traceback \(most recent call last\)")
-
-
-def read_example():
-    values = {}
-    with open(EXAMPLE, encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if not line or line.startswith("#") or "=" not in line:
-                continue
-            key, value = line.split("=", 1)
-            values[key.strip()] = value.split(" #")[0].strip().strip('"').strip("'")
-    return values
 
 
 def _free_port():
@@ -112,20 +101,15 @@ def speakr():
         for d in ("uploads", "exports", "auto-process"):
             os.makedirs(os.path.join(work, d), exist_ok=True)
 
-        def run(args):
-            done = subprocess.run(args, cwd=ROOT, env=env, capture_output=True, text=True, timeout=300)
-            if done.returncode != 0:
-                pytest.fail(f"{' '.join(args)} failed:\n{done.stdout[-2000:]}\n{done.stderr[-4000:]}")
-
-        # docker-entrypoint.sh: create the database, then the example's admin.
-        run([sys.executable, "-c", "from src.app import app, db; app.app_context().push(); db.create_all()"])
-        run([sys.executable, "scripts/docker_create_admin.py"])
+        account = new_account()
+        subprocess.run([sys.executable, "-m", "tests.e2e.smoke_account", "--for-upload"], cwd=ROOT, check=True,
+                       env={**env, **account, "SPEAKR_SKIP_BACKGROUND_TASKS": "true"}, timeout=300)
 
         log_path = os.path.join(work, "speakr.log")
         log = open(log_path, "w")
         proc = subprocess.Popen(
             [sys.executable, "-m", "gunicorn", "--workers", "1", "--worker-class", "gthread", "--threads", "4",
-             "--bind", f"127.0.0.1:{port}", "--timeout", "600", "src.app:app"],
+             "--bind", f"127.0.0.1:{port}", "--timeout", "600", "--no-control-socket", "src.app:app"],
             cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
         base = f"http://127.0.0.1:{port}"
         try:
@@ -142,7 +126,17 @@ def speakr():
                 pytest.fail("Speakr did not start:\n" + open(log_path).read()[-4000:])
             if proc.poll() is not None:
                 pytest.fail("Speakr exited:\n" + open(log_path).read()[-4000:])
-            yield {"base": base, "log": log_path, "db": f"{work}/transcriptions.db", "example": env}
+            with httpx.Client(base_url=base, timeout=60, follow_redirects=True) as client:
+                page = client.get("/login").text
+                token = re.search(r'name="csrf_token"[^>]*value="([^"]+)"', page) or re.search(
+                    r'value="([^"]+)"[^>]*name="csrf_token"', page)
+                r = client.post("/login", data={"email": account["SPEAKR_SMOKE_USER"],
+                                                "password": account["SPEAKR_SMOKE_PASSWORD"],
+                                                "csrf_token": token.group(1)})
+                assert r.status_code == 200 and "/login" not in str(r.url), "test administrator login failed"
+                meta = re.search(r'name="csrf-token" content="([^"]+)"', client.get("/").text)
+                client.headers["X-CSRFToken"] = meta.group(1)
+                yield {"log": log_path, "db": f"{work}/transcriptions.db", "admin": client}
         finally:
             proc.terminate()
             try:
@@ -158,19 +152,7 @@ def speakr():
 
 @pytest.fixture(scope="module")
 def admin(speakr):
-    """A logged-in session as the example's admin account."""
-    client = httpx.Client(base_url=speakr["base"], timeout=60, follow_redirects=True)
-    page = client.get("/login").text
-    token = re.search(r'name="csrf_token"[^>]*value="([^"]+)"', page) or re.search(
-        r'value="([^"]+)"[^>]*name="csrf_token"', page)
-    r = client.post("/login", data={"email": speakr["example"]["ADMIN_EMAIL"],
-                                    "password": speakr["example"]["ADMIN_PASSWORD"],
-                                    "csrf_token": token.group(1)})
-    assert r.status_code == 200 and "/login" not in str(r.url), "could not log in as the example's admin"
-    meta = re.search(r'name="csrf-token" content="([^"]+)"', client.get("/").text)
-    client.headers["X-CSRFToken"] = meta.group(1)
-    yield client
-    client.close()
+    return speakr["admin"]
 
 
 def _wait_for(check, timeout, what):

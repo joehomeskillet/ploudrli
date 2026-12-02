@@ -35,13 +35,17 @@ To test the service setup behind #409 (no `PRELOAD_MODEL` in the service's
 It runs in two places:
 
 - `test.yml`, job `browser-smoke`: Speakr from source via `run_speakr.py`, after `PRODUCTION=1 python scripts/download_offline_deps.py`, exactly as the image build downloads the vendor files.
-- `docker-publish.yml`, job `smoke-lite`: the lite image, built for amd64 and started with `smoke_env.py`'s settings, before either image is pushed.
+- `test.yml`, job `image-smoke`: the locally built amd64 candidate, started with `smoke_env.py`'s settings on a fresh PostgreSQL database. The job provisions a clinic administrator inside the running container.
 
-By hand (Speakr running at the URL, with Playwright installed):
+To run from source with Playwright installed, give the launcher and browser the same generated account:
 
 ```bash
-python tests/e2e/smoke_env.py > smoke.env                      # for docker run --env-file
-python tests/e2e/run_speakr.py --port 8899 &                   # or: from source
+work=$(mktemp -d)
+python tests/e2e/smoke_account.py --write-env "$work/account.env"
+source "$work/account.env"
+export SPEAKR_SMOKE_USER SPEAKR_SMOKE_PASSWORD
+python tests/e2e/run_speakr.py --port 8899 --workdir "$work" &
+# Wait for /login to answer before running the browser.
 SPEAKR_BROWSER_SMOKE=1 SPEAKR_BASE_URL=http://127.0.0.1:8899 \
   pytest tests/e2e/test_browser_smoke.py -q --noconftest -rs
 ```

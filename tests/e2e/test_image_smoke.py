@@ -20,6 +20,7 @@ from test_browser_smoke import (  # noqa: E402,F401
     browser_page,
     test_main_view,
     test_settings_pages,
+    test_signed_in_smoke_administrator,
 )
 
 # The skip mark of test_browser_smoke.py belongs to that module and does not
