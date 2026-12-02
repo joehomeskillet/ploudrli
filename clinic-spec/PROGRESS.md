@@ -1,5 +1,9 @@
 # Fortschritt V4
 
+## C8-MIN – Korrekturen aus der Staging-Abnahme
+
+Die Arbeitsliste der Schreibkraft führt zum Diktat, der Zurück-Pfeil zeigt nach links und der Avatar verwendet Buchstaben. Bei der KI-Dokumenterstellung erscheint die erwartete Wartezeit. Der Schreibplatz lädt Vorlagen beim Öffnen der Auswahl. Die Staging-Abnahme steht aus.
+
 ## C8-M6 – Sekretariat in allen Ansichten
 
 Aufnahmen, Arbeitsliste, Archiv, Diktatdetails, Schreibplatz und Verwaltung verwenden «Sekretariat» oder «Sekretariate» für Empfängergruppen. Gespeicherte Namen bleiben erhalten. Die Staging-Abnahme steht aus.

@@ -46,6 +46,7 @@ const LABELS = {
     'clinic.pools.retry': 'Erneut versuchen',
     'clinic.pools.empty': 'Keine Mitglieder',
     'clinic.pools.stale': 'Laden Sie die Pools neu und wiederholen Sie die Änderung.',
+    'clinic.pools.revision': 'Stand',
 };
 
 export function label(key) {

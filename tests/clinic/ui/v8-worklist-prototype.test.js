@@ -184,6 +184,11 @@ describe('V8 worklist controller', () => {
 describe('V8 prototype markup', () => {
     const tpl = WorklistView.template;
 
+    it('points the back button «Zurück zu Aufnahmen» to the left (C8-MIN m4)', () => {
+        expect(tpl).toContain(">← Zurück zu Aufnahmen</button>");
+        expect(tpl).not.toContain('→');
+    });
+
     it('ellipsizes the priority text and exposes its full value in the title', () => {
         expect(cellText(row('1', { priority: 0 }), 'priority')).toBe('Bei Gelegenheit');
         expect(tpl).toMatch(/class="prio"[^>]*:title="c\.cell\(item\.row, col\.key\)"><span>{{ c\.cell\(item\.row, col\.key\) }}/);

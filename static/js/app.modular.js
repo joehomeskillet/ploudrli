@@ -3178,10 +3178,13 @@ document.addEventListener('DOMContentLoaded', async () => {
             const probeClinicAdmin = () => {
                 if (!clinicMenu) return Promise.resolve(null);
                 if (!clinicAdminProbe) {
-                    clinicAdminProbe = Promise.all(clinicAdminViews.map((entry) => (entry.admin ? clinicAdminClient : clinicWorklist.client).request(entry.probe)))
+                    clinicAdminProbe = Promise.all(clinicAdminViews.map((entry) => {
+                        if (entry.admin && !clinicAdminUser.is_admin) return { outcome: 'permission' };
+                        return (entry.admin ? clinicAdminClient : clinicWorklist.client).request(entry.probe);
+                    }))
                         .then((results) => {
                             const access = {};
-                            // Withheld only when the API refuses the account (401/403); a missing route or a network error leaves the page to show its own state.
+                            // Refused pages stay hidden; a missing route or network error leaves the page to show its own state.
                             clinicAdminViews.forEach((entry, index) => { access[entry.view] = results[index].outcome !== 'permission'; });
                             clinicAdminAccess.value = access;
                             return access;

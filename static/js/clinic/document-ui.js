@@ -267,7 +267,7 @@ export const DictationDocument = {
     </template>
 
     <template v-else-if="pending(status)">
-      <p role="status">Das Dokument wird erstellt …</p>
+      <p role="status">Das Dokument wird erstellt … Das dauert bis zu 2 Minuten.</p>
     </template>
 
     <template v-else-if="doc">

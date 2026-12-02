@@ -202,6 +202,10 @@ def test_withheld_page_is_hidden_and_not_shown_on_403(live_server, browser):
 def test_non_admin_gets_no_admin_page_and_no_menu_entry(live_server, browser):
     base, _ids = live_server
     page, js_errors = _login(browser, base, LEAD_EMAIL)
+    admin_requests = []
+    page.on("request", lambda req: admin_requests.append(req.url) if req.url.startswith((
+        base + "/admin", base + "/api/admin/",
+    )) else None)
     page.goto(base + "/" + PAGES["clinic-admin-users"][0])
     _mounted(page)
     page.locator("[data-testid=clinic-admin-denied]").wait_for(state="visible", timeout=30000)
@@ -209,6 +213,7 @@ def test_non_admin_gets_no_admin_page_and_no_menu_entry(live_server, browser):
     assert page.locator("[data-testid=clinic-admin-breadcrumb]").inner_text().replace("\n", " ").endswith("Benutzer und Rollen")
     page.locator("[data-user-menu-toggle]").first.click()
     assert page.locator('[data-user-menu-dropdown] a[href^="/admin"]').count() == 0
+    assert not admin_requests, admin_requests
     assert not js_errors, js_errors
 
 
