@@ -35,15 +35,34 @@ To test the service setup behind #409 (no `PRELOAD_MODEL` in the service's
 It runs in two places:
 
 - `test.yml`, job `browser-smoke`: Speakr from source via `run_speakr.py`, after `PRODUCTION=1 python scripts/download_offline_deps.py`, exactly as the image build downloads the vendor files.
-- `docker-publish.yml`, job `smoke-lite`: the lite image, built for amd64 and started with `smoke_env.py`'s settings, before either image is pushed.
+- `test.yml`, job `image-smoke`: the locally built amd64 candidate, started with `smoke_env.py`'s settings on a fresh PostgreSQL database. The job provisions a clinic administrator inside the running container.
 
-By hand (Speakr running at the URL, with Playwright installed):
+To run from source with Playwright installed, give the launcher and browser the same generated account:
 
 ```bash
-python tests/e2e/smoke_env.py > smoke.env                      # for docker run --env-file
-python tests/e2e/run_speakr.py --port 8899 &                   # or: from source
-SPEAKR_BROWSER_SMOKE=1 SPEAKR_BASE_URL=http://127.0.0.1:8899 \
-  pytest tests/e2e/test_browser_smoke.py -q --noconftest -rs
+(
+  set -eu
+  work=$(mktemp -d)
+  server=
+  cleanup() {
+    if [ -n "$server" ]; then
+      kill "$server" 2>/dev/null || true
+      wait "$server" 2>/dev/null || true
+    fi
+    rm -rf -- "$work"
+  }
+  trap cleanup EXIT
+  trap 'exit 1' HUP INT TERM
+  python tests/e2e/smoke_account.py --write-env "$work/account.env"
+  source "$work/account.env"
+  export SPEAKR_SMOKE_USER SPEAKR_SMOKE_PASSWORD
+  python tests/e2e/run_speakr.py --port 8899 --workdir "$work" &
+  server=$!
+  curl -fs --retry 60 --retry-connrefused --retry-delay 1 --max-time 2 \
+    --retry-max-time 60 -o /dev/null http://127.0.0.1:8899/login
+  SPEAKR_BROWSER_SMOKE=1 SPEAKR_BASE_URL=http://127.0.0.1:8899 \
+    pytest tests/e2e/test_browser_smoke.py -q --noconftest -rs
+)
 ```
 
 `--noconftest` keeps the repository's `conftest.py`, which imports the app, out of a run that only needs Playwright.

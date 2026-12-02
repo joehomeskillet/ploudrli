@@ -273,7 +273,10 @@ jobs:
 
       - name: Start Ploudrli from source (config/env.whisperx.example)
         run: |
-          python tests/e2e/run_speakr.py --port 8899 --workdir /tmp/ploudrli-smoke > /tmp/ploudrli.log 2>&1 &
+          python tests/e2e/smoke_account.py --write-env "$RUNNER_TEMP/smoke-account.env"
+          set -a
+          source "$RUNNER_TEMP/smoke-account.env"
+          python tests/e2e/run_speakr.py --port 8899 --workdir "$RUNNER_TEMP/ploudrli-smoke" > /tmp/ploudrli.log 2>&1 &
           for _ in $(seq 1 90); do curl -fs -o /dev/null http://127.0.0.1:8899/login && break; sleep 2; done
           curl -fs -o /dev/null http://127.0.0.1:8899/login
 
@@ -281,7 +284,10 @@ jobs:
         env:
           SPEAKR_BROWSER_SMOKE: '1'
           SPEAKR_BASE_URL: http://127.0.0.1:8899
-        run: pytest tests/e2e/test_browser_smoke.py tests/e2e/test_*_ui.py -q -p no:cacheprovider --noconftest -rs
+        run: |
+          set -a
+          source "$RUNNER_TEMP/smoke-account.env"
+          pytest tests/e2e/test_browser_smoke.py tests/e2e/test_*_ui.py -q -p no:cacheprovider --noconftest -rs
 
       # These tests start their own clinic-mode Flask servers. They can run
       # even if the separate upstream browser or its seeded server failed.
@@ -358,10 +364,13 @@ jobs:
           test -n "$CANDIDATE"
           echo "Candidate image: $CANDIDATE"
           docker image inspect --format '{{.Id}}' "$CANDIDATE"
-          python3 tests/e2e/smoke_env.py --database-uri postgresql://speakr:speakr@127.0.0.1:5432/speakr_smoke > smoke.env
-          docker run -d --name ploudrli-smoke --network host --env-file smoke.env "$CANDIDATE"
+          python3 tests/e2e/smoke_account.py --write-env "$RUNNER_TEMP/smoke-account.env"
+          python3 tests/e2e/smoke_env.py --database-uri postgresql://speakr:speakr@127.0.0.1:5432/speakr_smoke > "$RUNNER_TEMP/smoke.env"
+          docker run -d --name ploudrli-smoke --network host --env-file "$RUNNER_TEMP/smoke.env" "$CANDIDATE"
           for _ in $(seq 1 90); do curl -fs -o /dev/null http://127.0.0.1:8899/login && break; sleep 2; done
           curl -fs -o /dev/null http://127.0.0.1:8899/login
+          docker exec -i --env-file "$RUNNER_TEMP/smoke-account.env" -e SPEAKR_SKIP_BACKGROUND_TASKS=true \
+            ploudrli-smoke python - < tests/e2e/smoke_account.py
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -377,7 +386,10 @@ jobs:
         env:
           SPEAKR_BROWSER_SMOKE: '1'
           SPEAKR_BASE_URL: http://127.0.0.1:8899
-        run: pytest tests/e2e/test_image_smoke.py -q -p no:cacheprovider --noconftest -rs
+        run: |
+          set -a
+          source "$RUNNER_TEMP/smoke-account.env"
+          pytest tests/e2e/test_image_smoke.py -q -p no:cacheprovider --noconftest -rs
 
       - name: Container log
         if: always()
