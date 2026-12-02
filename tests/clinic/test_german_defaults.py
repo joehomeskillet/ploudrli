@@ -3,9 +3,12 @@
 import re
 import uuid
 
+from lxml import html
+
 from src.app import app, db
 from src.models import User
 from src.utils.localization import api_error, default_language, request_language, translate
+from tests.clinic.clinic_support import csrf_header
 
 
 def _saved_user(**kwargs):
@@ -72,9 +75,23 @@ def test_login_page_is_german_before_login(clinic_on):
     assert 'Anmelden' in html or 'Benutzername' in html or 'Passwort' in html
 
 
-def test_login_page_honours_browser_language_in_clinic_mode(clinic_on):
+def test_login_page_stays_german_with_an_english_browser(clinic_on):
     response = app.test_client().get('/login', headers={'Accept-Language': 'en'})
-    assert re.search(r'<html[^>]*\blang="en"', response.get_data(as_text=True))
+    assert response.status_code == 200
+    page = html.fromstring(response.data)
+    assert page.get('lang') == 'de'
+    assert page.xpath('string(//title)') == 'Anmelden - Ploudrli'
+    assert page.xpath('string(//label[@for="password"])') == 'Passwort'
+    assert page.xpath('//form[@method="POST"]//input[@type="submit"]/@value') == ['Anmelden']
+
+
+def test_login_validation_stays_german_with_an_english_browser():
+    client = app.test_client()
+    response = client.post('/login', data={'password': ''},
+                           headers={**csrf_header(client), 'Accept-Language': 'en'})
+    assert response.status_code == 200
+    page = html.fromstring(response.data)
+    assert page.xpath('//span[@class="text-status error"]/text()') == ['Dieses Feld ist erforderlich.']
 
 
 def test_login_page_is_german_without_clinic_mode(clinic_off):

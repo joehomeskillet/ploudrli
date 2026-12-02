@@ -27,14 +27,14 @@ auth_bp = Blueprint('auth', __name__)
 
 @auth_bp.context_processor
 def inject_page_translation():
-    """Server-side text for the sign-in pages (login).
+    """Server-side text for the authentication pages.
 
     These pages are plain forms that work without JavaScript, so their text
     is translated here rather than by i18n.js: ``t('key', name=value)`` in
-    the viewer's language (their interface language when signed in, else
-    the browser's Accept-Language), and ``page_language`` for <html lang>.
+    the user's interface language when signed in, or German before sign-in.
+    ``page_language`` provides the matching <html lang>.
     """
-    language = request_language()
+    language = request_language() if current_user.is_authenticated else default_language()
     return {
         't': lambda key, **params: translate(key, language, **params),
         'page_language': language,
@@ -84,7 +84,9 @@ def rate_limit(limit_string):
 
 class ClinicLoginForm(FlaskForm):
     email = StringField('Loginname oder E-Mail')
-    password = PasswordField('Passwort', validators=[DataRequired(message=LazyTranslation('server.form.required'))])
+    password = PasswordField('Passwort', validators=[
+        DataRequired(message=LazyTranslation('server.form.required', language=default_language())),
+    ])
     submit = SubmitField('Anmelden')
 
 
