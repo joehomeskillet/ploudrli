@@ -289,10 +289,11 @@ def test_runner_dry_run_enforces_read_only_transaction_and_pool_return(scene):
         assert apply_app.config["SQLALCHEMY_ENGINE_OPTIONS"] == {}
         with read_only_app.app_context():
             assert db.session.execute(text("SHOW transaction_read_only")).scalar() == "on"
-            with pytest.raises(InternalError, match="read-only transaction"):
+            with pytest.raises(InternalError) as error:
                 db.session.execute(
                     Recording.__table__.update().where(Recording.id == scene.done).values(status='FAILED')
                 )
+            assert error.value.orig.pgcode == "25006"
             db.session.rollback()
         # Connection returned to pool cleanly; next checkout re-applies read-only transaction.
         with read_only_app.app_context():
