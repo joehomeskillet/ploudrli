@@ -48,7 +48,8 @@ def _user(made, **extra):
     policy = identity.ClinicAccountPolicy(user_id=user.id, status="active", login_policy="local_only")
     db.session.add(policy)
     db.session.commit()
-    made.extend([user, policy])
+    # clinic_isolation deletes test accounts after their pool-history entries.
+    made.append(policy)
     return user
 
 
