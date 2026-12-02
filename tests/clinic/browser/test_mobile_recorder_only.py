@@ -177,10 +177,14 @@ def test_pause_leave_resume_and_send(browser, mobile_send_server, size, theme):
 
 
 @pytest.mark.parametrize("size", support.MOBILE_VIEWPORTS)
-def test_private_recording_can_resume_without_forwarding(browser, app_base, role_states, size):
-    with browser.browser_type.launch(executable_path=os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE") or None,
-                                    args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"]) as capture_browser:
-        with capture_browser.new_context(storage_state=role_states["author"], **context_options(size)) as context:
+def test_private_recording_can_resume_without_forwarding(browser, tmp_path, size):
+    # Saving a private recording persists it in the author's list.
+    with support.serve_app(tmp_path, support.SERVER) as app_base, browser.browser_type.launch(
+        executable_path=os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE") or None,
+        args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
+    ) as capture_browser:
+        state = support.login(capture_browser, app_base, support.ROLES["author"])
+        with capture_browser.new_context(storage_state=state, **context_options(size)) as context:
             page = context.new_page()
             page.goto(app_base + "/#/neu")
             page.get_by_test_id("rec-start-notiz").click()
