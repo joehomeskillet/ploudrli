@@ -85,6 +85,8 @@ def test_navigation_stays_in_place_across_dictation_views(live_server, width, he
                     tab = nav.get_by_test_id(f"clinic-dictation-link-{view}")
                     tab.click()
                     expect(tab).to_have_attribute("aria-current", "page")
+                if view == "review":
+                    expect(page.get_by_test_id("clinic-review-view")).to_have_attribute("aria-busy", "false")
                 back = (
                     page.get_by_role("button", name="Zurück zum Editor", exact=True)
                     if view == "detail" else back_to_worklist
