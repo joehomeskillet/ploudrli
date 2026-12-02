@@ -244,7 +244,7 @@ def test_binding_names_the_current_transcript_head(api):
 
 
 def test_workflow_actions_are_withheld_when_the_policy_denies_them(api):
-    DENIED.update({'clinic.review', 'clinic.accept', 'clinic.reopen', 'clinic.release'})
+    DENIED.update({'clinic.submit_for_acceptance', 'clinic.accept', 'clinic.reopen', 'clinic.release'})
     data = _with_status(api, workflow.TO_ACCEPT, acceptance_required=True)
     assert data['allowed_actions'] == ['archive']
     assert data['transitions'] == dict(archive=workflow.TO_ARCHIVE)

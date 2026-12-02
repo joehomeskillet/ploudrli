@@ -48,7 +48,7 @@ def _problem(status: int) -> Response:
 # Workflow action -> (policy permission, workflow trigger); same table as workflow_actions
 # and workflow_finalize, so the header offers exactly what the command endpoints accept.
 _ACTIONS = {
-    'submit': ('clinic.review', 'complete'),
+    'submit': ('clinic.submit_for_acceptance', 'complete'),
     'accept': ('clinic.accept', 'accept'),
     'reject': ('clinic.accept', 'reject'),
     'reopen': ('clinic.reopen', 'reopen'),

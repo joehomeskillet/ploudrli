@@ -20,7 +20,7 @@ from src.models import Recording
 from src.services.audit import record_in_tx
 
 _COMMANDS = {
-    "submit": ("clinic.review", "complete"),
+    "submit": ("clinic.submit_for_acceptance", "complete"),
     "accept": ("clinic.accept", "accept"),
     "reject": ("clinic.accept", "reject"),
     "reopen": ("clinic.reopen", "reopen"),
