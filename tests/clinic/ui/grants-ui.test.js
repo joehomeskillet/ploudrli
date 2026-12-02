@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
+import { label as poolLabel } from '../../../static/js/clinic/pools-ui.js';
 import {
     createGrantsStore, effectiveActions, idList, loadGrantUsers, validateDraft, label, statusSurface, GRANTS_TEMPLATE,
 } from '../../../static/js/clinic/grants-ui.js';
@@ -15,6 +16,20 @@ const SNAP = (rev) => ok({
     ],
 });
 const DRAFT = { effect: 'allow', scope: 'pool', poolId: ' p2 ', actions: ['export', 'view'] };
+
+it('renders clinic labels without requesting missing global translations', () => {
+    const translate = vi.fn(() => 'Abbrechen');
+    vi.stubGlobal('window', { i18n: { t: translate } });
+    try {
+        expect(label('clinic.grants.scope.label')).toBe('Geltungsbereich');
+        expect(poolLabel('clinic.pools.staffTeams')).toBe('Sekretariate');
+        expect(translate).not.toHaveBeenCalled();
+        expect(poolLabel('common.cancel')).toBe('Abbrechen');
+        expect(translate).toHaveBeenCalledWith('common.cancel');
+    } finally {
+        vi.unstubAllGlobals();
+    }
+});
 
 function setup(writeResults, options, rev = 2) {
     const client = {

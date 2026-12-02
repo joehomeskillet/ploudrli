@@ -50,12 +50,13 @@ const LABELS = {
 };
 
 export function label(key) {
+    if (Object.hasOwn(LABELS, key)) return LABELS[key];
     const i18n = typeof window !== 'undefined' ? window.i18n : undefined;
     if (i18n && typeof i18n.t === 'function') {
         const text = i18n.t(key);
         if (text && text !== key) return text;
     }
-    return LABELS[key] || key;
+    return key;
 }
 
 function newId() {
