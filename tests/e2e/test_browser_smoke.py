@@ -251,7 +251,7 @@ def test_admin_account_editor_shows_last_active(clinic_account_page):
         else:
             assert stamp is None
             shown = "Noch nie"
-        view.get_by_placeholder("Anmeldename oder E-Mail").fill(email)
+        view.get_by_role("searchbox", name="Suche", exact=True).fill(email)
         playwright_api.expect(table.locator("tbody td[id$='-email']")).to_have_text([email])
         table.get_by_role("button", name=f"Bearbeiten: {account['username']}", exact=True).click()
         playwright_api.expect(view.get_by_text(f"Zuletzt aktiv: {shown} ·", exact=False)).to_be_visible()
@@ -315,7 +315,7 @@ def test_admin_account_sorting(clinic_account_page):
             sort.select_option("email:asc")
         assert cells.all_text_contents() == before
         with page.expect_response(lambda r: list_request(r, "email", "asc", search=ADMIN_EMAIL)) as received:
-            view.get_by_placeholder("Anmeldename oder E-Mail").fill(ADMIN_EMAIL)
+            view.get_by_role("searchbox", name="Suche", exact=True).fill(ADMIN_EMAIL)
         current = received.value.json()
         assert current["users"]
         assert_rows(current)
