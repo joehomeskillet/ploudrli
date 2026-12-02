@@ -42,6 +42,7 @@ SEED = f"""
     from docx import Document as _Document
     from io import BytesIO as _BytesIO
     from src.clinic.presets import ClinicTemplate
+    from src.clinic.models import ClinicDictationSummary
     _letter = _Document()
     _letter.sections[0].header.paragraphs[0].text = {HEADER!r}
     _letter.sections[0].footer.paragraphs[0].text = {FOOTER!r}
@@ -65,7 +66,9 @@ SEED = f"""
                                       origin_ref="device:synthetic")
     db.session.add(private_original)
     db.session.flush()
-    add_asr_revision(private, private_original, "Gruppensitzung zur Rückfallprophylaxe.", "model:synthetic")
+    revision = add_asr_revision(private, private_original, "Gruppensitzung zur Rückfallprophylaxe.", "model:synthetic")
+    db.session.add(ClinicDictationSummary(dictation_id=private.id, revision_id=revision.id,
+                                          body="Die Gruppe besprach die nächsten Schritte."))
     init_audio_revision(private, private_original, 4000)
 """
 
@@ -238,6 +241,35 @@ def test_private_owner_downloads_markdown_and_word(browser, document_base, state
         assert "Tagebuch führen" in body
         assert "ENTWURF" not in body  # private types never carry the draft mark
         assert errors == []
+
+
+@pytest.mark.parametrize("width", (820, 1280, 1440))
+def test_private_result_uses_the_available_width(browser, document_base, states, width):
+    with _desktop(browser, states["author"]) as context:
+        page = context.new_page()
+        page.set_viewport_size({"width": width, "height": 900})
+        support._open_shell_view(page, document_base, "#/aufnahmen")
+        page.locator(f'[data-testid=open-link][data-id="{PRIVATE_ID}"]').click()
+        result = page.get_by_test_id("clinic-private-recording")
+        text = result.get_by_role("region", name="Text", exact=True)
+        summary = result.locator("details", has=page.get_by_text("Zusammenfassung", exact=True))
+        document = result.get_by_test_id("dictation-document")
+        for card in (text, summary, document):
+            expect(card).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
+        expect(summary).to_contain_text("Die Gruppe besprach die nächsten Schritte.")
+
+        frame = result.bounding_box()
+        transcript, overview, word = [card.bounding_box() for card in (text, summary, document)]
+        assert frame["width"] >= width * 0.9
+        assert result.evaluate("el => el.scrollWidth <= el.clientWidth")
+        if width >= 1024:
+            assert abs(word["y"] - transcript["y"]) <= 1
+            assert word["x"] >= transcript["x"] + transcript["width"]
+            assert abs(overview["x"] - transcript["x"]) <= 1
+            assert overview["y"] >= transcript["y"] + transcript["height"]
+        else:
+            assert word["y"] >= overview["y"] + overview["height"]
+            assert word["width"] >= frame["width"] * 0.95
 
 
 def test_sekretariat_does_not_see_the_private_recording(browser, document_base, states):
