@@ -353,6 +353,77 @@ def recorder_author(browser, app_base):
     return support.login(browser, app_base, support.ROLES["author"])
 
 
+@pytest.mark.parametrize("size", ("1440x900", "390x844"))
+@pytest.mark.parametrize("theme", support.THEMES)
+def test_more_settings_summary_has_button_styling(browser, app_base, recorder_author, size, theme):
+    width, _ = support.RECORDER_VIEWPORTS[size]
+    context = browser.new_context(storage_state=recorder_author, **support.recorder_context_options(size),
+                                  **support.theme_context_options(theme))
+    try:
+        context.add_init_script(support.theme_init_script(theme))
+        page = context.new_page()
+        support.navigation.show_recording(page, app_base, recorder_only=size in support.MOBILE_VIEWPORTS)
+        view = page.get_by_test_id("clinic-recording-view")
+        details = view.locator(".recorder-setup-settings .recorder-settings")
+        summary = details.locator("summary")
+        expect(summary.locator("span").first).to_have_text("Weitere Einstellungen")
+        expect(details).not_to_have_attribute("open", "")
+        summary.focus()
+        expect(summary).to_be_focused()
+        assert summary.evaluate("el => el.matches(':focus-visible')")
+        metrics = summary.evaluate("""el => {
+            const style = getComputedStyle(el);
+            const rect = el.getBoundingClientRect();
+            const color = value => {
+                const zeroAlpha = value.startsWith("rgba(") && value.endsWith(", 0)");
+                return zeroAlpha || value.endsWith(" / 0)") ? "transparent" : value;
+            };
+            let surface = el.parentElement;
+            while (surface.parentElement && color(getComputedStyle(surface).backgroundColor) === "transparent") {
+                surface = surface.parentElement;
+            }
+            return {
+                surfaceColor: color(getComputedStyle(surface).backgroundColor),
+                width: rect.width,
+                height: rect.height,
+                borderWidth: style.borderTopWidth,
+                borderStyle: style.borderTopStyle,
+                borderColor: color(style.borderTopColor),
+                backgroundColor: color(style.backgroundColor),
+                outlineWidth: style.outlineWidth,
+                outlineStyle: style.outlineStyle,
+                outlineColor: color(style.outlineColor),
+            };
+        }""")
+        if out := os.environ.get("RD01_ARTIFACTS"):
+            stem = Path(out) / f"c8-button-{size}-{theme}-focus"
+            stem.parent.mkdir(parents=True, exist_ok=True)
+            page.screenshot(path=stem.with_suffix(".png"), full_page=True, animations="disabled", caret="hide")
+
+        summary.press("Enter")
+        expect(details).to_have_attribute("open", "")
+        expect(view.get_by_test_id("vox-toggle")).to_be_visible()
+        summary.press("Space")
+        expect(details).not_to_have_attribute("open", "")
+        expect(view.get_by_test_id("vox-toggle")).to_be_hidden()
+        print(f"C8-BUTTON {size} {theme}: {metrics}")
+
+        minimum = 48 if width == 390 else 44
+        assert metrics["width"] >= minimum and metrics["height"] >= minimum
+        invisible = {"transparent", metrics["surfaceColor"]}
+        assert metrics["outlineColor"] not in invisible
+        assert metrics["outlineStyle"] not in {"none", "hidden"} and float(metrics["outlineWidth"][:-2]) > 0
+        has_border = (
+            metrics["borderStyle"] not in {"none", "hidden"}
+            and float(metrics["borderWidth"][:-2]) > 0
+            and metrics["borderColor"] not in invisible
+        )
+        has_fill = metrics["backgroundColor"] not in invisible
+        assert has_border or has_fill, metrics
+    finally:
+        context.close()
+
+
 @pytest.mark.parametrize("size", support.VIEWPORTS)
 @pytest.mark.parametrize("theme", support.THEMES)
 def test_ploudrli_recorder_states(browser, app_base, recorder_author, size, theme):

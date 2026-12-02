@@ -11,6 +11,9 @@ Die Ergebnisansicht von Notizen und Sitzungen nutzt die verfügbare Inhaltsbreit
 Die Arbeitsliste der Schreibkraft führt zum Diktat, der Zurück-Pfeil zeigt nach links und der Avatar verwendet Buchstaben. Bei der KI-Dokumenterstellung erscheint die erwartete Wartezeit. Der Schreibplatz lädt Vorlagen beim Öffnen der Auswahl. Die Staging-Abnahme steht aus.
 
 Die Fachrechte- und Poolansichten verwenden ihre deutschen Klinikbeschriftungen direkt. Der Browsernachtest prüft auch ein Konto mit einer Ziffer im Namen.
+## C8-BUTTON – Weitere Einstellungen als Schaltfläche
+
+Auf «Neue Aufnahme» verwendet der Aufklappbereich «Weitere Einstellungen» die vorhandene Klinik-Schaltflächengestaltung mit Rahmen und Fläche. Das native `details/summary` bleibt erhalten und öffnet per Enter und Leertaste. Vier lokale Chromium-Fälle bei 390 und 1440 Pixeln in heller und dunkler Darstellung belegen 71 Pixel Höhe, sichtbaren Fokus und die Tastaturbedienung. Die 38 Tests der Aufnahme-Browserdatei und 3158 Frontendtests bestanden mit synthetischen Daten. Die Staging-Abnahme steht aus.
 
 ## C8-M6 – Sekretariat in allen Ansichten
 

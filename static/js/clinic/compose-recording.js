@@ -2040,7 +2040,7 @@ export const RECORDING_TEMPLATE = `
               </select>
             </div>
             <details class="recorder-settings">
-              <summary>
+              <summary class="button">
                 <span>Weitere Einstellungen</span>
                 <small class="recorder-settings-summary">Stimmsteuerung {{ m.voxEnabled ? 'ein' : 'aus' }}<template v-if="captureFormat !== 'Automatisch'"> · Format {{ captureFormat }}</template></small>
               </summary>
