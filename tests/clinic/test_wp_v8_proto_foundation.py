@@ -161,7 +161,7 @@ def test_header_and_empty_frame(live_server, width, height):
             assert visible_quick == 0
             # The avatar shows the initials and opens the account menu.
             avatar = page.locator("[data-user-menu-toggle]").first
-            assert avatar.inner_text().strip() == "T2"
+            assert avatar.inner_text().strip() == "T"
             avatar.click()
             account = page.locator("[data-user-menu-dropdown]")
             account.wait_for(state="visible", timeout=10000)

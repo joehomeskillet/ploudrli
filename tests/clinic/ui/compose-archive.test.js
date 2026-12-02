@@ -187,7 +187,7 @@ describe('archive action boundaries', () => {
         expect(source).not.toMatch(/c\.(delete|remove|reopen|restore)\(/);
         const labels = [...ArchiveView.template.matchAll(/<button[^>]*>\s*(?:\{\{ ([^}]+) \}\}|([^<]*))/g)].map((m) => (m[1] || m[2] || '').trim());
         expect(labels.filter(Boolean).sort()).toEqual(
-            ['c.text.apply', 'c.text.back', 'c.text.removeFilter', 'c.text.reset', 'c.text.retry', 'c.text.more', 'c.text.open'].sort(),
+            ['c.text.apply', '← {{ c.text.back }}', 'c.text.removeFilter', 'c.text.reset', 'c.text.retry', 'c.text.more', 'c.text.open'].sort(),
         );
     });
 

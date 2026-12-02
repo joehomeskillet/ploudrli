@@ -166,6 +166,7 @@ def test_render_recordings_rows_and_empty(browser, app_base, role_states, size, 
         **support.recorder_context_options(size), storage_state=role_states['author'],
         service_workers='block', **support.theme_context_options(theme),
     )
+    page = None
     try:
         context.add_init_script(support.theme_init_script(theme))
         page = context.new_page()
@@ -248,6 +249,10 @@ def test_render_recordings_rows_and_empty(browser, app_base, role_states, size, 
         expect(records.get_by_test_id('reset')).to_be_visible()
         _capture(page, f'aufnahmen-{size}-{theme}-empty')
     finally:
+        # A mixed_states handler still fetching when the context closes fails with "Request context
+        # disposed"; Playwright re-raises that in the next test's first call (FX-FLAKY-RP).
+        if page is not None:
+            page.unroute_all(behavior='ignoreErrors')
         context.close()
 
 

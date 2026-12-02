@@ -4,12 +4,22 @@
 
 Der Gestaltungsvorschlag für 390 und 1440 px zeigt die Anmeldung als Hauptaktion. Personen mit einem Einmalcode können ihr Konto in einem eigenen Formular aktivieren. Beide Ansichten verwenden auch bei englischer Browsersprache Deutsch (Q-51). Der Auftraggeber hat den Entwurf am 2. Dezember 2026 für Staging freigegeben und eine gezielte Prüfung des Loginpakets gewünscht. Die bestehende Markenfusszeile bleibt sichtbar. Das Persona-Panel lieferte wegen HTTP 429 keine Rückmeldung.
 
+Der Login wurde lokal mit 120 gezielten Tests geprüft und am 2. Dezember 2026 auf Staging ausgeliefert (Commit `9ac40a8ca`). Der öffentliche Nachtest bei 390 und 1440 px bestätigte die beiden deutschen Ansichten im englischen Browser, die Tab-Reihenfolge und die Markenfusszeile.
+
 ## B1 – Korrektur zur Abnahme einreichen
 
 Eine zugewiesene Schreibkraft mit Bearbeitungsrecht kann einen korrigierten Bericht ihres Sekretariats unter «Details» zur Abnahme einreichen. Die Abnahme und das Fertigstellen benötigen weiterhin das Freigaberecht. Die Staging-Abnahme steht aus.
 ## UX-PRIVAT-BREITE – Ergebnis einer privaten Aufnahme
 
 Die Ergebnisansicht von Notizen und Sitzungen nutzt die verfügbare Inhaltsbreite. Ab 1024 px stehen Transkription und Zusammenfassung links und das Word-Dokument rechts. In schmaleren Desktopfenstern erscheinen die Karten untereinander. Der Browsertest prüft die Anordnung mit synthetischen Daten bei 820, 1280 und 1440 px.
+## C8-MIN – Korrekturen aus der Staging-Abnahme
+
+Die Arbeitsliste der Schreibkraft führt zum Diktat, der Zurück-Pfeil zeigt nach links und der Avatar verwendet Buchstaben. Bei der KI-Dokumenterstellung erscheint die erwartete Wartezeit. Der Schreibplatz lädt Vorlagen beim Öffnen der Auswahl. Die Staging-Abnahme steht aus.
+
+Die Fachrechte- und Poolansichten verwenden ihre deutschen Klinikbeschriftungen direkt. Der Browsernachtest prüft auch ein Konto mit einer Ziffer im Namen.
+## C8-BUTTON – Weitere Einstellungen als Schaltfläche
+
+Auf «Neue Aufnahme» verwendet der Aufklappbereich «Weitere Einstellungen» die vorhandene Klinik-Schaltflächengestaltung mit Rahmen und Fläche. Das native `details/summary` bleibt erhalten und öffnet per Enter und Leertaste. Vier lokale Chromium-Fälle bei 390 und 1440 Pixeln in heller und dunkler Darstellung belegen 71 Pixel Höhe, sichtbaren Fokus und die Tastaturbedienung. Die 38 Tests der Aufnahme-Browserdatei und 3158 Frontendtests bestanden mit synthetischen Daten. Die Staging-Abnahme steht aus.
 
 ## C8-M6 – Sekretariat in allen Ansichten
 

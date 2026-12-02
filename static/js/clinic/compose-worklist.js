@@ -1292,10 +1292,10 @@ export const WorklistView = {
       <p v-else-if="exactTarget" class="subtitle">Ausgewähltes Diktat</p>
     </div>
     <div v-if="exactTarget" class="page-actions">
-      <button type="button" class="btn btn--quiet cl-load-action" @click="$emit('show-recordings')">Zurück zu Aufnahmen</button>
+      <button type="button" class="btn btn--quiet cl-load-action" @click="$emit('show-recordings')">← Zurück zu Aufnahmen</button>
       <button type="button" class="btn btn--quiet cl-load-action" @click="$emit('show-worklist')">Alle Einträge anzeigen</button>
     </div>
-    <a v-else-if="!caseView" href="/#/neu" data-testid="start-recording" class="button primary">
+    <a v-else-if="!caseView && currentUser.role !== 'typist'" href="/#/neu" data-testid="start-recording" class="button primary">
       <i class="fa-solid fa-microphone" aria-hidden="true"></i> Aufnahme starten
     </a>
   </div>
@@ -1365,7 +1365,7 @@ export const WorklistView = {
                 <h2>{{ teamNames ? c.text.emptyInTeams : c.text.empty }}</h2>
                 <p v-if="teamNames">{{ teamNames }}</p>
               </div>
-              <a href="/#/aufnahmen" class="btn primary cl-load-action">{{ c.text.recordings }}</a>
+              <a href="/#/aufnahmen" class="cl-load-action" :class="currentUser.role === 'typist' ? 'btn btn--quiet' : 'btn primary'">{{ c.text.recordings }}</a>
             </div>
             <div v-else-if="!c.refresh.hasLoaded.value && !c.loadFailed.value" class="record-empty" data-layout="cl-state" role="status" aria-live="polite" data-testid="loading-state">
               <div class="empty-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg></div>

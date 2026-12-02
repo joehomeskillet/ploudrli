@@ -48,6 +48,14 @@ function failing(status, outcome) {
 const draft = () => ({ name: 'Bericht', scope: 'user', scopeId: '7', mimeType: ODT, bytes: new Uint8Array([1, 2, 3]), marker: '[[TEXT]]' });
 
 describe('templates ui', () => {
+    it('shows an empty picker for an unavailable dictation scope, without requesting unscoped templates', async () => {
+        const client = fakeClient({ request: vi.fn(async () => ({ status: 404, code: 'not_found' })) });
+        const manager = createTemplatesManager({ client, dictationId: 'd-1' });
+        expect(await manager.load()).toMatchObject({ ok: true });
+        expect(manager.state).toMatchObject({ loaded: true, items: [] });
+        expect(client.request.mock.calls).toEqual([['/templates?dictation_id=d-1']]);
+    });
+
     it('loads versions, selects and keeps the full history', async () => {
         const { manager } = await loaded();
         expect(manager.state.status).toBe('success');

@@ -189,7 +189,9 @@ export function createTemplatesManager(options) {
         }
         const row = await client.request(TEMPLATES + scopeQuery);
         if (caseScoped && request !== listRequest) return refuse('cancelled');
-        if (row.outcome !== 'ok') return failure(row, 'permission');
+        // No dictation-scoped templates are visible (e.g. it is not assigned to this typist).
+        const unavailable = caseScoped && row.status === 404 && row.code === 'not_found';
+        if (row.outcome !== 'ok' && !unavailable) return failure(row, 'permission');
         const rows = (row.data && row.data.items) || [];
         for (const item of state.items) if (!rows.some((next) => next.id === item.id)) item.active = false;
         merge(rows);

@@ -12,6 +12,8 @@ Ploudrli: standalone web-only clinic dictation app for Klinik Südhang. Historic
 
 `clinic-spec/CLAUDE.md` is the binding work order. It takes precedence over this file and over every other spec or planning document; if they disagree, follow `clinic-spec/CLAUDE.md`.
 
+When Ploudrli needs a new feature or UI pattern, check the sibling project `../flask-tabler-starter` (relative to the main checkout). Reuse suitable components, templates and tests within Ploudrli’s existing stack and clinic rules.
+
 ## Hard boundaries
 
 - No native dictation client. No Windows, Electron, Tauri or WPF dictation app, no browser extension, no native messaging, no localhost tunnel.

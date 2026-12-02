@@ -22,7 +22,7 @@ def test_details_return_and_reload_draft(browser, app_base, role_states):
         text = editor.get_by_test_id("text")
         trigger = editor.get_by_test_id("clinic-dictation-link-detail")
         details = page.get_by_test_id("clinic-dictation-mount")
-        back = details.get_by_test_id("clinic-dictation-back")
+        back = details.get_by_role("button", name="Zurück zum Editor", exact=True)
         writes = []
         page.on("request", lambda req: writes.append(req.url) if req.method != "GET"
                 and f"/dictations/{dictation}/" in req.url
@@ -46,6 +46,7 @@ def test_details_return_and_reload_draft(browser, app_base, role_states):
         expect(text).to_have_value(DRAFT)
         back.click()
         expect(trigger).to_be_focused()
+        expect(text).to_have_value(DRAFT)
         page.evaluate("history.forward()")
         expect(back).to_be_focused()
         page.keyboard.press("Escape")

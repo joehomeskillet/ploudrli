@@ -7,6 +7,29 @@ from test_wp_mount_correction import TYPIST, _launch, _login, _open_from_worklis
 from test_wp_v8_shell_mount_dictation import VIEWS
 
 
+def test_template_picker_loads_only_when_opened_for_assigned_typist(live_server):
+    base, dictation = live_server
+    templates_url = f"{base}/api/clinic/v1/templates?dictation_id={dictation}"
+    with sync_playwright() as playwright:
+        browser = _launch(playwright)
+        try:
+            page = _login(browser, base, TYPIST)
+            requests = []
+            page.on("request", lambda req: requests.append(req.url) if "/api/clinic/v1/templates" in req.url else None)
+            _open_from_worklist(page, base)
+            page.locator("[data-action=acquire]").click()
+            picker = page.get_by_role("button", name="Vorlage einfügen", exact=True)
+            expect(picker).to_be_enabled()
+            assert not requests, requests
+            with page.expect_response(templates_url) as loaded:
+                picker.click()
+            assert loaded.value.ok, loaded.value.text()
+            expect(page.get_by_test_id("template-menu")).to_contain_text("Für dieses Diktat sind keine Vorlagen verfügbar.")
+            assert requests == [templates_url]
+        finally:
+            browser.close()
+
+
 @pytest.mark.parametrize("unavailable", [False, True], ids=["seeded-staff", "detail-503"])
 def test_worklist_opens_correction_with_staff_and_navigation(live_server, unavailable):
     base, dictation = live_server
@@ -43,6 +66,9 @@ def test_navigation_stays_in_place_across_dictation_views(live_server, width, he
         browser = _launch(playwright)
         try:
             page = _login(browser, base, TYPIST)
+            template_requests = []
+            page.on("request", lambda req: template_requests.append(req.url)
+                    if "/api/clinic/v1/templates?dictation_id=" in req.url else None)
             _open_from_worklist(page, base)
             page.set_viewport_size({"width": width, "height": height})
             nav = page.get_by_role("navigation", name="Diktat", exact=True)
@@ -59,11 +85,13 @@ def test_navigation_stays_in_place_across_dictation_views(live_server, width, he
                     tab = nav.get_by_test_id(f"clinic-dictation-link-{view}")
                     tab.click()
                     expect(tab).to_have_attribute("aria-current", "page")
+                if view == "review":
+                    expect(page.get_by_test_id("clinic-review-view")).to_have_attribute("aria-busy", "false")
                 back = (
                     page.get_by_role("button", name="Zurück zum Editor", exact=True)
                     if view == "detail" else back_to_worklist
                 )
-                expect(back.locator(".fa-arrow-right[aria-hidden=true]")).to_be_visible()
+                expect(back.locator(".fa-arrow-left[aria-hidden=true]")).to_be_visible()
                 for el, initial in zip((back, nav), start):
                     rect = el.bounding_box()
                     for axis in ("x", "y"):
@@ -73,5 +101,6 @@ def test_navigation_stays_in_place_across_dictation_views(live_server, width, he
                 assert len({tab.bounding_box()["y"] for tab in tabs.all()}) == 1
             back_to_worklist.click()
             expect(page.get_by_test_id("clinic-worklist-view")).to_be_visible()
+            assert not template_requests, template_requests
         finally:
             browser.close()
