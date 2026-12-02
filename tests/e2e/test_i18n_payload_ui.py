@@ -34,8 +34,7 @@ pytestmark = pytest.mark.skipif(os.environ.get("SPEAKR_BROWSER_SMOKE") != "1",
 playwright_api = pytest.importorskip("playwright.sync_api") if os.environ.get("SPEAKR_BROWSER_SMOKE") == "1" else None
 
 from browser_checks import ROOT, PageProblems, login  # noqa: E402
-
-BASE = os.environ.get("SPEAKR_BASE_URL", "http://127.0.0.1:8899").rstrip("/")
+from test_browser_smoke import BASE, PASSWORD, USER  # noqa: E402
 
 BOOTSTRAP = """() => ({
     locale: window.__I18N_BOOTSTRAP.locale,
@@ -84,20 +83,25 @@ def browser():
 
 @pytest.fixture(scope="module")
 def owner(browser):
-    """Temporarily use English on the local smoke job's own account."""
-    assert urlsplit(BASE).hostname in {"localhost", "127.0.0.1", "::1"}
-    email = os.environ["SPEAKR_SMOKE_USER"]
+    """Use an English account, temporarily switching only the local job's own account."""
     with browser.new_context(viewport={"width": 1400, "height": 900}, locale="en-US") as context:
         page = context.new_page()
-        login(page, BASE, email, os.environ["SPEAKR_SMOKE_PASSWORD"])
+        login(page, BASE, USER, PASSWORD)
+
         def account_language():
             me = page.request.get(f"{BASE}/api/v1/users/me")
             assert me.ok
             profile = me.json()
-            assert profile["email"] == email
+            assert profile["email"] == USER
             return profile["preferences"]["ui_language"]
 
         original = account_language()
+        if original == "en":
+            yield context, page
+            return
+
+        assert urlsplit(BASE).hostname in {"localhost", "127.0.0.1", "::1"}
+        assert all(os.environ.get(key) for key in ("SPEAKR_SMOKE_USER", "SPEAKR_SMOKE_PASSWORD"))
         csrf = page.locator('meta[name="csrf-token"]').get_attribute("content")
 
         def set_language(language):
@@ -106,13 +110,11 @@ def owner(browser):
             assert saved.ok and saved.json()["ui_language"] == language
 
         try:
-            if original != "en":
-                set_language("en")
+            set_language("en")
             yield context, page
         finally:
-            if original != "en":
-                set_language(original)
-                assert account_language() == original
+            set_language(original)
+            assert account_language() == original
 
 
 def test_the_sign_in_page_of_a_german_browser(browser):
