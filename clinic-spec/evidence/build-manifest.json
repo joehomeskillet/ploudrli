@@ -18,8 +18,8 @@
     },
     {
       "path": "PROGRESS.md",
-      "bytes": 26011,
-      "sha256": "e3009b5e2e207fe573198764ca7a89bc88d21677b43d91976f3bf21cdbe46541"
+      "bytes": 26591,
+      "sha256": "956a4a27ead0a1000788bb6f9d7b9c8ab7f6ee6a214b46773e407d2da94ac256"
     },
     {
       "path": "README.md",
@@ -235,6 +235,11 @@
       "path": "evidence/dns-functional-handoff.json",
       "bytes": 8679,
       "sha256": "fa3a6dbb688a5b9a76e373fe2836432e34b43b42004bd33cfbfb113f05b7446a"
+    },
+    {
+      "path": "evidence/s00-t051-2026-12-02.json",
+      "bytes": 4584,
+      "sha256": "8907a10583abce356601515410d0fab6ab5e0a96e7b7f6e852270e6c8acd9faf"
     },
     {
       "path": "evidence/sources-v3_2.json",
@@ -543,8 +548,8 @@
     },
     {
       "path": "tests/acceptance.json",
-      "bytes": 274378,
-      "sha256": "0bea5a3d4b63b20843c5b228122448e02147676ab59312011eda3306c9bb4391"
+      "bytes": 274428,
+      "sha256": "6edbacdecf19539b125464a3d9f6c9aca4d5f1a8880839b14227f6aed2558604"
     },
     {
       "path": "tests/dns-behavior-tests.original.json",
