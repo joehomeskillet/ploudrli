@@ -78,7 +78,7 @@ def _follow_keyboard_path(page, base):
         page.set_viewport_size({"width": width, "height": 844})
         page.goto(base + "/login?next=/account")
         expect(page.locator("h1")).to_have_text("Anmelden")
-        page.locator(".app-loading-overlay").wait_for(state="detached")
+        page.wait_for_function("!document.querySelector('html.app-loading, body.app-loading, .app-loading-overlay')")
         controls = [page.get_by_role("link", name="Ploudrli", exact=True),
                     page.get_by_label("Benutzername oder E-Mail", exact=True), page.locator("#password"),
                     page.get_by_role("button", name="Passwort anzeigen"),
@@ -95,7 +95,7 @@ def _follow_keyboard_path(page, base):
             "el => getComputedStyle(el).backgroundColor")
         page.keyboard.press("Enter")
         expect(page.locator("h1")).to_have_text("Konto aktivieren")
-        page.locator(".app-loading-overlay").wait_for(state="detached")
+        page.wait_for_function("!document.querySelector('html.app-loading, body.app-loading, .app-loading-overlay')")
         for control in (page.get_by_label("Einmalcode"),
                         page.get_by_label("Neues Passwort", exact=True), page.get_by_label("Passwort wiederholen"),
                         page.get_by_role("button", name="Konto aktivieren", exact=True),
