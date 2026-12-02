@@ -2,10 +2,10 @@
 
 ## B1 – Korrektur zur Abnahme einreichen
 
-Eine zugewiesene Schreibkraft mit Bearbeitungsrecht kann einen korrigierten Bericht ihres Sekretariats unter «Details» zur Abnahme einreichen. Die Abnahme und das Fertigstellen benötigen weiterhin das Freigaberecht. Die Staging-Abnahme steht aus.
+Eine zugewiesene Schreibkraft mit Bearbeitungsrecht kann einen korrigierten Bericht ihres Sekretariats unter «Details» zur Abnahme einreichen. Die Abnahme und das Fertigstellen benötigen weiterhin das Freigaberecht. Auf Staging reichte eine Schreibkraft den korrigierten Bericht ein. Eine zweite Person gab die aktuelle Revision frei und exportierte sie als Word-Dokument. Die frühere Revision wurde abgewiesen. [Rollenfix auf Staging](https://github.com/joehomeskillet/ploudrli/pull/179)
 ## UX-PRIVAT-BREITE – Ergebnis einer privaten Aufnahme
 
-Die Ergebnisansicht von Notizen und Sitzungen nutzt die verfügbare Inhaltsbreite. Ab 1024 px stehen Transkription und Zusammenfassung links und das Word-Dokument rechts. In schmaleren Desktopfenstern erscheinen die Karten untereinander. Der Browsertest prüft die Anordnung mit synthetischen Daten bei 820, 1280 und 1440 px.
+Die Ergebnisansicht von Notizen und Sitzungen nutzt die verfügbare Inhaltsbreite. Ab 1024 px stehen Transkription und Zusammenfassung links und das Word-Dokument rechts. In schmaleren Desktopfenstern erscheinen die Karten untereinander. Der Browsertest prüft die Anordnung mit synthetischen Daten bei 820, 1280 und 1440 px. Die Staging-Abnahme vom 2. Dezember bestand bei 390, 820 und 1440 px ohne horizontalen Überlauf. [Messwerte der privaten Ansicht](../clinic-evidence/staging-acceptance-2026-12-02.md#ux-privat-breite)
 ## C8-MIN – Korrekturen aus der Staging-Abnahme
 
 Die Arbeitsliste der Schreibkraft führt zum Diktat, der Zurück-Pfeil zeigt nach links und der Avatar verwendet Buchstaben. Bei der KI-Dokumenterstellung erscheint die erwartete Wartezeit. Der Schreibplatz lädt Vorlagen beim Öffnen der Auswahl. Die Staging-Abnahme steht aus.
@@ -14,7 +14,6 @@ Die Fachrechte- und Poolansichten verwenden ihre deutschen Klinikbeschriftungen 
 ## C8-BUTTON – Weitere Einstellungen als Schaltfläche
 
 Auf «Neue Aufnahme» verwendet der Aufklappbereich «Weitere Einstellungen» die vorhandene Klinik-Schaltflächengestaltung mit Rahmen und Fläche. Das native `details/summary` bleibt erhalten und öffnet per Enter und Leertaste. Vier lokale Chromium-Fälle bei 390 und 1440 Pixeln in heller und dunkler Darstellung belegen 71 Pixel Höhe, sichtbaren Fokus und die Tastaturbedienung. Die 38 Tests der Aufnahme-Browserdatei und 3158 Frontendtests bestanden mit synthetischen Daten. Die Staging-Abnahme steht aus.
-Die Ergebnisansicht von Notizen und Sitzungen nutzt die verfügbare Inhaltsbreite. Ab 1024 px stehen Transkription und Zusammenfassung links und das Word-Dokument rechts. In schmaleren Desktopfenstern erscheinen die Karten untereinander. Der Browsertest prüft die Anordnung mit synthetischen Daten bei 820, 1280 und 1440 px. Die Staging-Abnahme vom 2. Dezember bestand bei 390, 820 und 1440 px ohne horizontalen Überlauf. [Messwerte der privaten Ansicht](../clinic-evidence/staging-acceptance-2026-12-02.md#ux-privat-breite)
 
 ## C8-M6 – Sekretariat in allen Ansichten
 

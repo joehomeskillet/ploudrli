@@ -18,8 +18,8 @@
     },
     {
       "path": "PROGRESS.md",
-      "bytes": 24478,
-      "sha256": "13eb6a99b616b33ae006cda1e77d55599c58a81925041fac872376ae2159f652"
+      "bytes": 25190,
+      "sha256": "979db430b7ab4b1301fdd07cd2358332551dd207510100682791c13da3fcf10e"
     },
     {
       "path": "README.md",
@@ -273,8 +273,8 @@
     },
     {
       "path": "planning/backlog.json",
-      "bytes": 24906,
-      "sha256": "18e233c6795d26d1d4b09db64f7b3bc9b6db76016534ce5714286e1cd0a551b3"
+      "bytes": 24980,
+      "sha256": "420b6ad0ffb48e272bbcdaa852b76efbcf7f4a51434470f826b7752013d12f88"
     },
     {
       "path": "planning/blockers.json",
