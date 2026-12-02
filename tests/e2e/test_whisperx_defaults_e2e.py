@@ -36,6 +36,7 @@ import tempfile
 import time
 import uuid
 import wave
+from contextlib import ExitStack
 
 import httpx
 import pytest
@@ -80,9 +81,13 @@ def speakr():
     except Exception as e:
         pytest.fail(f"whisperx stub server not reachable at {WHISPERX_URL}: {e}")
 
-    work = tempfile.mkdtemp(prefix="speakr-e2e-")
-    port = _free_port()
-    with FakeLLMServer() as llm:
+    with FakeLLMServer() as llm, ExitStack() as cleanup:
+        work = tempfile.mkdtemp(prefix="speakr-e2e-")
+        if os.environ.get("KEEP_E2E_LOGS"):
+            print(f"Speakr test files kept at {work}")
+        else:
+            cleanup.callback(shutil.rmtree, work)
+        port = _free_port()
         env = {k: os.environ[k] for k in ("PATH", "HOME", "LANG", "LC_ALL", "TMPDIR") if k in os.environ}
         env.update(read_example())
         env.update({
@@ -106,7 +111,7 @@ def speakr():
                        env={**env, **account, "SPEAKR_SKIP_BACKGROUND_TASKS": "true"}, timeout=300)
 
         log_path = os.path.join(work, "speakr.log")
-        log = open(log_path, "w")
+        log = cleanup.enter_context(open(log_path, "w"))
         proc = subprocess.Popen(
             [sys.executable, "-m", "gunicorn", "--workers", "1", "--worker-class", "gthread", "--threads", "4",
              "--bind", f"127.0.0.1:{port}", "--timeout", "600", "--no-control-socket", "src.app:app"],
@@ -143,11 +148,7 @@ def speakr():
                 proc.wait(timeout=20)
             except subprocess.TimeoutExpired:
                 proc.kill()
-            log.close()
-            if os.environ.get("KEEP_E2E_LOGS"):
-                print(f"Speakr log kept at {log_path}")
-            else:
-                shutil.rmtree(work, ignore_errors=True)
+                proc.wait()
 
 
 @pytest.fixture(scope="module")
