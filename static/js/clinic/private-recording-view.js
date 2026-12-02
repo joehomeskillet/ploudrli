@@ -173,7 +173,7 @@ export const PrivateRecordingView = {
     },
     components: { DictationDocument, DictationSummary },
     template: `
-      <section class="v8-page mx-auto max-w-3xl space-y-4" aria-labelledby="private-recording-title" data-testid="clinic-private-recording">
+      <section class="v8-page space-y-4" aria-labelledby="private-recording-title" data-testid="clinic-private-recording">
         <button class="button !min-h-12" type="button" @click="back()">Zurück zu Aufnahmen</button>
         <header>
           <h1 id="private-recording-title" class="break-words">{{ title }}</h1>
@@ -202,28 +202,32 @@ export const PrivateRecordingView = {
           <audio v-if="state.audio?.src" class="w-full" controls controlslist="nodownload noremoteplayback"
                  disableremoteplayback preload="metadata" aria-label="Aufnahme anhören" :src="state.audio.src"></audio>
           <p v-else class="hint">Wiedergabe momentan nicht verfügbar.</p>
-          <section class="panel space-y-3" aria-labelledby="private-transcript-title">
-            <h2 id="private-transcript-title">Text</h2>
-            <p v-if="state.text" class="max-h-96 overflow-y-auto whitespace-pre-wrap break-words select-text" tabindex="0"
-               aria-labelledby="private-transcript-title" data-testid="private-text" v-text="state.text"></p>
-            <p v-else-if="state.processing || state.starting" role="status">Text wird erstellt …</p>
-            <template v-else>
-              <p v-if="state.detail.status_axes?.processing === 'FAILED'">Text konnte nicht erstellt werden.</p>
-              <p v-else>Keine automatische Textumwandlung</p>
-              <button v-if="controller.canCreate()" class="button !min-h-12" type="button"
-                      @click="controller.createText()">Text jetzt erstellen</button>
-            </template>
-            <p v-if="state.processing" class="hint">${BACKGROUND_TRANSCRIPTION_HINT}</p>
-            <p v-if="state.startError && !state.text && !state.processing" role="alert">{{ state.startError }}</p>
-            <button class="button !min-h-12" :class="{ primary: !state.hasDocument }" type="button" :disabled="!state.text"
-                    aria-describedby="private-download-hint" data-testid="private-text-download"
-                    @click="controller.download()">Text herunterladen</button>
-            <p id="private-download-hint" class="hint">Erstellt eine Datei auf diesem Gerät.<template v-if="!state.text"> Der Download wird verfügbar, sobald Text vorliegt.</template></p>
-          </section>
-          <DictationSummary v-if="state.text" :client="client" :dictation-id="dictationId" expanded />
-          <DictationDocument ref="doc" :client="client" :dictation-id="dictationId"
-                             :recording-type="state.detail.recording_type" :recording-time="state.detail.recording_time"
-                             @has-document="state.hasDocument = $event" />
+          <div class="space-y-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0">
+            <div class="min-w-0 space-y-4">
+              <section class="panel space-y-3" aria-labelledby="private-transcript-title">
+                <h2 id="private-transcript-title">Text</h2>
+                <p v-if="state.text" class="max-h-96 overflow-y-auto whitespace-pre-wrap break-words select-text" tabindex="0"
+                   aria-labelledby="private-transcript-title" data-testid="private-text" v-text="state.text"></p>
+                <p v-else-if="state.processing || state.starting" role="status">Text wird erstellt …</p>
+                <template v-else>
+                  <p v-if="state.detail.status_axes?.processing === 'FAILED'">Text konnte nicht erstellt werden.</p>
+                  <p v-else>Keine automatische Textumwandlung</p>
+                  <button v-if="controller.canCreate()" class="button !min-h-12" type="button"
+                          @click="controller.createText()">Text jetzt erstellen</button>
+                </template>
+                <p v-if="state.processing" class="hint">${BACKGROUND_TRANSCRIPTION_HINT}</p>
+                <p v-if="state.startError && !state.text && !state.processing" role="alert">{{ state.startError }}</p>
+                <button class="button !min-h-12" :class="{ primary: !state.hasDocument }" type="button" :disabled="!state.text"
+                        aria-describedby="private-download-hint" data-testid="private-text-download"
+                        @click="controller.download()">Text herunterladen</button>
+                <p id="private-download-hint" class="hint">Erstellt eine Datei auf diesem Gerät.<template v-if="!state.text"> Der Download wird verfügbar, sobald Text vorliegt.</template></p>
+              </section>
+              <DictationSummary v-if="state.text" :client="client" :dictation-id="dictationId" expanded />
+            </div>
+            <DictationDocument ref="doc" class="min-w-0" :client="client" :dictation-id="dictationId"
+                               :recording-type="state.detail.recording_type" :recording-time="state.detail.recording_time"
+                               @has-document="state.hasDocument = $event" />
+          </div>
           <button class="button !min-h-12" type="button" :disabled="state.starting || state.trashing"
                   @click="trash">Aufnahme löschen</button>
           <p v-if="state.trashError" role="alert">{{ state.trashError }}</p>

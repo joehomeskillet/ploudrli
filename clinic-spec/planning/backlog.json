@@ -3,6 +3,17 @@
   "policy": "skip_external_blocked_task_continue_independent_work",
   "tasks": [
     {
+      "id": "UX-PRIVAT-BREITE",
+      "title": "Ergebnis einer privaten Aufnahme auf dem Desktop über die verfügbare Breite anzeigen",
+      "depends_on": [],
+      "requirements": [],
+      "tests": [],
+      "implementation_inputs": "Nach der Aufnahme begrenzt die Ansicht #/diktat/privat Text, Zusammenfassung und Word-Dokument auf eine schmale Spalte. Die dafür nötigen Scrollwege erschweren den Vergleich.",
+      "deliverable": "Ab 1024 px stehen Transkription und Zusammenfassung neben dem Word-Dokument. Auf schmaleren Ansichten bleiben die Karten einspaltig und ohne seitliches Scrollen lesbar.",
+      "status": "implemented_locally",
+      "needs_production_access": false
+    },
+    {
       "id": "S00",
       "title": "Upstreambaseline, Build/Tests und Dependency-Lock",
       "depends_on": [],
