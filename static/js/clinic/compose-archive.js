@@ -457,7 +457,7 @@ export const ArchiveView = {
       <p class="subline">{{ c.text.subline }}</p>
     </div>
     <div class="head-actions">
-      <button type="button" class="button" style="${TARGET}" data-testid="archive-back" @click="c.back()">{{ c.text.back }}</button>
+      <button type="button" class="button" style="${TARGET}" data-testid="archive-back" @click="c.back()">← {{ c.text.back }}</button>
       <button type="button" class="button quiet" style="${TARGET}" data-testid="archive-remove-filter" @click="c.back()">{{ c.text.removeFilter }}</button>
     </div>
   </div>

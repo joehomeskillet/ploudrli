@@ -153,6 +153,11 @@ describe('toolbar additions for the V8 toolbar row', () => {
         expect(editor.st.text).toBe('Serverstand');
     });
 
+    it('points the default back button to the left (C8-MIN m4)', () => {
+        expect(body()).toContain('<UiIcon name="arrow-left" /><span>{{ TEXT.toWorklist }}</span>');
+        expect(body()).not.toContain('arrow-right');
+    });
+
     it('is reachable through the editor module the composed view already imports', () => {
         expect(reExported).toBe(createCorrectionToolbar);
     });

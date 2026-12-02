@@ -6,6 +6,19 @@ from playwright.sync_api import expect
 import v8_browser_support as support
 
 
+@pytest.mark.parametrize(("name", "username", "initials"), [
+    ("-Éva 2Zürcher (synthetisch)", "user", "ÉZ"),
+    ("Dora (Persona)", "user", "DO"),
+    ("Sara (Persona) Quell", "user", "SQ"),
+    (None, "9-q!u_1", "QU"),
+    ("123…", "user", "?"),
+])
+def test_avatar_initials_use_only_letters(name, username, initials):
+    from src.models import User
+
+    assert User(name=name, username=username).avatar_initials == initials
+
+
 def test_standalone_headers_mount_without_mode_flag(clinic_off, world):
     from src.app import app
 

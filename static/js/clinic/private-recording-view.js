@@ -174,7 +174,7 @@ export const PrivateRecordingView = {
     components: { DictationDocument, DictationSummary },
     template: `
       <section class="v8-page space-y-4" aria-labelledby="private-recording-title" data-testid="clinic-private-recording">
-        <button class="button !min-h-12" type="button" @click="back()">Zurück zu Aufnahmen</button>
+        <button class="button !min-h-12" type="button" @click="back()">← Zurück zu Aufnahmen</button>
         <header>
           <h1 id="private-recording-title" class="break-words">{{ title }}</h1>
           <div v-if="state.detail" class="flex flex-wrap gap-x-4 gap-y-1">

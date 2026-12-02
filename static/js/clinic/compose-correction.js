@@ -690,7 +690,8 @@ export function createCorrectionViewController(options) {
         const { discard, readOnlyAlignment } = loadOptions ?? {};
         let res;
         try {
-            res = await editor.load({ discard });
+            // The picker loads the templates on demand, once editing is available.
+            res = await editor.load({ discard, loadTemplates: false });
             if (disposed || !res?.ok) return res;
             knownRevision = editor.textRevisionId.value;
             if (doc) {
@@ -1400,7 +1401,7 @@ export function createCorrectionViewController(options) {
 /** Icon paths of the V8 symbol set (24x24 grid, stroke icons). Static markup, never built from data. */
 const ICON_PATHS = Object.freeze({
     snippet: '<path d="M14 3H5v18h14V8zM14 3v5h5M8 12h8M8 16h6"/>',
-    'arrow-right': '<path d="M4 12h16m-6-6 6 6-6 6"/>',
+    'arrow-left': '<path d="M20 12H4m6-6-6 6 6 6"/>',
     undo: '<path d="M9 5 4 10l5 5M4 10h9a6 6 0 0 1 0 12" transform="translate(0 -2)"/>',
     redo: '<path d="m15 5 5 5-5 5m5-5h-9a6 6 0 0 0 0 12" transform="translate(0 -2)"/>',
     paragraph: '<path d="M13 4v16m5-16v16M20 4H9a5 5 0 0 0 0 10h4"/>',
@@ -2416,7 +2417,7 @@ export const CorrectionBody = {
     <div class="head-actions">
       <slot name="back-action" :close="c.close">
         <button type="button" class="button" :style="FOCUS" data-testid="close" @click="c.close()">
-          <UiIcon name="arrow-right" /><span>{{ TEXT.toWorklist }}</span>
+          <UiIcon name="arrow-left" /><span>{{ TEXT.toWorklist }}</span>
         </button>
       </slot>
     </div>

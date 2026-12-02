@@ -166,7 +166,7 @@ export function useCorrectionEditor(options) {
         return res;
     }
 
-    /** Load text, current audio and the template list. Unsaved edits are kept unless `discard` is set. */
+    /** Load text, current audio and (unless deferred) the templates. Keep unsaved edits unless `discard` is set. */
     async function load(loadOptions) {
         if (disposed) return fail('failed');
         if (dirty.value && !(loadOptions && loadOptions.discard)) return fail('unsaved');
@@ -219,7 +219,7 @@ export function useCorrectionEditor(options) {
         dirty.value = false;
         audio.value = aud.outcome === 'cancelled' ? { ...audio.value, status: 'idle' } : nextAudio;
         recompute();
-        if (!preserve) await loadTemplates();
+        if (!preserve && loadOptions?.loadTemplates !== false) await loadTemplates();
         say(manual.value ? LABELS.manual : LABELS.loaded);
         return preserve ? { ok: true, correction: data } : { ok: true };
     }

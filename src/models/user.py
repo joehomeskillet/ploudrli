@@ -5,6 +5,7 @@ This module defines the User model for authentication and user profiles,
 and the Speaker model for tracking speaker profiles used in diarization.
 """
 
+import re
 from datetime import datetime
 from flask_login import UserMixin
 from sqlalchemy import func
@@ -149,6 +150,16 @@ class User(db.Model, UserMixin):
     def get_id(self):
         version = self.session_version or 0
         return f"{self.id}:{version}" if version else str(self.id)
+
+    @property
+    def avatar_initials(self) -> str:
+        """Two letters for the avatar; bracketed notes like «(Persona)» never count."""
+        name = re.sub(r"\([^)]*\)", " ", self.name or self.username or "")
+        words = ["".join(letter for letter in word if letter.isalpha()) for word in name.split()]
+        words = [word for word in words if word]
+        if len(words) > 1:
+            return (words[0][0] + words[-1][0]).upper()
+        return words[0][:2].upper() if words else "?"
 
     def end_all_sessions(self):
         """Sign the account out of every browser (see session_version)."""

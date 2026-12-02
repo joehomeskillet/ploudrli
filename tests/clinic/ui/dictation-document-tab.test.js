@@ -129,7 +129,7 @@ describe('Dokument tab content', () => {
             ok(state({ status: 'ready', document: doc({ kind: 'AI' }), may_generate: true }))];
         const client = { request: vi.fn(async () => responses.shift()) };
         vi.useFakeTimers();
-        const { app, byTestId, button } = mountDocument(client);
+        const { root, app, byTestId, button } = mountDocument(client);
         try {
             await vi.waitFor(() => expect(byTestId('document-generate')).toBeDefined());
             expect(textOf(byTestId('document-generate'))).toBe('Mit KI ausfüllen');
@@ -138,9 +138,11 @@ describe('Dokument tab content', () => {
             await vi.waitFor(() => expect(client.request).toHaveBeenCalledTimes(2));
             expect(client.request.mock.calls[1]).toEqual(['/dictations/d-1/document/generate',
                 { method: 'POST', body: { parent_document_id: null } }]);
+            await vi.waitFor(() => expect(textOf(root)).toContain('Das dauert bis zu 2 Minuten.'));
             await vi.advanceTimersByTimeAsync(2500);
             await vi.waitFor(() => expect(byTestId('document-view')).toBeDefined());
             expect(button('Mit KI ausfüllen')).toBeUndefined();
+            expect(textOf(root)).not.toContain('Das dauert bis zu 2 Minuten.');
         } finally {
             app.unmount();
         }
@@ -303,7 +305,7 @@ describe('cards instead of tabs', () => {
         expect(priv).toMatch(/@has-document="state.hasDocument = \$event"/);
         expect(priv).toMatch(/:class="\{ primary: !state.hasDocument \}"[^>]*>?[\s\S]{0,200}Text herunterladen/);
         expect(priv).toMatch(/doc\.value\.confirmLeave\(\)/);
-        expect(priv).toMatch(/@click="back\(\)">Zurück zu Aufnahmen/);
+        expect(priv).toMatch(/@click="back\(\)">← Zurück zu Aufnahmen/);
         const ui = read('static/js/clinic/document-ui.js');
         expect(ui).not.toMatch(/compose-correction/);
         expect(ui).not.toMatch(/role="tab/);

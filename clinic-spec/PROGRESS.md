@@ -6,6 +6,11 @@ Eine zugewiesene Schreibkraft mit Bearbeitungsrecht kann einen korrigierten Beri
 ## UX-PRIVAT-BREITE – Ergebnis einer privaten Aufnahme
 
 Die Ergebnisansicht von Notizen und Sitzungen nutzt die verfügbare Inhaltsbreite. Ab 1024 px stehen Transkription und Zusammenfassung links und das Word-Dokument rechts. In schmaleren Desktopfenstern erscheinen die Karten untereinander. Der Browsertest prüft die Anordnung mit synthetischen Daten bei 820, 1280 und 1440 px.
+## C8-MIN – Korrekturen aus der Staging-Abnahme
+
+Die Arbeitsliste der Schreibkraft führt zum Diktat, der Zurück-Pfeil zeigt nach links und der Avatar verwendet Buchstaben. Bei der KI-Dokumenterstellung erscheint die erwartete Wartezeit. Der Schreibplatz lädt Vorlagen beim Öffnen der Auswahl. Die Staging-Abnahme steht aus.
+
+Die Fachrechte- und Poolansichten verwenden ihre deutschen Klinikbeschriftungen direkt. Der Browsernachtest prüft auch ein Konto mit einer Ziffer im Namen.
 
 ## C8-M6 – Sekretariat in allen Ansichten
 
