@@ -14,8 +14,8 @@ nothing else:
   summaries are outside what this test covers.
 
 The test then checks what a new user would see: the startup voice embedding
-check succeeds, an upload is transcribed and diarized with speaker
-embeddings stored, two files joined at upload become one transcribed
+check succeeds, a meeting upload keeps its transcribed speaker turns without
+storing biometric vectors, two files joined at upload become one transcribed
 recording, and neither service logged an error.
 
 Runs only with SPEAKR_E2E=1 (the CI job sets it); the normal suite skips it.
@@ -191,15 +191,18 @@ def test_the_startup_voice_embedding_check_succeeds(speakr, admin):
     assert status["status"] == "ok", status
 
 
-def test_an_upload_is_transcribed_with_speakers_and_embeddings(speakr, admin):
-    r = admin.post("/upload", files={"file": ("meeting.wav", _wav(12, 330), "audio/wav")})
+def test_meeting_upload_keeps_speaker_turns_without_voiceprints(speakr, admin):
+    r = admin.post("/upload", data={"recording_type": "sitzung"},
+                   files={"file": ("meeting.wav", _wav(12, 330), "audio/wav")})
     assert r.status_code == 202, r.text
     recording_id = r.json()["id"]
     assert _wait_until_done(admin, recording_id) == "COMPLETED", dict(_row(speakr, recording_id))
     row = _row(speakr, recording_id)
     assert "transcribed by large-v3" in row["transcription"], row["transcription"][:500]
-    embeddings = json.loads(row["speaker_embeddings"] or "{}")
-    assert embeddings and all(len(v) == 256 for v in embeddings.values()), "no speaker embeddings stored"
+    segments = json.loads(row["transcription"])
+    speakers = {segment["speaker"] for segment in segments if segment["sentence"].strip()}
+    assert speakers == {"SPEAKER_00", "SPEAKER_01"}
+    assert row["speaker_embeddings"] is None, "diarized voiceprints persisted on the recording"
 
 
 def test_two_files_joined_at_upload_become_one_recording(speakr, admin):
