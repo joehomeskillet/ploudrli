@@ -45,7 +45,6 @@ if playwright_api is not None:
     from test_wp_mount_admin import (  # noqa: F401
         ADMIN_EMAIL as CLINIC_ADMIN_EMAIL,
         PASSWORD as CLINIC_PASSWORD,
-        browser as clinic_browser,
         live_server,
     )
 
@@ -396,9 +395,9 @@ def test_export_links_carry_the_filters(admin):
 
 
 @pytest.fixture
-def activity_admin(live_server, clinic_browser):
+def activity_admin(live_server, browser):
     base, _ = live_server
-    with clinic_browser.new_context(viewport=DESKTOP, locale="en-US", service_workers="block") as context:
+    with browser.new_context(viewport=DESKTOP, locale="en-US", service_workers="block") as context:
         context.route(re.compile(r"^https?://"), lambda route: (
             route.continue_() if route.request.url.startswith(f"{base}/") else route.abort()
         ))
@@ -410,7 +409,7 @@ def activity_admin(live_server, clinic_browser):
         refused.wait_for_load_state("load")
         assert refused.url.startswith(f"{base}/login")
         refused.close()
-        yield Admin(clinic_browser, base=base, email=CLINIC_ADMIN_EMAIL, password=CLINIC_PASSWORD, context=context)
+        yield Admin(browser, base=base, email=CLINIC_ADMIN_EMAIL, password=CLINIC_PASSWORD, context=context)
 
 
 @pytest.mark.parametrize("live_server", ["paged_accounts"], indirect=True)

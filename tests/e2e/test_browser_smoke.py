@@ -181,7 +181,7 @@ def test_settings_pages(browser_page, path):
     response = target.value
     assert response is not None and response.status == 200, f"{path}: HTTP {response and response.status}"
     header = page.locator("#global-header")
-    assert header.count() == 1, f"{path}: no shared page header"
+    playwright_api.expect(header, f"{path}: no shared page header").to_have_count(1)
     playwright_api.expect(header, f"{path}: the page header did not mount").to_have_attribute("data-v-app", "")
     nav = header.get_by_role("navigation", name="Klinik", exact=True)
     for name, href in (("Aufnahmen", "/#/aufnahmen"), ("Arbeitsliste", "/#/arbeitsliste")):
