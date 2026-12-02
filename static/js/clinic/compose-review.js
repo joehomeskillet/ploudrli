@@ -333,7 +333,7 @@ export function createReviewViewController(options) {
             scoped.request(path + '/review'),
             scoped.request(path + '/acceptance-state'),
             scoped.request(markerPath),
-            editor.load({ discard: true }),
+            editor.load({ discard: true, loadTemplates: false }),
         ]);
         if (disposed) return fail('cancelled', '');
         acceptance.value = acc && acc.outcome === 'ok' && isNode(acc.data) ? acc.data : null;
