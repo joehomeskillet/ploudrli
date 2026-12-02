@@ -45,7 +45,7 @@ pytestmark = pytest.mark.skipif(os.environ.get("SPEAKR_BROWSER_SMOKE") != "1",
 
 playwright_api = pytest.importorskip("playwright.sync_api") if os.environ.get("SPEAKR_BROWSER_SMOKE") == "1" else None
 
-from browser_checks import PageProblems, check_common, en, login  # noqa: E402
+from browser_checks import PageProblems, check_common, login  # noqa: E402
 from seed_recordings import TITLES  # noqa: E402
 from smoke_env import read_example  # noqa: E402
 
@@ -74,7 +74,6 @@ CACHED = """async () => {
 OFFLINE_TITLE = "Keine Verbindung"
 # The HTTP status of the document in the tab
 NAVIGATION_STATUS = "() => performance.getEntriesByType('navigation')[0].responseStatus"
-DIALOG = "[data-app-dialog]"
 # A document of the app's origin that needs no session and is not rate
 # limited as the sign-in page is (10 requests a minute): this file asks for
 # the sign-in page five times.
@@ -173,7 +172,12 @@ def test_the_worker_controls_the_app_after_the_first_load(context, session_cooki
     # The other signed-in pages are in the same scope.
     for path in ("/account", "/admin"):
         problems.reset()
-        page.goto(f"{BASE}{path}")
+        if path == "/admin":
+            # The administration probes both capabilities when statistics access is denied.
+            problems.expect(403, "/api/clinic/v1/statistics/aggregates")
+            problems.expect(404, "/api/clinic/v1/statistics/collection")
+        assert page.goto(f"{BASE}{path}").status == 200
+        assert page.url == f"{BASE}{path}"
         page.wait_for_load_state("load")
         assert page.evaluate(CONTROLLED), path
         page.wait_for_timeout(1500)
@@ -414,9 +418,10 @@ def app_version_of_worker(page):
 def test_sign_out_asks_before_copies_in_the_browser_are_deleted(context, signed_in):
     page = signed_in
     controlled(page)
+    page.evaluate("() => localStorage.setItem('preferredLanguage', 'de')")
     page.goto(f"{BASE}/account")
     page.wait_for_load_state("load")
-    page.wait_for_timeout(1000)
+    page.wait_for_function("() => window.i18n?.isReady && window.i18n.getLocale() === 'de'")
     native = []
     page.on("dialog", lambda d: (native.append(d.message), d.dismiss()))
     assert page.evaluate(SEED_LOCAL_COPIES)
@@ -429,13 +434,14 @@ def test_sign_out_asks_before_copies_in_the_browser_are_deleted(context, signed_
 
     # Cancel: still signed in, nothing deleted.
     sign_out(page)
-    dialog = page.locator(DIALOG)
+    dialog = page.get_by_role("alertdialog", name="Kopien in diesem Browser löschen?", exact=True)
     dialog.wait_for(state="visible", timeout=5000)
-    text = dialog.inner_text()
-    assert en("signOut.localCopiesTitle") in text
-    assert en("signOut.localCopiesMessage").replace("{{count}}", "3") in text
-    assert page.locator(f"{DIALOG} [data-app-dialog-confirm]").inner_text().strip() == en("signOut.deleteAndSignOut")
-    page.locator(f"{DIALOG} [data-app-dialog-cancel]").click()
+    message = ("In diesem Browser liegen 3 Aufnahmen oder Uploads, die den Server nicht erreicht haben. "
+               "Beim Abmelden werden sie aus diesem Browser gelöscht.")
+    assert dialog.get_by_text(message, exact=True).is_visible()
+    confirm = dialog.get_by_role("button", name="Löschen und abmelden", exact=True)
+    assert confirm.is_visible()
+    dialog.get_by_role("button", name="Abbrechen", exact=True).click()
     dialog.wait_for(state="hidden", timeout=5000)
     page.wait_for_timeout(500)
     assert "/account" in page.url
@@ -449,8 +455,7 @@ def test_sign_out_asks_before_copies_in_the_browser_are_deleted(context, signed_
     page.keyboard.press("Escape")
     page.mouse.click(5, 400)
     sign_out(page)
-    page.locator(DIALOG).wait_for(state="visible", timeout=5000)
-    page.locator(f"{DIALOG} [data-app-dialog-confirm]").click()
+    confirm.click()
     page.wait_for_url("**/login*")
     page.wait_for_load_state("load")
     assert page.evaluate("() => window.SpeakrServiceWorker.ready.then(() => true)")
