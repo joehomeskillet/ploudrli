@@ -1,5 +1,11 @@
 # Fortschritt V4
 
+## UX-LOGIN – Anmelden und Konto aktivieren
+
+Der Gestaltungsvorschlag für 390 und 1440 px zeigt die Anmeldung als Hauptaktion. Personen mit einem Einmalcode können ihr Konto in einem eigenen Formular aktivieren. Beide Ansichten verwenden auch bei englischer Browsersprache Deutsch (Q-51). Der Auftraggeber hat den Entwurf am 2. Dezember 2026 für Staging freigegeben und eine gezielte Prüfung des Loginpakets gewünscht. Die bestehende Markenfusszeile bleibt sichtbar. Das Persona-Panel lieferte wegen HTTP 429 keine Rückmeldung.
+
+Der Login wurde lokal mit 120 gezielten Tests geprüft und am 2. Dezember 2026 auf Staging ausgeliefert (Commit `9ac40a8ca`). Der öffentliche Nachtest bei 390 und 1440 px bestätigte die beiden deutschen Ansichten im englischen Browser, die Tab-Reihenfolge und die Markenfusszeile.
+
 ## B1 – Korrektur zur Abnahme einreichen
 
 Eine zugewiesene Schreibkraft mit Bearbeitungsrecht kann einen korrigierten Bericht ihres Sekretariats unter «Details» zur Abnahme einreichen. Die Abnahme und das Fertigstellen benötigen weiterhin das Freigaberecht. Die Staging-Abnahme steht aus.

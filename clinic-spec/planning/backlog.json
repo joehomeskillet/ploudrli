@@ -931,7 +931,7 @@
       "tests": [],
       "implementation_inputs": "Der Auftraggeber ist mit der aktuellen Anmeldeseite unzufrieden. Als Referenz die Anmeldevorlage app/templates/auth/login.html und die Entwürfe für 390 und 1440 px im Nachbarprojekt flask-tabler-starter prüfen.",
       "deliverable": "Einen Gestaltungsvorschlag für /login auf Handy und Desktop zur Entscheidung vorlegen. Anmeldung und Kontoaktivierung müssen klar erkennbar und mit der Tastatur erreichbar sein.",
-      "status": "not_started",
+      "status": "deployed_to_staging",
       "needs_production_access": false
     }
   ],
