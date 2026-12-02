@@ -92,21 +92,38 @@ def _check_header_translated(page, path, selector):
     assert not keys, f"{path}: translation keys shown in the header: {keys}"
 
 
-def _check_user_menu(page, path):
+def _open_admin_menu(page, path):
     toggle = page.locator("[data-user-menu-toggle]:visible").first
     assert toggle.count() == 1, f"{path}: no user menu button in the header"
     toggle.click()
     menu = page.locator("[data-user-menu-dropdown]:visible").first
     menu.wait_for(state="visible", timeout=5000)
+    assert "Shared recordings" not in menu.inner_text(), f"{path}: removed sharing entry in user menu"
+    assert menu.locator('a[href="/account"]').is_visible()
+    assert menu.locator('a[href="/admin"]').is_visible()  # The smoke user is an admin.
+    return menu
+
+
+def _check_user_menu(page, path):
+    menu = _open_admin_menu(page, path)
     text = menu.inner_text()
     missing = [entry for entry in MENU_ENTRIES if entry not in text]
     assert not missing, f"{path}: user menu is missing {missing}"
-    assert "Shared recordings" not in text, f"{path}: removed sharing entry in user menu"
-    assert menu.locator('a[href="/account"]').is_visible()
-    assert menu.locator('a[href="/admin"]').is_visible()  # The smoke user is an admin.
     assert menu.locator('form[action="/logout"] button').is_visible()
     page.keyboard.press("Escape")
     page.mouse.click(5, 400)
+
+
+def _clinic_menu(page, path):
+    menu = _open_admin_menu(page, path)
+    notifications = menu.locator("[data-notifications-toggle]")
+    notifications.click()
+    playwright_api.expect(menu.locator("[data-notifications-panel]")).to_be_visible()
+    notifications.click()
+    playwright_api.expect(menu.locator("[data-notifications-panel]")).to_be_hidden()
+    settings = menu.get_by_role("menuitem", name="Einstellungen", exact=True)
+    playwright_api.expect(settings).to_have_attribute("href", "/#/einstellungen")
+    return menu
 
 
 def test_signed_in_smoke_administrator(browser_page):
@@ -123,8 +140,22 @@ def test_main_view(browser_page):
     _open(page, problems, "/")
     assert page.locator("[data-v-app]").count() >= 1, "/: the app did not mount"
     _check_header_translated(page, "/", "header")
-    _check_user_menu(page, "/")
+    nav = page.get_by_role("navigation", name="Klinik", exact=True)
+    for label, view in (("Arbeitsliste", "clinic-worklist-view"), ("Aufnahmen", "clinic-recordings-view")):
+        nav.get_by_role("button", name=label, exact=True).click()
+        playwright_api.expect(page.get_by_test_id(view)).to_be_visible()
+    menu = _clinic_menu(page, "/")
+    menu.get_by_role("menuitem", name="Benutzer wechseln", exact=True).click()
+    dialog = page.get_by_role("dialog", name="Benutzer wechseln", exact=True)
+    cancel = dialog.get_by_role("button", name="Abbrechen", exact=True)
+    playwright_api.expect(cancel).to_be_focused()
+    cancel.click()
+    playwright_api.expect(dialog).to_be_hidden()
     _check_common(page, problems, "/")
+    _open_admin_menu(page, "/").get_by_role("menuitem", name="Einstellungen", exact=True).click()
+    playwright_api.expect(page).to_have_url(BASE + "/#/einstellungen")
+    playwright_api.expect(page.get_by_role("heading", name="Einstellungen", exact=True)).to_be_visible()
+    _check_common(page, problems, "/#/einstellungen")
     # The removed upstream sharing capability must stay unavailable to a signed-in admin.
     for endpoint in ("/api/permissions/can-share-publicly", "/api/recordings/shared-with-me"):
         assert page.request.get(BASE + endpoint, max_redirects=0).status == 404, endpoint
@@ -133,19 +164,41 @@ def test_main_view(browser_page):
 @pytest.mark.parametrize("path", ["/account", "/admin"])
 def test_settings_pages(browser_page, path):
     page, problems = browser_page
-    response = _open(page, problems, path)
+    _open(page, problems, "/")
+    menu = _open_admin_menu(page, "/")
+    if path == "/admin":
+        # This fixture has no statistics grant or access to staging collection.
+        problems.expect(403, "/api/clinic/v1/statistics/aggregates")
+        problems.expect(404, "/api/clinic/v1/statistics/collection")
+    with page.expect_response(lambda r: r.url == BASE + path and r.request.is_navigation_request()) as target:
+        menu.locator(f'a[href="{path}"]').click()
+    response = target.value
     assert response is not None and response.status == 200, f"{path}: HTTP {response and response.status}"
     header = page.locator("#global-header")
     assert header.count() == 1, f"{path}: no shared page header"
-    assert header.get_attribute("data-v-app") is not None, f"{path}: the page header did not mount"
-    label = header.locator(".t-meta").first.inner_text().strip()
-    assert label, f"{path}: the page label in the header is empty"
+    playwright_api.expect(header, f"{path}: the page header did not mount").to_have_attribute("data-v-app", "")
+    nav = header.get_by_role("navigation", name="Klinik", exact=True)
+    for name, href in (("Aufnahmen", "/#/aufnahmen"), ("Arbeitsliste", "/#/arbeitsliste")):
+        link = nav.get_by_role("link", name=name, exact=True)
+        playwright_api.expect(link).to_be_visible()
+        playwright_api.expect(link).to_have_attribute("href", href)
     _check_header_translated(page, path, "#global-header")
-    _check_user_menu(page, path)
     if path == "/account":
+        playwright_api.expect(page.get_by_role("heading", name="Mein Konto", exact=True)).to_be_visible()
         tabs = page.locator(".tabs button:visible, .tabs a:visible")
         assert tabs.count() >= 3, "/account: the tab strip did not render"
+        page.locator("#tab-preferences").click()
+        playwright_api.expect(page.locator("#content-preferences")).to_be_visible()
+    else:
+        playwright_api.expect(page.get_by_role("heading", name="Benutzer und Rollen", exact=True)).to_be_visible()
+        playwright_api.expect(_admin_users_table(page)).to_be_visible()
+    menu = _clinic_menu(page, path)
+    logout = menu.locator('form[action="/logout"]').get_by_role("menuitem", name="Abmelden", exact=True)
     _check_common(page, problems, path)
+    with page.expect_response(lambda r: r.url == BASE + "/logout" and r.request.method == "POST"):
+        logout.click()
+    playwright_api.expect(page.locator('input[name="password"]')).to_be_visible()
+    login(page, BASE, USER, PASSWORD)
 
 
 USER_SORT_KEYS = ("id", "username", "email", "is_admin", "recordings_count", "storage_used", "last_active")
