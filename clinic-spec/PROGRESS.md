@@ -1,5 +1,9 @@
 # Fortschritt V4
 
+## UX-PRIVAT-BREITE – Ergebnis einer privaten Aufnahme
+
+Die Ergebnisansicht von Notizen und Sitzungen nutzt die verfügbare Inhaltsbreite. Ab 1024 px stehen Transkription und Zusammenfassung links und das Word-Dokument rechts. In schmaleren Desktopfenstern erscheinen die Karten untereinander. Der Browsertest prüft die Anordnung mit synthetischen Daten bei 820, 1280 und 1440 px.
+
 ## C8-M6 – Sekretariat in allen Ansichten
 
 Aufnahmen, Arbeitsliste, Archiv, Diktatdetails, Schreibplatz und Verwaltung verwenden «Sekretariat» oder «Sekretariate» für Empfängergruppen. Gespeicherte Namen bleiben erhalten. Die Staging-Abnahme steht aus.
