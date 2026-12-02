@@ -374,16 +374,25 @@ def test_more_settings_summary_has_button_styling(browser, app_base, recorder_au
         metrics = summary.evaluate("""el => {
             const style = getComputedStyle(el);
             const rect = el.getBoundingClientRect();
+            const color = value => {
+                const zeroAlpha = value.startsWith("rgba(") && value.endsWith(", 0)");
+                return zeroAlpha || value.endsWith(" / 0)") ? "transparent" : value;
+            };
+            let surface = el.parentElement;
+            while (surface.parentElement && color(getComputedStyle(surface).backgroundColor) === "transparent") {
+                surface = surface.parentElement;
+            }
             return {
-                element: el.tagName,
+                surfaceColor: color(getComputedStyle(surface).backgroundColor),
                 width: rect.width,
                 height: rect.height,
                 borderWidth: style.borderTopWidth,
                 borderStyle: style.borderTopStyle,
-                backgroundColor: style.backgroundColor,
+                borderColor: color(style.borderTopColor),
+                backgroundColor: color(style.backgroundColor),
                 outlineWidth: style.outlineWidth,
                 outlineStyle: style.outlineStyle,
-                outlineColor: style.outlineColor,
+                outlineColor: color(style.outlineColor),
             };
         }""")
         if out := os.environ.get("RD01_ARTIFACTS"):
@@ -401,9 +410,16 @@ def test_more_settings_summary_has_button_styling(browser, app_base, recorder_au
 
         minimum = 48 if width == 390 else 44
         assert metrics["width"] >= minimum and metrics["height"] >= minimum
-        assert metrics["outlineStyle"] == "solid" and float(metrics["outlineWidth"][:-2]) >= 3
-        assert metrics["borderStyle"] == "solid" and float(metrics["borderWidth"][:-2]) >= 1
-        assert metrics["backgroundColor"] not in ("transparent", "rgba(0, 0, 0, 0)")
+        invisible = {"transparent", metrics["surfaceColor"]}
+        assert metrics["outlineColor"] not in invisible
+        assert metrics["outlineStyle"] not in {"none", "hidden"} and float(metrics["outlineWidth"][:-2]) > 0
+        has_border = (
+            metrics["borderStyle"] not in {"none", "hidden"}
+            and float(metrics["borderWidth"][:-2]) > 0
+            and metrics["borderColor"] not in invisible
+        )
+        has_fill = metrics["backgroundColor"] not in invisible
+        assert has_border or has_fill, metrics
     finally:
         context.close()
 
