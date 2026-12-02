@@ -14,6 +14,7 @@ Die Fachrechte- und Poolansichten verwenden ihre deutschen Klinikbeschriftungen 
 ## C8-BUTTON – Weitere Einstellungen als Schaltfläche
 
 Auf «Neue Aufnahme» verwendet der Aufklappbereich «Weitere Einstellungen» die vorhandene Klinik-Schaltflächengestaltung mit Rahmen und Fläche. Das native `details/summary` bleibt erhalten und öffnet per Enter und Leertaste. Vier lokale Chromium-Fälle bei 390 und 1440 Pixeln in heller und dunkler Darstellung belegen 71 Pixel Höhe, sichtbaren Fokus und die Tastaturbedienung. Die 38 Tests der Aufnahme-Browserdatei und 3158 Frontendtests bestanden mit synthetischen Daten. Die Staging-Abnahme steht aus.
+Die Ergebnisansicht von Notizen und Sitzungen nutzt die verfügbare Inhaltsbreite. Ab 1024 px stehen Transkription und Zusammenfassung links und das Word-Dokument rechts. In schmaleren Desktopfenstern erscheinen die Karten untereinander. Der Browsertest prüft die Anordnung mit synthetischen Daten bei 820, 1280 und 1440 px. Die Staging-Abnahme vom 2. Dezember bestand bei 390, 820 und 1440 px ohne horizontalen Überlauf. [Messwerte der privaten Ansicht](../clinic-evidence/staging-acceptance-2026-12-02.md#ux-privat-breite)
 
 ## C8-M6 – Sekretariat in allen Ansichten
 
@@ -28,7 +29,7 @@ Die Administration kann unter «Diktatvorlagen» die Anweisung für alle Zusamme
 
 ## SUM-03 – Persönliche Zusammenfassungsvorlagen
 
-In den Einstellungen kann jede Person pro Aufnahmeart die eigene Vorlage anpassen oder wieder die Klinik-Vorlage wählen. Berichte für das Sekretariat verwenden die Klinik-Vorlage. Falls bereits eine persönliche Zusammenfassung besteht, wird sie beim Senden mit der Klinik-Vorlage neu erstellt. Staging-Abnahme und Persona-Panel folgen nach Integration.
+In den Einstellungen kann jede Person pro Aufnahmeart die eigene Vorlage anpassen oder wieder die Klinik-Vorlage wählen. Berichte für das Sekretariat verwenden die Klinik-Vorlage. Falls bereits eine persönliche Zusammenfassung besteht, wird sie beim Senden mit der Klinik-Vorlage neu erstellt. Auf Staging verwendete die private Notiz die eigene Vorlage und der gesendete Bericht alle sieben Überschriften der Klinik-Vorlage. Die ursprünglichen Kontoeinstellungen wurden wiederhergestellt. Das Persona-Panel steht noch aus. [Wirkungsnachweis vom 2. Dezember](../clinic-evidence/staging-acceptance-2026-12-02.md#sum-03)
 
 ## SUM-02 – Zusammenfassung nach Aufnahmeart
 
