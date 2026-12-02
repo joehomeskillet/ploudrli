@@ -839,8 +839,10 @@
       "preconditions": "Repo v0.11.1",
       "action": "SHA prüfen; vorhandene Module im Reusebericht referenzieren; keine Parallel-Webapp.",
       "expected": "Commit stimmt; Wiederverwendung belegbar.",
-      "status": "not_run",
-      "evidence": [],
+      "status": "passed",
+      "evidence": [
+        "evidence/s00-t051-2026-12-02.json"
+      ],
       "kind": "automatable_except_local_infrastructure_setup",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
       "source_catalog": "V3.2"
