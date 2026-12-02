@@ -273,8 +273,8 @@
     },
     {
       "path": "planning/backlog.json",
-      "bytes": 23532,
-      "sha256": "19d2cfdc8477144682fe072bce096b55dc18ab3e086714ac73b4a482953109b5"
+      "bytes": 24205,
+      "sha256": "4cf2902e512f144f17a74340cc89a0d4eeea62fc4498ecaf3f5bf7c261119321"
     },
     {
       "path": "planning/blockers.json",
