@@ -319,7 +319,7 @@ class App:
         else:
             self.page.goto(f"{BASE}/recordings/{self.ids[recording]}")
         try:
-            self.page.locator("aside.sidebar").wait_for(state="attached", timeout=60000)
+            self.page.locator('[data-testid="clinic-header"], [data-testid="clinic-recorder-header"]').first.wait_for(state="attached", timeout=60000)
         except Exception as error:
             raise AssertionError(f"the app did not load: {self.page.url} shows {self.page.inner_text('body')[:60]!r}; "
                                  f"failed responses {self.problems.failed}, errors {self.problems.errors}, unanswered {self.problems.unanswered[-12:]}; DIAG "
@@ -330,10 +330,8 @@ class App:
         if recording is not None and self.phone:
             self.page.locator('[data-phone-bar="recording"]').wait_for(state="visible", timeout=60000)
             self.wait("() => { const el = document.querySelector('[data-phone-detail]'); return !!el && el.dataset.phoneRecord === 'full'; }", timeout=120000)
-        elif recording is not None:
-            self.page.locator("#mainContentColumns").wait_for(state="visible", timeout=60000)
         else:
-            self.page.locator("aside.sidebar .recording-group > *").first.wait_for(state="visible", timeout=60000)
+            self.page.locator("[data-clinic-shell-view]").first.wait_for(state="visible", timeout=60000)
         self.rendered()
 
     def rendered(self):
