@@ -139,11 +139,14 @@
                 </form>
             </section>
         </main>
-        <section class="panel" aria-labelledby="login-access-title">
-            <h2 id="login-access-title">Identität und <span>Zugriff</span></h2>
-            <p>Der Zugriff richtet sich nach Ihrer Rolle und Ihren Berechtigungen.</p>
-            <p>Wenn Sie das Konto wechseln, öffnen Sie das Diktat im neuen Konto erneut.</p>
-        </section>
+        <div class="login-info">
+            <section class="panel" aria-labelledby="login-access-title">
+                <h2 id="login-access-title">Identität und <span>Zugriff</span></h2>
+                <p>Der Zugriff richtet sich nach Ihrer Rolle und Ihren Berechtigungen.</p>
+                <p>Wenn Sie das Konto wechseln, öffnen Sie das Diktat im neuen Konto erneut.</p>
+            </section>
+            <footer class="footerline"><span>Ploudrli &copy; {{ now.year }}</span></footer>
+        </div>
     </div>
 
     <script src="{{ url_for('static', filename='js/clinic/login-ui.js', v=app_version) }}"></script>
