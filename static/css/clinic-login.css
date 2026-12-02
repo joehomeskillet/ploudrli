@@ -104,15 +104,17 @@
 .login-wrap .login-secondary { background: var(--ui-surface); border: 1px solid var(--v8-input-line); }
 .login-wrap .login-secondary:hover, .login-wrap .login-toggle:hover { background: var(--ui-hover); }
 .login-wrap :is(button, input):focus-visible { outline: 3px solid var(--ui-focus); outline-offset: 3px; }
-.login-shell [aria-labelledby="login-access-title"] {
+.login-shell .login-info {
     grid-area: info;
     align-self: end;
     max-width: 28rem;
     padding: clamp(1.5rem, 4vw, 4.5rem);
+    padding-block-end: 1.5rem;
     color: var(--brand-cream);
 }
+.login-info .footerline { margin: .75rem 0 0; padding: 0; border: 0; color: inherit; }
 #login-access-title { color: inherit; font-size: 1.125rem; margin: 0 0 .5rem; }
-.login-shell [aria-labelledby="login-access-title"] p { margin: 0; font-size: .9375rem; line-height: 1.55; }
+.login-info p { margin: 0; font-size: .9375rem; line-height: 1.55; }
 @media (max-width: 760px) {
     .login-shell { grid-template: "brand" auto "form" auto "info" 1fr / 1fr; }
     .login-shell::before { grid-area: brand; }
@@ -121,11 +123,11 @@
     .login-clinic { padding-inline-start: .65rem; }
     .v8-ui .login-shell .login-wrap { padding: 2rem 1.5rem; }
     .login-wrap .pagehead { margin-block-end: 1.5rem; }
-    .login-shell [aria-labelledby="login-access-title"] {
+    .login-shell .login-info {
         width: min(100%, 33rem);
         max-width: none;
         margin-inline: auto;
-        padding: 0 1.5rem 1.5rem;
+        padding: 0 1.5rem 1rem;
         color: var(--ui-text-muted);
     }
 }
