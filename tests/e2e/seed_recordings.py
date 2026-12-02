@@ -12,6 +12,7 @@ test_asr_editor_ui.py finds them by title (TITLES below); the smoke test's
 recording checks use them as well.
 """
 
+import hashlib
 import json
 import math
 import os
@@ -19,12 +20,15 @@ import struct
 import sys
 import wave
 from datetime import datetime, timedelta
+from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, ROOT)
 
 # The second one is created later, so it is the first in the list.
 TITLES = ("Browser test: long transcript", "Browser test: meeting")
+OFFLINE_DICTATION_ID = "906a42d4-2c2f-41b5-a048-11441dca27b1"
+OFFLINE_TEXT = f"{TITLES[0]} – synthetischer vertraulicher Bericht."
 AUDIO_SECONDS = 90
 
 SENTENCES = (
@@ -74,6 +78,8 @@ def write_tone(path, seconds=AUDIO_SECONDS, rate=8000):
 
 def seed():
     from src.app import app, db
+    from src.clinic.models import ClinicDictation, ClinicOriginal
+    from src.clinic.revisions import add_human_revision
     from src.models import Recording, User
 
     with app.app_context():
@@ -100,6 +106,21 @@ def seed():
             )
             db.session.add(recording)
             created.append(title)
+        # The clinic editor opens dictation UUIDs and reads transcript revisions.
+        if db.session.get(ClinicDictation, OFFLINE_DICTATION_ID) is None:
+            recording = Recording.query.filter_by(user_id=admin.id, title=TITLES[0]).one()
+            dictation = ClinicDictation(id=OFFLINE_DICTATION_ID, recording_id=recording.id,
+                                        author_user_id=admin.id)
+            db.session.add(dictation)
+            db.session.flush()
+            audio = Path(recording.audio_path)
+            original = ClinicOriginal(dictation_id=dictation.id, storage_key=audio.name,
+                                      size_bytes=audio.stat().st_size,
+                                      content_hash=hashlib.sha256(audio.read_bytes()).hexdigest(),
+                                      receipt="stored", origin_ref="browser-test")
+            db.session.add(original)
+            db.session.flush()
+            add_human_revision(dictation, None, OFFLINE_TEXT, admin.id, original_version=original)
         db.session.commit()
         print(f"seed_recordings.py: created {created or 'nothing (already there)'}")
 

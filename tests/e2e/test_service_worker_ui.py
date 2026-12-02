@@ -46,7 +46,7 @@ pytestmark = pytest.mark.skipif(os.environ.get("SPEAKR_BROWSER_SMOKE") != "1",
 playwright_api = pytest.importorskip("playwright.sync_api") if os.environ.get("SPEAKR_BROWSER_SMOKE") == "1" else None
 
 from browser_checks import PageProblems, check_common, login  # noqa: E402
-from seed_recordings import TITLES  # noqa: E402
+from seed_recordings import OFFLINE_DICTATION_ID, OFFLINE_TEXT, TITLES  # noqa: E402
 from smoke_env import read_example  # noqa: E402
 
 BASE = os.environ.get("SPEAKR_BASE_URL", "http://127.0.0.1:8899").rstrip("/")
@@ -127,10 +127,10 @@ def app_version(page):
     return page.locator('meta[name="app-version"]').first.get_attribute("content")
 
 
-def recording_id(page):
+def recording_id(page, titles=TITLES):
     listing = page.request.get(f"{BASE}/api/recordings?per_page=50")
     items = listing.json().get("recordings", []) if listing.ok else []
-    ids = [r["id"] for r in items if r.get("title") in TITLES]
+    ids = [r["id"] for r in items if r.get("title") in titles]
     if not ids:
         pytest.skip("no seeded recordings on this instance (tests/e2e/seed_recordings.py)")
     return ids[0], next(r["title"] for r in items if r["id"] == ids[0])
@@ -230,22 +230,28 @@ def test_only_static_files_are_in_cache_storage_after_browsing(context, signed_i
 def test_a_recording_page_loaded_offline_is_the_offline_page(context, signed_in):
     page = signed_in
     controlled(page)
-    rec_id, title = recording_id(page)
-    url = f"{BASE}/recordings/{rec_id}"
+    _, title = recording_id(page, TITLES[:1])
+    url = f"{BASE}/#/diktat/{OFFLINE_DICTATION_ID}"
     page.goto(url)
-    page.wait_for_load_state("load")
-    page.get_by_text(title).first.wait_for(state="visible", timeout=15000)
-    online_text = page.inner_text("body")
-    assert title in online_text
+    editor = page.get_by_test_id("clinic-correction-view")
+    text = editor.get_by_test_id("text")
+    expect = playwright_api.expect
+    expect(editor).to_have_attribute("data-dictation-id", OFFLINE_DICTATION_ID)
+    expect(text).to_be_visible()
+    expect(text).to_have_value(OFFLINE_TEXT, timeout=15000)
+    assert title in text.input_value()
 
     context.set_offline(True)
     try:
-        page.goto(url)
+        # A fragment-only navigation would not request the document again.
+        page.reload()
         page.wait_for_load_state("load")
         assert page.evaluate(NAVIGATION_STATUS) == 503
         assert page.locator("#ploudrli-offline h1").inner_text() == OFFLINE_TITLE
         body = page.inner_text("body")
         assert title not in body, "the recording is shown without a network"
+        assert title not in page.content()
+        assert OFFLINE_TEXT not in page.content()
         assert len(page.content()) < 4000
         assert page.url == url
         # Neither the recording nor any other page is in a cache to be shown.
@@ -262,7 +268,9 @@ def test_a_recording_page_loaded_offline_is_the_offline_page(context, signed_in)
 
     # With the network back, the offline page loads the page it stands for
     # (it asks the server every five seconds, and when the browser reports a connection).
-    page.get_by_text(title).first.wait_for(state="visible", timeout=20000)
+    expect(text).to_have_value(OFFLINE_TEXT, timeout=20000)
+    expect(text).to_be_visible()
+    expect(editor).to_have_attribute("data-dictation-id", OFFLINE_DICTATION_ID)
     assert page.locator("#ploudrli-offline").count() == 0
     assert page.url == url
 
