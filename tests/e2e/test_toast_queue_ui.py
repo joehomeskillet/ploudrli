@@ -309,6 +309,13 @@ class App:
         self.problems.reset()
         self.calls.clear()
 
+    def open_recordings(self):
+        """Open the clinic recordings list for global toast checks."""
+        self.leave()
+        self.page.goto(f"{BASE}/#/aufnahmen")
+        self.page.get_by_test_id("clinic-recordings-view").wait_for(state="visible", timeout=60000)
+        self.rendered()
+
     def open(self, recording=MEETING_TITLE):
         """Open the app on a recording (or on the list with None)."""
         self.leave()
@@ -319,7 +326,7 @@ class App:
         else:
             self.page.goto(f"{BASE}/recordings/{self.ids[recording]}")
         try:
-            self.page.locator('[data-testid="clinic-header"], [data-testid="clinic-recorder-header"]').first.wait_for(state="attached", timeout=60000)
+            self.page.locator("aside.sidebar").wait_for(state="attached", timeout=60000)
         except Exception as error:
             raise AssertionError(f"the app did not load: {self.page.url} shows {self.page.inner_text('body')[:60]!r}; "
                                  f"failed responses {self.problems.failed}, errors {self.problems.errors}, unanswered {self.problems.unanswered[-12:]}; DIAG "
@@ -330,8 +337,10 @@ class App:
         if recording is not None and self.phone:
             self.page.locator('[data-phone-bar="recording"]').wait_for(state="visible", timeout=60000)
             self.wait("() => { const el = document.querySelector('[data-phone-detail]'); return !!el && el.dataset.phoneRecord === 'full'; }", timeout=120000)
+        elif recording is not None:
+            self.page.locator("#mainContentColumns").wait_for(state="visible", timeout=60000)
         else:
-            self.page.locator("[data-clinic-shell-view]").first.wait_for(state="visible", timeout=60000)
+            self.page.locator("aside.sidebar .recording-group > *").first.wait_for(state="visible", timeout=60000)
         self.rendered()
 
     def rendered(self):
@@ -454,7 +463,7 @@ def desk(browser):
     if set(session.ids) != set(TITLES):
         session.close()
         pytest.skip("no seeded recordings on this instance (tests/e2e/seed_recordings.py)")
-    session.open()
+    session.open_recordings()
     saved = session.page.evaluate("() => [document.documentElement.dataset.uiTheme || 'default', document.documentElement.classList.contains('dark')]")
     session.set_prefs(ui_theme="default", dark_mode=False)
     yield session
@@ -479,7 +488,7 @@ def plain_state(request):
 # ---- toasts ----------------------------------------------------------------------
 
 def test_each_toast_type_has_its_color_badge_role_and_time(desk):
-    desk.open()
+    desk.open_recordings()
     page = desk.page
     desk.toast("Summary reprocessing started", "fa-info-circle", 3000, "info")
     desk.toast("Transcript saved", "fa-check-circle", 3000, "success")
@@ -527,7 +536,7 @@ def test_each_toast_type_has_its_color_badge_role_and_time(desk):
 
 
 def test_hover_and_focus_hold_a_toast_and_escape_closes_it(desk):
-    desk.open()
+    desk.open_recordings()
     page = desk.page
     toast = desk.toast("Held while the pointer is on it", "fa-check-circle", 3000, "success")
     toast.wait_for(state="visible", timeout=WAIT)
@@ -546,7 +555,7 @@ def test_hover_and_focus_hold_a_toast_and_escape_closes_it(desk):
     second = desk.toast("Held while it has the focus", "fa-check-circle", 3000, "success")
     second.wait_for(state="visible", timeout=WAIT)
     close = second.locator(".toast__close")
-    assert close.get_attribute("aria-label") == en("toast.dismiss")
+    assert close.get_attribute("aria-label") == "Benachrichtigung schliessen"
     close.focus()
     desk.wait("() => document.querySelector('#toastContainer .toast-message').classList.contains('toast-paused')")
     page.wait_for_timeout(4000)
@@ -557,7 +566,7 @@ def test_hover_and_focus_hold_a_toast_and_escape_closes_it(desk):
 
 
 def test_the_same_message_is_counted_and_gets_its_time_again(desk):
-    desk.open()
+    desk.open_recordings()
     page = desk.page
     toast = desk.toast("Transcript saved", "fa-check-circle", 600000, "success")
     toast.wait_for(state="visible", timeout=WAIT)
@@ -627,7 +636,7 @@ def test_a_stack_sits_at_the_bottom_center_of_the_reading_area_above_the_player(
 
 def test_an_old_call_gets_its_type_from_its_icon(desk):
     """Most callers pass only an icon, some the name of a type in its place."""
-    desk.open()
+    desk.open_recordings()
     page = desk.page
     page.evaluate("""async () => {
         const m = await import('/static/js/modules/utils/toast.js');
@@ -651,9 +660,9 @@ def test_toasts_in_every_theme(browser, desk, theme, dark):
     session = App(browser, dark=dark)
     try:
         session.player = "bottom"
-        session.open()
+        session.open_recordings()
         session.set_prefs(ui_theme=theme, dark_mode=dark)
-        session.open()
+        session.open_recordings()
         page = session.page
         assert page.locator("html").get_attribute("data-ui-theme") == theme
         assert page.evaluate("() => document.documentElement.classList.contains('dark')") == dark
