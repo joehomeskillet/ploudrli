@@ -73,11 +73,45 @@ def _capture(page: Page, state: str) -> None:
             stem.with_suffix(".html").write_text(dom, encoding="utf-8")
 
 
+def _follow_keyboard_path(page, base):
+    for width in (390, 1440):
+        page.set_viewport_size({"width": width, "height": 844})
+        page.goto(base + "/login?next=/account")
+        expect(page.locator("h1")).to_have_text("Anmelden")
+        page.locator(".app-loading-overlay").wait_for(state="detached")
+        controls = [page.get_by_role("link", name="Ploudrli", exact=True),
+                    page.get_by_label("Benutzername oder E-Mail", exact=True), page.locator("#password"),
+                    page.get_by_role("button", name="Passwort anzeigen"),
+                    page.get_by_role("button", name="Anmelden", exact=True),
+                    page.get_by_role("button", name="Konto aktivieren", exact=True)]
+        for control in controls:
+            page.keyboard.press("Tab")
+            expect(control).to_be_focused()
+            assert control.evaluate("""el => el.matches(':focus-visible') &&
+                getComputedStyle(el).outlineStyle !== 'none' &&
+                parseFloat(getComputedStyle(el).outlineWidth) >= 2 &&
+                el.offsetWidth >= 48 && el.offsetHeight >= 48""")
+        assert controls[-1].evaluate("el => getComputedStyle(el).backgroundColor") != controls[-2].evaluate(
+            "el => getComputedStyle(el).backgroundColor")
+        page.keyboard.press("Enter")
+        expect(page.locator("h1")).to_have_text("Konto aktivieren")
+        page.locator(".app-loading-overlay").wait_for(state="detached")
+        for control in (page.get_by_label("Einmalcode"),
+                        page.get_by_label("Neues Passwort", exact=True), page.get_by_label("Passwort wiederholen"),
+                        page.get_by_role("button", name="Konto aktivieren", exact=True),
+                        page.get_by_role("button", name="Zurück zur Anmeldung")):
+            page.keyboard.press("Tab")
+            expect(control).to_be_focused()
+        page.keyboard.press("Enter")
+        expect(page.locator("h1")).to_have_text("Anmelden")
+
+
 def test_login_redeems_an_activation_code(browser, tmp_path: Path) -> None:
     with support.serve_app(tmp_path, support.SERVER) as base:
         code = _issue_code(browser, base)
         page = browser.new_page(**(support.theme_context_options("light") | {"locale": "en-US"}))
         try:
+            _follow_keyboard_path(page, base)
             login_url = re.compile(r"/login\?next=(?:%2F|/)account$")
             page.goto(base + "/login?next=/account")
             expect(page).to_have_title("Anmelden - Ploudrli")
