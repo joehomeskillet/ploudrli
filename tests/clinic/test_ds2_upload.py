@@ -20,7 +20,7 @@ import pytest
 
 from src.app import app, db
 from src.clinic import decoder, dictation_upload
-from src.models import ProcessingJob, Recording, User
+from src.models import Recording, User
 from src.services.storage import get_storage_service
 from src.services.transcription.connectors.clinic_stub import ClinicStubTranscriptionConnector
 from tests.clinic.clinic_support import join_author_pool
@@ -139,9 +139,6 @@ def uid():
                 storage.delete(rec.audio_path, missing_ok=True)
             except Exception:
                 pass
-        ProcessingJob.query.filter_by(user_id=user.id).delete(synchronize_session=False)
-        Recording.query.filter_by(user_id=user.id).delete(synchronize_session=False)
-        db.session.commit()
 
 
 def _post(uid, filename, content, clinic_off=None):

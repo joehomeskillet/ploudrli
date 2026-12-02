@@ -16,7 +16,7 @@ import pytest
 from src.app import app, db
 from src.clinic import dictation_upload
 from src.clinic.pools import ClinicAuthorPool, ClinicAuthorPoolMember
-from src.models import ProcessingJob, Recording, User
+from src.models import Recording, User
 from src.services.storage import get_storage_service
 
 needs_ffmpeg = pytest.mark.skipif(shutil.which('ffmpeg') is None, reason='ffmpeg missing')
@@ -71,11 +71,6 @@ def uid(originals):
                 storage.delete(rec.audio_path, missing_ok=True)
             except OSError:
                 pass
-        ClinicAuthorPoolMember.query.filter_by(user_id=user.id).delete(synchronize_session=False)
-        ClinicAuthorPool.query.filter_by(created_by=user.id).delete(synchronize_session=False)
-        ProcessingJob.query.filter_by(user_id=user.id).delete(synchronize_session=False)
-        Recording.query.filter_by(user_id=user.id).delete(synchronize_session=False)
-        db.session.commit()
 
 
 def _post(uid, content, filename, **fields):
