@@ -9,7 +9,8 @@ recording gets a short WAV file (a tone in bursts where the transcript has
 speech) in UPLOAD_FOLDER and a transcript with two unnamed speakers. Running it again adds nothing.
 
 test_asr_editor_ui.py finds them by title (TITLES below); the smoke test's
-recording checks use them as well.
+recording checks use them as well. A separate synthetic author owns the clinic
+dictation used by the offline privacy test.
 """
 
 import hashlib
@@ -28,7 +29,8 @@ sys.path.insert(0, ROOT)
 # The second one is created later, so it is the first in the list.
 TITLES = ("Browser test: long transcript", "Browser test: meeting")
 OFFLINE_DICTATION_ID = "906a42d4-2c2f-41b5-a048-11441dca27b1"
-OFFLINE_TEXT = f"{TITLES[0]} – synthetischer vertraulicher Bericht."
+OFFLINE_REPORT_TITLE = "Synthetisches Offline-Diktat"
+OFFLINE_TEXT = f"{OFFLINE_REPORT_TITLE} – vertraulicher Bericht."
 AUDIO_SECONDS = 90
 
 SENTENCES = (
@@ -79,7 +81,7 @@ def write_tone(path, seconds=AUDIO_SECONDS, rate=8000):
 def seed():
     from src.app import app, db
     from src.clinic.models import ClinicDictation, ClinicOriginal
-    from src.clinic.revisions import add_human_revision
+    from src.clinic.revisions import add_human_revision, current_revision
     from src.models import Recording, User
 
     with app.app_context():
@@ -91,14 +93,21 @@ def seed():
         transcript = json.dumps(meeting_segments())
         created = []
         now = datetime.utcnow()
-        for order, title in enumerate(TITLES):
-            if Recording.query.filter_by(user_id=admin.id, title=title).first():
+        # Keep the clinic report out of the legacy smoke account's recording list.
+        clinic_author = User.query.filter_by(email="offline-author@example.invalid").one_or_none()
+        if clinic_author is None:
+            clinic_author = User(username="offline-fixture-author", email="offline-author@example.invalid")
+            db.session.add(clinic_author)
+            db.session.flush()
+        cases = [(admin, title) for title in TITLES] + [(clinic_author, OFFLINE_REPORT_TITLE)]
+        for order, (owner, title) in enumerate(cases):
+            if Recording.query.filter_by(user_id=owner.id, title=title).first():
                 continue
             audio = os.path.join(uploads, f"browser-test-{order}.wav")
             write_tone(audio)
             when = now - timedelta(minutes=10 * (len(TITLES) - order))
             recording = Recording(
-                user_id=admin.id, title=title, status="COMPLETED", transcription=transcript,
+                user_id=owner.id, title=title, status="COMPLETED", transcription=transcript,
                 audio_path=audio, original_filename=os.path.basename(audio), mime_type="audio/wav",
                 file_size=os.path.getsize(audio), audio_duration_seconds=float(AUDIO_SECONDS),
                 created_at=when, meeting_date=when, completed_at=when, is_inbox=False,
@@ -107,10 +116,11 @@ def seed():
             db.session.add(recording)
             created.append(title)
         # The clinic editor opens dictation UUIDs and reads transcript revisions.
-        if db.session.get(ClinicDictation, OFFLINE_DICTATION_ID) is None:
-            recording = Recording.query.filter_by(user_id=admin.id, title=TITLES[0]).one()
+        recording = Recording.query.filter_by(user_id=clinic_author.id, title=OFFLINE_REPORT_TITLE).one()
+        dictation = db.session.get(ClinicDictation, OFFLINE_DICTATION_ID)
+        if dictation is None:
             dictation = ClinicDictation(id=OFFLINE_DICTATION_ID, recording_id=recording.id,
-                                        author_user_id=admin.id)
+                                        author_user_id=clinic_author.id)
             db.session.add(dictation)
             db.session.flush()
             audio = Path(recording.audio_path)
@@ -120,7 +130,15 @@ def seed():
                                       receipt="stored", origin_ref="browser-test")
             db.session.add(original)
             db.session.flush()
-            add_human_revision(dictation, None, OFFLINE_TEXT, admin.id, original_version=original)
+            add_human_revision(dictation, None, OFFLINE_TEXT, clinic_author.id, original_version=original)
+        elif dictation.recording_id != recording.id:
+            # Early source fixtures bound this UUID to the admin's first legacy recording.
+            previous = Recording.query.filter_by(user_id=admin.id, title=TITLES[0]).one()
+            if dictation.recording_id != previous.id or dictation.author_user_id != admin.id:
+                raise ValueError("unexpected owner or recording for the offline smoke fixture")
+            dictation.recording_id = recording.id
+            dictation.author_user_id = clinic_author.id
+            add_human_revision(dictation, current_revision(dictation), OFFLINE_TEXT, clinic_author.id)
         db.session.commit()
         print(f"seed_recordings.py: created {created or 'nothing (already there)'}")
 

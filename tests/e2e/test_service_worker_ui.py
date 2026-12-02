@@ -46,7 +46,7 @@ pytestmark = pytest.mark.skipif(os.environ.get("SPEAKR_BROWSER_SMOKE") != "1",
 playwright_api = pytest.importorskip("playwright.sync_api") if os.environ.get("SPEAKR_BROWSER_SMOKE") == "1" else None
 
 from browser_checks import PageProblems, check_common, login  # noqa: E402
-from seed_recordings import OFFLINE_DICTATION_ID, OFFLINE_TEXT, TITLES  # noqa: E402
+from seed_recordings import OFFLINE_DICTATION_ID, OFFLINE_REPORT_TITLE, OFFLINE_TEXT, TITLES  # noqa: E402
 from smoke_env import read_example  # noqa: E402
 
 BASE = os.environ.get("SPEAKR_BASE_URL", "http://127.0.0.1:8899").rstrip("/")
@@ -127,10 +127,10 @@ def app_version(page):
     return page.locator('meta[name="app-version"]').first.get_attribute("content")
 
 
-def recording_id(page, titles=TITLES):
+def recording_id(page):
     listing = page.request.get(f"{BASE}/api/recordings?per_page=50")
     items = listing.json().get("recordings", []) if listing.ok else []
-    ids = [r["id"] for r in items if r.get("title") in titles]
+    ids = [r["id"] for r in items if r.get("title") in TITLES]
     if not ids:
         pytest.skip("no seeded recordings on this instance (tests/e2e/seed_recordings.py)")
     return ids[0], next(r["title"] for r in items if r["id"] == ids[0])
@@ -230,7 +230,7 @@ def test_only_static_files_are_in_cache_storage_after_browsing(context, signed_i
 def test_a_recording_page_loaded_offline_is_the_offline_page(context, signed_in):
     page = signed_in
     controlled(page)
-    _, title = recording_id(page, TITLES[:1])
+    recording_id(page)  # Published images may lack the source smoke fixtures.
     url = f"{BASE}/#/diktat/{OFFLINE_DICTATION_ID}"
     page.goto(url)
     editor = page.get_by_test_id("clinic-correction-view")
@@ -239,7 +239,7 @@ def test_a_recording_page_loaded_offline_is_the_offline_page(context, signed_in)
     expect(editor).to_have_attribute("data-dictation-id", OFFLINE_DICTATION_ID)
     expect(text).to_be_visible()
     expect(text).to_have_value(OFFLINE_TEXT, timeout=15000)
-    assert title in text.input_value()
+    assert OFFLINE_REPORT_TITLE in text.input_value()
 
     context.set_offline(True)
     try:
@@ -249,8 +249,8 @@ def test_a_recording_page_loaded_offline_is_the_offline_page(context, signed_in)
         assert page.evaluate(NAVIGATION_STATUS) == 503
         assert page.locator("#ploudrli-offline h1").inner_text() == OFFLINE_TITLE
         body = page.inner_text("body")
-        assert title not in body, "the recording is shown without a network"
-        assert title not in page.content()
+        assert OFFLINE_REPORT_TITLE not in body, "the recording is shown without a network"
+        assert OFFLINE_REPORT_TITLE not in page.content()
         assert OFFLINE_TEXT not in page.content()
         assert len(page.content()) < 4000
         assert page.url == url
