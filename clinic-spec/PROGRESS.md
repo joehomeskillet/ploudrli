@@ -1,5 +1,9 @@
 # Fortschritt V4
 
+## C8-BUTTON – Weitere Einstellungen als Schaltfläche
+
+Auf «Neue Aufnahme» verwendet der Aufklappbereich «Weitere Einstellungen» die vorhandene Klinik-Schaltflächengestaltung mit Rahmen und Fläche. Das native `details/summary` bleibt erhalten und öffnet per Enter und Leertaste. Vier lokale Chromium-Fälle bei 390 und 1440 Pixeln in heller und dunkler Darstellung belegen 71 Pixel Höhe, sichtbaren Fokus und die Tastaturbedienung. Die 38 Tests der Aufnahme-Browserdatei und 3158 Frontendtests bestanden mit synthetischen Daten. Die Staging-Abnahme steht aus.
+
 ## C8-M6 – Sekretariat in allen Ansichten
 
 Aufnahmen, Arbeitsliste, Archiv, Diktatdetails, Schreibplatz und Verwaltung verwenden «Sekretariat» oder «Sekretariate» für Empfängergruppen. Gespeicherte Namen bleiben erhalten. Die Staging-Abnahme steht aus.

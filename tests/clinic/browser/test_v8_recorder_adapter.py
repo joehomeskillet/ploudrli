@@ -353,6 +353,61 @@ def recorder_author(browser, app_base):
     return support.login(browser, app_base, support.ROLES["author"])
 
 
+@pytest.mark.parametrize("size", ("1440x900", "390x844"))
+@pytest.mark.parametrize("theme", support.THEMES)
+def test_more_settings_summary_has_button_styling(browser, app_base, recorder_author, size, theme):
+    width, _ = support.RECORDER_VIEWPORTS[size]
+    context = browser.new_context(storage_state=recorder_author, **support.recorder_context_options(size),
+                                  **support.theme_context_options(theme))
+    try:
+        context.add_init_script(support.theme_init_script(theme))
+        page = context.new_page()
+        support.navigation.show_recording(page, app_base, recorder_only=size in support.MOBILE_VIEWPORTS)
+        view = page.get_by_test_id("clinic-recording-view")
+        details = view.locator(".recorder-setup-settings .recorder-settings")
+        summary = details.locator("summary")
+        expect(summary.locator("span").first).to_have_text("Weitere Einstellungen")
+        expect(details).not_to_have_attribute("open", "")
+        summary.focus()
+        expect(summary).to_be_focused()
+        assert summary.evaluate("el => el.matches(':focus-visible')")
+        metrics = summary.evaluate("""el => {
+            const style = getComputedStyle(el);
+            const rect = el.getBoundingClientRect();
+            return {
+                element: el.tagName,
+                width: rect.width,
+                height: rect.height,
+                borderWidth: style.borderTopWidth,
+                borderStyle: style.borderTopStyle,
+                backgroundColor: style.backgroundColor,
+                outlineWidth: style.outlineWidth,
+                outlineStyle: style.outlineStyle,
+                outlineColor: style.outlineColor,
+            };
+        }""")
+        if out := os.environ.get("RD01_ARTIFACTS"):
+            stem = Path(out) / f"c8-button-{size}-{theme}-focus"
+            stem.parent.mkdir(parents=True, exist_ok=True)
+            page.screenshot(path=stem.with_suffix(".png"), full_page=True, animations="disabled", caret="hide")
+
+        summary.press("Enter")
+        expect(details).to_have_attribute("open", "")
+        expect(view.get_by_test_id("vox-toggle")).to_be_visible()
+        summary.press("Space")
+        expect(details).not_to_have_attribute("open", "")
+        expect(view.get_by_test_id("vox-toggle")).to_be_hidden()
+        print(f"C8-BUTTON {size} {theme}: {metrics}")
+
+        minimum = 48 if width == 390 else 44
+        assert metrics["width"] >= minimum and metrics["height"] >= minimum
+        assert metrics["outlineStyle"] == "solid" and float(metrics["outlineWidth"][:-2]) >= 3
+        assert metrics["borderStyle"] == "solid" and float(metrics["borderWidth"][:-2]) >= 1
+        assert metrics["backgroundColor"] not in ("transparent", "rgba(0, 0, 0, 0)")
+    finally:
+        context.close()
+
+
 @pytest.mark.parametrize("size", support.VIEWPORTS)
 @pytest.mark.parametrize("theme", support.THEMES)
 def test_ploudrli_recorder_states(browser, app_base, recorder_author, size, theme):
