@@ -1,5 +1,8 @@
 # Fortschritt V4
 
+## B1 – Korrektur zur Abnahme einreichen
+
+Eine zugewiesene Schreibkraft mit Bearbeitungsrecht kann einen korrigierten Bericht ihres Sekretariats unter «Details» zur Abnahme einreichen. Die Abnahme und das Fertigstellen benötigen weiterhin das Freigaberecht. Die Staging-Abnahme steht aus.
 ## UX-PRIVAT-BREITE – Ergebnis einer privaten Aufnahme
 
 Die Ergebnisansicht von Notizen und Sitzungen nutzt die verfügbare Inhaltsbreite. Ab 1024 px stehen Transkription und Zusammenfassung links und das Word-Dokument rechts. In schmaleren Desktopfenstern erscheinen die Karten untereinander. Der Browsertest prüft die Anordnung mit synthetischen Daten bei 820, 1280 und 1440 px.

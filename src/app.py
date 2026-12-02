@@ -932,6 +932,8 @@ def register_clinic_worklist(flask_app):
         if dictation is None:
             return False
         subject = policy.build_subject(user_id)
+        if name == 'clinic.submit_for_acceptance':
+            return pool_policy.may_submit_for_acceptance(subject, dictation)
         choices = any_of.get(name)
         if name == 'review':
             item = db.session.get(workflow.ClinicWorkflowDictation, dictation.id)

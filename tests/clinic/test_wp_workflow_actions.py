@@ -54,7 +54,7 @@ def case(monkeypatch):
                               approver_user_ids=[user.id], now=NOW)
         db.session.commit()
 
-        grants = {"clinic.review", "clinic.accept", "clinic.reopen"}
+        grants = {"clinic.submit_for_acceptance", "clinic.accept", "clinic.reopen"}
 
         def act(action, version, **overrides):
             args = dict(actor_user_id=user.id, expected_version=version, lease_generation=generation,
@@ -86,10 +86,10 @@ def test_submit_reject_and_resubmit_are_independent_of_asr_job(case):
 
 def test_denies_stale_version_and_holders_leave_no_audit(case):
     item, dictation, _, _, _, _, user, other, grants, act = case
-    grants.remove("clinic.review")
+    grants.remove("clinic.submit_for_acceptance")
     with pytest.raises(workflow.WorkflowError, match="forbidden"):
         act("submit", 0)
-    grants.add("clinic.review")
+    grants.add("clinic.submit_for_acceptance")
     with pytest.raises(workflow.WorkflowError, match="stale_version"):
         act("submit", 1)
     with pytest.raises(lease.LeaseConflict, match=lease.FOREIGN_HOLDER):

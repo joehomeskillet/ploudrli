@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import cast
 
-from src.clinic import policy, pools
+from src.clinic import policy, pools, recipient_defaults, workflow
 from src.clinic.admin_dictation_access import _is_active_site_admin
 from src.clinic.models import ClinicDictation
 from src.database import db
@@ -17,6 +17,19 @@ def author_pool_ids(author_user_id: int) -> frozenset[str]:
     member = pools.ClinicAuthorPoolMember
     rows = db.session.query(member.pool_id).filter(member.user_id == author_user_id)
     return frozenset(pool_id for (pool_id,) in rows)
+
+
+def may_submit_for_acceptance(subject: policy.Subject, dictation: ClinicDictation) -> bool:
+    if not decide(subject, 'edit', dictation).allowed:
+        return False
+    if decide(subject, 'release', dictation).allowed:
+        return True
+    item = db.session.get(workflow.ClinicWorkflowDictation, dictation.id, populate_existing=True)
+    if not dictation.is_report or item is None or item.assignee_user_id != subject.user_id:
+        return False
+    return recipient_defaults.is_current_recipient(
+        workflow.read_routing_target(item), subject.user_id, dictation.author_user_id, dictation.pool_id,
+    )
 
 
 def decide(
