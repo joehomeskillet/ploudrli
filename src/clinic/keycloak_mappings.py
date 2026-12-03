@@ -17,7 +17,6 @@ reconcile did not create stay in place. Nothing here sets ``is_admin`` or
 from __future__ import annotations
 
 import hashlib
-import hmac
 import json
 import logging
 import re
@@ -25,11 +24,11 @@ import secrets
 from datetime import datetime, timezone
 
 from flask import current_app, has_app_context
-from sqlalchemy import UniqueConstraint, event
+from sqlalchemy import UniqueConstraint, event, inspect, text
 from sqlalchemy.exc import IntegrityError
 
 from src.database import db
-from src.models import Group, GroupMembership, User
+from src.models import Group
 from src.services import audit
 
 logger = logging.getLogger(__name__)
@@ -38,7 +37,6 @@ ADMISSION_GROUP = "AP-Ploudrli"
 EMPTY_REVISION = hashlib.sha256(b"clinic-keycloak-map\n0").hexdigest()
 _UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
-_KINDS = ("author", "staff", "group")
 
 _directory = None
 
@@ -84,25 +82,21 @@ class ClinicKeycloakMapping(db.Model):
     )
 
 
-class ClinicKeycloakGroup(db.Model):
-    """Exact group ids last returned by the catalog. Names are not stored."""
-
-    __tablename__ = "clinic_keycloak_group"
-    id = db.Column(db.String(36), primary_key=True)
+class ClinicKeycloakIssuer(db.Model):
+    """One explicitly pinned realm for this installation."""
+    __tablename__ = "clinic_keycloak_issuer"
+    id = db.Column(db.Integer, primary_key=True)
+    issuer = db.Column(db.String(512), nullable=False)
 
 
 class ClinicKeycloakAssignment(db.Model):
-    """Provenance for a membership reconcile itself created."""
-
-    __tablename__ = "clinic_keycloak_assignment"
-    id = db.Column(db.Integer, primary_key=True)
-    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
-    group_id = db.Column(db.String(36), nullable=False)
-    target_id = db.Column(db.String(64), nullable=False)
-    kind = db.Column(db.String(16), nullable=False)
-    __table_args__ = (
-        UniqueConstraint("user_id", "group_id", "target_id", name="uq_clinic_kc_assignment"),
-    )
+    """Only changes we applied to this exact native membership may be reversed."""
+    __tablename__ = "clinic_keycloak_owned_right"
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), primary_key=True)
+    target_id = db.Column(db.String(64), primary_key=True)
+    native_id = db.Column(db.String(64), nullable=False)
+    previous_role = db.Column(db.String(16))
+    applied_role = db.Column(db.String(16), nullable=False)
 
 
 class ClinicKeycloakAudit(db.Model):
@@ -124,7 +118,7 @@ def _freeze_audit(_mapper, _connection, _target):
 TABLES = (
     ClinicKeycloakMapState,
     ClinicKeycloakMapping,
-    ClinicKeycloakGroup,
+    ClinicKeycloakIssuer,
     ClinicKeycloakAssignment,
     ClinicKeycloakAudit,
 )
@@ -141,20 +135,8 @@ def create_tables(bind=None) -> None:
 def _uuid(value):
     if not isinstance(value, str):
         return None
-    value = value.strip().lower()
-    return value if _UUID.match(value) else None
-
-
-def _same(left, right) -> bool:
-    if not isinstance(left, str) or not isinstance(right, str) or len(left) != len(right):
-        return False
-    return hmac.compare_digest(left, right)
-
-
-def _text(value) -> str:
-    if not isinstance(value, str) or len(value) > 255 or "\n" in value or "\x00" in value:
-        return ""
-    return value
+    value = value.lower()
+    return value if _UUID.fullmatch(value) else None
 
 
 def _issuer_client() -> tuple[str, str]:
@@ -162,16 +144,11 @@ def _issuer_client() -> tuple[str, str]:
     return (identity.issuer() if identity.configured() else ""), oidc.client_id()
 
 
-def _state(lock: bool = False):
+def _state(lock=False, *, shared=False):
     query = db.session.query(ClinicKeycloakMapState).filter_by(id=1)
     if lock:
-        query = query.with_for_update()
+        query = query.populate_existing().with_for_update(read=shared)
     return query.one_or_none()
-
-
-def _revision() -> str:
-    row = _state()
-    return EMPTY_REVISION if row is None else row.revision
 
 
 def listed_groups():
@@ -200,32 +177,25 @@ def listed_groups():
     return cleaned
 
 
-def _choose_admission(groups, previous):
-    ids = {group["id"] for group in groups}
-    named = [group["id"] for group in groups if group["name"] == ADMISSION_GROUP]
-    exact = [group["id"] for group in groups
-             if group["name"] == ADMISSION_GROUP and group["path"] in ("/AP-Ploudrli", "AP-Ploudrli")]
-    if len(named) == 1:
-        return named[0]
-    if len(exact) == 1:
-        return exact[0]
-    if previous in ids:
-        return previous
-    return None
+def _choose_admission(groups):
+    exact = [g["id"] for g in groups
+             if g["name"] == ADMISSION_GROUP and g["path"] == "/" + ADMISSION_GROUP]
+    return exact[0] if len(exact) == 1 else None
 
 
-def note_list(groups) -> None:
-    """Remember exact ids from a successful catalog read. Does not touch mappings."""
-    db.session.query(ClinicKeycloakGroup).delete(synchronize_session=False)
-    for group in groups:
-        db.session.add(ClinicKeycloakGroup(id=group["id"]))
-    row = _state()
-    if row is None:
-        row = ClinicKeycloakMapState(id=1, revision=EMPTY_REVISION, admission_group_id=None)
-        db.session.add(row)
-        db.session.flush()
-    row.admission_group_id = _choose_admission(groups, row.admission_group_id)
-    db.session.commit()
+def _realm_ok(issuer, state):
+    pin = db.session.get(ClinicKeycloakIssuer, 1, populate_existing=True)
+    if pin:
+        return pin.issuer == issuer
+    if ClinicKeycloakMapping.query.first() or ClinicKeycloakAssignment.query.first():
+        return False
+    if state is None:
+        return True
+    # An early test build stored rules without a realm. Never adopt such grants implicitly.
+    table = "clinic_keycloak_assignment"
+    if inspect(db.session.connection()).has_table(table):
+        return db.session.execute(text("SELECT 1 FROM clinic_keycloak_assignment LIMIT 1")).first() is None
+    return True
 
 
 def _targets() -> list[dict]:
@@ -237,6 +207,7 @@ def _targets() -> list[dict]:
     for pool in db.session.query(ClinicStaffPool).order_by(ClinicStaffPool.id):
         staff_groups.add(pool.group_id)
         rows.append({"id": pool.id, "label": pool.name or "", "kind": "staff"})
+        rows.append({"id": "lead:" + pool.id, "label": pool.name or "", "kind": "lead"})
     for group in db.session.query(Group).order_by(Group.name, Group.id):
         if group.id in staff_groups:
             continue
@@ -247,11 +218,13 @@ def _targets() -> list[dict]:
 def _kind_of(target_id: str):
     from src.clinic.pools import ClinicAuthorPool, ClinicStaffPool
 
+    if target_id.startswith("lead:") and _uuid(target_id[5:]):
+        return "lead" if db.session.get(ClinicStaffPool, target_id[5:]) is not None else None
     if db.session.get(ClinicAuthorPool, target_id) is not None:
         return "author"
     if db.session.get(ClinicStaffPool, target_id) is not None:
         return "staff"
-    if target_id.isdigit():
+    if target_id.isascii() and target_id.isdigit() and len(target_id) <= 10 and int(target_id) <= 2147483647:
         group = db.session.get(Group, int(target_id))
         staff = db.session.query(ClinicStaffPool.id).filter_by(group_id=int(target_id)).first()
         if group is not None and staff is None:
@@ -265,28 +238,24 @@ def _mappings() -> list[dict]:
     return [{"group_id": row.group_id, "target_id": row.target_id} for row in rows]
 
 
-def view() -> dict:
-    listed = listed_groups()
-    if listed is None:
-        status, groups = "unavailable", []
-    else:
-        note_list(listed)
-        status, groups = "ok", sorted(listed, key=lambda group: group["id"])
-    issuer, client_id = _issuer_client()
+def _view(issuer, client_id, state, listed):
+    same_realm = _realm_ok(issuer, state)
     return {
-        "issuer": issuer,
-        "client_id": client_id,
-        "admission_group": ADMISSION_GROUP,
-        "directory_status": status,
-        "groups": groups,
-        "targets": _targets(),
-        "mappings": _mappings(),
-        "revision": _revision(),
+        "issuer": issuer, "client_id": client_id, "admission_group": ADMISSION_GROUP,
+        "directory_status": "ok" if listed is not None and same_realm else "unavailable",
+        "groups": sorted(listed or [], key=lambda g: g["id"]) if same_realm else [],
+        "targets": _targets(), "mappings": _mappings() if same_realm else [],
+        "revision": state.revision if state and same_realm else EMPTY_REVISION,
     }
 
 
+def view() -> dict:
+    issuer, client = _issuer_client()
+    return _view(issuer, client, _state(), listed_groups() if issuer else None)
+
+
 def _parse_pairs(pairs) -> list[tuple[str, str, str]]:
-    if not isinstance(pairs, list):
+    if not isinstance(pairs, list) or len(pairs) > 1024:
         raise KeycloakMapError("invalid_payload")
     parsed = []
     seen = set()
@@ -295,7 +264,7 @@ def _parse_pairs(pairs) -> list[tuple[str, str, str]]:
             raise KeycloakMapError("invalid_payload")
         group_id = _uuid(item.get("group_id"))
         target_id = item.get("target_id")
-        if group_id is None or not isinstance(target_id, str) or target_id != target_id.strip() or not target_id:
+        if group_id is None or not isinstance(target_id, str) or target_id != target_id.strip() or not 0 < len(target_id) <= 64:
             raise KeycloakMapError("invalid_payload")
         target_id = target_id.lower() if _uuid(target_id) else target_id
         kind = _kind_of(target_id)
@@ -309,48 +278,61 @@ def _parse_pairs(pairs) -> list[tuple[str, str, str]]:
     return parsed
 
 
-def _trusted_ids(listed) -> set[str]:
-    if listed is not None:
-        return {group["id"] for group in listed}
-    return {row.id for row in db.session.query(ClinicKeycloakGroup.id)}
-
-
 def replace_mappings(revision, pairs, *, actor_id: int) -> dict:
-    if type(actor_id) is not int or not isinstance(revision, str) or not _HEX64.match(revision):
+    if type(actor_id) is not int or not isinstance(revision, str) or not _HEX64.fullmatch(revision):
         raise KeycloakMapError("invalid_payload")
+    issuer, client = _issuer_client()
+    listed = listed_groups() if issuer else None
+    if listed is None:
+        raise KeycloakMapError("directory_unavailable")
     parsed = _parse_pairs(pairs)
-    listed = listed_groups()
-    if listed is not None:
-        note_list(listed)
-    trusted = _trusted_ids(listed if listed is not None else None)
+    trusted = {group["id"] for group in listed}
     if any(group_id not in trusted for group_id, _target, _kind in parsed):
         raise KeycloakMapError("unknown_group")
+    admission = _choose_admission(listed)
+    if not admission:
+        raise KeycloakMapError("admission_unknown")
     row = _state(lock=True)
+    if not _realm_ok(issuer, row):
+        raise KeycloakMapError("realm_mismatch")
     current = EMPTY_REVISION if row is None else row.revision
     if current != revision:
         raise KeycloakMapError("stale_revision")
+    pin = db.session.get(ClinicKeycloakIssuer, 1)
+    if pin and (row is None or admission != row.admission_group_id):
+        raise KeycloakMapError("admission_unknown")
+    if not pin:
+        db.session.add(ClinicKeycloakIssuer(id=1, issuer=issuer))
     if row is None:
-        row = ClinicKeycloakMapState(id=1, revision=current, admission_group_id=None)
+        row = ClinicKeycloakMapState(id=1, revision=current)
         db.session.add(row)
+    row.admission_group_id = admission
+    try:
         db.session.flush()
-    previous = row.revision
+    except IntegrityError:
+        db.session.rollback()
+        raise KeycloakMapError("stale_revision") from None
+    next_revision = secrets.token_hex(32)
+    count = ClinicKeycloakMapState.query.filter_by(id=1, revision=current).update(
+        {"revision": next_revision}, synchronize_session=False)
+    if count != 1:
+        raise KeycloakMapError("stale_revision")
     db.session.query(ClinicKeycloakMapping).delete(synchronize_session=False)
     for group_id, target_id, kind in parsed:
         db.session.add(ClinicKeycloakMapping(group_id=group_id, target_id=target_id, kind=kind))
-    row.revision = secrets.token_hex(32)
     digest = hashlib.sha256(json.dumps(parsed, sort_keys=True).encode()).hexdigest()
     _write_audit("map_replaced", actor_id=actor_id, target_user_id=None,
                  detail={"count": len(parsed), "sha256": digest})
     audit.record_in_tx(
         "admin.setting.changed", actor_user_id=actor_id,
-        details={"key": "keycloak_group_map", "old": previous, "new": row.revision},
+        details={"key": "keycloak_group_map", "old": current, "new": next_revision},
     )
     try:
         db.session.commit()
     except IntegrityError:
         db.session.rollback()
         raise KeycloakMapError("stale_revision") from None
-    return view()
+    return _view(issuer, client, row, listed)
 
 
 def _write_audit(action, *, actor_id, target_user_id, detail) -> None:
@@ -359,14 +341,6 @@ def _write_audit(action, *, actor_id, target_user_id, detail) -> None:
         target_user_id=target_user_id, action=action,
         detail=json.dumps(detail, sort_keys=True),
     ))
-
-
-def _verified(user_id, subject) -> bool:
-    from src.clinic import opencloud_identity as identity
-    if type(user_id) is not int or not isinstance(subject, str) or not identity.configured():
-        return False
-    link = db.session.get(identity.ClinicOpenCloudIdentity, user_id)
-    return bool(link and link.issuer == identity.issuer() and link.subject == subject)
 
 
 def _subject_groups(subject):
@@ -385,155 +359,40 @@ def _subject_groups(subject):
         if not isinstance(item, str):
             return None
         group_id = _uuid(item)
-        if group_id is not None:
-            found.add(group_id)
+        if group_id is None:
+            return None
+        found.add(group_id)
     return found
 
 
-def _local_group(kind, target_id):
-    from src.clinic.pools import ClinicStaffPool
-
-    if kind == "staff":
-        pool = db.session.get(ClinicStaffPool, target_id)
-        return None if pool is None else pool.group_id
-    if kind == "group" and target_id.isdigit():
-        return int(target_id)
-    return None
-
-
-def _right_exists(user_id, kind, target_id) -> bool:
-    from src.clinic.pools import ClinicAuthorPoolMember
-
-    if kind == "author":
-        return ClinicAuthorPoolMember.query.filter_by(pool_id=target_id, user_id=user_id).first() is not None
-    group_id = _local_group(kind, target_id)
-    if group_id is None:
-        return False
-    return GroupMembership.query.filter_by(group_id=group_id, user_id=user_id).first() is not None
-
-
-def _add_right(user_id, kind, target_id) -> bool:
-    from src.clinic.pools import ClinicAuthorPoolMember
-
-    if kind == "author":
-        db.session.add(ClinicAuthorPoolMember(pool_id=target_id, user_id=user_id, created_by=user_id))
-    else:
-        group_id = _local_group(kind, target_id)
-        if group_id is None:
-            return False
-        db.session.add(GroupMembership(group_id=group_id, user_id=user_id, role="member"))
-        audit.record_in_tx(
-            "group.member.added", actor_kind="system", target_user_id=user_id,
-            group_id=group_id, details={"role": "member"},
-        )
-    if kind == "author":
-        audit.record_in_tx(
-            "admin.user.changed", actor_kind="system", target_user_id=user_id,
-            details={"fields": ["author_pool"]},
-        )
-    db.session.flush()
-    return True
-
-
-def _remove_right(user_id, kind, target_id) -> str:
-    from src.clinic.pools import ClinicAuthorPoolMember
-
-    if kind == "author":
-        row = ClinicAuthorPoolMember.query.filter_by(pool_id=target_id, user_id=user_id).first()
-        if row is None:
-            return "absent"
-        db.session.delete(row)
-        audit.record_in_tx(
-            "admin.user.changed", actor_kind="system", target_user_id=user_id,
-            details={"fields": ["author_pool"]},
-        )
-        return "removed"
-    group_id = _local_group(kind, target_id)
-    if group_id is None:
-        return "absent"
-    row = GroupMembership.query.filter_by(group_id=group_id, user_id=user_id).first()
-    if row is None:
-        return "absent"
-    if row.role != "member":
-        return "kept"
-    db.session.delete(row)
-    audit.record_in_tx(
-        "group.member.removed", actor_kind="system", target_user_id=user_id, group_id=group_id,
-    )
-    return "removed"
-
-
-def _sync(user_id, group_ids) -> bool:
-    desired = {
-        (row.group_id, row.target_id, row.kind)
-        for row in ClinicKeycloakMapping.query.all() if row.group_id in group_ids
-    }
-    existing = {
-        (row.group_id, row.target_id, row.kind): row
-        for row in ClinicKeycloakAssignment.query.filter_by(user_id=user_id)
-    }
-    final_targets = {(target_id, kind) for _group, target_id, kind in desired}
-    owned = {(row.target_id, row.kind) for key, row in existing.items() if key in desired}
-    changed = False
-    for key, row in existing.items():
-        if key in desired:
-            continue
-        if (row.target_id, row.kind) not in final_targets:
-            outcome = _remove_right(user_id, row.kind, row.target_id)
-            if outcome == "removed":
-                _write_audit("revoked", actor_id=None, target_user_id=user_id, detail={
-                    "group_id": row.group_id, "target_id": row.target_id, "kind": row.kind})
-            elif outcome == "kept":
-                _write_audit("kept_local", actor_id=None, target_user_id=user_id, detail={
-                    "group_id": row.group_id, "target_id": row.target_id, "kind": row.kind})
-        db.session.delete(row)
-        changed = True
-    added = set()
-    for group_id, target_id, kind in sorted(desired):
-        if (group_id, target_id, kind) in existing:
-            continue
-        target = (target_id, kind)
-        if target in owned or target in added:
-            db.session.add(ClinicKeycloakAssignment(
-                user_id=user_id, group_id=group_id, target_id=target_id, kind=kind))
-            changed = True
-            continue
-        if _right_exists(user_id, kind, target_id):
-            continue
-        if not _add_right(user_id, kind, target_id):
-            continue
-        db.session.add(ClinicKeycloakAssignment(
-            user_id=user_id, group_id=group_id, target_id=target_id, kind=kind))
-        added.add(target)
-        _write_audit("granted", actor_id=None, target_user_id=user_id, detail={
-            "group_id": group_id, "target_id": target_id, "kind": kind})
-        changed = True
-    if changed:
-        db.session.commit()
-    return changed
-
-
 def reconcile(user_id, subject) -> dict:
-    """Apply approved rules for one linked user who is in ``AP-Ploudrli``.
+    """Refresh native rights for the exact bound user before opening a session."""
+    from src.clinic import opencloud_identity as identity
+    from src.clinic.keycloak_rights import sync_rights
 
-    The caller is expected to invoke this only after the token was verified.
-    The link and the admission id are checked again here. Other users are not
-    read for update.
-    """
-    if not _verified(user_id, subject):
-        return {"changed": False, "reason": "identity_unverified"}
-    listed = listed_groups()
-    if listed is not None:
-        note_list(listed)
+    def decision(reason, changed=False):
+        return {"reason": reason, "changed": changed}
+
+    if type(user_id) is not int or not isinstance(subject, str) or not subject or not identity.configured():
+        return decision("identity_unverified")
+    issuer = identity.issuer()
+    link = (identity.ClinicOpenCloudIdentity.query.filter_by(user_id=user_id, issuer=issuer, subject=subject)
+            .populate_existing().with_for_update().one_or_none())
+    if link is None:
+        return decision("identity_unverified")
+    state = _state(lock=True, shared=True)
+    if not _realm_ok(issuer, state):
+        return decision("realm_mismatch")
+    if not ClinicKeycloakMapping.query.first() and not ClinicKeycloakAssignment.query.filter_by(user_id=user_id).first():
+        return decision("ok")
+    if not state or not state.admission_group_id:
+        return decision("admission_unknown")
     group_ids = _subject_groups(subject)
     if group_ids is None:
-        return {"changed": False, "reason": "directory_unavailable"}
-    state = _state()
-    admission = None if state is None else state.admission_group_id
-    if not admission:
-        return {"changed": False, "reason": "admission_unknown"}
-    if admission not in group_ids:
-        changed = _sync(user_id, set())
-        return {"changed": changed, "reason": "not_admitted"}
-    changed = _sync(user_id, group_ids)
-    return {"changed": changed, "reason": "ok"}
+        return decision("directory_unavailable")
+    admitted = state.admission_group_id in group_ids
+    rules = (ClinicKeycloakMapping.query.filter(ClinicKeycloakMapping.group_id.in_(group_ids)).all()
+             if admitted else [])
+    changed = sync_rights(user_id, rules)
+    db.session.commit()
+    return decision("ok" if admitted else "not_admitted", changed)

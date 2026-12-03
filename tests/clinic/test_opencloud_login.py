@@ -104,7 +104,7 @@ def test_login_post_finishes_locally_under_self_only_form_policy(configured):
         query = parse_qs(link.query)
         assert query["code_challenge_method"] == ["S256"] and "code_verifier" not in query
         assert "opencloud-api" not in query["scope"][0]
-        assert dom.xpath("//script/@src") == ["/static/js/clinic/keycloak-login.js"]
+        assert [urlsplit(src).path for src in dom.xpath("//script/@src")] == ["/static/js/clinic/keycloak-login.js"]
 
 
 @pytest.mark.parametrize(("issuer", "flag", "expected"), [

@@ -191,6 +191,9 @@ def test_public_routes_are_the_minimal_set():
     assert public == {
         'static', 'robots_txt', 'service_worker', 'auth.login',
         'system.get_csrf_token',
+        # The login code flow starts before a browser session exists; both endpoints
+        # validate their own state and the callback requires a signed IdP response.
+        'clinic_keycloak.login_start', 'clinic_keycloak.login_callback',
         # The import agent authenticates by its signed channel, not by a browser session.
         'clinic_agent.abort', 'clinic_agent.begin', 'clinic_agent.chunk', 'clinic_agent.finalize',
         'clinic_agent.intents', 'clinic_agent.inventory', 'clinic_agent.outcomes', 'clinic_agent.receipt',

@@ -22,11 +22,12 @@ PATH = "/api/clinic/v1/admin/keycloak"
 _WRITE_KEYS = frozenset({"revision", "mappings"})
 _STATUS = {
     "unauthenticated": 401, "unauthorized": 403, "invalid_payload": 400,
+    "directory_unavailable": 503, "realm_mismatch": 409, "admission_unknown": 409,
     "unknown_target": 400, "unknown_group": 400, "stale_revision": 409,
 }
 _TITLES = {
     400: "Ungültige Anfrage", 401: "Anmeldung erforderlich",
-    403: "Zugriff verweigert", 409: "Versionskonflikt",
+    403: "Zugriff verweigert", 409: "Versionskonflikt", 503: "Verzeichnis nicht erreichbar",
 }
 
 blueprint = Blueprint("clinic_keycloak_admin", __name__)
@@ -43,12 +44,12 @@ def _actor() -> ClinicAccountPolicy:
     if not (current_user.is_authenticated and current_user.is_active
             and session.get("_user_id") == current_user.get_id()):
         raise km.KeycloakMapError("unauthenticated")
-    policy = db.session.get(ClinicAccountPolicy, current_user.id)
+    policy = db.session.get(ClinicAccountPolicy, current_user.id, populate_existing=True)
     if (not current_user.is_admin or policy is None or not policy.is_identity_admin
             or policy.status != "active" or policy.must_change_password):
         raise km.KeycloakMapError("unauthorized")
     if session.get("clinic_provider") == "keycloak":
-        link = db.session.get(identity.ClinicOpenCloudIdentity, current_user.id)
+        link = db.session.get(identity.ClinicOpenCloudIdentity, current_user.id, populate_existing=True)
         if (not identity.configured() or not link or not link.subject or link.issuer != identity.issuer()
                 or session.get("clinic_security_version") != policy.security_version
                 or not identity.admitted_session()):

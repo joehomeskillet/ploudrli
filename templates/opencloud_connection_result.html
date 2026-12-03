@@ -2,9 +2,12 @@
 <html lang="de-CH">
 <head>
     <meta charset="utf-8">
+    {% include 'includes/theme_account.html' %}
+    {% include 'includes/theme_bootstrap.html' %}
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Verbindung mit OpenCloud · Ploudrli</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/tailwind.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/tailwind.css', v=app_version) }}">
+    {% include 'includes/ui_theme.html' %}
 </head>
 <body class="p-6">
     <main class="mx-auto max-w-md space-y-4" data-connected="{{ 'yes' if connected else 'no' }}">
@@ -13,6 +16,6 @@
         <button type="button" id="connection-close" class="rounded border px-4 py-3">Schliessen</button>
         <a href="{{ url_for('auth.account') }}">Zurück zum Konto</a>
     </main>
-    <script src="{{ url_for('static', filename='js/clinic/opencloud-connection-result.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/clinic/opencloud-connection-result.js', v=app_version) }}"></script>
 </body>
 </html>
