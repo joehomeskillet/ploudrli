@@ -39,17 +39,25 @@ The inventory binds as the LDAP reader and issues only exact base-scope searches
 
 ## Provision the test application groups
 
-Use the live matrix produced by seed.py and the versioned clinical/services/SAHAG persona roster. A previously verified 33-account receipt remains supported when its GUIDs match this directory. The operator
+Use the live matrix produced by seed.py and the versioned clinical/services/SAHAG persona roster. For a legacy 33-persona receipt, the operator GUID comes from the current runtime `ad-matrix.json`. The operator
 command uses the local management API of the named test DC. Dry-run checks all user
 GUIDs, account names and ownership markers. Apply manages direct membership of two
 global security groups and rejects unexpected members. Run these commands from the
 worktree root. Use a separate evidence directory for each run to retain the original
 creation receipt.
 
+AP-Ploudrli contains 17 clinical personas and the single operator `oc-test-admin`.
+The current seed GUID, exact account name, managed People OU, ownership marker and
+enabled user record must agree before any group write. AP-OpenCloud contains 33
+personas. The operator receives its OpenCloud admission separately from the realm.
+A reader account or any other unrecognised direct member aborts the transaction.
+
 ```bash
 rtk python3 deployment/opencloud-test/ad/app_groups.py dry-run --accounts /var/lib/ploudrli-oc-test/ad-matrix.json --categories clinic-spec/planning/Ploudrli-Personagruppen.md
 rtk python3 deployment/opencloud-test/ad/app_groups.py apply --accounts /var/lib/ploudrli-oc-test/ad-matrix.json --categories clinic-spec/planning/Ploudrli-Personagruppen.md --evidence-dir /var/lib/ploudrli-oc-test/evidence/appgroups-current
 ```
+
+For a read-only receipt on a converged directory, use `dry-run --evidence-dir <fresh-path>` with the same inputs. A pending change prevents the attestation.
 
 The JSON and Markdown receipts contain the two verified group GUIDs, observed
 members, the excluded reader identity, and both idempotence checks.

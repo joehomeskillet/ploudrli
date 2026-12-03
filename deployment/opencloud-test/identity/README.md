@@ -57,8 +57,10 @@ Mit `--app-access` prüft die Probe den vertraulichen Client `ploudrli` mit dess
 
 | Testclient | Zulassung | Nachweis |
 | --- | --- | --- |
-| `ploudrli`, Anmeldung und optionaler OpenCloud-Scope | `AP-Ploudrli` | Mit Passwort und mit vorhandener OpenCloud-SSO ist die Autorisierung für Personen ausserhalb der Gruppe und den separaten Betreiber gesperrt. |
+| `ploudrli`, Anmeldung und optionaler OpenCloud-Scope | `AP-Ploudrli` | 17 klinische Personas und das einzeln geprüfte Testkonto `oc-test-admin` erhalten den Gruppenclaim durch ihre direkte AD-Mitgliedschaft. Frische Anmeldung und bestehende SSO prüfen denselben Zugang. |
 | `web`, `ploudrli-infra-probe` | `AP-OpenCloud` | Beide Clients geben personenbezogene Online-Tokens aus. Das bestehende technische Konto `oc-test-admin` hat eine separate Einzelzuweisung nach Prüfung seiner AD-GUID und der Betreiberrolle. |
+
+Die Ploudrli-Identität des technischen Betreibers ist das gebundene Konto `qa-oidc-oc-test-admin` mit normaler Autorenrolle. Die Anmeldung erfolgt über den Identitätsdienst. Lokales Passwortlogin und Ploudrli-Administrationsrechte sind deaktiviert. Die Betreiberrolle in OpenCloud gilt nur in OpenCloud. Der Parameter `--expect-ploudrli 17` zählt Personas. Der Prüfer prüft den Betreiber zusätzlich und vergleicht seine GUID mit der aktuellen Seed-Matrix.
 
 Keycloak 26.8.2 übernimmt die Anmeldeausführungen des lokalen Standardflows einschliesslich SSO-Cookie und zweitem Faktor in einen erforderlichen Unterflow. Anschliessend wertet er in demselben Clientflow die aus der AD-Gruppe geerbte Rolle aus. Bei fehlender Rolle greift der explizite Deny-Authenticator. Die Zuordnung wirkt vor Ausgabe des Autorisierungscodes. Die OpenCloud-Space-Rechte bleiben beim jeweiligen Space. Der Realm verwendet für seine übrigen Clients den bisherigen Standardflow. [Keycloak Server Administration Guide](https://www.keycloak.org/docs/26.8.2/server_admin/)
 

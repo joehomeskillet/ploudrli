@@ -6,7 +6,7 @@ from pathlib import Path
 import time
 
 from client_access import ADMIN, DENIED, MAX_SESSION, install
-from configure_realm import CLOUD, STATE
+from configure_realm import CLOUD, OU, STATE
 from probe import CLIENT, ISSUER, CloudSession, browser_session, browser_tokens, client_credentials
 
 
@@ -41,10 +41,17 @@ def graph(sam, flow, expected, browser, *, silent=False, record=None):
 
 
 def named_members(matrix, receipt, group):
-    members = set(receipt["groups"][group]["sAMAccountNames"])
-    if not members <= set(matrix["personas"].values()):
-        raise RuntimeError("AP admission fixtures must contain explicit persona usernames only")
-    return members
+    entry = receipt["groups"][group]
+    technical = [ADMIN] if group == "AP-Ploudrli" else []
+    ids = entry["persona_ids"]
+    people = matrix["personas"]
+    if (entry.get("technical_sAMAccountNames") != technical or len(set(ids)) != len(ids)
+            or not set(ids) <= people.keys() or ADMIN in people.values()):
+        raise RuntimeError("Unexpected technical or persona membership in the AD receipt")
+    expected = sorted([people[persona] for persona in ids] + technical)
+    if sorted(entry["sAMAccountNames"]) != expected:
+        raise RuntimeError("Direct app membership differs from the named personas and operator")
+    return set(expected)
 
 
 def cutover():
@@ -74,11 +81,19 @@ def cutover():
 def population(receipt, expected_cloud=None, expected_ploudrli=None):
     matrix = json.loads((STATE / "ad-matrix.json").read_text())
     clinical, cloud = (named_members(matrix, receipt, group) for group in ("AP-Ploudrli", "AP-OpenCloud"))
-    if (not clinical or not clinical < cloud or cloud != set(matrix["personas"].values()) or ADMIN in cloud
+    operator = receipt.get("technical_operator", {})
+    seeded = matrix["objects"][ADMIN]
+    dn = f"CN={ADMIN},OU=People,{OU}".casefold()
+    if (operator.get("sAMAccountName") != ADMIN or not seeded.get("objectGUID")
+            or operator.get("objectGUID") != seeded["objectGUID"] or seeded.get("dn", "").casefold() != dn
+            or operator.get("dn", "").casefold() != dn):
+        raise RuntimeError("Technical operator does not match the AD seed identity")
+    clinical_personas = clinical - {ADMIN}
+    if (not clinical_personas or not clinical_personas < cloud or cloud != set(matrix["personas"].values())
             or receipt.get("accounts") != matrix["personas"]):
         raise RuntimeError("Expected persona access from the reconciled AD receipts")
     if ((expected_cloud is not None and len(cloud) != expected_cloud)
-            or (expected_ploudrli is not None and len(clinical) != expected_ploudrli)):
+            or (expected_ploudrli is not None and len(clinical_personas) != expected_ploudrli)):
         raise RuntimeError("AD receipts differ from the requested admission counts")
     return matrix, clinical, cloud
 
