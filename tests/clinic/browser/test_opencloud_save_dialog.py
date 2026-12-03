@@ -62,11 +62,16 @@ def test_save_dialog_from_saved_document_on_desktop_and_mobile(browser, document
         button.click()
         dlg = page.get_by_role("dialog", name="In OpenCloud speichern")
         expect(dlg).to_be_visible()
-        dlg.get_by_role("button", name=re.compile("Klinik")).click()
+        expect(dlg.get_by_test_id("opencloud-save")).to_be_disabled()
+        filename = dlg.get_by_label("Dateiname")
+        filename.fill("Sitzung 00142.md")
+        dlg.get_by_role("button", name=re.compile("Klinik")).press("Enter")
         expect(dlg.get_by_test_id("opencloud-save")).to_be_disabled()
         expect(dlg.get_by_text("Sie können diesen Ordner ansehen.", exact=False)).to_be_visible()
         dlg.get_by_role("button", name=re.compile("00142")).click()
         expect(dlg.get_by_test_id("opencloud-path")).to_have_text("Klinik / 00142")
+        expect(filename).to_have_value("Sitzung 00142.md")
+        expect(dlg.get_by_test_id("opencloud-save")).to_be_enabled()
         assert all(method == "GET" for method in journal)
         if not mobile:
             dlg.get_by_role("button", name="Abbrechen").click()
@@ -74,7 +79,7 @@ def test_save_dialog_from_saved_document_on_desktop_and_mobile(browser, document
             assert not posts
             return
         dlg.get_by_label("Dateiformat").select_option("docx")
-        dlg.get_by_label("Dateiname").fill("Sitzung 00142.docx")
+        expect(filename).to_have_value("Sitzung 00142.docx")
         dlg.get_by_test_id("opencloud-save").click()
         expect(page.get_by_role("dialog").get_by_role("link", name="In OpenCloud öffnen")).to_have_attribute(
             "href", "https://example.test/f/123")
@@ -82,6 +87,8 @@ def test_save_dialog_from_saved_document_on_desktop_and_mobile(browser, document
         assert {k: posts[0][k] for k in ("folder_id", "format", "filename")} == {
             "folder_id": "test-child", "format": "docx", "filename": "Sitzung 00142.docx"}
         assert dlg.count() == 0  # accessible title changed to the receipt
+        receipt = page.get_by_role("dialog", name="In OpenCloud gespeichert")
+        expect(receipt.get_by_text("Sitzung 00142.docx", exact=True)).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
     with _desktop(browser, author) as context:
