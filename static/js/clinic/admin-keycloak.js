@@ -1,35 +1,20 @@
-// Administration «Keycloak und AD-Gruppen», eingehängt unter Admin → Andere Dienste.
-// Dieses Modul speichert nur Zuordnungen. Issuer, Client, Zugangsgruppe und
-// AD-Gruppen kommen vom Server und werden hier nicht verändert.
-//
-// Integration (Root, nicht dieses Modul): templates/admin.html und
-// static/js/clinic/admin-other-services.js bleiben unangetastet. Root importiert
-// die UI und hängt sie an den Reiter Andere Dienste (Hash #/system/andere-dienste,
-// activeTab === 'services'), neben <clinic-other-services>:
-//   KeycloakAdmin: Vue.defineAsyncComponent(() => import("{{ url_for('static', filename='js/clinic/admin-keycloak.js', v=app_version) }}")),
-//   <keycloak-admin v-if="activeTab === 'services'"></keycloak-admin>
-// Der Client ruft PATH auf und erweitert ihn zu /api/clinic/v1/admin/keycloak.
-// PUT enthält nur {revision, mappings:[{group_id, target_id}]}.
-// Zielarten: ploudrli_role, ploudrli_group, opencloud_file.
 import { createClinicApiClient } from './api-client.js';
 
 export const PATH = '/admin/keycloak';
 export const API_PATH = '/api/clinic/v1/admin/keycloak';
 
 export const DIRECTORY_STATUS_LABEL = {
-    readable: 'Verzeichnis lesbar',
+    ok: 'Verzeichnis lesbar',
     unavailable: 'Verzeichnis nicht erreichbar',
     unconfigured: 'Verzeichnis nicht konfiguriert',
     forbidden: 'Kein Lesezugriff auf das Verzeichnis',
 };
 
 export const KIND_LABEL = {
-    ploudrli_role: 'Ploudrli-Rolle',
-    role: 'Ploudrli-Rolle',
-    ploudrli_group: 'Ploudrli-Gruppe',
+    author: 'Autorengruppe',
+    staff: 'Sekretariat',
+    lead: 'Sekretariatsleitung',
     group: 'Ploudrli-Gruppe',
-    opencloud_file: 'OpenCloud-Dateirecht',
-    file: 'OpenCloud-Dateirecht',
 };
 
 const DIRECTORY_WARNING = {
@@ -345,7 +330,7 @@ export const KeycloakAdmin = {
             <h3>AP-Ploudrli</h3>
             <p data-testid="kc-meaning-ap">AP-Ploudrli ist die Zugangsgruppe für Ploudrli. Wer nicht Mitglied ist, nutzt Ploudrli nicht. Die Gruppe vergibt keine Fachrolle, keine Administratorrolle und keine Dateirechte. Was eine Person in Ploudrli tun darf, bestimmt die zugeordnete Ploudrli-Rolle oder Ploudrli-Gruppe. Die angezeigte Zugangsgruppe ist diese lokale Schwelle.</p>
             <h3>OpenCloud-Dateirechte</h3>
-            <p data-testid="kc-meaning-file">Ein Ziel der Art OpenCloud-Dateirecht gilt nur für Dateien in OpenCloud. Es öffnet Ploudrli nicht und ändert keine Fachrolle. AP-Ploudrli und ein Dateirecht sind zwei verschiedene Dinge.</p>
+            <p data-testid="kc-meaning-file">Datei- und Ordnerrechte verwalten Sie in OpenCloud.</p>
         </div>
         <p v-if="loadError" class="note warning" role="alert" data-testid="kc-load-error" v-text="loadError"></p>
         <p v-if="directoryWarning" class="note warning" role="status" data-testid="kc-directory-warning" v-text="directoryWarning"></p>

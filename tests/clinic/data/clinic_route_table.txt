@@ -193,6 +193,8 @@ clinic_keycloak.connection_start POST /api/clinic/v1/opencloud/connection {"acti
 clinic_keycloak.connection_status GET /api/clinic/v1/opencloud/connection {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 clinic_keycloak.login_callback GET /api/clinic/v1/oidc/keycloak/callback {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"public"}
 clinic_keycloak.login_start POST /api/clinic/v1/oidc/keycloak/login {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"public"}
+clinic_keycloak_admin.read_mappings GET /api/clinic/v1/admin/keycloak {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"admin"}
+clinic_keycloak_admin.write_mappings PUT /api/clinic/v1/admin/keycloak {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"admin"}
 clinic_live.append_phrase POST /api/clinic/v1/live/sessions/<session_id>/phrases {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 clinic_live.pause POST /api/clinic/v1/live/sessions/<session_id>/pause {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 clinic_live.phrase_audio GET /api/clinic/v1/live/dictations/<dictation_id>/phrases/<phrase_id>/audio {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}

@@ -1152,8 +1152,9 @@ def register_clinic_identity(flask_app):
     from src.clinic import routes_dictation_documents, routes_recording_templates
     flask_app.register_blueprint(routes_dictation_documents.blueprint)
     flask_app.register_blueprint(routes_recording_templates.blueprint)
-    from src.clinic import routes_keycloak_login, routes_opencloud_admin, routes_opencloud_export, routes_opencloud_targets
-    for routes in (routes_keycloak_login, routes_opencloud_admin, routes_opencloud_export, routes_opencloud_targets):
+    from src.clinic import keycloak_directory, routes_keycloak_admin, routes_keycloak_login, routes_opencloud_admin, routes_opencloud_export, routes_opencloud_targets
+    flask_app.extensions["keycloak_directory"] = keycloak_directory
+    for routes in (routes_keycloak_admin, routes_keycloak_login, routes_opencloud_admin, routes_opencloud_export, routes_opencloud_targets):
         flask_app.register_blueprint(routes.blueprint)
     flask_app.register_blueprint(routes_grants.GrantsApi().blueprint)
     flask_app.register_blueprint(create_metadata_fields_blueprint())

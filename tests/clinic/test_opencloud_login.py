@@ -105,3 +105,19 @@ def test_login_post_finishes_locally_under_self_only_form_policy(configured):
         assert query["code_challenge_method"] == ["S256"] and "code_verifier" not in query
         assert "opencloud-api" not in query["scope"][0]
         assert dom.xpath("//script/@src") == ["/static/js/clinic/keycloak-login.js"]
+
+
+@pytest.mark.parametrize(("issuer", "flag", "expected"), [
+    ("https://id.example.test/realm", None, True),
+    ("https://id.example.test/realm", "0", True),
+    ("", None, False),
+    ("", "1", True),
+])
+def test_issuer_and_required_admission_cannot_silently_fall_back(monkeypatch, issuer, flag, expected):
+    monkeypatch.setenv("PLOUDRLI_KEYCLOAK_ISSUER", issuer)
+    monkeypatch.delenv("PLOUDRLI_KEYCLOAK_ENFORCE_ADMISSION", raising=False)
+    if flag is not None:
+        monkeypatch.setenv("PLOUDRLI_KEYCLOAK_ENFORCE_ADMISSION", flag)
+    with app.test_request_context():
+        assert identity.enforce_admission() is expected
+        assert identity.admitted_session() is not expected

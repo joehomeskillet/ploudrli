@@ -81,6 +81,8 @@ AUTH: tuple[str, ...] = (
 )
 
 ADMIN: tuple[str, ...] = (
+    'clinic_keycloak_admin.read_mappings',
+    'clinic_keycloak_admin.write_mappings',
     'clinic_opencloud_admin.read_settings',
     'clinic_opencloud_admin.update_settings',
 )

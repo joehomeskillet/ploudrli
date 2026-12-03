@@ -79,7 +79,8 @@ def configured():
 
 
 def enforce_admission():
-    return os.getenv("PLOUDRLI_KEYCLOAK_ENFORCE_ADMISSION", "").strip().lower() not in ("", "0", "false", "no")
+    required = os.getenv("PLOUDRLI_KEYCLOAK_ENFORCE_ADMISSION", "").strip().lower()
+    return configured() or required not in ("", "0", "false", "no")
 
 
 def admitted_session():

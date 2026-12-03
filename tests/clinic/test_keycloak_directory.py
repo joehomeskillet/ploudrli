@@ -171,7 +171,7 @@ def test_list_groups_pages_hierarchy_without_user_list_or_login_secret(realm):
     assert all(set(row) == {"id", "name", "path"} for row in found)
     assert "LEAKED-MAIL" not in json.dumps(found)
     top = _queries(realm, "/groups")
-    assert [item["first"] for item in top if "children" not in item.get("first", [])] 
+    assert [item["first"] for item in top if "children" not in item.get("first", [])]
     group_pages = [item for item in top if item.get("first")]
     assert [item["first"] for item in group_pages[:3]] == [["0"], ["2"], ["3"]]
     assert all(item["max"] == ["2"] and item["briefRepresentation"] == ["true"] for item in group_pages)

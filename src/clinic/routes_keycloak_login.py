@@ -68,6 +68,11 @@ def login_callback():
     user, policy = identity.eligible(row.user_id)
     if pending.account_version is not None and pending.account_version != policy.security_version:
         abort(403)
+    from src.clinic import keycloak_mappings
+    if keycloak_mappings.ClinicKeycloakMapping.query.first() or keycloak_mappings.ClinicKeycloakAssignment.query.filter_by(user_id=user.id).first():
+        decision = keycloak_mappings.reconcile(user.id, user_claims["sub"])["reason"]
+        if decision != "ok":
+            abort(503 if decision == "directory_unavailable" else 403)
     from src.api.auth import _clinic_sign_in
     _clinic_sign_in(user, policy.security_version)
     session["clinic_provider"] = "local" if pending.user_id is not None else "keycloak"

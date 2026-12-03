@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { afterEach, describe, it } from 'node:test';
+import { afterEach, describe, it } from 'vitest';
 import KeycloakAdmin, {
     API_PATH,
     PATH,
@@ -10,24 +10,24 @@ import KeycloakAdmin, {
     issuerLabel,
     kindLabel,
     putBody,
-} from '../../static/js/clinic/admin-keycloak.js';
+} from '../../../static/js/clinic/admin-keycloak.js';
 
-const source = readFileSync(new URL('../../static/js/clinic/admin-keycloak.js', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../../../static/js/clinic/admin-keycloak.js', import.meta.url), 'utf8');
 
 const view = (extra = {}) => ({
     issuer: 'https://kc.invalid/realms/suedhang',
     client_id: 'ploudrli-web',
     admission_group: 'AP-Ploudrli',
-    directory_status: 'readable',
+    directory_status: 'ok',
     revision: 3,
     groups: [
         { id: 'g-ap-ploudrli', name: 'AP-Ploudrli', path: '/Klinik/AP-Ploudrli' },
         { id: 'g-sekretariat', name: 'Sekretariat', path: '/Klinik/Sekretariat' },
     ],
     targets: [
-        { id: 't-autor', label: 'Autorin oder Autor', kind: 'ploudrli_role' },
-        { id: 't-schreibpool', label: 'Schreibpool Bern', kind: 'ploudrli_group' },
-        { id: 't-oc-read', label: 'OpenCloud Lesen', kind: 'opencloud_file' },
+        { id: 't-autor', label: 'Autorin oder Autor', kind: 'author' },
+        { id: 't-schreibpool', label: 'Schreibpool Bern', kind: 'group' },
+        { id: 't-sekretariat', label: 'Schreibdienst', kind: 'staff' },
     ],
     mappings: [{ group_id: 'g-sekretariat', target_id: 't-schreibpool' }],
     ...extra,
@@ -79,9 +79,9 @@ describe('Keycloak-Admin Vertrag', () => {
         assert.equal(directoryStatusLabel(view()), 'Verzeichnis lesbar');
         assert.equal(directoryStatusLabel(view({ directory_status: 'unavailable' })), 'Verzeichnis nicht erreichbar');
         assert.equal(directoryStatusLabel(view({ directory_status: 'secret-status' })), 'Verzeichnisstatus unbekannt');
-        assert.equal(kindLabel('ploudrli_role'), 'Ploudrli-Rolle');
-        assert.equal(kindLabel('ploudrli_group'), 'Ploudrli-Gruppe');
-        assert.equal(kindLabel('opencloud_file'), 'OpenCloud-Dateirecht');
+        assert.equal(kindLabel('author'), 'Autorengruppe');
+        assert.equal(kindLabel('group'), 'Ploudrli-Gruppe');
+        assert.equal(kindLabel('staff'), 'Sekretariat');
         assert.equal(kindLabel('other'), 'Ziel');
         const body = putBody(3, [{ group_id: 'g-sekretariat', target_id: 't-autor', label: 'nein', token: 'nein' }]);
         assert.deepEqual(Object.keys(body), ['revision', 'mappings']);
@@ -100,14 +100,11 @@ describe('Keycloak-Admin Vertrag', () => {
         assert.equal(source.includes('api_token'), false);
     });
 
-    it('documents the Andere-Dienste mount without owning those files', () => {
-        assert.match(source, /#\/system\/andere-dienste/);
-        assert.match(source, /activeTab === 'services'/);
-        assert.match(source, /<keycloak-admin v-if="activeTab === 'services'"><\/keycloak-admin>/);
-        assert.match(source, /js\/clinic\/admin-keycloak\.js/);
-        assert.match(source, /templates\/admin\.html/);
-        assert.match(source, /admin-other-services\.js bleiben unangetastet/);
-        assert.match(source, /ploudrli_role, ploudrli_group, opencloud_file/);
+    it('mounts the group mapping page under Andere Dienste', () => {
+        const admin = readFileSync(new URL('../../../templates/admin.html', import.meta.url), 'utf8');
+        assert.match(admin, /#\/system\/andere-dienste/);
+        assert.match(admin, /<template v-if="activeTab === 'services'">\s*<clinic-other-services><\/clinic-other-services>\s*<keycloak-admin>/);
+        assert.match(admin, /js\/clinic\/admin-keycloak\.js/);
         assert.match(KeycloakAdmin.template, /data-testid="clinic-keycloak-admin"/);
         assert.match(KeycloakAdmin.template, /data-testid="kc-save"/);
         assert.match(KeycloakAdmin.template, /class="btn btn--primary btn--lg min-h-12"/);
@@ -117,7 +114,7 @@ describe('Keycloak-Admin Vertrag', () => {
         assert.match(KeycloakAdmin.template, /for="kc-target"/);
         assert.equal(KeycloakAdmin.template.includes('<a '), false);
         assert.match(KeycloakAdmin.template, /AP-Ploudrli ist die Zugangsgruppe/);
-        assert.match(KeycloakAdmin.template, /OpenCloud-Dateirecht gilt nur für Dateien in OpenCloud/);
+        assert.match(KeycloakAdmin.template, /Datei- und Ordnerrechte verwalten Sie in OpenCloud/);
     });
 });
 
@@ -133,7 +130,7 @@ describe('Keycloak-Admin Bedienung', () => {
         assert.deepEqual(page.api.groups.value.map((group) => group.name), ['AP-Ploudrli', 'Sekretariat']);
         assert.equal(page.api.groups.value[1].path, '/Klinik/Sekretariat');
         assert.equal(page.api.rows.value[0].kindLabel, 'Ploudrli-Gruppe');
-        assert.equal(page.api.targets.value.find((target) => target.id === 't-oc-read').art, 'OpenCloud-Dateirecht');
+        assert.equal(page.api.targets.value.find((target) => target.id === 't-sekretariat').art, 'Sekretariat');
         assert.equal(page.api.dirty.value, false);
     });
 
@@ -146,11 +143,11 @@ describe('Keycloak-Admin Bedienung', () => {
             }),
         });
         page.api.chooseGroup({ target: { value: 'g-ap-ploudrli' } });
-        page.api.chooseTarget({ target: { value: 't-oc-read' } });
+        page.api.chooseTarget({ target: { value: 't-sekretariat' } });
         page.api.addMapping();
         assert.equal(page.api.dirty.value, true);
         assert.equal(page.calls.length, 1);
-        assert.equal(page.api.rows.value.at(-1).kindLabel, 'OpenCloud-Dateirecht');
+        assert.equal(page.api.rows.value.at(-1).kindLabel, 'Sekretariat');
         await page.api.save();
         const sent = page.calls.at(-1);
         assert.equal(sent.method, 'PUT');
@@ -158,20 +155,20 @@ describe('Keycloak-Admin Bedienung', () => {
             revision: 3,
             mappings: [
                 { group_id: 'g-sekretariat', target_id: 't-schreibpool' },
-                { group_id: 'g-ap-ploudrli', target_id: 't-oc-read' },
+                { group_id: 'g-ap-ploudrli', target_id: 't-sekretariat' },
             ],
         });
         assert.equal(page.api.message.value, 'Die Zuordnungen sind gespeichert.');
         assert.equal(page.api.messageAlert.value, false);
         assert.equal(page.api.dirty.value, false);
-        page.api.removeMapping('g-ap-ploudrli', 't-oc-read');
+        page.api.removeMapping('g-ap-ploudrli', 't-sekretariat');
         assert.equal(page.calls.length, 2);
         page.api.discard();
         assert.equal(page.api.rows.value.length, 2);
         page.api.removeMapping('g-sekretariat', 't-schreibpool');
         await page.api.save();
         assert.deepEqual(page.calls.at(-1).body.mappings, [
-            { group_id: 'g-ap-ploudrli', target_id: 't-oc-read' },
+            { group_id: 'g-ap-ploudrli', target_id: 't-sekretariat' },
         ]);
     });
 
