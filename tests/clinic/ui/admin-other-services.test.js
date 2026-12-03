@@ -149,7 +149,7 @@ describe('Andere Dienste admin page', () => {
         expect(adminSource).toContain("'#/system/andere-dienste': {'tab': 'services', 'label': 'Andere Dienste'}");
         expect(adminSource).toContain('data-testid="clinic-admin-nav-services"');
         expect(adminSource).toContain('<a href="{{ hash }}" class="cadm-nav__item"');
-        expect(adminSource).toContain('<clinic-other-services v-if="activeTab === \'services\'"></clinic-other-services>');
+        expect(adminSource).toMatch(/<template v-if="activeTab === 'services'">\s*<clinic-other-services><\/clinic-other-services>\s*<keycloak-admin><\/keycloak-admin>\s*<\/template>/);
         expect(adminSource).toContain('js/clinic/admin-other-services.js');
         expect(adminSource).toContain("'asr-profiles', 'import', 'jobs', 'services'");
         expect(adminSource).toContain("'opencloud_enabled'");
