@@ -114,7 +114,9 @@ describe('Keycloak-Admin Vertrag', () => {
         assert.match(KeycloakAdmin.template, /for="kc-target"/);
         assert.equal(KeycloakAdmin.template.includes('<a '), false);
         assert.match(KeycloakAdmin.template, /AP-Ploudrli ist die Zugangsgruppe/);
-        assert.match(KeycloakAdmin.template, /Datei- und Ordnerrechte verwalten Sie in OpenCloud/);
+        assert.match(KeycloakAdmin.template, /Nur OpenCloud vergibt Datei- und Ordnerrechte/);
+        assert.match(KeycloakAdmin.template, /Zuordnungen in Ploudrli gelten bei der verifizierten AD-Anmeldung/);
+        assert.equal(KeycloakAdmin.template.match(/btn btn--primary/g).length, 1);
     });
 });
 
@@ -147,6 +149,9 @@ describe('Keycloak-Admin Bedienung', () => {
         page.api.addMapping();
         assert.equal(page.api.dirty.value, true);
         assert.equal(page.calls.length, 1);
+        page.api.addMapping();
+        assert.match(page.api.message.value, /bereits vorhanden/);
+        assert.equal(page.api.rows.value.length, 2);
         assert.equal(page.api.rows.value.at(-1).kindLabel, 'Sekretariat');
         await page.api.save();
         const sent = page.calls.at(-1);
@@ -184,8 +189,18 @@ describe('Keycloak-Admin Bedienung', () => {
         await page.api.save();
         assert.match(page.api.message.value, /Konflikt 409/);
         assert.equal(page.api.conflict.value, true);
+        assert.equal(page.api.writeLocked.value, true);
+        assert.equal(page.api.showReload.value, true);
         assert.equal(page.api.rows.value.length, 2);
         assert.equal(page.api.dirty.value, true);
+        const puts = page.calls.filter((call) => call.method === 'PUT').length;
+        page.api.removeMapping('g-sekretariat', 't-schreibpool');
+        await page.api.save();
+        assert.equal(page.calls.filter((call) => call.method === 'PUT').length, puts);
+        assert.equal(page.api.rows.value.length, 2);
+        page.api.discard();
+        assert.equal(page.api.rows.value.length, 1);
+        assert.equal(page.api.writeLocked.value, true);
         revision = 5;
         await page.api.reload();
         assert.equal(page.api.rows.value.length, 1);
@@ -202,7 +217,10 @@ describe('Keycloak-Admin Bedienung', () => {
         aborted.api.addMapping();
         await aborted.api.save();
         assert.match(aborted.api.message.value, /abgebrochen/);
-        assert.match(aborted.api.message.value, /Gespeichert wurde nichts/);
+        assert.match(aborted.api.message.value, /ist offen/);
+        assert.match(aborted.api.message.value, /Laden Sie den Stand neu/);
+        assert.equal(aborted.api.message.value.includes('Gespeichert wurde nichts'), false);
+        assert.equal(aborted.api.uncertain.value, true);
         assert.equal(aborted.api.rows.value.length, 2);
 
         const outage = await boot({
@@ -211,7 +229,13 @@ describe('Keycloak-Admin Bedienung', () => {
         outage.api.removeMapping('g-sekretariat', 't-schreibpool');
         await outage.api.save();
         assert.match(outage.api.message.value, /nicht erreichbar/);
+        assert.match(outage.api.message.value, /ist offen/);
+        assert.equal(outage.api.message.value.includes('Gespeichert wurde nichts'), false);
+        assert.equal(outage.api.uncertain.value, true);
         assert.equal(outage.api.rows.value.length, 0);
+        outage.api.discard();
+        assert.equal(outage.api.rows.value.length, 0);
+        assert.equal(outage.api.dirty.value, true);
 
         const denied = await boot({
             ['GET ' + PATH]: () => ({ outcome: 'permission', status: 403 }),
@@ -242,14 +266,29 @@ describe('Keycloak-Admin Bedienung', () => {
         });
         assert.match(page.api.directoryWarning.value, /nicht erreichbar/);
         assert.match(page.api.directoryWarning.value, /nichts geändert/);
+        assert.match(page.api.directoryWarning.value, /gesperrt/);
         assert.equal(page.api.groups.value.length, 2);
-        page.api.addMapping();
-        assert.match(page.api.message.value, /Wählen Sie eine AD-Gruppe/);
-        page.api.chooseGroup({ target: { value: 'g-sekretariat' } });
-        page.api.chooseTarget({ target: { value: 't-schreibpool' } });
-        page.api.addMapping();
-        assert.match(page.api.message.value, /bereits vorhanden/);
         assert.equal(page.api.rows.value.length, 1);
+        assert.equal(page.api.writeLocked.value, true);
+        assert.equal(page.api.showReload.value, true);
+        page.api.chooseGroup({ target: { value: 'g-ap-ploudrli' } });
+        page.api.chooseTarget({ target: { value: 't-autor' } });
+        page.api.addMapping();
+        page.api.removeMapping('g-sekretariat', 't-schreibpool');
+        await page.api.save();
+        assert.equal(page.api.rows.value.length, 1);
+        assert.equal(page.calls.filter((call) => call.method === 'PUT').length, 0);
+        await page.api.reload();
+        assert.equal(page.calls.at(-1).method, 'GET');
+        assert.equal(page.calls.at(-1).body, undefined);
+        const readable = await boot();
+        readable.api.addMapping();
+        assert.match(readable.api.message.value, /Wählen Sie eine AD-Gruppe/);
+        readable.api.chooseGroup({ target: { value: 'g-sekretariat' } });
+        readable.api.chooseTarget({ target: { value: 't-schreibpool' } });
+        readable.api.addMapping();
+        assert.match(readable.api.message.value, /bereits vorhanden/);
+        assert.equal(readable.api.rows.value.length, 1);
         const empty = await boot({
             ['GET ' + PATH]: () => ({
                 outcome: 'ok',
@@ -259,5 +298,67 @@ describe('Keycloak-Admin Bedienung', () => {
         });
         assert.equal(empty.api.groups.value.length, 0);
         assert.match(empty.api.directoryWarning.value, /nicht konfiguriert/);
+        assert.equal(empty.api.writeLocked.value, false);
+    });
+
+    it('keeps a lost save reply open until a read-only reload, and hides unknown roles', async () => {
+        const authorGroup = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+        const staffGroup = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+        const listed = view({
+            revision: 'a'.repeat(64),
+            groups: [
+                { id: authorGroup, name: 'AP-Ploudrli', path: '/AP-Ploudrli' },
+                { id: staffGroup, name: 'Sekretariat', path: '/Klinik/Sekretariat' },
+            ],
+            targets: [
+                { id: 'pool-author', label: 'Autorin oder Autor', kind: 'author' },
+                { id: 'pool-staff', label: 'Schreibdienst', kind: 'staff' },
+                { id: 'pool-group', label: 'Schreibpool Bern', kind: 'group' },
+                { id: 'pool-lead', label: 'Leitung Bern', kind: 'lead' },
+                { id: 'pool-files', label: 'Dateirechte', kind: 'file-admin' },
+            ],
+            mappings: [{ group_id: staffGroup, target_id: 'pool-staff' }],
+        });
+        let current = listed;
+        const page = await boot({
+            ['GET ' + PATH]: () => ({ outcome: 'ok', status: 200, data: current }),
+            ['PUT ' + PATH]: (options) => {
+                current = view({ ...listed, revision: 'b'.repeat(64), mappings: options.body.mappings });
+                return { outcome: 'network', status: null };
+            },
+        });
+        assert.deepEqual(page.api.targets.value.map((target) => target.art), [
+            'Autorengruppe', 'Sekretariat', 'Ploudrli-Gruppe', 'Sekretariatsleitung',
+        ]);
+        assert.equal(page.api.targets.value.some((target) => target.id === 'pool-files'), false);
+        page.api.chooseGroup({ target: { value: authorGroup } });
+        page.api.chooseTarget({ target: { value: 'pool-files' } });
+        page.api.addMapping();
+        assert.equal(page.api.rows.value.length, 1);
+        page.api.chooseTarget({ target: { value: 'pool-lead' } });
+        page.api.addMapping();
+        assert.equal(page.api.rows.value.at(-1).kindLabel, 'Sekretariatsleitung');
+        await page.api.save();
+        assert.match(page.api.message.value, /ist offen/);
+        assert.match(page.api.message.value, /schreibt nichts/);
+        assert.equal(page.api.message.value.includes('Gespeichert wurde nichts'), false);
+        assert.equal(page.api.uncertain.value, true);
+        assert.equal(page.api.showReload.value, true);
+        assert.equal(page.api.dirty.value, true);
+        assert.equal(page.api.rows.value.length, 2);
+        page.api.discard();
+        assert.equal(page.api.rows.value.length, 2);
+        assert.equal(page.calls.filter((call) => call.method === 'PUT').length, 1);
+        assert.equal(page.calls.filter((call) => call.method === 'PUT')[0].body.revision, 'a'.repeat(64));
+        await page.api.reload();
+        const read = page.calls.at(-1);
+        assert.equal(read.method, 'GET');
+        assert.equal(read.body, undefined);
+        assert.equal(page.calls.filter((call) => call.method === 'PUT').length, 1);
+        assert.equal(page.api.uncertain.value, false);
+        assert.equal(page.api.rows.value.length, 2);
+        assert.equal(page.api.rows.value.at(-1).kindLabel, 'Sekretariatsleitung');
+        assert.equal(page.api.dirty.value, false);
+        assert.match(page.api.message.value, /neu geladen/);
     });
 });

@@ -18,7 +18,7 @@ export const KIND_LABEL = {
 };
 
 const DIRECTORY_WARNING = {
-    unavailable: 'Das Verzeichnis ist nicht erreichbar. Die Liste kann unvollständig sein. Im Verzeichnis wurde nichts geändert.',
+    unavailable: 'Das Verzeichnis ist nicht erreichbar. Ändern und Speichern sind gesperrt. Die Liste kann unvollständig sein. Im Verzeichnis wurde nichts geändert.',
     unconfigured: 'Das Verzeichnis ist nicht konfiguriert. Es werden keine AD-Gruppen angezeigt.',
     forbidden: 'Das Verzeichnis darf nicht gelesen werden. Es werden keine AD-Gruppen angezeigt.',
 };
@@ -27,10 +27,10 @@ const SAVED = 'Die Zuordnungen sind gespeichert.';
 const RELOADED = 'Der gespeicherte Stand ist neu geladen. Nicht gespeicherte Zuordnungen sind verworfen.';
 const CONFLICT_409 = 'Jemand hat die Zuordnungen inzwischen geändert (Konflikt 409). Laden Sie den Stand neu. Ungespeicherte Zuordnungen bleiben sichtbar, bis Sie neu laden.';
 const CONFLICT = 'Der Stand ist veraltet. Laden Sie neu, bevor Sie speichern. Ungespeicherte Zuordnungen bleiben sichtbar.';
-const ABORTED_SAVE = 'Die Anfrage wurde abgebrochen. Gespeichert wurde nichts.';
+const ABORTED_SAVE = 'Die Anfrage wurde abgebrochen. Ob gespeichert wurde, ist offen. Laden Sie den Stand neu. Das Laden schreibt nichts.';
 const ABORTED_LOAD = 'Das Laden wurde abgebrochen.';
 const ABORTED_RELOAD = 'Das Laden wurde abgebrochen. Der bisherige Stand bleibt sichtbar.';
-const OUTAGE_SAVE = 'Keycloak oder das Verzeichnis ist nicht erreichbar. Gespeichert wurde nichts.';
+const OUTAGE_SAVE = 'Keycloak oder das Verzeichnis ist nicht erreichbar. Ob gespeichert wurde, ist offen. Laden Sie den Stand neu. Das Laden schreibt nichts.';
 const OUTAGE_LOAD = 'Keycloak oder das Verzeichnis ist nicht erreichbar. Die Gruppen konnten nicht geladen werden.';
 const DENIED = 'Sie haben keinen Zugriff auf Keycloak und die AD-Gruppen.';
 const REJECTED = 'Die Zuordnung wurde abgelehnt. Es gelten nur bekannte Gruppen und Ziele.';
@@ -114,6 +114,11 @@ function loadFailure(res) {
     return LOAD_FAILED;
 }
 
+function lostSave(res) {
+    if (!res || res.outcome === 'cancelled' || res.outcome === 'network') return true;
+    return typeof res.status === 'number' && res.status >= 500;
+}
+
 function saveFailure(res) {
     if (!res || res.outcome === 'cancelled') return ABORTED_SAVE;
     if (isConflict(res)) return res.status === 409 ? CONFLICT_409 : CONFLICT;
@@ -159,7 +164,11 @@ export const KeycloakAdmin = {
         const message = ref('');
         const messageAlert = ref(false);
         const conflict = ref(false);
+        const uncertain = ref(false);
         const dirty = computed(() => loaded.value && !sameMappings(draft.value, baseline.value));
+        const directoryClosed = computed(() => loaded.value && view.value && view.value.directory_status === 'unavailable');
+        const writeLocked = computed(() => busy.value || !loaded.value || directoryClosed.value || conflict.value);
+        const showReload = computed(() => Boolean(loadError.value || conflict.value || uncertain.value || directoryClosed.value));
         const issuerText = computed(() => (loaded.value ? issuerLabel(view.value) : 'Wird geladen …'));
         const clientText = computed(() => displayValue(view.value && view.value.client_id));
         const admissionText = computed(() => displayValue(view.value && view.value.admission_group));
@@ -171,16 +180,18 @@ export const KeycloakAdmin = {
         const groups = computed(() => (Array.isArray(view.value && view.value.groups) ? view.value.groups : [])
             .filter((group) => group && isId(group.id))
             .map((group) => ({ id: group.id, name: groupName(group), path: groupPath(group) })));
-        const targets = computed(() => (Array.isArray(view.value && view.value.targets) ? view.value.targets : [])
+        const catalog = computed(() => (Array.isArray(view.value && view.value.targets) ? view.value.targets : [])
             .filter((target) => target && isId(target.id))
             .map((target) => {
                 const label = typeof target.label === 'string' && target.label ? target.label : target.id;
-                const art = kindLabel(target.kind);
-                return { id: target.id, label, art, option: label + ' · ' + art };
+                const known = typeof target.kind === 'string' && Object.prototype.hasOwnProperty.call(KIND_LABEL, target.kind);
+                const art = known ? KIND_LABEL[target.kind] : 'Ziel';
+                return { id: target.id, label, art, known, option: label + ' · ' + art };
             }));
+        const targets = computed(() => catalog.value.filter((target) => target.known));
         const rows = computed(() => draft.value.map((row) => {
             const group = groups.value.find((item) => item.id === row.group_id);
-            const target = targets.value.find((item) => item.id === row.target_id);
+            const target = catalog.value.find((item) => item.id === row.target_id);
             const groupLabel = group ? group.name : 'Unbekannte Gruppe';
             const targetLabel = target ? target.label : 'Unbekanntes Ziel';
             return {
@@ -202,6 +213,7 @@ export const KeycloakAdmin = {
             loaded.value = true;
             loadError.value = '';
             conflict.value = false;
+            uncertain.value = false;
         }
 
         function note(text, alert) {
@@ -245,7 +257,7 @@ export const KeycloakAdmin = {
         }
 
         function addMapping() {
-            if (busy.value || !loaded.value) return;
+            if (writeLocked.value) return;
             const knownGroup = groups.value.some((group) => group.id === groupId.value);
             const knownTarget = targets.value.some((target) => target.id === targetId.value);
             if (!knownGroup || !knownTarget) {
@@ -262,19 +274,19 @@ export const KeycloakAdmin = {
         }
 
         function removeMapping(id, target) {
-            if (busy.value) return;
+            if (writeLocked.value) return;
             draft.value = draft.value.filter((row) => !(row.group_id === id && row.target_id === target));
             note('', false);
         }
 
         function discard() {
-            if (busy.value || !dirty.value) return;
+            if (busy.value || !dirty.value || uncertain.value) return;
             draft.value = baseline.value.map((row) => ({ ...row }));
             note('', false);
         }
 
         async function save() {
-            if (busy.value || !dirty.value || !loaded.value) return;
+            if (writeLocked.value || !dirty.value) return;
             const body = putBody(view.value && view.value.revision, draft.value);
             if (!body) {
                 note('Die Zuordnung ist unvollständig und wurde nicht gesendet.', true);
@@ -284,11 +296,13 @@ export const KeycloakAdmin = {
             note('', false);
             try {
                 const res = await client.request(PATH, { method: 'PUT', body });
-                if (!res || res.outcome === 'cancelled') {
-                    note(ABORTED_SAVE, true);
+                if (lostSave(res)) {
+                    uncertain.value = true;
+                    note(saveFailure(res), true);
                     return;
                 }
                 if (res.outcome !== 'ok' || !isKeycloakView(res.data)) {
+                    uncertain.value = false;
                     conflict.value = isConflict(res);
                     note(saveFailure(res), true);
                     return;
@@ -303,7 +317,7 @@ export const KeycloakAdmin = {
         onMounted(() => { load(); });
         onBeforeUnmount(() => { if (ownsClient) client.switchContext({ accountId: 'leave' }); });
         return {
-            loaded, busy, dirty, loadError, message, messageAlert, conflict,
+            loaded, busy, dirty, loadError, message, messageAlert, conflict, uncertain, writeLocked, showReload,
             issuerText, clientText, admissionText, directoryText, directoryWarning,
             groups, targets, rows, groupId, targetId,
             chooseGroup, chooseTarget, addMapping, removeMapping, discard, save, load, reload,
@@ -330,7 +344,7 @@ export const KeycloakAdmin = {
             <h3>AP-Ploudrli</h3>
             <p data-testid="kc-meaning-ap">AP-Ploudrli ist die Zugangsgruppe für Ploudrli. Wer nicht Mitglied ist, nutzt Ploudrli nicht. Die Gruppe vergibt keine Fachrolle, keine Administratorrolle und keine Dateirechte. Was eine Person in Ploudrli tun darf, bestimmt die zugeordnete Ploudrli-Rolle oder Ploudrli-Gruppe. Die angezeigte Zugangsgruppe ist diese lokale Schwelle.</p>
             <h3>OpenCloud-Dateirechte</h3>
-            <p data-testid="kc-meaning-file">Datei- und Ordnerrechte verwalten Sie in OpenCloud.</p>
+            <p data-testid="kc-meaning-file">Nur OpenCloud vergibt Datei- und Ordnerrechte. Zuordnungen in Ploudrli gelten bei der verifizierten AD-Anmeldung.</p>
         </div>
         <p v-if="loadError" class="note warning" role="alert" data-testid="kc-load-error" v-text="loadError"></p>
         <p v-if="directoryWarning" class="note warning" role="status" data-testid="kc-directory-warning" v-text="directoryWarning"></p>
@@ -357,7 +371,7 @@ export const KeycloakAdmin = {
                         <td class="wrap" v-text="row.groupName"></td>
                         <td class="wrap" v-text="row.targetLabel"></td>
                         <td v-text="row.kindLabel"></td>
-                        <td><button type="button" class="btn btn--ghost btn--lg min-h-12" :disabled="busy" :aria-label="row.removeLabel" @click="removeMapping(row.group_id, row.target_id)">Zuordnung entfernen</button></td>
+                        <td><button type="button" class="btn btn--ghost btn--lg min-h-12" :disabled="writeLocked" :aria-label="row.removeLabel" @click="removeMapping(row.group_id, row.target_id)">Zuordnung entfernen</button></td>
                     </tr>
                 </tbody>
             </table>
@@ -366,25 +380,25 @@ export const KeycloakAdmin = {
             <div class="field-grid">
                 <div class="field">
                     <label for="kc-group">AD-Gruppe</label>
-                    <select id="kc-group" data-testid="kc-group" :value="groupId" :disabled="busy || !loaded" @change="chooseGroup">
+                    <select id="kc-group" data-testid="kc-group" :value="groupId" :disabled="writeLocked" @change="chooseGroup">
                         <option value="">Gruppe wählen</option>
                         <option v-for="group in groups" :key="group.id" :value="group.id" v-text="group.name"></option>
                     </select>
                 </div>
                 <div class="field">
                     <label for="kc-target">Ploudrli-Ziel</label>
-                    <select id="kc-target" data-testid="kc-target" :value="targetId" :disabled="busy || !loaded" @change="chooseTarget">
+                    <select id="kc-target" data-testid="kc-target" :value="targetId" :disabled="writeLocked" @change="chooseTarget">
                         <option value="">Ziel wählen</option>
                         <option v-for="target in targets" :key="target.id" :value="target.id" v-text="target.option"></option>
                     </select>
                 </div>
             </div>
-            <button type="submit" class="btn btn--ghost btn--lg min-h-12" data-testid="kc-add" :disabled="busy || !loaded || !groupId || !targetId">Zuordnung hinzufügen</button>
+            <button type="submit" class="btn btn--ghost btn--lg min-h-12" data-testid="kc-add" :disabled="writeLocked || !groupId || !targetId">Zuordnung hinzufügen</button>
         </form>
         <div class="actions">
-            <button type="button" class="btn btn--primary btn--lg min-h-12" data-testid="kc-save" :disabled="busy || !dirty || !loaded" @click="save">Zuordnungen speichern</button>
-            <button type="button" class="btn btn--ghost btn--lg min-h-12" data-testid="kc-discard" :disabled="busy || !dirty" @click="discard">Änderungen verwerfen</button>
-            <button v-if="loadError || conflict" type="button" class="btn btn--ghost btn--lg min-h-12" data-testid="kc-reload" :disabled="busy" @click="reload">Stand neu laden</button>
+            <button type="button" class="btn btn--primary btn--lg min-h-12" data-testid="kc-save" :disabled="writeLocked || !dirty" @click="save">Zuordnungen speichern</button>
+            <button type="button" class="btn btn--ghost btn--lg min-h-12" data-testid="kc-discard" :disabled="busy || !dirty || uncertain" @click="discard">Änderungen verwerfen</button>
+            <button v-if="showReload" type="button" class="btn btn--ghost btn--lg min-h-12" data-testid="kc-reload" :disabled="busy" @click="reload">Stand neu laden</button>
             <p v-if="message" class="note" :class="{ warning: messageAlert }" :role="messageAlert ? 'alert' : 'status'" data-testid="kc-message" v-text="message"></p>
         </div>
     </section>
