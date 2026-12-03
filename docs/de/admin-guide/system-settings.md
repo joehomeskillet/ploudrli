@@ -2,7 +2,7 @@
 
 [English](../../admin-guide/system-settings.md)
 
-Öffnen Sie als Standortadministration **Verwaltung → System → Systemeinstellungen** unter `/admin#/system/einstellungen`. Identitätsadministration und Poolleitung gewähren für sich allein keinen Zugang zu dieser Seite. Diktatrechte wie Freigeben und Originalaudioexport bleiben getrennt; siehe [Benutzerverwaltung](user-management.md).
+Öffnen Sie als Standortadministration **Verwaltung → Betrieb → Weitere Einstellungen → Systemeinstellungen** unter `/admin#/system/einstellungen`. Identitätsadministration und Poolleitung gewähren für sich allein keinen Zugang zu dieser Seite. Diktatrechte wie Freigeben und Originalaudioexport bleiben getrennt; siehe [Benutzerverwaltung](user-management.md).
 
 ## Einstellung ändern und prüfen
 
@@ -44,13 +44,13 @@ Der Klinikrekorder sendet eine ganze Aufnahme über `/upload`. Dimensionieren Si
 | `default_color_scheme` | `emerald` | Farbschema für neue Konten |
 | `default_audio_player_position` | `top` | Playerposition für neue Konten |
 
-Der Inaktivitätstimeout zählt Benutzeraktivität, nicht die ausgenommenen Hintergrundabfragen der Anwendung. Das Aufheben von Kontosperren und Änderungen bestehender Konten gehören zu **Benutzer und Rollen** mit dessen gesonderten Prüfungen der Identitätsadministration. Darstellungsstandards überschreiben keine bestehenden Konten. Siehe [Benutzerverwaltung](user-management.md) und [Anmeldung](sso-setup.md).
+Der Inaktivitätstimeout zählt Benutzeraktivität, nicht die ausgenommenen Hintergrundabfragen der Anwendung. Das Aufheben von Kontosperren und Änderungen bestehender Konten gehören zu **Benutzer** mit dessen gesonderten Prüfungen der Identitätsadministration. Darstellungsstandards überschreiben keine bestehenden Konten. Siehe [Benutzerverwaltung](user-management.md) und [Anmeldung](sso-setup.md).
 
 ## Spracherkennung und Zusammenfassungen
 
-Unter **System → Modellwahl** setzen Sie GPU- und CPU-ASR-Modellkennungen sowie das Textmodell für Diktatzusammenfassungen. Diese Seite gehört zu diesem Stand. Dienst-URLs und Zugangsdaten bleiben in der Betriebskonfiguration. Die interne Einstellung `clinic_task_models` ist aus der allgemeinen Liste ausgeblendet; Schreibzugriffe über den allgemeinen Einstellungsendpunkt werden mit `use_task_models_api` abgewiesen.
+Unter **Modellwahl** (`/admin#/system/modelle`) setzen Sie GPU- und CPU-ASR-Modellkennungen sowie das Textmodell für Diktatzusammenfassungen. Diese Seite gehört zu diesem Stand. Dienst-URLs und Zugangsdaten bleiben in der Betriebskonfiguration. Die interne Einstellung `clinic_task_models` ist aus der allgemeinen Liste ausgeblendet; Schreibzugriffe über den allgemeinen Einstellungsendpunkt werden mit `use_task_models_api` abgewiesen.
 
-Der übernommene Bereich **Modellkatalog für die Aufnahme** erscheint weiterhin auf der Einstellungsseite. Seine Erkennungs- und Speicherrouten sind im Klinikmodus durch `cloud_provider_selection` gesperrt und können `403 clinic_feature_disabled` liefern. Eine im Browser ergänzte Zeile ist damit nicht automatisch gespeichert. Nutzen Sie **Modellwahl** für die Aufgabenzuordnung; siehe [Modellkonfiguration](model-configuration.md).
+Die Einstellungsseite zeigt **Modelle für die Aufnahme** als reine Leseliste der gespeicherten Aufnahmemodelle und ihrer Standardwahl. Dort lassen sich keine Modelle ergänzen, suchen oder speichern; die übernommenen Such- und Speicherrouten liefern `403 clinic_feature_disabled` (`cloud_provider_selection`). Nutzen Sie **Modellwahl** für die Aufgabenzuordnung; siehe [Modellkonfiguration](model-configuration.md).
 
 | Einstellung | Standard | Wirkung |
 |---|---|---|
@@ -65,7 +65,7 @@ Automatische Klinikzusammenfassungen sind an eine Textrevision gebunden und werd
 
 ## Archivierung und Audit
 
-Der Klinik-Fork bietet keine harte automatische Löschung. Die übernommenen Aufbewahrungsschlüssel steuern jetzt Archivierung und bewahren Aufnahmedateien und Daten:
+Ploudrli bietet keine harte automatische Löschung. Die übernommenen Aufbewahrungsschlüssel steuern jetzt Archivierung und bewahren Aufnahmedateien und Daten:
 
 | Einstellung | Standard | Klinikbedeutung |
 |---|---|---|
@@ -73,7 +73,7 @@ Der Klinik-Fork bietet keine harte automatische Löschung. Die übernommenen Auf
 | `global_retention_days` | `0` | **Archivieren nach Tagen**: Alter seit Erstellung; `0` nutzt nur Tagfristen |
 | `deletion_mode` | `archive` | Dateien und Daten bewahren; auch die älteren Werte `audio_only` und `full_recording` archivieren |
 | `audit_log_enabled` | `true` | Allgemeiner Auditschalter; verpflichtende Klinikereignisse haben zusätzliche Regeln |
-| `audit_log_retention_days` | `365` | Aufbewahrungswert; Auditbereinigung bleibt im Klinikmodus ausgesetzt |
+| `audit_log_retention_days` | `365` | Aufbewahrungswert; die Auditbereinigung bleibt ausgesetzt |
 | `audit_log_store_ip` | `full` | `full`, `truncated` oder `off` |
 | `audit_log_record_views` | `true` | Protokollierung von Ansichts- und Wiedergabeereignissen |
 
@@ -87,15 +87,15 @@ Davon getrennt ist `video_retention` / `VIDEO_RETENTION`, ebenfalls standardmäs
 
 ## Klinikgrenzen und Betriebseinstellungen
 
-Solange die zugehörigen Klinikfunktionen gesperrt sind, wirken `api_query_tokens_enabled` und `sso_api_tokens_enabled` immer als `false`. Aktivierungsversuche liefern `403 clinic_policy_ceiling`. Ein angezeigter gespeicherter Wert belegt keine Nutzbarkeit einer Funktion.
+`api_query_tokens_enabled` und `sso_api_tokens_enabled` wirken immer als `false` und sind in der Einstellungsliste ausgeblendet. Aktivierungsversuche über die Einstellungs-API liefern `403 clinic_policy_ceiling`. Ein gespeicherter Wert belegt keine Nutzbarkeit einer Funktion.
 
-Der Klinik-Fork bietet keine öffentlichen oder internen Freigaben, Webhooks, allgemeine API v1, keinen Inkognitomodus, Cloud-ASR, Organisationsordner, Selbstregistrierung, E-Mail jeder Art (kein SMTP, keine Benachrichtigungsmails, kein EML-Download; Benachrichtigungen erscheinen nur in der Anwendung), Passwort-Reset per Mail, Kalenderextraktion oder What's-New-Popup. API-Tokens sind dem Importagenten-Zweck vorbehalten. Übernommene Einstellungen stellen diese entfernten Funktionen nicht wieder her.
+Ploudrli bietet keinen Aufnahmechat und keine Assistentenseite, keine öffentlichen oder internen Freigaben, Webhooks, allgemeine API v1, keinen Inkognitomodus, Cloud-ASR, Organisationsordner, Selbstregistrierung, E-Mail jeder Art (kein SMTP, keine Benachrichtigungsmails, kein EML-Download; Benachrichtigungen erscheinen nur in der Anwendung), Passwort-Reset per Mail, Kalenderextraktion oder What's-New-Popup. API-Tokens sind dem Importagenten-Zweck vorbehalten. Übernommene Einstellungen stellen diese entfernten Funktionen nicht wieder her.
 
 Der Betrieb verwaltet diese Werte ausserhalb der Einstellungsseite:
 
 | Konfiguration | Zweck |
 |---|---|
-| `CLINIC_MODE`, `CLINIC_CONFIG_DIR` | Klinikrichtlinie und Vertragsverzeichnis |
+| `CLINIC_CONFIG_DIR` | Verzeichnis der Klinikrichtlinien-Verträge; standardmässig `clinic-spec/config`. `CLINIC_MODE` wird nicht mehr gelesen |
 | `TRANSCRIPTION_*`, `ASR_*`, `CLINIC_GPU_ASR_*` | Lokale Erkennungsendpunkte und Konnektoreinstellungen |
 | `TEXT_MODEL_BASE_URL`, `TEXT_MODEL_NAME`, `TEXT_MODEL_API_KEY` | Lokaler Textdienst; nie nur einen Schlüssel ohne freigegebene lokale URL setzen |
 | `CLINIC_ORIGINALS_ROOT` | Dauerhafter Originalspeicher; standardmässig `UPLOAD_FOLDER` |
@@ -104,4 +104,4 @@ Der Betrieb verwaltet diese Werte ausserhalb der Einstellungsseite:
 | `JOB_MAX_RETRIES` | Verarbeitungsversuche, standardmässig `3` |
 | `SESSION_COOKIE_SECURE`, Trusted-Proxy-Konfiguration | HTTPS-Cookies und vertrauenswürdige Weiterleitungsheader |
 
-Lassen Sie automatische Upstream-Watchfolder-Übernahme und automatische Exporte ausgeschaltet. Ihr Vorhandensein im übernommenen Code ist kein freigegebener Klinikworkflow. Lokaler Dateiimport gehört zum Importagenten. Beachten Sie [Migration](migration-guide.md), bevor Sie Umgebungswerte einer Upstream-Installation übernehmen.
+Ploudrli hat keine Watchfolder-Übernahme und keinen automatischen Dateiexport; alte Umgebungswerte dafür wirken nicht. Lokaler Dateiimport gehört zum Importagenten. Beachten Sie [Migration](migration-guide.md), bevor Sie Umgebungswerte einer Speakr-Installation übernehmen.

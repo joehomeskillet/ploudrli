@@ -75,7 +75,7 @@ _SEND_CONFLICTS = {
     'not_draft': 'Nur neu angelegte Diktate können eingereicht werden.',
     'live_session_active': 'Bitte beenden Sie die Aufnahme vor dem Einreichen.',
     'audio_required': 'Keine Audiorevision vorhanden.',
-    'no_staff_pool': 'Das Diktat wurde nicht gesendet. Es ist kein Schreibdienst zugeordnet.',
+    'no_staff_pool': 'Das Diktat wurde nicht gesendet. Es ist kein Sekretariat zugeordnet.',
 }
 _STATUS = {'forbidden': 403, 'unauthorized': 403, 'not_found': 404,
            'audit_unavailable': 503, 'recipient_not_eligible': 403, 'choice_disabled': 403,
@@ -445,7 +445,7 @@ def create_blueprint(
             abort(403)
         if name == 'send' and not row.is_report:
             return _problem(409, 'not_sendable_type',
-                            detail='Nur Berichte können an den Schreibdienst gesendet werden.')
+                            detail='Nur Berichte können an das Sekretariat gesendet werden.')
         if row is None or authorize(actor, permission, row) is not True:
             abort(403 if author_only else 404)
         key, expected = _command_headers(target)
@@ -639,7 +639,7 @@ def create_blueprint(
             return {'direct_destination': 'Eigene Korrektur'}
         if target.mode == 'person':
             recipient = db.session.get(User, target.recipient_user_ids[0])
-            return {'direct_destination': f'Schreibdienst ({recipient.username})' if recipient else 'Schreibdienst'}
+            return {'direct_destination': f'Sekretariat ({recipient.username})' if recipient else 'Sekretariat'}
         if target.mode == 'staff_pool':
             staff_pools = [pool for pool in staff_pools if pool.id in target.target_ids]
         return {'staff_service_names': pools.staff_service_names(staff_pools)}
@@ -674,6 +674,12 @@ def create_blueprint(
             names = pools.staff_service_names(teams)
             if names:
                 destination['default_secretariat'] = {'names': names, 'version': target.default_version}
+        elif target.default_version == 0 and target.mode == 'all_eligible':
+            # Q-PHONE-FALLBACK: without a stored default the phone sends to the
+            # author-pool route, the same target the desktop shows as «Geht an: …».
+            names = pools.staff_service_names(staff_pools)
+            if names:
+                destination['pool_route'] = {'names': names, 'version': 0}
         return jsonify(routable=True, **destination)
 
     @bp.get('/api/clinic/v1/recording-takes/<uuid:take_id>')
@@ -772,6 +778,10 @@ def create_blueprint(
 
             workflow.transition(db.session(), row.id, 'send_online')
             settled = recognition_state.settle(db.session(), row.id)
+            if target.mode != 'self_correction':
+                from src.clinic.dictation_summary import queue_routed_replacement
+
+                queue_routed_replacement(row)
             row.version_counter += 1
             if audit.record_in_tx('recording.edited', recording_id=row.recording_id,
                                   recording_owner_id=row.author_user_id, actor_kind='session',

@@ -1,0 +1,201 @@
+{
+  "checked_utc": "2026-12-02T23:22:51.776545+00:00",
+  "test_dc": "samba-ad-test",
+  "sources_sha256": {
+    "membership-input.json": "919e0fe8d94b6bff7abe78eea40cb8d96dbb2bbb48bafe962ddac3011785cbe0",
+    "Ploudrli-Personagruppen.md": "3d06a3aec4dfda9813c853b857db08972e133a963ae7a51cdc34d02f238203f0"
+  },
+  "dry_run": [
+    {
+      "add_to": "AP-OpenCloud",
+      "persona_ids": [
+        "buchhaltung",
+        "kunsttherapie",
+        "sahag_arbeitsintegration",
+        "sporttherapie"
+      ]
+    },
+    {
+      "add_to": "AP-Ploudrli",
+      "persona_ids": [
+        "kunsttherapie",
+        "sporttherapie"
+      ]
+    }
+  ],
+  "applied": [
+    {
+      "add_to": "AP-OpenCloud",
+      "persona_ids": [
+        "buchhaltung",
+        "kunsttherapie",
+        "sahag_arbeitsintegration",
+        "sporttherapie"
+      ]
+    },
+    {
+      "add_to": "AP-Ploudrli",
+      "persona_ids": [
+        "kunsttherapie",
+        "sporttherapie"
+      ]
+    }
+  ],
+  "second_apply_changes": [],
+  "second_dry_run": [],
+  "accounts": {
+    "assistenzaerztin": "p-assistenzaerztin",
+    "chefarzt": "p-chefarzt",
+    "psychologe": "p-psychologin",
+    "pflege": "p-pflege",
+    "sozialarbeit": "p-sozialarbeit",
+    "schreibkraft": "p-schreibkraft",
+    "leitung_schreibdienst": "p-leitung-sd",
+    "klinik_it": "p-klinik-it",
+    "datenschutz": "p-datenschutz",
+    "psychologe_ambulant": "p-psychologin-biel",
+    "arzt_ambulant": "p-arzt-ambi",
+    "schreibkraft_ambulant": "p-schreibkraft-ambi",
+    "fachstelle_anmeldung_beratung": "p-anmeldung-beratung",
+    "tagesklinik": "p-tagesklinik",
+    "klinikapotheke": "p-klinikapotheke",
+    "marketing_ci_ux": "p-marketing",
+    "technischer_dienst": "p-techn-dienst",
+    "sicherheitsbeauftragter": "p-sicherheit",
+    "leitung_technischer_dienst_hausdienst": "p-leitung-td-hd",
+    "hausdienst": "p-hausdienst",
+    "ceo": "p-ceo",
+    "gl_mitglied": "p-gl-mitglied",
+    "hr": "p-hr",
+    "controlling": "p-controlling",
+    "leitung_hotellerie": "p-ltg-hotellerie",
+    "qualitaetsmanagement": "p-qm",
+    "empfang": "p-empfang",
+    "sporttherapie": "p-sporttherapie",
+    "kunsttherapie": "p-kunsttherapie",
+    "buchhaltung": "p-buchhaltung",
+    "sahag_arbeitsintegration": "p-sahag-arbeit"
+  },
+  "groups": {
+    "AP-OpenCloud": {
+      "dn": "CN=AP-OpenCloud,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+      "objectGUID": "5c086ba8-5817-4afd-af34-212d9c39cc6c",
+      "groupType": -2147483646,
+      "persona_ids": [
+        "arzt_ambulant",
+        "assistenzaerztin",
+        "buchhaltung",
+        "ceo",
+        "chefarzt",
+        "controlling",
+        "datenschutz",
+        "empfang",
+        "fachstelle_anmeldung_beratung",
+        "gl_mitglied",
+        "hausdienst",
+        "hr",
+        "klinik_it",
+        "klinikapotheke",
+        "kunsttherapie",
+        "leitung_hotellerie",
+        "leitung_schreibdienst",
+        "leitung_technischer_dienst_hausdienst",
+        "marketing_ci_ux",
+        "pflege",
+        "psychologe",
+        "psychologe_ambulant",
+        "qualitaetsmanagement",
+        "sahag_arbeitsintegration",
+        "schreibkraft",
+        "schreibkraft_ambulant",
+        "sicherheitsbeauftragter",
+        "sozialarbeit",
+        "sporttherapie",
+        "tagesklinik",
+        "technischer_dienst"
+      ],
+      "sAMAccountNames": [
+        "p-anmeldung-beratung",
+        "p-arzt-ambi",
+        "p-assistenzaerztin",
+        "p-buchhaltung",
+        "p-ceo",
+        "p-chefarzt",
+        "p-controlling",
+        "p-datenschutz",
+        "p-empfang",
+        "p-gl-mitglied",
+        "p-hausdienst",
+        "p-hr",
+        "p-klinik-it",
+        "p-klinikapotheke",
+        "p-kunsttherapie",
+        "p-leitung-sd",
+        "p-leitung-td-hd",
+        "p-ltg-hotellerie",
+        "p-marketing",
+        "p-pflege",
+        "p-psychologin",
+        "p-psychologin-biel",
+        "p-qm",
+        "p-sahag-arbeit",
+        "p-schreibkraft",
+        "p-schreibkraft-ambi",
+        "p-sicherheit",
+        "p-sozialarbeit",
+        "p-sporttherapie",
+        "p-tagesklinik",
+        "p-techn-dienst"
+      ]
+    },
+    "AP-Ploudrli": {
+      "dn": "CN=AP-Ploudrli,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+      "objectGUID": "d58802b1-3f14-493b-9ce4-e6b1b2ca3b7e",
+      "groupType": -2147483646,
+      "persona_ids": [
+        "arzt_ambulant",
+        "assistenzaerztin",
+        "chefarzt",
+        "datenschutz",
+        "fachstelle_anmeldung_beratung",
+        "klinik_it",
+        "klinikapotheke",
+        "kunsttherapie",
+        "leitung_schreibdienst",
+        "pflege",
+        "psychologe",
+        "psychologe_ambulant",
+        "schreibkraft",
+        "schreibkraft_ambulant",
+        "sozialarbeit",
+        "sporttherapie",
+        "tagesklinik"
+      ],
+      "sAMAccountNames": [
+        "p-anmeldung-beratung",
+        "p-arzt-ambi",
+        "p-assistenzaerztin",
+        "p-chefarzt",
+        "p-datenschutz",
+        "p-klinik-it",
+        "p-klinikapotheke",
+        "p-kunsttherapie",
+        "p-leitung-sd",
+        "p-pflege",
+        "p-psychologin",
+        "p-psychologin-biel",
+        "p-schreibkraft",
+        "p-schreibkraft-ambi",
+        "p-sozialarbeit",
+        "p-sporttherapie",
+        "p-tagesklinik"
+      ]
+    }
+  },
+  "excluded_bind_account": {
+    "sAMAccountName": "oc-ldap-reader",
+    "objectGUID": "808f0a65-95be-4697-a860-d04ab825b702",
+    "dn": "CN=oc-ldap-reader,OU=Services,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+    "member_of_either_app_group": false
+  }
+}

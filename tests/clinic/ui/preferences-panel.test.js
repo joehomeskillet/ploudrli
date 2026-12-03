@@ -95,14 +95,14 @@ describe('preferences panel component', () => {
         b.controller.setMode('staff_pool');
         b.controller.setTarget('p1');
         expect(b.view.value.dirty).toBe(true);
-        expect(await b.onSave()).toBe(true);
+        expect(await b.onSave('recipient')).toBe(true);
         expect(puts).toEqual([{ mode: 'staff_pool', target_ids: ['p1'], choice: 'open', expected_version: 2 }]);
         expect(b.view.value.notice).toBe('Gespeichert.');
         expect(b.noticeStyle.background).toBe('var(--bg-success-light)');
         expect(b.busy.value).toBe(false);
     });
 
-    it('re-applies workstation edits after the default saved', async () => {
+    it('keeps workstation edits in their own form until that form is saved', async () => {
         const wsPuts = [];
         const client = makeClient(routes({
             'PUT /preferences/recipient-default': () => ok({ version: 3 }),
@@ -111,7 +111,10 @@ describe('preferences panel component', () => {
         const { b } = await mountPanel(client);
         b.controller.setMode('all_eligible');
         b.controller.setWorkstationValue('theme_dark_mode', false);
-        expect(await b.onSave()).toBe(true);
+        expect(await b.onSave('recipient')).toBe(true);
+        expect(wsPuts).toEqual([]);
+        expect(b.view.value.workstationDirty).toBe(true);
+        expect(await b.onSave('workstation')).toBe(true);
         expect(wsPuts).toEqual([{ changes: { theme_dark_mode: false }, expected_version: 3 }]);
     });
 
@@ -133,7 +136,7 @@ describe('preferences panel component', () => {
         expect(client.calls.filter(({ method }) => method === 'PUT')).toEqual([]);
         b.controller.setWorkstationValue('theme_dark_mode', false);
         expect(b.controller.setWorkstationValue('ui_language', 'fr')).toBe(false);
-        expect(await b.onSave()).toBe(true);
+        expect(await b.onSave('workstation')).toBe(true);
         b.controller.setWorkstationValue('theme_dark_mode', true);
         b.controller.cancel();
         expect(b.view.value.settings.find((field) => field.key === 'theme_dark_mode').value).toBe(false);
@@ -148,11 +151,11 @@ describe('preferences panel component', () => {
         }));
         const { comp, b } = await mountPanel(client);
         b.controller.setMode('all_eligible');
-        expect(await b.onSave()).toBe(false);
+        expect(await b.onSave('recipient')).toBe(false);
         const v = b.view.value;
         expect(v.error).toMatchObject({ outcome: 'permission', retryable: false });
         expect(b.errorStyle.value.background).toBe('var(--bg-danger-light)');
-        expect(comp.template).toContain('v-if="view.error && view.error.retryable"');
+        expect(comp.template).toContain('v-if="view.error && view.error.retryable &&');
     });
 
     it('keeps the draft on a 409 stale version and reload resolves it', async () => {
@@ -163,7 +166,7 @@ describe('preferences panel component', () => {
         }));
         const { b } = await mountPanel(client);
         b.controller.setMode('all_eligible');
-        expect(await b.onSave()).toBe(false);
+        expect(await b.onSave('recipient')).toBe(false);
         expect(b.view.value.error.message).toBe('Der Stand ist veraltet. Bitte neu laden.');
         expect(b.controller.state.draft.mode).toBe('all_eligible');
         version = 5;
@@ -183,9 +186,9 @@ describe('preferences panel component', () => {
         }));
         const { b } = await mountPanel(client);
         b.controller.setChoice('staff_pools_only');
-        expect(await b.onSave()).toBe(false);
+        expect(await b.onSave('recipient')).toBe(false);
         expect(b.view.value.error.retryable).toBe(true);
-        expect(await b.onSave()).toBe(true);
+        expect(await b.onSave('recipient')).toBe(true);
         expect(client.calls.filter((x) => x.method === 'PUT')).toHaveLength(2);
         expect(b.view.value.error).toBe(null);
     });
@@ -197,9 +200,10 @@ describe('preferences panel component', () => {
         expect(denied.b.view.value.error).toMatchObject({ outcome: 'permission', message: 'Kein Zugriff' });
         expect(denied.b.loading.value).toBe(false);
 
-        const { b } = await mountPanel(makeClient(routes()));
+        const { comp, b } = await mountPanel(makeClient(routes()));
         b.controller.setMode('all_eligible');
-        b.onKeydown({ key: 'Escape' });
+        expect(comp.template).toContain('@keydown.esc="onCancel(\'recipient\')"');
+        b.onCancel('recipient');
         expect(b.controller.state.draft.mode).toBe('person');
         expect(b.view.value.dirty).toBe(false);
     });

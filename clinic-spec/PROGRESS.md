@@ -1,4 +1,65 @@
 # Fortschritt V4
+
+## OpenCloud – freiwilliger Export
+
+Der lokale Auslieferungsstand enthält die [Spezifikation](docs/21_OpenCloud_Testumgebung_und_Export.md), die [einzeln ausführbaren Arbeitspakete](planning/OpenCloud_Arbeitspakete.md), den [Testbetrieb mit 33 Persona-Konten](../deployment/opencloud-test/README.md) und die [geprüften Gestaltungsvorlagen](planning/OpenCloud_Gestaltungsvorlagen.md).
+
+Am 3. Dezember 2026 hat die synthetische Sozialarbeitsperson im Chromium-Browser eine gespeicherte Ploudrli-Version exportiert. Markdown lag im gewählten Klinik-Unterordner, Word im persönlichen Hauptverzeichnis. Beide Dateien öffneten sich im OpenCloud-Webinterface unter demselben Konto. Vor der Bestätigung und beim Abbruch gab es keinen Upload. Der mobile Einstieg erreichte denselben tiefen Klinikordner. Der Ploudrli-Kandidat lief mit eigener PostgreSQL-Testdatenbank; das Test-AD, Keycloak und OpenCloud liefen auf dem Testhost. [Browserprotokoll](evidence/opencloud-product-browser.json)
+
+Am 3. Dezember bestanden alle sechs Repository-Gates auf Produktcommit `48b9b53d2`. Nach 139,8 Sekunden mit dem Kandidaten lief wieder die ursprüngliche Staging-Route. Alle zwölf Originalpersonas beurteilten ihre eigenen freigegebenen Staging-Aufnahmen. Der [Abnahmestand und die Beobachtungen](docs/21_OpenCloud_Testumgebung_und_Export.md#technische-abnahme-am-3-dezember-2026) trennen Browserbelege, simulierte Antworten und optionale Verständnistests.
+
+## S00 – Herkunft und Wiederverwendung (T-051)
+
+Der lokale Tag `v0.11.1` entspricht dem Lock und ist Vorfahr des geprüften Klinikstands. Die bestehende Verwaltungsoberfläche hat in Chromium einen fehlgeschlagenen Verarbeitungsauftrag erneut eingereiht. Vier Tests belegen die Verarbeitung über dieselben Benutzenden-, Aufnahme- und Jobtabellen sowie die bestehende Warteschlange. Der Lauf mit 14 bestandenen Tests deckt T-051 und das zugehörige Kriterium R-041 ab. T-035, T-057 und die Gesamtabnahme von S00 bleiben offen. [Laufmanifest](evidence/s00-t051-2026-12-02.json)
+
+## UX-LOGIN – Anmelden und Konto aktivieren
+
+Der Gestaltungsvorschlag für 390 und 1440 px zeigt die Anmeldung als Hauptaktion. Personen mit einem Einmalcode können ihr Konto in einem eigenen Formular aktivieren. Beide Ansichten verwenden auch bei englischer Browsersprache Deutsch (Q-51). Der Auftraggeber hat den Entwurf am 2. Dezember 2026 für Staging freigegeben und eine gezielte Prüfung des Loginpakets gewünscht. Die bestehende Markenfusszeile bleibt sichtbar. Das Persona-Panel lieferte wegen HTTP 429 keine Rückmeldung.
+
+Der Login wurde lokal mit 120 gezielten Tests geprüft und am 2. Dezember 2026 auf Staging ausgeliefert (Commit `9ac40a8ca`). Der öffentliche Nachtest bei 390 und 1440 px bestätigte die beiden deutschen Ansichten im englischen Browser, die Tab-Reihenfolge und die Markenfusszeile.
+
+## B1 – Korrektur zur Abnahme einreichen
+
+Eine zugewiesene Schreibkraft mit Bearbeitungsrecht kann einen korrigierten Bericht ihres Sekretariats unter «Details» zur Abnahme einreichen. Die Abnahme und das Fertigstellen benötigen weiterhin das Freigaberecht. Auf Staging reichte eine Schreibkraft den korrigierten Bericht ein. Eine zweite Person gab die aktuelle Revision frei und exportierte sie als Word-Dokument. Die frühere Revision wurde abgewiesen. [Rollenfix auf Staging](https://github.com/joehomeskillet/ploudrli/pull/179)
+## UX-PRIVAT-BREITE – Ergebnis einer privaten Aufnahme
+
+Die Ergebnisansicht von Notizen und Sitzungen nutzt die verfügbare Inhaltsbreite. Ab 1024 px stehen Transkription und Zusammenfassung links und das Word-Dokument rechts. In schmaleren Desktopfenstern erscheinen die Karten untereinander. Der Browsertest prüft die Anordnung mit synthetischen Daten bei 820, 1280 und 1440 px. Die Staging-Abnahme vom 2. Dezember bestand bei 390, 820 und 1440 px ohne horizontalen Überlauf. [Messwerte der privaten Ansicht](../clinic-evidence/staging-acceptance-2026-12-02.md#ux-privat-breite)
+## C8-MIN – Korrekturen aus der Staging-Abnahme
+
+Die Arbeitsliste der Schreibkraft führt zum Diktat, der Zurück-Pfeil zeigt nach links und der Avatar verwendet Buchstaben. Bei der KI-Dokumenterstellung erscheint die erwartete Wartezeit. Der Schreibplatz lädt Vorlagen beim Öffnen der Auswahl. Die Staging-Abnahme steht aus.
+
+Die Fachrechte- und Poolansichten verwenden ihre deutschen Klinikbeschriftungen direkt. Der Browsernachtest prüft auch ein Konto mit einer Ziffer im Namen.
+## C8-BUTTON – Weitere Einstellungen als Schaltfläche
+
+Auf «Neue Aufnahme» verwendet der Aufklappbereich «Weitere Einstellungen» die vorhandene Klinik-Schaltflächengestaltung mit Rahmen und Fläche. Das native `details/summary` bleibt erhalten und öffnet per Enter und Leertaste. Vier lokale Chromium-Fälle bei 390 und 1440 Pixeln in heller und dunkler Darstellung belegen 71 Pixel Höhe, sichtbaren Fokus und die Tastaturbedienung. Die 38 Tests der Aufnahme-Browserdatei und 3158 Frontendtests bestanden mit synthetischen Daten. Die Staging-Abnahme steht aus.
+
+## C8-M6 – Sekretariat in allen Ansichten
+
+Aufnahmen, Arbeitsliste, Archiv, Diktatdetails, Schreibplatz und Verwaltung verwenden «Sekretariat» oder «Sekretariate» für Empfängergruppen. Gespeicherte Namen bleiben erhalten. Die Staging-Abnahme steht aus.
+
+## C8-M12 – Gesendete Berichte ansehen
+
+Eigene Berichte mit gespeichertem Versandziel beim Sekretariat öffnen aus «Aufnahmen» als lesbare Karten, ohne die Bearbeitung zu übernehmen. Versandziele erscheinen mit Namen; technische Diktatkennungen in den Details und im Schreibplatz bleiben der Administration vorbehalten.
+## SUM-04 – Globale Anweisung für Zusammenfassungen
+
+Die Administration kann unter «Diktatvorlagen» die Anweisung für alle Zusammenfassungen bearbeiten oder den deutschen Standard wiederherstellen. Lokale Prüfungen mit synthetischen Daten belegen Speichern, Wiederherstellen und die Übernahme in den nächsten Zusammenfassungsauftrag. Die Staging-Abnahme mit dem lokalen Sprachmodell und das Persona-Panel stehen aus.
+
+## SUM-03 – Persönliche Zusammenfassungsvorlagen
+
+In den Einstellungen kann jede Person pro Aufnahmeart die eigene Vorlage anpassen oder wieder die Klinik-Vorlage wählen. Berichte für das Sekretariat verwenden die Klinik-Vorlage. Falls bereits eine persönliche Zusammenfassung besteht, wird sie beim Senden mit der Klinik-Vorlage neu erstellt. Auf Staging verwendete die private Notiz die eigene Vorlage und der gesendete Bericht alle sieben Überschriften der Klinik-Vorlage. Die ursprünglichen Kontoeinstellungen wurden wiederhergestellt. Das Persona-Panel steht noch aus. [Wirkungsnachweis vom 2. Dezember](../clinic-evidence/staging-acceptance-2026-12-02.md#sum-03)
+
+## SUM-02 – Zusammenfassung nach Aufnahmeart
+
+Bericht, Sitzung, Patientengespräch und persönliche Notizen haben eigene Zusammenfassungsvorlagen. Die Administration kann die Vorlage je Aufnahmeart bearbeiten oder als neue Version auf den Standard zurücksetzen. Die Staging-Abnahme mit dem lokalen Modell steht aus.
+
+## SET-03 – Sekretariat als Empfängergruppe
+
+Empfängerwahl, Arbeitsliste, Aufnahmen und Teamübersicht verwenden «Sekretariat» oder «Sekretariate». Die Staging-Abnahme und das Persona-Panel stehen aus.
+
+## SET-02 – Einstellungen in Karten
+
+Die Einstellungen zeigen vier Karten für Personen mit Autorenpool und drei für den Schreibdienst ohne Autorenpool. Jeweils ein Bereich ist offen. Lokale Chromium-Prüfungen mit synthetischen Konten decken die Reihenfolge, Tastaturbedienung und Einstellungszustände in heller und dunkler Darstellung ab. Die Staging-Abnahme und das Persona-Panel stehen aus.
+
 ## FX-cd9ace – Mit der Tastatur zur Arbeitsliste
 
 Wechselt der Schreibplatz zu den Diktatdetails, wartet eine ausstehende automatische Lock-Anforderung bis zur Rückkehr zum Schreibplatz. Die Arbeitslistensuche aus den Details kann dadurch keinen neuen Bearbeitungslock auslösen.
@@ -6,18 +67,16 @@ Wechselt der Schreibplatz zu den Diktatdetails, wartet eine ausstehende automati
 ## SA-43 – Klinikressourcen und ASR-Administration
 Neun HTTP-Adapter prüfen Sitzungen und Berechtigungen unabhängig vom bisherigen Modusschalter. Die Freigabe für echtes ASR-Training und die Prüfung auf Staging bleiben offen.
 ## SA-44 – Ausgabe und Statistik ohne Modusschalter
-Die Adapter für Diktatpakete, Zwischenablage, Dateiausgabe und Statistik prüfen den Zugriff unabhängig vom bisherigen Modusschalter. Ausgaben bleiben an die berechtigte Fassung gebunden. Berichte bleiben auf die explizit gewährten Autorinnen, Autoren und Autorenpools begrenzt. Die Staging-Abnahme steht aus.
+Die Adapter für Diktatpakete, Zwischenablage, Dateiausgabe und Statistik prüfen den Zugriff unabhängig vom bisherigen Modusschalter. Ausgaben bleiben an die berechtigte Fassung gebunden. Berichte bleiben auf die explizit gewährten Autorinnen, Autoren und Autorenpools begrenzt. Staging-Abnahme am 30.11.2026 bestanden (clinic-evidence/staging-acceptance-2026-11-30.md).
 
 ## SA-40 – Identitäts-, Pool- und Importadapter
 Registrierte Klinikadapter prüfen die Maschinenidentität, Rollen, Anbieterfreigaben und Einstellungsbereiche unabhängig vom alten Modusschalter. Lesezugriff auf Diktatinhalte in der Administration setzt einen gespeicherten Audit-Eintrag voraus. Die Staging-Prüfung der Simulatorregistrierung und des Imports steht aus.
-## SA-44 – Ausgabe und Statistik ohne Modusschalter
-Die Adapter für Diktatpakete, Zwischenablage, Dateiausgabe und Statistik prüfen den Zugriff unabhängig vom bisherigen Modusschalter. Ausgaben bleiben an die berechtigte Fassung gebunden. Berichte bleiben auf die explizit gewährten Autorinnen, Autoren und Autorenpools begrenzt. Die Staging-Abnahme steht aus.
 
 ## SA-27 – Klinikstandards für Sprache, Transkript und Audit
-Deutsch ist der Standard ohne Sprachwahl. Bestehende Einstellungen bleiben erhalten. Der einfache Transkriptexport verwendet Zeitstempel. Die Anwendung löscht keine Audit-Einträge. Historische Ereignisse bleiben filterbar. Die Staging-Abnahme steht aus.
+Deutsch ist der Standard ohne Sprachwahl. Bestehende Einstellungen bleiben erhalten. Der einfache Transkriptexport verwendet Zeitstempel. Die Anwendung löscht keine Audit-Einträge. Historische Ereignisse bleiben filterbar. Staging-Abnahme am 30.11.2026 bestanden (clinic-evidence/staging-acceptance-2026-11-30.md).
 
 ## SA-20 – Konto und Anmeldung
-Ploudrli verwendet durchgehend die Klinikansichten für Konto und Anmeldung. Im Konto bleiben Anzeige, Sprache, Schlagwörter, Ordner und Vorlagen erreichbar. Auf Geräten mit reiner Aufnahme führt der Kontohinweis zurück zur Aufnahme. Die Staging-Abnahme steht aus.
+Ploudrli verwendet durchgehend die Klinikansichten für Konto und Anmeldung. Im Konto bleiben Anzeige, Sprache, Schlagwörter, Ordner und Vorlagen erreichbar. Auf Geräten mit reiner Aufnahme führt der Kontohinweis zurück zur Aufnahme. Staging-Abnahme am 30.11.2026 bestanden (clinic-evidence/staging-acceptance-2026-11-30.md).
 
 ## SA-26 – Klinikverarbeitung und Aufbewahrung
 
@@ -33,14 +92,14 @@ Der ASR-Abschluss schreibt auch mit alter Exportkonfiguration keine unversionier
 Die Aufnahmen-API filtert nach Typ, bevor sie offene Sendungen zählt und Seiten bildet. Ein unbekannter gespeicherter Typ erscheint in der ungefilterten Liste nur für die Person, die das Diktat erstellt hat.
 ## SA-56 – Assistent und semantischer Index
 
-Ploudrli entfernt den Aufnahmechat, die Assistentenseite und deren Suchindex. Die Stichwortsuche und die Bereinigung historischer Sprecherlabels bleiben verfügbar. Die Staging-Abnahme steht aus.
+Ploudrli entfernt den Aufnahmechat, die Assistentenseite und deren Suchindex. Die Stichwortsuche und die Bereinigung historischer Sprecherlabels bleiben verfügbar. Staging-Abnahme am 30.11.2026 bestanden (clinic-evidence/staging-acceptance-2026-11-30.md).
 
 ## SA-46 – Unbenutzte Oberflächenbausteine
 
-Das Sammelmodul der Composables, das ungenutzte Aufnahme-Panel und die vier abgekoppelten Theme-Slots für Seitenleiste, Kopfzeile und Metadaten sind entfernt. Alle sechs gespeicherten Theme-IDs und die aktiven Theme-Slots bleiben verfügbar. Die Staging-Abnahme steht aus.
+Das Sammelmodul der Composables, das ungenutzte Aufnahme-Panel und die vier abgekoppelten Theme-Slots für Seitenleiste, Kopfzeile und Metadaten sind entfernt. Alle sechs gespeicherten Theme-IDs und die aktiven Theme-Slots bleiben verfügbar. Staging-Abnahme am 30.11.2026 bestanden (clinic-evidence/staging-acceptance-2026-11-30.md).
 
 ## SA-45 – Organizer- und System-API
-Die ungenutzten Stock-Teamrouten und separaten Gruppenordner- und Gruppenschlagwort-Routen sind entfernt. Gruppen- und Pooldaten bleiben erhalten. Schlagwortrechte und Aufnahme-Routing gelten unabhängig vom früheren Modusschalter. Die Staging-Abnahme steht aus.
+Die ungenutzten Stock-Teamrouten und separaten Gruppenordner- und Gruppenschlagwort-Routen sind entfernt. Gruppen- und Pooldaten bleiben erhalten. Schlagwortrechte und Aufnahme-Routing gelten unabhängig vom früheren Modusschalter. Staging-Abnahme am 30.11.2026 bestanden (clinic-evidence/staging-acceptance-2026-11-30.md).
 
 ## P-243 – Bestätigtes Kopieren aus Live (PAR-LIVE-005)
 Die freigegebene Fassung lässt sich als reiner Text oder mit Formatierung kopieren. Die gewählte Nachaktion setzt eine passende Kopierbestätigung voraus. Leeren blendet die lokale Ansicht aus, Schliessen kehrt zur Diktatauswahl zurück. Gespeicherte Originale bleiben erhalten. Staging und der Originaltest BT-LIVE-005 bleiben offen.
@@ -97,13 +156,8 @@ Der Chromium-Test mit synthetischem Ton prüft nach «Stopp» den lokalen Gerät
 ## FX-p05live – Browserregression P05
 Der sichtbare Statusbereich im Live-Diktat bleibt während und nach der Wiederherstellung über denselben Testanker auffindbar. Alle sechs P05-Varianten sowie 63 benachbarte Prüfungen bestanden lokal. Keine Änderung am Ablauf oder Paritätsstatus; Staging-Prüfung ausstehend.
 
-Auf «Neue Aufnahme» startet die gewählte Vorlage direkt das Mikrofon. Der Bericht verwendet den bestehenden Versandweg. Sitzung, Patientengespräch und persönliche Notizen werden nach bestätigtem Upload als gespeichert angezeigt. Die vier Vorlagen stehen auch beim Datei-Upload zur Auswahl. Vitest prüft die Typwahl, die Zuordnung der Uploads und den ausbleibenden Versand der drei privaten Typen. Die Abnahme nach Integration der serverseitigen Privatregeln aus RT-02 steht aus.
-
 ## LY-10 – Arbeitsliste und Schreibplatz
-Ein Klick oder eine Tastaturaktivierung auf einer Diktatzeile öffnet am Computer den vorhandenen Schreibplatz. In der Tabellenansicht haben Vorschau und Mehrfachauswahl eigene Bedienelemente. Schutzcode und Rechte für das Anhören oder Übernehmen einer laufenden Bearbeitung werden weiterhin geprüft. Die lokalen Browsertests prüfen den bereits integrierten Öffnungsweg. Die Staging-Abnahme steht aus.
-
-## LY-11 – Aufnahmen in der Arbeitsliste finden
-Die Aufnahmen-API meldet die Zugehörigkeit zur Standard-Arbeitsliste für den angemeldeten Nutzer. Die vorhandene Arbeitslisten-API kann ein Diktat per UUID im aktuellen Rollen- und Fallkontext laden. Synthetische HTTP-Tests decken eigene, zugewiesene, private, archivierte und nicht zugängliche Diktate sowie Treffer auf späteren Seiten ab. Staging und der Referenzvergleich für BT-WF-001 stehen aus.
+Ein Klick oder eine Tastaturaktivierung auf einer Diktatzeile öffnet am Computer den vorhandenen Schreibplatz. In der Tabellenansicht haben Vorschau und Mehrfachauswahl eigene Bedienelemente. Schutzcode und Rechte für das Anhören oder Übernehmen einer laufenden Bearbeitung werden weiterhin geprüft. Die lokalen Browsertests prüfen den bereits integrierten Öffnungsweg. Staging-Abnahme am 30.11.2026 bestanden (clinic-evidence/staging-acceptance-2026-11-30.md).
 
 ## LY-11 – Aufnahmen in der Arbeitsliste finden
 Die Aufnahmen-API meldet die Zugehörigkeit zur Standard-Arbeitsliste für den angemeldeten Nutzer. Die vorhandene Arbeitslisten-API kann ein Diktat per UUID im aktuellen Rollen- und Fallkontext laden. Synthetische HTTP-Tests decken eigene, zugewiesene, private, archivierte und nicht zugängliche Diktate sowie Treffer auf späteren Seiten ab. Staging und der Referenzvergleich für BT-WF-001 stehen aus.
@@ -111,18 +165,12 @@ Die Aufnahmen-API meldet die Zugehörigkeit zur Standard-Arbeitsliste für den a
 Fehlerseiten stellen die gemeinsamen Theme-Standardwerte als Metadaten bereit und bleiben ohne JavaScript funktionsfähig. Die minimale Fehlerseite benötigt weiterhin keine App-Kontextprozessoren. Keine Änderung am Paritätsstatus.
 ## SA-07 – SMTP-Versand entfernt
 Ploudrli verarbeitet keine SMTP-Einstellungen mehr. Die lokale Anmeldung, die Cookie-Warnung, absolute Dokumentlinks und In-App-Hinweise wurden mit synthetischen Daten geprüft. Der Staging-Durchlauf folgt nach der Integration.
-## RT-03 – Aufnahmevorlagen vor dem Start
-
-Auf «Neue Aufnahme» startet die gewählte Vorlage direkt das Mikrofon. Der Bericht verwendet den bestehenden Versandweg. Sitzung, Patientengespräch und persönliche Notizen werden nach bestätigtem Upload als gespeichert angezeigt. Die vier Vorlagen stehen auch beim Datei-Upload zur Auswahl. Vitest prüft die Typwahl, die Zuordnung der Uploads und den ausbleibenden Versand der drei privaten Typen. Die Abnahme nach Integration der serverseitigen Privatregeln aus RT-02 steht aus.
-
 ## LY-10 – Arbeitsliste und Schreibplatz
 Ein Klick auf eine Diktatzeile oder die Tastaturaktivierung ihres Titels öffnet am Computer den vorhandenen Schreibplatz. Vorschau und Mehrfachauswahl haben eigene Bedienelemente. Schutzcode und Rechte für das Anhören oder Übernehmen einer laufenden Bearbeitung werden weiterhin geprüft. Staging-Abnahme ausstehend.
 
 ## LY-15 – Rückkehr zur Arbeitsliste oder zu Aufnahmen
 
 Nach dem Verlassen des Schreibplatzes stellt der Desktop Filter, Suche, Seitenstand, Scrollposition und den Auslöser wieder her. Ist die Zeile nicht mehr sichtbar, erhält die Listenüberschrift den Fokus. Die Fallbindung der Arbeitsliste und der Aufnahmemodus auf Mobilgeräten bleiben unverändert. Staging-Abnahme ausstehend.
-## SA-07 – SMTP-Versand entfernt
-Ploudrli verarbeitet keine SMTP-Einstellungen mehr. Die lokale Anmeldung, die Cookie-Warnung, absolute Dokumentlinks und In-App-Hinweise wurden mit synthetischen Daten geprüft. Der Staging-Durchlauf folgt nach der Integration.
 ## FX-4dbff8 – Wortvorschläge vor der Live-Übergabe
 «Zurück zum Live-Diktat» zeigt nach bestätigter Freigabe der Korrektursperre offene Wortvorschläge. Andere Navigationsziele stellen die Vorschläge zurück. Die synthetische Chromium-Regression bestätigt die Übergabe der korrigierten Textrevision und die Audiowiedergabe im Schreibdienst.
 
@@ -146,12 +194,6 @@ Die Test-Fixture legt die Autorenpool-Mitgliedschaft nur einmal an. Die Chromium
 ## RX-152 – Aufnahmeansicht nach Ploudrli 1.5.2
 
 Bericht ist in der Aufnahmeansicht vorausgewählt. Vier Radiofelder mit Piktogrammen wählen den Aufnahmezweck. Die Aufnahme beginnt mit einer ausdrücklichen Startaktion. Die Mikrofonwahl und die weiteren Einstellungen stehen am Desktop neben dem Aufnahmebereich und auf dem Handy darunter. Die Prüfprotokolle stehen im Arbeitspaketbericht.
-## LY-10 – Arbeitsliste und Schreibplatz
-Ein Klick auf eine Diktatzeile oder die Tastaturaktivierung ihres Titels öffnet am Computer den vorhandenen Schreibplatz. Vorschau und Mehrfachauswahl haben eigene Bedienelemente. Schutzcode und Rechte für das Anhören oder Übernehmen einer laufenden Bearbeitung werden weiterhin geprüft. Staging-Abnahme ausstehend.
-
-## LY-15 – Rückkehr zur Arbeitsliste oder zu Aufnahmen
-
-Nach dem Verlassen des Schreibplatzes stellt der Desktop Filter, Suche, Seitenstand, Scrollposition und den Auslöser wieder her. Ist die Zeile nicht mehr sichtbar, erhält die Listenüberschrift den Fokus. Die Fallbindung der Arbeitsliste und der Aufnahmemodus auf Mobilgeräten bleiben unverändert. Staging-Abnahme ausstehend.
 ## SA-23 – Audio und Aufbewahrung
 Neue Aufnahmen speichern Audio statt Video. Der Detailplayer spielt synthetische ältere MP4- und WebM-Aufnahmen über die Audioableitung ab; die Originaldateien bleiben unverändert. Die generischen Löschrouten entfallen. Klinikarchiv und privater Papierkorb wurden lokal mit synthetischen Daten geprüft. Staging-Abnahme ausstehend.
 
@@ -178,3 +220,6 @@ Klinik-Intake, Fallbindung, Offline-Freigaben und Workflow-Dienste gelten unabh�
 ## SA-41 – Klinik-Routen für Arbeitsliste und Workflow
 
 Elf HTTP-Adapter wenden die Klinikregeln unabhängig vom Modusschalter an. Die lokalen Tests prüfen Anmeldung, Objekt- und Feldrechte, Versionsbindung und Eingabevalidierung. Chromium hat mit synthetischen Konten die Arbeitslisten von Autor, Schreibkraft und Teamleitung sowie die Ablehnung fremder Pool-Diktate geprüft. Das flagfreie App-Startup und die Staging-Abnahme folgen separat.
+
+## SA-55 – Betriebsdokumentation und Paketinventar
+Das Administrationshandbuch, die Seiten zu Systemeinstellungen und Modellwahl sowie die Fehlersuche beschreiben Ploudrli ohne Modusschalter. `CLINIC_MODE` wirkt nicht mehr. Die Aufnahmemodellliste in den Systemeinstellungen ist nur lesbar, und das KIS erhält keine Lieferungen. Doppelte Einträge in dieser Datei sind zusammengeführt. Das Paketmanifest entspricht den geänderten Dateien. WG- und Hardwarestatus bleiben unverändert. Staging-Abnahme am 30.11.2026 bestanden (clinic-evidence/staging-acceptance-2026-11-30.md).

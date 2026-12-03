@@ -17,7 +17,7 @@ the session.
   the user in again right after the timeout.
 
 **Cookie warning.** SESSION_COOKIE_SECURE defaults to false so that a plain
-http installation works. When Speakr is reached over HTTPS, or APP_BASE_URL is
+http installation works. When Ploudrli is reached over HTTPS, or APP_BASE_URL is
 an https address, while the cookie is not marked Secure, a warning is logged:
 once at startup for APP_BASE_URL, and once per process for the first HTTPS
 request. The default is not changed.
@@ -50,6 +50,11 @@ def enforce_clinic_session():
     if not request.endpoint or request.endpoint == 'static':
         return None
     user_id = session.get('_user_id')
+    if user_id:
+        from src.clinic.opencloud_identity import admitted_session
+        if not admitted_session():
+            from src.api.auth import expire_clinic_session
+            return expire_clinic_session()
     remember_name = current_app.config.get('REMEMBER_COOKIE_NAME', 'remember_token')
     remember = request.cookies.get(remember_name)
     if remember is not None:
@@ -66,6 +71,10 @@ def enforce_clinic_session():
             # A direct login can carry provider/version metadata without an
             # enrolled policy. A clinic sign-in always records the auth time.
             if policy is None and not signed_in_by_clinic:
+                return None
+            if (policy and session.get('clinic_provider') == 'keycloak'
+                    and session.get('clinic_security_version') == policy.security_version
+                    and policy.status == 'active' and not policy.must_change_password):
                 return None
             if policy and clinic_session_matches(policy):
                 return None

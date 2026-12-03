@@ -349,7 +349,7 @@ def _clinic_identity_error(code, message, status):
 
 def _clinic_identity_denied(exc):
     if str(exc) == 'unauthorized':
-        return _clinic_identity_error('unauthorized', 'Identitätsadministration erforderlich.', 403)
+        return _clinic_identity_error('unauthorized', 'Nur Administratorinnen und Administratoren können Konten verwalten.', 403)
     if isinstance(exc, identity.VersionConflict):
         return _clinic_identity_error('version_conflict', 'Bitte die aktuelle Kontoversion neu laden.', 409)
     if isinstance(exc, identity.LastAdminProtected):
@@ -371,10 +371,12 @@ def _clinic_identity_denied(exc):
 
 
 def _clinic_admin_actor():
+    # Owner Q-ACCOUNTS 2026-11-30: every active administrator manages accounts;
+    # the identity-admin flag only guards granting that flag (see _clinic_user_command).
     from src.api.auth import clinic_session_matches
 
     policy = db.session.get(identity.ClinicAccountPolicy, current_user.id)
-    if (not current_user.is_admin or not policy or not policy.is_identity_admin or policy.status != 'active'
+    if (not current_user.is_admin or not policy or policy.status != 'active'
             or policy.must_change_password or not clinic_session_matches(policy)):
         raise identity.IdentityDenied('unauthorized')
     return policy
@@ -408,7 +410,7 @@ def _clinic_user_command(user_id=None, *, toggle=False):
     try:
         actor = _clinic_admin_actor()
     except identity.IdentityDenied:
-        return _clinic_identity_error('unauthorized', 'Identitätsadministration erforderlich.', 403)
+        return _clinic_identity_error('unauthorized', 'Nur Administratorinnen und Administratoren können Konten verwalten.', 403)
     data = request.get_json(silent=True)
     if not isinstance(data, dict) or not data:
         return _clinic_identity_error('invalid_request', 'Bitte gültige Kontodaten übermitteln.', 400)
@@ -418,12 +420,18 @@ def _clinic_user_command(user_id=None, *, toggle=False):
         return _clinic_identity_error('use_recovery_code', 'Bitte einen lokalen Einmalcode ausstellen.', 400)
     if 'account_note' in data and (user_id is None or toggle or data.get('issue_recovery') is True):
         return _clinic_identity_error('invalid_request', 'Anmerkungen über die Kontobearbeitung speichern.', 400)
+    if 'is_identity_admin' in data and not actor.is_identity_admin:
+        # No self-escalation: only an identity administrator changes that flag.
+        return _clinic_identity_error('identity_admin_required',
+                                      'Dieses Recht kann nur eine Identitätsadministration ändern.', 403)
+    if user_id is not None and not actor.is_identity_admin:
+        target_policy = db.session.get(identity.ClinicAccountPolicy, user_id)
+        if target_policy is not None and target_policy.is_identity_admin:
+            # A plain administrator never changes an identity administrator's account.
+            return _clinic_identity_error('identity_admin_required',
+                                          'Dieses Konto kann nur eine Identitätsadministration ändern.', 403)
     try:
         profile = _clinic_profile(data)
-        from src.api.auth import clinic_recent_auth
-
-        if not clinic_recent_auth(actor):
-            return _clinic_identity_error('reauth_required', 'Bitte erneut anmelden und nochmals versuchen.', 403)
         if 'adopt_existing_local' in data:
             if (user_id is None or not 0 < user_id <= 2**31 - 1 or toggle
                     or set(data) != {'adopt_existing_local', 'expected_version'}
@@ -1124,11 +1132,12 @@ def admin_get_settings():
         return jsonify(api_error('unauthorized')), 403
     
     from sqlalchemy import func
+    from src.clinic.prompts import SUMMARY_AGENT_PROMPT_KEY
     from src.utils.system_settings import ENV_BACKED_SETTINGS, env_backed_display_value
     settings = SystemSetting.query.order_by(func.lower(SystemSetting.key)).all()
     result = []
     for setting in settings:
-        if setting.key == 'clinic_task_models':
+        if setting.key in ('clinic_task_models', SUMMARY_AGENT_PROMPT_KEY):
             continue
         data = setting.to_dict()
         if setting.key in ENV_BACKED_SETTINGS:
@@ -1154,6 +1163,9 @@ def admin_update_setting():
         return jsonify(api_error('no_data_provided')), 400
     
     key = data.get('key')
+    from src.clinic.prompts import SUMMARY_AGENT_PROMPT_KEY
+    if key == SUMMARY_AGENT_PROMPT_KEY:
+        return jsonify(error='use_recording_templates_api'), 400
     if key == 'clinic_task_models':
         return jsonify(error='use_task_models_api'), 400
     value = data.get('value')

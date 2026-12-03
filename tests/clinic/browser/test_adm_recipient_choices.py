@@ -73,7 +73,14 @@ def set_rule(page, view, endpoint, value):
 
 def open_settings(page, base):
     page.goto(base + "/#/einstellungen")
-    return page.get_by_test_id("clinic-preferences")
+    return open_recipient_card(page)
+
+
+def open_recipient_card(page):
+    page.get_by_test_id("settings-toggle-recipient").click()
+    panel = page.get_by_test_id("clinic-preferences")
+    panel.get_by_role("button", name="Mehr Möglichkeiten").click()
+    return panel
 
 
 def test_admin_recipient_rule_survives_reload_and_limits_alpha(browser, recipient_app):
@@ -83,10 +90,13 @@ def test_admin_recipient_rule_survives_reload_and_limits_alpha(browser, recipien
     try:
         admin_page, author_page = admin.new_page(), author.new_page()
         view, grants = open_grants(admin_page, base)
+        expect(view.get_by_label("Empfängerwahl beim Versand").locator("option")).to_have_text([
+            "Nur der Standardempfänger", "Nur Sekretariate", "Personen und Sekretariate",
+        ])
         set_rule(admin_page, view, grants, "default_only")
         preferences = open_settings(author_page, base)
         limit = preferences.get_by_test_id("clinic-preferences-recipient-limit")
-        expect(limit).to_contain_text("Nur der Standardempfänger")
+        expect(limit).to_contain_text("Nein, immer an die Vorgabe")
         expect(preferences.get_by_test_id("clinic-preferences-saved-default")).to_have_text("Schreibdienst Bern")
         expect(preferences.get_by_role("radio")).to_have_count(0)
         expect(preferences.get_by_test_id("clinic-preferences-target")).to_have_count(0)
@@ -96,7 +106,8 @@ def test_admin_recipient_rule_survives_reload_and_limits_alpha(browser, recipien
 
         set_rule(admin_page, view, grants, "staff_pools_only")
         author_page.reload()
-        expect(limit).to_contain_text("Nur Schreibteams")
+        open_recipient_card(author_page)
+        expect(limit).to_contain_text("Nur an ein anderes Sekretariat")
         for mode in ("person", "all_eligible", "self_correction"):
             expect(preferences.get_by_test_id(f"clinic-preferences-mode-{mode}")).to_have_count(0)
         expect(preferences.locator('input[name="clinic-preferences-choice"]')).to_have_count(0)
@@ -111,13 +122,15 @@ def test_admin_recipient_rule_survives_reload_and_limits_alpha(browser, recipien
         assert saved.value.json()["target_ids"] == [team_id]
         expect(preferences.get_by_test_id("clinic-preferences-notice")).to_have_text("Gespeichert.")
         author_page.reload()
-        expect(limit).to_contain_text("Nur Schreibteams")
+        open_recipient_card(author_page)
+        expect(limit).to_contain_text("Nur an ein anderes Sekretariat")
         expect(target.locator("option:checked")).to_have_text("Schreibdienst Thun")
         assert author.request.get(grants).json()["recipient_choice"] == "staff_pools_only"
 
         set_rule(admin_page, view, grants, "open")
         author_page.reload()
-        expect(limit).to_contain_text("Personen und Schreibteams")
+        open_recipient_card(author_page)
+        expect(limit).to_contain_text("An Personen und Sekretariate")
         preferences.get_by_test_id("clinic-preferences-mode-person").check()
         expect(target.locator("option")).to_have_text(["Bitte wählen", "Schreib1", "lead-v860"])
         self_correction = preferences.get_by_test_id("clinic-preferences-mode-self_correction")
@@ -128,6 +141,7 @@ def test_admin_recipient_rule_survives_reload_and_limits_alpha(browser, recipien
         assert "choice" not in saved.value.request.post_data_json
         expect(preferences.get_by_test_id("clinic-preferences-notice")).to_have_text("Gespeichert.")
         author_page.reload()
+        open_recipient_card(author_page)
         expect(self_correction).to_be_checked()
     finally:
         author.close()
@@ -164,13 +178,15 @@ def test_recipient_choice_visuals(browser, visual_app, theme, width, height):
                 capture(page, panel, role, "empty", theme, width, height)
             elif role == "author":
                 panel = open_settings(page, base)
-                expect(panel.get_by_test_id("clinic-preferences-recipient-limit")).to_contain_text("Personen und Schreibteams")
+                expect(panel.get_by_test_id("clinic-preferences-recipient-limit")).to_contain_text("An Personen und Sekretariate")
                 expect(panel.get_by_test_id("clinic-preferences-target").locator("option:checked")).to_have_text("Schreibdienst Bern")
                 capture(page, panel, role, "rows", theme, width, height)
             else:
-                panel = open_settings(page, base)
+                page.goto(base + "/#/einstellungen")
+                panel = page.locator(".clinic-settings-view")
+                expect(panel.get_by_test_id("settings-toggle-recipient")).to_be_hidden()
                 expect(panel.get_by_test_id("clinic-preferences-saved-default")).to_have_text("Noch kein Standardempfänger gespeichert.")
-                capture(page, panel, "author", "empty", theme, width, height)
+                capture(page, panel, role, "empty", theme, width, height)
         finally:
             context.close()
 

@@ -334,6 +334,16 @@ def _resolve(
     return tuple(_member_ids(staff_id))
 
 
+def is_current_recipient(target, user_id: int, author_user_id: int, author_pool_id: str | None) -> bool:
+    if target is None or target.mode == 'self_correction' or user_id not in target.recipient_user_ids:
+        return False
+    try:
+        ids = _target_ids(target.target_ids, target.mode, author_user_id)
+        return user_id in _resolve(target.mode, ids, author_user_id, author_pool_id)
+    except RecipientDefaultError:
+        return False
+
+
 def submit(
     author_user_id: int,
     author_pool_id: str | None,

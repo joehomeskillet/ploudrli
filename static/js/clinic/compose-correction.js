@@ -129,7 +129,7 @@ export const TEXT = Object.freeze({
     toWorklist: 'Zur Arbeitsliste',
     workspace: 'Schreibplatz',
     dictatedBy: 'Diktiert von',
-    pool: 'Schreibdienst',
+    pool: 'Sekretariat',
     editing: 'Bearbeitung',
     workerHeld: 'Von Ihnen übernommen',
     workerForeign: 'Von anderer Person übernommen',
@@ -140,7 +140,7 @@ export const TEXT = Object.freeze({
     blocksMore: 'Weitere Bausteine',
     blocksFailed: 'Textbaustein konnte nicht geladen werden.',
     openAssignment: 'Zuordnung offen',
-    noPool: 'Kein Schreibdienst zugeordnet',
+    noPool: 'Kein Sekretariat zugeordnet',
     options: 'Wiedergabeoptionen',
     audioUnsynced: 'Text und Audio sind nicht synchronisiert.',
     highlightOn: 'Wortmarkierung ausschalten',
@@ -221,6 +221,14 @@ export const TEXT = Object.freeze({
     modeRetry: 'Erneut speichern',
     readOnly: 'Schreibgeschützt: Bearbeitung zuerst anfordern.',
     readOnlyAccess: 'Sie haben für dieses Diktat Leserechte.',
+    // Q-WORKLIST-POOL: a Sekretariat member takes an untaken dictation and writes in one step.
+    take: 'Diktat übernehmen und schreiben',
+    takeBusy: 'Diktat wird übernommen …',
+    takeDone: 'Das Diktat ist Ihnen zugewiesen. Sie können jetzt schreiben.',
+    takeGone: 'Dieses Diktat hat inzwischen eine andere Person übernommen. Bitte laden Sie die Seite neu.',
+    takeFailed: 'Das Diktat konnte nicht übernommen werden. Bitte versuchen Sie es erneut.',
+    readOnlyTake: 'Schreibgeschützt: Wählen Sie zuerst «Diktat übernehmen und schreiben».',
+    readOnlyMember: 'Sie dürfen dieses Diktat nur lesen. Bitte melden Sie sich bei der Leitung Sekretariat.',
     unsaved: 'Nicht gespeicherte Änderungen sind vorhanden.',
     manual: 'Keine automatische Erkennung vorhanden. Bitte manuell transkribieren.',
     loading: 'Wird geladen …',
@@ -364,6 +372,7 @@ export function createCorrectionViewController(options) {
     let pedal = null;
     let pedalReady = Promise.resolve(null);
     const pedalStatus = ref('');
+    let pedalNoneText = null;
 
     // contract 'v8': shared lease controller, reconcile before a new key, +-5 s step. Without it the pre-V8 behaviour stays.
     const v8 = opts.contract === 'v8';
@@ -371,9 +380,14 @@ export function createCorrectionViewController(options) {
     const dictationPath = '/dictations/' + encodeURIComponent(dictationId);
     const asrWait = shallowRef(null);
     const ownReportDraft = ref(false);
+    // Author and Sekretariat from the detail payload, for opens without a list row (e.g. right after saving a recording).
+    const detailPeople = shallowRef(null);
     const asrSkipBusy = ref(false);
     const asrSkipError = ref('');
     const asrSkipStatus = ref('');
+    // Q-WORKLIST-POOL: the server decides whether this Sekretariat member may take the dictation.
+    const take = ref({ may: false, member: false, busy: false, message: '', error: '' });
+    let takeKey = null;
     let waitTimer;
     let waitGeneration = 0;
     let pendingSkip;
@@ -676,7 +690,8 @@ export function createCorrectionViewController(options) {
         const { discard, readOnlyAlignment } = loadOptions ?? {};
         let res;
         try {
-            res = await editor.load({ discard });
+            // The picker loads the templates on demand, once editing is available.
+            res = await editor.load({ discard, loadTemplates: false });
             if (disposed || !res?.ok) return res;
             knownRevision = editor.textRevisionId.value;
             if (doc) {
@@ -705,9 +720,41 @@ export function createCorrectionViewController(options) {
             if (!active) acquireOnResume = true;
             return active;
         };
-        if (!canSend()) return;
+        // An untaken pool dictation opens read-only; «Diktat übernehmen und schreiben» assigns it first.
+        if (!canSend() || take.value.may) return;
         const res = await client.request(dictationPath + '/leases', { canSend });
         if (res.outcome === 'ok' && res.data?.may_acquire === true && canSend()) await editor.acquire({ canSend });
+    }
+
+    async function loadTake() {
+        if (String(user.role || '').toLowerCase() !== 'typist') return;
+        const res = await client.request(dictationPath + '/assignment/take');
+        if (disposed || res?.outcome !== 'ok') return;
+        take.value = { ...take.value, may: res.data?.may_take === true, member: res.data?.member === true };
+    }
+
+    /** One click: assign the dictation to the current typist, then take the write lease. */
+    async function takeAndWrite() {
+        if (disposed || !take.value.may || take.value.busy) return false;
+        take.value = { ...take.value, busy: true, message: '', error: '' };
+        // Keep the key after an unknown outcome so a retry cannot assign twice.
+        takeKey = takeKey || globalThis.crypto.randomUUID();
+        const res = await client.request(dictationPath + '/assignment/take', { method: 'POST', idempotencyKey: takeKey });
+        if (disposed) return false;
+        if (res?.outcome !== 'ok') {
+            const gone = res?.outcome === 'conflict' || res?.status === 409;
+            if (gone || res?.outcome === 'permission') takeKey = null;
+            take.value = { ...take.value, busy: false, may: gone ? false : take.value.may,
+                error: gone ? TEXT.takeGone : TEXT.takeFailed };
+            return false;
+        }
+        takeKey = null;
+        take.value = { ...take.value, may: false };
+        await editor.acquire();
+        if (disposed) return false;
+        const writable = Boolean(editor.canEdit.value);
+        take.value = { ...take.value, busy: false, message: writable ? TEXT.takeDone : '' };
+        return writable;
     }
 
     async function refreshAsrWait() {
@@ -719,6 +766,8 @@ export function createCorrectionViewController(options) {
             const data = res.data;
             const axes = data?.status_axes;
             const isAuthor = data?.author?.user_id != null && String(data.author.user_id) === String(user.id);
+            const pools = (Array.isArray(data?.staff_pools) ? data.staff_pools : []).map((p) => p?.name).filter(Boolean);
+            detailPeople.value = { dictator: data?.author?.display_name || null, pool: pools.length ? pools.join(', ') : null };
             ownReportDraft.value = isAuthor && data.recording_type === 'bericht' && axes?.workflow === 'neu_angelegt';
             const pendingAsr = axes?.processing === 'RUNNING' || (axes?.processing === 'PENDING'
                 && (data?.use_speech_recognition === true || ['sitzung', 'patientengespraech'].includes(data?.recording_type)));
@@ -1107,13 +1156,14 @@ export function createCorrectionViewController(options) {
             leaseOperation = null;
         }
     };
-    const leaseRun = { acquire: runLease(editor.acquire), release: () => endSession(false), takeOver: runLease(editor.takeOver) };
+    const leaseRun = { acquire: runLease(editor.acquire), release: () => endSession(false), takeOver: runLease(editor.takeOver),
+        take: runLease(takeAndWrite) };
     const resumeAutomaticLease = runLease(async () => {
         await opening;
         if (ready.value && editor.lease.value.status !== 'held') await acquireAutomaticLease();
     });
     const leaseButtons = () => editor.availableLeaseActions()
-        .filter((a) => typeof leaseRun[a.id] === 'function' && (!asrWait.value || a.id !== 'acquire'))
+        .filter((a) => typeof leaseRun[a.id] === 'function' && (!(asrWait.value || take.value.may) || a.id !== 'acquire'))
         .map((a) => a.id === 'release' ? {
             ...a, label: editor.lease.value.releaseUnconfirmed ? 'Erneut versuchen' : 'Bearbeitung beenden',
         } : a);
@@ -1126,6 +1176,7 @@ export function createCorrectionViewController(options) {
         if (opts.pedal === false) return Promise.resolve(null);
         return import('./pedal-ui.js').then((mod) => {
             if (disposed) return null;
+            pedalNoneText = mod.TEXT.none;
             pedal = mod.createPedalController({
                 vue: api,
                 commands: {
@@ -1154,8 +1205,10 @@ export function createCorrectionViewController(options) {
     }
 
     async function open() {
+        const taking = loadTake();
         const waiting = v8 && refreshAsrWait();
         if (opts.openMode === 'correction') {
+            await taking;
             await waiting;
             if (disposed) return null;
             await acquireAutomaticLease();
@@ -1333,9 +1386,9 @@ export function createCorrectionViewController(options) {
         recordingId: () => opts.recordingId || editor.audio.value.recordingId || null,
         peaksKey, peaksFetch, playRange,
         stepSeconds, togglePlayback,
-        leaseRun, leaseButtons,
-        asrWait, asrSkipBusy, asrSkipError, asrSkipStatus, skipAsr, ownReportDraft,
-        pedalStatus, pedalReady: () => pedalReady, pedal: () => pedal, setPedalSettings,
+        leaseRun, leaseButtons, take, takeAndWrite: leaseRun.take,
+        asrWait, asrSkipBusy, asrSkipError, asrSkipStatus, skipAsr, ownReportDraft, detailPeople,
+        pedalStatus, pedalMapped: () => Boolean(pedalStatus.value) && pedalStatus.value !== pedalNoneText, pedalReady: () => pedalReady, pedal: () => pedal, setPedalSettings,
         start, setActive, load, save, setText, reloadLatest, keepMine, takeServer, compare: () => saver.compare(), close, finishReport, dispose, syncRevision,
         hasDraft, depart, prepare, switchingUser,
         fileAction, fileMessage, fileError, saveSession, openSession,
@@ -1348,7 +1401,7 @@ export function createCorrectionViewController(options) {
 /** Icon paths of the V8 symbol set (24x24 grid, stroke icons). Static markup, never built from data. */
 const ICON_PATHS = Object.freeze({
     snippet: '<path d="M14 3H5v18h14V8zM14 3v5h5M8 12h8M8 16h6"/>',
-    'arrow-right': '<path d="M4 12h16m-6-6 6 6-6 6"/>',
+    'arrow-left': '<path d="M20 12H4m6-6-6 6 6 6"/>',
     undo: '<path d="M9 5 4 10l5 5M4 10h9a6 6 0 0 1 0 12" transform="translate(0 -2)"/>',
     redo: '<path d="m15 5 5 5-5 5m5-5h-9a6 6 0 0 0 0 12" transform="translate(0 -2)"/>',
     paragraph: '<path d="M13 4v16m5-16v16M20 4H9a5 5 0 0 0 0 10h4"/>',
@@ -1400,7 +1453,7 @@ const LOCAL_CSS = `
 .v8-ui .editor-page :is(.subline,.document-id,.document-context dt,.word-sync-info,.font-size,.template-meta,.editor-status){color:var(--v8-text-2)}
 .v8-ui .editor-page .correction-vocabulary{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;color:var(--v8-text)}
 .v8-ui .editor-page .correction-vocabulary .button{min-height:48px}
-.v8-ui .editor-page :is(.context-tools,.player-controls,.word-sync-controls) .icon-button:not(:hover):not([aria-pressed=true]):not([aria-expanded=true]){background:transparent;border-color:transparent}
+.v8-ui .editor-page :is(.context-tools,.player-controls,.word-sync-controls) .icon-button:not(:hover):not([aria-pressed=true]):not([aria-expanded=true]){background:var(--surface);border-color:var(--line)}
 .v8-ui .editor-page :is(.context-tools,.player-controls,.word-sync-controls) .icon-button:is(:hover,[aria-expanded=true]):not([aria-pressed=true]){background:var(--v8-s2);border-color:var(--line)}
 .v8-ui .editor-page .compact-player select{appearance:auto}
 .v8-ui .correction-audio-panel {margin:16px 0;border-block:1px solid var(--line);padding-block:12px}
@@ -1625,6 +1678,9 @@ export const CorrectionBody = {
         }
         const reportSend = V.ref(null);
         const reportSubmitted = V.ref(false);
+        // Owner Q-UX-PANEL B4/B8: the author's own view stays calm; the hand-mic line only after a pairing attempt.
+        const handmicTried = V.ref(false);
+        const authorView = V.computed(() => c.ownReportDraft.value || props.currentUser?.role === 'author');
         let reportRelease;
         const sendShortcut = V.computed(() => {
             const binding = keyBindings.bindings.finish;
@@ -2259,7 +2315,9 @@ export const CorrectionBody = {
         }
         // saveMessage already says "Nicht gespeicherte Änderungen." while dirty; do not repeat it.
         const unsavedSuffix = () => Boolean(e.dirty.value) && !/nicht gespeicherte/i.test(String(s.message.value || ''));
-        const toolStatus = () => (!c.asrWait.value && tbState.value.readOnlyReason) || tbState.value.message || '';
+        // UX-02: the read-only note (#ccv-readonly) already says why the text is locked; do not repeat it here.
+        const readOnlyShown = () => !canEdit.value && !loading.value && !c.asrWait.value;
+        const toolStatus = () => (!c.asrWait.value && !readOnlyShown() && tbState.value.readOnlyReason) || tbState.value.message || '';
         async function startManualWriting() {
             if (!await c.skipAsr()) return;
             await V.nextTick();
@@ -2310,7 +2368,8 @@ export const CorrectionBody = {
             formatDictationReference,
             c, FOCUS, MODES, box, styleFor, TEXT, showDiff, finishOptions, finishWorkflow, onFinishKeydown,
             ...playbackOutput, bindEditorAudio,
-            ownReportDraft: c.ownReportDraft, reportSend, reportSubmitted, sendShortcut, sendLater, onReportSent, leaveSentReport,
+            ownReportDraft: c.ownReportDraft, take: c.take, handmicTried, authorView,
+            detailPeople: c.detailPeople, reportSend, reportSubmitted, sendShortcut, sendLater, onReportSent, leaveSentReport,
             reloadDialog, requestReload, finishReloadPrompt, reloadBusy: c.reloadBusy, reloadMessage: c.reloadMessage,
             SESSION_FORMATS, fileInput, onSessionFile, fileAction: c.fileAction, fileMessage: c.fileMessage, fileError: c.fileError,
             leaseBar, sessionReviewOpen, dismissSessionReview, SessionVocabularyReview,
@@ -2342,7 +2401,7 @@ export const CorrectionBody = {
         };
     },
     template: `
-<section class="clinic-correction-view editor-page v8-page" data-testid="clinic-correction-view" :data-open-mode="openMode === 'player' ? 'player' : 'correction'" :aria-labelledby="reportSubmitted ? 'ccv-report-sent' : 'ccv-title'" :aria-busy="loading ? 'true' : 'false'"
+<section class="clinic-correction-view editor-page v8-page" data-testid="clinic-correction-view" :data-dictation-id="dictationId" :data-open-mode="openMode === 'player' ? 'player' : 'correction'" :aria-labelledby="reportSubmitted ? 'ccv-report-sent' : 'ccv-title'" :aria-busy="loading ? 'true' : 'false'"
          :data-report-submitted="reportSubmitted || null"
          @keydown.capture="onSectionKeydown">
   <div class="pagehead">
@@ -2358,7 +2417,7 @@ export const CorrectionBody = {
     <div class="head-actions">
       <slot name="back-action" :close="c.close">
         <button type="button" class="button" :style="FOCUS" data-testid="close" @click="c.close()">
-          <UiIcon name="arrow-right" /><span>{{ TEXT.toWorklist }}</span>
+          <UiIcon name="arrow-left" /><span>{{ TEXT.toWorklist }}</span>
         </button>
       </slot>
     </div>
@@ -2394,7 +2453,7 @@ export const CorrectionBody = {
       <div class="document-title">
         <UiIcon name="snippet" />
         <h2 style="font-weight: 700; color: var(--v8-text)">{{ TEXT.dictation }}</h2>
-        <details class="document-id">
+        <details v-if="!authorView && (currentUser?.role === 'admin' || currentUser?.is_admin === true)" class="document-id">
           <summary :title="dictationId"><span aria-hidden="true">{{ formatDictationReference(dictationId) }}</span><span class="sr-only">Vollständige Diktatkennung {{ dictationId }}</span></summary>
           <span class="document-id-full">{{ dictationId }}</span>
         </details>
@@ -2426,9 +2485,9 @@ export const CorrectionBody = {
       <span role="alert" :data-testid="vocabularyFeedback?.error ? 'vocabulary-feedback' : null">{{ vocabularyFeedback?.error ? vocabularyFeedback.message : '' }}</span>
     </div>
 
-    <dl class="document-context">
-      <div><dt>{{ TEXT.dictatedBy }}</dt><dd data-dictator-name>{{ dictator || TEXT.openAssignment }}</dd></div>
-      <div><dt>{{ TEXT.pool }}</dt><dd data-pool-name>{{ pool || TEXT.noPool }}</dd></div>
+    <dl v-if="!authorView" class="document-context">
+      <div><dt>{{ TEXT.dictatedBy }}</dt><dd data-dictator-name>{{ dictator || detailPeople?.dictator || TEXT.openAssignment }}</dd></div>
+      <div><dt>{{ TEXT.pool }}</dt><dd data-pool-name>{{ pool || detailPeople?.pool || TEXT.noPool }}</dd></div>
       <div><dt>{{ TEXT.editing }}</dt><dd data-worker-name>{{ workerLabel() }}</dd></div>
     </dl>
 
@@ -2443,15 +2502,20 @@ export const CorrectionBody = {
     <p v-if="asrSkipError" role="alert" class="note" :style="box('error')">{{ asrSkipError }}</p>
     <div ref="leaseBar" class="live-inline-status" role="group" :aria-label="TEXT.lease" data-testid="lease-bar"
          style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
-      <span role="status" aria-live="polite" :style="{ color: lease.surface.color }">{{ lease.message }}</span>
+      <span role="status" aria-live="polite" :style="{ color: lease.surface.color }">{{ ownReportDraft && !lease.writable ? '' : lease.message }}</span>
+      <button v-if="take.may && !canEdit" type="button" class="button primary" :style="FOCUS" style="min-height: 48px"
+              :disabled="take.busy || loading || sessionReviewOpen || Boolean(fileAction)"
+              data-testid="take-and-write" @click="c.takeAndWrite()">{{ take.busy ? TEXT.takeBusy : TEXT.take }}</button>
       <button v-for="b in c.leaseButtons()" :key="b.id" type="button" :class="['button', 'small', b.id === 'acquire' && !ownReportDraft ? 'primary' : '']"
               :style="FOCUS" style="min-height: 48px" :disabled="b.disabled || sessionReviewOpen || Boolean(fileAction)"
               :data-action="b.id" @click="c.leaseRun[b.id]()">{{ b.label }}</button>
       <button v-if="openMode !== 'player' && handmicModel?.available" type="button" class="button" :style="FOCUS"
               style="min-height: 48px" :disabled="!handmicModel.canPair" data-testid="handmic-pair"
-              @click="c.handmic.pair()">Handmikrofon koppeln</button>
+              @click="handmicTried = true; c.handmic.pair()">Handmikrofon koppeln</button>
     </div>
-    <p v-if="openMode !== 'player' && handmicModel" role="status" aria-live="polite" data-testid="handmic-status"
+    <p v-if="take.message" role="status" class="note" data-testid="take-status">{{ take.message }}</p>
+    <p v-if="take.error" role="alert" class="note" :style="box('error')" data-testid="take-error">{{ take.error }}</p>
+    <p v-if="openMode !== 'player' && handmicModel && (handmicTried || !handmicModel.canPair)" role="status" aria-live="polite" data-testid="handmic-status"
        style="margin: 0 0 var(--ui-space-2); color: var(--v8-text)">{{ handmicModel.message }}</p>
 
     <template v-if="ready">
@@ -2467,7 +2531,7 @@ export const CorrectionBody = {
           <input ref="fileInput" type="file" accept=".sdict,.rtf,.txt" hidden data-testid="session-file-input" @change="onSessionFile">
         </div>
         <p id="ccv-session-hint" class="template-meta">Diktatdatei: Text und Ton, hier wieder zu öffnen. TXT: nur Text, ohne Ton und Wortmarkierung beim Abspielen.</p>
-        <p v-if="!canEdit && !fileAction && !asrWait" class="template-meta">Wählen Sie zuerst «Bearbeiten», um eine Datei zu laden.</p>
+        <p v-if="!canEdit && !fileAction && !asrWait" class="template-meta">Wählen Sie zuerst «Übernehmen und bearbeiten», um eine Datei zu laden.</p>
       </details>
       <p role="status" :class="{ note: fileMessage }" :style="fileError ? box('error') : {}" data-testid="session-file-status">{{ fileMessage }}</p>
       <div class="player-dock" ref="playerDock">
@@ -2502,7 +2566,7 @@ export const CorrectionBody = {
         <template v-if="audio.status !== 'ready' && audio.status !== 'idle' && audio.status !== 'loading'">{{ audio.message + ' ' }}</template>
         <span v-if="audioSynced === false">{{ TEXT.audioUnsynced + ' ' }}</span>
         <span v-if="alignmentNotice" data-testid="alignment-notice">{{ alignmentNotice + ' ' }}</span>
-        <span v-if="pedalStatus" data-testid="pedal-status">{{ pedalStatus }}</span>
+        <span v-if="c.pedalMapped()" data-testid="pedal-status">{{ pedalStatus }}</span>
         <span v-if="markerMessage">{{ markerMessage }}</span>
       </p>
 
@@ -2628,6 +2692,10 @@ export const CorrectionBody = {
         <p v-if="choiceNotice" class="template-meta" role="status">{{ choiceNotice }}</p>
         <p v-if="manual && !asrWait && !asrSkipStatus" class="template-meta" role="note">{{ TEXT.manual }}</p>
         <p v-if="toolStatus()" class="template-meta" role="status" data-testid="toolbar-reason">{{ toolStatus() }}</p>
+        <!-- UX-02: one read-only line above the text; the lease bar already offers «Übernehmen und bearbeiten», so that case stays for screen readers only. -->
+        <!-- C8-B1: a Sekretariat member who may take sees the take button in the lease bar; without the right a plain hint replaces the dead text. -->
+        <p v-if="!canEdit && !loading && !asrWait" id="ccv-readonly" class="template-meta" :class="{ 'sr-only': !editAllowed && (take.may || lease.mayAcquire !== false) }"
+           :role="editAllowed ? null : 'status'" style="margin: 0">{{ editAllowed ? fileMessage : take.may ? TEXT.readOnlyTake : (lease.mayAcquire === false ? (take.member ? TEXT.readOnlyMember : TEXT.readOnlyAccess) : TEXT.readOnly) }}</p>
 
         <div class="writing-surface" :class="{ 'has-word-sync': inlineWord }">
           <p v-if="documentMode" role="status" class="sr-only">{{ documentFeedback }}</p>
@@ -2657,7 +2725,7 @@ export const CorrectionBody = {
             aria-keyshortcuts="Control+Alt+P Meta+Alt+P" @click="addSelectedPhrase()">Markierten Text hinzufügen</button>
           <span role="status">{{ entryNotice }}</span>
         </div>
-        <section v-if="reviewLoaded || reviewMessage" class="panel review-hits" :aria-label="TEXT.reviewTitle" data-testid="review-hits">
+        <section v-if="(reviewLoaded && reviewList.length) || reviewMessage" class="panel review-hits" :aria-label="TEXT.reviewTitle" data-testid="review-hits">
           <div class="panel-header" style="flex-wrap: wrap; margin-bottom: 0">
             <h2>{{ TEXT.reviewTitle }}</h2>
             <span v-if="reviewLoaded" class="hint" role="status" data-testid="review-outstanding">{{ reviewOutstanding ? reviewOutstanding + ' ' + TEXT.reviewOpen.toLowerCase() : TEXT.reviewNone }}</span>
@@ -2681,7 +2749,6 @@ export const CorrectionBody = {
           </ul>
           <p v-if="reviewMessage" role="alert" class="hint" data-testid="review-message">{{ reviewMessage }}</p>
         </section>
-        <p v-if="!canEdit && !loading && !asrWait" id="ccv-readonly" class="template-meta" :role="editAllowed ? null : 'status'" style="margin: 0">{{ editAllowed ? fileMessage : (lease.mayAcquire === false ? TEXT.readOnlyAccess : TEXT.readOnly) }}</p>
         <section class="panel alignment-panel" :aria-label="TEXT.alignment" :data-status="alignStatus" data-testid="alignment">
           <div class="panel-header">
             <h2>{{ TEXT.alignment }}</h2>
@@ -2715,7 +2782,7 @@ export const CorrectionBody = {
            :style="saveState === 'error' || saveState === 'conflict' ? { color: 'var(--danger)' } : {}">
         <span role="status" aria-live="polite"><span class="status-dot" aria-hidden="true"></span>{{ saveMessage }}<template v-if="unsavedSuffix()"> · {{ TEXT.unsaved }}</template></span>
         <span class="editor-status-right">
-          <span role="note">{{ resumeLabel }}</span>
+          <span v-if="c.saver.resumePosition.value !== null" role="note">{{ resumeLabel }}</span>
           <button type="button" class="small" :style="FOCUS" :disabled="c.saver.resumePosition.value === null" data-testid="resume" @click="c.seekToResume()">{{ TEXT.resume }}</button>
         </span>
       </div>
@@ -2734,8 +2801,9 @@ export const CorrectionBody = {
   </section>
 
   <div v-if="ready" class="editor-aux">
-    <section class="panel" :aria-label="TEXT.options">
-      <div class="panel-header"><h2>{{ TEXT.mode }}</h2></div>
+    <!-- UX-02: a set-once setting, collapsed by default; it opens by itself when saving the mode fails. -->
+    <details class="panel correction-mode-panel" data-testid="correction-mode-panel" :open="modeStatus === 'error' ? true : undefined">
+      <summary :style="FOCUS"><h2>{{ TEXT.mode }}</h2><span class="hint">{{ (MODES.find((opt) => opt.id === mode) || {}).label }}</span></summary>
       <fieldset class="clinic-correction-modes" :aria-busy="modeStatus === 'saving'" :data-mode="mode" style="border: 0; padding: 0; margin: 0">
         <legend class="sr-only">{{ TEXT.mode }}</legend>
           <div role="radiogroup" :aria-label="TEXT.modeGroup" style="display: grid; gap: 8px">
@@ -2758,7 +2826,7 @@ export const CorrectionBody = {
         </div>
         <div role="status" aria-live="polite" class="sr-only">{{ modeAnnouncement }}</div>
       </fieldset>
-    </section>
+    </details>
     <section class="panel">
       <CorrectionWaveform :key="'w' + loadGeneration + '-' + revisionGeneration + audio.revisionId" :editor="c.editor" :alignment="revisionAlignment" :client="c.client"
                           :dictation-id="dictationId" :recording-id="c.peaksKey()" :audio="audioEl" :seek="c.seek" :fetch-fn="c.peaksFetch" :play-range="c.playRange" :vue="c.vue" />
@@ -2777,8 +2845,8 @@ export const CorrectionBody = {
     <div v-show="!drawer || drawer === 'assignment'" style="display: grid; gap: 14px; min-width: 0">
       <p class="hint" style="margin: 0">{{ lease.message }}</p>
       <dl class="keyvalues">
-        <div><dt>{{ TEXT.dictatedBy }}</dt><dd>{{ dictator || TEXT.openAssignment }}</dd></div>
-        <div><dt>{{ TEXT.pool }}</dt><dd>{{ pool || TEXT.noPool }}</dd></div>
+        <div><dt>{{ TEXT.dictatedBy }}</dt><dd>{{ dictator || detailPeople?.dictator || TEXT.openAssignment }}</dd></div>
+        <div><dt>{{ TEXT.pool }}</dt><dd>{{ pool || detailPeople?.pool || TEXT.noPool }}</dd></div>
         <div><dt>{{ TEXT.editing }}</dt><dd>{{ workerLabel() }}</dd></div>
       </dl>
     </div>

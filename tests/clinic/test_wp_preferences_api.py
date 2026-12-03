@@ -96,6 +96,39 @@ def world(monkeypatch):
                flask=flask, admin=actor)
 
 
+def test_personal_summary_templates_are_account_scoped(world):
+    client, headers = world["client"](world["author"])
+    other, other_headers = world["client"](world["admin"])
+    url = PREFIX + "/summary-templates"
+    note = url + "/notiz"
+    body = {"body_markdown": "### Meine synthetische Notiz"}
+    assert world["flask"].test_client().get(url).status_code == 401
+    assert client.put(note, json=body).status_code == 403
+    assert client.delete(note).status_code == 403
+    defaults = client.get(url)
+    assert defaults.headers["Cache-Control"] == "no-store"
+    assert len(defaults.json["items"]) == 4
+    assert not any(item["personal"] for item in defaults.json["items"])
+    limit = defaults.json["max_chars"]
+    assert client.put(note, headers=headers, json={"body_markdown": "a" * (limit + 1)}).status_code == 413
+    assert client.put(note, headers=headers, json={"body_markdown": " \n"}).status_code == 422
+    assert client.put(url + "/other", headers=headers, json=body).status_code == 400
+    assert client.put(note, headers=headers, json=body).json == {
+        "recording_type": "notiz", "personal": True, **body,
+    }
+    target = world["author"].id
+    assert other.get(f"{url}?user_id={target}").status_code == 400
+    assert other.put(note, headers=other_headers, json={**body, "user_id": target}).status_code == 400
+    assert other.delete(note, headers=other_headers, json={"user_id": target}).status_code == 400
+    assert other.get(url).json == defaults.json
+    assert other.delete(note, headers=other_headers).json["personal"] is False
+    assert [item for item in client.get(url).json["items"] if item["personal"]] == [
+        {"recording_type": "notiz", "personal": True, **body},
+    ]
+    assert client.delete(note, headers=headers).status_code == 200
+    assert client.get(url).json == defaults.json
+
+
 def test_recipient_default_positive_and_use_time_revalidation(world):
     c, h = world["client"](world["author"])
     url = PREFIX + "/recipient-default"
@@ -111,6 +144,27 @@ def test_recipient_default_positive_and_use_time_revalidation(world):
     world["state"]["pool"] = None
     denied = c.post(url + "/resolve", headers=h, json={})
     assert (denied.status_code, denied.json["code"]) == (422, "not_author_pool")
+
+
+def test_recipient_default_without_grant_lists_named_save_targets(world):
+    client, headers = world["client"](world["author"])
+    url = PREFIX + "/recipient-default"
+    person, team = world["first"], world["staff"]
+    person.name = "Schreibkraft Bern"
+    db.session.commit()
+
+    response = client.get(url)
+    assert response.status_code == 200
+    assert "recipient_choice_grant" not in response.json
+    assert response.json["default_targets"] == {
+        "persons": [{"id": str(person.id), "name": "Schreibkraft Bern"}],
+        "staff_pools": [{"id": team.id, "name": team.group.name}],
+    }
+    for version, (mode, target_id) in enumerate((("person", str(person.id)), ("staff_pool", team.id))):
+        saved = client.put(url, headers=headers, json={
+            "mode": mode, "target_ids": [target_id], "expected_version": version,
+        })
+        assert saved.status_code == 200
 
 
 def test_foreign_ids_stale_version_and_untrusted_body(world):

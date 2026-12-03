@@ -273,7 +273,19 @@ def test_acceptance_catalog_and_bt_ops_008_preserved():
     acc_tests = {t["id"]: t for t in acc_data["tests"]}
     for test_id in ASSIGNED_ACCEPTANCE_TESTS:
         assert test_id in acc_tests
-        assert acc_tests[test_id]["status"] == "not_run"
+        if test_id != "T-051":
+            assert acc_tests[test_id]["status"] == "not_run"
+
+    baseline = acc_tests["T-051"]
+    assert baseline["status"] == "passed"
+    assert baseline["evidence"] == ["evidence/s00-t051-2026-12-02.json"]
+    run = json.loads((SPEC_DIR / baseline["evidence"][0]).read_text(encoding="utf-8"))
+    assert run["test_id"] == "T-051" and run["requirement_ids"] == ["R-041"]
+    assert run["observations"]["resolved_tag"] == EXPECTED_UPSTREAM_COMMIT
+    assert run["observations"]["merge_base"] == EXPECTED_UPSTREAM_COMMIT
+    assert run["observations"]["tests"]["returncode"] == 0
+    for path in ("templates/admin.html", "src/models/processing_job.py", "src/services/job_queue.py"):
+        assert path in run["observations"]["reused_paths"]
 
     # BT-OPS-008 complete oracle unchanged
     orig_data = json.loads((SPEC_DIR / "tests" / "dns-behavior-tests.original.json").read_text(encoding="utf-8"))

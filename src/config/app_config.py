@@ -115,6 +115,47 @@ _unsupported_codecs_str = os.environ.get('AUDIO_UNSUPPORTED_CODECS', '')
 AUDIO_UNSUPPORTED_CODECS = {c.strip().lower() for c in _unsupported_codecs_str.split(',') if c.strip()}
 
 
+# Ploudrli runs on PostgreSQL only. SQLite stays readable by the migration code
+# (historical installations, schema fixtures) and is accepted at runtime only
+# for an isolated test database that sets this variable to 1.
+TEST_SQLITE_ENV = 'PLOUDRLI_TEST_SQLITE'
+
+
+def require_runtime_database_uri(environ=None) -> str:
+    """Return the runtime database URI, or fail when it is not PostgreSQL.
+
+    The error names only the backend, never the URI, so no password reaches
+    the log.
+    """
+    from sqlalchemy.engine import make_url
+    from sqlalchemy.exc import ArgumentError
+
+    environ = os.environ if environ is None else environ
+    uri = (environ.get('SQLALCHEMY_DATABASE_URI') or '').strip()
+    if not uri:
+        raise RuntimeError(
+            "SQLALCHEMY_DATABASE_URI is not set. Ploudrli requires PostgreSQL, "
+            "for example postgresql://ploudrli:<password>@db:5432/ploudrli."
+        )
+    try:
+        backend = make_url(uri).get_backend_name()
+    except ArgumentError:
+        raise RuntimeError(
+            "SQLALCHEMY_DATABASE_URI is not a valid database URL. "
+            "Ploudrli requires a postgresql:// URL."
+        ) from None
+    if backend == 'postgresql':
+        return uri
+    if backend == 'sqlite' and environ.get(TEST_SQLITE_ENV) == '1':
+        return uri
+    raise RuntimeError(
+        f"SQLALCHEMY_DATABASE_URI selects the '{backend}' backend. Ploudrli "
+        "requires PostgreSQL at runtime. Move an existing SQLite installation "
+        "to PostgreSQL first (see the migration guide), then set a "
+        "postgresql:// URL."
+    )
+
+
 def get_app_base_url() -> str | None:
     """Read the configured external base URL, if set."""
     base = (os.environ.get('APP_BASE_URL') or '').split('#')[0].strip()
@@ -152,7 +193,7 @@ def initialize_config(app):
     # Use module-level chunking_service (already created above)
     version = get_version()
 
-    app.logger.info(f"=== Speakr {version} Starting Up ===")
+    app.logger.info(f"=== Ploudrli {version} Starting Up ===")
 
     from src.services.transcription import get_registry
     registry = get_registry()

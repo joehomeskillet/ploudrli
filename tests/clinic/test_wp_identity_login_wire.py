@@ -1,8 +1,10 @@
 """Exercise existing authentication endpoints with synthetic local accounts."""
 
 import re
+from datetime import datetime, timedelta, timezone
 
 import pytest
+from lxml import html
 
 from src.api import auth
 from src.app import app, db
@@ -93,6 +95,59 @@ def test_activation_and_reset_bind_purpose_and_never_create_session():
     with client.session_transaction() as state:
         assert '_user_id' not in state
     assert login(client, password=NEW_PASSWORD).status_code == 302
+
+
+def test_login_page_redeems_activation_code_then_offers_sign_in():
+    uid = user(status='pending_activation')
+    with app.app_context():
+        activation = identity.issue_recovery(uid, issued_by=uid, expected_version=1)
+    client = app.test_client()
+    page = html.fromstring(client.get('/login?next=/fall').data)
+    assert not page.xpath('//input[@name="code"]')
+    button, = page.xpath('//button[normalize-space()="Konto aktivieren"]')
+    entry = button.getparent()
+    view = client.get(entry.action, query_string={**dict(entry.form_values()), button.get('name'): button.get('value')})
+    form, = html.fromstring(view.data).xpath('//form[.//input[@name="code"]]')
+    data = dict(form.form_values(), code=activation.code, new_password=PASSWORD, confirmation=PASSWORD)
+
+    assert client.post(form.action, data={**data, 'csrf_token': ''}).status_code == 400
+    response = client.post(form.action, data=data)
+    assert response.status_code == 303 and response.location == '/login?next=/fall'
+    assert client.get_cookie(auth.SIGNED_OUT_COOKIE).value == '1'
+    with client.session_transaction() as state:
+        assert '_user_id' not in state
+    page = html.fromstring(client.get(response.location).data)
+    assert page.xpath('//*[@role="status" and contains(., "Ihr Konto ist aktiviert.")]')
+    assert not page.xpath('//input[@name="code"]')
+    assert login(client).status_code == 302
+
+
+@pytest.mark.parametrize('failure, message', [
+    ('wrong_code', 'Der Einmalcode ist ungültig, abgelaufen oder wurde bereits verwendet.'),
+    ('expired', 'Der Einmalcode ist ungültig, abgelaufen oder wurde bereits verwendet.'),
+    ('mismatch', 'Die Passwörter stimmen nicht überein.'),
+])
+def test_login_page_keeps_activation_open_with_german_errors(failure, message):
+    uid = user(status='pending_activation')
+    now = datetime.now(timezone.utc)
+    if failure == 'expired':
+        now -= identity.RECOVERY_TTL + timedelta(minutes=1)
+    with app.app_context():
+        activation = identity.issue_recovery(uid, issued_by=uid, expected_version=1, now=now)
+    client = app.test_client()
+    path = '/login?activate=1'
+    response = client.post(path, data={
+        'csrf_token': token(client), 'purpose': 'activate_local',
+        'code': 'synthetic-incorrect-code' if failure == 'wrong_code' else activation.code,
+        'new_password': PASSWORD, 'confirmation': NEW_PASSWORD if failure == 'mismatch' else PASSWORD,
+    })
+    assert response.status_code == 303 and response.location == path
+    response = client.get(response.location)
+    page = html.fromstring(response.data)
+    assert message in page.xpath('//*[@role="alert"]')[0].text_content()
+    assert page.xpath('//form[.//input[@name="code"]]')[0].action == path
+    assert all(secret not in page.text_content() for secret in (activation.code, PASSWORD, NEW_PASSWORD))
+    assert not page.xpath('//input[@name="code" or @type="password"]/@value')
 
 
 def test_password_change_rotates_only_current_session(password_hash):

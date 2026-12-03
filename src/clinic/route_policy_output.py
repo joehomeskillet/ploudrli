@@ -1,6 +1,6 @@
 """Data-only clinic route catalog: worklist, workflow, templates, context, acceptance and output."""
 
-PUBLIC: tuple[str, ...] = ()
+PUBLIC: tuple[str, ...] = ('clinic_keycloak.login_start', 'clinic_keycloak.login_callback')
 
 # Registered by register_clinic_worklist and register_clinic_audio only in clinic mode.
 # Handlers authenticate the session, check CSRF on writes and enforce object access
@@ -29,6 +29,19 @@ AUTH: tuple[str, ...] = (
     'clinic_dictation_detail.get_detail',
     'clinic_dictation_detail.get_review',
     'clinic_dictation_detail.summary',
+    # Dictation document (TPL-04): pool policy plus owner-only private types in the handler.
+    'clinic_dictation_documents.read_document',
+    'clinic_dictation_documents.save_document',
+    'clinic_dictation_documents.generate_document',
+    'clinic_dictation_documents.download_docx',
+    'clinic_keycloak.connection_status',
+    'clinic_keycloak.connection_start',
+    'clinic_keycloak.connection_callback',
+    'clinic_keycloak.connection_disconnect',
+    'clinic_opencloud_export.save',
+    'clinic_opencloud_export.status',
+    'clinic_opencloud_targets.targets',
+    'clinic_opencloud_targets.folders',
     'clinic_context.get_context',
     'clinic_context.post_context',
     'clinic_case.view',
@@ -44,6 +57,10 @@ AUTH: tuple[str, ...] = (
     'clinic_regex.apply',
     'clinic_assignment.assign',
     'clinic_assignment.candidates',
+    # C8-B1 (Q-WORKLIST-POOL): a Sekretariat member reads and takes an untaken dictation. AUTH: the handlers
+    # authenticate the session, check CSRF on the write and decide view, membership and edit themselves.
+    'clinic_assignment.take_state',
+    'clinic_assignment.take',
     # v8-74: acceptance policy read/publish and the acceptance-state read (P07), mounted by
     # register_clinic_worklist in clinic mode only. All three are AUTH: the handlers authenticate the session,
     # check CSRF on writes and decide the object themselves (policy action 'view'; publishing needs an active
@@ -63,4 +80,9 @@ AUTH: tuple[str, ...] = (
     'clinic_audio.download_original',
 )
 
-ADMIN: tuple[str, ...] = ()
+ADMIN: tuple[str, ...] = (
+    'clinic_keycloak_admin.read_mappings',
+    'clinic_keycloak_admin.write_mappings',
+    'clinic_opencloud_admin.read_settings',
+    'clinic_opencloud_admin.update_settings',
+)

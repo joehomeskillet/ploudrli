@@ -55,8 +55,8 @@ jobs:
         run: |
           python scripts/download_offline_deps.py
           python -m playwright install --with-deps chromium
-          npm install --prefix "$RUNNER_TEMP/speakr-a11y" --ignore-scripts --no-save --package-lock=false axe-core@4.11.3
-          echo "AXE_CORE_JS=$RUNNER_TEMP/speakr-a11y/node_modules/axe-core/axe.min.js" >> "$GITHUB_ENV"
+          npm install --prefix "$RUNNER_TEMP/ploudrli-a11y" --ignore-scripts --no-save --package-lock=false axe-core@4.11.3
+          echo "AXE_CORE_JS=$RUNNER_TEMP/ploudrli-a11y/node_modules/axe-core/axe.min.js" >> "$GITHUB_ENV"
 
       # The pinned Tailwind CLI is downloaded once per version and kept, so a
       # failing GitHub release download does not fail the tests.
@@ -121,8 +121,8 @@ jobs:
         run: |
           python scripts/download_offline_deps.py
           python -m playwright install --with-deps chromium
-          npm install --prefix "$RUNNER_TEMP/speakr-a11y" --ignore-scripts --no-save --package-lock=false axe-core@4.11.3
-          echo "AXE_CORE_JS=$RUNNER_TEMP/speakr-a11y/node_modules/axe-core/axe.min.js" >> "$GITHUB_ENV"
+          npm install --prefix "$RUNNER_TEMP/ploudrli-a11y" --ignore-scripts --no-save --package-lock=false axe-core@4.11.3
+          echo "AXE_CORE_JS=$RUNNER_TEMP/ploudrli-a11y/node_modules/axe-core/axe.min.js" >> "$GITHUB_ENV"
 
       # The pinned Tailwind CLI is downloaded once per version and kept, so a
       # failing GitHub release download does not fail the tests.
@@ -143,7 +143,7 @@ jobs:
           PYTEST_DATABASE_URI: postgresql://speakr:speakr@localhost:5432/speakr_suite
         run: pytest tests/ -q -p no:cacheprovider --timeout=120
 
-  # Speakr and whisperx-asr-service set up exactly as their docs describe
+  # Ploudrli and whisperx-asr-service set up exactly as their docs describe
   # (config/env.whisperx.example; the service's docker-compose.yml plus its
   # SETUP_GUIDE .env block), talking over HTTP. The service runs its real code
   # on stand-in ML packages, so this needs no GPU, secrets or model downloads.
@@ -155,7 +155,7 @@ jobs:
       WHISPERX_REF: ${{ vars.WHISPERX_REF || 'main' }}
 
     steps:
-      - name: Checkout Speakr
+      - name: Checkout Ploudrli
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Checkout whisperx-asr-service
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -245,8 +245,8 @@ jobs:
           python-version: '3.11'
           cache: pip
 
-      # The waveform of the segment editor's timeline is computed with ffmpeg
-      # (GET /audio/<id>/peaks); test_asr_editor_ui.py waits for it.
+      # Clinic recordings and the OpenCloud dialog exercise audio peaks through
+      # the app. ffmpeg stays installed for those browser checks.
       - name: Install ffmpeg
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
 
@@ -271,9 +271,12 @@ jobs:
         id: chromium
         run: python -m playwright install --with-deps chromium
 
-      - name: Start Speakr (config/env.whisperx.example)
+      - name: Start Ploudrli from source (config/env.whisperx.example)
         run: |
-          python tests/e2e/run_speakr.py --port 8899 --workdir /tmp/speakr-smoke > /tmp/speakr.log 2>&1 &
+          python tests/e2e/smoke_account.py --write-env "$RUNNER_TEMP/smoke-account.env"
+          set -a
+          source "$RUNNER_TEMP/smoke-account.env"
+          python tests/e2e/run_speakr.py --port 8899 --workdir "$RUNNER_TEMP/ploudrli-smoke" > /tmp/ploudrli.log 2>&1 &
           for _ in $(seq 1 90); do curl -fs -o /dev/null http://127.0.0.1:8899/login && break; sleep 2; done
           curl -fs -o /dev/null http://127.0.0.1:8899/login
 
@@ -281,14 +284,32 @@ jobs:
         env:
           SPEAKR_BROWSER_SMOKE: '1'
           SPEAKR_BASE_URL: http://127.0.0.1:8899
-        run: pytest tests/e2e/test_browser_smoke.py tests/e2e/test_*_ui.py -q -p no:cacheprovider --noconftest -rs
+        run: |
+          set -a
+          source "$RUNNER_TEMP/smoke-account.env"
+          pytest tests/e2e/test_browser_smoke.py tests/e2e/test_*_ui.py -q -p no:cacheprovider --noconftest -rs
 
-      # These tests start their own clinic-mode Flask servers. They can run
-      # even if the separate upstream browser or its seeded server failed.
-      - name: Clinic recordings, audio rights and administration
+      # Own clinic servers, not the source smoke process. Replaces the retired
+      # organizer screens (segment editor, virtual transcript, sidebar keys,
+      # sidebar queue) with the current clinic browser checks. The source glob
+      # above still collects future tests/e2e/test_*_ui.py files.
+      - name: Clinic recordings, editor, queue, audit rights and OpenCloud
         if: ${{ !cancelled() && steps.chromium.outcome == 'success' }}
         run: >-
           pytest tests/clinic/browser/test_recordings_pointer.py
+          tests/clinic/browser/test_recordings_text_pruefen.py::test_text_pruefen_keyboard_and_details
+          tests/clinic/browser/test_recordings_text_pruefen.py::test_view_only_user_has_no_correction_button
+          tests/clinic/browser/test_editor_direct_links.py::test_copied_url_uses_its_own_id_even_with_stale_state
+          tests/clinic/browser/test_editor_direct_links.py::test_existing_id_obeys_server_read_permissions
+          tests/clinic/test_manual_first_correction.py::test_signed_in_owner_types_saves_and_reopens
+          tests/clinic/browser/test_recordings_focus.py::test_return_to_recordings_keeps_the_users_keyboard_focus
+          tests/clinic/browser/test_wfb_finish_dialog.py::test_finish_dialog
+          tests/clinic/browser/test_recordings_processing.py::test_open_recordings_follows_recognition
+          tests/clinic/browser/test_v8_139_processing.py::test_processing_labels_and_dictation_jobs
+          tests/clinic/browser/test_ops008_jobs_retry.py::test_admin_requeues_failed_job
+          tests/clinic/test_admin_system_navigation.py::test_system_navigation_and_user_audit
+          tests/clinic/test_admin_system_navigation.py::test_team_admin_cannot_open_native_system_hash
+          tests/clinic/browser/test_opencloud_save_dialog.py
           tests/clinic/test_p03_detail_playback_browser.py
           tests/clinic/test_admin_task_models_page.py
           tests/clinic/test_config_profiles.py
@@ -296,17 +317,32 @@ jobs:
           tests/clinic/test_s01_review_findings.py
           -q -p no:cacheprovider --timeout=120
 
-      - name: Speakr log
+      - name: Ploudrli log
         if: always()
-        run: tail -n 200 /tmp/speakr.log || true
+        run: tail -n 200 /tmp/ploudrli.log || true
 
   image-smoke:
-    # Builds the lite image for amd64 and opens its pages in a browser
-    # (tests/e2e/test_image_smoke.py), with the example settings and an empty
-    # database. ship.sh waits for this job with the others, so an image that
-    # does not start or lacks a file stops the ship before a release is
-    # tagged. The build cache is shared with the publish workflow.
+    # Builds the lite Ploudrli candidate image for amd64 locally (never pushed)
+    # and opens its pages in a browser (tests/e2e/test_image_smoke.py), with
+    # the example settings and an empty PostgreSQL database. The container is
+    # started from the exact image id of this build, not from a tag, so no
+    # other image can stand in for the candidate.
     runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: speakr
+          POSTGRES_PASSWORD: speakr
+          POSTGRES_DB: speakr_smoke
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U speakr"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
 
     steps:
       - name: Free disk space
@@ -319,26 +355,37 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - name: Build lite image (amd64, local)
+      - name: Build lite candidate image (amd64, local, not pushed)
+        id: candidate
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           platforms: linux/amd64
           load: true
           push: false
-          tags: speakr:smoke
+          tags: ploudrli:candidate
           cache-from: type=gha,scope=lite-amd64
           cache-to: type=gha,scope=lite-amd64,mode=max
           build-args: |
             PRODUCTION=1
             LIGHTWEIGHT=1
 
-      - name: Start the image with the example settings
+      # Host networking: the container reaches the PostgreSQL service on
+      # 127.0.0.1:5432 and serves on 127.0.0.1:8899 like the source smoke.
+      - name: Start the candidate image with the example settings on PostgreSQL
+        env:
+          CANDIDATE: ${{ steps.candidate.outputs.imageid }}
         run: |
-          python3 tests/e2e/smoke_env.py > smoke.env
-          docker run -d --name speakr-smoke -p 8899:8899 --env-file smoke.env speakr:smoke
+          test -n "$CANDIDATE"
+          echo "Candidate image: $CANDIDATE"
+          docker image inspect --format '{{.Id}}' "$CANDIDATE"
+          python3 tests/e2e/smoke_account.py --write-env "$RUNNER_TEMP/smoke-account.env"
+          python3 tests/e2e/smoke_env.py --database-uri postgresql://speakr:speakr@127.0.0.1:5432/speakr_smoke > "$RUNNER_TEMP/smoke.env"
+          docker run -d --name ploudrli-smoke --network host --env-file "$RUNNER_TEMP/smoke.env" "$CANDIDATE"
           for _ in $(seq 1 90); do curl -fs -o /dev/null http://127.0.0.1:8899/login && break; sleep 2; done
           curl -fs -o /dev/null http://127.0.0.1:8899/login
+          docker exec -i --env-file "$RUNNER_TEMP/smoke-account.env" -e SPEAKR_SKIP_BACKGROUND_TASKS=true \
+            ploudrli-smoke python - < tests/e2e/smoke_account.py
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -354,11 +401,14 @@ jobs:
         env:
           SPEAKR_BROWSER_SMOKE: '1'
           SPEAKR_BASE_URL: http://127.0.0.1:8899
-        run: pytest tests/e2e/test_image_smoke.py -q -p no:cacheprovider --noconftest -rs
+        run: |
+          set -a
+          source "$RUNNER_TEMP/smoke-account.env"
+          pytest tests/e2e/test_image_smoke.py -q -p no:cacheprovider --noconftest -rs
 
       - name: Container log
         if: always()
-        run: docker logs speakr-smoke 2>&1 | tail -n 200 || true
+        run: docker logs ploudrli-smoke 2>&1 | tail -n 200 || true
 
   js-tests:
     runs-on: ubuntu-latest
@@ -374,6 +424,11 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      # Some UI tests read static/vendor/js/vue.global.js, which is not in git.
+      # The script uses only the standard library and checks every SHA-256.
+      - name: Download vendor files (pinned, checksum-verified)
+        run: python3 scripts/download_offline_deps.py
 
       - name: Run Vitest
         run: npm test

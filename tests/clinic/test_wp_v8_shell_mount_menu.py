@@ -70,8 +70,8 @@ def _hash(page):
     return page.evaluate("window.location.hash")
 
 
-def _start(browser, base, dictation, width, height):
-    page = _login(browser, base, width, height)
+def _start(browser, base, dictation, width, height, email=None):
+    page = _login(browser, base, width, height, email)
     _stub(page, dictation)
     page.goto(base + "/?dictation=" + dictation + "#/aufnahmen")
     _mounted(page)
@@ -127,8 +127,11 @@ def test_recording_entry_matches_the_current_view(live_server, width: int, heigh
             expect(start).to_have_count(1)
             if width == 820:
                 page.get_by_test_id("nav-clinic-worklist").click()
+                worklist = page.get_by_test_id("clinic-worklist-view")
+                expect(worklist).to_be_visible()
                 expect(new).to_be_hidden()
-                start = page.get_by_test_id("clinic-worklist-view").get_by_role("link", name="Aufnahme starten", exact=True)
+                expect(worklist.get_by_role("link", name="Aufnahme starten", exact=True)).to_have_count(0)
+                page.get_by_test_id("nav-recordings").click()
             start.click()
             _mounted(page)
             recorder_start = page.get_by_role("button").and_(page.get_by_test_id("rec-begin"))
@@ -155,7 +158,8 @@ def test_recording_entry_matches_the_current_view(live_server, width: int, heigh
                 expect(recordings.get_by_role("link", name="Aufnahme starten", exact=True)).to_be_visible()
                 page.get_by_test_id("nav-clinic-worklist").click()
                 worklist = page.get_by_test_id("clinic-worklist-view")
-                expect(worklist.get_by_role("link", name="Aufnahme starten", exact=True)).to_be_visible()
+                expect(worklist).to_be_visible()
+                expect(worklist.get_by_role("link", name="Aufnahme starten", exact=True)).to_have_count(0)
                 expect(new).to_be_hidden()
             assert not page.js_errors, page.js_errors
         finally:
@@ -190,7 +194,7 @@ def test_toolbar_is_not_a_primary_tab_and_archive_opens_the_correction_view(live
     with sync_playwright() as p:
         browser = _launch(p)
         try:
-            page = _start(browser, base, dictation, 1280, 720)
+            page = _start(browser, base, dictation, 1280, 720, _nav._mc.ADMIN)
             tabs = page.locator("[data-testid=clinic-primary-nav] button")
             assert [t.strip() for t in tabs.all_inner_texts()] == ["Aufnahmen", "Arbeitsliste"]
             assert [t.strip() for t in page.locator("[data-testid=clinic-menu-actions] button").all_inner_texts()] == [
@@ -237,9 +241,9 @@ def test_narrow_desktop_entries_reachable_with_accessible_names(live_server, wid
             page = _start(browser, base, dictation, width, 844)
             new = page.get_by_role("link", name="Aufnahme starten", exact=True).and_(page.get_by_test_id("start-recording"))
             page.get_by_test_id("nav-clinic-worklist").click()
-            worklist_start = page.get_by_test_id("clinic-worklist-view").get_by_test_id("start-recording")
-            worklist_start.wait_for(state="visible")
-            assert worklist_start.get_attribute("href") == "/#/neu"
+            worklist = page.get_by_test_id("clinic-worklist-view")
+            worklist.wait_for(state="visible")
+            assert worklist.get_by_test_id("start-recording").count() == 0
             page.goto(base + "/#/live")
             header_new = page.get_by_test_id("nav-clinic-new")
             header_new.wait_for(state="visible")

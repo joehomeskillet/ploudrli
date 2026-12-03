@@ -50,7 +50,9 @@ CLINIC_JOBS = ['clinic_finalize', 'clinic_notify', 'clinic_alignment']
 RETIRED_KIS_OUTPUT_JOB = 'clinic_output'
 ASR_TRAINING_JOB = 'asr_training'
 DICTATION_SUMMARY_JOB = "clinic_dictation_summary"
-SUMMARY_JOBS += [*CLINIC_JOBS, RETIRED_KIS_OUTPUT_JOB, ASR_TRAINING_JOB, DICTATION_SUMMARY_JOB]
+# The local text model fills the recording-type template (src/clinic/document_job.py).
+DOCUMENT_JOB = "clinic_dictation_document"
+SUMMARY_JOBS += [*CLINIC_JOBS, RETIRED_KIS_OUTPUT_JOB, ASR_TRAINING_JOB, DICTATION_SUMMARY_JOB, DOCUMENT_JOB]
 RETIRED_INDEX_JOB = 'index_chunks'
 # Converting an upload after the upload is answered (#543). FFmpeg uses
 # several cores, so this queue has its own, small pool of workers.
@@ -68,6 +70,7 @@ JOB_RUNNERS = {
     'reprocess_transcription': '_run_audio_job',
     'summarize': '_run_summarization',
     DICTATION_SUMMARY_JOB: '_run_summarization',
+    DOCUMENT_JOB: '_run_summarization',
     'reprocess_summary': '_run_reprocess_summary',
     'stitch': '_run_stitch',
     'merge': '_run_merge',
@@ -83,7 +86,7 @@ JOB_RUNNERS = {
 # alone and send no emails. Retired KIS rows stay in this set so a refusal
 # cannot mark the recording failed or replace its transcript.
 BACKGROUND_JOBS = ('translate_transcription', *CLINIC_JOBS, RETIRED_KIS_OUTPUT_JOB,
-                   ASR_TRAINING_JOB, DICTATION_SUMMARY_JOB)
+                   ASR_TRAINING_JOB, DICTATION_SUMMARY_JOB, DOCUMENT_JOB)
 
 # Stable operation keys of clinic follow-ups: one job per key and job type,
 # also across concurrent retries and after the first job has ended.
@@ -337,8 +340,14 @@ class FairJobQueue:
         logger.info(f"Started {TRANSCRIPTION_WORKERS} transcription workers, {SUMMARY_WORKERS} summary workers, "
                     f"and {CONVERT_WORKERS} convert workers")
 
-        from src.clinic.job_lease import start_lease_keeper
-        start_lease_keeper(self)
+        # The keeper renews the leases of this process's running jobs and requeues
+        # expired ones for its workers. Without a worker there is nothing to renew
+        # and nobody to take a requeued job, so a zero-worker process (the test
+        # suite) runs no background sweep that could requeue a row mid-test.
+        # start_job_queue() still recovers orphaned jobs once at startup.
+        if TRANSCRIPTION_WORKERS + SUMMARY_WORKERS + CONVERT_WORKERS > 0:
+            from src.clinic.job_lease import start_lease_keeper
+            start_lease_keeper(self)
 
     def stop(self):
         """Stop the worker threads gracefully."""
@@ -427,7 +436,7 @@ class FairJobQueue:
                         # Training intents also leave the recording alone.
                         if (recording and recording.status == 'QUEUED'
                                 and candidate_job.job_type not in CONVERT_JOBS
-                                and candidate_job.job_type not in (ASR_TRAINING_JOB, DICTATION_SUMMARY_JOB)
+                                and candidate_job.job_type not in (ASR_TRAINING_JOB, DICTATION_SUMMARY_JOB, DOCUMENT_JOB)
                                 and candidate_job.job_type != RETIRED_KIS_OUTPUT_JOB):
                             recording.status = 'PROCESSING'
 
@@ -865,6 +874,9 @@ class FairJobQueue:
         if job_type == DICTATION_SUMMARY_JOB:
             from src.clinic.dictation_summary import run_summary
             return run_summary(job, params, self._current_attempt)
+        if job_type == DOCUMENT_JOB:
+            from src.clinic.document_job import run_document
+            return run_document(job, params, self._current_attempt)
 
         if params.get('follow_up'):
             # Title and summary queued by a transcription job (src/clinic/follow_up.py).

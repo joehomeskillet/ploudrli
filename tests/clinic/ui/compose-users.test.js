@@ -237,7 +237,7 @@ describe('pool memberships per user', () => {
         expect(client.request).toHaveBeenCalledWith('/pools');
         expect(panel.state.status).toBe('ready');
         expect(panel.groups.value.map((g) => [g.title, g.items.map((p) => p.name)])).toEqual([
-            ['Autorenpools', ['Autoren Nord']], ['Schreibkräfte-Pools', ['Schreibpool A']],
+            ['Autorenpools', ['Autoren Nord']], ['Sekretariate', ['Schreibpool A']],
         ]);
     });
 

@@ -87,7 +87,7 @@ def _assert_offline_pages(index, admin, base):
         assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--test-build').trim()") == "new"
         response = page.goto(base + path, wait_until="domcontentloaded")
         assert response.status == 503
-        assert page.title() == "Offline - Speakr"
+        assert page.title() == "Keine Verbindung - Ploudrli"
         _assert_static_cache_only(page)
 
 
@@ -113,7 +113,7 @@ def test_same_release_updates_previously_cached_shell_css_and_admin(tmp_path, le
                 admin.wait_for_function("() => window.testAdminBuild === 'old'")
                 assert admin.evaluate(css) == "old"
                 index.wait_for_function("""async () => {
-                    const cache = await caches.open((await caches.keys()).find(key => key.startsWith('speakr-static-')));
+                    const cache = await caches.open((await caches.keys()).find(key => key.startsWith('ploudrli-static-')));
                     const paths = (await cache.keys()).map(request => new URL(request.url).pathname);
                     return ['/static/css/clinic-v8.css', '/static/js/app.modular.js', '/static/js/clinic/accounts-ui.js']
                         .every(path => paths.includes(path));
@@ -130,7 +130,7 @@ def test_same_release_updates_previously_cached_shell_css_and_admin(tmp_path, le
                 index.wait_for_function("() => window.testShellBuild === 'new'")
                 assert admin.evaluate(css) == index.evaluate(css) == "new"
                 version = index.locator("meta[name=app-version]").get_attribute("content")
-                cache = "speakr-static-" + version
+                cache = "ploudrli-static-" + version
                 assert version.startswith((ROOT / "VERSION").read_text().strip() + "-")
                 assert old_cache != cache
                 # The installed update may wait for both clients to exit.

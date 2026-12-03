@@ -35,6 +35,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 PASSWORD = "Synthetic-pass-213!"
 TYPIST = "typist213@local.test"
+ADMIN = "admin213@local.test"
 FILE_AUTHOR = "files213@local.test"
 STRANGER = "stranger213@local.test"
 WORD = "Synthetikwort"
@@ -252,7 +253,9 @@ def test_typist_opens_corrects_saves_and_returns(live_server):
 
             # The worklist is replaced by the editor; the mount is the normal page, not a test page.
             worklist.wait_for(state="detached", timeout=20000)
-            assert dictation in page.locator("[data-testid=clinic-correction-view]").inner_text()
+            # C8-B1 M5 (owner): the typist opens this dictation, but its technical id is not shown to non-admins.
+            assert page.url.endswith(f"#/diktat/{dictation}")
+            assert dictation not in page.locator("[data-testid=clinic-correction-view]").inner_text()
             assert page.locator("[data-testid=clinic-correction-mount]").count() == 1
 
             # Editing needs the lease: it starts read-only, "Bearbeiten" takes it.
@@ -292,6 +295,8 @@ def test_typist_opens_corrects_saves_and_returns(live_server):
 
             # Mode switch persists per user across a reload (x36).
             mode_url = f"{base}/api/clinic/v1/preferences/correction-mode"
+            # UX-02: the Korrekturmodus panel is collapsed by default; open it like a user.
+            page.get_by_test_id("correction-mode-panel").locator("summary").click()
             with page.expect_response(lambda r: r.url == mode_url and r.request.method == "PUT") as saved_mode:
                 page.get_by_label("Beim Tippen weiterlaufen").check()
             assert saved_mode.value.ok, saved_mode.value.text()
@@ -526,6 +531,10 @@ def test_context_drawer_returns_focus_to_each_trigger(live_server):
         browser = _launch(playwright)
         try:
             page = _login(browser, base, TYPIST)
+            # UX-02: the pedal line shows only with a pedal mapping (owner Q-UX-PANEL: hints only when relevant).
+            page.evaluate("""() => localStorage.setItem('clinic.pedal.keyboard.v1', JSON.stringify({
+                mapping: { F8: 'hold' }, autoRewindSeconds: 3,
+            }))""")
             _open_from_worklist(page, base)
             page.set_viewport_size({"width": 768, "height": 844})
             editor = page.get_by_test_id("clinic-correction-view")

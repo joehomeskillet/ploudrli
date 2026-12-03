@@ -1797,7 +1797,7 @@
     },
     {
       "command": "request_acceptance",
-      "permission": "clinic.review",
+      "permission": "clinic.submit_for_acceptance",
       "request_schema": "RequestAcceptance",
       "requirements": [
         "PAR-WF-009"

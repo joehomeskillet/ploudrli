@@ -140,6 +140,25 @@ def recording_type_denial(dictation, user_id: int, action: str, *, source=None) 
     return Decision(False, 'private_recording_type', visible=owner)
 
 
+def routed_team_may_listen(user_id: int, dictation) -> bool:
+    """Owner Q-F3: the staff pool a Bericht is routed to may play it before the edit lease.
+
+    Only a report whose saved routing target is a staff pool, and only for a
+    current active member of that pool. Callers apply it to ``play`` alone and
+    let every deny win; it never reaches private recording types.
+    """
+    if dictation is None or not dictation.is_report:
+        return False
+    from src.clinic import recipient_defaults, workflow
+    from src.database import db
+
+    item = db.session.get(workflow.ClinicWorkflowDictation, dictation.id)
+    target = workflow.read_routing_target(item) if item is not None else None
+    if target is None or target.mode != 'staff_pool':
+        return False
+    return any(user_id in recipient_defaults._member_ids(pool_id) for pool_id in target.target_ids)
+
+
 def install_pool_policy(app: Flask) -> None:
     """Install the live adapter once on this app, without reading the database."""
     from src.clinic.pool_policy import decide as pool_decide

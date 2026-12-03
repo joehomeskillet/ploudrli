@@ -4,6 +4,7 @@ import re
 
 import pytest
 from flask_login.utils import encode_cookie
+from flask_wtf.csrf import validate_csrf
 
 from clinic_support import login as fixture_login
 from src.app import app, db
@@ -68,6 +69,15 @@ def remember_cookie(client, uid):
     return name
 
 
+def assert_csrf_survives_refresh(client, previous_token):
+    with client:
+        refreshed = client.get('/api/csrf-token')
+        assert refreshed.status_code == 200
+        # Both signatures must still match the current session across signing timestamps.
+        validate_csrf(previous_token)
+        validate_csrf(refreshed.json['csrf_token'])
+
+
 @pytest.mark.parametrize('already_restored', [False, True])
 def test_remembered_session_requires_login_and_old_cookie_cannot_return(account, already_restored):
     client = app.test_client()
@@ -107,7 +117,7 @@ def test_stale_marked_session_gets_json_401(account, path, headers):
 def test_normal_session_keeps_csrf_even_with_old_remember_cookie(account):
     client = fixture_login(account)
     token = client.get('/api/csrf-token').json['csrf_token']
-    assert client.get('/api/csrf-token').json['csrf_token'] == token
+    assert_csrf_survives_refresh(client, token)
     with client.session_transaction() as state:
         csrf = state['csrf_token']
         state['_id'] = 'normal-login-fingerprint'
@@ -118,13 +128,17 @@ def test_normal_session_keeps_csrf_even_with_old_remember_cookie(account):
         assert state['csrf_token'] == csrf and state['_user_id'] == str(account)
 
 
-def test_direct_session_with_clinic_fields_and_no_policy_keeps_csrf(clinic_on, world):
+def test_direct_session_with_clinic_fields_and_no_policy_keeps_csrf(world, monkeypatch):
+    monkeypatch.setitem(app.config, 'WTF_CSRF_ENABLED', True)
     client = fixture_login(world['user_a'])
     with client.session_transaction() as state:
         state.update(_fresh=True, clinic_provider='local', clinic_security_version=0)
     first = client.get('/api/csrf-token')
     assert first.status_code == 200
-    assert client.get('/api/csrf-token').json['csrf_token'] == first.json['csrf_token']
+    token = first.json['csrf_token']
+    assert_csrf_survives_refresh(client, token)
+    assert client.post('/logout', json={}).status_code == 400
+    assert client.post('/logout', json={}, headers={'X-CSRFToken': token}).status_code == 302
 
 
 def test_clinic_sign_in_without_its_account_policy_expires(account):

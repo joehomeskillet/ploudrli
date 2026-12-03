@@ -839,8 +839,10 @@
       "preconditions": "Repo v0.11.1",
       "action": "SHA prüfen; vorhandene Module im Reusebericht referenzieren; keine Parallel-Webapp.",
       "expected": "Commit stimmt; Wiederverwendung belegbar.",
-      "status": "not_run",
-      "evidence": [],
+      "status": "passed",
+      "evidence": [
+        "evidence/s00-t051-2026-12-02.json"
+      ],
       "kind": "automatable_except_local_infrastructure_setup",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
       "source_catalog": "V3.2"
@@ -7785,8 +7787,10 @@
       "then": [
         "Kein solcher Bestandteil für Diktatfunktionen."
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "passed",
+      "evidence": [
+        "evidence/staging-acceptance-2026-12.json#acceptance_tests_set_passed.WB-003"
+      ],
       "source_catalog": "V4-web architecture tests",
       "replaces_original_BT": false
     },
@@ -8065,8 +8069,10 @@
       "then": [
         "Validator schlägt fehl; Webalternative separat erfassen."
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "passed",
+      "evidence": [
+        "evidence/staging-acceptance-2026-12.json#acceptance_tests_set_passed.WB-017"
+      ],
       "source_catalog": "V4-web architecture tests",
       "replaces_original_BT": false
     },
@@ -8105,8 +8111,10 @@
       "then": [
         "Validierung/Gate verweigert; nur explizite neue Nutzerentscheidung kann Scope verändern."
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "passed",
+      "evidence": [
+        "evidence/staging-acceptance-2026-12.json#acceptance_tests_set_passed.WB-019"
+      ],
       "source_catalog": "V4-web architecture tests",
       "replaces_original_BT": false
     },
@@ -8125,8 +8133,10 @@
       "then": [
         "Paketstatus passed, Produktstatus not_run/blocked; keine 1:1-Freigabe."
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "passed",
+      "evidence": [
+        "evidence/staging-acceptance-2026-12.json#acceptance_tests_set_passed.WB-020"
+      ],
       "source_catalog": "V4-web architecture tests",
       "replaces_original_BT": false
     }

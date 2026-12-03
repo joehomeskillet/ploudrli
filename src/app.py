@@ -219,7 +219,8 @@ app = Flask(__name__,
             template_folder='../templates',
             static_folder='../static')
 # Use environment variables or default paths for Docker compatibility
-app.config['SQLALCHEMY_DATABASE_URI'] = os.environ.get('SQLALCHEMY_DATABASE_URI', 'sqlite:////data/instance/transcriptions.db')
+from src.config.app_config import require_runtime_database_uri
+app.config['SQLALCHEMY_DATABASE_URI'] = require_runtime_database_uri()
 app.config['UPLOAD_FOLDER'] = os.environ.get('UPLOAD_FOLDER', '/data/uploads')
 
 # Static files ship with no Cache-Control by default, which lets browsers
@@ -931,6 +932,8 @@ def register_clinic_worklist(flask_app):
         if dictation is None:
             return False
         subject = policy.build_subject(user_id)
+        if name == 'clinic.submit_for_acceptance':
+            return pool_policy.may_submit_for_acceptance(subject, dictation)
         choices = any_of.get(name)
         if name == 'review':
             item = db.session.get(workflow.ClinicWorkflowDictation, dictation.id)
@@ -1146,6 +1149,13 @@ def register_clinic_identity(flask_app):
     flask_app.register_blueprint(routes_pool_admin.blueprint)
     from src.clinic import routes_task_models
     flask_app.register_blueprint(routes_task_models.blueprint)
+    from src.clinic import routes_dictation_documents, routes_recording_templates
+    flask_app.register_blueprint(routes_dictation_documents.blueprint)
+    flask_app.register_blueprint(routes_recording_templates.blueprint)
+    from src.clinic import keycloak_directory, routes_keycloak_admin, routes_keycloak_login, routes_opencloud_admin, routes_opencloud_export, routes_opencloud_targets
+    flask_app.extensions["keycloak_directory"] = keycloak_directory
+    for routes in (routes_keycloak_admin, routes_keycloak_login, routes_opencloud_admin, routes_opencloud_export, routes_opencloud_targets):
+        flask_app.register_blueprint(routes.blueprint)
     flask_app.register_blueprint(routes_grants.GrantsApi().blueprint)
     flask_app.register_blueprint(create_metadata_fields_blueprint())
     flask_app.register_blueprint(routes_preferences.PreferenceRoutes(
@@ -1322,7 +1332,7 @@ def register_clinic_operations(flask_app):
         proxy_secret or secrets.token_bytes(routes_agent.MIN_PROXY_SECRET_BYTES),
         author_lookup=resolve_stored_author)
     flask_app.register_blueprint(routes_recordings.create_blueprint(
-        lambda actor: load_entries(actor, include_own_private=True)))
+        lambda actor: load_entries(actor, include_own_private=True, include_unassigned_pool=False)))
     flask_app.register_blueprint(routes_jobs.create_blueprint(run_once=run_once))
     flask_app.register_blueprint(routes_statistics.blueprint)
     flask_app.register_blueprint(routes_training.blueprint)

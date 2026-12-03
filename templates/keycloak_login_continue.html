@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+    <meta charset="utf-8">
+    {% include 'includes/theme_account.html' %}
+    {% include 'includes/theme_bootstrap.html' %}
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Anmeldung · Ploudrli</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/tailwind.css', v=app_version) }}">
+    {% include 'includes/ui_theme.html' %}
+</head>
+<body class="p-6">
+    <main class="mx-auto max-w-md space-y-4">
+        <h1 class="text-xl font-bold">Anmeldung mit dem Klinikkonto</h1>
+        <a class="inline-flex items-center rounded border px-4 py-3" id="keycloak-continue" href="{{ authorization_url }}">Zur Klinikanmeldung</a>
+    </main>
+    <script src="{{ url_for('static', filename='js/clinic/keycloak-login.js', v=app_version) }}"></script>
+</body>
+</html>

@@ -47,7 +47,7 @@
 .v8-ui :where(:is(.v8-page,.v8-chrome) :is(button,a,summary)){-webkit-tap-highlight-color:transparent}
 .v8-ui :where(:is(.v8-page,.v8-chrome) button){cursor:pointer}
 .v8-ui :where(:is(.v8-page,.v8-chrome) button:disabled){cursor:default;opacity:.5}
-.v8-ui :where(:is(.v8-page,.v8-chrome) button),.v8-ui .button{border:1px solid var(--line);border-radius:8px;background-color:var(--surface);padding:9px 13px;font-weight:600;color:var(--v8-text);text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px}
+.v8-ui :where(:is(.v8-page,.v8-chrome) button),.v8-ui .button{border:1px solid var(--line);border-radius:8px;background-color:var(--surface);padding:9px 13px;font-weight:600;color:var(--v8-text);text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:var(--v8-action-min,44px)}
 .v8-ui .button:hover,.v8-ui :where(:is(.v8-page,.v8-chrome) button:hover:not(:disabled)){background:var(--v8-s1);border-color:#b9c9c4}
 .v8-ui .primary{background:var(--ink);border-color:var(--ink);color:var(--v8-on-ink)}
 .v8-ui .primary:hover:not(:disabled){background:var(--v8-accent-hover);color:var(--ui-on-accent)}
@@ -55,6 +55,7 @@
 .v8-ui .accent:hover:not(:disabled){background:var(--v8-accent-hover);color:var(--ui-on-accent)}
 .v8-ui .quiet{background:transparent;border-color:transparent}
 .v8-ui .small{padding:5px 9px;min-height:30px;font-size:12px}
+.v8-ui :where(button,a,.button).small{min-height:var(--v8-action-min,44px)}
 .v8-ui .danger{color:var(--danger)}
 .v8-ui .breadcrumb{display:flex;gap:9px;align-items:center;font-size:12px;color:var(--v8-muted);margin-bottom:18px}
 .v8-ui .breadcrumb a{text-decoration:none}
@@ -278,7 +279,7 @@
 @keyframes breathe{from{opacity:.5}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){:where(.v8-ui) :where(.v8-page *,.v8-chrome *){animation:none!important;scroll-behavior:auto!important}}
 .v8-ui .editorbar{display:flex;gap:4px;align-items:center;flex-wrap:wrap;padding:8px;border:1px solid var(--line);border-bottom:0;border-radius:8px 8px 0 0;background:var(--v8-s1)}
-.v8-ui .editorbar button{font-size:11px;min-height:28px;padding:4px 9px;background:var(--surface)}
+.v8-ui .editorbar button{font-size:11px;min-height:var(--v8-action-min,44px);padding:4px 9px;background:var(--surface)}
 .v8-ui .editor{border-radius:0 0 8px 8px!important;min-height:350px;padding:20px!important;font-size:14px;line-height:1.85;box-shadow:inset 0 1px 3px #1c3d4204}
 .v8-ui .editor-status{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:var(--ui-label-min);color:var(--v8-muted);margin-top:7px}
 .v8-ui .player{background:var(--v8-s1);border:1px solid var(--line);border-radius:10px;padding:15px;margin-bottom:18px}
@@ -364,7 +365,7 @@
 .v8-ui :where(:is(.v8-page,.v8-chrome) table){white-space:normal}}
 .v8-ui .ui-icon{display:block;flex:none;width:20px;height:20px;vertical-align:middle;pointer-events:none}
 .v8-ui .tool-wrap{position:relative;display:inline-flex;vertical-align:middle;flex:none}
-.v8-ui .icon-button{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;min-height:38px;padding:0;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--v8-text-2);gap:0}
+.v8-ui .icon-button{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;padding:0;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--v8-text-2);gap:0}
 .v8-ui .icon-button:hover:not(:disabled){background:var(--v8-s2);border-color:var(--line);color:var(--v8-text)}
 .v8-ui .icon-button[aria-pressed=true]{background:var(--v8-s2);border-color:#b1c7bb;color:var(--v8-text)}
 .v8-ui .icon-button:disabled{opacity:.32}
@@ -396,7 +397,7 @@
 .v8-ui .document-id summary{cursor:pointer;padding:6px 0}
 .v8-ui .document-id-full{position:absolute;z-index:5;inset-inline-start:12px;top:100%;max-width:calc(100% - 24px);padding:8px 12px;color:var(--v8-text);background:var(--surface);border:1px solid var(--line);border-radius:6px;box-shadow:var(--shadow);font-size:13px;white-space:normal;overflow-wrap:anywhere;user-select:all}
 .v8-ui .context-tools{display:flex;gap:4px;align-items:center}
-.v8-ui .context-tools .icon-button{width:34px;height:34px;min-height:34px}
+.v8-ui .context-tools .icon-button{width:34px;height:34px}
 .v8-ui .document-context{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin:0;padding:9px 18px;background:var(--v8-s1);border-bottom:1px solid var(--line)}
 .v8-ui .document-context>div{display:flex;gap:6px;align-items:baseline;min-width:0}
 .v8-ui .document-context dt{color:var(--v8-muted);font-size:var(--ui-label-min);white-space:nowrap}
@@ -404,7 +405,7 @@
 .v8-ui .document-context>div+div{border-left:1px solid var(--line);padding-left:18px}
 .v8-ui .compact-player{display:flex;align-items:center;gap:10px;border:0;border-radius:0;border-bottom:1px solid var(--line);margin:0;padding:7px 14px;background:var(--v8-s1);min-height:51px}
 .v8-ui .player-controls{display:flex;gap:2px;align-items:center}
-.v8-ui .compact-player .icon-button{width:34px;height:34px;min-height:34px}
+.v8-ui .compact-player .icon-button{width:34px;height:34px}
 .v8-ui .player-divider{height:23px;border-left:1px solid var(--line);margin:0 4px}
 .v8-ui .compact-player>input[type=range]{flex:1;min-width:100px;height:20px}
 .v8-ui .compact-player select{width:78px;padding:5px 7px;min-height:32px;background:var(--surface);border-color:var(--v8-input-line);font-size:11px}
@@ -419,7 +420,7 @@
 .v8-ui .recorder.recording .timer{color:var(--burgundy)}
 .v8-ui .editor-document{position:relative;min-width:0}
 .v8-ui .symbol-toolbar{display:flex;align-items:center;gap:6px;padding:7px 13px;min-height:52px;border:0;border-bottom:1px solid var(--v8-line-2);border-radius:0;background:var(--surface);flex-wrap:wrap}
-.v8-ui .symbol-toolbar .icon-button{width:36px;height:36px;min-height:36px;padding:0;background:transparent;font-size:inherit;border:1px solid transparent;border-radius:7px}
+.v8-ui .symbol-toolbar .icon-button{width:36px;height:36px;padding:0;background:transparent;font-size:inherit;border:1px solid transparent;border-radius:7px}
 .v8-ui .symbol-toolbar .icon-button:hover:not(:disabled){background:var(--v8-s2);border-color:var(--line)}
 .v8-ui .symbol-toolbar .save-button{background:var(--ink);color:var(--v8-on-ink)}
 .v8-ui .symbol-toolbar .save-button:hover{background:var(--brand2)}
@@ -440,12 +441,12 @@
 .v8-ui .editor-workspace[data-dirty=true] .editor-status>[role=status]{color:var(--burgundy)}
 .v8-ui .editor-workflow{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 18px;border-top:1px solid var(--line);background:var(--v8-s1);border-radius:0 0 12px 12px}
 .v8-ui .editor-workflow>.hint{font-size:var(--ui-label-min);margin:0}
-.v8-ui .editor-workflow .button{min-height:34px;padding:6px 10px;font-size:11px}
+.v8-ui .editor-workflow .button{min-height:var(--v8-action-min,44px);padding:6px 10px;font-size:11px}
 .v8-ui .status-dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:#9caf9b;margin-right:5px}
 .v8-ui .editor-find{background:var(--v8-s1);border-bottom:1px solid var(--line);padding:10px 14px}
 .v8-ui .find-row,.v8-ui .replace-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 .v8-ui .find-row>input,.v8-ui .replace-row>input{flex:1 1 220px;min-width:100px;max-width:400px;font-size:12px;padding:7px 10px!important;min-height:34px!important}
-.v8-ui .find-row .icon-button{width:32px;height:32px;min-height:32px}
+.v8-ui .find-row .icon-button{width:32px;height:32px}
 .v8-ui .find-row>.tool-wrap:last-child{margin-left:auto}
 .v8-ui .case-option{display:flex;align-items:center;gap:6px;font-size:var(--ui-label-min);white-space:nowrap}
 .v8-ui .case-option input{width:14px;height:14px}
@@ -456,7 +457,7 @@
 .v8-ui .editor-popover{position:absolute;top:56px;left:13px;width:min(430px,calc(100% - 26px));max-height:min(500px,70vh);overflow:auto;border:1px solid var(--line);border-radius:10px;padding:15px;background:var(--surface);box-shadow:0 12px 38px #173c3424;z-index:35}
 .v8-ui .shortcut-popover{left:auto;right:13px;width:min(510px,calc(100% - 26px))}
 .v8-ui .popover-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;margin-bottom:8px}
-.v8-ui .popover-heading .icon-button{width:30px;height:30px;min-height:30px}
+.v8-ui .popover-heading .icon-button{width:30px;height:30px}
 .v8-ui .snippet-options{display:grid;gap:7px;margin-bottom:10px}
 .v8-ui .snippet-option{display:flex;text-align:left;justify-content:flex-start;gap:12px;background:var(--surface);padding:12px;border-color:var(--line);font-weight:400}
 .v8-ui .snippet-option span{display:grid;gap:2px}
@@ -732,11 +733,11 @@
 .v8-ui .record-empty h2{font-size:20px;margin:0 0 7px;color:var(--v8-text)}
 .v8-ui .record-empty p{margin:0 0 20px;color:var(--v8-text-2);font-size:13px;max-width:450px}
 .v8-ui .record-backbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:27px}
-.v8-ui .back-link{background:none;border:0;padding:9px 0;color:var(--v8-text-2);font-size:13px;font-weight:650;min-height:40px}
+.v8-ui .back-link{background:none;border:0;padding:9px 0;color:var(--v8-text-2);font-size:13px;font-weight:650;min-height:var(--v8-action-min,44px)}
 .v8-ui .back-link:hover{text-decoration:underline}
 .v8-ui .record-stepper{display:flex;align-items:center;gap:7px;color:var(--v8-muted);font-size:11px}
 .v8-ui .record-stepper span{margin-right:8px}
-.v8-ui .step-btn{min-width:38px;min-height:38px;border:1px solid var(--line);background:var(--surface);border-radius:7px;font-size:21px;color:var(--v8-text)}
+.v8-ui .step-btn{min-width:var(--v8-action-min,44px);min-height:var(--v8-action-min,44px);border:1px solid var(--line);background:var(--surface);border-radius:7px;font-size:21px;color:var(--v8-text)}
 .v8-ui .step-btn:disabled{opacity:.35;cursor:default}
 .v8-ui .record-detail-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;margin-bottom:22px}
 .v8-ui .record-detail-heading>div{min-width:0}
@@ -767,12 +768,12 @@
 .v8-ui .clinic-summary-body{padding:0 17px 14px}
 .v8-ui .clinic-summary-body p{margin:0 0 8px}
 .v8-ui .clinic-summary-body p:empty{margin:0}
-.v8-ui .clinic-summary-text{white-space:pre-wrap;overflow-wrap:anywhere}
-.v8-ui .clinic-summary-text :is(h3,h4,h5,h6){margin:12px 0 4px;font-weight:700}
-.v8-ui .clinic-summary-text h3{font-size:1rem}
-.v8-ui .clinic-summary-text :is(ul,ol){padding-inline-start:1.5em;margin:4px 0 12px}
-.v8-ui .clinic-summary-text ul{list-style:disc}
-.v8-ui .clinic-summary-text ol{list-style:decimal}
+.v8-ui :is(.clinic-summary-text,.clinic-document-text){white-space:pre-wrap;overflow-wrap:anywhere}
+.v8-ui :is(.clinic-summary-text,.clinic-document-text) :is(h3,h4,h5,h6){margin:12px 0 4px;font-weight:700}
+.v8-ui :is(.clinic-summary-text,.clinic-document-text) h3{font-size:1rem}
+.v8-ui :is(.clinic-summary-text,.clinic-document-text) :is(ul,ol){padding-inline-start:1.5em;margin:4px 0 12px}
+.v8-ui :is(.clinic-summary-text,.clinic-document-text) ul{list-style:disc}
+.v8-ui :is(.clinic-summary-text,.clinic-document-text) ol{list-style:decimal}
 .v8-ui .clinic-correction-view>.clinic-dictation-summary{margin-bottom:12px}
 .v8-ui .record-detail-grid{display:grid;grid-template-columns:minmax(0,1fr) 292px;gap:22px}
 .v8-ui .transcript-panel,.v8-ui .record-metadata{background:var(--surface);border:1px solid var(--line);border-radius:12px;min-width:0;overflow:hidden;align-self:start}
@@ -784,7 +785,7 @@
   gap: 1rem;
   margin-bottom: 1rem;
 }
-.v8-ui .dictation-chrome > .button { flex: none; min-height: var(--ui-touch-min); min-inline-size: 12rem; }
+.v8-ui .dictation-chrome > .button { flex: none; min-height: var(--ui-touch-min); inline-size: max(12rem, 17em); }
 .v8-ui .dictation-chrome .record-tabs {
   flex: 1;
   min-width: 0;
@@ -923,13 +924,13 @@
 }
 .v8-ui .ui-icon{width:20px;height:20px;display:block;flex:none;pointer-events:none}
 .v8-ui .tool-wrap{position:relative;display:inline-flex;flex:none}
-.v8-ui .icon-button{width:36px;height:36px;min-height:36px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--v8-text-2)}
+.v8-ui .icon-button{width:36px;height:36px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--v8-text-2)}
 .v8-ui .icon-button:hover:not(:disabled){background:var(--v8-s2);border-color:#b2cab4}
 .v8-ui .icon-button:disabled{opacity:.35}
 .v8-ui .icon-button.large-play{width:58px;height:58px;border-radius:50%;background:#1c3d42;color:#fff}
 .v8-ui .icon-button.play-btn{border-radius:50%;background:#315b56;color:#fff}
-.v8-ui .icon-button.closebtn{width:32px;height:32px;min-height:32px;border:0;background:transparent}
-.v8-ui .icon-button.page-icon{width:28px;height:28px;min-height:28px}
+.v8-ui .icon-button.closebtn{width:32px;height:32px;border:0;background:transparent}
+.v8-ui .icon-button.page-icon{width:28px;height:28px}
 :where(.v8-ui) :where(.v8-page *,.v8-chrome *).tooltip{position:absolute;left:50%;bottom:calc(100% + 7px);transform:translateX(-50%);background:#1c3d42;color:#fff;border-radius:7px;padding:8px 10px;font-size:11px;line-height:1.4;white-space:normal;width:max-content;max-width:240px;opacity:0;visibility:hidden;pointer-events:auto;z-index:200;box-shadow:0 6px 20px #12352426}
 :where(.v8-ui) :where(.v8-page *,.v8-chrome *).tool-wrap:focus-within>.tooltip[data-visible=true],:where(.v8-ui) :where(.v8-page *,.v8-chrome *).tooltip[data-visible=true]{opacity:1;visibility:visible}
 :where(.v8-ui) :where(.v8-page *,.v8-chrome *).tool-wrap[data-tooltip-dismissed]>.tooltip{opacity:0;visibility:hidden}
@@ -1111,3 +1112,46 @@
 .v8-ui .recorder-header .v6-admin summary{background:var(--v8-s2);color:var(--v8-text);border:1px solid var(--line)}
 .v8-ui .v8-usermenu{width:300px;max-height:min(80dvh,calc(100dvh - 90px));overflow-y:auto}
 .v8-ui .v8-usermenu .v8-group{margin:6px 10px 2px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--v8-text-2)}
+/* UX-02 calm Schreibplatz: empty status lines take no room, the set-once Korrekturmodus is a collapsed panel. */
+.v8-ui .clinic-correction-view [data-testid=session-file-status]:empty{margin:0}
+.v8-ui .clinic-correction-view .word-sync-info:empty{min-height:0;padding:0;border-bottom:0}
+.v8-ui .editor-document>.template-meta{margin:0}
+.v8-ui .correction-mode-panel>summary{min-height:48px;box-sizing:border-box;align-content:center;cursor:pointer}
+.v8-ui .correction-mode-panel>summary h2{display:inline;margin:0}
+.v8-ui .correction-mode-panel>summary .hint{margin:0 0 0 12px}
+.v8-ui .correction-mode-panel[open]>summary{margin-bottom:var(--ui-space-2)}
+/* UX-04 (owner Q-BUTTONS 2026-11-30): every action looks like a button: a border or a fill, at least
+   44 px (48 px on touch) and a visible focus ring. Text and link looks for actions are gone. The header
+   navigation, the breadcrumbs, the admin section list and the dictation tabs stay navigation; links
+   inside running text (licence, source) stay links. The doubled class only raises specificity above
+   the list and admin rules that load after this file. */
+:where(.v8-ui) :where(button,a,summary,[role=button]):focus-visible{outline:3px solid var(--border-focus);outline-offset:2px}
+.v8-ui button:is(.quiet,.btn--quiet,.back-link,.regen-link,.record-list-link,.underline,.hover\:underline),
+.v8-ui a:is(.quiet,.btn--quiet,.back-link,.record-list-link,.recorder-overview,.underline,.hover\:underline):not(p a),
+.v8-ui.v8-ui .clinic-list-page :is(button,a):is(.record-list-link,.record-refresh,.quiet),
+.v8-ui .recorder-header a.recorder-home-link{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 13px;border:1px solid var(--v8-input-line);border-radius:8px;background-color:var(--surface);font-weight:600;text-decoration:none}
+.v8-ui :is(button,a):is(.quiet,.btn--quiet,.back-link,.regen-link,.record-list-link,.recorder-overview,.underline,.hover\:underline):hover:not(:disabled),
+.v8-ui.v8-ui .clinic-list-page :is(button,a):is(.record-list-link,.record-refresh,.quiet):hover:not(:disabled){background-color:var(--v8-s1);text-decoration:none}
+.v8-ui.v8-ui .clinic-list-page .record-refresh{padding:0}
+.v8-ui.v8-ui .clinic-list-page .record-sort select{border:1px solid var(--v8-input-line);border-radius:8px;background-color:var(--surface);padding-inline:10px}
+.v8-ui.v8-ui .icon-button.icon-button:where(:not(.save-button,.record-button,.large-play,.play-btn,[aria-pressed=true])){border-color:var(--line);border-style:solid;border-width:1px}
+.v8-ui.v8-ui .cadm .v8-admin-page .filterbar .tool-wrap>.icon-button{border:1px solid var(--line);background-color:var(--surface)}
+/* Disclosure toggles («Wer hat Zugriff?», «Verlauf», Diktatkennung) are actions too: 44 px high, text centred. */
+.v8-ui.v8-ui :is(.v8-page,.cadm) details:not(.recorder-settings,.session-files)>summary{display:flex;align-items:center;gap:8px;cursor:pointer}
+.v8-ui.v8-ui :is(.v8-page,.cadm) details:not(.recorder-settings,.session-files)>summary::before{content:"";flex:none;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg);margin-inline:2px 4px}
+.v8-ui.v8-ui :is(.v8-page,.cadm) details[open]:not(.recorder-settings,.session-files)>summary::before{transform:rotate(45deg)}
+.v8-ui.v8-ui [data-testid=clinic-private-recording] header details>summary{display:inline-flex;padding:0 13px;border:1px solid var(--v8-input-line);border-radius:8px;background-color:var(--surface);font-weight:600}
+.v8-ui.v8-ui [data-testid=clinic-private-recording] header>div{align-items:center}
+/* These are fallback sizes: component rules can set a larger target using either axis syntax. */
+:where(.v8-ui) :where(button,a):where(.quiet,.btn--quiet,.back-link,.regen-link,.record-list-link,.recorder-overview,.underline,.hover\:underline):where(:not(p a)),
+:where(.v8-ui) :where(.clinic-list-page) :where(button,a):where(.record-list-link,.record-refresh,.quiet),
+:where(.v8-ui) :where(.recorder-header a.recorder-home-link),
+:where(.v8-ui) :where(.button,.btn,.icon-button),
+:where(.v8-ui) :where(button,a):where(.small),
+:where(.v8-ui) :where(.v8-admin-page) :where(td,li) :where(button),
+:where(.v8-ui) :where(.v8-page,.cadm,.v8-chrome) :where(button,a.button,.button),
+:where(.v8-ui) :where(.v8-page,.cadm) :where(details:not(.recorder-settings,.session-files)>summary){min-height:var(--v8-action-min,44px)}
+:where(.v8-ui) :where(.icon-button,.btn--icon){min-width:var(--v8-action-min,44px)}
+@media(pointer:coarse){
+  :where(.v8-ui){--v8-action-min:var(--ui-touch-min)}
+}

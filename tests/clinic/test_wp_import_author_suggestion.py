@@ -14,9 +14,19 @@ from src.models import GroupMembership, ProcessingJob, VoiceEmbeddingSpace
 from test_import_centre import _env as _env, _finalize, _upload, _user, env as env
 from test_wp_v8_import_routes import _client, _get
 
+_COUNTED = (imports.ClinicImportIntent, ClinicDictation, ProcessingJob, workflow.ClinicWorkflowDictation,
+            VoiceEmbeddingSpace, voice_consent.ClinicVoiceEmbedding)
+
+
+def _row_counts():
+    """Rows per table. The database is shared by every module in an xdist worker, so the
+    read-only checks compare against the rows that existed before this test started."""
+    return {model: model.query.count() for model in _COUNTED}
+
 
 def test_suggestion_is_scoped_consent_checked_and_read_only(env, monkeypatch):
     # SA-47: no mode switch; the in-process app is the clinic product.
+    before = _row_counts()
     admin, author, lead = (env[key] for key in ('admin', 'author', 'other'))
     peer, outsider = _user('peer'), _user('outside')
     admin.is_admin = True
@@ -108,9 +118,10 @@ def test_suggestion_is_scoped_consent_checked_and_read_only(env, monkeypatch):
         assert (delivery.status, delivery.intent_id, delivery.assigned_at) == ('UNASSIGNED', None, None)
         original = db.session.get(imports.ClinicImportOriginal, delivery_id)
         assert env['service'].file_path(original.storage_key).read_bytes() == audio.getvalue()
-    assert imports.ClinicImportIntent.query.count() == ClinicDictation.query.count() == 0
-    assert ProcessingJob.query.count() == workflow.ClinicWorkflowDictation.query.count() == 0
-    assert VoiceEmbeddingSpace.query.count() == voice_consent.ClinicVoiceEmbedding.query.count() == 1
+    created = {model: count - before[model] for model, count in _row_counts().items()}
+    assert created[imports.ClinicImportIntent] == created[ClinicDictation] == 0
+    assert created[ProcessingJob] == created[workflow.ClinicWorkflowDictation] == 0
+    assert created[VoiceEmbeddingSpace] == created[voice_consent.ClinicVoiceEmbedding] == 1
     db.session.refresh(space)
     assert space.last_seen_at == seen_at
 

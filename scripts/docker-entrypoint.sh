@@ -13,15 +13,13 @@ esac
 mkdir -p /data/uploads /data/instance
 chmod 755 /data/uploads /data/instance
 
-# Initialize the database if it doesn't exist
-if [ ! -f /data/instance/transcriptions.db ]; then
-    echo "Database doesn't exist. Creating new database..."
-    SPEAKR_SKIP_BACKGROUND_TASKS=true python -c "from src.app import app, db; app.app_context().push(); db.create_all()"
-    echo "Database created successfully."
-else
-    echo "Database exists. Checking for schema updates..."
-    SPEAKR_SKIP_BACKGROUND_TASKS=true python -c "from src.app import app; app.app_context().push()"
-fi
+# Create or upgrade the PostgreSQL schema. Importing the app runs
+# initialize_database(), which creates missing tables on a fresh database and
+# applies the migrations on an existing one. Startup stops with a clear error
+# when SQLALCHEMY_DATABASE_URI does not select PostgreSQL.
+echo "Creating or upgrading the database schema..."
+SPEAKR_SKIP_BACKGROUND_TASKS=true python -c "from src.app import app; app.app_context().push()"
+echo "Database schema is ready."
 
 # Check if we need to create an admin user (regardless of whether the database exists)
 if [ -n "$ADMIN_USERNAME" ] && [ -n "$ADMIN_EMAIL" ] && [ -n "$ADMIN_PASSWORD" ]; then

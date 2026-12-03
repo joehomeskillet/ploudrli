@@ -91,7 +91,7 @@ def main():
                     field = form.get_by_role('textbox', name='Synthetische Fallnummer')
                     assert field.is_disabled()
                     assert 'Bearbeitung zuerst anfordern.' in form.inner_text()
-                    page.get_by_role('button', name='Bearbeiten', exact=True).click()
+                    page.get_by_role('button', name='Übernehmen und bearbeiten', exact=True).click()
                     field.wait_for(state='visible')
                     field.fill('SYN-0001')
                     field.press('Tab')

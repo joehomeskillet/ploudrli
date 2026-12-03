@@ -3,6 +3,18 @@
   "policy": "skip_external_blocked_task_continue_independent_work",
   "tasks": [
     {
+      "id": "UX-PRIVAT-BREITE",
+      "title": "Ergebnis einer privaten Aufnahme auf dem Desktop über die verfügbare Breite anzeigen",
+      "depends_on": [],
+      "requirements": [],
+      "tests": [],
+      "implementation_inputs": "Nach der Aufnahme begrenzt die Ansicht #/diktat/privat Text, Zusammenfassung und Word-Dokument auf eine schmale Spalte. Die dafür nötigen Scrollwege erschweren den Vergleich.",
+      "deliverable": "Ab 1024 px stehen Transkription und Zusammenfassung neben dem Word-Dokument. Auf schmaleren Ansichten bleiben die Karten einspaltig und ohne seitliches Scrollen lesbar.",
+      "status": "passed",
+      "evidence": "clinic-evidence/staging-acceptance-2026-12-02.md#ux-privat-breite",
+      "needs_production_access": false
+    },
+    {
       "id": "S00",
       "title": "Upstreambaseline, Build/Tests und Dependency-Lock",
       "depends_on": [],
@@ -911,6 +923,28 @@
       "needs_production_access": false,
       "real_lab_evidence_required": true,
       "no_routine_clarification": true
+    },
+    {
+      "id": "UX-LOGIN",
+      "title": "Anmeldeseite überarbeiten",
+      "depends_on": [],
+      "requirements": [],
+      "tests": [],
+      "implementation_inputs": "Der Auftraggeber ist mit der aktuellen Anmeldeseite unzufrieden. Als Referenz die Anmeldevorlage app/templates/auth/login.html und die Entwürfe für 390 und 1440 px im Nachbarprojekt flask-tabler-starter prüfen.",
+      "deliverable": "Einen Gestaltungsvorschlag für /login auf Handy und Desktop zur Entscheidung vorlegen. Anmeldung und Kontoaktivierung müssen klar erkennbar und mit der Tastatur erreichbar sein.",
+      "status": "deployed_to_staging",
+      "needs_production_access": false
+    },
+    {
+      "id": "OC-EXPORT",
+      "title": "Test-AD, Keycloak, OpenCloud und freiwilliger Markdown-/Word-Export",
+      "depends_on": [],
+      "requirements": [],
+      "tests": [],
+      "implementation_inputs": "docs/21_OpenCloud_Testumgebung_und_Export.md; planning/opencloud-wps.json",
+      "deliverable": "Testumgebung, synthetische Belege und manueller Export mit frei gewähltem Ziel. Die Einzelaufträge und ihre Prüfungen stehen in planning/OpenCloud_Arbeitspakete.md.",
+      "status": "in_progress",
+      "needs_production_access": false
     }
   ],
   "execution_policy": "S00 -> P00 + P03 early; independent tasks continue. Web-only and local-first fixed. Open WG blocks full parity, not allowed implementation."

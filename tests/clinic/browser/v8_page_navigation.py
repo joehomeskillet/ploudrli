@@ -203,8 +203,12 @@ def show_asr(page, base):
 def show_settings(page, base):
     support._open_shell_view(page, base, "#/einstellungen")
     expect(page.get_by_role("heading", name="Einstellungen", exact=True)).to_be_visible()
+    page.get_by_test_id("settings-toggle-display").click()
     expect(page.get_by_test_id("clinic-settings-origins")).to_be_visible()
+    page.get_by_test_id("settings-toggle-devices").click()
+    page.get_by_role("button", name="Pedal wird nicht erkannt?").click()
     expect(page.get_by_test_id("clinic-settings-pedal")).to_be_visible()
+    page.get_by_test_id("settings-toggle-devices").click()
 
 
 def show_login(page, base):

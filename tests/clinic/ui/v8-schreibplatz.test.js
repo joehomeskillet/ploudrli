@@ -55,9 +55,9 @@ describe('V8 Schreibplatz markup (prototype structure, test ids kept)', () => {
 
     it('uses the assignment fallback for each missing metadata prop in both locations', () => {
         expect(TEXT.openAssignment).toBe('Zuordnung offen');
-        expect(TEXT.noPool).toBe('Kein Schreibdienst zugeordnet');
-        expect(body().split('{{ dictator || TEXT.openAssignment }}')).toHaveLength(3);
-        expect(body().split('{{ pool || TEXT.noPool }}')).toHaveLength(3);
+        expect(TEXT.noPool).toBe('Kein Sekretariat zugeordnet');
+        expect(body().split('{{ dictator || detailPeople?.dictator || TEXT.openAssignment }}')).toHaveLength(3);
+        expect(body().split('{{ pool || detailPeople?.pool || TEXT.noPool }}')).toHaveLength(3);
     });
 
     it('is labelled in German, has no hard colours and no patient data', () => {
@@ -75,6 +75,32 @@ describe('V8 Schreibplatz markup (prototype structure, test ids kept)', () => {
         expect(t).toContain('data-player-time');
         expect(t).toContain('player-controls');
         expect(t).toContain('aria-label="Wiedergabe"');
+    });
+
+    it('keeps the author view calm (owner Q-UX-PANEL B4/B8)', () => {
+        const t = body();
+        // C8-B1 M5 (owner): the technical dictation id is shown to administrators only.
+        expect(t).toContain(`<details v-if="!authorView && (currentUser?.role === 'admin' || currentUser?.is_admin === true)" class="document-id">`);
+        expect(t).toContain('<dl v-if="!authorView" class="document-context">');
+        expect(t).toContain("ownReportDraft && !lease.writable ? '' : lease.message");
+        expect(t).toContain('handmicModel && (handmicTried || !handmicModel.canPair)');
+        expect(t).toContain('@click="handmicTried = true; c.handmic.pair()"');
+    });
+
+    it('keeps the typist Schreibplatz calm without removing a function (owner UX-02, Q-EDITOR)', () => {
+        const t = body();
+        expect(t).toContain('<span v-if="c.pedalMapped()" data-testid="pedal-status">');
+        expect(t.match(/id="ccv-readonly"/g)).toHaveLength(1);
+        // C8-B1: the read-only line stays for screen readers while a take or acquire button is offered.
+        expect(t).toContain("'sr-only': !editAllowed && (take.may || lease.mayAcquire !== false)");
+        expect(t.indexOf('id="ccv-readonly"')).toBeLessThan(t.indexOf('class="writing-surface"'));
+        expect(t).toContain('(reviewLoaded && reviewList.length) || reviewMessage');
+        expect(t).toContain('<span v-if="c.saver.resumePosition.value !== null" role="note">');
+        expect(t).toContain('data-testid="resume"');
+        const mode = t.split('data-testid="correction-mode-panel"')[1].split('</details>')[0];
+        expect(t).toMatch(/<details class="panel correction-mode-panel"[^>]*:open="modeStatus === 'error' \? true : undefined"/);
+        expect(mode).toContain('role="radiogroup"');
+        expect(mode).toContain('Rücksprung in Sekunden');
     });
 });
 
@@ -125,6 +151,11 @@ describe('toolbar additions for the V8 toolbar row', () => {
         expect(toolbar.getState().canUndo).toBe(false);
         expect(toolbar.undo()).toBe(false);
         expect(editor.st.text).toBe('Serverstand');
+    });
+
+    it('points the default back button to the left (C8-MIN m4)', () => {
+        expect(body()).toContain('<UiIcon name="arrow-left" /><span>{{ TEXT.toWorklist }}</span>');
+        expect(body()).not.toContain('arrow-right');
     });
 
     it('is reachable through the editor module the composed view already imports', () => {

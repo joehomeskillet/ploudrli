@@ -16,6 +16,9 @@ def test_archive_author_filter_label_fits_beside_arrow(browser, app_base, role_s
         page.v8_notes = []
         archive = next(entry for entry in support.PAGES if entry.page_id == "P08")
         archive.show(page, app_base)
+        secretariat = page.get_by_label("Sekretariat", exact=True)
+        expect(secretariat).to_be_visible()
+        expect(secretariat.locator("option:checked")).to_have_text("Alle Sekretariate")
         author = page.get_by_label("Diktiert von", exact=True)
         expect(author).to_be_visible()
         expect(author.locator("option:checked")).to_have_text("Alle Diktierenden")

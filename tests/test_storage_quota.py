@@ -22,9 +22,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
 from src.clinic.identity import ClinicAccountPolicy
-from src.models import APIToken, Notification, Recording, SystemSetting, User
+from src.models import Notification, Recording, SystemSetting, User
 from src.services import storage_quota as sq
-from tests.clinic.clinic_support import hash_legacy_token, drop_clinic_intake, join_author_pool, local_session, not_dictation_anchor
+from tests.clinic.clinic_support import drop_clinic_intake, join_author_pool, local_session, not_dictation_anchor
 from tests.test_cov_recordings_write import _do_upload, _upload_mocks
 from tests.test_recording_sessions import _login
 
@@ -62,7 +62,6 @@ def world():
         for uid in made["users"]:
             ClinicAccountPolicy.query.filter_by(user_id=uid).delete()
             Notification.query.filter_by(user_id=uid).delete()
-            APIToken.query.filter_by(user_id=uid).delete()
             Recording.query.filter_by(user_id=uid).delete()
             User.query.filter_by(id=uid).delete()
         db.session.commit()
@@ -209,9 +208,7 @@ def test_a_recording_made_in_the_app_is_kept_at_the_end(world):
 def test_an_api_token_cannot_claim_a_recording_was_made_in_the_app(world):
     u = world["user"](quota_mb=1)
     world["rec"](u, MB)
-    plain = f"tok-{secrets.token_urlsafe(12)}"
-    db.session.add(APIToken(user_id=u.id, token_hash=hash_legacy_token(plain), name="t"))
-    db.session.commit()
+    plain = f"tok-{secrets.token_urlsafe(12)}"  # any bearer string: no API token is accepted
     with _upload_mocks(_staging()), app.test_client() as c:
         resp = c.post("/upload", headers={"Authorization": f"Bearer {plain}"},
                       data={"file": (io.BytesIO(b"\x00" * 4096), "a.mp3"), "from_recorder": "true"},
@@ -311,9 +308,9 @@ def test_users_see_their_usage(world):
     _login(client, u)
     body = client.get("/api/account/storage").get_json()
     assert body["used_bytes"] == 2 * MB and body["quota_bytes"] == 10 * MB
-    page = client.get("/account")
-    assert page.status_code == 200 and b'id="account-storage"' in page.data
-    me = client.get("/api/v1/users/me").get_json()
+    # The account page no longer shows usage (owner Q-ACCOUNT-SIMPLE); the API stays.
+    assert client.get("/account").status_code == 200
+    me =client.get("/api/v1/users/me").get_json()
     assert me["storage"] == {"used_bytes": 2 * MB, "quota_bytes": 10 * MB, "available_bytes": 8 * MB}
 
 
@@ -331,8 +328,9 @@ def test_the_header_meter_reports_storage_only_with_a_quota(world):
 
 
 def test_storage_figures_follow_the_interface_language(world):
-    """The header meter and the Account page format sizes for the user's
-    interface language (#481): a decimal comma in German."""
+    """The header meter formats sizes for the user's interface language (#481):
+    a decimal comma in German. The account page check left with the usage
+    section (owner Q-ACCOUNT-SIMPLE)."""
     u = world["user"](quota_mb=10)
     u.ui_language = "de"
     db.session.commit()
@@ -341,5 +339,3 @@ def test_storage_figures_follow_the_interface_language(world):
     _login(client, u)
     storage = client.get("/api/user/token-budget").get_json()["storage"]
     assert storage["used_label"] == "1,5 MB" and storage["quota_label"] == "10 MB"
-    page = client.get("/account").get_data(as_text=True)
-    assert '"used": "1,5 MB", "quota": "10 MB"' in page

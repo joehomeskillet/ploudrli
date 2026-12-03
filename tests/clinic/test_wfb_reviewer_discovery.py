@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 
 from src.app import app, db
-from src.clinic import pools, revisions, workflow, worklist_entries
+from src.clinic import pools, recipient_defaults, revisions, workflow, worklist_entries
 from src.clinic.acceptance_policy import SCOPE_DICTATION, AcceptanceLedger
 from src.clinic.identity import create_tables as _create_identity_tables
 from src.clinic.models import ClinicAudioRevision, ClinicContextRevision, ClinicDictation, ClinicOriginal
@@ -75,10 +75,12 @@ def _scene():
         (beta.id, ("view", "release")),
         (gamma.id, ("view", "release")),
         (viewer.id, ("view", "release")),
-        (schreib.id, ("view", "edit", "release")),
     ):
         pools.allow(user_id, "all", actor_id=admin.id, actions=actions)
-    return dict(admin=admin.id, alpha=alpha.id, schreib=schreib.id, beta=beta.id, gamma=gamma.id,
+    for writer in (schreib, typist):
+        pools.allow(writer.id, "pool", pool_id=author_pool.id, actor_id=admin.id, actions=("view", "edit"))
+    recipient_defaults.set_default(alpha.id, "staff_pool", actor_id=alpha.id, expected_version=0, target_ids=[staff.id])
+    return dict(admin=admin.id, alpha=alpha.id, schreib=schreib.id, beta=beta.id, gamma=gamma.id, staff=staff.id,
                 typist=typist.id, lead=lead.id, viewer=viewer.id, pool=author_pool.id)
 
 
@@ -94,6 +96,7 @@ def _case(scene):
     db.session.flush()
     for trigger in ("send_offline", "recognition_done"):
         workflow.transition(db.session(), item.id, trigger)
+    workflow.store_routing_target(db.session(), item.id, actor_id=alpha)
     original = ClinicOriginal(dictation_id=item.id, content_hash="a" * 64, size_bytes=1,
                               storage_key="k", receipt="r", origin_ref="o")
     db.session.add(original)
@@ -188,11 +191,19 @@ def _ui_cycle(_tmp):
 
     schreib, schreib_token = _client(scene["schreib"])
     held = _lease(schreib, schreib_token, waiting)
-    rule_id, _review = _rule_id(schreib, schreib_token, waiting)
-    submitted = _command(schreib, schreib_token, waiting, "request_acceptance", {
-        "text_revision_id": case["head"], "context_revision_id": case["context"],
-        "acceptance_rule_id": rule_id})
+    rule_id, review = _rule_id(schreib, schreib_token, waiting)
+    assert "submit" in review["allowed_actions"]
+    assert "release" not in review["allowed_actions"]
+    payload = {"text_revision_id": case["head"], "context_revision_id": case["context"],
+               "acceptance_rule_id": rule_id}
+    other, other_token = _client(scene["typist"])
+    assert "submit" not in _rule_id(other, other_token, waiting)[1]["allowed_actions"]
+    assert _command(other, other_token, waiting, "request_acceptance", payload).json["code"] == "POLICY_DENIED"
+    submitted = _command(schreib, schreib_token, waiting, "request_acceptance", payload)
     assert submitted.status_code == 200, submitted.get_data(as_text=True)[:400]
+    self_decision = _command(schreib, schreib_token, waiting, "decide_acceptance",
+                             {"text_revision_id": case["head"], "decision": "accept"})
+    assert self_decision.status_code == 403 and self_decision.json["code"] == "POLICY_DENIED"
     _release_lease(schreib, schreib_token, waiting, held)
 
     with app.app_context():
@@ -273,6 +284,21 @@ def _ui_cycle(_tmp):
     with app.app_context():
         assert db.session.get(workflow.ClinicWorkflowDictation, waiting).status == workflow.ACCEPTED
         assert waiting not in _ids(scene["beta"])
+
+
+    # A saved assignment must not carry an edit-only submission right across a change of Sekretariat.
+    with app.app_context():
+        another = _case(scene)
+        new_team = pools.create_staff_pool("Weiteres Sekretariat", actor_id=scene["admin"])
+        pools.link_staff_pool(scene["pool"], new_team.id, actor_id=scene["admin"])
+        pools.add_staff_member(new_team.id, scene["schreib"], actor_id=scene["admin"])
+        pools.remove_staff_member(scene["staff"], scene["schreib"], actor_id=scene["admin"])
+    rule_id, review = _rule_id(schreib, schreib_token, another["id"])
+    assert "submit" not in review["allowed_actions"]
+    denied = _command(schreib, schreib_token, another["id"], "request_acceptance", {
+        "text_revision_id": another["head"], "context_revision_id": another["context"],
+        "acceptance_rule_id": rule_id})
+    assert denied.status_code == 403 and denied.json["code"] == "POLICY_DENIED"
 
 
 def test_beta_finds_the_waiting_case_and_a_new_correction_needs_acceptance(tmp_path):

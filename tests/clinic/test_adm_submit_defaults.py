@@ -119,7 +119,7 @@ def _exercise_submit_defaults():
     assert_rejected(take_id, 403, 'ERROR', json=take_body)
     sent_take = send(take, take_id, json=take_body)
     assert sent_take.status_code == 200, sent_take.json
-    assert sent_take.json['direct_destination'] == 'Schreibdienst (typist)'
+    assert sent_take.json['direct_destination'] == 'Sekretariat (typist)'
     assert send(take, take_id, json=take_body).json == sent_take.json
 
     with app.app_context():

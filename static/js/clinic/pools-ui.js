@@ -20,21 +20,21 @@ export const POOL_TYPES = Object.freeze({
 
 const LABELS = {
     'clinic.pools.title': 'Pools verwalten',
-    'clinic.pools.description': 'Autoren- und Schreibpools mit ihren Mitgliedern. Änderungen gelten sofort und werden mit dem Stand abgeglichen.',
+    'clinic.pools.description': 'Autorenpools und Sekretariate mit ihren Mitgliedern. Änderungen gelten sofort und werden mit dem Stand abgeglichen.',
     'clinic.pools.leadTitle': 'Meine Teams',
-    'clinic.pools.leadDescription': 'Hier sehen Sie die Zahlen für die Schreibteams, die Sie leiten.',
+    'clinic.pools.leadDescription': 'Hier sehen Sie die Zahlen für die Sekretariate, die Sie leiten.',
     'clinic.pools.openDictations': 'Offene Diktate',
     'clinic.pools.linkedAuthorPools': 'Zugeordnete Diktierteams',
     'clinic.pools.usageUnavailable': 'Nutzungszahlen konnten nicht geladen werden.',
     'clinic.pools.loading': 'Teams werden geladen …',
     'clinic.pools.reloaded': 'Aktueller Stand geladen.',
     'clinic.pools.authorTeams': 'Diktierteams',
-    'clinic.pools.staffTeams': 'Schreibteams',
+    'clinic.pools.staffTeams': 'Sekretariate',
     'clinic.pools.noTeams': 'Keine Teams vorhanden.',
     'clinic.pools.noPools': 'Keine Pools vorhanden.',
     'clinic.pools.userId': 'Kontonummer',
     'clinic.pools.author': 'Autorenpools',
-    'clinic.pools.staff': 'Schreibkräfte-Pools',
+    'clinic.pools.staff': 'Sekretariate',
     'clinic.pools.members': 'Mitglieder',
     'clinic.pools.add': 'Mitglied hinzufügen',
     'clinic.pools.addLabel': 'Kontonummer des neuen Mitglieds',
@@ -46,15 +46,17 @@ const LABELS = {
     'clinic.pools.retry': 'Erneut versuchen',
     'clinic.pools.empty': 'Keine Mitglieder',
     'clinic.pools.stale': 'Laden Sie die Pools neu und wiederholen Sie die Änderung.',
+    'clinic.pools.revision': 'Stand',
 };
 
 export function label(key) {
+    if (Object.hasOwn(LABELS, key)) return LABELS[key];
     const i18n = typeof window !== 'undefined' ? window.i18n : undefined;
     if (i18n && typeof i18n.t === 'function') {
         const text = i18n.t(key);
         if (text && text !== key) return text;
     }
-    return LABELS[key] || key;
+    return key;
 }
 
 function newId() {

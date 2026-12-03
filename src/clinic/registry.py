@@ -61,6 +61,10 @@ MODEL_MODULES = (
     "text_blocks",
     "recording_templates",
     "dictation_documents",
+    "keycloak_mappings",
+    "opencloud_operations",
+    "opencloud_identity",
+    "keycloak_session",
 )
 
 

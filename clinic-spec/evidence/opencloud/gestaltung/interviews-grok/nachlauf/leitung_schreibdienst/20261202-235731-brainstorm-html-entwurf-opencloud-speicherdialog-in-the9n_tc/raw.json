@@ -1,0 +1,16 @@
+{
+  "results": {
+    "leitung_schreibdienst": {
+      "name": "Petra Zimmermann",
+      "text": "Aus der Leitung Schreibdienst, vier Anforderungen.\n\n1. Muss — «Word herunterladen» und «In OpenCloud speichern…» deutlich trennen, je mit einem Satz: «auf diesen Computer» beziehungsweise «in die gewählte Ablage». Grund: Sonst liegt ein Austrittsbericht privat statt im Team, oder umgekehrt.\n2. Muss — Vor dem Speichern Pfad, Dateiname, Format und «Schreiben erlaubt» oder «nur lesen» sichtbar halten; nichts automatisch wählen. Grund: 00142 und der Nachbarordner 142 sind zwei Fälle, und was nicht sichtbar ist, kann ich nicht führen.\n3. Muss — Nach Speichern klar «Gespeichert» oder «Nicht gespeichert, bitte prüfen», auch bei Doppelklick, Unterbruch oder gleichem Namen; gleicher Name fragt nach, statt still zu überschreiben. Grund: Ein ungewisser Status ist für uns eine offene Frist.\n4. Soll — Word (.docx) als Vorgabe, Markdown nur mit dem Hinweis «nicht für Hausarzt oder Versicherung». Grund: GP, Kasse und Gutachten arbeiten mit Word; «Markdown» würde ich nicht antasten.\n\nZwei Risiken: Ein Ordner nur mit Leserecht lässt sich öffnen und wirkt beschreibbar, speichert aber nicht. Persönliche Ablage, Klinik, Teams und ein freigegebener fremder Ordner sehen gleich aus; ohne die Beschriftung «Persönlich / Team Hauptklinik / nur lesen» landet die Kopie am falschen Ort. Stolperstein: das Wort «Vault» — ich erwarte «Ablage»."
+    }
+  },
+  "stats": {
+    "input_tokens": 11890,
+    "output_tokens": 4942,
+    "total_tokens": 16832,
+    "model_calls": 2,
+    "cached_calls": 0
+  },
+  "subject": "HTML-Entwurf OpenCloud-Speicherdialog in Ploudrli – zwölf Rollen wählen ihren eigenen Ablageort"
+}

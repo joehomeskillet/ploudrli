@@ -56,7 +56,7 @@ export const TEXT = Object.freeze({
     searchLabel: 'Suche',
     searchPlaceholder: 'Titel, Person, Fall-ID …',
     periodAny: 'Gesamter Zeitraum',
-    pending: 'Noch nicht beim Schreibdienst',
+    pending: 'Noch nicht beim Sekretariat',
     notSent: 'Nicht gesendet',
     receiptOpen: 'Empfang offen',
     pendingSaved: 'Diese Aufnahmen sind gespeichert.',
@@ -108,12 +108,12 @@ export const TEXT = Object.freeze({
     open: 'Öffnen',
     time: 'Zeit',
     author: 'Diktiert von',
-    pool: 'Schreibdienst',
+    pool: 'Sekretariat',
     lease: 'Übernahme',
     status: 'Status',
     duration: 'Dauer',
     caseId: 'Fallnummer',
-    noPool: 'Kein Schreibteam zugeordnet',
+    noPool: 'Kein Sekretariat zugeordnet',
     noAuthor: 'Unbekannt',
     none: '–',
     apply: 'Filter anwenden',
@@ -121,9 +121,9 @@ export const TEXT = Object.freeze({
     resetFilters: 'Filter zurücksetzen',
     filters: 'Filter',
     authorId: 'Diktiert von',
-    poolId: 'Schreibdienst',
+    poolId: 'Sekretariat',
     authorAny: 'Alle Diktierenden',
-    poolAny: 'Alle Schreibdienste',
+    poolAny: 'Alle Sekretariate',
     statusAny: 'Alle Status',
     range: 'Zeitraum',
     countOne: '1 Aufnahme',
@@ -254,13 +254,13 @@ function nextStep(item, pools, userId) {
         if (item.assignee) {
             return mine(item.assignee) ? act(step) : wait(nameOf(item.assignee) ? 'Bei ' + nameOf(item.assignee) : 'Einer anderen Person zugeteilt');
         }
-        if (pools.length) return wait('Schreibdienst ist zuständig');
+        if (pools.length) return wait('Sekretariat ist zuständig');
         return wait('Wartet auf eine Zuteilung');
     };
     switch (item.workflow_status) {
         case 'aufgabe': return wait('Aufgabe geplant');
         case 'neu_angelegt':
-            return mine(item.dictated_by) ? act('Diktat an den Schreibdienst senden')
+            return mine(item.dictated_by) ? act('Diktat an das Sekretariat senden')
                 : wait(nameOf(item.dictated_by) ? 'Entwurf bei ' + nameOf(item.dictated_by) : 'Noch nicht gesendet');
         case 'vorbereitung_offline':
         case 'vorbereitung_online': return wait('Das System bereitet das Diktat vor');
@@ -333,6 +333,7 @@ export function toViewRow(item, userId) {
         key: String(item.dictation_id),
         dictationId: item.dictation_id == null ? '' : String(item.dictation_id),
         canCorrect: item.viewer_can_correct === true,
+        sentToStaff: isReport && own && item.sent_to_staff === true,
         inWorklist,
         worklistReason,
         reference,
@@ -353,7 +354,7 @@ export function toViewRow(item, userId) {
         poolText,
         originalStored: item.original_stored === true,
         audience: sharedTeams.length ? (own ? 'Sie' : 'Diktierende Person')
-            + ' und ' + (sharedTeams.length === 1 ? 'Schreibteam ' : 'Schreibteams ') + sharedTeams.join(', ') : '',
+            + ' und ' + (sharedTeams.length === 1 ? 'Sekretariat ' : 'Sekretariate ') + sharedTeams.join(', ') : '',
         leaseHolder: nameOf(item.lease_holder) || TEXT.none,
         status: Object.hasOwn(STATUS_LABELS, item.workflow_status) ? badge.label : TEXT.unknownStatus,
         statusStyle: badge.style,
@@ -566,7 +567,7 @@ export function createRecordingsController(options) {
         if (count === unsentCount) return count === 1 ? 'Sie haben 1 Diktat, das noch nicht gesendet ist.'
             : 'Sie haben ' + count + ' Diktate, die noch nicht gesendet sind.';
         if (!unsentCount) return 'Für ' + count + (count === 1 ? ' Diktat fehlt' : ' Diktate fehlt')
-            + ' noch die Bestätigung vom Schreibdienst.';
+            + ' noch die Bestätigung vom Sekretariat.';
         return count + ' Diktate warten auf Versand oder Bestätigung.';
     }
 
@@ -735,10 +736,11 @@ export function createRecordingsController(options) {
     /** Reports the row to the page with the same payload the worklist uses. */
     function open(row, mode) {
         if (disposed || !row || !row.dictationId) return false;
-        if (mode === 'correction' && !row.canCorrect) return false;
+        if (mode === 'correction' && (!row.canCorrect || row.sentToStaff)) return false;
         persist();
         if (typeof options.onOpen === 'function') {
-            const payload = { dictationId: row.dictationId, mode: mode ?? getOpenMode({ status: row.workflowStatus }, user.role) };
+            const payload = { dictationId: row.dictationId, mode: row.sentToStaff ? 'details'
+                : mode ?? getOpenMode({ status: row.workflowStatus }, user.role) };
             if (isPrivateRecordingType(row.recordingType)) Object.assign(payload, {
                 mode: 'private', recordingType: row.recordingType, authorUserId: row.authorId,
             });

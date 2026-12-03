@@ -126,7 +126,8 @@ describe('post-recording review and mobile delivery', () => {
         }
     });
 
-    it.each(recordingTypes)('opens a saved desktop %s in the editor after showing confirmation', async (type) => {
+    // Owner Q-PC-AUTOSEND changed the desktop Bericht (see the auto-send test below); private takes still open the editor.
+    it.each(privateTypes)('opens a saved desktop %s in the editor after showing confirmation', async (type) => {
         vi.useFakeTimers();
         const rec = recorder(async () => ({ dictation_id: 'recorded', recording_type: type }));
         const { c, onOpen } = make({ recorder: rec, options: {
@@ -134,7 +135,7 @@ describe('post-recording review and mobile delivery', () => {
         } });
         await toReview(c, type);
         expect(c.model()).toMatchObject({ saveConfirmed: true, canConfirm: false,
-            savedRouting: type === 'bericht' ? 'Versand ans Sekretariat ausstehend' : 'Nur für mich sichtbar · nicht gesendet' });
+            savedRouting: 'Nur für mich sichtbar · nicht gesendet' });
         await vi.advanceTimersByTimeAsync(1499);
         expect(onOpen).not.toHaveBeenCalled();
         await vi.advanceTimersByTimeAsync(1);
@@ -147,7 +148,8 @@ describe('post-recording review and mobile delivery', () => {
         await c.dispose();
     });
 
-    it.each(privateTypes)('automatically saves %s privately and returns to ready without starting a recording', async (type) => {
+    // Owner Q-SUMMARY: the result stays until «Weitere Aufnahme starten» (was: automatic return after 3 s).
+    it.each(privateTypes)('automatically saves %s privately and keeps the result until the author taps', async (type) => {
         vi.useFakeTimers();
         const rec = recorder(async () => ({ dictation_id: 'private', recording_type: type }));
         const client = reportClient();
@@ -160,7 +162,9 @@ describe('post-recording review and mobile delivery', () => {
             // owner 2026-11-30: every recording type starts with recognition on
             savedRouting: 'Nur für mich sichtbar · nicht gesendet', savedText: 'Text wird erstellt' });
         expect(await c.sendReviewed()).toMatchObject({ ok: false });
-        await vi.advanceTimersByTimeAsync(3000);
+        await vi.advanceTimersByTimeAsync(30_000);
+        expect(c.model()).toMatchObject({ saveConfirmed: true, privateSaved: true, canStartAnother: true });
+        expect(c.another()).not.toMatchObject({ ok: false });
         expect(c.model()).toMatchObject({ phase: 'title', created: null, canStart: true });
         expect(rec.startRecording).toHaveBeenCalledOnce();
         expect(client.request).not.toHaveBeenCalled();
@@ -179,6 +183,79 @@ describe('post-recording review and mobile delivery', () => {
         await c.dispose();
     });
 
+    // Q-PHONE-FALLBACK (owner 2026-11-30): no stored default, the phone sends to the author-pool route.
+    it('sends a phone report without a stored default to the pool route shown at the start', async () => {
+        const send = vi.fn(() => ({ outcome: 'ok', data: {
+            dictation_id: 'report', status: 'zu_schreiben', routing_target: { label: 'Alle berechtigten Schreibkräfte' },
+        } }));
+        const client = reportClient({ defaultLabel: 'Alle berechtigten Schreibkräfte', defaultVersion: 0, send });
+        const rec = recorder(async () => ({ dictation_id: 'report', recording_type: 'bericht' }));
+        const { c } = make({ recorder: rec, options: {
+            client, draftMetadata: true, inlineReview: true, isPhone: () => true, preflightOnMount: true,
+            fetchPreflight: async () => ({ ok: true, json: async () => ({
+                routable: true, staff_service_names: ['Sekretariat Bern'],
+                pool_route: { names: ['Sekretariat Bern'], version: 0 },
+            }) }),
+        } });
+        try {
+            await c.checkRouting();
+            expect(c.model().mobileDestination).toBe('Geht nach dem Speichern automatisch an: Sekretariat Bern');
+            await toReview(c);
+            expect(c.model()).toMatchObject({ saveConfirmed: true, phase: 'submitted',
+                savedRouting: 'Beim Sekretariat eingegangen', mobileStatus: 'Ans Sekretariat gesendet' });
+            expect(send).toHaveBeenCalledOnce();
+            expect(send.mock.calls[0][0].body).toMatchObject({ expected_version: 0 });
+            expect(send.mock.calls[0][0].body.override).toBeUndefined();
+        } finally {
+            await c.dispose();
+        }
+    });
+
+    it('keeps a phone report as a draft when a default was stored after the pool route was shown', async () => {
+        const client = reportClient({ defaultLabel: 'Sekretariat Nord', defaultVersion: 1 });
+        const rec = recorder(async () => ({ dictation_id: 'report', recording_type: 'bericht' }));
+        const { c } = make({ recorder: rec, options: {
+            client, draftMetadata: true, inlineReview: true, isPhone: () => true, preflightOnMount: true,
+            fetchPreflight: async () => ({ ok: true, json: async () => ({
+                routable: true, pool_route: { names: ['Sekretariat Bern'], version: 0 },
+            }) }),
+        } });
+        try {
+            await c.checkRouting();
+            await toReview(c);
+            expect(c.model()).toMatchObject({ saveConfirmed: true, savedRouting: 'Versand ans Sekretariat ausstehend' });
+            expect(client.request.mock.calls.some(([path]) => path.endsWith('/send'))).toBe(false);
+        } finally {
+            await c.dispose();
+        }
+    });
+
+    it('keeps the no-route draft hint on the phone until the author taps for another recording', async () => {
+        vi.useFakeTimers();
+        const client = reportClient({ defaultLabel: null, defaultVersion: 0 });
+        const rec = recorder(async () => ({ dictation_id: 'report', recording_type: 'bericht' }));
+        const { c } = make({ recorder: rec, options: {
+            client, draftMetadata: true, inlineReview: true, isPhone: () => true, preflightOnMount: true,
+            fetchPreflight: async () => ({ ok: true, json: async () => ({ routable: false, can_save_report: true }) }),
+        } });
+        try {
+            await c.checkRouting();
+            expect(c.model().mobileDestination)
+                .toBe('Kein Sekretariat hinterlegt – wird nur als Entwurf gespeichert. Nichts wird gesendet.');
+            await toReview(c);
+            const held = { saveConfirmed: true, canStartAnother: true,
+                mobileStatus: 'Noch nicht gesendet: kein Sekretariat hinterlegt.' };
+            expect(c.model()).toMatchObject(held);
+            await vi.advanceTimersByTimeAsync(30_000);
+            expect(c.model()).toMatchObject(held);
+            expect(client.request.mock.calls.some(([path]) => path.endsWith('/send'))).toBe(false);
+            expect(c.another()).not.toMatchObject({ ok: false });
+            expect(c.model()).toMatchObject({ saveConfirmed: false, mobileStatus: '' });
+        } finally {
+            await c.dispose();
+        }
+    });
+
     it('keeps the verified take when the server refuses to send a phone report', async () => {
         const client = reportClient({ send: () => ({ outcome: 'conflict', code: 'NO_STAFF_POOL' }) });
         const rec = recorder(async () => ({ dictation_id: 'report', recording_type: 'bericht' }));
@@ -191,6 +268,101 @@ describe('post-recording review and mobile delivery', () => {
         expect(onOpen).not.toHaveBeenCalled();
         expect(rec.uploadRecordedAudio).toHaveBeenCalledOnce();
         await c.dispose();
+    });
+
+    it('keeps «Noch nicht gesendet» on the phone until the author taps (owner Q-UX-PANEL B3)', async () => {
+        vi.useFakeTimers();
+        const client = reportClient({ defaultLabel: null, defaultVersion: 1 });
+        const rec = recorder(async () => ({ dictation_id: 'report', recording_type: 'bericht' }));
+        const { c } = make({ recorder: rec, options: {
+            client, draftMetadata: true, inlineReview: true, isPhone: () => true,
+        } });
+        try {
+            await toReview(c);
+            await vi.advanceTimersByTimeAsync(10000);
+            expect(c.model()).toMatchObject({ saveConfirmed: true, canStartAnother: true,
+                mobileStatus: 'Noch nicht gesendet: kein Sekretariat hinterlegt.' });
+            expect(rec.startRecording).toHaveBeenCalledOnce();
+        } finally {
+            await c.dispose();
+        }
+    });
+
+    // C8-M38 / owner Q-PC-AUTOSEND: on the PC a Bericht is announced before recording and sent after «Aufnahme beenden».
+    it('sends a desktop report automatically after stop and keeps the result until the author taps', async () => {
+        vi.useFakeTimers();
+        const client = reportClient();
+        const rec = recorder(async () => ({ dictation_id: 'report', recording_type: 'bericht' }));
+        const { c, onOpen } = make({ recorder: rec, options: {
+            client, draftMetadata: true, inlineReview: true, isPhone: () => false, oneButton: true, preflightOnMount: true,
+            fetchPreflight: async () => ({ ok: true, json: async () => ({
+                routable: true, default_secretariat: { names: ['Sekretariat Bern'], version: 1 },
+            }) }),
+        } });
+        try {
+            await c.checkRouting();
+            expect(c.model().mobileDestination).toBe('Geht nach dem Speichern automatisch an: Sekretariat Bern');
+            await toReview(c);
+            const sent = { saveConfirmed: true, mobileCompletion: true, phase: 'submitted', canStartAnother: true,
+                savedRouting: 'Beim Sekretariat eingegangen', mobileStatus: 'Ans Sekretariat gesendet' };
+            expect(c.model()).toMatchObject(sent);
+            expect(client.request.mock.calls.filter(([path]) => path.endsWith('/send'))).toHaveLength(1);
+            await vi.advanceTimersByTimeAsync(30_000);
+            expect(c.model()).toMatchObject(sent);
+            expect(onOpen).not.toHaveBeenCalled();
+            expect(c.another()).not.toMatchObject({ ok: false });
+            expect(c.model()).toMatchObject({ saveConfirmed: false, created: null });
+        } finally {
+            await c.dispose();
+        }
+    });
+
+    it('keeps the sent phone report on screen instead of returning after a few seconds (Q-SUMMARY)', async () => {
+        vi.useFakeTimers();
+        const client = reportClient();
+        const rec = recorder(async () => ({ dictation_id: 'report', recording_type: 'bericht' }));
+        const { c } = make({ recorder: rec, options: {
+            client, draftMetadata: true, inlineReview: true, isPhone: () => true, oneButton: true, preflightOnMount: true,
+            fetchPreflight: async () => ({ ok: true, json: async () => ({
+                routable: true, default_secretariat: { names: ['Sekretariat Bern'], version: 1 },
+            }) }),
+        } });
+        try {
+            await c.checkRouting();
+            await toReview(c);
+            await vi.advanceTimersByTimeAsync(60_000);
+            expect(c.model()).toMatchObject({ saveConfirmed: true, phase: 'submitted', mobileStatus: 'Ans Sekretariat gesendet' });
+            expect(rec.startRecording).toHaveBeenCalledOnce();
+        } finally {
+            await c.dispose();
+        }
+    });
+
+    it('lists the routed Sekretariat with «Ton und Text» because the pool rule lets it play the audio (Q-F3)', async () => {
+        const client = reportClient();
+        const { c } = make({ options: { client, draftId: 'report', draftMetadata: true, inlineReview: true, reportEditor: true } });
+        try {
+            await c.loadDraft();
+            await c.prepareSubmit();
+            expect(c.model().targetAudience).toEqual(serviceAudience);
+            expect(c.fullAccess(serviceAudience[0])).toBe(true);
+            expect(c.fullAccess({ name: 'Andere', teams: ['Sekretariat Nord'], audio: false, text: true })).toBe(false);
+            expect(source()).toContain("c.fullAccess(entry) ? 'Ton und Text' : entry.audio ? 'Nur Ton' : 'Nur Text'");
+        } finally {
+            await c.dispose();
+        }
+    });
+
+    it('shows the destination, the summary and «Weitere Aufnahme starten» on the PC too', () => {
+        expect(source()).not.toContain('Ans Sekretariat senden Sie am Schreibplatz.');
+        expect(source()).not.toContain("'Versand am Schreibplatz'");
+        expect(source()).toContain('<SavedSummary v-if="client && m.created && (recorderOnly || !m.privateTake)"');
+        expect(source()).toContain('<div v-if="recorderOnly || !m.privateTake" class="recorder-complete-actions recorder-review-bar">');
+    });
+
+    it('labels the send button the same before and after the target loads (owner Q-UX-PANEL B9)', () => {
+        expect(source()).toContain('@click="sendReviewed">Ans Sekretariat senden</button>');
+        expect(source()).not.toContain("'An ' + m.targetTeam + ' senden'");
     });
 
     it.each([
@@ -423,7 +595,7 @@ describe('recording view controller', () => {
         expect((await c.sendRecording()).ok).toBe(false);
         await vi.runAllTimersAsync();
         expect(c.model()).toMatchObject({ phase: 'sent', canSubmit: true,
-            message: 'Aufnahme gespeichert. Einreichung nicht bestätigt.', plannedDestination: 'Vorgesehen: Schreibdienst Süd' });
+            message: 'Aufnahme gespeichert. Einreichung nicht bestätigt.', plannedDestination: 'Vorgesehen: Süd' });
         expect(await c.submit()).toEqual({ ok: true });
         expect(rec.uploadRecordedAudio).toHaveBeenCalledOnce();
         expect(client.request.mock.calls.slice(1)).toEqual(Array(3).fill([
@@ -538,7 +710,7 @@ describe('recording view controller', () => {
         expect(c.model()).toMatchObject({ phase: 'submitting', localVisibility: '', submittedVisibility: '' });
         expect(await retry).toEqual({ ok: true });
         expect(c.model().recordingReceipt).toEqual({
-            title: saved.title, duration: '01:05', availableServices: 'Für diesen Bericht verfügbar: Schreibdienst Nord',
+            title: saved.title, duration: '01:05', availableServices: 'Für diesen Bericht verfügbar: Nord',
         });
         expect(c.model()).toMatchObject({ showStatusBySend: false, plannedDestination: '' });
         expect(c.model()).toMatchObject({
@@ -593,7 +765,7 @@ describe('recording view controller', () => {
         expect(c.model()).toMatchObject({
             phase: 'sent', localVisibility: '', submittedVisibility: '',
             draftVisibility: 'Entwurf gespeichert. Noch nicht eingereicht.', audience: null,
-            plannedDestination: 'Für diesen Bericht verfügbar: Schreibdienst Süd',
+            plannedDestination: 'Für diesen Bericht verfügbar: Süd',
         });
         expect(request.mock.calls.map(([path]) => path)).toEqual([
             '/dictations/draft-7/detail', '/dictations/draft-7/acceptance-policy',
@@ -1177,10 +1349,10 @@ describe('file upload path', () => {
     });
 
     it.each([
-        ['bericht', { mode: 'staff_pool', label: 'Schreibteam Bern' }, 'Ziel beim Einreichen: Schreibteam Bern'],
+        ['bericht', { mode: 'staff_pool', label: 'Sekretariat Bern' }, 'Ziel beim Einreichen: Sekretariat Bern'],
         ['bericht', { mode: 'self_correction', label: 'Eigene Korrektur' }, 'Sie korrigieren den Bericht selbst.'],
-        ['bericht', null, 'Der Schreibdienst konnte noch nicht bestätigt werden.'],
-        ['sitzung', { mode: 'staff_pool', label: 'Schreibteam Bern' }, 'Die Aufnahme bleibt bei Ihnen.'],
+        ['bericht', null, 'Das Sekretariat konnte noch nicht bestätigt werden.'],
+        ['sitzung', { mode: 'staff_pool', label: 'Sekretariat Bern' }, 'Die Aufnahme bleibt bei Ihnen.'],
         ['patientengespraech', null, 'Die Aufnahme bleibt bei Ihnen.'],
         ['notiz', null, 'Nur für Sie sichtbar. Bitte keine Patientendaten.'],
     ])('uses the matching confirmation copy for %s and target %j', async (type, target, copy) => {

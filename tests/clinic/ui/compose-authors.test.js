@@ -167,7 +167,7 @@ describe('authors view composition', () => {
     it('uses german labels, table semantics and the one-pool rule', () => {
         expect(LABELS.columns.name).toBe('Anzeigename');
         expect(LABELS.columns.status).toBe('Kontostatus');
-        expect(LABELS.noStaffPool).toBe('Kein Pool zugewiesen');
+        expect(LABELS.noStaffPool).toBe('Kein Sekretariat zugeordnet');
         expect(LABELS.ruleOnePool).toContain('höchstens einem Autorenpool');
         expect(AUTHORS_TEMPLATE).toContain('scope="col"');
         expect(AUTHORS_TEMPLATE).toContain('scope="row"');

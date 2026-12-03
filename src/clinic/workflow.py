@@ -532,10 +532,6 @@ def _flag(value: bool, code: str) -> bool:
 
 
 _ROUTING_MODES = frozenset(("all_eligible", "person", "staff_pool", "self_correction"))
-_ROUTING_LABELS = {
-    "all_eligible": "Alle berechtigten", "person": "Person",
-    "staff_pool": "Schreibdienst", "self_correction": "Selbstkorrektur",
-}
 
 
 @dataclass(frozen=True)
@@ -594,7 +590,7 @@ def routing_target_label(target: RoutingTarget | Assignment) -> str:
 
     if target.mode == "staff_pool":
         team = db.session.get(ClinicStaffPool, target.target_ids[0]) if target.target_ids else None
-        return (team.name if team else None) or "Schreibteam nicht mehr verfügbar"
+        return (team.name if team else None) or "Sekretariat nicht mehr verfügbar"
     users = User.query.filter(User.id.in_(target.recipient_user_ids)).all()
     names = sorted(filter(None, map(display_name, users)), key=str.casefold)
     if target.mode == "person":
@@ -604,14 +600,15 @@ def routing_target_label(target: RoutingTarget | Assignment) -> str:
 
 
 def routing_public(row: ClinicWorkflowDictation | None, *, named: bool = False) -> dict | None:
+    """Public routing target. The label is always a name, never a technical id (C8-B1 M5).
+
+    ``named`` is kept for existing callers; every caller now gets the readable label.
+    """
     target = None if row is None else read_routing_target(row)
     if target is None:
         return None
-    name = _ROUTING_LABELS[target.mode]
-    if target.mode in ("person", "staff_pool") and target.target_ids:
-        name = f"{name} {target.target_ids[0]}"
     return {
         "mode": target.mode, "target_ids": list(target.target_ids),
         "recipient_user_ids": list(target.recipient_user_ids), "default_version": target.default_version,
-        "label": routing_target_label(target) if named else f"{name} (Default v{target.default_version})",
+        "label": routing_target_label(target),
     }

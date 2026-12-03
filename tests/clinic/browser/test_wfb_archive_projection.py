@@ -281,8 +281,10 @@ def test_archive_projection_and_guarded_reopen(browser: Browser, tmp_path: Path,
             assert unchanged["binding"]["textRevisionId"] == before[3]
             assert _evidence(database, march) == before
 
-            _row(view, march).get_by_test_id("archive-reopen").click()
-            dialog = page.get_by_role("dialog", name="Diktat weiterbearbeiten", exact=True)
+            restore = _row(view, march).get_by_test_id("archive-reopen")
+            expect(restore).to_have_text("Wiederherstellen")  # owner Q-26: visible restore action in the archive
+            restore.click()
+            dialog = page.get_by_role("dialog", name="Diktat wiederherstellen", exact=True)
             reason = dialog.get_by_test_id("archive-reopen-reason")
             expect(reason).to_have_js_property("required", True)
             reason.fill(REASON)

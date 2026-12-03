@@ -2,9 +2,9 @@
 
 [Deutsch](../de/admin-guide/model-configuration.md)
 
-With `CLINIC_MODE` on, the current clinic build offers **Verwaltung → System → Modellwahl** for GPU transcription, CPU transcription and the dictation summary text model. These controls and revision-bound **KI-Zusammenfassung** are integrated features, not a separate preview. Deployment operators configure service addresses and credentials; active site administrators select model identifiers in the application.
+Ploudrli offers **Verwaltung → Betrieb → Weitere Einstellungen → Modellwahl** for GPU transcription, CPU transcription and the dictation summary text model. These controls and revision-bound **KI-Zusammenfassung** are integrated features, not a separate preview. Deployment operators configure service addresses and credentials; active site administrators select model identifiers in the application.
 
-Cloud ASR connectors and cloud fallback are not offered by the clinic fork. The OpenAI-compatible connector is retained for local services such as Speaches, not as an instruction to use a cloud service.
+Cloud ASR connectors and cloud fallback are not offered by Ploudrli. The OpenAI-compatible connector is retained for local services such as Speaches, not as an instruction to use a cloud service.
 
 ## Configure local services
 
@@ -27,7 +27,7 @@ Restart the application after deployment-environment changes. The model selectio
 
 ### Locality checks
 
-The `openai_whisper` connector and GPU target reject an empty or non-local base URL in clinic mode. The ASR rule accepts loopback, private and link-local addresses, single-label service names and names ending in `.local`, `.internal`, `.lan` or `.localhost`. The `asr_endpoint` connector does **not** enforce this locality check: operations must keep `ASR_BASE_URL` local. See [local ASR setup](whisperx-setup.md) for fallback, timeouts and service checks.
+The `openai_whisper` connector and GPU target always reject an empty or non-local base URL. The ASR rule accepts loopback, private and link-local addresses, single-label service names and names ending in `.local`, `.internal`, `.lan` or `.localhost`. The `asr_endpoint` connector does **not** enforce this locality check: operations must keep `ASR_BASE_URL` local. See [local ASR setup](whisperx-setup.md) for fallback, timeouts and service checks.
 
 `TEXT_MODEL_BASE_URL` and any configured `TRANSLATION_MODEL_BASE_URL` must be local.
 
@@ -36,7 +36,6 @@ For text models, local means loopback (`127.0.0.0/8`, `::1`), private networks (
 Example deployment values; replace the port and model placeholders with those of the local services:
 
 ```ini
-CLINIC_MODE=1
 TRANSCRIPTION_BASE_URL=http://speaches:8000/v1
 TRANSCRIPTION_API_KEY=not-needed-for-local
 TRANSCRIPTION_MODEL=<local-asr-model>
@@ -45,7 +44,7 @@ TEXT_MODEL_BASE_URL=http://llm:<port>/v1
 TEXT_MODEL_NAME=<local-text-model>
 ```
 
-Do not set `TEXT_MODEL_API_KEY` alone. Without an explicit base URL, the legacy client uses a hosted default. No text client is created if both the key and explicit base URL are absent. Some upstream example files still name hosted text services; they are not clinic-ready configurations.
+Do not set `TEXT_MODEL_API_KEY` alone. Without an explicit base URL, the legacy client uses a hosted default. No text client is created if both the key and explicit base URL are absent. The example files under `config/` select local services only.
 
 ## Use Modellwahl
 
@@ -78,7 +77,7 @@ Selections are read for new model requests. They do not reprocess completed work
 
 Each save is stored with a revision in `clinic_task_models` and emits `admin.setting.changed` through the audit service, without old/new model identifiers. The generic system-settings endpoint refuses writes to this key; use **Modellwahl**.
 
-The separate **Modellkatalog für die Aufnahme** panel in **Systemeinstellungen** describes the existing recording-model list. Its upstream discovery/save routes remain locked in clinic mode. A previously stored list/default still applies; this panel is not the task-model editor.
+The separate read-only list **Modelle für die Aufnahme** in **Systemeinstellungen** shows the stored recording-model list and its default. Its inherited discovery/save routes are refused. A previously stored list/default still applies; this list is not the task-model editor.
 
 ## Revision-bound dictation summaries
 

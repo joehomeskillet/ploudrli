@@ -136,7 +136,7 @@ describe('admin pools view: 403 and empty states', () => {
         expect(c.state.status).toBe('ready');
         expect(c.rows()).toEqual([]);
         expect(ADMIN_POOLS_TEMPLATE).toContain('data-testid="empty-state"');
-        expect(TEXT.empty).toBe('Noch keine Schreibkräfte-Pools.');
+        expect(TEXT.empty).toBe('Noch keine Sekretariate.');
     });
 
     it('shows a retryable error on a network failure', async () => {
@@ -320,9 +320,9 @@ describe('admin pools view: members by name search', () => {
 
 describe('admin pools view: German labels, accessibility, hygiene', () => {
     it('uses the V8 labels and no numeric id input', () => {
-        expect(TEXT.title).toBe('Schreibkräfte-Pools');
+        expect(TEXT.title).toBe('Sekretariate');
         expect(source()).not.toMatch(/Schreibpools/);
-        for (const label of ['Schreibkräfte-Pool anlegen', 'Deaktivieren', 'Mitglied entfernen', 'Gültig ab', 'Gültig bis', 'Verwendung']) {
+        for (const label of ['Sekretariat anlegen', 'Deaktivieren', 'Mitglied entfernen', 'Gültig ab', 'Gültig bis', 'Verwendung']) {
             expect(Object.values(TEXT)).toContain(label);
         }
         expect(ADMIN_POOLS_TEMPLATE).not.toContain('type="number"');

@@ -1,7 +1,7 @@
 /**
- * Composed admin view "Schreibkräfte-Pools" (V8 P10, PAR-ADM-003).
+ * Composed admin view "Sekretariate" (V8 P10, PAR-ADM-003).
  *
- * Staff pools (Schreibkräfte-Pools) are managed as their own groups, separate
+ * Staff pools (Sekretariate) are managed as their own groups, separate
  * from author pools. Existing building blocks carry the work and are not
  * re-implemented here:
  *   - pools-ui.js         createPoolsStore: membership read (GET /pools), member
@@ -39,20 +39,20 @@ export const SEARCH_LIMIT = 8;
 const KIND = 'staff';
 
 export const TEXT = Object.freeze({
-    title: 'Schreibkräfte-Pools',
+    title: 'Sekretariate',
     loading: 'Laden …',
-    empty: 'Noch keine Schreibkräfte-Pools.',
-    denied: 'Keine Berechtigung für die Verwaltung der Schreibkräfte-Pools.',
-    failed: 'Die Schreibkräfte-Pools konnten nicht geladen werden.',
+    empty: 'Noch keine Sekretariate.',
+    denied: 'Keine Berechtigung für die Verwaltung der Sekretariate.',
+    failed: 'Die Sekretariate konnten nicht geladen werden.',
     retry: 'Erneut versuchen',
     reload: 'Aktuellen Stand laden',
     stale: 'Der Stand ist veraltet. Bitte den aktuellen Stand laden und die Änderung wiederholen.',
-    listLabel: 'Schreibkräfte-Pools',
-    create: 'Schreibkräfte-Pool anlegen',
-    createName: 'Name des neuen Schreibkräfte-Pools',
+    listLabel: 'Sekretariate',
+    create: 'Sekretariat anlegen',
+    createName: 'Name des neuen Sekretariats',
     nameLabel: 'Name',
     rename: 'Umbenennen',
-    noSelection: 'Wählen Sie einen Schreibkräfte-Pool aus der Liste.',
+    noSelection: 'Wählen Sie ein Sekretariat aus der Liste.',
     statusActive: 'Aktiv',
     statusInactive: 'Deaktiviert',
     statusOutside: 'Aktiv, derzeit nicht zuweisbar',
@@ -61,7 +61,7 @@ export const TEXT = Object.freeze({
     validTo: 'Gültig bis',
     saveValidity: 'Gültigkeit speichern',
     members: 'Mitglieder',
-    noMembers: 'Der Pool ist nicht besetzt und kann keine Diktate bearbeiten.',
+    noMembers: 'Das Sekretariat ist nicht besetzt und kann keine Diktate bearbeiten.',
     unknownMember: 'Unbekanntes Konto',
     memberSearch: 'Benutzer nach Name suchen',
     searchNone: 'Kein passendes aktives Konto gefunden.',
@@ -81,24 +81,24 @@ export const TEXT = Object.freeze({
     usageUnavailable: 'Die Verwendung konnte nicht geladen werden.',
     deactivate: 'Deaktivieren',
     reactivate: 'Reaktivieren',
-    confirmDeactivate: 'Schreibkräfte-Pool deaktivieren?',
-    deactivateNote: 'Der Pool erhält keine neuen Diktate. Offene Diktate werden nicht automatisch umverteilt. Diktiert von bleibt unverändert.',
+    confirmDeactivate: 'Sekretariat deaktivieren?',
+    deactivateNote: 'Das Sekretariat erhält keine neuen Diktate. Offene Diktate werden nicht automatisch umverteilt. Diktiert von bleibt unverändert.',
     deactivateYes: 'Ja, deaktivieren',
     nameRequired: 'Bitte einen Namen eingeben.',
     validityOrder: 'Das Ende der Gültigkeit muss nach dem Beginn liegen.',
     keys: 'Tastatur: Esc bricht eine offene Rückfrage ab.',
     search: 'Suche',
-    searchPlaceholder: 'Pool oder Mitglied …',
+    searchPlaceholder: 'Sekretariat oder Mitglied …',
     resetFilter: 'Filter zurücksetzen',
-    filterEmpty: 'Keine passenden Pools.',
-    colPool: 'Schreibkräfte-Pool',
+    filterEmpty: 'Keine passenden Sekretariate.',
+    colPool: 'Sekretariat',
     colStatus: 'Status',
     colAction: 'Aktion',
     noMembersShort: 'Keine Mitglieder',
-    edit: 'Schreibkräfte-Pool bearbeiten',
+    edit: 'Sekretariat bearbeiten',
     openDetails: 'Details öffnen',
-    statPools: 'Schreibkräfte-Pools',
-    statActive: 'Aktive Pools',
+    statPools: 'Sekretariate',
+    statActive: 'Aktive Sekretariate',
     statMembers: 'Schreibkräfte',
     statEmpty: 'Ohne Mitglieder',
     delimitLink: 'Diktierende und Autorenpools',
@@ -109,8 +109,8 @@ const ERROR_TEXT = Object.freeze({
     invalid_validity: 'Die Gültigkeit ist ungültig.',
     naive_datetime: 'Die Gültigkeit ist ungültig.',
     invalid_name: 'Der Name ist ungültig.',
-    pool_inactive: 'Der Schreibkräfte-Pool ist deaktiviert.',
-    not_staff_pool: 'Der Schreibkräfte-Pool wurde nicht gefunden.',
+    pool_inactive: 'Das Sekretariat ist deaktiviert.',
+    not_staff_pool: 'Das Sekretariat wurde nicht gefunden.',
     conflict: 'Der Stand ist veraltet. Bitte den aktuellen Stand laden und die Änderung wiederholen.',
 });
 
@@ -258,7 +258,7 @@ export function createAdminPoolsController(options) {
         return { active: all.filter((p) => p.status.key === 'active').length, members: people.size, empty: all.filter((p) => !p.memberUserIds.length).length };
     }
 
-    const countText = () => visibleRows().length + ' von ' + state.meta.length + ' Schreibkräfte-Pools';
+    const countText = () => visibleRows().length + ' von ' + state.meta.length + ' Sekretariaten';
 
     function results() {
         return searchAccounts(accounts.state.accounts, state.search, membersOf(state.selectedId));

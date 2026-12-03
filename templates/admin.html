@@ -122,14 +122,14 @@
                     if (!r.ok) return;
                     const data = await r.json();
                     if (!data.version) return;
-                    const value = `Speakr ${data.version} © {{ now.year }}`;
+                    const value = `Ploudrli ${data.version} © {{ now.year }}`;
                     const ft = document.getElementById('footer-text');
                     if (ft) ft.textContent = value;
                     document.documentElement.style.setProperty(
                         '--footer-version-text',
                         `"${value.replace(/"/g, '\\"')}"`
                     );
-                } catch (e) { /* leave the fallback "Speakr" string */ }
+                } catch (e) { /* leave the fallback "Ploudrli" string (tokens.css) */ }
             })();
         });
     </script>
@@ -177,11 +177,13 @@
                     '#/system/statistik': {'tab': 'stats', 'label': 'Systemstatistik'},
                     '#/system/einstellungen': {'tab': 'settings', 'label': 'Systemeinstellungen'},
                     '#/system/modelle': {'tab': 'models', 'label': 'Modellwahl'},
+                    '#/system/diktatvorlagen': {'tab': 'recording-templates', 'label': 'Diktatvorlagen'},
+                    '#/system/andere-dienste': {'tab': 'services', 'label': 'Andere Dienste'},
                     '#/system/audit': {'tab': 'audit', 'label': 'Systemprotokoll'},
                 } %}
                 {% for hash, section in clinic_system_sections.items() %}
                 <teleport v-if="activeTab !== 'mounting'" to="#clinic-admin-system-nav-{{ section.tab }}">
-                  <a href="{{ hash }}" class="cadm-nav__item"{% if section.tab == 'audit' %} data-audit-tab{% endif %}
+                  <a href="{{ hash }}" class="cadm-nav__item"{% if section.tab == 'audit' %} data-audit-tab{% endif %}{% if section.tab == 'services' %} data-testid="clinic-admin-nav-services"{% endif %}
                      :class="{ 'is-active': activeTab === '{{ section.tab }}' }"
                      :aria-current="activeTab === '{{ section.tab }}' ? 'page' : null">{{ section.label }}</a>
                 </teleport>
@@ -441,6 +443,11 @@
                 </div>
 
                 <clinic-model-selection v-if="activeTab === 'models'"></clinic-model-selection>
+                <clinic-recording-templates v-if="activeTab === 'recording-templates'"></clinic-recording-templates>
+                <template v-if="activeTab === 'services'">
+                    <clinic-other-services></clinic-other-services>
+                    <keycloak-admin></keycloak-admin>
+                </template>
                 <!-- System Settings Tab -->
                 {% set clinic_setting_labels = {
                     'asr_async_jobs': 'Transkription im Hintergrund',
@@ -480,7 +487,7 @@
                     'api_query_tokens_enabled', 'audit_log_notice_dismissed', 'embedding_identifier',
                     'embedding_model_name', 'enable_folders', 'sso_api_allowed_clients',
                     'sso_api_client_names', 'sso_api_client_scopes', 'sso_api_exchange_clients',
-                    'sso_api_scopes', 'sso_api_tokens_enabled', 'webhook_delivery_retention_days', 'webhook_omit_titles',
+                    'sso_api_scopes', 'sso_api_tokens_enabled', 'webhook_delivery_retention_days', 'webhook_omit_titles', 'opencloud_enabled',
                 ] %}
                 <div class="tab-content" :class="{ hidden: activeTab !== 'settings' }">
                   <div class="tab-scroll">
@@ -978,6 +985,9 @@
             createApp({
             components: {
                 ClinicModelSelection: Vue.defineAsyncComponent(() => import("{{ url_for('static', filename='js/clinic/admin-task-models.js', v=app_version) }}")),
+                ClinicRecordingTemplates: Vue.defineAsyncComponent(() => import("{{ url_for('static', filename='js/clinic/admin-recording-templates.js', v=app_version) }}")),
+                KeycloakAdmin: Vue.defineAsyncComponent(() => import("{{ url_for('static', filename='js/clinic/admin-keycloak.js', v=app_version) }}")),
+                ClinicOtherServices: Vue.defineAsyncComponent(() => import("{{ url_for('static', filename='js/clinic/admin-other-services.js', v=app_version) }}")),
             },
             setup() {
                 
@@ -1038,6 +1048,7 @@
                     'llm_temperature_event',
                     'voice_space_current', 'voice_space_legacy',
                     'voice_embedding_reference',
+                    'opencloud_enabled',
                 ]);
                 const displayedSettings = computed(() =>
                     (settings.value || []).filter(s => !HIDDEN_SETTING_KEYS.has(s.key)).slice().sort((a, b) => String(a.key).localeCompare(String(b.key)))
@@ -1993,7 +2004,8 @@
                     try { data = text ? JSON.parse(text) : null; } catch (e) { if (response.ok) return row('UNKNOWN', response.status, 'UNKNOWN'); }
                     if (response.ok) return row('ok', response.status, null, data);
                     const code = data && typeof data.code === 'string' && /^[A-Za-z0-9_]{1,80}$/.test(data.code) ? data.code : null;
-                    return row(OUTCOME[response.status] || (response.status >= 500 || response.status === 408 || response.status === 429 ? 'network' : 'UNKNOWN'), response.status, code);
+                    const detail = data && (typeof data.error === 'string' ? data.error : typeof data.title === 'string' ? data.title : null);
+                    return Object.assign(row(OUTCOME[response.status] || (response.status >= 500 || response.status === 408 || response.status === 429 ? 'network' : 'UNKNOWN'), response.status, code), detail ? { serverMessage: detail.slice(0, 300) } : {});
                 } catch (error) {
                     return error && error.name === 'AbortError' ? row('cancelled', null, 'CANCELLED') : row('network', null, 'NETWORK');
                 } finally {
@@ -2266,7 +2278,7 @@
             return aggregates;
         }
         const v8defs = [
-            { id: 'admin-pools', label: 'Schreibpools', probe: '/pool-admin/pools', comp: 'clinic-admin-pools-view', props: { ...v8props, userClient: routingClient } },
+            { id: 'admin-pools', label: 'Sekretariate', probe: '/pool-admin/pools', comp: 'clinic-admin-pools-view', props: { ...v8props, userClient: routingClient } },
             { id: 'authors', label: 'Diktierende', probe: '/admin/users', probeVia: adminClient, comp: 'clinic-authors-view', props: { ...v8props, client: routingClient } },
             { id: 'users', label: 'Benutzer', probe: '/admin/users', probeVia: adminClient, comp: 'clinic-users-view', props: { ...v8props, adminClient } },
             { id: 'vocabulary', label: 'Wortschatz', probe: '/vocabulary/search?scope=user&q=&mode=contains&status=all', comp: 'clinic-vocabulary-view', props: v8props },
@@ -2285,8 +2297,8 @@
         const systemDefs = team ? [] : Object.values(clinicSystemSections).map(({ tab, label }) => ({ id: tab, label, system: true }));
         const NAV_GROUPS = [
             { id: 'people', label: 'Personen', ids: ['users', 'admin-pools', 'authors', 'directory'] },
-            { id: 'dictations', label: 'Diktate', ids: ['categories', 'regex', 'columns', 'vocabulary', 'commands-templates', 'acceptance'] },
-            { id: 'operations', label: 'Betrieb', ids: ['asr-profiles', 'import', 'jobs'],
+            { id: 'dictations', label: 'Diktate', ids: ['categories', 'regex', 'columns', 'vocabulary', 'commands-templates', 'recording-templates', 'acceptance'] },
+            { id: 'operations', label: 'Betrieb', ids: ['asr-profiles', 'import', 'jobs', 'services'],
                 more: { label: 'Weitere Einstellungen', ids: ['preferences', 'settings', 'models'] } },
             { id: 'reports', label: 'Auswertungen', ids: ['stats'],
                 more: { label: 'Protokolle', ids: ['activity', 'audit'] } },

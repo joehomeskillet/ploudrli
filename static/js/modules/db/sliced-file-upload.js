@@ -68,6 +68,8 @@ function ageMs(isoTimestamp) {
 }
 const MAX_FINALIZE_ATTEMPTS = 3;
 
+// Kept from before the Ploudrli rename (SA-49): service-worker-client.js reads
+// and clears the same key, and an upload begun before the upgrade resumes.
 const RESUME_KEY = 'speakr.slicedUploads';
 const RESUME_TTL_MS = 24 * 60 * 60 * 1000;
 const RESUME_MAX_ENTRIES = 20;

@@ -45,8 +45,8 @@ pytestmark = pytest.mark.skipif(os.environ.get("SPEAKR_BROWSER_SMOKE") != "1",
 
 playwright_api = pytest.importorskip("playwright.sync_api") if os.environ.get("SPEAKR_BROWSER_SMOKE") == "1" else None
 
-from browser_checks import PageProblems, check_common, en, login  # noqa: E402
-from seed_recordings import TITLES  # noqa: E402
+from browser_checks import PageProblems, check_common, login  # noqa: E402
+from seed_recordings import OFFLINE_DICTATION_ID, OFFLINE_REPORT_TITLE, OFFLINE_TEXT, TITLES  # noqa: E402
 from smoke_env import read_example  # noqa: E402
 
 BASE = os.environ.get("SPEAKR_BASE_URL", "http://127.0.0.1:8899").rstrip("/")
@@ -71,10 +71,9 @@ CACHED = """async () => {
     }
     return out;
 }"""
-OFFLINE_TITLE = "You are offline"
+OFFLINE_TITLE = "Keine Verbindung"
 # The HTTP status of the document in the tab
 NAVIGATION_STATUS = "() => performance.getEntriesByType('navigation')[0].responseStatus"
-DIALOG = "[data-app-dialog]"
 # A document of the app's origin that needs no session and is not rate
 # limited as the sign-in page is (10 requests a minute): this file asks for
 # the sign-in page five times.
@@ -173,7 +172,12 @@ def test_the_worker_controls_the_app_after_the_first_load(context, session_cooki
     # The other signed-in pages are in the same scope.
     for path in ("/account", "/admin"):
         problems.reset()
-        page.goto(f"{BASE}{path}")
+        if path == "/admin":
+            # The administration probes both capabilities when statistics access is denied.
+            problems.expect(403, "/api/clinic/v1/statistics/aggregates")
+            problems.expect(404, "/api/clinic/v1/statistics/collection")
+        assert page.goto(f"{BASE}{path}").status == 200
+        assert page.url == f"{BASE}{path}"
         page.wait_for_load_state("load")
         assert page.evaluate(CONTROLLED), path
         page.wait_for_timeout(1500)
@@ -215,7 +219,7 @@ def test_only_static_files_are_in_cache_storage_after_browsing(context, signed_i
     entries = page.evaluate(CACHED)
     assert len(entries) > 10, f"the worker stored almost nothing: {entries}"
     version = app_version(page)
-    assert {e["cache"] for e in entries} == {f"speakr-static-{version}"}
+    assert {e["cache"] for e in entries} == {f"ploudrli-static-{version}"}
     assert {e["origin"] for e in entries} == {BASE}
     outside = [e["path"] for e in entries if not e["path"].startswith("/static/")]
     assert not outside, f"entries outside /static/: {outside}"
@@ -226,22 +230,28 @@ def test_only_static_files_are_in_cache_storage_after_browsing(context, signed_i
 def test_a_recording_page_loaded_offline_is_the_offline_page(context, signed_in):
     page = signed_in
     controlled(page)
-    rec_id, title = recording_id(page)
-    url = f"{BASE}/recordings/{rec_id}"
+    recording_id(page)  # Published images may lack the source smoke fixtures.
+    url = f"{BASE}/#/diktat/{OFFLINE_DICTATION_ID}"
     page.goto(url)
-    page.wait_for_load_state("load")
-    page.get_by_text(title).first.wait_for(state="visible", timeout=15000)
-    online_text = page.inner_text("body")
-    assert title in online_text
+    editor = page.get_by_test_id("clinic-correction-view")
+    text = editor.get_by_test_id("text")
+    expect = playwright_api.expect
+    expect(editor).to_have_attribute("data-dictation-id", OFFLINE_DICTATION_ID)
+    expect(text).to_be_visible()
+    expect(text).to_have_value(OFFLINE_TEXT, timeout=15000)
+    assert OFFLINE_REPORT_TITLE in text.input_value()
 
     context.set_offline(True)
     try:
-        page.goto(url)
+        # A fragment-only navigation would not request the document again.
+        page.reload()
         page.wait_for_load_state("load")
         assert page.evaluate(NAVIGATION_STATUS) == 503
-        assert page.locator("#speakr-offline h1").inner_text() == OFFLINE_TITLE
+        assert page.locator("#ploudrli-offline h1").inner_text() == OFFLINE_TITLE
         body = page.inner_text("body")
-        assert title not in body, "the recording is shown without a network"
+        assert OFFLINE_REPORT_TITLE not in body, "the recording is shown without a network"
+        assert OFFLINE_REPORT_TITLE not in page.content()
+        assert OFFLINE_TEXT not in page.content()
         assert len(page.content()) < 4000
         assert page.url == url
         # Neither the recording nor any other page is in a cache to be shown.
@@ -251,15 +261,17 @@ def test_a_recording_page_loaded_offline_is_the_offline_page(context, signed_in)
             page.goto(f"{BASE}{path}")
             page.wait_for_load_state("load")
             assert page.evaluate(NAVIGATION_STATUS) == 503, path
-            assert page.locator("#speakr-offline h1").inner_text() == OFFLINE_TITLE, path
+            assert page.locator("#ploudrli-offline h1").inner_text() == OFFLINE_TITLE, path
         page.goto(url)
     finally:
         context.set_offline(False)
 
     # With the network back, the offline page loads the page it stands for
     # (it asks the server every five seconds, and when the browser reports a connection).
-    page.get_by_text(title).first.wait_for(state="visible", timeout=20000)
-    assert page.locator("#speakr-offline").count() == 0
+    expect(text).to_have_value(OFFLINE_TEXT, timeout=20000)
+    expect(text).to_be_visible()
+    expect(editor).to_have_attribute("data-dictation-id", OFFLINE_DICTATION_ID)
+    assert page.locator("#ploudrli-offline").count() == 0
     assert page.url == url
 
 
@@ -375,7 +387,7 @@ def test_sign_out_empties_cache_storage(context, signed_in):
         localStorage.setItem('speakr.slicedUploads', JSON.stringify({
             'Jane Doe intake.mp4|900000000|1700000000000': { sessionId: 'gone', sliceBytes: 1, savedAt: 1 } }));
         localStorage.setItem('e2eKeptPreference', 'kept');
-    }""", f"speakr-static-{version}")
+    }""", f"ploudrli-static-{version}")
     assert page.evaluate("() => window.SpeakrServiceWorker.localCopies()") == 0
     before = page.evaluate(CACHED)
     assert len(before) > 10 and any("sentinel" in e["path"] for e in before)
@@ -414,9 +426,10 @@ def app_version_of_worker(page):
 def test_sign_out_asks_before_copies_in_the_browser_are_deleted(context, signed_in):
     page = signed_in
     controlled(page)
+    page.evaluate("() => localStorage.setItem('preferredLanguage', 'de')")
     page.goto(f"{BASE}/account")
     page.wait_for_load_state("load")
-    page.wait_for_timeout(1000)
+    page.wait_for_function("() => window.i18n?.isReady && window.i18n.getLocale() === 'de'")
     native = []
     page.on("dialog", lambda d: (native.append(d.message), d.dismiss()))
     assert page.evaluate(SEED_LOCAL_COPIES)
@@ -429,13 +442,14 @@ def test_sign_out_asks_before_copies_in_the_browser_are_deleted(context, signed_
 
     # Cancel: still signed in, nothing deleted.
     sign_out(page)
-    dialog = page.locator(DIALOG)
+    dialog = page.get_by_role("alertdialog", name="Kopien in diesem Browser löschen?", exact=True)
     dialog.wait_for(state="visible", timeout=5000)
-    text = dialog.inner_text()
-    assert en("signOut.localCopiesTitle") in text
-    assert en("signOut.localCopiesMessage").replace("{{count}}", "3") in text
-    assert page.locator(f"{DIALOG} [data-app-dialog-confirm]").inner_text().strip() == en("signOut.deleteAndSignOut")
-    page.locator(f"{DIALOG} [data-app-dialog-cancel]").click()
+    message = ("In diesem Browser liegen 3 Aufnahmen oder Uploads, die den Server nicht erreicht haben. "
+               "Beim Abmelden werden sie aus diesem Browser gelöscht.")
+    assert dialog.get_by_text(message, exact=True).is_visible()
+    confirm = dialog.get_by_role("button", name="Löschen und abmelden", exact=True)
+    assert confirm.is_visible()
+    dialog.get_by_role("button", name="Abbrechen", exact=True).click()
     dialog.wait_for(state="hidden", timeout=5000)
     page.wait_for_timeout(500)
     assert "/account" in page.url
@@ -449,8 +463,7 @@ def test_sign_out_asks_before_copies_in_the_browser_are_deleted(context, signed_
     page.keyboard.press("Escape")
     page.mouse.click(5, 400)
     sign_out(page)
-    page.locator(DIALOG).wait_for(state="visible", timeout=5000)
-    page.locator(f"{DIALOG} [data-app-dialog-confirm]").click()
+    confirm.click()
     page.wait_for_url("**/login*")
     page.wait_for_load_state("load")
     assert page.evaluate("() => window.SpeakrServiceWorker.ready.then(() => true)")
@@ -513,7 +526,7 @@ def test_an_earlier_registration_at_static_ends_as_one_worker_at_the_root(contex
     page.wait_for_function("async () => (await navigator.serviceWorker.getRegistrations()).length === 1", timeout=10000)
     assert page.evaluate(REGISTRATIONS) == [{"scope": f"{BASE}/", "script": f"{BASE}/sw.js?v={version}"}]
     names = page.evaluate("() => caches.keys()")
-    assert "Speakr-cache-0.0.1" not in names and all(n == f"speakr-static-{version}" for n in names), names
+    assert "Speakr-cache-0.0.1" not in names and all(n == f"ploudrli-static-{version}" for n in names), names
     assert not [e for e in page.evaluate(CACHED) if not e["path"].startswith("/static/")]
 
     # Again after another load: still one, and the earlier page is not shown offline.
@@ -526,7 +539,7 @@ def test_an_earlier_registration_at_static_ends_as_one_worker_at_the_root(contex
         page.goto(f"{BASE}/")
         page.wait_for_load_state("load")
         assert page.evaluate(NAVIGATION_STATUS) == 503
-        assert page.locator("#speakr-offline h1").inner_text() == OFFLINE_TITLE
+        assert page.locator("#ploudrli-offline h1").inner_text() == OFFLINE_TITLE
         assert "earlier user" not in page.content()
     finally:
         context.set_offline(False)

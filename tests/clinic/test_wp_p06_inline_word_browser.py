@@ -6,7 +6,7 @@ from test_wp_mount_correction import live_server  # noqa: F401
 from test_wp_v8_130_release_browser import review_scene  # noqa: F401
 
 
-def test_inline_timed_words_and_accessible_full_reference(request, monkeypatch):
+def test_inline_timed_words_and_admin_only_reference(request, monkeypatch):
     # Use the real ingestion path so the screen receives revision-bound word cues.
     seed = """
     from src.clinic.correction import ingest_asr_result
@@ -26,13 +26,7 @@ def test_inline_timed_words_and_accessible_full_reference(request, monkeypatch):
             page.locator(f'[data-testid=open-link][data-id="{did}"]').click()
             field = page.get_by_test_id("text")
             expect(field).to_have_value("Anamnese Husten seit drei Tagen.")
-            reference = page.locator(".document-id summary")
-            expect(reference.locator("[aria-hidden=true]")).to_have_text(f"#{did[:8]}…{did[-4:]}")
-            expect(reference).to_have_accessible_name("Vollständige Diktatkennung " + did)
-            reference.focus()
-            reference.press("Enter")
-            expect(page.locator(".document-id-full")).to_have_text(did)
-            reference.press("Enter")
+            expect(page.locator(".document-id")).to_have_count(0)
             field.focus()
             field.press("Home")
             field.press("ArrowRight")
@@ -52,5 +46,17 @@ def test_inline_timed_words_and_accessible_full_reference(request, monkeypatch):
             page.get_by_test_id("highlight-toggle").click()
             expect(mark).to_have_count(0)
             expect(field).to_have_value("Anamnese Husten seit drei Tagen.")
+            page.get_by_test_id("clinic-correction-back").click()
+            expect(page.get_by_role("heading", name="Aufnahmen", exact=True)).to_be_visible()
+            page.context.close()
+            page = mount._login(browser, base, mount.ADMIN)
+            page.locator(f'[data-testid=open-link][data-id="{did}"]').click()
+            reference = page.locator(".document-id summary")
+            expect(reference.locator("[aria-hidden=true]")).to_have_text(f"#{did[:8]}…{did[-4:]}")
+            expect(reference).to_have_accessible_name("Vollständige Diktatkennung " + did)
+            reference.focus()
+            reference.press("Enter")
+            expect(page.locator(".document-id-full")).to_have_text(did)
+            reference.press("Enter")
         finally:
             browser.close()

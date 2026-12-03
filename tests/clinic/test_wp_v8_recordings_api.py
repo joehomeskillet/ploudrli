@@ -114,7 +114,8 @@ def scene():
         login = LoginManager(flask)
         login.user_loader(lambda uid: db.session.get(User, int(uid)))
         flask.register_blueprint(create_blueprint(
-            lambda actor: worklist_entries.load_entries(actor, include_own_private=True)))
+            lambda actor: worklist_entries.load_entries(
+                actor, include_own_private=True, include_unassigned_pool=False)))
         flask.register_blueprint(routes_worklist.create_blueprint(
             worklist_entries.load_entries, WorklistFilterStore(), LayoutStore(),
             load_case_displays=worklist_entries.case_displays))
@@ -185,11 +186,14 @@ def test_membership_matches_worklist_across_pages_and_roles(scene):
         own_id, assigned_id, archived_id, note_id = own.id, assigned.id, archived.id, note.id
 
     author_client, typist_client = (client_for(scene, uid) for uid in (scene.a, scene.typist))
+    # Aufnahmen keeps own and assigned rows; Q-WORKLIST-POOL widens only the worklist.
     for client, expected in ((author_client, {own_id: True, assigned_id: True, note_id: False}),
                              (typist_client, {assigned_id: True})):
         cards = {row["dictation_id"]: row["in_worklist"] for row in get(client).json["items"]}
         assert cards == expected
         members = {did for did, member in cards.items() if member is True}
+        if client is typist_client:
+            members.add(own_id)  # Pool-only worklist row, intentionally absent from Aufnahmen.
         first = client.get(WORKLIST_ROWS, query_string={"page_size": 1}).json
         assert first["total"] == len(members)
         for did in members:
@@ -200,8 +204,12 @@ def test_membership_matches_worklist_across_pages_and_roles(scene):
             assert later["dictation_id"] != first["items"][0]["dictation_id"]
             assert cards[later["dictation_id"]] is True
 
+    pool = typist_client.get(WORKLIST_ROWS, query_string={"dictation_id": own_id})
+    assert pool.status_code == 200 and pool.json["items"][0]["dictation_id"] == own_id
+
     assert get(author_client, "?status=zu_archivieren").json["items"][0]["in_worklist"] is False
-    for client, did in ((author_client, note_id), (author_client, archived_id), (typist_client, own_id)):
+    # C8-B1: an archived pool dictation is not on the member's worklist.
+    for client, did in ((author_client, note_id), (author_client, archived_id), (typist_client, archived_id)):
         miss = client.get(WORKLIST_ROWS, query_string={"dictation_id": did})
         assert (miss.status_code, miss.json["code"]) == (404, "NOT_FOUND")
         assert did not in miss.get_data(as_text=True)
@@ -457,6 +465,7 @@ def test_review_turn_requires_current_acceptance_rule_and_release_grant(scene):
         ledger = AcceptanceLedger()
         ledger.publish(SCOPE_DICTATION, waiting.id, required=True, approver_user_ids=(scene.a,), now=now)
         ledger.publish(SCOPE_DICTATION, other.id, required=True, approver_user_ids=(scene.typist,), now=now)
+        db.session.commit()
     client = client_for(scene, scene.a)
     assert all('viewer_review_turn' not in row for row in get(client).json['items'])
     with app.app_context():
@@ -497,7 +506,9 @@ def test_foreign_dictation_is_never_listed_for_an_unauthorised_user(scene):
     seen = {uid: {row["dictation_id"] for row in get(client_for(scene, uid)).json["items"]}
             for uid in (scene.a, scene.b, scene.typist)}
     assert seen[scene.a] == {ids[0]} and seen[scene.b] == {ids[1]}
-    assert seen[scene.typist] == set()  # in the staff pool, but nothing assigned and not a lead
+    assert seen[scene.typist] == set()
+    pooled = client_for(scene, scene.typist).get(WORKLIST_ROWS, query_string={"dictation_id": ids[0]})
+    assert pooled.status_code == 200 and pooled.json["items"][0]["dictation_id"] == ids[0]
     with app.app_context():
         flow = db.session.get(workflow.ClinicWorkflowDictation, ids[0])
         flow.assignee_user_id = scene.typist

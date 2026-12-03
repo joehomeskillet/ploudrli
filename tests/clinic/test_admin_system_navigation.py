@@ -51,12 +51,12 @@ def test_system_navigation_and_user_audit(live_server, browser, width, height):
     page.locator("[data-user-menu-toggle]").first.click()
     menu = page.locator("[data-user-menu-dropdown]")
     menu.locator('a[href="/admin"]').click()
-    nav.get_by_role("button", name="Schreibpools", exact=True).click()
+    nav.get_by_role("button", name="Sekretariate", exact=True).click()
     page.get_by_test_id("clinic-v8-view-admin-pools").wait_for()
-    assert nav.locator('[aria-current="page"]').all_inner_texts() == ["Schreibpools"]
+    assert nav.locator('[aria-current="page"]').all_inner_texts() == ["Sekretariate"]
     page.goto(base + "/admin")
     account.locator("tbody tr").first.wait_for()
-    nav.get_by_role("button", name="Schreibpools").click()
+    nav.get_by_role("button", name="Sekretariate").click()
     page.go_back()
     account.locator("tbody tr").first.wait_for()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -117,7 +117,7 @@ def test_account_actions_and_active_pool_group_have_clear_context(live_server, b
     assert not users.get_by_label("Anmelderichtlinie für").is_visible()
 
     nav = page.get_by_test_id("clinic-v8-nav")
-    pool = nav.get_by_role("button", name="Schreibpools", exact=True)
+    pool = nav.get_by_role("button", name="Sekretariate", exact=True)
     pool.focus()
     pool.press("Enter")
     page.get_by_test_id("clinic-v8-view-admin-pools").wait_for()

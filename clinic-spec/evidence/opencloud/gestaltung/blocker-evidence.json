@@ -1,0 +1,45 @@
+{
+  "status": "blocked_quota",
+  "tool": "Microsoft TinyTroupe",
+  "version": "0.8.1",
+  "mode": "brainstorm",
+  "run": "20261202-231022-brainstorm-html-entwurf-opencloud-speicherdialog-in-qdf3rd3b",
+  "provider": "CLIProxyAPI",
+  "model": "gpt-6.2-sol",
+  "token_cap": 120000,
+  "requested_personas": [
+    "arzt_ambulant",
+    "assistenzaerztin",
+    "chefarzt",
+    "datenschutz",
+    "klinik_it",
+    "leitung_schreibdienst",
+    "pflege",
+    "psychologe",
+    "psychologe_ambulant",
+    "schreibkraft",
+    "schreibkraft_ambulant",
+    "sozialarbeit"
+  ],
+  "persona_outputs": [],
+  "capture": false,
+  "context": "interviewkontext.txt",
+  "runner_console_header": [
+    "Found custom config on: /tmp/ploudrli-oc-mock-panel/20261202-231022-brainstorm-html-entwurf-opencloud-speicherdialog-in-qdf3rd3b/config.ini",
+    "TinyTroupe version: 0.8.1",
+    "Current date and time (local): 2026-12-02 23:10:22",
+    "Current date and time (UTC):   2026-12-02 22:10:22"
+  ],
+  "provider_events": [
+    "2026-12-02 23:10:27 quota cooldown",
+    "2026-12-02 23:10:27 HTTP 429 POST /v1/chat/completions",
+    "2026-12-02 23:10:31 quota cooldown",
+    "2026-12-02 23:10:31 HTTP 429 POST /v1/chat/completions",
+    "2026-12-02 23:10:43 quota cooldown",
+    "2026-12-02 23:10:43 HTTP 429 POST /v1/chat/completions"
+  ],
+  "termination": "SIGINT after repeated 429",
+  "rtk_exit_code": 1,
+  "report_generated": false,
+  "raw_generated": false
+}

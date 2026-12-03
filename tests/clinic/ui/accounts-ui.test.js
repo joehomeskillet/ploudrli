@@ -114,6 +114,28 @@ describe('accounts admin', () => {
         expect(c.state.draft).not.toBeNull();
     });
 
+    it('shows the specific server reason for 403 and 409 instead of the generic text (owner Q-ACCOUNTS)', async () => {
+        const reason = 'Dieses Recht kann nur eine Identitätsadministration ändern.';
+        const { c } = await loaded([row(1)], () => ({ ...bad('permission', 403, 'identity_admin_required'), serverMessage: reason }));
+        c.startEdit(1);
+        c.state.draft.is_identity_admin = true;
+        expect(await c.apply()).toBe(false);
+        expect(c.state.error).toBe('permission');
+        expect(c.state.message).toBe(reason);
+        expect(c.state.message).not.toBe(LABELS.errors.permission);
+        expect(c.state.draft).not.toBeNull();
+        const busy = 'Diese Änderung ist im aktuellen Kontozustand nicht möglich.';
+        const second = await loaded([row(2)], () => ({ ...bad('conflict', 409, 'not_disabled'), serverMessage: busy }));
+        expect(await second.c.setStatus(2, 'active')).toBe(false);
+        expect(second.c.state.message).toBe(busy);
+    });
+
+    it('keeps the curated label when the code is known', async () => {
+        const { c } = await loaded([row(1)], () => ({ ...bad('conflict', 409, 'last_local_identity_admin'), serverMessage: 'Server text' }));
+        expect(await c.setStatus(1, 'disabled')).toBe(false);
+        expect(c.state.message).toBe(LABELS.errors.last_local_identity_admin);
+    });
+
     it('stale version reloads the account and discards the edit with a message', async () => {
         const { c, client } = await loaded([row(1)], () => bad('conflict', 409));
         client.request.mockImplementation(async (path, opts) => {

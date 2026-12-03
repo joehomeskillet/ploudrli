@@ -40,13 +40,13 @@ VIEWPORTS = [(1440, 900), (1280, 720), (768, 844)]
 SIDEBAR_DOM = "aside, .sidebar, .sidebar-content-wrapper, .sidebar-list, .ph-list"
 
 
-def _login(browser, base, width, height):
+def _login(browser, base, width, height, email=None):
     page = browser.new_context(viewport={"width": width, "height": height}).new_page()
     page.js_errors, page.responses = [], []  # uncaught exceptions only; refused upstream calls are not shell failures
     page.on("pageerror", lambda exc: page.js_errors.append(str(exc)))
     page.on("response", lambda r: page.responses.append(f"{r.status} {r.url}") if "/api/clinic/" in r.url else None)
     page.goto(base + "/login")
-    page.fill("input[name=email]", _mc.TYPIST)
+    page.fill("input[name=email]", email or _mc.TYPIST)
     page.fill("input[name=password]", _mc.PASSWORD)
     page.locator("form:has(input[name=password]) [type=submit]:visible").first.click()
     page.wait_for_load_state("load")
@@ -144,7 +144,7 @@ def test_open_dictation_and_close_returns_to_origin(live_server, width, height):
     with sync_playwright() as p:
         browser = _launch(p)
         try:
-            page = _login(browser, base, width, height)
+            page = _login(browser, base, width, height, _mc.ADMIN)
             _stub_recordings_api(page, dictation)
             page.goto(base + "/")
             recordings = page.locator("[data-testid=clinic-recordings-view]")
@@ -159,9 +159,10 @@ def test_open_dictation_and_close_returns_to_origin(live_server, width, height):
                 raise AssertionError(f"no row in Aufnahmen: {recordings.inner_text()!r}; responses: {page.responses}") from exc
             link.click()
             correction.wait_for(state="visible", timeout=30000)
+            assert correction.get_attribute("data-dictation-id") == dictation
             assert dictation in correction.inner_text()
             assert correction.locator("[data-dictator-name]").inner_text() == "Synthetisch"
-            assert correction.locator("[data-pool-name]").inner_text() == "Kein Schreibteam zugeordnet"
+            assert correction.locator("[data-pool-name]").inner_text() == "Kein Sekretariat zugeordnet"
             back = page.locator("[data-testid=clinic-correction-back]")
             assert back.inner_text().strip() == "Zurück zu Aufnahmen"
             back.click()
@@ -175,7 +176,7 @@ def test_open_dictation_and_close_returns_to_origin(live_server, width, height):
             row = page.locator("[data-row]").first
             row.wait_for(state="visible", timeout=30000)
             author = row.locator('[data-cell="author"]').inner_text().removeprefix('Diktiert von:').strip()
-            pool = row.locator('[data-cell="pool"]').inner_text().removeprefix('Schreibdienst:').strip()
+            pool = row.locator('[data-cell="pool"]').inner_text().removeprefix('Sekretariat:').strip()
             row.click()
             correction.wait_for(state="visible", timeout=30000)
             back = page.locator("[data-testid=clinic-correction-back]")
@@ -204,9 +205,10 @@ def test_open_dictation_and_close_returns_to_origin(live_server, width, height):
                 dispatchEvent(new PopStateEvent('popstate', {state}));
             }""")
             assert _hash(page) == f"#/diktat/{dictation}"
+            assert correction.get_attribute("data-dictation-id") == dictation
             assert dictation in correction.inner_text()
             assert correction.locator("[data-dictator-name]").inner_text() == "Synthetisch"
-            assert correction.locator("[data-pool-name]").inner_text() == "Kein Schreibteam zugeordnet"
+            assert correction.locator("[data-pool-name]").inner_text() == "Kein Sekretariat zugeordnet"
             assert not page.js_errors, page.js_errors
         finally:
             browser.close()

@@ -2,25 +2,24 @@
 
 [English](../../admin-guide/index.md)
 
-Dieses Handbuch beschreibt den aktuellen Klinik-Fork mit aktiviertem `CLINIC_MODE`. Aufnahme, Wiedergabe, Korrektur und Diktatverwaltung laufen im Webclient. Die einzige lokale Anwendung, `apps/windows-import`, importiert Dateien aus freigegebenen Geräten und Ordnern; sie ist kein nativer Diktier-, Wiedergabe- oder Office-Automationsclient.
+Dieses Handbuch beschreibt Ploudrli, die eigenständige Diktat-App der Klinik. Das Klinikverhalten ist das einzige Verhalten; es gibt keinen Modusschalter, und eine verbliebene Variable `CLINIC_MODE` ändert nichts. Aufnahme, Wiedergabe, Korrektur und Diktatverwaltung laufen im Webclient. Die einzige lokale Anwendung, `apps/windows-import`, importiert Dateien aus freigegebenen Geräten und Ordnern; sie ist kein nativer Diktier-, Wiedergabe- oder Office-Automationsclient.
 
 Der ausgelieferte Vertrag `local-web-parity-lab` gilt für synthetische Daten und setzt `allow_real_data` sowie `production_approved` auf `false`. Eine hier als verfügbar beschriebene Funktion ist im Code vorhanden; dies ist weder klinische Freigabe noch Nachweis eines Echtgerätebetriebs oder vollständiger Altproduktparität.
 
 ## Verwaltung öffnen
 
-Ein Konto mit **Administrationsrolle** kann die **Verwaltung** unter `/admin` öffnen. Ihre Startseite ist **Benutzer und Rollen**, die Konten, Poolbezüge und **Fachrechte** zusammenführt. Die folgenden Bezeichnungen entsprechen der deutschen Klinikoberfläche.
+Ein Konto mit **Administrationsrolle** kann die **Verwaltung** unter `/admin` öffnen. Ihre Startseite ist **Benutzer**, die Konten, Poolbezüge und **Fachrechte** zusammenführt. Die folgenden Bezeichnungen entsprechen der deutschen Klinikoberfläche.
 
 | Navigationsgruppe | Seiten und Direktadressen | Anleitung |
 | --- | --- | --- |
-| **Konten und Pools** | **Benutzer und Rollen** (`/admin#/benutzer`), **Schreibkräfte-Pools** (`/admin#/schreibkraefte-pools`), **Diktierende und Autorenpools** (`/admin#/diktierende`), **Verzeichnis** (`/admin#/verzeichnis`) | [Konten](user-management.md), [Pools](group-management.md), [Identitätsanbieter](sso-setup.md) |
-| **Inhalte** | **Kategorien** (`/admin#/kategorien`), **Regeln** (`/admin#/regeln`), **Spalten** (`/admin#/spalten`), **Wortschatz** (`/admin#/wortschatz`), **Befehle und Vorlagen** (`/admin#/befehle-vorlagen`) | Editoren für gemeinsamen Wortschatz, Metadaten und Ressourcen; [Erkennungshinweise](whisperx-setup.md) |
-| **Richtlinien** | **Abnahme** (`/admin#/abnahme`) | Abnahmerichtlinie je Diktat; [Freigaberechte](group-management.md) |
-| **Betrieb** | **Vorgaben** (`/admin#/vorgaben`), **Sprachprofile** (`/admin#/sprachprofile`), **Import** (`/admin#/import`), **Verarbeitung** (`/admin#/verarbeitung`), **Aktivität und Audit** (`/admin#/aktivitaet`) | [Aufnahme/Import](recording-sessions.md), [lokale ASR](whisperx-setup.md), [Statistik und Auftragszustand](statistics.md) |
-| **System** | **Systemstatistik** (`/admin#/system/statistik`), **Systemeinstellungen** (`/admin#/system/einstellungen`), **Modellwahl** (`/admin#/system/modelle`), **System-Auditprotokoll** (`/admin#/system/audit`) | [Statistik](statistics.md), [Einstellungen](system-settings.md), [Modelle](model-configuration.md), [Audit](audit-log.md) |
+| **Personen** | **Benutzer** (`/admin#/benutzer`), **Schreibpools** (`/admin#/schreibkraefte-pools`), **Diktierende** (`/admin#/diktierende`), **Verzeichnis** (`/admin#/verzeichnis`) | [Konten](user-management.md), [Pools](group-management.md), [Identitätsanbieter](sso-setup.md) |
+| **Diktate** | **Kategorien** (`/admin#/kategorien`), **Regeln** (`/admin#/regeln`), **Spalten** (`/admin#/spalten`), **Wortschatz** (`/admin#/wortschatz`), **Befehle und Vorlagen** (`/admin#/befehle-vorlagen`), **Abnahme** (`/admin#/abnahme`) | Editoren für gemeinsamen Wortschatz, Metadaten und Ressourcen; [Erkennungshinweise](whisperx-setup.md); Abnahmerichtlinie je Diktat und [Freigaberechte](group-management.md) |
+| **Betrieb** | **Sprachprofile** (`/admin#/sprachprofile`), **Import** (`/admin#/import`), **Verarbeitung** (`/admin#/verarbeitung`); unter **Weitere Einstellungen**: **Vorgaben** (`/admin#/vorgaben`), **Systemeinstellungen** (`/admin#/system/einstellungen`), **Modellwahl** (`/admin#/system/modelle`) | [Aufnahme/Import](recording-sessions.md), [lokale ASR](whisperx-setup.md), [Einstellungen](system-settings.md), [Modelle](model-configuration.md) |
+| **Auswertungen** | **Systemstatistik** (`/admin#/system/statistik`); unter **Protokolle**: **Diktatverlauf und Statistik** (`/admin#/diktatverlauf`; die alte Adresse `/admin#/aktivitaet` führt dorthin), **Systemprotokoll** (`/admin#/system/audit`) | [Statistik und Auftragszustand](statistics.md), [Audit](audit-log.md) |
 
-Die meisten Bereiche prüfen vor der Anzeige ihre API-Berechtigungen. Eine abgewiesene Prüfung kann eine Seite ausblenden und **Für dieses Konto nicht freigegeben: …** anzeigen. Eine sichtbare Seite belegt nicht, dass jede Aktion aktiviert ist. Insbesondere fehlt für die bereichsgebundene Statistik hinter **Aktivität und Audit** ein Anwendungsablauf zur Rechtevergabe; die separate **Systemstatistik** bleibt für die Standortadministration verfügbar.
+Die meisten Bereiche prüfen vor der Anzeige ihre API-Berechtigungen. Eine abgewiesene Prüfung kann eine Seite ausblenden und **Für dieses Konto nicht freigegeben: …** anzeigen. Eine sichtbare Seite belegt nicht, dass jede Aktion aktiviert ist. Insbesondere fehlt für die bereichsgebundene Statistik hinter **Diktatverlauf und Statistik** ein Anwendungsablauf zur Rechtevergabe; die separate **Systemstatistik** bleibt für die Standortadministration verfügbar.
 
-Das Kopfmenü **Verwaltung & Seiten** verlinkt ausgewählte Verwaltungsseiten. **Dateien und Geräteimport** öffnet die Benutzer-Importansicht `/#/import`, nicht die Verwaltungs-Importseite. Die Upstream-Reiter für Benutzerverwaltung, Standardprompts, Gruppen und Vektorspeicher sind nicht die Kliniknavigation.
+Das Profilmenü (Avatar in der Kopfzeile) verlinkt zusätzlich ausgewählte Verwaltungsseiten.
 
 ## Die richtige Rolle wählen
 
@@ -40,11 +39,11 @@ Lokale Kontoverwaltung verlangt beide Rollenflags, ein aktives Konto und eine fr
 
 Autorenpools organisieren Autorenressourcen und Sichtbarkeit. Schreibkräfte-Pools organisieren die Bearbeitungszuständigkeit. Beide sind getrennt und explizit miteinander verbunden. Die [Gruppenverwaltung](group-management.md) beschreibt Mitgliedschaft, Leitung, Gültigkeit und Zuweisungsregeln.
 
-Die Seite **Abnahme** legt fest, ob ein Diktat eine Abnahme braucht und wer abnehmen darf. Die Veröffentlichung der Richtlinie verlangt aktive Standortadministration. Die endgültige Freigabe hängt zusätzlich vom Workflow ab. Die KIS-Anbindung ist rein lesend: Das KIS öffnet Speakr mit einer Fall-ID als URL-Kontext, und Speakr zeigt nur Diktate, die mit diesem Fall verknüpft sind und die die Person ohnehin sehen darf. Nichts wird an das KIS geliefert oder zurückgeschrieben.
+Die Seite **Abnahme** legt fest, ob ein Diktat eine Abnahme braucht und wer abnehmen darf. Die Veröffentlichung der Richtlinie verlangt aktive Standortadministration. Die endgültige Freigabe hängt zusätzlich vom Workflow ab. Die KIS-Anbindung ist rein lesend: Das KIS öffnet Ploudrli mit einer Fall-ID als URL-Kontext, und Ploudrli zeigt nur Diktate, die mit diesem Fall verknüpft sind und die die Person ohnehin sehen darf. Nichts wird an das KIS geliefert oder zurückgeschrieben.
 
-## Klinikmodus und Verarbeitung
+## Klinikrichtlinie und Verarbeitung
 
-`CLINIC_MODE` akzeptiert `1`, `true`, `yes` oder `on`. Seine Vertragsdateien stammen aus `clinic-spec/config` oder `CLINIC_CONFIG_DIR`. Funktionen sind standardmässig gesperrt; unbekannte Routen werden abgewiesen. Gewöhnliche Systemeinstellungen können Klinikrichtliniengrenzen nicht aufheben. Generative Zusammenfassungen erfordern ein lokales Textmodell.
+Die Klinikrichtlinie gilt immer. Ihre Vertragsdateien stammen aus `clinic-spec/config` oder `CLINIC_CONFIG_DIR`. Funktionen sind standardmässig gesperrt; unbekannte Routen werden abgewiesen. Gewöhnliche Systemeinstellungen können Klinikrichtliniengrenzen nicht aufheben. Generative Zusammenfassungen erfordern ein lokales Textmodell.
 
 Spracherkennung nutzt lokale Dienste. Der OpenAI-kompatible ASR-Pfad und das optionale GPU-Ziel prüfen die Lokalität ihres Endpunkts; der Konnektor `asr_endpoint` tut dies nicht, weshalb der Betrieb `ASR_BASE_URL` lokal halten muss. GPU-zuerst-Verarbeitung ist optional und fällt bei den dokumentierten Fehlerfällen einmal auf den CPU-Pfad zurück. Hotwords und Profilhinweise sind kein akustisches Training. Siehe [lokale ASR einrichten](whisperx-setup.md).
 
@@ -52,7 +51,7 @@ Spracherkennung nutzt lokale Dienste. Der OpenAI-kompatible ASR-Pfad und das opt
 
 ## Entfernte Upstream-Funktionen
 
-Der Klinik-Fork bietet keine Ereignis-/Kalenderextraktion, öffentlichen Freigabelinks, internen Freigaben, Webhooks, allgemeine API v1, Inkognito-Funktion, Cloud-ASR-Konnektoren, Ordner, Selbstregistrierung, E-Mail jeder Art (kein SMTP, keine Benachrichtigungs- oder Verarbeitungsmails, kein EML-Download), Windows-Einmalanmeldung (kein IWA, Negotiate oder Kerberos), PDF- oder Bildanhänge, Dokumentimport, Citrix-/RDP-/ICA-Sitzungen, What's-New-Popups oder harte automatische Löschung. API-Tokens sind dem Import-Agenten vorbehalten. Die Aufbewahrung archiviert statt zu löschen. Siehe [Interne Workflow-Hinweise](privacy.md#interne-workflow-hinweise) und [Aufbewahrung](retention.md).
+Ploudrli bietet keinen Aufnahmechat, keine Assistentenseite (Inquire) mit ihrem semantischen Index, keine Ereignis-/Kalenderextraktion, öffentlichen Freigabelinks, internen Freigaben, Webhooks, allgemeine API v1, Inkognito-Funktion, Cloud-ASR-Konnektoren, Ordner, Selbstregistrierung, E-Mail jeder Art (kein SMTP, keine Benachrichtigungs- oder Verarbeitungsmails, kein EML-Download), Windows-Einmalanmeldung (kein IWA, Negotiate oder Kerberos), PDF- oder Bildanhänge, Dokumentimport, Citrix-/RDP-/ICA-Sitzungen, What's-New-Popups oder harte automatische Löschung. API-Tokens sind dem Import-Agenten vorbehalten. Die Aufbewahrung archiviert statt zu löschen. Siehe [Interne Workflow-Hinweise](privacy.md#interne-workflow-hinweise) und [Aufbewahrung](retention.md).
 
 ## Status und Nachweisgrenzen
 

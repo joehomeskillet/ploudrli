@@ -34,16 +34,49 @@ To test the service setup behind #409 (no `PRELOAD_MODEL` in the service's
 
 It runs in two places:
 
-- `test.yml`, job `browser-smoke`: Speakr from source via `run_speakr.py`, after `PRODUCTION=1 python scripts/download_offline_deps.py`, exactly as the image build downloads the vendor files.
-- `docker-publish.yml`, job `smoke-lite`: the lite image, built for amd64 and started with `smoke_env.py`'s settings, before either image is pushed.
+- `test.yml`, job `browser-smoke`: Speakr from source via `run_speakr.py`, after `PRODUCTION=1 python scripts/download_offline_deps.py`, exactly as the image build downloads the vendor files. The source step collects `test_browser_smoke.py` and `tests/e2e/test_*_ui.py` (`--noconftest`). Historical source references end in `.py.reference`; repository-wide pytest collection also omits them.
 
-By hand (Speakr running at the URL, with Playwright installed):
+## Source browser contract
+
+Retired organizer-shell checks are kept as historical reference and are not collected by the source glob. Each row is one move. The clinic column is the browser suite the same job runs instead.
+
+| Retired node | Product reason | Current browser check |
+| --- | --- | --- |
+| `test_asr_editor_ui.py` (whole module) | Segment and speaker timeline at `/recordings/<id>` is gone | `test_recordings_text_pruefen.py` text review, `test_editor_direct_links.py` editor id and rights, `test_manual_first_correction.py::test_signed_in_owner_types_saves_and_reopens` |
+| `test_transcript_view_ui.py` (whole module) | Virtual segment transcript at `/recordings/<id>` is gone | same text-review and editor links |
+| `test_keyboard_shortcuts_ui.py` except `test_g_then_a_letter_opens_a_page_and_its_help` | Those keys waited on `aside.sidebar` | `test_g_then_a_letter_opens_a_page_and_its_help` stays; `test_recordings_focus.py::test_return_to_recordings_keeps_the_users_keyboard_focus`; `test_wfb_finish_dialog.py::test_finish_dialog` |
+| `test_toast_queue_ui.py` except the four toast cases below | Queue panel waited on `aside.sidebar` and `#mainContentColumns` | `test_recordings_processing.py::test_open_recordings_follows_recognition`, `test_v8_139_processing.py::test_processing_labels_and_dictation_jobs`, `test_ops008_jobs_retry.py::test_admin_requeues_failed_job` |
+| `test_a_recording_detail_view` old `/recordings/<id>` and skip | Clinic record is `/#/diktat/<uuid>` | same test, synthetic `OFFLINE_DICTATION_ID` and `OFFLINE_TEXT`, clinic menu, no skip |
+
+Kept in the source glob, unchanged: `test_app_dialog_ui.py`, `test_group_permission_ui.py`, `test_i18n_payload_ui.py`, `test_service_worker_ui.py`, and the other tests in `test_browser_smoke.py`. `test_audit_log_ui.py` stays in the glob and opens `/admin#/system/audit`. The four toast cases that stay are `test_each_toast_type_has_its_color_badge_role_and_time`, `test_hover_and_focus_hold_a_toast_and_escape_closes_it`, `test_the_same_message_is_counted_and_gets_its_time_again`, and `test_an_old_call_gets_its_type_from_its_icon`. They were not in the 111-node failure baseline. OpenCloud save is `tests/clinic/browser/test_opencloud_save_dialog.py`. Audit rights for a team admin are `test_admin_system_navigation.py`. A theme id the registry marks unavailable is read as HTTP 400 and the default theme; the six ids that are still offered keep the contrast and phone checks.
+- `test.yml`, job `image-smoke`: the locally built amd64 candidate, started with `smoke_env.py`'s settings on a fresh PostgreSQL database. The job provisions a clinic administrator inside the running container.
+
+To run from source with Playwright installed, give the launcher and browser the same generated account:
 
 ```bash
-python tests/e2e/smoke_env.py > smoke.env                      # for docker run --env-file
-python tests/e2e/run_speakr.py --port 8899 &                   # or: from source
-SPEAKR_BROWSER_SMOKE=1 SPEAKR_BASE_URL=http://127.0.0.1:8899 \
-  pytest tests/e2e/test_browser_smoke.py -q --noconftest -rs
+(
+  set -eu
+  work=$(mktemp -d)
+  server=
+  cleanup() {
+    if [ -n "$server" ]; then
+      kill "$server" 2>/dev/null || true
+      wait "$server" 2>/dev/null || true
+    fi
+    rm -rf -- "$work"
+  }
+  trap cleanup EXIT
+  trap 'exit 1' HUP INT TERM
+  python tests/e2e/smoke_account.py --write-env "$work/account.env"
+  source "$work/account.env"
+  export SPEAKR_SMOKE_USER SPEAKR_SMOKE_PASSWORD
+  python tests/e2e/run_speakr.py --port 8899 --workdir "$work" &
+  server=$!
+  curl -fs --retry 60 --retry-connrefused --retry-delay 1 --max-time 2 \
+    --retry-max-time 60 -o /dev/null http://127.0.0.1:8899/login
+  SPEAKR_BROWSER_SMOKE=1 SPEAKR_BASE_URL=http://127.0.0.1:8899 \
+    pytest tests/e2e/test_browser_smoke.py -q --noconftest -rs
+)
 ```
 
 `--noconftest` keeps the repository's `conftest.py`, which imports the app, out of a run that only needs Playwright.
@@ -59,28 +92,24 @@ SPEAKR_BROWSER_SMOKE=1 SPEAKR_BASE_URL=http://127.0.0.1:8899 SPEAKR_E2E_SHOTS=/t
 
 With `SPEAKR_E2E_SHOTS` set, a screenshot of each main step is saved in that directory.
 
-## Segment editor browser test
+## Segment editor browser test (retired)
 
-`test_asr_editor_ui.py` covers the segment transcript editor in the browser: the transcript pane (speaker chips, compact times, text edited in place), Enter to split and Backspace to merge, speakers from the picker and the number keys, a voice-match suggestion accepted (in the pane and in the lane header of the timeline, with Undo in the message) and saved through the route of the speaker dialog, two labels matched to one person merged into one speaker, a speaker renamed and merged from the name in its lane header (with the voice-match control beside it left alone), a speaker added with the button in the header cell of the overview and saved only when it has a segment, a speaker without segments removed from its lane header (with undo and redo, and no such button on a lane with segments), selection with merge and delete, typed times and the problem count, undo and redo, find and replace as one undo step, the question before unsaved changes are discarded (the app's own dialog), the summary regenerated after a save when its checkbox is on (with the save request intercepted), the local draft, playback keys, and a phone-width layout. The timeline above the pane is driven with the mouse on its canvas: a click on the ruler seeks, a click on a block selects its row and a selected row is brought into view, an edge is dragged (with its touching neighbor, alone with Alt, snapping to the playhead and to other edges, cancelled with Esc), a click on a block that changes nothing, a block is dragged along its lane and to another lane, and empty lane space is dragged to add a segment, each checked as one undo step and against the saved transcript; on the phone layout a segment is added with touch events. The tests read the timeline's state through the handle the component puts on its canvas (`document.querySelector('[data-asr-timeline-canvas]').__tl`). A last test stores a transcript of 20,000 segments (about ten hours) and checks that only the rows in view are in the DOM, that the end of the list can be reached, that an edit there is saved, and that a full redraw of the timeline takes less than a frame (16 ms; it is built for under 4), printing the measured times.
+The former `test_asr_editor_ui.py` module is retired and archived as `tests/e2e/historical/asr_editor_ui.py.reference` (not collected by `tests/e2e/test_*_ui.py`). Historically, it covered the segment transcript editor in the browser: the transcript pane (speaker chips, compact times, text edited in place), Enter to split and Backspace to merge, speakers from the picker and the number keys, a voice-match suggestion accepted (in the pane and in the lane header of the timeline, with Undo in the message) and saved through the route of the speaker dialog, two labels matched to one person merged into one speaker, a speaker renamed and merged from the name in its lane header (with the voice-match control beside it left alone), a speaker added with the button in the header cell of the overview and saved only when it has a segment, a speaker without segments removed from its lane header (with undo and redo, and no such button on a lane with segments), selection with merge and delete, typed times and the problem count, undo and redo, find and replace as one undo step, the question before unsaved changes are discarded (the app's own dialog), the summary regenerated after a save when its checkbox is on (with the save request intercepted), the local draft, playback keys, and a phone-width layout. The timeline above the pane was driven with the mouse on its canvas (`document.querySelector('[data-asr-timeline-canvas]').__tl`), and a final test checked rendering and redraw timings on a 20,000-segment transcript against seeded recordings from `seed_recordings.py` (with ffmpeg computing peaks via `GET /audio/<id>/peaks`).
 
-The recordings it opens come from `seed_recordings.py`, which `run_speakr.py` runs when it starts the instance (two finished recordings of the admin, each with a short WAV file, a tone in bursts where the transcript has speech, and a transcript of twelve segments; nothing here runs an ASR service). On an instance without them, such as the published image in `docker-publish.yml`, the tests are skipped. Each test first stores the seeded transcript again through the app's own save route, and the long transcript is replaced by the seeded one afterwards. It runs with the same gate and instance as the smoke test, in the same `browser-smoke` job:
+Because the segment and speaker timeline at `/recordings/<id>` is gone in the clinic build, run the current clinic text-review, editor-link, and manual-correction tests instead:
 
 ```bash
-SPEAKR_BROWSER_SMOKE=1 SPEAKR_BASE_URL=http://127.0.0.1:8899 SPEAKR_E2E_SHOTS=/tmp/shots \
-  pytest tests/e2e/test_asr_editor_ui.py -q --noconftest -rs -s
+pytest tests/clinic/browser/test_recordings_text_pruefen.py tests/clinic/browser/test_editor_direct_links.py tests/clinic/test_manual_first_correction.py -q
 ```
 
-The waveform of the timeline is computed by the instance with ffmpeg (`GET /audio/<id>/peaks`), so ffmpeg must be installed where Speakr runs; `test.yml` installs it in the `browser-smoke` job.
+## Transcript view browser test (retired)
 
-## Transcript view browser test
+The former `test_transcript_view_ui.py` module is retired and archived as `tests/e2e/historical/transcript_view_ui.py.reference` (not collected by `tests/e2e/test_*_ui.py`). Historically, it covered the virtualized segment transcript on the `/recordings/<id>` page (`static/js/modules/composables/transcript-view.js`): storing 20,000 segments over a seeded 90-second recording from `seed_recordings.py` and checking DOM size at top, middle, and end, wheel scrolling, the Ctrl+F find bar, seeking from far rows, following the playing segment, bubble view, opening the segment editor, phone-width layout, and short transcripts rendered whole.
 
-`test_transcript_view_ui.py` covers the transcript on the recording page with a long transcript. The page renders only the part of a transcript that is near the viewport (`static/js/modules/composables/transcript-view.js`); the test stores 20,000 segments and checks that the page stays small (the segments in the DOM and the number of elements in the page) at the top, in the middle and at the end, that scrolling by the wheel moves the text by exactly that much, that the find bar (Ctrl+F) goes to a match far down the transcript and marks it, that a click on a far row seeks the player, that the playing segment is followed, that the bubble view shows the place that was being read, that the segment editor opens over a page that is still rendered and edits cheaply (style and layout time, read from the browser), and a phone-width layout. A last test checks that a short transcript is still rendered whole, with the browser's own find left alone. The 20,000 segments are spread over the seeded audio file's 90 seconds, so a segment far down the list has a time the player can seek to.
-
-It uses the recordings of `seed_recordings.py` like the segment editor test, and the same gate, instance and CI job:
+Because the virtual segment transcript at `/recordings/<id>` is gone in the clinic build, run the current clinic text-review and editor-link browser tests instead:
 
 ```bash
-SPEAKR_BROWSER_SMOKE=1 SPEAKR_BASE_URL=http://127.0.0.1:8899 SPEAKR_E2E_SHOTS=/tmp/shots \
-  pytest tests/e2e/test_transcript_view_ui.py -q --noconftest -rs -s
+pytest tests/clinic/browser/test_recordings_text_pruefen.py tests/clinic/browser/test_editor_direct_links.py -q
 ```
 
 With the seeded recordings on the instance, the smoke test's recording checks (the detail view, the chat panel layout) run as well instead of being skipped.

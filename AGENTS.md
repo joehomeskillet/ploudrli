@@ -12,6 +12,8 @@ Ploudrli: standalone web-only clinic dictation app for Klinik Südhang. Historic
 
 `clinic-spec/CLAUDE.md` is the binding work order. It takes precedence over this file and over every other spec or planning document; if they disagree, follow `clinic-spec/CLAUDE.md`.
 
+When Ploudrli needs a new feature or UI pattern, check the sibling project `../flask-tabler-starter` (relative to the main checkout). Reuse suitable components, templates and tests within Ploudrli’s existing stack and clinic rules.
+
 ## Hard boundaries
 
 - No native dictation client. No Windows, Electron, Tauri or WPF dictation app, no browser extension, no native messaging, no localhost tunnel.
@@ -27,6 +29,11 @@ Ploudrli: standalone web-only clinic dictation app for Klinik Südhang. Historic
 - Open web gaps listed in `clinic-spec/planning/web-parity-gaps.json` stay open. Do not mark them closed and do not drop their scope silently.
 - A test is marked passed only with real execution evidence (verbatim command output). Mocks are not evidence for Philips devices, Entra, KIS or foot pedals.
 - No production deploy. No push or merge without explicit authorization. No data deletion.
+
+## UI rules (owner)
+
+- Every action is visibly a button (border or fill, at least 44 px, 48 px on touch, visible focus). Never style an action as plain text or as a link. Real page navigation may stay a link (owner Q-BUTTONS, 2026-11-30: «alle Knöpfe als Knöpfe, kein Text als Link»).
+- One clear primary action per screen; plain Swiss High German with «ss», never «ß».
 
 ## Persona panel
 

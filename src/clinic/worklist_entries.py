@@ -10,6 +10,9 @@ Each entry also carries the additive role fields `dictated_by`, `staff_pools` an
 * typist-pool leads (W13): additionally the sent, unassigned dictations (Klärliste)
   of the author pools routed to a staff pool they lead, i.e. the group
   membership role ``admin`` of that pool's group;
+* Sekretariat members (owner Q-WORKLIST-POOL): additionally the unassigned
+  dictations still to write or correct of the author pools routed to an
+  active staff pool they belong to, so they can take one;
 * additional reviewers: a case in ``Abzunehmen`` when the current acceptance
   rule allows the actor and the actor has both view and release. A deny on
   the rule or on either action hides the row. This does not widen W13;
@@ -42,7 +45,7 @@ from src.clinic.models import (
     ClinicDictation,
     ClinicOriginal,
 )
-from src.clinic.pools import ClinicPoolRoute, ClinicStaffPool
+from src.clinic.pools import ClinicPoolRoute, ClinicStaffPool, is_routable
 from src.clinic.presets import ClinicMetadataField
 from src.clinic.recording_type import PRIVATE_TYPES
 from src.clinic.worklist_layout import WorklistLayoutError
@@ -72,6 +75,17 @@ def _led_author_pools(actor: int) -> list[str]:
         .filter(GroupMembership.user_id == actor, GroupMembership.role == LEAD_ROLE)
     )
     return [pool_id for (pool_id,) in rows]
+
+
+def _member_author_pools(actor: int) -> list[str]:
+    """Author pool ids routed to an active staff pool (Sekretariat) the actor belongs to."""
+    rows = (
+        db.session.query(ClinicPoolRoute.author_pool_id, ClinicStaffPool)
+        .join(ClinicStaffPool, ClinicStaffPool.id == ClinicPoolRoute.staff_pool_id)
+        .join(GroupMembership, GroupMembership.group_id == ClinicStaffPool.group_id)
+        .filter(GroupMembership.user_id == actor)
+    )
+    return sorted({pool_id for pool_id, staff in rows if is_routable(staff)})
 
 
 def _acceptance_ids(actor: int) -> list[str]:
@@ -214,7 +228,8 @@ def _assignee_names(rows: Iterable[workflow.ClinicWorkflowDictation]) -> dict[in
     return names
 
 
-def load_entries(actor: int, *, include_own_private: bool = False) -> list[routes_worklist.WorklistEntry]:
+def load_entries(actor: int, *, include_own_private: bool = False,
+                 include_unassigned_pool: bool = True) -> list[routes_worklist.WorklistEntry]:
     """Entries the actor may see (W12/W13); the live view policy still decides every row."""
     item = workflow.ClinicWorkflowDictation
     query = (
@@ -239,6 +254,11 @@ def load_entries(actor: int, *, include_own_private: bool = False) -> list[route
         if led:
             conditions.append(and_(item.assignee_user_id.is_(None), item.status != workflow.DRAFT,
                                    ClinicDictation.pool_id.in_(led)))
+        pool = _member_author_pools(actor) if include_unassigned_pool else []
+        if pool:
+            conditions.append(and_(item.assignee_user_id.is_(None),
+                                   item.status.in_((workflow.TO_WRITE, workflow.TO_CORRECT)),
+                                   ClinicDictation.pool_id.in_(pool)))
         review = set(_acceptance_ids(actor))
         if review:
             conditions.append(ClinicDictation.id.in_(review))

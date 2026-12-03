@@ -1,0 +1,539 @@
+{
+  "test_dc": "samba-ad-test",
+  "checked_utc": "2026-12-02T23:29:27.929162+00:00",
+  "total_personas": 33,
+  "new": 2,
+  "retained": 31,
+  "persona_ldaps_binds": 33,
+  "technical_ldaps_binds": 3,
+  "ldaps": {
+    "trusted_ldaps": "dc01.int.suedhang.ch",
+    "leaf_sha256": "c438bac1335556d14c83f538d04e5cc1114a708d82bbc901f855a3080dbbf13a",
+    "binds": 36,
+    "personas": 33,
+    "groups": 5,
+    "guid_objects_per_reader": 41
+  },
+  "account_seed_control_dry_run": [],
+  "previous_account_guids_password_timestamps_and_direct_memberships_preserved": true,
+  "compared_previous_managed_objects": 41,
+  "previous_group_guids_preserved": true,
+  "pflege_account_preserved": true,
+  "app_groups": {
+    "AP-OpenCloud": {
+      "guid": "5c086ba8-5817-4afd-af34-212d9c39cc6c",
+      "count": 33
+    },
+    "AP-Ploudrli": {
+      "guid": "d58802b1-3f14-493b-9ce4-e6b1b2ca3b7e",
+      "count": 17
+    }
+  },
+  "group_second_apply_changes": [],
+  "group_second_dry_run": [],
+  "new_persona_sources_sha256": {
+    "patientenadministration": "fd698767ba9728cabb7cdccacf65519d2b7b6097907ea02d385b0c0317ca26e1",
+    "kueche": "d13b9692148206a3b5d164914440a62824ed2ce1330c09ce7b99401330bf4786"
+  },
+  "rows": [
+    {
+      "persona_id": "arzt_ambulant",
+      "sAMAccountName": "p-arzt-ambi",
+      "UPN": "p-arzt-ambi@int.suedhang.ch",
+      "OU": "OU=People,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+      "objectGUID": "101ddc1c-ec96-4941-8653-5fda5d621e35",
+      "primaryGroupID": "513",
+      "direct_memberOf": [
+        "CN=AP-OpenCloud,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+        "CN=AP-Ploudrli,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+        "CN=OC-Ambulanz,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch"
+      ],
+      "enabled": true,
+      "ldaps_bind": "OK",
+      "state": "vorhanden"
+    },
+    {
+      "persona_id": "assistenzaerztin",
+      "sAMAccountName": "p-assistenzaerztin",
+      "UPN": "p-assistenzaerztin@int.suedhang.ch",
+      "OU": "OU=People,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+      "objectGUID": "e28aa756-1afe-493d-8fae-c7854ce29b4a",
+      "primaryGroupID": "513",
+      "direct_memberOf": [
+        "CN=AP-OpenCloud,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+        "CN=AP-Ploudrli,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+        "CN=OC-Hauptklinik,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+        "CN=OC-Klinik,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch"
+      ],
+      "enabled": true,
+      "ldaps_bind": "OK",
+      "state": "vorhanden"
+    },
+    {
+      "persona_id": "buchhaltung",
+      "sAMAccountName": "p-buchhaltung",
+      "UPN": "p-buchhaltung@int.suedhang.ch",
+      "OU": "OU=People,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+      "objectGUID": "d31dce5d-9a31-4bee-9544-5f0324c44ab8",
+      "primaryGroupID": "513",
+      "direct_memberOf": [
+        "CN=AP-OpenCloud,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch"
+      ],
+      "enabled": true,
+      "ldaps_bind": "OK",
+      "state": "vorhanden"
+    },
+    {
+      "persona_id": "ceo",
+      "sAMAccountName": "p-ceo",
+      "UPN": "p-ceo@int.suedhang.ch",
+      "OU": "OU=People,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+      "objectGUID": "c45b3580-7f8a-4985-bcda-94e4d95564e5",
+      "primaryGroupID": "513",
+      "direct_memberOf": [
+        "CN=AP-OpenCloud,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch"
+      ],
+      "enabled": true,
+      "ldaps_bind": "OK",
+      "state": "vorhanden"
+    },
+    {
+      "persona_id": "chefarzt",
+      "sAMAccountName": "p-chefarzt",
+      "UPN": "p-chefarzt@int.suedhang.ch",
+      "OU": "OU=People,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+      "objectGUID": "8230b254-25ac-44cd-af34-91637e12f68e",
+      "primaryGroupID": "513",
+      "direct_memberOf": [
+        "CN=AP-OpenCloud,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+        "CN=AP-Ploudrli,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+        "CN=OC-Ambulanz,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+        "CN=OC-Hauptklinik,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+        "CN=OC-Klinik,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch"
+      ],
+      "enabled": true,
+      "ldaps_bind": "OK",
+      "state": "vorhanden"
+    },
+    {
+      "persona_id": "controlling",
+      "sAMAccountName": "p-controlling",
+      "UPN": "p-controlling@int.suedhang.ch",
+      "OU": "OU=People,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+      "objectGUID": "03988454-d399-4263-9386-6fb7c0e9d92b",
+      "primaryGroupID": "513",
+      "direct_memberOf": [
+        "CN=AP-OpenCloud,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch"
+      ],
+      "enabled": true,
+      "ldaps_bind": "OK",
+      "state": "vorhanden"
+    },
+    {
+      "persona_id": "datenschutz",
+      "sAMAccountName": "p-datenschutz",
+      "UPN": "p-datenschutz@int.suedhang.ch",
+      "OU": "OU=People,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+      "objectGUID": "32964ae7-a688-4e95-9845-4c15fd273eb8",
+      "primaryGroupID": "513",
+      "direct_memberOf": [
+        "CN=AP-OpenCloud,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+        "CN=AP-Ploudrli,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+        "CN=OC-Lesemappe,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch"
+      ],
+      "enabled": true,
+      "ldaps_bind": "OK",
+      "state": "vorhanden"
+    },
+    {
+      "persona_id": "empfang",
+      "sAMAccountName": "p-empfang",
+      "UPN": "p-empfang@int.suedhang.ch",
+      "OU": "OU=People,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+      "objectGUID": "445ec1c8-4b93-4b9e-8850-bf9d2a2acbe6",
+      "primaryGroupID": "513",
+      "direct_memberOf": [
+        "CN=AP-OpenCloud,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch"
+      ],
+      "enabled": true,
+      "ldaps_bind": "OK",
+      "state": "vorhanden"
+    },
+    {
+      "persona_id": "fachstelle_anmeldung_beratung",
+      "sAMAccountName": "p-anmeldung-beratung",
+      "UPN": "p-anmeldung-beratung@int.suedhang.ch",
+      "OU": "OU=People,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+      "objectGUID": "f82167d4-a1c1-42e9-ad25-2f67bc050927",
+      "primaryGroupID": "513",
+      "direct_memberOf": [
+        "CN=AP-OpenCloud,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+        "CN=AP-Ploudrli,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch"
+      ],
+      "enabled": true,
+      "ldaps_bind": "OK",
+      "state": "vorhanden"
+    },
+    {
+      "persona_id": "gl_mitglied",
+      "sAMAccountName": "p-gl-mitglied",
+      "UPN": "p-gl-mitglied@int.suedhang.ch",
+      "OU": "OU=People,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+      "objectGUID": "d7528743-c089-4ae9-93db-8121204f26f7",
+      "primaryGroupID": "513",
+      "direct_memberOf": [
+        "CN=AP-OpenCloud,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch"
+      ],
+      "enabled": true,
+      "ldaps_bind": "OK",
+      "state": "vorhanden"
+    },
+    {
+      "persona_id": "hausdienst",
+      "sAMAccountName": "p-hausdienst",
+      "UPN": "p-hausdienst@int.suedhang.ch",
+      "OU": "OU=People,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+      "objectGUID": "69e968e1-1dd3-4b0e-a647-b5c80d972797",
+      "primaryGroupID": "513",
+      "direct_memberOf": [
+        "CN=AP-OpenCloud,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch"
+      ],
+      "enabled": true,
+      "ldaps_bind": "OK",
+      "state": "vorhanden"
+    },
+    {
+      "persona_id": "hr",
+      "sAMAccountName": "p-hr",
+      "UPN": "p-hr@int.suedhang.ch",
+      "OU": "OU=People,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+      "objectGUID": "15e4f6da-96d3-416e-a182-48d4dd5141da",
+      "primaryGroupID": "513",
+      "direct_memberOf": [
+        "CN=AP-OpenCloud,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch"
+      ],
+      "enabled": true,
+      "ldaps_bind": "OK",
+      "state": "vorhanden"
+    },
+    {
+      "persona_id": "klinik_it",
+      "sAMAccountName": "p-klinik-it",
+      "UPN": "p-klinik-it@int.suedhang.ch",
+      "OU": "OU=People,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+      "objectGUID": "e45246c8-8075-4a8e-9760-5ea9b9b7e973",
+      "primaryGroupID": "513",
+      "direct_memberOf": [
+        "CN=AP-OpenCloud,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+        "CN=AP-Ploudrli,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch"
+      ],
+      "enabled": true,
+      "ldaps_bind": "OK",
+      "state": "vorhanden"
+    },
+    {
+      "persona_id": "klinikapotheke",
+      "sAMAccountName": "p-klinikapotheke",
+      "UPN": "p-klinikapotheke@int.suedhang.ch",
+      "OU": "OU=People,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+      "objectGUID": "a3dd9984-2564-485c-8f5c-c5a466f1aa9f",
+      "primaryGroupID": "513",
+      "direct_memberOf": [
+        "CN=AP-OpenCloud,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+        "CN=AP-Ploudrli,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch"
+      ],
+      "enabled": true,
+      "ldaps_bind": "OK",
+      "state": "vorhanden"
+    },
+    {
+      "persona_id": "kueche",
+      "sAMAccountName": "p-kueche",
+      "UPN": "p-kueche@int.suedhang.ch",
+      "OU": "OU=People,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+      "objectGUID": "18ff579f-0689-45f3-9f5d-d67bb96ce8ac",
+      "primaryGroupID": "513",
+      "direct_memberOf": [
+        "CN=AP-OpenCloud,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch"
+      ],
+      "enabled": true,
+      "ldaps_bind": "OK",
+      "state": "neu"
+    },
+    {
+      "persona_id": "kunsttherapie",
+      "sAMAccountName": "p-kunsttherapie",
+      "UPN": "p-kunsttherapie@int.suedhang.ch",
+      "OU": "OU=People,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+      "objectGUID": "914b5ddd-4ad2-4e34-b3c5-c45936b08523",
+      "primaryGroupID": "513",
+      "direct_memberOf": [
+        "CN=AP-OpenCloud,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+        "CN=AP-Ploudrli,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch"
+      ],
+      "enabled": true,
+      "ldaps_bind": "OK",
+      "state": "vorhanden"
+    },
+    {
+      "persona_id": "leitung_hotellerie",
+      "sAMAccountName": "p-ltg-hotellerie",
+      "UPN": "p-ltg-hotellerie@int.suedhang.ch",
+      "OU": "OU=People,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+      "objectGUID": "678fbea1-a754-4a99-88a0-1f3485043873",
+      "primaryGroupID": "513",
+      "direct_memberOf": [
+        "CN=AP-OpenCloud,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch"
+      ],
+      "enabled": true,
+      "ldaps_bind": "OK",
+      "state": "vorhanden"
+    },
+    {
+      "persona_id": "leitung_schreibdienst",
+      "sAMAccountName": "p-leitung-sd",
+      "UPN": "p-leitung-sd@int.suedhang.ch",
+      "OU": "OU=People,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+      "objectGUID": "a460805a-2eec-4fc2-9966-471f2be32a83",
+      "primaryGroupID": "513",
+      "direct_memberOf": [
+        "CN=AP-OpenCloud,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+        "CN=AP-Ploudrli,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+        "CN=OC-Ambulanz,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+        "CN=OC-Hauptklinik,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+        "CN=OC-Klinik,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch"
+      ],
+      "enabled": true,
+      "ldaps_bind": "OK",
+      "state": "vorhanden"
+    },
+    {
+      "persona_id": "leitung_technischer_dienst_hausdienst",
+      "sAMAccountName": "p-leitung-td-hd",
+      "UPN": "p-leitung-td-hd@int.suedhang.ch",
+      "OU": "OU=People,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+      "objectGUID": "99271d38-0b2c-4b97-a153-c5bf4795ea25",
+      "primaryGroupID": "513",
+      "direct_memberOf": [
+        "CN=AP-OpenCloud,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch"
+      ],
+      "enabled": true,
+      "ldaps_bind": "OK",
+      "state": "vorhanden"
+    },
+    {
+      "persona_id": "marketing_ci_ux",
+      "sAMAccountName": "p-marketing",
+      "UPN": "p-marketing@int.suedhang.ch",
+      "OU": "OU=People,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+      "objectGUID": "2fc52517-a280-4472-b542-359b4b646283",
+      "primaryGroupID": "513",
+      "direct_memberOf": [
+        "CN=AP-OpenCloud,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch"
+      ],
+      "enabled": true,
+      "ldaps_bind": "OK",
+      "state": "vorhanden"
+    },
+    {
+      "persona_id": "patientenadministration",
+      "sAMAccountName": "p-patientenadmin",
+      "UPN": "p-patientenadmin@int.suedhang.ch",
+      "OU": "OU=People,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+      "objectGUID": "50c28610-6865-4011-ade7-a6342acd4cf4",
+      "primaryGroupID": "513",
+      "direct_memberOf": [
+        "CN=AP-OpenCloud,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch"
+      ],
+      "enabled": true,
+      "ldaps_bind": "OK",
+      "state": "neu"
+    },
+    {
+      "persona_id": "pflege",
+      "sAMAccountName": "p-pflege",
+      "UPN": "p-pflege@int.suedhang.ch",
+      "OU": "OU=People,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+      "objectGUID": "82294f5e-a3b1-4d8c-80b2-8eba124bb3f3",
+      "primaryGroupID": "513",
+      "direct_memberOf": [
+        "CN=AP-OpenCloud,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+        "CN=AP-Ploudrli,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+        "CN=OC-Hauptklinik,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+        "CN=OC-Pflege,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch"
+      ],
+      "enabled": true,
+      "ldaps_bind": "OK",
+      "state": "vorhanden"
+    },
+    {
+      "persona_id": "psychologe",
+      "sAMAccountName": "p-psychologin",
+      "UPN": "p-psychologin@int.suedhang.ch",
+      "OU": "OU=People,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+      "objectGUID": "f5509b19-d7cb-476a-8969-17408cf5e5ed",
+      "primaryGroupID": "513",
+      "direct_memberOf": [
+        "CN=AP-OpenCloud,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+        "CN=AP-Ploudrli,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+        "CN=OC-Hauptklinik,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+        "CN=OC-Klinik,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch"
+      ],
+      "enabled": true,
+      "ldaps_bind": "OK",
+      "state": "vorhanden"
+    },
+    {
+      "persona_id": "psychologe_ambulant",
+      "sAMAccountName": "p-psychologin-biel",
+      "UPN": "p-psychologin-biel@int.suedhang.ch",
+      "OU": "OU=People,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+      "objectGUID": "f68248c8-1459-4fea-bc28-c8c75a3a7853",
+      "primaryGroupID": "513",
+      "direct_memberOf": [
+        "CN=AP-OpenCloud,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+        "CN=AP-Ploudrli,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+        "CN=OC-Ambulanz,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch"
+      ],
+      "enabled": true,
+      "ldaps_bind": "OK",
+      "state": "vorhanden"
+    },
+    {
+      "persona_id": "qualitaetsmanagement",
+      "sAMAccountName": "p-qm",
+      "UPN": "p-qm@int.suedhang.ch",
+      "OU": "OU=People,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+      "objectGUID": "857d61de-6e59-4457-8762-651211db5a88",
+      "primaryGroupID": "513",
+      "direct_memberOf": [
+        "CN=AP-OpenCloud,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch"
+      ],
+      "enabled": true,
+      "ldaps_bind": "OK",
+      "state": "vorhanden"
+    },
+    {
+      "persona_id": "sahag_arbeitsintegration",
+      "sAMAccountName": "p-sahag-arbeit",
+      "UPN": "p-sahag-arbeit@int.suedhang.ch",
+      "OU": "OU=People,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+      "objectGUID": "f337ace9-f24a-49bf-99ae-81c990c31c01",
+      "primaryGroupID": "513",
+      "direct_memberOf": [
+        "CN=AP-OpenCloud,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch"
+      ],
+      "enabled": true,
+      "ldaps_bind": "OK",
+      "state": "vorhanden"
+    },
+    {
+      "persona_id": "schreibkraft",
+      "sAMAccountName": "p-schreibkraft",
+      "UPN": "p-schreibkraft@int.suedhang.ch",
+      "OU": "OU=People,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+      "objectGUID": "50465638-242c-47f4-9fa3-15363af30391",
+      "primaryGroupID": "513",
+      "direct_memberOf": [
+        "CN=AP-OpenCloud,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+        "CN=AP-Ploudrli,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+        "CN=OC-Hauptklinik,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+        "CN=OC-Klinik,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch"
+      ],
+      "enabled": true,
+      "ldaps_bind": "OK",
+      "state": "vorhanden"
+    },
+    {
+      "persona_id": "schreibkraft_ambulant",
+      "sAMAccountName": "p-schreibkraft-ambi",
+      "UPN": "p-schreibkraft-ambi@int.suedhang.ch",
+      "OU": "OU=People,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+      "objectGUID": "f0045d24-6c24-462c-acf3-1ec32b96f72c",
+      "primaryGroupID": "513",
+      "direct_memberOf": [
+        "CN=AP-OpenCloud,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+        "CN=AP-Ploudrli,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+        "CN=OC-Ambulanz,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch"
+      ],
+      "enabled": true,
+      "ldaps_bind": "OK",
+      "state": "vorhanden"
+    },
+    {
+      "persona_id": "sicherheitsbeauftragter",
+      "sAMAccountName": "p-sicherheit",
+      "UPN": "p-sicherheit@int.suedhang.ch",
+      "OU": "OU=People,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+      "objectGUID": "10826ee4-ba43-4c83-8f3d-ffde145451df",
+      "primaryGroupID": "513",
+      "direct_memberOf": [
+        "CN=AP-OpenCloud,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch"
+      ],
+      "enabled": true,
+      "ldaps_bind": "OK",
+      "state": "vorhanden"
+    },
+    {
+      "persona_id": "sozialarbeit",
+      "sAMAccountName": "p-sozialarbeit",
+      "UPN": "p-sozialarbeit@int.suedhang.ch",
+      "OU": "OU=People,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+      "objectGUID": "b16eed5b-3c22-441c-978e-9a97a8c47bc4",
+      "primaryGroupID": "513",
+      "direct_memberOf": [
+        "CN=AP-OpenCloud,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+        "CN=AP-Ploudrli,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+        "CN=OC-Hauptklinik,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+        "CN=OC-Klinik,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch"
+      ],
+      "enabled": true,
+      "ldaps_bind": "OK",
+      "state": "vorhanden"
+    },
+    {
+      "persona_id": "sporttherapie",
+      "sAMAccountName": "p-sporttherapie",
+      "UPN": "p-sporttherapie@int.suedhang.ch",
+      "OU": "OU=People,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+      "objectGUID": "56426150-8397-40c2-a326-1fcff17b3c04",
+      "primaryGroupID": "513",
+      "direct_memberOf": [
+        "CN=AP-OpenCloud,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+        "CN=AP-Ploudrli,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch"
+      ],
+      "enabled": true,
+      "ldaps_bind": "OK",
+      "state": "vorhanden"
+    },
+    {
+      "persona_id": "tagesklinik",
+      "sAMAccountName": "p-tagesklinik",
+      "UPN": "p-tagesklinik@int.suedhang.ch",
+      "OU": "OU=People,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+      "objectGUID": "74534438-3486-4f06-9dcc-ff8a2051dcfd",
+      "primaryGroupID": "513",
+      "direct_memberOf": [
+        "CN=AP-OpenCloud,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+        "CN=AP-Ploudrli,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch"
+      ],
+      "enabled": true,
+      "ldaps_bind": "OK",
+      "state": "vorhanden"
+    },
+    {
+      "persona_id": "technischer_dienst",
+      "sAMAccountName": "p-techn-dienst",
+      "UPN": "p-techn-dienst@int.suedhang.ch",
+      "OU": "OU=People,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch",
+      "objectGUID": "47b60187-66cf-48a8-b738-87a186ff9482",
+      "primaryGroupID": "513",
+      "direct_memberOf": [
+        "CN=AP-OpenCloud,OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch"
+      ],
+      "enabled": true,
+      "ldaps_bind": "OK",
+      "state": "vorhanden"
+    }
+  ]
+}

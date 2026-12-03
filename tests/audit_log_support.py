@@ -9,10 +9,9 @@ from sqlalchemy import text
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db, bcrypt  # noqa: E402
-from src.models import APIToken, AuditEvent, Recording, SystemSetting, User  # noqa: E402
+from src.models import AuditEvent, Recording, SystemSetting, User  # noqa: E402
 from src.services import audit  # noqa: E402
 from src.utils.system_settings import ENV_BACKED_SETTINGS  # noqa: E402
-from tests.clinic.clinic_support import hash_legacy_token  # noqa: E402
 
 PASSWORD = 'Passw0rd!x'
 AUDIT_KEYS = ('audit_log_enabled', 'audit_log_retention_days', 'audit_log_store_ip', 'audit_log_record_views')
@@ -97,12 +96,8 @@ def anonymous_client():
 
 
 def api_token(user, scopes=None, name='audit test'):
-    """(plaintext, id) of a new token of the user."""
-    plain = uuid.uuid4().hex + uuid.uuid4().hex
-    row = APIToken(user_id=user.id, name=name, token_hash=hash_legacy_token(plain), scopes=scopes)
-    db.session.add(row)
-    db.session.commit()
-    return plain, row.id
+    """(plaintext, None): any bearer string; the app accepts no API token, so no row exists."""
+    return uuid.uuid4().hex + uuid.uuid4().hex, None
 
 
 def bearer(plain):
@@ -119,7 +114,6 @@ def remove_users(created):
             continue
         for recording in Recording.query.filter_by(user_id=user_id).all():
             db.session.delete(recording)
-        APIToken.query.filter_by(user_id=user_id).delete()
         GroupMembership.query.filter_by(user_id=user_id).delete()
         db.session.delete(user)
         db.session.commit()

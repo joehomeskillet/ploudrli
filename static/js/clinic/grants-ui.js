@@ -36,12 +36,12 @@ const LABELS = {
     'clinic.grants.title': 'Berechtigungen',
     'clinic.grants.description': 'Fachrechte eines Benutzers: erlauben oder verweigern, je Geltungsbereich und Aktion. Eine Verweigerung gewinnt immer.',
     'clinic.grants.revision': 'Stand',
-    'clinic.grants.scope': 'Geltungsbereich',
+    'clinic.grants.scope.label': 'Geltungsbereich',
     'clinic.grants.scope.own': 'Eigene Diktate',
     'clinic.grants.scope.pool': 'Pool',
     'clinic.grants.scope.all': 'Alle Diktate',
     'clinic.grants.authorPool': 'Autorenpool',
-    'clinic.grants.effect': 'Wirkung',
+    'clinic.grants.effect.label': 'Wirkung',
     'clinic.grants.effect.allow': 'Erlauben',
     'clinic.grants.effect.deny': 'Verweigern',
     'clinic.grants.actions': 'Aktionen',
@@ -57,7 +57,7 @@ const LABELS = {
     'clinic.grants.action.audio_export': 'Originalaudio exportieren',
     'clinic.grants.action.reassign': 'Neu zuordnen',
     'clinic.grants.action.reopen': 'Wieder öffnen',
-    'clinic.grants.effective': 'Wirksames Ergebnis nach dem Speichern',
+    'clinic.grants.effective.label': 'Wirksames Ergebnis nach dem Speichern',
     'clinic.grants.effective.allowed': 'erlaubt',
     'clinic.grants.effective.denied': 'verweigert',
     'clinic.grants.effective.none': 'nicht erlaubt',
@@ -65,10 +65,10 @@ const LABELS = {
     'clinic.grants.existing': 'Bestehende Einträge',
     'clinic.grants.empty': 'Keine Einträge',
     'clinic.grants.save': 'Speichern',
-    'clinic.grants.recipientChoice': 'Empfängerwahl beim Versand',
+    'clinic.grants.recipientChoice.label': 'Empfängerwahl beim Versand',
     'clinic.grants.recipientChoice.default_only': 'Nur der Standardempfänger',
-    'clinic.grants.recipientChoice.staff_pools_only': 'Nur Schreibteams',
-    'clinic.grants.recipientChoice.open': 'Personen und Schreibteams',
+    'clinic.grants.recipientChoice.staff_pools_only': 'Nur Sekretariate',
+    'clinic.grants.recipientChoice.open': 'Personen und Sekretariate',
     'clinic.grants.recipientChoice.save': 'Empfängerwahl übernehmen',
     'clinic.grants.recipientChoice.saved': 'Empfängerwahl gespeichert.',
     'clinic.grants.revoke': 'Entziehen',
@@ -81,10 +81,10 @@ const LABELS = {
     'clinic.grants.error.actions': 'Mindestens eine unterstützte Aktion wählen.',
     'clinic.grants.error.pool': 'Bitte einen Autorenpool wählen.',
     'clinic.grants.error.unsupported': 'Nicht unterstützte Angabe.',
-    'clinic.grants.authors': 'Nur diese Autoren',
+    'clinic.grants.authors.label': 'Nur diese Autoren',
     'clinic.grants.authors.hint': 'Keine Auswahl gilt für alle Autoren.',
     'clinic.grants.authors.empty': 'Keine Benutzer für die Auswahl.',
-    'clinic.grants.exceptions': 'Ausser diesen Autoren',
+    'clinic.grants.exceptions.label': 'Ausser diesen Autoren',
     'clinic.grants.exceptions.hint': 'Diese Autoren werden von der Pool-Erlaubnis ausgenommen.',
     'clinic.grants.only': 'Nur',
     'clinic.grants.except': 'Ausser',
@@ -94,12 +94,13 @@ const LABELS = {
 };
 
 export function label(key) {
+    if (Object.hasOwn(LABELS, key)) return LABELS[key];
     const i18n = typeof window !== 'undefined' ? window.i18n : undefined;
     if (i18n && typeof i18n.t === 'function') {
         const text = i18n.t(key);
         if (text && text !== key) return text;
     }
-    return LABELS[key] || key;
+    return key;
 }
 
 const DRAFT_KEYS = ['effect', 'scope', 'poolId', 'actions', 'authorIds', 'exceptIds'];
@@ -348,7 +349,7 @@ export const GRANTS_TEMPLATE = `
   <form v-if="state.revision !== null" class="cadm-editor" @submit.prevent="store.saveRecipientChoice(recipientChoice)">
     <div class="cadm-form">
       <div class="cadm-field cadm-field--wide">
-        <label for="grants-recipient-choice">{{ label('clinic.grants.recipientChoice') }}</label>
+        <label for="grants-recipient-choice">{{ label('clinic.grants.recipientChoice.label') }}</label>
         <select id="grants-recipient-choice" class="field min-h-12 !border-ui-text-muted" v-model="recipientChoice" :disabled="!state.canEdit || state.status !== 'ready'">
           <option v-for="choice in recipientChoices" :key="choice" :value="choice">{{ label('clinic.grants.recipientChoice.' + choice) }}</option>
         </select>
@@ -377,7 +378,7 @@ export const GRANTS_TEMPLATE = `
   <form v-else class="cadm-editor" @submit.prevent="submit" novalidate>
     <div class="cadm-form">
       <div class="cadm-field">
-        <label for="grants-scope">{{ label('clinic.grants.scope') }}</label>
+        <label for="grants-scope">{{ label('clinic.grants.scope.label') }}</label>
         <select id="grants-scope" class="field" v-model="draft.scope">
           <option v-for="s in scopes" :key="s" :value="s">{{ label('clinic.grants.scope.' + s) }}</option>
         </select>
@@ -392,14 +393,14 @@ export const GRANTS_TEMPLATE = `
       </div>
       <p v-if="authorsMessage" role="alert" class="banner banner--danger cadm-field--wide">{{ authorsMessage }}</p>
       <fieldset v-if="showAuthors && authors.length">
-        <legend id="grants-authors">{{ label('clinic.grants.authors') }}</legend>
+        <legend id="grants-authors">{{ label('clinic.grants.authors.label') }}</legend>
         <label v-for="user in authors" :key="'author-' + user.id" class="cadm-check">
           <input type="checkbox" :value="user.id" v-model="draft.authorIds"> {{ user.username }}
         </label>
       </fieldset>
       <p v-if="showAuthors" class="cadm-hint cadm-field--wide">{{ label('clinic.grants.authors.hint') }}</p>
       <fieldset v-if="showExceptions && authors.length">
-        <legend id="grants-exceptions">{{ label('clinic.grants.exceptions') }}</legend>
+        <legend id="grants-exceptions">{{ label('clinic.grants.exceptions.label') }}</legend>
         <label v-for="user in authors" :key="'except-' + user.id" class="cadm-check">
           <input type="checkbox" :value="user.id" v-model="draft.exceptIds"> {{ user.username }}
         </label>
@@ -407,7 +408,7 @@ export const GRANTS_TEMPLATE = `
       <p v-if="showExceptions" class="cadm-hint cadm-field--wide">{{ label('clinic.grants.exceptions.hint') }}</p>
       <p v-if="(showAuthors || showExceptions) && !authors.length && !authorsMessage" role="status" class="cadm-empty cadm-field--wide">{{ label('clinic.grants.authors.empty') }}</p>
       <div class="cadm-field">
-        <label for="grants-effect">{{ label('clinic.grants.effect') }}</label>
+        <label for="grants-effect">{{ label('clinic.grants.effect.label') }}</label>
         <select id="grants-effect" class="field" v-model="draft.effect">
           <option v-for="e in effects" :key="e" :value="e">{{ label('clinic.grants.effect.' + e) }}</option>
         </select>
@@ -419,7 +420,7 @@ export const GRANTS_TEMPLATE = `
         </label>
       </fieldset>
       <div role="group" aria-labelledby="grants-effective" class="cadm-field cadm-field--wide">
-        <p id="grants-effective" class="cadm-subtitle">{{ label('clinic.grants.effective') }}</p>
+        <p id="grants-effective" class="cadm-subtitle">{{ label('clinic.grants.effective.label') }}</p>
         <ul class="cadm-rows cadm-rows--grid">
           <li v-for="row in preview" :key="row.action">
             <span>{{ label('clinic.grants.action.' + row.action) }}:</span>

@@ -2,9 +2,9 @@
 
 [English](../../admin-guide/model-configuration.md)
 
-Bei eingeschaltetem `CLINIC_MODE` bietet der aktuelle Klinik-Build **Verwaltung → System → Modellwahl** für GPU-Transkription, CPU-Transkription und das Textmodell der Diktatzusammenfassung. Diese Bedienung und die revisionsgebundene **KI-Zusammenfassung** sind integriert, keine separate Vorschau. Der Betrieb konfiguriert Dienstadressen und Zugangsdaten; aktive Standortadministratoren wählen Modellkennungen in der Anwendung.
+Ploudrli bietet **Verwaltung → Betrieb → Weitere Einstellungen → Modellwahl** für GPU-Transkription, CPU-Transkription und das Textmodell der Diktatzusammenfassung. Diese Bedienung und die revisionsgebundene **KI-Zusammenfassung** sind integriert, keine separate Vorschau. Der Betrieb konfiguriert Dienstadressen und Zugangsdaten; aktive Standortadministratoren wählen Modellkennungen in der Anwendung.
 
-Cloud-ASR-Konnektoren und Cloud-Fallback bietet der Klinik-Fork nicht an. Der OpenAI-kompatible Konnektor bleibt für lokale Dienste wie Speaches erhalten, nicht als Anleitung zur Nutzung eines Cloud-Dienstes.
+Cloud-ASR-Konnektoren und Cloud-Fallback bietet Ploudrli nicht an. Der OpenAI-kompatible Konnektor bleibt für lokale Dienste wie Speaches erhalten, nicht als Anleitung zur Nutzung eines Cloud-Dienstes.
 
 ## Lokale Dienste konfigurieren
 
@@ -27,7 +27,7 @@ Starten Sie die Anwendung nach Änderungen der Installationsumgebung neu. Die Mo
 
 ### Lokalitätsprüfungen
 
-Der Konnektor `openai_whisper` und das GPU-Ziel weisen im Klinikmodus leere oder nicht lokale Basis-URLs ab. Die ASR-Regel akzeptiert Loopback-, private und Link-Local-Adressen, einteilige Dienstnamen und Namen mit den Endungen `.local`, `.internal`, `.lan` oder `.localhost`. Der Konnektor `asr_endpoint` erzwingt diese Lokalitätsprüfung **nicht**: Der Betrieb muss `ASR_BASE_URL` lokal halten. [Lokale ASR einrichten](whisperx-setup.md) beschreibt Fallback, Zeitlimits und Dienstprüfungen.
+Der Konnektor `openai_whisper` und das GPU-Ziel weisen leere oder nicht lokale Basis-URLs immer ab. Die ASR-Regel akzeptiert Loopback-, private und Link-Local-Adressen, einteilige Dienstnamen und Namen mit den Endungen `.local`, `.internal`, `.lan` oder `.localhost`. Der Konnektor `asr_endpoint` erzwingt diese Lokalitätsprüfung **nicht**: Der Betrieb muss `ASR_BASE_URL` lokal halten. [Lokale ASR einrichten](whisperx-setup.md) beschreibt Fallback, Zeitlimits und Dienstprüfungen.
 
 `TEXT_MODEL_BASE_URL` und eine gesetzte `TRANSLATION_MODEL_BASE_URL` müssen lokal sein.
 
@@ -36,7 +36,6 @@ Für Textmodelle bedeutet lokal: Loopback (`127.0.0.0/8`, `::1`), private Netze 
 Beispielwerte der Installation; ersetzen Sie Port- und Modellplatzhalter durch die Werte der lokalen Dienste:
 
 ```ini
-CLINIC_MODE=1
 TRANSCRIPTION_BASE_URL=http://speaches:8000/v1
 TRANSCRIPTION_API_KEY=not-needed-for-local
 TRANSCRIPTION_MODEL=<local-asr-model>
@@ -45,7 +44,7 @@ TEXT_MODEL_BASE_URL=http://llm:<port>/v1
 TEXT_MODEL_NAME=<local-text-model>
 ```
 
-Setzen Sie `TEXT_MODEL_API_KEY` nicht allein. Ohne explizite Basis-URL verwendet der ältere Client einen gehosteten Standard. Sind sowohl Schlüssel als auch explizite Basis-URL abwesend, wird kein Textclient erzeugt. Einige Upstream-Beispieldateien nennen weiterhin gehostete Textdienste; sie sind keine einsatzfertigen Klinikkonfigurationen.
+Setzen Sie `TEXT_MODEL_API_KEY` nicht allein. Ohne explizite Basis-URL verwendet der ältere Client einen gehosteten Standard. Sind sowohl Schlüssel als auch explizite Basis-URL abwesend, wird kein Textclient erzeugt. Die Beispieldateien unter `config/` wählen nur lokale Dienste.
 
 ## Modellwahl bedienen
 
@@ -78,7 +77,7 @@ Die Auswahl wird für neue Modellanfragen gelesen. Sie verarbeitet abgeschlossen
 
 Jeder Speichervorgang liegt mit einer Revision in `clinic_task_models` und meldet `admin.setting.changed` über den Auditdienst, ohne alte/neue Modellkennungen. Der allgemeine Systemeinstellungs-Endpunkt weist Schreibzugriffe auf diesen Schlüssel ab; verwenden Sie **Modellwahl**.
 
-Der separate Bereich **Modellkatalog für die Aufnahme** unter **Systemeinstellungen** beschreibt die vorhandene Aufnahmemodellliste. Seine Upstream-Routen zum Erkennen/Speichern bleiben im Klinikmodus gesperrt. Eine früher gespeicherte Liste beziehungsweise Vorgabe gilt weiter; dieser Bereich ist nicht der Editor für Aufgabenmodelle.
+Die separate Leseliste **Modelle für die Aufnahme** unter **Systemeinstellungen** zeigt die gespeicherte Aufnahmemodellliste und ihre Vorgabe. Ihre übernommenen Routen zum Suchen/Speichern werden abgewiesen. Eine früher gespeicherte Liste beziehungsweise Vorgabe gilt weiter; diese Liste ist nicht der Editor für Aufgabenmodelle.
 
 ## Revisionsgebundene Diktatzusammenfassungen
 

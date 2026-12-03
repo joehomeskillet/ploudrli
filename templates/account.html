@@ -23,7 +23,6 @@
     <script src="{{ url_for('static', filename='js/service-worker-client.js', v=app_version) }}" data-register></script>
     <!-- The app's own confirm, message and input dialogs (window.confirmDialog, alertDialog, promptDialog) -->
     <script src="{{ url_for('static', filename='js/app-dialog.js', v=app_version) }}"></script>
-    <script src="{{ url_for('static', filename='js/asr-languages.js', v=app_version) }}"></script>
 
     <!-- Loading overlay to prevent FOUC -->
     {% include 'includes/loading_overlay.html' %}
@@ -40,98 +39,6 @@
                 if (value && value !== key) return value;
             }
             return fallback;
-        }
-
-        // Sort the option list of a <select> alphabetically by the displayed
-        // text, using the current locale's collation. The selected option is
-        // preserved across the reshuffle so the user's preference doesn't
-        // appear to "jump" to a different value. Options carrying
-        // `data-sort-pin="top"` stay anchored at the start (used for
-        // "Auto-detect" / "Default (model decides)" sentinel rows). All
-        // option `value` attributes are left untouched so this is fully
-        // backward-compatible — what changes is purely the visual order of
-        // the rendered <option> elements.
-        //
-        // NOTE: capturing the selected value via the HTMLOptionElement
-        // .selected property (and re-applying it the same way) is more
-        // robust than reading/writing select.value, because some browsers
-        // reset the selectedness when option nodes are detached + re-appended
-        // and select.value setter has historically been finicky in that
-        // window. Using .selected sidesteps that race entirely.
-        function sortSelectOptionsAlphabetically(select, locale) {
-            if (!select || select.options.length < 2) return;
-            const opts = Array.from(select.options);
-            const wasSelected = opts.find(o => o.selected) || null;
-            const pinned = opts.filter(o => o.dataset.sortPin === 'top');
-            const rest = opts.filter(o => o.dataset.sortPin !== 'top');
-            const collator = new Intl.Collator(locale || 'en', { sensitivity: 'base', numeric: true });
-            rest.sort((a, b) => collator.compare(a.textContent.trim(), b.textContent.trim()));
-            // Detach all and re-attach in sorted order.
-            while (select.firstChild) select.removeChild(select.firstChild);
-            for (const o of pinned) select.appendChild(o);
-            for (const o of rest)   select.appendChild(o);
-            // Re-apply the previous selection. If nothing was selected (rare —
-            // would only happen on a select with no `selected` attribute and
-            // no JS-set value), leave the browser default (first option) alone.
-            if (wasSelected) {
-                Array.from(select.options).forEach(o => { o.selected = (o === wasSelected); });
-            }
-        }
-
-        // Fill the Transcription language select from the shared list
-        // (asr-languages.js), with the names and the order of the upload
-        // options, and label the output languages in the current locale.
-        // The selected value is kept; a stored value outside the list stays
-        // as its own option, so a save never resets it.
-        function fillLanguageDropdowns(locale) {
-            const shared = window.SpeakrASRLanguages;
-            if (!shared) return;
-            const select = document.getElementById('transcription_language');
-            if (select) {
-                const stored = select.value;
-                Array.from(select.options).forEach(o => { if (o.dataset.sortPin !== 'top') o.remove(); });
-                for (const { value, label } of shared.buildOptions(locale)) {
-                    const opt = document.createElement('option');
-                    opt.value = value;
-                    opt.textContent = label;
-                    select.appendChild(opt);
-                }
-                shared.setValue(select, stored);
-            }
-            document.querySelectorAll('#output_language option[data-lang-code]').forEach(opt => {
-                opt.textContent = shared.outputLabel(opt.value, opt.dataset.langCode, locale);
-            });
-        }
-
-        function sortLanguageDropdowns() {
-            const locale = (window.i18n && window.i18n.currentLocale) || 'en';
-            fillLanguageDropdowns(locale);
-            ['ui_language', 'transcription_language', 'output_language'].forEach(id => {
-                sortSelectOptionsAlphabetically(document.getElementById(id), locale);
-            });
-        }
-
-        // Reconcile the Interface Language dropdown with whatever locale the
-        // UI is ACTUALLY rendering in. The DB column current_user.ui_language
-        // and the localStorage `preferredLanguage` value can drift apart
-        // (e.g. user switched languages on a different device, or an old
-        // session set localStorage before the DB existed). When they
-        // disagree, the UI follows localStorage but the <select> would
-        // still render based on the DB value — confusing because clicking
-        // the "actually rendering" language in the dropdown is then a no-op
-        // (no `change` event since the selection didn't move). Pull the
-        // dropdown into line with what the user is actually seeing.
-        function syncUILanguageDropdownToActiveLocale() {
-            const sel = document.getElementById('ui_language');
-            if (!sel || !window.i18n) return;
-            const active = window.i18n.currentLocale;
-            // Only sync if the active locale is one of the dropdown's options
-            // — otherwise leave the DB value alone (mismatched locale codes
-            // can happen during locale-file additions).
-            const match = Array.from(sel.options).find(o => o.value === active);
-            if (match && !match.selected) {
-                Array.from(sel.options).forEach(o => { o.selected = (o === match); });
-            }
         }
 
         // Translate title / aria-label attributes marked with
@@ -173,14 +80,6 @@
 
                 applyI18nAttributes();
 
-                // Make sure the Interface Language dropdown reflects the
-                // locale that's actually rendering, not just the DB value.
-                syncUILanguageDropdownToActiveLocale();
-
-                // After translations apply, sort language dropdowns in the
-                // current locale's alphabetical order. Values stay intact so
-                // already-saved user preferences continue to resolve.
-                sortLanguageDropdowns();
             }
         }
 
@@ -202,90 +101,10 @@
 
             applyI18nAttributes();
 
-            // Update language options in dropdown to show native names
-            const langSelect = document.getElementById('ui_language');
-            if (langSelect) {
-                const langOptions = {
-                    'en': 'English',
-                    'es': 'Español (Spanish)',
-                    'fr': 'Français (French)',
-                    'zh': '中文 (Chinese)',
-                    'de': 'Deutsch (German)',
-                    'ru': 'Русский (Russian)',
-                    'pt-BR': 'Português (Brasil)'
-                };
-
-                Array.from(langSelect.options).forEach(option => {
-                    if (langOptions[option.value]) {
-                        option.textContent = langOptions[option.value];
-                    }
-                });
-            }
-
-            // Re-sort the language dropdowns now that translations + autonyms
-            // have been re-applied for the new locale.
-            sortLanguageDropdowns();
-
             // Force update any Vue or dynamic content by dispatching a custom event
             window.dispatchEvent(new CustomEvent('language-changed', { detail: { language: window.i18n.currentLanguage } }));
         }
 
-        // Function to change language immediately
-        async function changeLanguageImmediately(newLanguage, previousLanguage) {
-            const uiLanguageSelect = document.getElementById('ui_language');
-            const loadingMsg = uiLanguageSelect.parentElement.querySelector('p');
-            const originalText = loadingMsg?.textContent;
-            try {
-                uiLanguageSelect.disabled = true;
-                if (loadingMsg) {
-                    loadingMsg.textContent = tf('account.applyingLanguageChange', 'Applying language change…');
-                }
-                
-                // Get CSRF token
-                const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-                
-                // Create form data with just the language change
-                const formData = new FormData();
-                formData.append('csrf_token', csrfToken);
-                formData.append('preferences_form', '1');
-                formData.append('ui_language', newLanguage);
-                formData.append('transcription_language', document.getElementById('transcription_language').value || '');
-                formData.append('output_language', document.getElementById('output_language').value || '');
-                
-                // Send AJAX request to update language preference
-                const response = await fetch('{{ url_for("auth.account") }}', {
-                    method: 'POST',
-                    headers: {
-                        'X-Requested-With': 'XMLHttpRequest',
-                        'X-CSRFToken': csrfToken
-                    },
-                    body: formData
-                });
-                
-                if (!response.ok) {
-                    throw new Error(tf('errors.serverErrorStatus', `HTTP ${response.status}: ${response.statusText}`, { status: response.status }));
-                }
-                
-                // Store the new language in localStorage for other pages
-                localStorage.setItem('preferredLanguage', newLanguage);
-                localStorage.setItem('ui_language_changed', 'true');
-                
-                const activeTab = document.querySelector('#tabs-container .tab.is-active');
-                if (activeTab) localStorage.setItem('activeAccountTab', activeTab.id.slice(4));
-
-                // Reload the page to apply the new language completely
-                // This ensures all server-side rendered content is also updated
-                window.location.reload();
-                
-            } catch (error) {
-                console.error('Error updating language:', error);
-                alertDialog(tf('account.languageUpdateFailed', 'Couldn\'t update language. Try again.'));
-                uiLanguageSelect.value = previousLanguage;
-                uiLanguageSelect.disabled = false;
-                if (loadingMsg) loadingMsg.textContent = originalText;
-            }
-        }
-        
         // Function to apply the theme based on localStorage
         function applyTheme() {
             // Guard against early execution
@@ -389,6 +208,22 @@
             display: none;
         }
 
+        #tabs-container {
+            gap: var(--sp-2);
+            padding-block: var(--sp-2);
+        }
+        #tabs-container > .tab {
+            min-height: var(--ui-touch-min);
+            margin: 0;
+            border: var(--border-hairline) solid var(--text-muted);
+            border-radius: var(--radius-md);
+        }
+        #tabs-container > .tab.is-active {
+            background: var(--bg-tertiary);
+            border-color: var(--text-accent);
+            box-shadow: inset 0 -2px var(--text-accent);
+        }
+
         .tab-content-wrapper :is(h1, h2, h3, h4),
         .modal-overlay .modal-title {
             min-width: 0;
@@ -437,13 +272,37 @@
             outline-offset: 2px;
         }
 
+        /* Settings choices (Q-ACCOUNT-SIMPLE): whole card is the touch target. */
+        .settings-choice {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            min-height: 3rem;
+            padding: 0.5rem 0.875rem;
+            border: 1px solid var(--border-secondary);
+            border-radius: 0.5rem;
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            cursor: pointer;
+        }
+        .settings-choice:hover { border-color: var(--border-accent); }
+        .settings-choice:has(input:checked) {
+            border-color: var(--text-accent);
+            box-shadow: inset 0 0 0 1px var(--text-accent);
+            font-weight: 600;
+        }
+        .settings-choice:has(input:focus-visible) {
+            outline: 2px solid var(--text-accent);
+            outline-offset: 2px;
+        }
+        .settings-choice input { width: 1.125rem; height: 1.125rem; accent-color: var(--text-accent); }
+
     </style>
     <!-- Tailwind utilities, compiled at build time (scripts/build_css.sh). Last in
          <head> so that, as with the former runtime build, they follow the page's
          own stylesheets in the cascade. -->
     <link rel="stylesheet" href="{{ url_for('static', filename='css/tailwind.css', v=app_version) }}">
     {% include 'includes/ui_theme.html' %}
-    <script src="{{ url_for('static', filename='js/timezone-sync.js', v=app_version) }}" defer></script>
 </head>
 <body class="bg-[var(--bg-primary)] text-[var(--text-primary)] h-full flex flex-col overflow-hidden v8-focus">
     {% set page_label = 'Account' %}
@@ -461,22 +320,21 @@
                 <!-- Tab strip using the .tabs primitive, wrapped in
                      .tabs-scroller so long strips get left/right chevron
                      buttons that appear when scrollable; wheel-over-tabs
-                     also maps to horizontal scroll. IDs preserved so
-                     existing tab-switching JS keeps working unchanged. -->
+                     also maps to horizontal scroll. -->
                 <div class="tabs-scroller flex-shrink-0" data-tabs-scroller>
                     <button type="button" class="tabs-scroller__nav tabs-scroller__nav--left" aria-label="Scroll left" data-i18n-aria-label="account.scrollTabsLeft">
                         <i class="fas fa-chevron-left"></i>
                     </button>
                 <nav class="tabs px-3 sm:px-4" aria-label="Tabs" data-i18n-aria-label="account.tabsLabel" id="tabs-container">
-                    <a href="#" id="tab-account" class="tab is-active">
-                        <i class="fas fa-user-circle"></i><span data-i18n="account.title">Account</span>
-                    </a>
-                    <a href="#" id="tab-preferences" class="tab">
-                        <i class="fas fa-sliders-h"></i><span data-i18n="accountTabs.preferences">Preferences</span>
-                    </a>
-                    <a href="#" id="tab-about" class="tab">
-                        <i class="fas fa-info-circle"></i><span data-i18n="accountTabs.about">About</span>
-                    </a>
+                    <button type="button" id="tab-account" class="tab is-active" aria-controls="content-account" aria-pressed="true">
+                        <i class="fas fa-user-circle" aria-hidden="true"></i><span>Konto</span>
+                    </button>
+                    <button type="button" id="tab-preferences" class="tab" aria-controls="content-preferences" aria-pressed="false">
+                        <i class="fas fa-sliders-h" aria-hidden="true"></i><span>Einstellungen</span>
+                    </button>
+                    <button type="button" id="tab-about" class="tab" aria-controls="content-about" aria-pressed="false">
+                        <i class="fas fa-info-circle" aria-hidden="true"></i><span data-i18n="accountTabs.about">Über</span>
+                    </button>
                 </nav>
                     <button type="button" class="tabs-scroller__nav tabs-scroller__nav--right" aria-label="Scroll right" data-i18n-aria-label="account.scrollTabsRight">
                         <i class="fas fa-chevron-right"></i>
@@ -486,152 +344,68 @@
                 <div class="tab-content-wrapper">
                     <div id="content-account" class="tab-content">
                       <div class="tab-scroll">
-                    <h2 class="text-2xl font-semibold text-[var(--text-primary)] mb-6" data-i18n="account.title">Account</h2>
-                    {% with messages = get_flashed_messages(with_categories=true) %}
-                    {% if messages %}
-                        {% for category, message in messages %}
-                            <div class="mb-4 p-3 rounded-lg {% if category == 'success' %}bg-[var(--bg-success-light)] text-[var(--text-success-strong)]{% elif category == 'danger' %}bg-[var(--bg-danger-light)] text-[var(--text-danger-strong)]{% else %}bg-[var(--bg-info-light)] text-[var(--text-info-strong)]{% endif %}">
-                                {{ message }}
-                            </div>
-                        {% endfor %}
-                    {% endif %}
-                {% endwith %}
-                
-                <div class="mb-8">
-                            <h3 class="text-lg font-medium text-[var(--text-secondary)] mb-2" data-i18n="account.statistics">Account statistics</h3>
-                            <div class="bg-[var(--bg-tertiary)] p-4 rounded-lg border border-[var(--border-primary)]">
-                                <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-                                    <div class="text-center p-4 bg-[var(--bg-secondary)] rounded-lg border border-[var(--border-primary)] shadow-sm">
-                                        <span class="block text-3xl font-bold text-[var(--text-accent)]">{{ current_user.recordings|length }}</span>
-                                        <span class="block text-sm text-[var(--text-muted)]" data-i18n="account.totalRecordings">Total recordings</span>
-                                    </div>
-                                    
-                                    <div class="text-center p-4 bg-[var(--bg-secondary)] rounded-lg border border-[var(--border-primary)] shadow-sm">
-                                        <span class="block text-3xl font-bold text-[var(--text-accent)]">
-                                            {% set completed_count = current_user.recordings|selectattr('status', 'equalto', 'COMPLETED')|list|length %}
-                                            {{ completed_count }}
-                                        </span>
-                                        <span class="block text-sm text-[var(--text-muted)]" data-i18n="account.completedRecordings">Completed</span>
-                                    </div>
-                                    
-                                    <div class="text-center p-4 bg-[var(--bg-secondary)] rounded-lg border border-[var(--border-primary)] shadow-sm">
-                                        <span class="block text-3xl font-bold text-[var(--text-warn-strong)]">
-                                            {% set processing_count = current_user.recordings|selectattr('status', 'in', ['PENDING', 'PROCESSING', 'SUMMARIZING'])|list|length %}
-                                            {{ processing_count }}
-                                        </span>
-                                        <span class="block text-sm text-[var(--text-muted)]" data-i18n="account.processingRecordings">Processing</span>
-                                    </div>
-                                    
-                                    <div class="text-center p-4 bg-[var(--bg-secondary)] rounded-lg border border-[var(--border-primary)] shadow-sm">
-                                        <span class="block text-3xl font-bold text-[var(--text-danger)]">
-                                            {% set failed_count = current_user.recordings|selectattr('status', 'equalto', 'FAILED')|list|length %}
-                                            {{ failed_count }}
-                                        </span>
-                                        <span class="block text-sm text-[var(--text-muted)]" data-i18n="account.failedRecordings">Failed</span>
-                                    </div>
+                        <!-- Owner Q-ACCOUNT-SIMPLE (2026-11-30): the account shows only
+                             name, username, password and the Standard-Sekretariat. -->
+                        <div class="max-w-2xl space-y-6">
+                        <h2 class="text-2xl font-semibold text-[var(--text-primary)]">Mein Konto</h2>
+                        {% with messages = get_flashed_messages(with_categories=true) %}
+                        {% if messages %}
+                            {% for category, message in messages %}
+                                <div class="p-3 rounded-lg {% if category == 'success' %}bg-[var(--bg-success-light)] text-[var(--text-success-strong)]{% elif category == 'danger' %}bg-[var(--bg-danger-light)] text-[var(--text-danger-strong)]{% else %}bg-[var(--bg-info-light)] text-[var(--text-info-strong)]{% endif %}">
+                                    {{ message }}
                                 </div>
-                            </div>
-                        </div>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
-                    <!-- Left Column: personal information, user details -->
-                    <div class="space-y-6">
-                        <form id="accountInfoForm" method="POST" action="{{ url_for('auth.account') }}" class="space-y-6">
-                            <div class="mb-6">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                                <h3 class="text-lg font-medium text-[var(--text-secondary)] mb-2" data-i18n="account.personalInfo">Personal information</h3>
-                                <div class="bg-[var(--bg-tertiary)] p-4 rounded-lg border border-[var(--border-primary)] space-y-4">
-                                    <div>
-                                        <label for="user_name" class="block text-sm font-medium text-[var(--text-muted)]" data-i18n="account.fullName">Full name</label>
-                                        <input type="text" name="user_name" id="user_name" value="{{ current_user.name or '' }}" data-i18n-placeholder="form.yourFullName" class="mt-1 block w-full px-3 py-2 border border-[var(--border-secondary)] rounded-md shadow-sm focus:outline-none focus:ring-[var(--border-focus)] focus:border-[var(--border-focus)] sm:text-sm bg-[var(--bg-input)] text-[var(--text-primary)]">
-                                    </div>
-                                    <div>
-                                        <label for="user_job_title" class="block text-sm font-medium text-[var(--text-muted)]" data-i18n="account.jobTitle">Job title</label>
-                                        <input type="text" name="user_job_title" id="user_job_title" value="{{ current_user.job_title or '' }}" class="mt-1 block w-full px-3 py-2 border border-[var(--border-secondary)] rounded-md shadow-sm focus:outline-none focus:ring-[var(--border-focus)] focus:border-[var(--border-focus)] sm:text-sm bg-[var(--bg-input)] text-[var(--text-primary)]">
-                                    </div>
-                                    <div>
-                                        <label for="user_company" class="block text-sm font-medium text-[var(--text-muted)]" data-i18n="account.companyOrganization">Company / organization</label>
-                                        <input type="text" name="user_company" id="user_company" value="{{ current_user.company or '' }}" class="mt-1 block w-full px-3 py-2 border border-[var(--border-secondary)] rounded-md shadow-sm focus:outline-none focus:ring-[var(--border-focus)] focus:border-[var(--border-focus)] sm:text-sm bg-[var(--bg-input)] text-[var(--text-primary)]">
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Save button moved to the sticky tab-footer
-                                 at the bottom of this content area; the
-                                 button there uses form="accountInfoForm"
-                                 to submit this form. -->
-                        </form>
-                        <div>
-                            <h3 class="text-lg font-medium text-[var(--text-secondary)] mb-2" data-i18n="account.userDetails">User details</h3>
-                            <div class="bg-[var(--bg-tertiary)] p-4 rounded-lg border border-[var(--border-primary)]">
-                                <div class="mb-3">
-                                    <span class="block text-sm font-medium text-[var(--text-muted)]" data-i18n="account.username">Username</span>
-                                    <span class="block text-[var(--text-primary)]">{{ current_user.username }}</span>
-                                </div>
-                                <div class="mb-3">
-                                    <span class="block text-sm font-medium text-[var(--text-muted)]" data-i18n="account.email">Email</span>
-                                    <span class="block text-[var(--text-primary)]">{{ current_user.email }}</span>
-                                </div>
-                            </div>
-                        </div>
-
-                    </div>
-
-                    <!-- Right Column: usage and limits, sign-in -->
-                    <div class="space-y-6">
-                        <!-- Usage and limits: transcription this month and
-                             storage, each against its limit when the
-                             administrator set one (#413). The AI-token row is
-                             not shown in Ploudrli (ACC-01). -->
-                        {% set usage_rows = (usage_limits or [])|rejectattr('key', 'equalto', 'tokens')|list %}
-                        {% if usage_rows %}
-                        <div>
-                            <h3 class="text-lg font-medium text-[var(--text-secondary)] mb-2" data-i18n="account.usageAndLimits">Usage and limits</h3>
-                            <div class="bg-[var(--bg-tertiary)] p-4 rounded-lg border border-[var(--border-primary)] space-y-4" id="account-storage">
-                                {% for row in usage_rows %}
-                                {% set pct = row.percentage %}
-                                <div>
-                                    <div class="flex items-baseline justify-between gap-3 text-sm">
-                                        <span class="font-medium text-[var(--text-secondary)]"><i class="fas {{ row.icon }} mr-1.5 text-[var(--text-muted)]"></i>{% if row.key == 'transcription' %}<span data-i18n="account.transcriptionMonth">Transcription this month</span>{% else %}<span data-i18n="account.storage">Storage</span>{% endif %}</span>
-                                        {% if row.limit %}
-                                        <span class="text-[var(--text-primary)] tabular-nums whitespace-nowrap" data-i18n="account.storageOfQuota" data-i18n-params='{"used": "{{ row.used }}", "quota": "{{ row.limit }}"}'>{{ row.used }} of {{ row.limit }}</span>
-                                        {% else %}
-                                        <span class="text-[var(--text-primary)] tabular-nums whitespace-nowrap" data-i18n="account.storageNoLimit" data-i18n-params='{"used": "{{ row.used }}"}'>{{ row.used }} used, no limit</span>
-                                        {% endif %}
-                                    </div>
-                                    {% if row.limit %}
-                                    <div class="w-full bg-[var(--bg-secondary)] rounded-full h-2 mt-2">
-                                        <div class="h-2 rounded-full {% if pct >= 100 %}bg-[var(--text-danger-strong)]{% elif pct >= 80 %}bg-[var(--text-warn-strong)]{% else %}bg-[var(--text-success-strong)]{% endif %}" style="width: {{ [pct, 100]|min }}%"></div>
-                                    </div>
-                                    {% if row.key == 'storage' and pct >= 100 %}
-                                    <p class="text-xs text-[var(--text-danger-strong)] mt-2" data-i18n="account.storageFull">Storage is full. To upload or record again, delete recordings or their audio.</p>
-                                    {% endif %}
-                                    {% endif %}
-                                </div>
-                                {% endfor %}
-                                <p class="text-xs text-[var(--text-muted)] border-t border-[var(--border-primary)] pt-3" data-i18n="account.usageHelp">Transcription minutes reset at the start of each month. Storage includes the audio you keep, not recordings whose audio was deleted.</p>
-                            </div>
-                        </div>
+                            {% endfor %}
                         {% endif %}
+                        {% endwith %}
+
+                        <form id="accountInfoForm" method="POST" action="{{ url_for('auth.account') }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                            <section id="account-person" class="bg-[var(--bg-tertiary)] p-4 rounded-lg border border-[var(--border-primary)] space-y-4" aria-labelledby="account-person-title">
+                                <h3 id="account-person-title" class="text-lg font-medium text-[var(--text-secondary)]">Name und Benutzername</h3>
+                                <div>
+                                    <label for="user_name" class="block text-sm font-medium text-[var(--text-secondary)]">Name</label>
+                                    <input type="text" name="user_name" id="user_name" value="{{ current_user.name or '' }}" autocomplete="name" class="field mt-1 w-full !min-h-12">
+                                </div>
+                                <div>
+                                    <span class="block text-sm font-medium text-[var(--text-secondary)]">Benutzername</span>
+                                    <span id="account-username" class="block mt-1 text-[var(--text-primary)]">{{ current_user.username }}</span>
+                                    <span class="block text-xs text-[var(--text-muted)] mt-1">Damit melden Sie sich an. Den Benutzernamen kann nur die Administration ändern.</span>
+                                </div>
+                            </section>
+                        </form>
 
                         {% if can_change_password %}
-                        <div>
-                            <h3 class="text-lg font-medium text-[var(--text-secondary)] mb-2" data-i18n="account.signInSecurity">Sign-in &amp; security</h3>
-                            <div class="bg-[var(--bg-tertiary)] p-4 rounded-lg border border-[var(--border-primary)] space-y-4">
-                                <div>
-                                    <span class="block text-sm font-medium text-[var(--text-muted)] mb-2" data-i18n="account.password">Password</span>
-                                    <button id="changePasswordBtn" type="button" class="btn btn--ghost w-full !min-h-12">
-                                        <i class="fas fa-key" aria-hidden="true"></i><span data-i18n="account.changePassword">Change password</span>
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
+                        <section id="account-password" class="bg-[var(--bg-tertiary)] p-4 rounded-lg border border-[var(--border-primary)] space-y-3" aria-labelledby="account-password-title">
+                            <h3 id="account-password-title" class="text-lg font-medium text-[var(--text-secondary)]">Passwort</h3>
+                            <button id="changePasswordBtn" type="button" class="btn btn--ghost w-full sm:w-auto !min-h-12">
+                                <i class="fas fa-key" aria-hidden="true"></i><span>Passwort ändern</span>
+                            </button>
+                        </section>
                         {% endif %}
-                    </div>
-                </div>
+
+                        <section id="account-secretariat" class="bg-[var(--bg-tertiary)] p-4 rounded-lg border border-[var(--border-primary)] space-y-3" aria-labelledby="account-secretariat-title">
+                            <h3 id="account-secretariat-title" class="text-lg font-medium text-[var(--text-secondary)]">Standard-Sekretariat</h3>
+                            {% if secretariat_options %}
+                            <div>
+                                <label for="account-secretariat-select" class="block text-sm font-medium text-[var(--text-secondary)]">Ihre Berichte gehen an</label>
+                                <select id="account-secretariat-select" class="field mt-1 w-full !min-h-12" disabled>
+                                    <option value="" data-placeholder>Kein Sekretariat gewählt</option>
+                                    {% for option in secretariat_options %}
+                                    <option value="{{ option.id }}">{{ option.name }}</option>
+                                    {% endfor %}
+                                </select>
+                                <p id="account-secretariat-help" class="text-xs text-[var(--text-muted)] mt-1">Ohne Auswahl gehen Berichte an das Sekretariat Ihrer Abteilung.</p>
+                            </div>
+                            {% else %}
+                            <p id="account-secretariat-none" class="text-sm text-[var(--text-muted)]">Für Ihr Konto ist kein Sekretariat zur Auswahl hinterlegt. Bei Fragen hilft die Administration.</p>
+                            {% endif %}
+                        </section>
+                        <p id="account-save-status" class="text-sm text-[var(--text-secondary)]" role="status" aria-live="polite"></p>
+                        </div>
                       </div><!-- /.tab-scroll -->
                       <div class="tab-footer">
-                        <button type="submit" form="accountInfoForm" class="btn btn--primary">
-                            <i class="fas fa-save"></i> <span data-i18n="account.saveAllPreferences">Save preferences</span>
+                        <button type="submit" form="accountInfoForm" class="btn btn--primary !min-h-12">
+                            <i class="fas fa-save" aria-hidden="true"></i> <span>Speichern</span>
                         </button>
                       </div>
                 </div>
@@ -639,218 +413,45 @@
 
                     <div id="content-preferences" class="hidden tab-content">
                       <div class="tab-scroll">
-                        <h2 class="text-2xl font-semibold text-[var(--text-primary)] mb-2" data-i18n="accountTabs.preferences">Preferences</h2>
-                        <p class="text-sm text-[var(--text-muted)] mb-6" data-i18n="preferences.description">Saved to your account and used on every device.</p>
-                        {% if ui_theme_choices|length > 1 %}
-                        <!-- Appearance: the UI theme (includes/ui_theme_picker.html),
-                             applied at once and saved with the account. The colour
-                             scheme and light/dark mode stay in the appearance
-                             dialog of the main page. -->
-                        <section id="account-appearance" class="mb-6 space-y-3" aria-labelledby="account-appearance-title">
-                            <header><h3 id="account-appearance-title" class="text-sm font-semibold text-[var(--text-secondary)]">{{ ui_theme_labels.appearance }}</h3></header>
-                            {% include 'includes/ui_theme_picker.html' %}
-                            <a href="{{ url_for('recordings.index') }}?open=appearance" class="btn btn--ghost btn--sm">
-                                <i class="fas fa-palette" aria-hidden="true"></i><span>{{ ui_theme_labels.colorSchemeLink }}</span>
-                            </a>
-                        </section>
-                        {% endif %}
-
-                        <form id="preferencesForm" method="POST" action="{{ url_for('auth.account') }}" class="grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-4">
-                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                            <input type="hidden" name="preferences_form" value="1">
-
-                            <!-- Left column: Language Preferences -->
-                            <div class="space-y-4">
-                                <h3 class="text-sm font-semibold text-[var(--text-secondary)]" data-i18n="account.languagePreferences">Language preferences</h3>
-                                <div class="space-y-4 p-3 bg-[var(--bg-tertiary)] border border-[var(--border-secondary)] rounded-md">
-                                    <div>
-                                        <label for="ui_language" class="block text-sm font-medium text-[var(--text-muted)]" data-i18n="account.interfaceLanguage">Interface language</label>
-                                        <select name="ui_language" id="ui_language" class="mt-1 block w-full px-3 py-2 border border-[var(--border-secondary)] rounded-md shadow-sm focus:outline-none focus:ring-[var(--border-focus)] focus:border-[var(--border-focus)] sm:text-sm bg-[var(--bg-input)] text-[var(--text-primary)]">
-                                            <option value="en" {% if current_user.ui_language == 'en' or not current_user.ui_language %}selected{% endif %}>English</option>
-                                            <option value="zh" {% if current_user.ui_language == 'zh' %}selected{% endif %}>中文 (Chinese)</option>
-                                            <option value="de" {% if current_user.ui_language == 'de' %}selected{% endif %}>Deutsch (German)</option>
-                                            <option value="es" {% if current_user.ui_language == 'es' %}selected{% endif %}>Español (Spanish)</option>
-                                            <option value="fr" {% if current_user.ui_language == 'fr' %}selected{% endif %}>Français (French)</option>
-                                            <option value="ru" {% if current_user.ui_language == 'ru' %}selected{% endif %}>Русский (Russian)</option>
-                                            <option value="pt-BR" {% if current_user.ui_language == 'pt-BR' %}selected{% endif %}>Português (Brasil)</option>
-                                        </select>
-                                        <p class="text-xs text-[var(--text-light)] mt-1" data-i18n="account.chooseLanguageForInterface">Language of menus, buttons and messages.</p>
-                                    </div>
-                                    <div>
-                                        <label for="transcription_language" class="block text-sm font-medium text-[var(--text-muted)]" data-i18n="account.transcriptionLanguage">Transcription language</label>
-                                        <select name="transcription_language" id="transcription_language" class="mt-1 block w-full px-3 py-2 border border-[var(--border-secondary)] rounded-md shadow-sm focus:outline-none focus:ring-[var(--border-focus)] focus:border-[var(--border-focus)] sm:text-sm bg-[var(--bg-input)] text-[var(--text-primary)]">
-                                            <option value="" data-sort-pin="top" data-i18n="languages.autoDetect" {% if not current_user.transcription_language %}selected{% endif %}>Auto-detect</option>
-                                            {# The languages are filled from the shared list in asr-languages.js
-                                               (fillLanguageDropdowns). The stored value is rendered here, so it is
-                                               selected before the script runs and is kept when it is outside the list. #}
-                                            {% if current_user.transcription_language %}
-                                            <option value="{{ current_user.transcription_language }}" selected>{{ current_user.transcription_language }}</option>
-                                            {% endif %}
-                                        </select>
-                                        <p class="text-xs text-[var(--text-light)] mt-1" data-i18n="account.leaveBlankForAutoDetect">Select auto-detect to let the transcription service determine the language.</p>
-                                    </div>
-                                    <div>
-                                        <label for="output_language" class="block text-sm font-medium text-[var(--text-muted)]" data-i18n="account.preferredOutputLanguage">Preferred Output Language</label>
-                                        <select name="output_language" id="output_language" class="mt-1 block w-full px-3 py-2 border border-[var(--border-secondary)] rounded-md shadow-sm focus:outline-none focus:ring-[var(--border-focus)] focus:border-[var(--border-focus)] sm:text-sm bg-[var(--bg-input)] text-[var(--text-primary)]">
-                                            <option value="" data-sort-pin="top" data-i18n="languages.defaultModelDecides" {% if not current_user.output_language %}selected{% endif %}>Default (model decides)</option>
-                                            {% for _lang_name, _lang_code in output_languages %}
-                                            <option value="{{ _lang_name }}" data-lang-code="{{ _lang_code }}" {% if current_user.output_language == _lang_name %}selected{% endif %}>{{ _lang_name }}</option>
-                                            {% endfor %}
-                                            {# A stored value outside the list stays selected and is saved back unchanged. #}
-                                            {% if current_user.output_language and current_user.output_language not in output_languages|map('first') %}
-                                            <option value="{{ current_user.output_language }}" selected>{{ current_user.output_language }}</option>
-                                            {% endif %}
-                                        </select>
-                                        <p class="text-xs text-[var(--text-light)] mt-1" data-i18n="account.languageForSummaries">Language for titles, summaries, and translation. Leave on Default to follow the model's own behaviour.</p>
-                                    </div>
-                                    <div>
-                                        <label for="timezone_select" class="block text-sm font-medium text-[var(--text-muted)]" data-i18n="account.timezone">Timezone</label>
-                                        <select name="timezone" id="timezone_select"
-                                                data-current="{{ current_user.timezone or '' }}"
-                                                data-mode="{{ current_user.timezone_mode or 'auto' }}"
-                                                class="mt-1 block w-full px-3 py-2 border border-[var(--border-secondary)] rounded-md shadow-sm focus:outline-none focus:ring-[var(--border-focus)] focus:border-[var(--border-focus)] sm:text-sm bg-[var(--bg-input)] text-[var(--text-primary)]">
-                                            <option value="auto" id="timezone_auto_option">Automatic (this device)</option>
-                                        </select>
-                                        <input type="hidden" name="detected_timezone" id="detected_timezone" value="">
-                                        <p class="text-xs text-[var(--text-light)] mt-1" data-i18n="account.timezoneHelp">Used for dates in titles from naming templates. Dates shown on pages always follow this device.</p>
-                                    </div>
-                                </div>
-
-                                <h3 class="text-sm font-semibold text-[var(--text-secondary)] pt-4" data-i18n="preferences.filenameDatesSection">Meeting date from filename</h3>
-                                <div class="space-y-4 p-3 bg-[var(--bg-tertiary)] border border-[var(--border-secondary)] rounded-md">
-                                    <label class="flex items-start gap-3 cursor-pointer">
-                                        <input type="checkbox" id="prefParseFilenameDates" name="parse_filename_dates" {% if current_user.parse_filename_dates %}checked{% endif %} class="mt-1 h-4 w-4 text-[var(--text-accent)] border-[var(--border-secondary)] rounded focus:ring-[var(--border-focus)] bg-[var(--bg-input)]">
-                                        <span class="flex-1">
-                                            <span class="block text-sm font-medium text-[var(--text-primary)]" data-i18n="preferences.parseFilenameDates">Parse meeting date from filename</span>
-                                            <span class="block text-xs text-[var(--text-muted)] mt-0.5" data-i18n="preferences.parseFilenameDatesHelp">Use a date in the file name (for example 20260716_meeting.mp3) as the meeting date. Other files keep the file's timestamps.</span>
-                                        </span>
-                                    </label>
-                                    <div>
-                                        <label for="filename_date_pattern" class="block text-sm font-medium text-[var(--text-muted)]" data-i18n="preferences.filenameDatePattern">Filename date format</label>
-                                        {% set fdp = current_user.filename_date_pattern or 'auto' %}
-                                        <select name="filename_date_pattern" id="filename_date_pattern"
-                                                onchange="document.getElementById('filenameDateRegexRow').style.display = this.value === 'custom' ? '' : 'none';"
-                                                class="mt-1 block w-full px-3 py-2 border border-[var(--border-secondary)] rounded-md shadow-sm focus:outline-none focus:ring-[var(--border-focus)] focus:border-[var(--border-focus)] sm:text-sm bg-[var(--bg-input)] text-[var(--text-primary)]">
-                                            <option value="auto" data-i18n="preferences.filenameDatePatternAuto" {% if fdp == 'auto' %}selected{% endif %}>Auto (common formats)</option>
-                                            <option value="yyyymmdd" {% if fdp == 'yyyymmdd' %}selected{% endif %}>YYYYMMDD &mdash; 20260716_meeting.mp3</option>
-                                            <option value="yyyymmdd_hhmm" {% if fdp == 'yyyymmdd_hhmm' %}selected{% endif %}>YYYYMMDD_HHMM &mdash; 20260716_1102.mp3</option>
-                                            <option value="yyyy-mm-dd" {% if fdp == 'yyyy-mm-dd' %}selected{% endif %}>YYYY-MM-DD &mdash; 2026-07-16 meeting.mp3</option>
-                                            <option value="yymmdd_hhmm" {% if fdp == 'yymmdd_hhmm' %}selected{% endif %}>YYMMDD_HHMM &mdash; 260716_1102.mp3</option>
-                                            <option value="yymmdd" {% if fdp == 'yymmdd' %}selected{% endif %}>YYMMDD &mdash; 260716.mp3</option>
-                                            <option value="custom" data-i18n="preferences.filenameDatePatternCustom" {% if fdp == 'custom' %}selected{% endif %}>Custom pattern</option>
-                                        </select>
-                                    </div>
-                                    <div id="filenameDateRegexRow" {% if fdp != 'custom' %}style="display: none;"{% endif %}>
-                                        <label for="filename_date_regex" class="block text-sm font-medium text-[var(--text-muted)]" data-i18n="preferences.filenameDateRegex">Custom pattern (regular expression)</label>
-                                        <input type="text" name="filename_date_regex" id="filename_date_regex" value="{{ current_user.filename_date_regex or '' }}"
-                                               placeholder="(?P&lt;year&gt;\d{4})(?P&lt;month&gt;\d{2})(?P&lt;day&gt;\d{2})" spellcheck="false"
-                                               class="mt-1 block w-full px-3 py-2 border border-[var(--border-secondary)] rounded-md shadow-sm focus:outline-none focus:ring-[var(--border-focus)] focus:border-[var(--border-focus)] sm:text-sm bg-[var(--bg-input)] text-[var(--text-primary)] font-mono">
-                                        <p class="text-xs text-[var(--text-light)] mt-1" data-i18n="preferences.filenameDateRegexHelp">Must contain named groups year, month and day; hour and minute are optional. Example: (?P&lt;year&gt;\d{4})-(?P&lt;month&gt;\d{2})-(?P&lt;day&gt;\d{2})</p>
-                                    </div>
-                                </div>
+                        <!-- Owner Q-ACCOUNT-SIMPLE: the settings are only light/dark
+                             and font size. Both apply at once; nothing to save. -->
+                        <div class="max-w-2xl space-y-6">
+                        <h2 class="text-2xl font-semibold text-[var(--text-primary)]">Einstellungen</h2>
+                        <fieldset id="settings-mode" class="bg-[var(--bg-tertiary)] p-4 rounded-lg border border-[var(--border-primary)]">
+                            <legend class="px-1 text-lg font-medium text-[var(--text-secondary)]">Hell oder dunkel</legend>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
+                                <label class="settings-choice">
+                                    <input type="radio" name="settings_mode" value="light">
+                                    <i class="fas fa-sun" aria-hidden="true"></i><span>Hell</span>
+                                </label>
+                                <label class="settings-choice">
+                                    <input type="radio" name="settings_mode" value="dark">
+                                    <i class="fas fa-moon" aria-hidden="true"></i><span>Dunkel</span>
+                                </label>
                             </div>
-
-                            <!-- Right column: Display + Editor toggles -->
-                            <div class="space-y-4">
-                                <h3 class="text-sm font-semibold text-[var(--text-secondary)]" data-i18n="preferences.transcriptDisplay">Transcript display</h3>
-                                <label class="flex items-start gap-3 p-3 bg-[var(--bg-tertiary)] border border-[var(--border-secondary)] rounded-md cursor-pointer hover:bg-[var(--bg-accent-hover)]">
-                                    <input type="checkbox" id="prefShowTimestampsSimpleView" name="show_timestamps_simple_view" {% if current_user.show_timestamps_simple_view %}checked{% endif %} class="mt-1 h-4 w-4 text-[var(--text-accent)] border-[var(--border-secondary)] rounded focus:ring-[var(--border-focus)] bg-[var(--bg-input)]">
-                                    <span class="flex-1">
-                                        <span class="block text-sm font-medium text-[var(--text-primary)]" data-i18n="preferences.showTimestampsSimpleView">Show timestamps in simple view</span>
-                                        <span class="block text-xs text-[var(--text-muted)] mt-0.5" data-i18n="preferences.showTimestampsSimpleViewHelp">Display a compact <code>mm:ss</code> timestamp next to each speaker label in the simple transcript view. The bubble view is unaffected.</span>
-                                    </span>
+                        </fieldset>
+                        <fieldset id="settings-font-size" class="bg-[var(--bg-tertiary)] p-4 rounded-lg border border-[var(--border-primary)]">
+                            <legend class="px-1 text-lg font-medium text-[var(--text-secondary)]">Schriftgrösse</legend>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-2">
+                                <label class="settings-choice">
+                                    <input type="radio" name="settings_font_size" value="normal">
+                                    <span>Normal</span>
                                 </label>
-
-
-                                <h3 class="text-sm font-semibold text-[var(--text-secondary)] pt-4" data-i18n="preferences.transcriptEditor">Transcript editor</h3>
-                                <label class="flex items-start gap-3 p-3 bg-[var(--bg-tertiary)] border border-[var(--border-secondary)] rounded-md cursor-pointer hover:bg-[var(--bg-accent-hover)]">
-                                    <input type="checkbox" id="prefEditorAutosave" name="editor_autosave" {% if current_user.editor_autosave %}checked{% endif %} class="mt-1 h-4 w-4 text-[var(--text-accent)] border-[var(--border-secondary)] rounded focus:ring-[var(--border-focus)] bg-[var(--bg-input)]">
-                                    <span class="flex-1">
-                                        <span class="block text-sm font-medium text-[var(--text-primary)]" data-i18n="preferences.editorAutosave">Auto-save edits in the transcript editor</span>
-                                        <span class="block text-xs text-[var(--text-muted)] mt-0.5" data-i18n="preferences.editorAutosaveHelp">When enabled, edits in the transcript editor are saved automatically a couple of seconds after you stop typing. When disabled (default), you save explicitly via the Save buttons or <code>Ctrl+S</code>.</span>
-                                    </span>
+                                <label class="settings-choice">
+                                    <input type="radio" name="settings_font_size" value="large">
+                                    <span class="text-lg">Gross</span>
                                 </label>
-
-                                <h3 class="text-sm font-semibold text-[var(--text-secondary)] pt-4" data-i18n="preferences.keyboard">Keyboard</h3>
-                                <input type="hidden" name="keyboard_shortcuts_shown" value="1">
-                                <label class="flex items-start gap-3 p-3 bg-[var(--bg-tertiary)] border border-[var(--border-secondary)] rounded-md cursor-pointer hover:bg-[var(--bg-accent-hover)]">
-                                    <input type="checkbox" id="prefKeyboardShortcuts" name="keyboard_shortcuts" {% if current_user.keyboard_shortcuts is not sameas false %}checked{% endif %} class="mt-1 h-4 w-4 text-[var(--text-accent)] border-[var(--border-secondary)] rounded focus:ring-[var(--border-focus)] bg-[var(--bg-input)]">
-                                    <span class="flex-1">
-                                        <span class="block text-sm font-medium text-[var(--text-primary)]" data-i18n="preferences.keyboardShortcuts">Keyboard shortcuts</span>
-                                        <span class="block text-xs text-[var(--text-muted)] mt-0.5" data-i18n="preferences.keyboardShortcutsHelp">Single keys for the recording list, the open recording and the player. Press ? on a computer for the list of keys. On by default.</span>
-                                    </span>
+                                <label class="settings-choice">
+                                    <input type="radio" name="settings_font_size" value="larger">
+                                    <span class="text-xl">Sehr gross</span>
                                 </label>
-
-                                <h3 class="text-sm font-semibold text-[var(--text-secondary)] pt-4" data-i18n="preferences.translation">Translation</h3>
-                                {% if auto_translation_available %}
-                                <input type="hidden" name="auto_translation_shown" value="1">
-                                <label class="flex items-start gap-3 p-3 bg-[var(--bg-tertiary)] border border-[var(--border-secondary)] rounded-md cursor-pointer hover:bg-[var(--bg-accent-hover)]">
-                                    <input type="checkbox" id="prefAutoTranslation" name="auto_translation" {% if current_user.auto_translation %}checked{% endif %} class="mt-1 h-4 w-4 text-[var(--text-accent)] border-[var(--border-secondary)] rounded focus:ring-[var(--border-focus)] bg-[var(--bg-input)]">
-                                    <span class="flex-1">
-                                        <span class="block text-sm font-medium text-[var(--text-primary)]" data-i18n="preferences.autoTranslation">Auto-translate new recordings</span>
-                                        <span class="block text-xs text-[var(--text-muted)] mt-0.5" data-i18n="preferences.autoTranslationHelp">Translate each new recording into your output language once it is transcribed. When off (the default), use Generate translation. Translations count toward your monthly token budget.</span>
-                                    </span>
-                                </label>
-                                {% else %}
-                                <p class="text-xs text-[var(--text-muted)] italic" data-i18n="preferences.autoTranslationDisabled">Turned off by your administrator.</p>
-                                {% endif %}
-
-                                <!-- Audio player position (was the Display
-                                     tab; merged here because the only thing
-                                     it controlled was a display preference
-                                     and the dedicated tab was hard to find
-                                     for one setting). -->
-                                <h3 class="text-sm font-semibold text-[var(--text-secondary)] pt-4" data-i18n="display.audioPlayerSection">Audio player</h3>
-                                <p class="text-xs text-[var(--text-muted)]" data-i18n="display.audioPlayerPositionHelp">Where the player sits on a recording's page</p>
-                                {% set apos = current_user.audio_player_position or 'bottom' %}
-                                <div class="grid grid-cols-2 gap-2">
-                                    <label class="flex items-start gap-2 p-3 bg-[var(--bg-tertiary)] border border-[var(--border-secondary)] rounded-md cursor-pointer hover:bg-[var(--bg-accent-hover)]">
-                                        <input type="radio" name="audio_player_position" value="bottom" {% if apos != 'top' %}checked{% endif %} class="mt-1 h-4 w-4 text-[var(--text-accent)] border-[var(--border-secondary)] focus:ring-[var(--border-focus)]">
-                                        <span class="flex-1">
-                                            <span class="block text-sm font-medium text-[var(--text-primary)]" data-i18n="display.playerPositionBottom">Bottom</span>
-                                            <span class="block text-xs text-[var(--text-muted)] mt-0.5" data-i18n="display.playerPositionBottomHelp">Under the transcript and summary. Default.</span>
-                                        </span>
-                                    </label>
-                                    <label class="flex items-start gap-2 p-3 bg-[var(--bg-tertiary)] border border-[var(--border-secondary)] rounded-md cursor-pointer hover:bg-[var(--bg-accent-hover)]">
-                                        <input type="radio" name="audio_player_position" value="top" {% if apos == 'top' %}checked{% endif %} class="mt-1 h-4 w-4 text-[var(--text-accent)] border-[var(--border-secondary)] focus:ring-[var(--border-focus)]">
-                                        <span class="flex-1">
-                                            <span class="block text-sm font-medium text-[var(--text-primary)]" data-i18n="display.playerPositionTop">Top</span>
-                                            <span class="block text-xs text-[var(--text-muted)] mt-0.5" data-i18n="display.playerPositionTopHelp">Under the title, above the transcript and summary.</span>
-                                        </span>
-                                    </label>
-                                </div>
-
-                                <!-- Which sort the recordings list opens with in a browser
-                                     that has not saved its own choice. The Sort menu in the
-                                     list still overrides it per browser. -->
-                                <h3 class="text-sm font-semibold text-[var(--text-secondary)] pt-4" data-i18n="display.recordingsListSection">Recordings list</h3>
-                                <p class="text-xs text-[var(--text-muted)]" data-i18n="display.defaultSortHelp">Order of the list in a browser where you haven't picked a sort. A sort picked from the list's Sort menu takes priority there.</p>
-                                {% set dsort = current_user.default_recording_sort or 'created_at' %}
-                                <div class="grid grid-cols-2 gap-2">
-                                    <label class="flex items-start gap-2 p-3 bg-[var(--bg-tertiary)] border border-[var(--border-secondary)] rounded-md cursor-pointer hover:bg-[var(--bg-accent-hover)]">
-                                        <input type="radio" name="default_recording_sort" value="created_at" {% if dsort != 'meeting_date' %}checked{% endif %} class="mt-1 h-4 w-4 text-[var(--text-accent)] border-[var(--border-secondary)] focus:ring-[var(--border-focus)]">
-                                        <span class="flex-1">
-                                            <span class="block text-sm font-medium text-[var(--text-primary)]" data-i18n="display.defaultSortCreated">Date added</span>
-                                            <span class="block text-xs text-[var(--text-muted)] mt-0.5" data-i18n="display.defaultSortCreatedHelp">When the recording was uploaded or imported. Default.</span>
-                                        </span>
-                                    </label>
-                                    <label class="flex items-start gap-2 p-3 bg-[var(--bg-tertiary)] border border-[var(--border-secondary)] rounded-md cursor-pointer hover:bg-[var(--bg-accent-hover)]">
-                                        <input type="radio" name="default_recording_sort" value="meeting_date" {% if dsort == 'meeting_date' %}checked{% endif %} class="mt-1 h-4 w-4 text-[var(--text-accent)] border-[var(--border-secondary)] focus:ring-[var(--border-focus)]">
-                                        <span class="flex-1">
-                                            <span class="block text-sm font-medium text-[var(--text-primary)]" data-i18n="display.defaultSortMeeting">Meeting date</span>
-                                            <span class="block text-xs text-[var(--text-muted)] mt-0.5" data-i18n="display.defaultSortMeetingHelp">When the meeting took place, from the recording's own date.</span>
-                                        </span>
-                                    </label>
-                                </div>
                             </div>
-
-                        </form>
+                            <p class="text-xs text-[var(--text-muted)] mt-2">Gilt für diesen Computer.</p>
+                        </fieldset>
+                        <p id="settings-status" class="text-sm text-[var(--text-secondary)]" role="status" aria-live="polite"></p>
+                        </div>
                       </div>
-                      <div class="tab-footer">
-                        <button type="submit" form="preferencesForm" class="btn btn--primary">
-                            <i class="fas fa-save"></i> <span data-i18n="buttons.saveSettings">Save settings</span>
-                        </button>
-                      </div>
+                      <div class="tab-footer"></div>
                     </div>
 
                     <!-- The Display tab was folded into Preferences —
@@ -1064,18 +665,17 @@
             function switchToTab(targetName) {
                 if (!tabs.some(({ name }) => name === targetName)) targetName = 'account';
                 for (const { tab, content, name } of tabs) {
-                    tab.classList.toggle('is-active', name === targetName);
-                    content.classList.toggle('hidden', name !== targetName);
+                    const active = name === targetName;
+                    tab.classList.toggle('is-active', active);
+                    tab.setAttribute('aria-pressed', String(active));
+                    content.classList.toggle('hidden', !active);
                 }
 
                 if (targetName === 'about') loadSystemInfo();
             }
 
             for (const { tab, name } of tabs) {
-                tab.addEventListener('click', event => {
-                    event.preventDefault();
-                    switchToTab(name);
-                });
+                tab.addEventListener('click', () => switchToTab(name));
             }
 
             async function loadSystemInfo() {
@@ -1159,7 +759,10 @@
                         if (!response.ok) {
                             throw new Error(`HTTP ${response.status}`);
                         }
-                        showToast(successMessage(), 'success');
+                        const result = await successMessage();
+                        const status = document.getElementById('account-save-status');
+                        if (status) status.textContent = result.text;
+                        showToast(result.text, result.ok ? 'success' : 'error');
                     } catch (err) {
                         console.error('[settings save]', err);
                         // Network failure: fall back to a real submit
@@ -1170,8 +773,11 @@
                     }
                 });
             }
-            wireAjaxFormSubmit('accountInfoForm', () => tf('account.infoUpdated', 'Account information updated'));
-            wireAjaxFormSubmit('preferencesForm', () => tf('account.preferencesSaved', 'Preferences saved'));
+            // One save button for the name and the Standard-Sekretariat (Q-ACCOUNT-SIMPLE).
+            wireAjaxFormSubmit('accountInfoForm', async () => {
+                const secretariat = window.ploudrliSaveSecretariat ? await window.ploudrliSaveSecretariat() : null;
+                return secretariat || { ok: true, text: 'Gespeichert.' };
+            });
 
             // Update footer with version. Writes the resolved string to
             // the --footer-version-text CSS variable on :root so every
@@ -1318,29 +924,6 @@
         const requestedTab = window.location.hash.slice(1) || storedTab;
         switchToTab(requestedTab);
 
-        // Track original UI language to detect changes
-        const currentUILanguage = document.getElementById('ui_language').value;
-
-        // Add immediate language change listener to the UI language dropdown
-        const uiLanguageSelect = document.getElementById('ui_language');
-        if (uiLanguageSelect) {
-            uiLanguageSelect.addEventListener('change', async function(e) {
-                const newLanguage = e.target.value;
-                if (newLanguage !== currentUILanguage) {
-                    await changeLanguageImmediately(newLanguage, currentUILanguage);
-                }
-            });
-        }
-
-        // Add event listener to the account info form
-        document.getElementById('accountInfoForm').addEventListener('submit', function(e) {
-            const newUILanguage = document.getElementById('ui_language').value;
-            if (newUILanguage !== currentUILanguage) {
-                // Language has changed, store flag to reload main app
-                localStorage.setItem('ui_language_changed', 'true');
-                localStorage.setItem('preferredLanguage', newUILanguage);
-            }
-        });
         function showToast(message, type = 'info') {
             // Simple toast notification
             const toast = document.createElement('div');
@@ -1374,36 +957,103 @@
     </script>
 
     <script>
-        // Timezone select (#412): every zone the browser knows; "Automatic"
-        // follows this device. The detected zone goes with the form.
+        // Standard-Sekretariat (Q-ACCOUNT-SIMPLE): reuses the clinic recipient-default
+        // API. The choice is saved together with the name by the one save button.
         (function () {
-            var sel = document.getElementById('timezone_select');
-            if (!sel) return;
-            var detected = '';
-            try { detected = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
-            document.getElementById('detected_timezone').value = detected;
-            var auto = document.getElementById('timezone_auto_option');
-            if (detected) auto.dataset.detected = detected;
-            var zones = [];
-            try { zones = Intl.supportedValuesOf('timeZone'); } catch (e) {}
-            var current = sel.dataset.current;
-            if (current && zones.indexOf(current) === -1) zones.push(current);
-            zones.forEach(function (z) {
-                var o = document.createElement('option');
-                o.value = z;
-                o.textContent = z.replace(/_/g, ' ');
-                sel.appendChild(o);
-            });
-            sel.value = (sel.dataset.mode === 'fixed' && current) ? current : 'auto';
-            function label() {
-                var base = (window.i18n && window.i18n.t) ? window.i18n.t('account.timezoneAutomatic') : 'Automatic (this device)';
-                auto.textContent = detected ? base + ': ' + detected.replace(/_/g, ' ') : base;
+            var sel = document.getElementById('account-secretariat-select');
+            var help = document.getElementById('account-secretariat-help');
+            var url = '/api/clinic/v1/preferences/recipient-default';
+            var csrf = (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
+            var loaded = null;
+            if (sel) {
+                fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+                    .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+                    .then(function (d) {
+                        var target = Array.isArray(d.target_ids) && d.target_ids.length ? String(d.target_ids[0]) : '';
+                        loaded = { version: d.version || 0, mode: d.mode || null, target: target };
+                        var known = Array.prototype.some.call(sel.options, function (o) { return o.value && o.value === target; });
+                        if (d.mode === 'staff_pool' && known) {
+                            sel.value = target;
+                            sel.querySelector('[data-placeholder]').hidden = true; help.hidden = true;
+                        } else if (d.mode) {
+                            help.textContent = 'Beim Senden ist eine andere Empfängerwahl gespeichert. Eine Auswahl hier ersetzt sie.';
+                        }
+                        if (d.recipient_choice_grant === 'default_only') {
+                            help.textContent = 'Das Sekretariat legt die Administration fest.';
+                            return;
+                        }
+                        sel.disabled = false;
+                    })
+                    .catch(function () {
+                        help.textContent = 'Das Standard-Sekretariat konnte nicht geladen werden. Bitte laden Sie die Seite neu.';
+                    });
             }
-            // Set after translations load (the label carries the detected zone,
-            // so it is not a plain data-i18n element).
-            label();
-            if (window.i18n && window.i18n.ready) window.i18n.ready.then(label);
-            window.addEventListener('i18nReady', label);
+            // Returns null when nothing changed, else { ok, text } for the save message.
+            window.ploudrliSaveSecretariat = async function () {
+                if (!sel || !loaded || sel.disabled || !sel.value) return null;
+                if (loaded.mode === 'staff_pool' && sel.value === loaded.target) return null;
+                var name = sel.options[sel.selectedIndex].textContent.trim();
+                var failed = { ok: false, text: 'Der Name ist gespeichert, das Standard-Sekretariat nicht. Bitte laden Sie die Seite neu und versuchen Sie es noch einmal.' };
+                try {
+                    var r = await fetch(url, {
+                        method: 'PUT', credentials: 'same-origin',
+                        headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrf },
+                        body: JSON.stringify({ mode: 'staff_pool', target_ids: [sel.value], expected_version: loaded.version })
+                    });
+                    if (!r.ok) return failed;
+                    var d = await r.json();
+                    loaded = { version: d.version, mode: d.mode, target: String((d.target_ids || [])[0] || '') };
+                    sel.querySelector('[data-placeholder]').hidden = true; help.hidden = true;
+                    return { ok: true, text: 'Gespeichert. Ihre Berichte gehen an ' + name + '.' };
+                } catch (e) {
+                    return failed;
+                }
+            };
+        })();
+
+        // Settings (Q-ACCOUNT-SIMPLE): light/dark and font size, applied at once.
+        // Light/dark is saved with the account (speakrSaveTheme); the font size
+        // is kept on this computer and applied by includes/theme_account.html.
+        (function () {
+            var root = document.documentElement;
+            var status = document.getElementById('settings-status');
+            var SIZES = { normal: '', large: '112.5%', larger: '125%' };
+            var NAMES = { light: 'Hell', dark: 'Dunkel', normal: 'Normal', large: 'Gross', larger: 'Sehr gross' };
+            var SCHEMES = ['blue', 'emerald', 'purple', 'rose', 'amber', 'teal'];
+            var size = 'normal';
+            try { size = localStorage.getItem('fontSize') || 'normal'; } catch (e) {}
+            if (!Object.prototype.hasOwnProperty.call(SIZES, size)) size = 'normal';
+            function check(name, value) {
+                var input = document.querySelector('input[name="' + name + '"][value="' + value + '"]');
+                if (input) input.checked = true;
+            }
+            check('settings_mode', root.classList.contains('dark') ? 'dark' : 'light');
+            check('settings_font_size', size);
+            document.querySelectorAll('input[name="settings_mode"]').forEach(function (input) {
+                input.addEventListener('change', function () {
+                    var dark = input.value === 'dark';
+                    var scheme = 'blue';
+                    try {
+                        localStorage.setItem('darkMode', dark ? 'true' : 'false');
+                        scheme = localStorage.getItem('colorScheme') || (window.speakrThemeDefaults || {}).colorScheme || 'blue';
+                    } catch (e) {}
+                    root.classList.toggle('dark', dark);
+                    SCHEMES.forEach(function (s) { root.classList.remove('theme-light-' + s, 'theme-dark-' + s); });
+                    if (scheme !== 'blue') root.classList.add('theme-' + (dark ? 'dark' : 'light') + '-' + scheme);
+                    if (window.speakrSaveTheme) window.speakrSaveTheme('darkMode');
+                    status.textContent = 'Gespeichert: ' + NAMES[input.value] + '.';
+                });
+            });
+            document.querySelectorAll('input[name="settings_font_size"]').forEach(function (input) {
+                input.addEventListener('change', function () {
+                    try {
+                        if (input.value === 'normal') localStorage.removeItem('fontSize');
+                        else localStorage.setItem('fontSize', input.value);
+                    } catch (e) {}
+                    root.style.fontSize = SIZES[input.value];
+                    status.textContent = 'Gespeichert: Schriftgrösse ' + NAMES[input.value] + '.';
+                });
+            });
         })();
     </script>
     {% include 'components/phone/desktop-only.html' %}

@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 # view id -> (hash route, label in admin navigation, heading the page component renders)
 PAGES = {
-    "clinic-admin-pools": ("#/verwaltung/schreibkraefte-pools", "Schreibpools", "Schreibkräfte-Pools"),
+    "clinic-admin-pools": ("#/verwaltung/schreibkraefte-pools", "Sekretariate", "Sekretariate"),
     "clinic-admin-authors": ("#/verwaltung/diktierende", "Diktierende", "Diktierende und Autorenpools"),
     "clinic-admin-users": ("#/verwaltung/benutzer", "Benutzer", "Benutzer und Rollen"),
     "clinic-admin-vocabulary": ("#/verwaltung/wortschatz", "Wortschatz", "Wortschatz"),
@@ -202,6 +202,10 @@ def test_withheld_page_is_hidden_and_not_shown_on_403(live_server, browser):
 def test_non_admin_gets_no_admin_page_and_no_menu_entry(live_server, browser):
     base, _ids = live_server
     page, js_errors = _login(browser, base, LEAD_EMAIL)
+    admin_requests = []
+    page.on("request", lambda req: admin_requests.append(req.url) if req.url.startswith((
+        base + "/admin", base + "/api/admin/",
+    )) else None)
     page.goto(base + "/" + PAGES["clinic-admin-users"][0])
     _mounted(page)
     page.locator("[data-testid=clinic-admin-denied]").wait_for(state="visible", timeout=30000)
@@ -209,6 +213,7 @@ def test_non_admin_gets_no_admin_page_and_no_menu_entry(live_server, browser):
     assert page.locator("[data-testid=clinic-admin-breadcrumb]").inner_text().replace("\n", " ").endswith("Benutzer und Rollen")
     page.locator("[data-user-menu-toggle]").first.click()
     assert page.locator('[data-user-menu-dropdown] a[href^="/admin"]').count() == 0
+    assert not admin_requests, admin_requests
     assert not js_errors, js_errors
 
 
@@ -492,6 +497,7 @@ def test_jobs_filter_matches_the_refresh_button_at_both_widths(live_server, brow
         assert style[0] == "none" and "svg" in style[1] and style[2] == "400", style
         select_box, button_box = field.bounding_box(), refresh.bounding_box()
         assert select_box["y"] == button_box["y"]
-        assert select_box["height"] == button_box["height"] == (48 if width == 390 else 38)
+        # owner Q-BUTTONS (UX-04, 2026-11-30): every action is at least 44 px high on desktop (was 38 px).
+        assert select_box["height"] == button_box["height"] == (48 if width == 390 else 44)
         assert refresh.evaluate("el => getComputedStyle(el).fontSize") == "13px"
     assert not errors, errors

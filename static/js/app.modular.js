@@ -299,7 +299,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 openRecordingsClient: createClinicApiClient(),
                 startSelection: readStartSelection(client, !appRootElement.dataset.clinicCaseView
                     && ['', '#/aufnahmen'].includes(window.location.hash)),
-                user: { id: appRootElement.dataset.currentUserId, name: appRootElement.dataset.currentUserName, role: appRootElement.dataset.clinicRole || 'author' },
+                user: { id: appRootElement.dataset.currentUserId, name: appRootElement.dataset.currentUserName, role: appRootElement.dataset.clinicRole || 'author', is_admin: appRootElement.dataset.clinicAdmin === 'True' },
             };
             // V8 dictation views (v8-70)
             const [{ registerDetailView }, { registerReviewView }, { registerOutputView }, { registerJobsView }, { registerActivityView }, privateRecording] = await Promise.all([
@@ -395,7 +395,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                 try { data = text ? JSON.parse(text) : null; } catch (e) { if (response.ok) return row('UNKNOWN', response.status, 'UNKNOWN'); }
                 if (response.ok) return row('ok', response.status, null, data);
                 const code = data && typeof data.code === 'string' && /^[A-Za-z0-9_]{1,80}$/.test(data.code) ? data.code : null;
-                return row(OUTCOME[response.status] || (response.status >= 500 || response.status === 408 || response.status === 429 ? 'network' : 'UNKNOWN'), response.status, code);
+                const detail = data && (typeof data.error === 'string' ? data.error : typeof data.title === 'string' ? data.title : null);
+                return Object.assign(row(OUTCOME[response.status] || (response.status >= 500 || response.status === 408 || response.status === 429 ? 'network' : 'UNKNOWN'), response.status, code), detail ? { serverMessage: detail.slice(0, 300) } : {});
             } catch (error) {
                 return error && error.name === 'AbortError' ? row('cancelled', null, 'CANCELLED') : row('network', null, 'NETWORK');
             } finally {
@@ -491,7 +492,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             // templates/admin.html: a GET the API authorises; a page is withheld when it answers 403. 'admin' marks the
             // probes that reach the routes outside /api/clinic/v1.
             const CLINIC_ADMIN_VIEWS = [
-                { view: 'clinic-admin-pools', hash: '#/verwaltung/schreibkraefte-pools', label: 'Schreibkräfte-Pools', tag: 'clinic-admin-pools-view', probe: '/pool-admin/pools' },
+                { view: 'clinic-admin-pools', hash: '#/verwaltung/schreibkraefte-pools', label: 'Sekretariate', tag: 'clinic-admin-pools-view', probe: '/pool-admin/pools' },
                 { view: 'clinic-admin-authors', hash: '#/verwaltung/diktierende', label: 'Diktierende und Autorenpools', tag: 'clinic-authors-view', probe: '/admin/users', admin: true },
                 { view: 'clinic-admin-users', hash: '#/verwaltung/benutzer', label: 'Benutzer und Rollen', tag: 'clinic-users-view', probe: '/admin/users', admin: true },
                 { view: 'clinic-admin-vocabulary', hash: '#/verwaltung/wortschatz', label: 'Wortschatz', tag: 'clinic-vocabulary-view', probe: '/vocabulary/search?scope=user&q=&mode=contains&status=all' },
@@ -554,10 +555,11 @@ document.addEventListener('DOMContentLoaded', async () => {
             let clinicInputVersion = 0;
             const noteClinicInput = () => { clinicInputVersion += 1; };
             // Names come from the row opened on this page and stay in memory.
+            // Without a row (e.g. right after saving a recording) the editor reads them from the dictation detail.
             const clinicOpenedRows = reactive(new Map());
             const clinicCorrectionRow = computed(() => clinicOpenedRows.get(clinicCorrectionId.value) || {
-                dictator: 'Nicht angegeben',
-                pool: 'Nicht angegeben',
+                dictator: null,
+                pool: null,
             });
             const clinicViewMount = ref(null);
             const clinicLiveMount = ref(null);
@@ -3176,10 +3178,13 @@ document.addEventListener('DOMContentLoaded', async () => {
             const probeClinicAdmin = () => {
                 if (!clinicMenu) return Promise.resolve(null);
                 if (!clinicAdminProbe) {
-                    clinicAdminProbe = Promise.all(clinicAdminViews.map((entry) => (entry.admin ? clinicAdminClient : clinicWorklist.client).request(entry.probe)))
+                    clinicAdminProbe = Promise.all(clinicAdminViews.map((entry) => {
+                        if (entry.admin && !clinicAdminUser.is_admin) return { outcome: 'permission' };
+                        return (entry.admin ? clinicAdminClient : clinicWorklist.client).request(entry.probe);
+                    }))
                         .then((results) => {
                             const access = {};
-                            // Withheld only when the API refuses the account (401/403); a missing route or a network error leaves the page to show its own state.
+                            // Refused pages stay hidden; a missing route or network error leaves the page to show its own state.
                             clinicAdminViews.forEach((entry, index) => { access[entry.view] = results[index].outcome !== 'permission'; });
                             clinicAdminAccess.value = access;
                             return access;

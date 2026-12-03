@@ -75,9 +75,9 @@ describe('recordings view model', () => {
         ['neu_angelegt', 'Entwurf bei Dr. Muster'],
         ['vorbereitung_offline', 'Das System bereitet das Diktat vor'],
         ['vorbereitung_online', 'Das System bereitet das Diktat vor'],
-        ['zu_schreiben', 'Schreibdienst ist zuständig'],
-        ['zu_korrigieren', 'Schreibdienst ist zuständig'],
-        ['in_bearbeitung', 'Schreibdienst ist zuständig'],
+        ['zu_schreiben', 'Sekretariat ist zuständig'],
+        ['zu_korrigieren', 'Sekretariat ist zuständig'],
+        ['in_bearbeitung', 'Sekretariat ist zuständig'],
         ['abzunehmen', 'Wartet auf die zuständige Person zur Abnahme'],
         ['abgenommen', 'Wartet auf die zuständige Person zur Freigabe'],
         ['fertiggestellt', 'Fertig'],
@@ -93,7 +93,7 @@ describe('recordings view model', () => {
         const assignee = { id: '1', display_name: 'Schreibkraft' };
         const lease_holder = { id: '2', display_name: 'Andere Person' };
         expect(toViewRow(item('1', { workflow_status: 'neu_angelegt' }), '3')).toMatchObject({
-            nextStep: 'Sie sind dran: Diktat an den Schreibdienst senden', needsAction: true,
+            nextStep: 'Sie sind dran: Diktat an das Sekretariat senden', needsAction: true,
         });
         expect(toViewRow(item('1', { assignee }), 1)).toMatchObject({
             nextStep: 'Sie sind dran: Diktat schreiben', needsAction: true,
@@ -170,7 +170,7 @@ describe('recordings view model', () => {
         expect(row.poolText).toBe('Pool A, Pool B');
         expect(row.leaseHolder).toBe('Frau Typ');
         const none = toViewRow(item('2', { staff_pools: [], dictated_by: null }));
-        expect(none.poolText).toBe('Kein Schreibteam zugeordnet');
+        expect(none.poolText).toBe('Kein Sekretariat zugeordnet');
         expect(none.leaseHolder).toBe('–');
         expect(none.author).toBe('Unbekannt');
     });
@@ -213,9 +213,9 @@ describe('recordings controller', () => {
         await c.start();
         expect(client.request.mock.calls[0][0]).toBe('/recordings?limit=50&pending_first=1');
         const [pending, ...days] = c.groups();
-        expect(pending.title).toBe('Noch nicht beim Schreibdienst');
+        expect(pending.title).toBe('Noch nicht beim Sekretariat');
         expect(pending.rows.map((row) => [row.key, row.nextStep])).toEqual([
-            ['1', 'Sie sind dran: Diktat an den Schreibdienst senden'],
+            ['1', 'Sie sind dran: Diktat an das Sekretariat senden'],
             ['2', 'Empfang noch offen. Öffnen Sie das Diktat, um den Stand zu sehen.'],
         ]);
         expect(days.flatMap((day) => day.rows.map((row) => row.key))).toEqual(['3', '4', '5']);

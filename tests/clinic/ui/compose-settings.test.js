@@ -12,8 +12,10 @@ const denied = { outcome: 'permission', status: 403, code: 'FORBIDDEN', message:
 // Shapes of routes_preferences.py (recipient-default, workstations/<id>, correction-mode).
 const DEFAULT = { version: 2, mode: 'person', target_ids: ['9'], choice: 'open', overrides: { person: ['9'], staff_pool: [] } };
 const WORKSTATION = {
-    values: { use_speech_recognition: true, language: 'de', theme: 'light' },
-    origins: { use_speech_recognition: 'workstation', language: 'central', theme: 'ceiling' },
+    values: { audio_player_position: 'top', keyboard_shortcuts: true, show_timestamps_simple_view: true,
+        ui_language: 'de', ui_theme: 'focus', theme_color_scheme: 'blue', theme_dark_mode: false },
+    origins: { audio_player_position: 'workstation', keyboard_shortcuts: 'central', show_timestamps_simple_view: 'ceiling',
+        ui_language: 'central', ui_theme: 'workstation', theme_color_scheme: 'workstation', theme_dark_mode: 'workstation' },
     version: 4,
 };
 
@@ -48,6 +50,43 @@ const routes = (path) => {
 };
 
 describe('settings view composition', () => {
+    it('orders the visible cards by author-pool membership and opens only one section', async () => {
+        for (const [overrides, expected] of [
+            [{}, ['recipient', 'summaries', 'notices', 'devices', 'shortcuts']],
+            [null, ['summaries', 'devices', 'shortcuts', 'notices']],
+        ]) {
+            const vue = fakeVue();
+            const client = fakeClient(() => ok({ mode: 'staff_pool', target_ids: ['pool-1'], overrides,
+                default_targets: { staff_pools: [{ id: 'pool-1', name: 'Sekretariat Bern' }] } }));
+            const view = SettingsView.setup({ client, currentUser: { id: 7 }, vue });
+            await view.client.request('/preferences/recipient-default');
+            expect(view.cards.value.filter((card) => card !== 'recipient' || view.hasRecipientCard.value)).toEqual(expected);
+            expect(view.summaries.value.recipient).toBe('Ihre Berichte gehen an: Sekretariat Bern');
+            expect(view.open.value).toBeNull();
+            view.toggle('devices');
+            expect(view.open.value).toBe('devices');
+            view.toggle('shortcuts');
+            expect(view.open.value).toBe('shortcuts');
+            view.toggle('shortcuts');
+            expect(view.open.value).toBeNull();
+        }
+    });
+
+    it('offers a row reset only for a custom shortcut and translates the display only', async () => {
+        const defaults = { play_pause: 'Alt+Shift+Space', rewind: 'Alt+Shift+ArrowLeft' };
+        const vue = fakeVue();
+        const client = fakeClient(() => ok({ defaults, bindings: { ...defaults, play_pause: 'Alt+PageDown' }, version: 1 }));
+        const view = SettingsView.setup({ client, currentUser: { id: 7 }, vue });
+        const child = view.keyBindings.setup();
+        await vue.hooks.mounted[0]();
+        expect(child.isCustomized('play_pause')).toBe(true);
+        expect(child.isCustomized('rewind')).toBe(false);
+        expect(view.keyBindings.template).toMatch(/<button v-if="isCustomized\(action\)"[^>]+auf Standard zurücksetzen/);
+        expect(child.displayChord(child.state.bindings.play_pause)).toBe('Alt+Bild ab');
+        expect(child.displayChord(child.state.bindings.rewind)).toBe('Alt+Umschalt+Pfeil links');
+        expect(child.state.bindings.play_pause).toBe('Alt+PageDown');
+    });
+
     it('exports the registration contract and reuses the existing building blocks', () => {
         const app = { component: vi.fn() };
         registerSettingsView(app);
@@ -63,7 +102,7 @@ describe('settings view composition', () => {
         expect(view.correction).toBe(CorrectionModes);
     });
 
-    it('renders effective values with their origin from the real API shapes', async () => {
+    it('renders only editor values and their origins from the workstation response', async () => {
         const Vue = fakeVue();
         const client = fakeClient(routes);
         const view = SettingsView.setup({ client, currentUser: { id: 7 }, workstationId: 'ws-1', vue: Vue });
@@ -76,11 +115,13 @@ describe('settings view composition', () => {
             '/preferences/recipient-default', '/preferences/workstations/ws-1',
         ]);
         expect(view.rows()).toEqual([
-            { key: 'use_speech_recognition', origin: 'workstation', label: 'Persönlich', locked: false },
-            { key: 'language', origin: 'central', label: 'Zentral festgelegt', locked: true },
-            { key: 'theme', origin: 'ceiling', label: 'Zentral begrenzt', locked: true },
+            { key: 'audio_player_position', origin: 'workstation', label: 'Persönlich', locked: false },
+            { key: 'keyboard_shortcuts', origin: 'central', label: 'Zentral festgelegt', locked: true },
+            { key: 'show_timestamps_simple_view', origin: 'ceiling', label: 'Zentral begrenzt', locked: true },
         ]);
-        expect(child.view.value.settings.find((x) => x.key === 'language').locked).toBe(true);
+        expect(child.view.value.settings.map(({ key, locked }) => [key, locked])).toEqual([
+            ['audio_player_position', false], ['keyboard_shortcuts', true], ['show_timestamps_simple_view', true],
+        ]);
         expect(view.state.forbidden).toBe(false);
         expect(view.state.denied).toBe(false);
     });

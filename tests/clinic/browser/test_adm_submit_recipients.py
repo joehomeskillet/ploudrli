@@ -16,7 +16,7 @@ SEED = r'''
     from src.clinic import recipient_defaults as rd
     typist.name = "Mira Schreib"
     lead.name = "Noah Schreib"
-    second = pools.create_staff_pool("Schreibteam Nord", actor_id=admin.id)
+    second = pools.create_staff_pool("Sekretariat Nord", actor_id=admin.id)
     pools.link_staff_pool(pool.id, second.id, actor_id=admin.id)
     db.session.add(GroupMembership(group_id=second.group_id, user_id=typist.id, role="member"))
     own_pool = pools.create_author_pool("Aufnahmeteam ohne Schreibdienst", actor_id=admin.id)
@@ -214,7 +214,7 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
         preview = view.get_by_test_id("send-preview")
         default_label, label, mode = {
             "person": ("Mira Schreib", "Mira Schreib", "person"),
-            "team": ("Schreibdienst V860", "Schreibteam Nord", "staff_pool"),
+            "team": ("Schreibdienst V860", "Sekretariat Nord", "staff_pool"),
             "all": ("Alle berechtigten Schreibkräfte (Mira Schreib, Noah Schreib)",
                     "Alle berechtigten Schreibkräfte (Mira Schreib, Noah Schreib)", "all_eligible"),
             "own": ("Selbst korrigieren (Eva Diktat)", "Selbst korrigieren (Eva Diktat)", "self_correction"),
@@ -226,7 +226,7 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
         if scenario == "person":
             expect(choice).to_have_count(0)
         elif scenario == "team":
-            expect(choice.locator("option")).to_have_text(["Vorgabe verwenden", "Schreibteam Nord"])
+            expect(choice.locator("option")).to_have_text(["Vorgabe verwenden", "Sekretariat Nord"])
             choice.select_option(label=label)
         elif scenario == "own":
             expect(choice).to_have_count(0)
@@ -234,7 +234,7 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
             choice.select_option(label=label)
         before = expand_audience(view)
         if scenario == "team":
-            expect(before).to_contain_text("Mira Schreib (Schreibteam Nord) · Ton und Text")
+            expect(before).to_contain_text("Mira Schreib (Sekretariat Nord) · Ton und Text")
         if scenario == "person":
             expect(before).to_contain_text("Mira Schreib")
         assert workflow_posts == []
@@ -337,18 +337,18 @@ def test_selecting_and_saving_an_audience_default_never_submits(browser, recipie
         did = upload.value.json()["dictation_id"]
         view.get_by_test_id("submit-draft").click()
         preview = view.get_by_test_id("send-preview")
-        preview.get_by_label("Anderes Ziel wählen").select_option(label="Schreibteam Nord")
+        preview.get_by_label("Anderes Ziel wählen").select_option(label="Sekretariat Nord")
         writes = []
         page.on("request", lambda req: writes.append((req.method, req.url)) if req.method in ("PUT", "POST") else None)
         details = expand_audience(view)
-        expect(details).to_contain_text("Schreibteam Nord")
+        expect(details).to_contain_text("Sekretariat Nord")
         preference = base + "/api/clinic/v1/preferences/recipient-default"
         default_group = preview.get_by_role("group", name="Standard für künftige Diktate")
         with page.expect_response(preference) as saved:
             default_group.get_by_role("button", name="Als Standard speichern").click()
         assert saved.value.ok, saved.value.text()
         expect(view.get_by_test_id("default-notice")).to_have_text("Standard gespeichert.")
-        expect(preview.get_by_test_id("send-default")).to_have_text("Schreibteam Nord")
+        expect(preview.get_by_test_id("send-default")).to_have_text("Sekretariat Nord")
         expect(preview.get_by_role("button", name="Jetzt einreichen")).to_be_enabled()
         expand_audience(view)
         capture(page, view, "1280x720-light", "default-saved")
@@ -392,6 +392,10 @@ def test_review_audience_can_be_opened_without_sending(browser, recipient_server
             expect(view.get_by_test_id("open-created")).to_have_count(0)
             expect(view.get_by_test_id("mode-file")).to_have_count(0)
         else:
+            # C8-M38, owner Q-PC-AUTOSEND: without a stored Sekretariat the desktop keeps the draft on the
+            # result view like the phone (was: automatic jump to the editor); «Aufnahme öffnen» leads there.
+            expect(view.get_by_test_id("saved-routing")).to_have_text("Versand ans Sekretariat ausstehend")
+            view.get_by_test_id("open-created").click()
             expect(page).to_have_url(base + f"/#/diktat/{dictation_id}")
             view = page.get_by_role("region", name="Versand ans Sekretariat", exact=True)
             details = view.get_by_test_id("recipient-audience")

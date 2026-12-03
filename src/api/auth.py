@@ -16,7 +16,7 @@ from wtforms.validators import DataRequired
 
 from src.database import db
 from src.clinic import identity
-from src.clinic.error_pages import wants_json
+from src.clinic.error_pages import _safe_login_next, wants_json
 from src.models import User, SystemSetting, GroupMembership
 from src.utils import is_safe_url
 from src.services import audit, login_lock
@@ -27,14 +27,14 @@ auth_bp = Blueprint('auth', __name__)
 
 @auth_bp.context_processor
 def inject_page_translation():
-    """Server-side text for the sign-in pages (login).
+    """Server-side text for the authentication pages.
 
     These pages are plain forms that work without JavaScript, so their text
     is translated here rather than by i18n.js: ``t('key', name=value)`` in
-    the viewer's language (their interface language when signed in, else
-    the browser's Accept-Language), and ``page_language`` for <html lang>.
+    the user's interface language when signed in, or German before sign-in.
+    ``page_language`` provides the matching <html lang>.
     """
-    language = request_language()
+    language = request_language() if current_user.is_authenticated else default_language()
     return {
         't': lambda key, **params: translate(key, language, **params),
         'page_language': language,
@@ -84,7 +84,9 @@ def rate_limit(limit_string):
 
 class ClinicLoginForm(FlaskForm):
     email = StringField('Loginname oder E-Mail')
-    password = PasswordField('Passwort', validators=[DataRequired(message=LazyTranslation('server.form.required'))])
+    password = PasswordField('Passwort', validators=[
+        DataRequired(message=LazyTranslation('server.form.required', language=default_language())),
+    ])
     submit = SubmitField('Anmelden')
 
 
@@ -144,6 +146,8 @@ def _clinic_sign_in(user, security_version):
 
 
 def _clear_clinic_session():
+    from src.clinic.keycloak_session import forget_current
+    forget_current()
     logout_user()
     session.clear()
     session['_remember'] = 'clear'
@@ -194,9 +198,26 @@ def login():
         csrf.protect()
         data = request.get_json(silent=True) if request.is_json else request.form
         if data is not None and hasattr(data, 'get') and data.get('purpose') in ('activate_local', 'reset_local'):
+            activation_form = (data.get('purpose') == 'activate_local'
+                               and request.args.get('activate') == '1' and not wants_json())
             if current_user.is_authenticated:
+                if activation_form:
+                    return redirect(url_for('recordings.index'), code=303)
                 return jsonify(code='sign_out_first', error='Bitte zuerst abmelden.'), 409
-            return _clinic_redeem(data)
+            response = make_response(_clinic_redeem(data))
+            if not activation_form:
+                return response
+            next_page = _safe_login_next(request.args.get('next'))
+            if response.status_code == 204:
+                flash('Ihr Konto ist aktiviert. Melden Sie sich jetzt mit Ihrem neuen Passwort an.', 'success')
+                return _mark_signed_out(redirect(url_for('auth.login', next=next_page), code=303))
+            error = response.get_json()
+            message = ('Die Passwörter stimmen nicht überein. Geben Sie dasselbe Passwort zweimal ein.'
+                       if error['code'] == 'password_mismatch' else error['error'])
+            flash(message, 'danger')
+            # The shared error handler replaces 4xx/5xx bodies. Return to the
+            # form with the specific message and without resubmitting secrets.
+            return redirect(url_for('auth.login', activate=1, next=next_page), code=303)
     if current_user.is_authenticated:
         return redirect(url_for('recordings.index'))
     stale_session = '_user_id' in session
@@ -226,6 +247,11 @@ def login():
             user = db.session.get(User, result.user_id, populate_existing=True)
             policy = db.session.get(identity.ClinicAccountPolicy, result.user_id, populate_existing=True)
             if user and policy and policy.security_version == result.security_version:
+                from src.clinic import opencloud_identity
+                if not opencloud_identity.local_login_permitted(user.id):
+                    # Keep this browser anonymous until its own directory identity is admitted.
+                    from src.clinic.routes_keycloak_login import login_continuation
+                    return login_continuation(user.id)
                 _clinic_sign_in(user, result.security_version)
                 audit.record('auth.login.succeeded', actor_kind='session', actor_user_id=user.id,
                              details={'method': 'password', 'remember': False})
@@ -244,7 +270,9 @@ def login():
         _audit_login_failed(candidate, reason)
         flash('Anmeldung fehlgeschlagen.', 'danger')
 
-    response = make_response(render_template('login.html', title='Anmelden', form=form))
+    from src.clinic.opencloud_identity import configured as keycloak_configured
+    response = make_response(render_template('login.html', title='Anmelden', form=form,
+                                             keycloak_enabled=keycloak_configured()))
     return _mark_signed_out(response) if stale_session else response
 
 
@@ -358,12 +386,13 @@ def account():
             # Handle personal information updates only -- language preferences
             # have moved to the Preferences tab and are handled below.
             user_name = request.form.get('user_name')
-            user_job_title = request.form.get('user_job_title')
-            user_company = request.form.get('user_company')
-
             current_user.name = user_name if user_name else None
-            current_user.job_title = user_job_title if user_job_title else None
-            current_user.company = user_company if user_company else None
+            # The account page no longer shows job title and organisation
+            # (owner Q-ACCOUNT-SIMPLE); a form without them leaves them alone.
+            if 'user_job_title' in request.form:
+                current_user.job_title = request.form.get('user_job_title') or None
+            if 'user_company' in request.form:
+                current_user.company = request.form.get('user_company') or None
 
         # Check if this is the preferences form (UI/display + language settings)
         elif 'preferences_form' in request.form:
@@ -397,21 +426,26 @@ def account():
                 sort = request.form.get('default_recording_sort')
                 current_user.default_recording_sort = sort if sort in ('created_at', 'meeting_date') else None
 
+            # The account page no longer shows the language lists (owner
+            # Q-ACCOUNT-SIMPLE): each language is only changed when its field
+            # is posted, so a form without it leaves the saved value alone.
             ui_lang = request.form.get('ui_language')
             transcription_lang = request.form.get('transcription_language')
             output_lang = request.form.get('output_language')
-            current_user.ui_language = ui_lang if ui_lang else default_language()
+            if 'ui_language' in request.form:
+                current_user.ui_language = ui_lang if ui_lang else default_language()
             # Normalize transcription_language so legacy display-name values
             # ("Français", "Deutsch", ...) can't reach the ASR call (issue #256).
             from src.utils.language import normalize_language_code
             normalized_lang = normalize_language_code(transcription_lang)
-            # A stored value outside the list is shown as its own option on
-            # the account page. Posted back unchanged, it is kept (#613);
-            # only a different choice replaces it.
-            if not (normalized_lang is None and transcription_lang
+            # A stored value outside the list posted back unchanged is kept
+            # (#613); only a different choice replaces it.
+            if 'transcription_language' in request.form and not (
+                    normalized_lang is None and transcription_lang
                     and transcription_lang == current_user.transcription_language):
                 current_user.transcription_language = normalized_lang
-            current_user.output_language = output_lang if output_lang else None
+            if 'output_language' in request.form:
+                current_user.output_language = output_lang if output_lang else None
 
             # Timezone for generated titles (#412). Gated on the field being
             # present so tabs that submit 'preferences_form' without it leave the
@@ -579,9 +613,19 @@ def account():
     # Get user's UI language preference
     user_language = current_user.ui_language if current_user.ui_language else default_language()
 
+    # Standard-Sekretariat (owner Q-ACCOUNT-SIMPLE): the staff pools a report from
+    # the author's pool can go to. Saved through /api/clinic/v1/preferences/recipient-default.
+    from src.clinic import app_wiring, pools as clinic_pools
+    author_pool_id = app_wiring.choose_author_pool(current_user.id)
+    secretariat_options = [
+        {'id': pool.id, 'name': pool.name}
+        for pool in (clinic_pools.routable_staff_pools(author_pool_id) if author_pool_id else [])
+        if pool.name
+    ]
 
     return render_template('account.html',
                            title='Account',
+                           secretariat_options=secretariat_options,
                            storage_usage=_storage_usage(current_user),
                            usage_limits=_usage_limits(current_user),
                            default_summary_prompt_text=default_summary_prompt_text,

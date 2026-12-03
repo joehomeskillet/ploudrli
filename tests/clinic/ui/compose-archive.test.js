@@ -150,7 +150,7 @@ describe('retention labels', () => {
         await c.load();
         const row = c.rows.value[0];
         expect(c.retention(row)).toBe('Hold');
-        expect(c.pool(row)).toBe('Kein Schreibdienst zugeordnet');
+        expect(c.pool(row)).toBe('Kein Sekretariat zugeordnet');
         expect(c.author(row)).toBe('Dr. Muster');
         expect(c.archived(row)).toBe(formatMoment('2026-08-01T10:00:00Z'));
         expect(c.archived(row)).toBe('01.08.2026 12:00');
@@ -173,6 +173,13 @@ describe('retention labels', () => {
 });
 
 describe('archive action boundaries', () => {
+    it('offers the guarded restore action per row as «Wiederherstellen» (owner Q-26)', () => {
+        const action = ArchiveView.components.ArchiveResumeAction.template;
+        expect(action).toMatch(/data-testid="archive-reopen"[^>]*>Wiederherstellen<\/button>/);
+        expect(action).toContain('aria-label="Diktat wiederherstellen"');
+        expect(action).not.toMatch(/>Bearbeiten</);
+    });
+
     it('has no delete or restore control and guards reopening per row', () => {
         expect(ArchiveView.template).not.toMatch(/Lösch|Loesch|delete|restore|zurücknehmen|wieder aktiv/i);
         expect(ArchiveView.template).toContain('<archive-resume-action v-if="canResume(row)"');
@@ -180,7 +187,7 @@ describe('archive action boundaries', () => {
         expect(source).not.toMatch(/c\.(delete|remove|reopen|restore)\(/);
         const labels = [...ArchiveView.template.matchAll(/<button[^>]*>\s*(?:\{\{ ([^}]+) \}\}|([^<]*))/g)].map((m) => (m[1] || m[2] || '').trim());
         expect(labels.filter(Boolean).sort()).toEqual(
-            ['c.text.apply', 'c.text.back', 'c.text.removeFilter', 'c.text.reset', 'c.text.retry', 'c.text.more', 'c.text.open'].sort(),
+            ['c.text.apply', '← {{ c.text.back }}', 'c.text.removeFilter', 'c.text.reset', 'c.text.retry', 'c.text.more', 'c.text.open'].sort(),
         );
     });
 

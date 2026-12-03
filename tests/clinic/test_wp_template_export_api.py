@@ -154,17 +154,8 @@ def world(monkeypatch):
             document_type="report", release_type="clinical",
         )
         db.session.commit()
-        ids = {"users": [admin.id, author.id, stranger.id], "dictation": dictation.id,
-               "templates": []}
         yield {"author": author.id, "stranger": stranger.id, "dictation": dictation.id,
-               "revision": text.id, "release": active.id, "ids": ids, "flask": flask}
-        db.session.rollback()
-        if ids["templates"]:
-            db.session.query(presets.ClinicTemplate).filter(
-                presets.ClinicTemplate.id.in_(ids["templates"])
-            ).delete(synchronize_session=False)
-        db.session.query(User).filter(User.id.in_(ids["users"])).delete(synchronize_session=False)
-        db.session.commit()
+               "revision": text.id, "release": active.id, "flask": flask}
 
 
 def _template(world, content, *, mime, mark=MARK, scope="user", scope_id=None, name=None):
@@ -174,7 +165,6 @@ def _template(world, content, *, mime, mark=MARK, scope="user", scope_id=None, n
         insertion_mark=mark, mime_type=mime, session=db.session,
     )
     db.session.commit()
-    world["ids"]["templates"].append(row.id)
     return row
 
 

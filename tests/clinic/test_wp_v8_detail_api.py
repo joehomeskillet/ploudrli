@@ -167,7 +167,8 @@ def test_audience_lists_assigned_people_and_their_current_rights_for_the_author(
     flow.routing_target_json = json.dumps(dict(mode='staff_pool', target_ids=[team.id],
                                               recipient_user_ids=[typist.id], default_version=1))
     db.session.commit()
-    row = dict(name=typist.name, teams=[team.name], audio=False, text=True)
+    # Owner Q-F3 (FX-AUDIO-03): the routed team may listen to a Bericht before the lease.
+    row = dict(name=typist.name, teams=[team.name], audio=True, text=True)
     assert author.get(url).json['audience'] == [row]
     assert 'audience' not in login_as(typist.id).get(url).json
 
@@ -243,7 +244,7 @@ def test_binding_names_the_current_transcript_head(api):
 
 
 def test_workflow_actions_are_withheld_when_the_policy_denies_them(api):
-    DENIED.update({'clinic.review', 'clinic.accept', 'clinic.reopen', 'clinic.release'})
+    DENIED.update({'clinic.submit_for_acceptance', 'clinic.accept', 'clinic.reopen', 'clinic.release'})
     data = _with_status(api, workflow.TO_ACCEPT, acceptance_required=True)
     assert data['allowed_actions'] == ['archive']
     assert data['transitions'] == dict(archive=workflow.TO_ARCHIVE)

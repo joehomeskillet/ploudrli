@@ -327,7 +327,7 @@ def test_an_admin_created_user_follows_the_system_setting(cleanup):
 def _admin_env(work, **extra):
     env_vars = {k: os.environ[k] for k in ("PATH", "HOME", "LANG") if k in os.environ}
     env_vars.update({
-        "SQLALCHEMY_DATABASE_URI": f"sqlite:///{work}/t.db",
+        "SQLALCHEMY_DATABASE_URI": f"sqlite:///{work}/t.db", "PLOUDRLI_TEST_SQLITE": "1",
         "UPLOAD_FOLDER": f"{work}/uploads",
         "SECRET_KEY": "admin-test",
         "TEXT_MODEL_API_KEY": "test-key",
@@ -417,8 +417,7 @@ def test_an_existing_account_with_no_player_position_shows_it_at_the_bottom(clea
     uid = _user(cleanup, null_player=True)
     page = _client(uid).get("/").get_data(as_text=True)
     assert 'data-audio-player-position="bottom"' in page
-    account = _client(uid).get("/account").get_data(as_text=True)
-    assert re.search(r'name="audio_player_position" value="bottom" checked', account)
+    # The account page no longer offers the player position (owner Q-ACCOUNT-SIMPLE).
 
 
 def test_a_new_account_shows_the_player_at_the_top(cleanup):

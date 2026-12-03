@@ -87,7 +87,7 @@ describe('compose-detail contract', () => {
     it('uses German labels, no colour literals, no browser storage and no patient name, title or notes', () => {
         const body = source.slice(source.indexOf('template:'));
         expect(TEXT.author).toBe('Diktiert von');
-        expect(TEXT.pool).toBe('Schreibdienst');
+        expect(TEXT.pool).toBe('Sekretariat');
         expect(TEXT.takeover).toBe('Übernahme');
         expect(body).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
         expect(source).not.toMatch(/localStorage|sessionStorage|indexedDB/);
@@ -152,6 +152,13 @@ describe('render of the header', () => {
             expect(t).toContain(key);
         }
         expect(t.indexOf('data-testid="back"')).toBeLessThan(t.indexOf('detail-header'));
+    });
+
+    it('shows authors «Geht an» instead of the staff line (owner Q-UX-PANEL B4)', () => {
+        const t = DetailView.components.DetailBody.template;
+        expect(TEXT.goesTo).toBe('Geht an');
+        expect(t).toContain('<p v-if="authorView || c.sentReport()" data-testid="detail-goes-to"><strong>{{ TEXT.goesTo }}:</strong> {{ c.header().goesTo }}</p>');
+        expect(t).toContain('<p v-else>{{ TEXT.author }}: {{ c.header().author }}');
     });
 });
 

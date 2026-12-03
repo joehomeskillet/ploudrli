@@ -75,7 +75,7 @@ it('leaves initial loading after cancellation and renders an empty team list or 
                 setup: (_props, { slots }) => () => slots.status?.(),
             },
         },
-    }, { client, currentUser: { id: '7' }, vue: Vue, intervalMs: 0 });
+    }, { client, currentUser: { id: '7', role: 'typist' }, vue: Vue, intervalMs: 0 });
     const byTestId = (id) => findAll(root, (item) => item.props['data-testid'] === id)[0];
     const assertNoCounts = () => {
         expect(Boolean(byTestId('result-count'))).toBe(false);
@@ -98,10 +98,11 @@ it('leaves initial loading after cancellation and renders an empty team list or 
         retry.props.onClick();
         await vi.waitFor(() => expect(textOf(byTestId('empty-state'))).toContain('Schreibdienst Nord, Schreibdienst West'));
         expect(load).toHaveBeenCalledTimes(2);
-        expect(textOf(byTestId('empty-state'))).toContain('Keine offenen Diktate in deinen Schreibteams');
+        expect(textOf(byTestId('empty-state'))).toContain('Keine offenen Diktate in Ihren Sekretariaten');
         expect(textOf(byTestId('empty-state'))).not.toContain('Fremdes Team');
         const [recordings] = findAll(byTestId('empty-state'), (item) => item.props.href === '/#/aufnahmen');
         expect(textOf(recordings)).toBe('Aufnahmen');
+        expect(recordings.props.class).not.toMatch(/\bprimary\b/);
 
         byTestId('refresh-button').props.onClick();
         await vi.waitFor(() => expect(textOf(byTestId('result-count'))).toBe('1'));
@@ -114,6 +115,7 @@ it('leaves initial loading after cancellation and renders an empty team list or 
         expect(textOf(row)).toContain('Synthetisches Diktat');
         expect(textOf(row)).toContain('00:30');
         expect(byTestId('empty-state')).toBeUndefined();
+        expect(byTestId('start-recording')).toBeUndefined();
     } finally {
         app.unmount();
     }

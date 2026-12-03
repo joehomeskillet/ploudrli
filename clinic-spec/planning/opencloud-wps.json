@@ -1,0 +1,433 @@
+{
+  "status_reference": "Durchgeführte Funktionstests am lokalen Produktkandidaten und den Testdiensten. Details und Belege in OpenCloud_Arbeitspakete.md und deployment/opencloud-test/README.md.",
+  "base": "fork/dev",
+  "spec": "../docs/21_OpenCloud_Testumgebung_und_Export.md",
+  "gate": "AGENTS.md, sechs Befehle in Reihenfolge; Gatezeit zusätzlich zum Aufwand. Keine produktiven Daten, kein Push oder Merge.",
+  "rules": "Pro Paket eigener Worktree. Erst nach fixiertem Datenvertrag unabhängig arbeiten. Ein Autor pro geteilter Datei. Bei Folgepaketen zuerst Vorgänger in isolierter Integrationsbasis bereitstellen. Das Prüfen auf Staging ist Teil der Akzeptanz. Befehle im Repo-Stamm einzeln mit rtk ausführen. Für neue Produktdateien umfasst das Paket die zugehörige Registrierung und Tests.",
+  "tasks": [
+    {
+      "id": "OC-01",
+      "title": "Testhost, Verzeichnis und TLS",
+      "depends_on": [],
+      "status": "Testaufbau",
+      "minutes": 50,
+      "model": "Günstiges Modell mit Betreiber für Live-System",
+      "implementation_inputs": "/nvmetank1/projects/samba-ad-test/{README.md,docs/SPEC.md,docker-compose.yml,import/ad-export-2026-05-20-1842/README.md}; deployment/opencloud-test/ad/{tls.py,verify.py}",
+      "deliverable": "Den DC per Container-ID und LDAP-RootDSE identifizieren. Lokales DNS, LDAPS-Kette mit SAN und CA, LAM sowie die idmap-Warnung prüfen. Importbestand, Docker-Netze, Volumes und Caddy-Routen vorher inventarisieren.",
+      "test_command": "rtk python3 deployment/opencloud-test/ad/verify.py",
+      "acceptance_evidence": "15 positive synthetische Binds, Test-DC eindeutig, überlappende Unix-ID-Bereiche separat im Betriebsprotokoll."
+    },
+    {
+      "id": "OC-02",
+      "title": "Persona-Testkonten und Matrix",
+      "depends_on": [
+        "OC-01"
+      ],
+      "status": "33 Konten und beide AD-Gruppen geprüft",
+      "minutes": 70,
+      "model": "Günstiges Modell mit Betreiber für Live-System",
+      "implementation_inputs": "scripts/persona_panel/personas/*.agent.json; deployment/opencloud-test/ad/{seed.py,directory.py,README.md}",
+      "deliverable": "Für alle 33 Persona-IDs stabile Anmeldenamen in der verwalteten Test-OU führen. Vorhandene Konten wiederverwenden. objectGUID per LDAP auslesen und binär korrekt dekodieren. AP-Ploudrli mit den 17 IDs aus «Klinik – Versorgung und Patientendokumentation» belegen. AP-OpenCloud mit allen 33 Persona-IDs belegen. Anwendungssicherheitsgruppen vergeben keine Datei-, Diktier- oder Administratorrolle. Dry-run, Apply und Wiederholung mit Eigentumsprüfung dokumentieren.",
+      "test_command": "rtk python3 deployment/opencloud-test/ad/seed.py dry-run",
+      "acceptance_evidence": "33 eindeutige Persona-IDs, SAM, UPN und GUID aus LDAP. Gruppe AP-Ploudrli enthält genau die 17 Klinikpersonen, AP-OpenCloud genau die 33 Persona-Konten. Gegen die namentliche Matrix vergleichen. Zweiter Apply und Dry-run ohne Mutation. Kennwörter, fremde Objekte und fachliche ACLs bleiben geschützt. Der Live-Beleg steht in clinic-spec/evidence/opencloud/ad-appgruppen-33.json."
+    },
+    {
+      "id": "OC-03",
+      "title": "Keycloak, Postgres und bestehender Caddy",
+      "depends_on": [
+        "OC-01"
+      ],
+      "status": "Testaufbau",
+      "minutes": 75,
+      "model": "Günstiges Modell mit Betreiber für Live-System",
+      "implementation_inputs": "deployment/opencloud-test/identity/{compose.yaml,.env.example,identity.caddy,start.py,README.md}",
+      "deliverable": "Gepinnte Images und eigene Volumes verwenden. LAN-Issuer und lokales CA-Vertrauen für Browser und Backend dokumentieren. Caddy validieren, nur eigene Route hinzufügen. Getrennte Clientregistrierungen einrichten.",
+      "test_command": "rtk docker compose -f deployment/opencloud-test/identity/compose.yaml config -q",
+      "acceptance_evidence": "Discovery-Issuer entspricht dem Browser-Issuer. TLS-Verbindung und PostgreSQL-Persistenz nach Neustart im Protokoll."
+    },
+    {
+      "id": "OC-04",
+      "title": "Lesende LDAP-Föderation und Audience",
+      "depends_on": [
+        "OC-02",
+        "OC-03"
+      ],
+      "status": "Testaufbau",
+      "minutes": 75,
+      "model": "Erfahrenes Modell oder fachlicher Review der Identitäts-/Konsistenzentscheidungen",
+      "implementation_inputs": "deployment/opencloud-test/identity/{configure_realm.py,probe.py,verify_people.py,README.md}",
+      "deliverable": "AD-Benutzer/Gruppe lesend über LDAPS anbinden. Vertraulichen Client ploudrli mit optionalem OpenCloud-Scope registrieren. Bindungen, AD-GUID, Token-Audience und Zuordnung je Persona prüfen.",
+      "test_command": "rtk python3 deployment/opencloud-test/identity/probe.py p-pflege",
+      "acceptance_evidence": "OIDC-Anmeldung am Test-AD mit korrekter GUID und indirekter Klinikmitgliedschaft. Keine Bindung über Mail. Der Live-Beleg mit 27 Persona-Konten, getrenntem technischem Betreiber und zwei Chromium-Gegenproben steht in clinic-spec/evidence/opencloud/keycloak-appgruppen.json. Für den aktuellen Stand gilt clinic-spec/evidence/opencloud/keycloak-appgruppen-33.json (17 reguläre Ploudrli-Freigaben, 16 Verweigerungen und 33 persönliche OpenCloud-Zugänge). Die Browserprüfung endet vor dem Produktcallback. Erneuerung der Benutzersitzungen und API-Zugriff sind separat geprüft."
+    },
+    {
+      "id": "OC-05",
+      "title": "OpenCloud starten und von innen/aussen prüfen",
+      "depends_on": [
+        "OC-04"
+      ],
+      "status": "Testaufbau",
+      "minutes": 75,
+      "model": "Günstiges Modell mit Betreiber für Live-System",
+      "implementation_inputs": "deployment/opencloud-test/opencloud/{compose.yaml,.env.example,prepare.py,start.sh,README.md}; deployment/opencloud-test/identity/opencloud.caddy",
+      "deliverable": "Gepinnte offizielle Basis, eigene Datenvolumes, Shared User Directory mit separatem read-only Bind. Öffentlichen Host am vorhandenen Caddy einrichten, bestehende Routen nachprüfen. Keycloak und App-Netz prüfen.",
+      "test_command": "rtk curl --fail --silent --show-error https://opelcoud.joelduss.xyz/status.php",
+      "acceptance_evidence": "Erreichbar per HTTPS mit gültiger Kette. Browser einer Testperson und Backend erreichen die vorgesehenen Ziele. Datenvolumes und lokale Logins dokumentiert. Anschliessend mit probe.py p-assistenzaerztin --app-access --graph --check-audience-denial persönliche API-Audience positiv und negativ belegen."
+    },
+    {
+      "id": "OC-06",
+      "title": "Spaces, Ordner und effektive Zugriffe",
+      "depends_on": [
+        "OC-04",
+        "OC-05"
+      ],
+      "status": "Testaufbau",
+      "minutes": 75,
+      "model": "Günstiges Modell mit Betreiber für Live-System",
+      "implementation_inputs": "deployment/opencloud-test/opencloud/{fixtures.py,README.md}; synthetische ad-matrix.json",
+      "deliverable": "Zwei Teams, gemeinsame Klinik, Nur-Lese-Ordner, persönliche und eingehende Freigabe einrichten. Testgruppe ohne direkten Klinik-Beitritt prüfen. Bei Bedarf Pflege-Gruppe als zweiten Editor auf demselben Space berechtigen.",
+      "test_command": "rtk env PYTHONPATH=/var/lib/ploudrli-oc-test/tools/identity python3 deployment/opencloud-test/opencloud/fixtures.py verify",
+      "acceptance_evidence": "Jede persönliche Ablage getrennt. Beide Teams für Leitung. Direkter/indirekter Klinikzugriff, lesender Bereich und fremdes Team per realer API geprüft. Wiederholter Seed ohne Duplikate. Jede Persona mit Rolle User besitzt genau einen echten persönlichen Space. Teams sind organisationsgebundene Spaces. Ein Fall bleibt ein gewöhnlicher Ordner der Klinik."
+    },
+    {
+      "id": "OC-07",
+      "title": "Lokaler Generator und Manifest",
+      "depends_on": [
+        "OC-02"
+      ],
+      "status": "Testdaten",
+      "minutes": 55,
+      "model": "Günstiges Coding-Modell geeignet",
+      "implementation_inputs": "scripts/generate_testdata.py; scripts/testdata/{README.md,cases.yaml}; tests/clinic/test_opencloud_fixture_contract.py",
+      "deliverable": "Fallzahl, Seed und Ziel konfigurierbar machen. Dieselben Zeichenketten/Persona-IDs in allen Formaten verwenden. Lokale Werkzeuge und Modelle vor Schreibbeginn prüfen. Manifest mit Pfaden, Sollwerten, Identität, Bereich, Transkript und Bildfolge schreiben.",
+      "test_command": "rtk python3 scripts/generate_testdata.py --cases 3 --seed 42 --out /tmp/oc-wp07-preview --dry-run",
+      "acceptance_evidence": "Vorschau ohne Schreibvorgang. Identischer Seed hat dieselben fachlichen Werte und Pfade. Fehlende Pflichtwerkzeuge führen zu verständlicher Meldung und Fehlerstatus."
+    },
+    {
+      "id": "OC-08",
+      "title": "Dokumente, Tabellen und PDFs",
+      "depends_on": [
+        "OC-07"
+      ],
+      "status": "Testdaten",
+      "minutes": 65,
+      "model": "Günstiges Coding-Modell geeignet",
+      "implementation_inputs": "scripts/testdata/media.py (render_case und verify_case für Office/PDF/MD); scripts/testdata/cases.yaml",
+      "deliverable": "DOCX mit Überschrift, Absätzen, Tabelle. XLSX mit mehreren Blättern und FID-Textzellen. Durchsuchbares PDF und gerenderter, rein bildbasierter Scan. Bestehende YAML-Schlüssel mit Zeichenketten. Pflichtwarnung sichtbar.",
+      "test_command": "rtk python3 scripts/generate_testdata.py --verify /var/lib/ploudrli-oc-test/dataset",
+      "acceptance_evidence": "DOCX und XLSX lesbar, Überschrift/Tabelle und Blattzahl erkannt. PDF-Seiten gerendert, Text- und OCR-Resultate zeigen dieselben FIDs. Markdown-Parser bestätigt fall_id, autor, zugriff, typ."
+    },
+    {
+      "id": "OC-09",
+      "title": "Lokale Diktate und Videoclips",
+      "depends_on": [
+        "OC-08"
+      ],
+      "status": "Testdaten",
+      "minutes": 75,
+      "model": "Günstiges Coding-Modell geeignet",
+      "implementation_inputs": "scripts/testdata/media.py (Piper, FFmpeg und verify_case); scripts/testdata/README.md",
+      "deliverable": "Pro Fall ein kurzes deutsches Diktat aus Wortlaut mit lokaler CPU-Stimme erzeugen. Zwei lesbare künstliche PNGs mit sichtbarem Wechsel, H.264-MP4. Prüfer dekodiert Medien, spricht FID ziffernweise, vergleicht ASR und Bildfolge.",
+      "test_command": "rtk python3 scripts/generate_testdata.py --verify /var/lib/ploudrli-oc-test/dataset",
+      "acceptance_evidence": "Echte Sprache, Referenztexte, beide PNGs und Videos vorliegend. Zeit, FIDs und Themen mit lokalem ASR/OCR/Decoder belegt. Keine externen Dienste."
+    },
+    {
+      "id": "OC-10",
+      "title": "Paket, optionale Testbefüllung und Persistenz",
+      "depends_on": [
+        "OC-06",
+        "OC-09"
+      ],
+      "status": "Testdaten",
+      "minutes": 60,
+      "model": "Günstiges Coding-Modell geeignet",
+      "implementation_inputs": "scripts/generate_testdata.py; deployment/opencloud-test/opencloud/{corpus.py,fixtures.py,README.md}",
+      "deliverable": "ZIP mit Manifest und Prüfbericht erstellen. Separater Operator-Schritt darf ausschliesslich registrierte Test-Ressourcen füllen. Pro Persona persönlichen/Team-/Klinik-/Lesefall und verweigerten Bereich gegen die Matrix prüfen. Neustart nur der Testdienste, dann vollständige Rückleseprobe.",
+      "test_command": "rtk env PYTHONPATH=/var/lib/ploudrli-oc-test/tools/identity python3 deployment/opencloud-test/opencloud/corpus.py verify",
+      "acceptance_evidence": "Drei Fälle, sechs Formate, referenzierte Begleitdateien. SHA-256 und FIDs der Zieldateien stimmen vor/nach Neustart. Zeitstempel getrennt von fachlicher Reproduzierbarkeit beurteilt."
+    },
+    {
+      "id": "OC-15v",
+      "title": "HTML-Vorlagen und Persona-Aufgaben",
+      "depends_on": [
+        "OC-02",
+        "OC-06"
+      ],
+      "status": "Gestaltungsvorlage",
+      "minutes": 75,
+      "model": "Günstiges Coding-Modell geeignet",
+      "implementation_inputs": "tests/fixtures/prototypes/opencloud-{save,connection}/; static/css/tokens.css; scripts/persona_panel/personas/; clinic-spec/planning/OpenCloud_Gestaltungsvorlagen.md",
+      "deliverable": "Öffne die lokalen Vorlagen. Vergleiche die zwölf Testprofile mit AD-Matrix und nachgewiesenen Space-Rechten. Pflege die rollenspezifischen Aufgaben und prüfe die Gestaltungen bei 390×844 und 1440×900. Die Produkt-WPs verwenden die Ansichten und Zustände als Vorlage.",
+      "test_command": "rtk python3 tests/fixtures/prototypes/opencloud-save/verify_preview.py tests/fixtures/prototypes/opencloud-save/index.html --chromium /usr/bin/chromium --output /tmp/oc-vorlage",
+      "acceptance_evidence": "Browserprotokolle für zwölf Profile je Bildschirmgrösse, tatsächliche Screens der Vorlagen und reproduzierbare Prüfung der Konto-/Administrationsansicht. Offline bleiben Klicks auf Verbinden, Speichern und Öffnen lokal. Das Konzeptinterview führt OC-16a durch."
+    },
+    {
+      "id": "OC-11",
+      "title": "Andere Dienste und Konfigurationsstatus",
+      "depends_on": [
+        "OC-05",
+        "OC-15v"
+      ],
+      "status": "Im Produktkandidaten geprüft",
+      "minutes": 55,
+      "model": "Günstiges Coding-Modell geeignet",
+      "implementation_inputs": "templates/admin.html; src/clinic/routes_identity_providers.py als Vorbild; neu src/clinic/routes_opencloud_admin.py und tests/clinic/test_opencloud_admin.py; clinic-spec/planning/OpenCloud_Gestaltungsvorlagen.md; tests/fixtures/prototypes/opencloud-connection/index.html",
+      "deliverable": "Registriere Admin-GET/PATCH gemäss SDD mit vorhandener Settings-/Adminprüfung und streng erlaubter Instanz. Zeige aktiv, nicht konfiguriert, nicht erreichbar. Token und Verzeichnispfade bleiben serverseitig. Zentrale Dienstfreigabe und Prüfstatus an der Administrationsvorlage ausrichten.",
+      "test_command": "rtk venv/bin/python -m pytest -q tests/clinic/test_opencloud_admin.py",
+      "acceptance_evidence": "Berechtigte Person kann speichern und Status prüfen; normale Benutzer erhalten 403. API/Logs enthalten keine Zugangsdaten."
+    },
+    {
+      "id": "OC-12a",
+      "title": "Zusätzlichen Keycloak-Login an lokale ID binden",
+      "depends_on": [
+        "OC-04",
+        "OC-11"
+      ],
+      "status": "Browseranmeldung und Ablehnung geprüft",
+      "minutes": 80,
+      "model": "Erfahrenes Modell oder fachlicher Review der Identitäts-/Konsistenzentscheidungen",
+      "implementation_inputs": "src/clinic/{identity.py,entra_link_intent.py,routes_identity_providers.py}; templates/login.html; neu src/clinic/routes_keycloak_login.py und tests/clinic/test_opencloud_login.py; clinic-spec/planning/OpenCloud_Gestaltungsvorlagen.md; tests/fixtures/prototypes/opencloud-connection/index.html",
+      "deliverable": "Eigene Keycloak-Registrierung per Code Flow/PKCE, Nonce und Issuer prüfen. Erlaubte explizite Verknüpfung zu bestehender interner Benutzer-ID. Lokale Anmeldung und bisherige Bindungen erhalten. Eindeutige DB-Constraints bei Konkurrenz. Regulären Zugang zu Ploudrli auf die geprüfte AP-Ploudrli-Mitgliedschaft begrenzen. Ein technischer Login allein berechtigt weder zur Ploudrli-Nutzung noch zu einzelnen Aktionen. Für bereits föderiert gebundene Konten die Zugangsvoraussetzung mit erhaltener interner ID durchsetzen; ungebundene bestehende lokale Passwortkonten behalten bei expliziter Deployment-Zulassung (PLOUDRLI_KEYCLOAK_ALLOW_LOCAL_LOGIN=1) ihren lokalen Zugang ohne OpenCloud-Autorisierung, während ohne Opt-in das strikte Standardverhalten gilt.",
+      "test_command": "rtk venv/bin/python -m pytest -q tests/clinic/test_opencloud_login.py tests/clinic/test_wp_identity_login_wire.py",
+      "acceptance_evidence": "Gleiche Mail, anderer sub/GUID bleibt getrennt. Kontosperre, abgelaufener Callback, lokale Anmeldung und reale Persona an Staging geprüft. Die persönliche Verbindung ist auf dem eigenen Konto verständlich. Abbrechen und abgelaufene Anmeldung lösen keinen Export aus. Klinikmitglied öffnet Ploudrli. Je eine Services- und SAHAG-Person kann OpenCloud verwenden, erhält aber über dieselbe bestehende SSO-Sitzung oder einen lokalen Zugang keinen regulären Ploudrli-Zugriff. Neue Mitgliedschaft oder Entzug mit wirksamen Sitzungslaufzeiten belegen."
+    },
+    {
+      "id": "OC-12b",
+      "title": "Persönliche Verbindung und Tokenablage",
+      "depends_on": [
+        "OC-12a"
+      ],
+      "status": "Persönliche Autorisierung geprüft",
+      "minutes": 75,
+      "model": "Erfahrenes Modell oder fachlicher Review der Identitäts-/Konsistenzentscheidungen",
+      "implementation_inputs": "deployment/opencloud-test/identity/probe.py (Vertrag); src/clinic/routes_keycloak_login.py; neu src/clinic/opencloud_connection.py und tests/clinic/test_opencloud_connection.py; clinic-spec/planning/OpenCloud_Gestaltungsvorlagen.md; tests/fixtures/prototypes/opencloud-connection/index.html",
+      "deliverable": "GET/POST/Callback/DELETE nach SDD. Zugriffstoken mit passender Audience, verschlüsselt pro lokaler ID und Instanz. Rotierendes Refresh-Token atomar ersetzen. Verlorene/entzogene Autorisierung fordert Neuanmeldung, keine implizite Übertragung.",
+      "test_command": "rtk venv/bin/python -m pytest -q tests/clinic/test_opencloud_connection.py",
+      "acceptance_evidence": "Kein Token in Browserpersistenz, URL oder Logs. Zwei Benutzer getrennt; lokaler Login ohne OpenCloud-Autorisierung kann keine Dateien senden. Echte Graph-Probe. Die persönliche Verbindung ist auf dem eigenen Konto verständlich. Abbrechen und abgelaufene Anmeldung lösen keinen Export aus."
+    },
+    {
+      "id": "OC-12c",
+      "title": "Zugängliche Vaults und eingehende Freigaben",
+      "depends_on": [
+        "OC-12b",
+        "OC-06"
+      ],
+      "status": "Mehrere Teams und Fremdfreigabe geprüft",
+      "minutes": 65,
+      "model": "Günstiges Coding-Modell geeignet",
+      "implementation_inputs": "src/clinic/opencloud_connection.py; neu src/clinic/opencloud_targets.py und tests/clinic/test_opencloud_targets.py; OpenCloud-Graph-Belege",
+      "deliverable": "Drives und sharedWithMe als Benutzer bis zur letzten Seite auflösen. Einträge nach kanonischer Ressource deduplizieren; benutzerspezifische Root-Handles verwenden. Pagination-Cursor an Ursprung und Benutzer binden.",
+      "test_command": "rtk venv/bin/python -m pytest -q tests/clinic/test_opencloud_targets.py",
+      "acceptance_evidence": "Mehrere Seiten einschliesslich leerer/letzter Seite geprüft. Persönliche, mehrere Team-, Klinik-, weitere und explizit fremde Ziele erscheinen gemäss Matrix."
+    },
+    {
+      "id": "OC-12d",
+      "title": "Unterordner, Pfad und effektive Rechte",
+      "depends_on": [
+        "OC-12c"
+      ],
+      "status": "Pfad, Navigation und Nur-Lesen geprüft",
+      "minutes": 65,
+      "model": "Günstiges Coding-Modell geeignet",
+      "implementation_inputs": "src/clinic/opencloud_targets.py; neu src/clinic/opencloud_folders.py und tests/clinic/test_opencloud_folders.py",
+      "deliverable": "Eltern-ID im Benutzerkontext auflösen, DAV Depth 1 listen. Für jede Sammlung Navigation und Schreibberechtigung separat bestimmen, alle lesbaren Kinder zeigen. Ahnentrail bis zur jeweiligen berechtigten Wurzel.",
+      "test_command": "rtk venv/bin/python -m pytest -q tests/clinic/test_opencloud_folders.py",
+      "acceptance_evidence": "Root, drei oder mehr Ebenen, Unicode und freie Ordnerwahl funktionieren. Nur-Lese-Ziel navigierbar; fremde Ressourcen mit regulärem Konto abgewiesen."
+    },
+    {
+      "id": "OC-12e",
+      "title": "Bestätigte Version als Markdown oder Word",
+      "depends_on": [
+        "OC-11"
+      ],
+      "status": "Markdown und Word bytegenau zurückgelesen",
+      "minutes": 50,
+      "model": "Günstiges Coding-Modell geeignet",
+      "implementation_inputs": "src/clinic/{routes_dictation_documents.py,dictation_documents.py}; static/js/clinic/document-ui.js; neu tests/clinic/test_opencloud_document_bytes.py",
+      "deliverable": "Gemeinsamen Einstieg für vorhandene Word-Renderlogik extrahieren. Markdown aus unverändertem gespeichertem UTF-8-Text bereitstellen. Sichtbarkeit und zugehörige aktuelle Dokument-ID vor der Übertragung prüfen. Keine KI-Generierung.",
+      "test_command": "rtk venv/bin/python -m pytest -q tests/clinic/test_opencloud_document_bytes.py",
+      "acceptance_evidence": "Markdown bytegleich zum Download, Word gleicher Briefkopf/Inhalt und Entwurfsstatus. FIDs mit Nullen, Präfix und fehlender FID. Veraltete/fremde Version abgewiesen. Bestätigte strukturierte Quell-FID und Export-FID unterscheiden sich nur in führenden Nullen: keinen Export ausführen. Ein anders benannter Zielordner löst keine Änderung aus."
+    },
+    {
+      "id": "OC-13",
+      "title": "Konfliktfreier DAV-Abschluss",
+      "depends_on": [
+        "OC-12d",
+        "OC-12e"
+      ],
+      "status": "DAV-Konflikt und Rückleseprüfung belegt",
+      "minutes": 80,
+      "model": "Erfahrenes Modell oder fachlicher Review der Identitäts-/Konsistenzentscheidungen",
+      "implementation_inputs": "deployment/opencloud-test/opencloud/{corpus.py,save_contract.py}; neu src/clinic/opencloud_upload.py und tests/clinic/test_opencloud_upload.py",
+      "deliverable": "Nach bestätigtem Speichern exklusiven DAV-LOCK für den Namen beantragen. Nur 201 mit Token erlaubt ein PUT mit If-Bedingung. Remote-ID vorher sichern. LOCK 200 ohne PUT freigeben, 423 als belegt melden. Inhalt und Identität lesen, danach UNLOCK. Beleg für eigene leere Reservierungen und Ablauf der Sperre pflegen.",
+      "test_command": "rtk venv/bin/python -m pytest -q tests/clinic/test_opencloud_upload.py",
+      "acceptance_evidence": "30 echte Erstreservierungen. Vorhandenes Ziel erhielt LOCK 200 und UNLOCK 204 ohne PUT oder Änderung der Datei. Test der eigenen Anwendung deckt zwei gleichzeitige Aufträge, Ablauf und Unterbruch nach LOCK ab."
+    },
+    {
+      "id": "OC-14",
+      "title": "Operation, Doppelklick und Statusklärung",
+      "depends_on": [
+        "OC-13"
+      ],
+      "status": "Lokaler Wiederholungs- und Statustest bestanden",
+      "minutes": 75,
+      "model": "Erfahrenes Modell oder fachlicher Review der Identitäts-/Konsistenzentscheidungen",
+      "implementation_inputs": "src/clinic/opencloud_upload.py; neu src/clinic/routes_opencloud_exports.py und tests/clinic/test_opencloud_operations.py; bestehendes DB-Migrationsmuster",
+      "deliverable": "POST/GET-Vertrag verdrahten. DB-Eindeutigkeit pro Benutzer/operation_id, Reservierung je kanonischem Ordner und Zieldatei bei konkurrierenden Ploudrli-Aufträgen. Nach Timeout oder Worker-Neustart gespeicherte Remote-ID und Inhalt lesen. Keine neue Queue.",
+      "test_command": "rtk venv/bin/python -m pytest -q tests/clinic/test_opencloud_operations.py",
+      "acceptance_evidence": "Doppelklick führt zu einer Operation. Rechte-/Versionswechsel abgewiesen. Unklares LOCK-/PUT-Ergebnis wird lesend geklärt oder als ungeklärt angezeigt. Keine stillen Konflikte."
+    },
+    {
+      "id": "OC-15a",
+      "title": "Dokumentkarte und Popup-Navigation",
+      "depends_on": [
+        "OC-12d",
+        "OC-12e",
+        "OC-15v"
+      ],
+      "status": "Desktop und Mobil im Produkt geprüft",
+      "minutes": 80,
+      "model": "Günstiges Coding-Modell geeignet",
+      "implementation_inputs": "static/js/clinic/document-ui.js; static/js/app-dialog.js; tests/clinic/ui/dictation-document-tab.test.js; neu static/js/clinic/opencloud-save-dialog.js; clinic-spec/planning/OpenCloud_Gestaltungsvorlagen.md; tests/fixtures/prototypes/opencloud-save/index.html",
+      "deliverable": "Bestehende Karte ergänzen. Vaults und tatsächliche Ordner, Zurück/Oben/klickbarer Pfad, Root und lange Pfade. Tastatur, Escape, Fokusrückgabe, 44/48-px-Aktionen. Während des Browsens ausschliesslich lesen. Beschriftungen, Reihenfolge, Fokus und mobiler Umbruch folgen der HTML-Vorlage. Alle Ziele und Rechte kommen im Produkt vom Backend.",
+      "test_command": "rtk npm test -- tests/clinic/ui/dictation-document-tab.test.js",
+      "acceptance_evidence": "Desktop/Mobil ohne abgeschnittene Aktionen. Abruf aller Seiten, kein Schreiben beim Öffnen, Navigieren oder Abbrechen. Bestehende drei Kartenaktionen nutzbar. Eine gemeinsame Liste mit allen lesbaren Einstiegen, ohne vorangestellte Typwahl. Der sichtbare Zielpfad bewahrt die Namen aus OpenCloud."
+    },
+    {
+      "id": "OC-15b",
+      "title": "Format, Speichern, Fehler und Wiederfinden",
+      "depends_on": [
+        "OC-14",
+        "OC-15a"
+      ],
+      "status": "Beide Formate im echten OpenCloud geöffnet",
+      "minutes": 60,
+      "model": "Günstiges Coding-Modell geeignet",
+      "implementation_inputs": "static/js/clinic/opencloud-save-dialog.js; neu tests/clinic/ui/opencloud-save.test.js; clinic-spec/planning/OpenCloud_Gestaltungsvorlagen.md; tests/fixtures/prototypes/opencloud-save/index.html",
+      "deliverable": "Dateiname/Endung für Markdown/Word mit Serverregeln abstimmen. Nur expliziten Speichern-Klick senden. Ungespeicherte Änderungen und lesbare Ziele erklären. Nach bestätigtem Erfolg Namen, Ziel und Link zeigen. Vor Absenden Zielpfad und Hinweis «Für die Kopie gelten die Zugriffsrechte dieses Ordners.» zeigen. Lesbare Ziele ohne Schreibrecht tragen «Nur lesen».",
+      "test_command": "rtk npm test -- tests/clinic/ui/opencloud-save.test.js",
+      "acceptance_evidence": "Doppelklick, Konflikt, Ablauf, Netzfehler und Versionswechsel je sichtbarer Status. Nur bestätigte Datei lässt sich als derselbe Nutzer öffnen. Nach Abbruch kein LOCK, PUT, MKCOL oder MOVE. Zustände mit derselben Aufgabe am Prototyp und an der echten UI in beiden Bildschirmgrössen vergleichen."
+    },
+    {
+      "id": "OC-16a",
+      "title": "Simuliertes Interview vor der UI-Entscheidung",
+      "depends_on": [
+        "OC-02",
+        "OC-15v"
+      ],
+      "status": "12/12 Antworten mit Nachlauf",
+      "minutes": 45,
+      "model": "Günstiges Coding-Modell geeignet",
+      "implementation_inputs": "scripts/persona_panel/{persona_panel.py,personas/}; clinic-spec/evidence/opencloud/persona-interview.json; historischer P16-Bericht; clinic-spec/planning/OpenCloud_Gestaltungsvorlagen.md; scripts/persona_panel/opencloud_2x6.py",
+      "deliverable": "Alle zwölf vorhandenen Rollen gemäss Aufgabenmatrix mit dem Originalrunner zum beschriebenen Dialog befragen. Historische P16-Ergebnisse separat ausweisen. Jede neue Anregung einer Ansicht und einem Produkt-WP zuordnen. Zwei Prozesse mit je sechs verschiedenen IDs und 60 000 Tokens gleichzeitig starten. Identischen Interviewtext verwenden, Originalberichte getrennt halten und nach Persona-ID zusammenführen.",
+      "test_command": "rtk env PERSONA_PANEL_MODEL=grok-4.7 python3 scripts/persona_panel/opencloud_2x6.py start /var/lib/ploudrli-oc-test/panels/20261202-opencloud-grok",
+      "acceptance_evidence": "Je Persona Antwort oder dokumentierter Laufzeitblocker. report.md und raw.json mit überprüfbaren Aussagen referenzieren. Empfehlungen mit Entscheidung und Akzeptanzkriterium protokollieren. Zwölf eindeutige IDs, keine Überschneidung, zwei Paar Originalberichte und ein Gesamtbericht mit originaler Quelle je Antwort."
+    },
+    {
+      "id": "OC-16b",
+      "title": "Realer Ploudrli-End-to-End-Test",
+      "depends_on": [
+        "OC-15b",
+        "OC-10"
+      ],
+      "status": "Kernablauf im echten System geprüft",
+      "minutes": 90,
+      "model": "Erfahrenes Modell oder fachlicher Review der Identitäts-/Konsistenzentscheidungen",
+      "implementation_inputs": "tests/clinic/browser/; neu tests/clinic/browser/test_opencloud_export.py; deployment/opencloud-test/{identity,opencloud}/README.md; clinic-spec/planning/OpenCloud_Gestaltungsvorlagen.md",
+      "deliverable": "Staging mit synthetischen Konten, beide Formate und Originaldownloads, gewählter Vault/Root/tiefer Pfad. Netzwerkzählung vor Absenden und nach Abbrechen. Reale Rücklese, Dateiname, FID, richtiger Benutzer und Link. Screenshots nur synthetisch. Mit allen zwölf Testkonten jeweils den vorgesehenen Sichtbarkeitsfall ausführen. Technische Nachweise und visuelle Abweichungen getrennt erfassen.",
+      "test_command": "rtk venv/bin/python -m pytest -q tests/clinic/browser/test_opencloud_export.py",
+      "acceptance_evidence": "Reale positive/negative Matrix, Netz-/Namenskonflikt, Rechteentzug, abgelaufene Anmeldung, Mobil und Desktop. Ploudrli-Inhalt und Freigaben unverändert. Testinstanzen bleiben verfügbar. Eine private gespeicherte Ploudrli-Quelle aus einem Team-Ordner als berechtigtes zweites Teammitglied öffnen; dieselbe Person erhält weiterhin keinen Zugriff auf das private Original. Das Testkonto ohne Team-Mitgliedschaft kann die Kopie nicht lesen. Die mobile Abnahme umfasst eine geöffnete native Bildschirmtastatur. Der fokussierte Dateiname und die Speicheraktion bleiben erreichbar. Separat Clientzugang für 17/33 und 33/33 prüfen. Services und SAHAG dürfen OpenCloud mit ihren eigenen Rechten verwenden. Mindestens ein Klinik- und ein Services-Konto durch beide tatsächlichen Anmeldewege führen. AP-OpenCloud allein erlaubt keinen Zugriff auf nicht freigegebene Spaces."
+    },
+    {
+      "id": "OC-16c",
+      "title": "Simulierter Desktop- und Mobil-Walkthrough",
+      "depends_on": [
+        "OC-15b",
+        "OC-16a",
+        "OC-16b"
+      ],
+      "minutes": 45,
+      "status": "Live-Walkthrough nach Staging-Gates offen",
+      "model": "Günstiges Coding-Modell geeignet",
+      "implementation_inputs": "scripts/persona_panel/{persona_panel.py,capture.py}; tests/clinic/test_persona_panel_capture.py; eigener Staging-Capture aus OC-16b; clinic-spec/planning/OpenCloud_Gestaltungsvorlagen.md",
+      "deliverable": "Alle zwölf vorhandenen Rollen den eigenen synthetischen Ploudrli-Dialog beurteilen lassen. Ansichten 390×844 und 1440×900. Automatische Own-View nur auf speakr.joelduss.xyz; Schreibdienst auf die Arbeitsliste führen. Für den geöffneten Dialog pro Rolle die zulässigen, vorab geprüften eigenen Staging-Screens aus OC-16b an den Bildmodus des Runners übergeben. Keycloak-/OpenCloud-Weiterleitungen separat technisch prüfen. Die fachlichen Gruppen gemäss Ploudrli-Personagruppen.md unterscheiden (17 Versorgung und Patientendokumentation, 15 Klinik Services, eine SAHAG-Persona). Den ergänzenden Marken- und Bedienreview mit Vera Aeschlimann (marketing_ci_ux) separat ausführen. Synthetische Staging-Aufnahmen bereitstellen; klinische oder administrative Zugänge sind dafür nicht erforderlich. Fragen zur eigenen Diktataufnahme nur klinischen Personen mit passender Tätigkeit stellen. Alle anderen ausschliesslich zu den für sie relevanten Themen befragen, etwa Dokumentbearbeitung, Ablage oder Gestaltung.",
+      "test_command": "rtk python3 scripts/persona_panel/persona_panel.py walkthrough 'OpenCloud: eigener Speicherdialog' /tmp/oc-staging/sozialarbeit-desktop.png /tmp/oc-staging/sozialarbeit-mobil.png --personas sozialarbeit --cap-tokens 10000",
+      "acceptance_evidence": "Je Originalrolle eigene Staging-Bilder bei 390×844 und 1440×900 und ein Paar report.md/raw.json oder konkreter Blocker. Aufgaben für Anmeldung, Vault, Navigation, Leserechte, Abbruch und Öffnen auswerten. Gefundene Hürden dem betroffenen Produkt-WP zuordnen. Separater Originalbericht und Rohdaten für die Marketingperspektive, mit Ansicht, nächstem Schritt und begründeter Designentscheidung."
+    },
+    {
+      "id": "OC-17",
+      "title": "Betrieb, Entzug und gezielter Rückbau",
+      "depends_on": [
+        "OC-10"
+      ],
+      "status": "Testaufbau",
+      "minutes": 55,
+      "model": "Günstiges Modell mit Betreiber für Live-System",
+      "implementation_inputs": "deployment/opencloud-test/{README.md,ad/inventory.py,identity/check_revocation.py,opencloud/README.md}",
+      "deliverable": "Status, TLS, Neustart, Sicherung und Rückbau je eigenem Dienst beschreiben. Inventar auf Test-OU, Ownership-Marker und GUID begrenzen. Gruppen- und Kontosperrverzögerungen messen und Testzustand wiederherstellen.",
+      "test_command": "rtk python3 deployment/opencloud-test/ad/inventory.py --dry-run",
+      "acceptance_evidence": "Alle aktuell verwalteten Benutzer und Gruppen anhand der geprüften Testmatrix, der gespeicherten GUIDs und der Eigentumsmarker identifiziert. Das historische Inventar mit 20 Objekten beschreibt nur den ersten Teststand. Unbekannte Objekte und OUs ohne registrierte GUID sind vom Rückbau ausgeschlossen. Kein Datenverlust, bestehende Routen/Volumes erhalten. Betriebsbericht mit Zeiten."
+    },
+    {
+      "id": "OC-18",
+      "title": "Verzeichnisleser und Gruppenkatalog",
+      "depends_on": [
+        "OC-04"
+      ],
+      "status": "Sieben echte Gruppen, Paging geprüft",
+      "minutes": 50,
+      "model": "Günstiges Coding-Modell geeignet",
+      "implementation_inputs": "clinic-spec/docs/21_OpenCloud_Testumgebung_und_Export.md; deployment/opencloud-test/identity/{directory_reader.py,verify_directory_reader.py}; neu src/clinic/keycloak_directory.py und tests/clinic/test_keycloak_directory.py",
+      "deliverable": "Den Dienstclient ploudrli-directory-reader nur lesend für den Gruppenkatalog verwenden. Realm-Gruppen seitenweise übernehmen. Schlüssel sind Issuer und Realm-Gruppen-ID. Anzeigename und, soweit die Föderation sie liefert, AD-objectGUID getrennt speichern. Benutzer nur für die spätere Zuordnung über Keycloak-sub und LDAP_ID lesen. Kein Schreibaufruf gegen Keycloak, kein reguläres Exporttoken und keine Space-Rechte. Secret und Token bleiben serverseitig.",
+      "test_command": "rtk venv/bin/python -m pytest -q tests/clinic/test_keycloak_directory.py",
+      "acceptance_evidence": "Ein Fixtur-Katalog trennt AD-objectGUID, Keycloak-Benutzer-ID und Realm-Gruppen-ID. Der Katalogschlüssel ist nur die Realm-Gruppen-ID mit Issuer. Die Live-Quittung in Commit b71c43590 des Geschwisterworktrees oc-directory-reader bleibt der Leser-Beleg: drei Token-Rollen, drei Admin-GET mit 403, stabile Seiten. Sie ist kein bestandener Produktkatalog."
+    },
+    {
+      "id": "OC-19",
+      "title": "Zuordnung bei der Anmeldung",
+      "depends_on": [
+        "OC-18",
+        "OC-12a"
+      ],
+      "status": "Direktes und indirektes Mitglied geprüft",
+      "minutes": 70,
+      "model": "Erfahrenes Modell oder fachlicher Review der Identitäts-/Konsistenzentscheidungen",
+      "implementation_inputs": "src/clinic/{identity.py,routes_keycloak_login.py}; src/models/organization.py; neu src/clinic/keycloak_group_map.py und tests/clinic/test_keycloak_group_map.py",
+      "deliverable": "Bei erfolgreicher Keycloak-Anmeldung eines bereits verknüpften Kontos mit erfüllter AP-Ploudrli-Prüfung die expliziten Zuordnungen anwenden. Nur eine bestehende group.id mit Mitgliedsrolle member. is_admin, is_identity_admin, create_groups und Gruppenrolle admin abweisen. Manuelle Mitgliedschaften und manuelle Gruppenrollen behalten. Eine fehlgeschlagene Lesung entzieht nichts. Ausgeschaltete Integration vergibt nichts Neues. Personen ausserhalb von AP-Ploudrli erhalten weder Login noch Mitgliedschaft. Die lokale Anmeldung ohne neuen Verzeichnisstand ändert die Zuordnung nicht. OpenCloud nicht aufrufen. In der Loginroute von OC-12a nur den einen Aufruf ergänzen.",
+      "test_command": "rtk venv/bin/python -m pytest -q tests/clinic/test_keycloak_group_map.py",
+      "acceptance_evidence": "Klinikkonto erhält nur die zugeordnete bestehende Gruppe als member. Services- und SAHAG-Konto bleiben ohne Ploudrli-Zugang und ohne neue Mitgliedschaft. Manuelle Mitgliedschaft übersteht Wegfall und Lesefehler. Administratorziele werden abgewiesen. Kein OpenCloud-Aufruf."
+    },
+    {
+      "id": "OC-20",
+      "title": "Administration Keycloak",
+      "depends_on": [
+        "OC-11",
+        "OC-18",
+        "OC-19"
+      ],
+      "status": "Admin-UI im echten Browser geprüft",
+      "minutes": 60,
+      "model": "Günstiges Coding-Modell geeignet",
+      "implementation_inputs": "templates/admin.html; src/clinic/routes_preferences.py als Vorbild für CSRF und If-Match; neu src/clinic/routes_keycloak_admin.py und tests/clinic/test_keycloak_admin.py",
+      "deliverable": "GET und PUT /api/clinic/v1/admin/keycloak gemäss SDD registrieren. Aktive Site-Administration, CSRF-Header und Revisionsprüfung testen. Unter Administration, Andere Dienste nur den Abschnitt Keycloak ergänzen. Die OpenCloud-Felder aus OC-11 nicht ändern. Speichern ist ein sichtbarer Knopf, mindestens 44 px und auf Berührung 48 px, mit sichtbarem Fokus. Eine primäre Aktion. Hochdeutsch mit ss. Zuordnungen wählen vorhandene lokale Gruppen. Globale Administratorrollen werden nicht angeboten.",
+      "test_command": "rtk venv/bin/python -m pytest -q tests/clinic/test_keycloak_admin.py",
+      "acceptance_evidence": "Berechtigte Person liest und speichert mit gültigem CSRF und passender Revision. Veraltete Revision ergibt 409, fehlendes If-Match 428, fehlendes CSRF oder fehlendes Adminrecht 403, administratives Ziel 422. Normale Benutzer erhalten 403. Antwort und Protokoll enthalten keine Zugangsdaten. Der OpenCloud-Abschnitt bleibt unverändert."
+    },
+    {
+      "id": "OC-21",
+      "title": "Live-Abnahme der Gruppenzuordnung",
+      "depends_on": [
+        "OC-18",
+        "OC-19",
+        "OC-20"
+      ],
+      "status": "Zuweisung und Entzug im echten Browser geprüft",
+      "minutes": 55,
+      "model": "Günstiges Modell mit Betreiber für Live-System",
+      "implementation_inputs": "deployment/opencloud-test/identity/verify_directory_reader.py; tests/clinic/test_keycloak_admin.py; clinic-spec/docs/21_OpenCloud_Testumgebung_und_Export.md",
+      "deliverable": "Auf der Testumgebung eine explizite Zuordnung einer Realm-Gruppe auf eine bereits vorhandene lokale Gruppe speichern. Mit einer Klinikperson aus AP-Ploudrli anmelden und nur diese Mitgliedschaft prüfen. Mit einer Services-Person prüfen, dass Ploudrli verweigert bleibt und OpenCloud im eigenen Benutzerkontext erreichbar bleibt. Eine veraltete Admin-Revision abweisen. Den lesenden Client erneut quittieren, ohne sein Recht zu erweitern. Keine globale Administratorrolle vergeben und keine manuelle Mitgliedschaft entfernen.",
+      "test_command": "rtk python3 deployment/opencloud-test/identity/verify_directory_reader.py --evidence /tmp/ploudrli-directory-reader-oc21.json",
+      "acceptance_evidence": "Neue Quittung mit denselben drei Token-Rollen und verweigerten Admin-GET. Getrennte Produktnotiz für die Klinikperson, die ausgeschlossene Person und die abgelehnte Revision. Die Quittung vom 3. Dezember 2026 ersetzt diese Abnahme nicht. OpenCloud-Space-Rechte bleiben die bereits gemessenen."
+    }
+  ]
+}
