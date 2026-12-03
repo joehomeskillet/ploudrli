@@ -432,6 +432,11 @@
       "sha256": "14351574e23fb8e254cfa7555d7b609a5e717014bb81a2cf2d64a135ff4e9c21"
     },
     {
+      "path": "evidence/opencloud/produkt-sekretariatsleitung.json",
+      "bytes": 417,
+      "sha256": "10f7c58a5531e1bf23a18d63d86bdacb55137b8e011531019688471a8668cc15"
+    },
+    {
       "path": "evidence/opencloud/produkt-zugang-negativ.json",
       "bytes": 260,
       "sha256": "680ca1b3748236a05b7b8886a8fbec0556e80f9fa56f1d00806be5c440d5abfe"
