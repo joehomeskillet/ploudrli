@@ -14,7 +14,8 @@ MAX_COMPLETION_TOKENS = 8000
 TIMEOUT = 300
 MAX_ATTEMPTS = 4
 EXPONENTIAL_BACKOFF_FACTOR = 3
-MAX_CONCURRENT_MODEL_CALLS = 2
+; Brainstorm und Walkthrough nutzen bis zu 8 gleichzeitige Aufrufe. Meeting bleibt einer nach dem anderen.
+MAX_CONCURRENT_MODEL_CALLS = 8
 REASONING_EFFORT = medium
 CACHE_API_CALLS = True
 CACHE_FILE_NAME = openai_api_cache.json

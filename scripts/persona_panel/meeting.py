@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterable, Sequence
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -19,6 +20,22 @@ class PersonaSpec:
     name: str
     title: str
     skills: tuple[str, ...]
+
+
+def run_ids(ids: Sequence[str], worker, *, parallel: bool, workers: int = 8) -> None:
+    """Call worker(pid) once per id. Sequential when parallel is false."""
+    if not parallel or len(ids) < 2:
+        for pid in ids:
+            worker(pid)
+        return
+
+    executor = ThreadPoolExecutor(max_workers=min(len(ids), workers))
+    try:
+        futures = [executor.submit(worker, pid) for pid in ids]
+        for future in as_completed(futures):
+            future.result()
+    finally:
+        executor.shutdown(wait=True, cancel_futures=True)
 
 
 def load_population(

@@ -2,6 +2,8 @@
 
 import json
 from pathlib import Path
+from threading import Lock
+from time import sleep
 
 import pytest
 
@@ -12,6 +14,7 @@ try:
         group_skills,
         load_population,
         meeting_brief,
+        run_ids,
     )
 except ImportError:
     from scripts.persona_panel.meeting import (
@@ -20,6 +23,7 @@ except ImportError:
         group_skills,
         load_population,
         meeting_brief,
+        run_ids,
     )
 
 
@@ -94,3 +98,42 @@ def test_load_population_handles_nested_fallback_and_duplicate_stems(tmp_path: P
     _write_agent(pop_dir / "SAHAG" / "pflege.agent.json", name="Dup", title="Dup")
     with pytest.raises(ValueError, match="pflege"):
         load_population(panel_dir, population_dir=pop_dir)
+
+
+def test_run_ids_sequential_preserves_order() -> None:
+    calls = []
+
+    run_ids(["a", "b", "c"], calls.append, parallel=False)
+
+    assert calls == ["a", "b", "c"]
+
+
+def test_run_ids_parallel_overlaps_workers() -> None:
+    lock = Lock()
+    active = 0
+    peak = 0
+    calls = []
+
+    def worker(pid: str) -> None:
+        nonlocal active, peak
+        with lock:
+            calls.append(pid)
+            active += 1
+            peak = max(peak, active)
+        sleep(0.2)
+        with lock:
+            active -= 1
+
+    run_ids(["a", "b", "c"], worker, parallel=True, workers=3)
+
+    assert sorted(calls) == ["a", "b", "c"]
+    assert peak >= 2
+
+
+def test_run_ids_parallel_propagates_worker_error() -> None:
+    def worker(pid: str) -> None:
+        if pid == "b":
+            raise RuntimeError("worker b failed")
+
+    with pytest.raises(RuntimeError, match="worker b failed"):
+        run_ids(["a", "b", "c"], worker, parallel=True, workers=3)

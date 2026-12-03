@@ -15,9 +15,9 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 try:
-    from meeting import format_skill_tree, load_population, meeting_brief
+    from meeting import format_skill_tree, load_population, meeting_brief, run_ids
 except ImportError:
-    from .meeting import format_skill_tree, load_population, meeting_brief
+    from .meeting import format_skill_tree, load_population, meeting_brief, run_ids
 
 HERE = Path(__file__).resolve().parent
 STATE_DIR = Path.home() / ".local/share/tinytroupe"
@@ -247,9 +247,9 @@ def main():
     synthesis = ""
     aborted = None
     try:
-        for pid in ids:
+        def run_one(pid):
             if args.own_view and pid not in views:
-                continue
+                return
             try:
                 persona = TinyPerson.load_specification(str(available[pid]))
                 if args.mode == "walkthrough":
@@ -277,6 +277,9 @@ def main():
                 results[pid] = {"name": pid, "text": "", "error": kind}
                 print(f"[{pid}] FAILED {kind}", file=sys.stderr)
             check_cap()
+
+        active = [pid for pid in ids if not args.own_view or pid in views]
+        run_ids(active, run_one, parallel=args.mode != "meeting", workers=8)
 
         completed = {pid: item for pid, item in results.items() if item["text"]}
         if completed:
