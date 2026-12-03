@@ -45,7 +45,6 @@ if playwright_api is not None:
     from test_wp_mount_admin import (  # noqa: F401
         ADMIN_EMAIL as CLINIC_ADMIN_EMAIL,
         PASSWORD as CLINIC_PASSWORD,
-        browser as clinic_browser,
         live_server,
     )
 
@@ -396,9 +395,9 @@ def test_export_links_carry_the_filters(admin):
 
 
 @pytest.fixture
-def activity_admin(live_server, clinic_browser):
+def activity_admin(live_server, browser):
     base, _ = live_server
-    with clinic_browser.new_context(viewport=DESKTOP, locale="en-US", service_workers="block") as context:
+    with browser.new_context(viewport=DESKTOP, locale="en-US", service_workers="block") as context:
         context.route(re.compile(r"^https?://"), lambda route: (
             route.continue_() if route.request.url.startswith(f"{base}/") else route.abort()
         ))
@@ -410,7 +409,7 @@ def activity_admin(live_server, clinic_browser):
         refused.wait_for_load_state("load")
         assert refused.url.startswith(f"{base}/login")
         refused.close()
-        yield Admin(clinic_browser, base=base, email=CLINIC_ADMIN_EMAIL, password=CLINIC_PASSWORD, context=context)
+        yield Admin(browser, base=base, email=CLINIC_ADMIN_EMAIL, password=CLINIC_PASSWORD, context=context)
 
 
 @pytest.mark.parametrize("live_server", ["paged_accounts"], indirect=True)
@@ -438,9 +437,19 @@ def test_view_activity_opens_the_tab_for_one_user(activity_admin):
     # The account as actor, or as the target of an event without an account
     # (the refused sign-in).
     assert rows and all(row["user"] in (username, "Nicht angemeldet") for row in rows), rows[:3]
-    assert all(row["event"] == "auth.login.failed" for row in rows if row["user"] != username)
-    admin.filter("outcome", "failed")
-    assert {row["event"] for row in admin.rows()} == {"auth.login.failed"}
+    failed_label = "Anmeldung fehlgeschlagen"
+    anonymous = [row for row in rows if row["user"] == "Nicht angemeldet"]
+    assert anonymous and all(row["event"] == failed_label for row in anonymous)
+    page.locator(TAB).get_by_text("Weitere Filter", exact=True).click()
+    with page.expect_response(PAGE_REQUEST) as filtered:
+        admin.filter("outcome", "failed")
+    assert filtered.value.ok
+    events = filtered.value.json()["events"]
+    assert events and all(event["event"] == "auth.login.failed" for event in events)
+    for event, row in zip(events, admin.rows(), strict=True):
+        assert event["actor_kind"] == "anonymous" and event["actor_user_id"] is None
+        assert event["target_user_id"] == user["id"]
+        assert (row["user"], row["event"]) == ("Nicht angemeldet", failed_label)
     admin.shot("audit-log-04-user-activity")
     page.locator(f"{TAB} [data-audit-clear]").click()
     admin.loaded()

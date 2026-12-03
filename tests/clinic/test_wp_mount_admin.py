@@ -139,6 +139,7 @@ print("BODY:" + json.dumps({
 
 def _env(tmp_path: Path, clinic: bool = True) -> dict:
     env = {**os.environ, "SQLALCHEMY_DATABASE_URI": f"sqlite:///{tmp_path / 'w226.db'}",
+           "PLOUDRLI_TEST_SQLITE": "1",
            "UPLOAD_FOLDER": str(tmp_path / "uploads"), "RATELIMIT_ENABLED": "false",
            "DISABLE_VOICE_EMBEDDING_CHECK": "true", "ENABLE_AUTO_PROCESSING": "false"}
     env.pop("CLINIC_MODE", None)

@@ -4,7 +4,7 @@ few changes a page-load test needs.
 Used two ways:
 - ``python tests/e2e/smoke_env.py --database-uri postgresql://... > smoke.env``
   writes a file for ``docker run --env-file`` (the image's entrypoint then
-  creates the schema and the example's admin account). The Ploudrli image only
+  creates the schema; the job provisions its own clinic account). The Ploudrli image only
   runs on PostgreSQL, so the candidate image is smoked against the PostgreSQL
   database given here instead of the example's SQLite path;
 - ``run_speakr.py`` imports ``smoke_settings()`` to start Ploudrli from source.
@@ -43,6 +43,8 @@ def read_example(path=EXAMPLE):
 
 def smoke_settings(database_uri=None):
     values = read_example()
+    for key in ("ADMIN_USERNAME", "ADMIN_EMAIL", "ADMIN_PASSWORD"):
+        values.pop(key, None)
     values.update(OVERRIDES)
     if database_uri:
         values["SQLALCHEMY_DATABASE_URI"] = database_uri

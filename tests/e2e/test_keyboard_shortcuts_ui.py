@@ -339,7 +339,7 @@ def desk(browser):
     if set(session.ids) != set(TITLES):
         session.close()
         pytest.skip("no seeded recordings on this instance (tests/e2e/seed_recordings.py)")
-    session.open()
+    session.open_page("/account")
     saved = session.page.evaluate("() => [document.documentElement.dataset.uiTheme || 'default', document.documentElement.classList.contains('dark')]")
     session.set_prefs(ui_theme="default", dark_mode=False)
     yield session
@@ -952,7 +952,8 @@ def test_ctrl_f_still_opens_the_find_bar_of_a_long_transcript(desk):
 
 def test_g_then_a_letter_opens_a_page_and_its_help(desk):
     page = desk.page
-    desk.open(MEETING_TITLE)
+    desk.open_page("/#/aufnahmen")
+    page.get_by_test_id("clinic-recordings-view").wait_for(state="visible", timeout=WAIT)
     desk.press("g", "s")
     page.wait_for_url(re.compile(r"/account$"), timeout=WAIT)
     page.locator("[data-user-menu-toggle]").wait_for(state="visible", timeout=60000)
@@ -963,7 +964,8 @@ def test_g_then_a_letter_opens_a_page_and_its_help(desk):
     page.locator(HELP).wait_for(state="visible", timeout=WAIT)
     groups = page.evaluate(HELP_ROWS)
     assert [g["group"] for g in groups] == ["general", "navigation"], "the account page lists the keys of the main app"
-    assert en("shortcuts.moveInList") not in [row["label"] for g in groups for row in g["rows"]]
+    labels = {row["label"] for group in groups for row in group["rows"]}
+    assert labels.isdisjoint({en("shortcuts.moveInList"), "Nächste oder vorherige Aufnahme"})
     desk.shot("keyboard-shortcuts-help-account")
     desk.press("Escape")
     page.locator(HELP).wait_for(state="detached", timeout=WAIT)

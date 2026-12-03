@@ -1,5 +1,9 @@
 # Fortschritt V4
 
+## S00 – Herkunft und Wiederverwendung (T-051)
+
+Der lokale Tag `v0.11.1` entspricht dem Lock und ist Vorfahr des geprüften Klinikstands. Die bestehende Verwaltungsoberfläche hat in Chromium einen fehlgeschlagenen Verarbeitungsauftrag erneut eingereiht. Vier Tests belegen die Verarbeitung über dieselben Benutzenden-, Aufnahme- und Jobtabellen sowie die bestehende Warteschlange. Der Lauf mit 14 bestandenen Tests deckt T-051 und das zugehörige Kriterium R-041 ab. T-035, T-057 und die Gesamtabnahme von S00 bleiben offen. [Laufmanifest](evidence/s00-t051-2026-12-02.json)
+
 ## UX-LOGIN – Anmelden und Konto aktivieren
 
 Der Gestaltungsvorschlag für 390 und 1440 px zeigt die Anmeldung als Hauptaktion. Personen mit einem Einmalcode können ihr Konto in einem eigenen Formular aktivieren. Beide Ansichten verwenden auch bei englischer Browsersprache Deutsch (Q-51). Der Auftraggeber hat den Entwurf am 2. Dezember 2026 für Staging freigegeben und eine gezielte Prüfung des Loginpakets gewünscht. Die bestehende Markenfusszeile bleibt sichtbar. Das Persona-Panel lieferte wegen HTTP 429 keine Rückmeldung.

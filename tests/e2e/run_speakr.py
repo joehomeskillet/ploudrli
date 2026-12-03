@@ -3,8 +3,8 @@
     python tests/e2e/run_speakr.py --port 8899 --workdir /tmp/ploudrli-smoke
 
 Settings come from smoke_env.py (config/env.whisperx.example plus a few
-test changes). Like docker-entrypoint.sh, the database and the example's
-admin account are created first, then two recordings with transcripts
+test changes). The launcher creates the database and the job's clinic
+account first, then two recordings with transcripts
 (seed_recordings.py); gunicorn then runs in the foreground until it is
 stopped. Run it in the background and wait for /login to answer.
 """
@@ -41,16 +41,15 @@ def main():
         "PYTHONUNBUFFERED": "1",
     })
 
-    def run(cmd):
-        subprocess.run(cmd, cwd=ROOT, env=env, check=True)
-
-    run([sys.executable, "-c", "from src.app import app, db; app.app_context().push(); db.create_all()"])
-    run([sys.executable, "scripts/docker_create_admin.py"])
+    subprocess.run([sys.executable, "-m", "tests.e2e.smoke_account"], cwd=ROOT, check=True,
+                   env={**env, "SPEAKR_SKIP_BACKGROUND_TASKS": "true",
+                        "SPEAKR_SMOKE_USER": os.environ["SPEAKR_SMOKE_USER"],
+                        "SPEAKR_SMOKE_PASSWORD": os.environ["SPEAKR_SMOKE_PASSWORD"]})
     # Recordings for the browser tests (no ASR service runs here)
-    run([sys.executable, "tests/e2e/seed_recordings.py"])
+    subprocess.run([sys.executable, "tests/e2e/seed_recordings.py"], cwd=ROOT, env=env, check=True)
     os.execvpe(sys.executable, [sys.executable, "-m", "gunicorn", "--workers", "2", "--worker-class", "gthread",
                                 "--threads", "4", "--bind", f"{args.host}:{args.port}", "--timeout", "600",
-                                "--chdir", ROOT, "src.app:app"], env)
+                                "--no-control-socket", "--chdir", ROOT, "src.app:app"], env)
 
 
 if __name__ == "__main__":

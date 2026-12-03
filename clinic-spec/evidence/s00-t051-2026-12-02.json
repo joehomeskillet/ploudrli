@@ -1,0 +1,76 @@
+{
+  "run_id": "S00-T-051-20261202T205833Z",
+  "test_id": "T-051",
+  "requirement_ids": [
+    "R-041"
+  ],
+  "status": "passed",
+  "reference_or_target": "local reference Git tag and local running target",
+  "application_version": "v1.0.0-preview",
+  "git_commit": "9ac40a8ca55a081be386f6a9e84f6ff6b382284e",
+  "build_hash": {
+    "git_tree": "5cbea2397c142c1ca299918c1c55ba2f679cb142",
+    "stylesheet_sha256": "dc77ac471178193385fcbbcad87515636a1d17da3ed55415e832470f1696d214"
+  },
+  "reference": {
+    "tag": "v0.11.1",
+    "commit": "48d3018fb7d80b77f897bedd86bcc89b5034d1f5",
+    "lock": "clinic-spec/evidence/upstream-lock.json"
+  },
+  "environment": {
+    "os": "Ubuntu 26.04.1 LTS",
+    "browser": "Google Chrome 158.0.8127.88 via /usr/bin/chromium, headless",
+    "database": "isolated SQLite",
+    "device_firmware_model": "No hardware or speech model in this scenario."
+  },
+  "actor_role": "synthetic clinic administrator and synthetic recording owners",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/browser/v8_browser_support.py": "f9d6c7c7014352bcf7d6926a94788e3bb0af72b8b5d2edf39c61f7f4b03e2b98",
+    "tests/clinic/browser/test_ops008_jobs_retry.py": "c91925ae001207179ace4bc043ed1a9fafc3579741a17462ec2f3679e521eea0",
+    "tests/test_job_queue_turns.py": "68d17c943d2ee9f5793ad32c7538207b9b078073bafb713025ee3be384bb78d9"
+  },
+  "expected": "The resolved upstream tag matches the lock. The clinic uses the existing web UI, ORM and processing queue. No parallel web application.",
+  "steps": [
+    "git rev-parse refs/tags/v0.11.1^{commit}",
+    "git merge-base refs/tags/v0.11.1^{commit} HEAD",
+    "git ls-tree -r --name-only v0.11.1 -- src/app.py templates/admin.html src/models/user.py src/models/recording.py src/models/processing_job.py src/services/job_queue.py",
+    "scripts/build_css.sh",
+    "python -m pytest -q -p no:cacheprovider --junitxml=runtime.xml tests/clinic/test_supply_chain_followup.py tests/test_job_queue_turns.py tests/clinic/browser/test_ops008_jobs_retry.py"
+  ],
+  "observations": {
+    "resolved_tag": "48d3018fb7d80b77f897bedd86bcc89b5034d1f5",
+    "merge_base": "48d3018fb7d80b77f897bedd86bcc89b5034d1f5",
+    "reused_paths": {
+      "src/app.py": "Dockerfile starts the Flask application src.app:app. apps/ contains only windows-import.",
+      "templates/admin.html": "The existing template loads Vue and mounts the clinic jobs view under /admin#/verarbeitung.",
+      "src/models/user.py": "The local sign-in and queue use the existing User table.",
+      "src/models/recording.py": "Synthetic dictations in the UI and scheduler tests have existing Recording rows.",
+      "src/models/processing_job.py": "ProcessingJob is the persisted row for both the failed job and its queued replacement.",
+      "src/services/job_queue.py": "At the tag and target, job_queue is a FairJobQueue instance. src/clinic/routes_jobs.py calls its enqueue method.",
+      "tests/test_job_queue_turns.py": "Three users submitted three jobs each. Database-backed claims alternated between the users. The status API returned the correct queue position.",
+      "tests/clinic/browser/test_ops008_jobs_retry.py": "The admin signed in, inspected jobs and clicked Erneut versuchen for job 11. The retry response confirmed queued, the old failure disappeared, and the health API returned the newly created job ID as queued."
+    },
+    "tests": {
+      "passed": 14,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "output": "14 passed in 10.79s",
+      "returncode": 0
+    }
+  },
+  "artifacts": {
+    "upstream_inventory": "clinic-spec/evidence/upstream-map.json",
+    "initial_baseline": "clinic-evidence/s00-baseline.json",
+    "prior_supply_chain_slice": "clinic-evidence/backlog/supply-chain-proof.md",
+    "local_artifact_directory": "/root/work/wp-backlog/acceptance-20261130/S00/t051-9ac40a8ca",
+    "runtime_log_sha256": "dbdbd06e57df50a94ab30c5ef13d62221e82205ffe85847638987e42a6b1b4b1",
+    "junit_sha256": "3f082ff3965d9a9b2b5f7d7d04a0352f61a20f2ba9f1ed299ad18c0a8940ca74",
+    "source_proof_sha256": "9cf9679a0392cf0f0b8bed808334866bee4d5789ce735092704202dd839e74b8"
+  },
+  "started_utc": "2026-12-02T20:58:33.550478+00:00",
+  "finished_utc": "2026-12-02T20:58:44.840242+00:00",
+  "reviewer": "Codex, local synthetic execution",
+  "scope": "T-051 and its sole requirement R-041 only. The 2026-11-18 supply-chain report records its earlier result. T-035, T-057, imaging/production supply-chain approval and S00 as a whole remain open."
+}
