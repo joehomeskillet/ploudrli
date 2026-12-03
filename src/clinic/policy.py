@@ -220,13 +220,10 @@ def _grant_reaches(subject: Subject, grant: Grant, rec: RecordingFacts) -> bool:
     return False  # unknown scope: nothing
 
 
-def decide(subject: Subject, action: str, rec: RecordingFacts) -> Decision:
-    """The one access decision for a recording."""
+def decide_base(subject: Subject, action: str, rec: RecordingFacts) -> Decision:
+    """Evaluate subject grants and denies on facts without invoking the pool adapter."""
     if action not in ACTIONS:
         return Decision(False, 'unknown_action')
-    pool_result = _pool_decision(subject, action, rec)
-    if pool_result is not None:
-        return pool_result
     owner = rec.owner_id == subject.user_id
     if _denied(subject, rec):
         return Decision(False, 'deny_exception', visible=owner)
@@ -238,6 +235,16 @@ def decide(subject: Subject, action: str, rec: RecordingFacts) -> Decision:
     if owner:
         return Decision(False, 'action_not_granted', visible=True)
     return Decision(False, 'no_grant')
+
+
+def decide(subject: Subject, action: str, rec: RecordingFacts) -> Decision:
+    """The one access decision for a recording."""
+    if action not in ACTIONS:
+        return Decision(False, 'unknown_action')
+    pool_result = _pool_decision(subject, action, rec)
+    if pool_result is not None:
+        return pool_result
+    return decide_base(subject, action, rec)
 
 
 # --- legacy providers --------------------------------------------------------
