@@ -233,8 +233,8 @@
     },
     {
       "path": "docs/21_OpenCloud_Testumgebung_und_Export.md",
-      "bytes": 41455,
-      "sha256": "1f01ea81437bbc2978e4d2994dfb14625709dd8b017ad29ab7e68a0503d62fb2"
+      "bytes": 41719,
+      "sha256": "8688257b7027875d921ca83ec17541533ef07605f1a6afb94446596c27a528cd"
     },
     {
       "path": "evidence/dns-functional-handoff.json",

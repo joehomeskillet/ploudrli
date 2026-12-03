@@ -4,6 +4,8 @@ OpenCloud läuft unter https://opelcoud.joelduss.xyz/. Keycloak authentifiziert 
 
 ## Zugang
 
+Auf `speakr.joelduss.xyz` gilt `PLOUDRLI_KEYCLOAK_ALLOW_LOCAL_LOGIN=1` im Ploudrli-Container. Damit behalten aktive lokale Konten ohne AD-Bindung ihre Passwortanmeldung. Für Konten mit AD-Bindung verlangt Ploudrli eine aktuelle Anmeldung über `AP-Ploudrli`. Für einen Export verbindet die Person ihr eigenes OpenCloud-Konto.
+
 | Dienst | Benutzer | Kennwortquelle auf dem Testhost |
 | --- | --- | --- |
 | OpenCloud, regulärer Test | z. B. `p-pflege` | `/var/lib/ploudrli-oc-test/secrets/personas/p-pflege.password` |
