@@ -42,6 +42,7 @@ playwright_api = pytest.importorskip("playwright.sync_api") if os.environ.get("S
 
 from browser_checks import PageProblems, check_common, login  # noqa: E402
 from smoke_env import read_example  # noqa: E402
+from seed_recordings import TITLES  # noqa: E402
 
 if playwright_api is not None:
     sys.path.insert(0, str(Path(HERE).parent / "clinic"))
@@ -68,53 +69,12 @@ DESKTOP = {"width": 1400, "height": 900}
 NOTICE_SETTING = "audit_log_notice_dismissed"
 # Enough setting changes for a second page (the page holds 50 rows).
 CHANGES = 55
-# Visible event names hardcoded in templates/admin.html (clinic_audit_events).
+# Audit events produced by this synthetic browser scenario.
 CLINIC_EVENT_LABEL = {
     "auth.login.succeeded": "Angemeldet",
     "auth.login.failed": "Anmeldung fehlgeschlagen",
-    "auth.login.locked": "Anmeldung gesperrt",
     "auth.logout": "Abgemeldet",
-    "auth.password.changed": "Passwort geändert",
-    "auth.sso.linked": "Externe Anmeldung verknüpft",
-    "auth.sso.unlinked": "Externe Anmeldung gelöst",
-    "auth.sso.link_requested": "Verknüpfung beantragt",
-    "token.created": "Zugangsschlüssel erstellt",
-    "token.changed": "Zugangsschlüssel geändert",
-    "token.revoked": "Zugangsschlüssel widerrufen",
-    "token.first_used": "Zugangsschlüssel erstmals verwendet",
-    "recording.viewed": "Aufnahme geöffnet",
-    "recording.content.read": "Aufnahmeinhalt gelesen",
-    "clinic.kis.case_handoff": "Fall im Kliniksystem geöffnet",
-    "recording.media.played": "Aufnahme abgespielt",
-    "recording.media.downloaded": "Audio heruntergeladen",
-    "recording.downloaded": "Aufnahme heruntergeladen",
-    "recording.exported": "Aufnahme exportiert",
-    "recording.edited": "Aufnahme bearbeitet",
-    "recording.deleted": "Aufnahme gelöscht",
-    "recording.audio.deleted": "Audio gelöscht",
-    "recording.archived": "Aufnahme archiviert",
-    "recording.unarchived": "Aufnahme aus Archiv geholt",
-    "recording.reprocessed": "Verarbeitung erneut gestartet",
-    "recording.job.canceled": "Verarbeitung abgebrochen",
-    "admin.user.created": "Konto angelegt",
-    "admin.user.changed": "Konto geändert",
-    "admin.user.password_set": "Passwort gesetzt",
-    "admin.user.unlocked": "Konto entsperrt",
-    "admin.user.role_changed": "Rolle geändert",
-    "admin.user.deleted": "Konto gelöscht",
     "admin.setting.changed": "Einstellung geändert",
-    "admin.retention.run": "Archivierung ausgeführt",
-    "admin.inquire.processed": "Aufnahmen für die Suche verarbeitet",
-    "group.created": "Gruppe angelegt",
-    "group.changed": "Gruppe geändert",
-    "group.deleted": "Gruppe gelöscht",
-    "group.member.added": "Gruppenmitglied hinzugefügt",
-    "group.member.role_changed": "Gruppenrolle geändert",
-    "group.member.removed": "Gruppenmitglied entfernt",
-    "audit.viewed": "Protokoll geöffnet",
-    "audit.exported": "Protokoll exportiert",
-    "audit.pruned": "Alte Protokolleinträge entfernt",
-    "audit.write_failed": "Protokollierung fehlgeschlagen",
 }
 _de = None
 
@@ -389,7 +349,13 @@ def test_filters_are_applied_on_the_server(admin):
     assert admin.rows()[0]["user"] == de("auditLog.actors.anonymous")
     admin.shot("audit-log-03-filtered")
 
-    admin.filter("recording_id", "987654321")
+    # An unknown recording is hidden by the clinic object policy. A known
+    # synthetic recording has no failed authentication events of its own.
+    assert page.request.get(f"{admin.base}/admin/audit-log?recording_id=987654321").status == 404
+    recorded = page.request.get(f"{admin.base}/api/recordings?per_page=10")
+    assert recorded.ok
+    recording_id = next(row["id"] for row in recorded.json()["recordings"] if row["title"] == TITLES[0])
+    admin.filter("recording_id", str(recording_id))
     assert admin.events == [] and admin.rows() == []
     assert page.locator(f"{TAB} [data-audit-empty]").inner_text().strip() == de("auditLog.empty")
 

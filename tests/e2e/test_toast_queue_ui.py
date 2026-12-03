@@ -635,3 +635,48 @@ def _choose_file(session, path):
     start.wait_for(state="visible", timeout=WAIT)
     session.wait("() => [...document.querySelectorAll('.modal-footer .btn--primary')].some((b) => b.getClientRects().length && !b.disabled)")
     start.click()
+
+
+@pytest.mark.parametrize("theme", THEMES)
+@pytest.mark.parametrize("dark", (False, True), ids=("light", "dark"))
+def test_toasts_in_every_theme(browser, desk, theme, dark):
+    session = App(browser, dark=dark)
+    try:
+        session.open_recordings()
+        session.set_prefs(ui_theme=theme, dark_mode=dark)
+        session.open_recordings()
+        page = session.page
+        assert page.locator("html").get_attribute("data-ui-theme") == theme
+        assert page.evaluate("() => document.documentElement.classList.contains('dark')") == dark
+        session.toast("Summary reprocessing started", "fa-info-circle", 600000, "info")
+        session.toast("Transcript saved", "fa-check-circle", 600000, "success")
+        session.toast("Transcript saved", "fa-check-circle", 600000, "success")
+        session.toast("The screen may lock. Keep it on while you record.", "fa-exclamation-triangle", 600000, "warning")
+        session.toast('Transcription failed <span class="toast__action">Retry</span>', "fa-exclamation-circle", 3000, "error", action=True)
+        page.locator(TOAST).nth(3).wait_for(state="visible", timeout=WAIT)
+        session.toasts_settled()
+        look = page.evaluate(TOAST_LOOK)
+        where = f"{theme} {'dark' if dark else 'light'}"
+        assert [t["type"] for t in look] == ["info", "success", "warning", "error"], where
+        for toast in look:
+            kind = toast["type"]
+            assert toast["badge"] == TYPE_COLORS[kind], f"{where} {kind}: the badge is {toast['badge']}"
+            assert toast["surface"] not in toast["pages"], f"{where} {kind}: the toast has a page color: {toast}"
+            assert toast["border"] >= 1 and toast["shadow"], f"{where} {kind}: no border or no shadow"
+            # The border is the color of the type, not the theme's
+            assert toast["borderColor"] != toast["surface"], f"{where} {kind}: {toast}"
+            for part in ("text", "glyphContrast", "close"):
+                assert toast[part] >= 4.5, f"{where} {kind}: {part} has a contrast of {toast[part]}"
+        assert look[1]["count"] >= 4.5 and look[3]["action"] >= 4.5, f"{where}: {look}"
+        boxes = page.locator(TOAST).evaluate_all("""nodes => nodes.map(node => {
+            const r = node.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom];
+        })""")
+        assert all(0 <= left < right <= DESKTOP["width"] for left, top, right, bottom in boxes), where
+        assert all(a[3] <= b[1] for a, b in zip(boxes, boxes[1:])), where
+        assert boxes[-1][3] <= DESKTOP["height"] - 8, where
+        session.shot(f"toast-queue-test-toasts-{theme}-{'dark' if dark else 'light'}")
+        session.check(where, utilities=False)
+    finally:
+        if session.page.url.startswith(BASE):
+            session.set_prefs(ui_theme="default", dark_mode=False)
+        session.close()

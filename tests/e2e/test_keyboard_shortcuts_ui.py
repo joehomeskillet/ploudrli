@@ -441,3 +441,37 @@ def test_focus_typing_and_stored_shortcut_preference(desk):
     playwright_api.expect(page.locator(HELP)).to_be_visible()
     desk.press("Escape")
     playwright_api.expect(page.locator(HELP)).to_have_count(0)
+
+
+@pytest.mark.parametrize("theme", THEMES)
+@pytest.mark.parametrize("dark", (False, True), ids=("light", "dark"))
+def test_the_help_in_every_theme(browser, desk, theme, dark):
+    session = App(browser, dark=dark)
+    try:
+        session.open_page("/account")
+        session.set_prefs(ui_theme=theme, dark_mode=dark)
+        session.open_page("/account")
+        page = session.page
+        where = f"{theme} {'dark' if dark else 'light'}"
+        assert page.locator("html").get_attribute("data-ui-theme") == theme
+        assert page.evaluate("() => document.documentElement.classList.contains('dark')") == dark
+        session.press("?")
+        page.locator(HELP).wait_for(state="visible", timeout=WAIT)
+        page.wait_for_timeout(300)  # the panel's opening animation
+        look = page.evaluate(HELP_LOOK)
+        for part in ("label", "heading", "then", "key"):
+            assert look[part] >= 4.5, f"{where}: {part} has a contrast of {look[part]:.2f}"
+        assert look["keyBorder"] >= 1, f"{where}: a key has no border"
+        box = look["panel"]
+        assert box["left"] >= 0 and box["top"] >= 0 and box["right"] <= DESKTOP["width"] and box["bottom"] <= DESKTOP["height"], f"{where}: {box}"
+        assert look["columns"] == 2, f"{where}: the groups are in {look['columns']} columns"
+        assert look["sideways"] <= 0, f"{where}: the help scrolls sideways by {look['sideways']}px"
+        assert [group["group"] for group in page.evaluate(HELP_ROWS)] == ["general", "navigation"], where
+        session.shot(f"keyboard-shortcuts-help-{theme}-{'dark' if dark else 'light'}")
+        session.press("Escape")
+        page.locator(HELP).wait_for(state="detached", timeout=WAIT)
+        session.check(where, utilities=False)
+    finally:
+        if session.page.url.startswith(BASE):
+            session.set_prefs(ui_theme="default", dark_mode=False)
+        session.close()
