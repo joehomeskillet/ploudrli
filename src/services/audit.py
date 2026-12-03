@@ -1007,6 +1007,7 @@ _DEFINED_SETTING_KEYS = frozenset({
     'login_lockout_minutes', 'login_max_failed_attempts', 'max_audio_only_video_size_mb',
     'max_file_size_mb', 'recording_disclaimer', 'transcript_length_limit',
     'upload_disclaimer', 'transcription_models_visible_json', 'transcription_default_model', 'clinic_task_models',
+    'opencloud_enabled',
 })
 
 

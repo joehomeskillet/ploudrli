@@ -1,0 +1,56 @@
+{
+  "run": "/tmp/ploudrli-opencloud-interview-final/20261202-224043-brainstorm-speichern-unter-in-opencloud-login-vault-9z0c4tpr",
+  "runner": "scripts/persona_panel/persona_panel.py",
+  "mode": "brainstorm",
+  "provider": "CLIProxyAPI, gpt-6.2-sol",
+  "personas": [
+    "sozialarbeit",
+    "psychologe_ambulant",
+    "schreibkraft_ambulant",
+    "leitung_schreibdienst"
+  ],
+  "exit_code": 130,
+  "status": "blocked_quota",
+  "quota_and_http_events": [
+    [
+      "2026-12-02 22:40:48",
+      "quota",
+      "cooldown"
+    ],
+    [
+      "2026-12-02 22:40:48",
+      "429",
+      "POST /v1/chat/completions"
+    ],
+    [
+      "2026-12-02 22:40:52",
+      "quota",
+      "cooldown"
+    ],
+    [
+      "2026-12-02 22:40:52",
+      "429",
+      "POST /v1/chat/completions"
+    ],
+    [
+      "2026-12-02 22:41:04",
+      "quota",
+      "cooldown"
+    ],
+    [
+      "2026-12-02 22:41:04",
+      "429",
+      "POST /v1/chat/completions"
+    ]
+  ],
+  "runner_output_header": [
+    "Found custom config on: /tmp/ploudrli-opencloud-interview-final/20261202-224043-brainstorm-speichern-unter-in-opencloud-login-vault-9z0c4tpr/config.ini",
+    "TinyTroupe version: 0.8.1",
+    "Current date and time (local): 2026-12-02 22:40:43",
+    "Current date and time (UTC):   2026-12-02 21:40:43"
+  ],
+  "report_present": false,
+  "raw_present": false,
+  "console": "/tmp/ploudrli-opencloud-interview-final.console.log",
+  "historical_p16": "/root/.local/share/tinytroupe/runs/20261128-005614-walkthrough-p16-ausgabe"
+}

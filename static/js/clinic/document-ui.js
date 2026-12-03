@@ -17,6 +17,7 @@
 import { confirmDialog } from '../modules/utils/dialogs.js';
 import { SummaryText } from './dictation-summary-ui.js';
 import { RECORDING_TYPES } from './recordings-ui.js';
+import { OpenCloudSaveDialog } from './opencloud-save-dialog.js';
 
 const ROOT = '/api/clinic/v1';
 const NO_PATIENT_DATA = 'Nur für Sie. Bitte keine Patientendaten.';
@@ -71,13 +72,14 @@ export function templateHeadings(markdown) {
 
 export const DictationDocument = {
     name: 'ClinicDictationDocument',
-    components: { SummaryText },
+    components: { SummaryText, OpenCloudSaveDialog },
     props: {
         client: { type: Object, required: true },
         dictationId: { type: String, required: true },
         recordingType: { type: String, default: '' },
         recordingTime: { type: Object, default: null },
         readOnly: Boolean,
+        exportOnly: Boolean,
     },
     emits: ['dirty', 'has-document'],
     setup(props, { emit }) {
@@ -100,6 +102,15 @@ export const DictationDocument = {
         const title = computed(() => (RECORDING_TYPES[props.recordingType]
             ? 'Word-Dokument «' + RECORDING_TYPES[props.recordingType] + '»' : 'Word-Dokument'));
         const doc = computed(() => data.value?.document || null);
+        const cloudDialog = ref(null);
+        const cloudReady = ref(false);
+        async function openCloud(button) {
+            if (data.value?.may_export === false) return;
+            cloudReady.value = true;
+            await globalThis.Vue.nextTick();
+            cloudDialog.value?.open(button);
+        }
+        const cloudFilename = computed(() => documentFileName(props.recordingType, props.recordingTime, 'md'));
         const status = computed(() => data.value?.status);
         const headings = computed(() => templateHeadings(data.value?.template?.markdown));
         const dirty = computed(() => editing.value && draft.value !== original.value);
@@ -230,7 +241,7 @@ export const DictationDocument = {
             emit('dirty', false);
         });
         return { data, doc, status, loading, loadError, busy, editing, draft, actionError, conflict, notice, label, title,
-            headings, dirty, wordHref, basis, load, edit, cancel, save, reload, generate, downloadMarkdown,
+            headings, dirty, wordHref, basis, cloudDialog, cloudReady, cloudFilename, openCloud, load, edit, cancel, save, reload, generate, downloadMarkdown,
             confirmLeave, pending, NO_PATIENT_DATA, LOCAL_AI, isNote: computed(() => props.recordingType === 'notiz') };
     },
     template: `
@@ -263,6 +274,8 @@ export const DictationDocument = {
       <div class="flex flex-wrap gap-3">
         <button type="button" class="button primary !min-h-12" :disabled="busy" @click="save()">Speichern</button>
         <button type="button" class="button !min-h-12" :disabled="busy" @click="cancel()">Abbrechen</button>
+        <button v-if="doc && !readOnly" type="button" class="button !min-h-12" :disabled="busy || data.may_export === false"
+                @click="openCloud($event.currentTarget)">In OpenCloud speichern…</button>
       </div>
     </template>
 
@@ -278,6 +291,9 @@ export const DictationDocument = {
         <a class="button !min-h-12" :class="{ primary: !readOnly }" :href="wordHref" download data-testid="document-word">Word herunterladen</a>
         <button v-if="!readOnly && data.may_edit" type="button" class="button !min-h-12" :disabled="busy" @click="edit()">Bearbeiten</button>
         <button v-if="!readOnly" type="button" class="button !min-h-12" @click="downloadMarkdown()">Markdown herunterladen</button>
+        <button v-if="!readOnly || exportOnly || data.may_export != null" type="button" class="button !min-h-12"
+                :disabled="busy || data.may_export === false" data-testid="document-opencloud" :aria-describedby="data.may_export === false ? 'oc-source-rights' : null"
+                @click="openCloud($event.currentTarget)">In OpenCloud speichern…</button>
         <button v-if="!readOnly && status === 'stale' && data.may_generate" type="button" class="button !min-h-12" :disabled="busy"
                 @click="generate()">Neu ausfüllen</button>
       </div>
@@ -285,6 +301,7 @@ export const DictationDocument = {
 
     <template v-else>
       <p v-if="status === 'failed'">Das Dokument konnte nicht erstellt werden.</p>
+      <p v-else-if="exportOnly">Für diese Aufnahme wurde noch kein Dokument gespeichert.</p>
       <p v-else-if="readOnly">Für diesen Bericht liegt noch kein Word-Dokument vor.</p>
       <p v-else-if="data.may_generate">Noch kein Dokument. Die Vorlage «{{ label }}» hat die Abschnitte: {{ headings.join(', ') }}.</p>
       <template v-else>
@@ -299,6 +316,10 @@ export const DictationDocument = {
       </div>
       <p v-if="!readOnly && data.may_generate" class="hint" data-testid="document-local-ai">{{ LOCAL_AI }}</p>
     </template>
+    <p v-if="doc && data.may_export === false" id="oc-source-rights" class="hint">Sie dürfen dieses Dokument ansehen. Das Exportieren ist für Ihr Konto nicht freigegeben.</p>
+    <OpenCloudSaveDialog v-if="doc && cloudReady && data.may_export !== false" ref="cloudDialog" :client="client" :dictation-id="dictationId"
+      :version="doc.id" :basis="basis" :suggested-name="cloudFilename" :dirty="dirty"
+      @edit="$nextTick(() => $el.querySelector('textarea')?.focus())" @refresh="reload()" />
   </template>
 </section>`,
 };

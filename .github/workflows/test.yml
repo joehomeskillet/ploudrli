@@ -245,8 +245,8 @@ jobs:
           python-version: '3.11'
           cache: pip
 
-      # The waveform of the segment editor's timeline is computed with ffmpeg
-      # (GET /audio/<id>/peaks); test_asr_editor_ui.py waits for it.
+      # Clinic recordings and the OpenCloud dialog exercise audio peaks through
+      # the app. ffmpeg stays installed for those browser checks.
       - name: Install ffmpeg
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
 
@@ -289,12 +289,27 @@ jobs:
           source "$RUNNER_TEMP/smoke-account.env"
           pytest tests/e2e/test_browser_smoke.py tests/e2e/test_*_ui.py -q -p no:cacheprovider --noconftest -rs
 
-      # These tests start their own clinic-mode Flask servers. They can run
-      # even if the separate upstream browser or its seeded server failed.
-      - name: Clinic recordings, audio rights and administration
+      # Own clinic servers, not the source smoke process. Replaces the retired
+      # organizer screens (segment editor, virtual transcript, sidebar keys,
+      # sidebar queue) with the current clinic browser checks. The source glob
+      # above still collects future tests/e2e/test_*_ui.py files.
+      - name: Clinic recordings, editor, queue, audit rights and OpenCloud
         if: ${{ !cancelled() && steps.chromium.outcome == 'success' }}
         run: >-
           pytest tests/clinic/browser/test_recordings_pointer.py
+          tests/clinic/browser/test_recordings_text_pruefen.py::test_text_pruefen_keyboard_and_details
+          tests/clinic/browser/test_recordings_text_pruefen.py::test_view_only_user_has_no_correction_button
+          tests/clinic/browser/test_editor_direct_links.py::test_copied_url_uses_its_own_id_even_with_stale_state
+          tests/clinic/browser/test_editor_direct_links.py::test_existing_id_obeys_server_read_permissions
+          tests/clinic/test_manual_first_correction.py::test_signed_in_owner_types_saves_and_reopens
+          tests/clinic/browser/test_recordings_focus.py::test_return_to_recordings_keeps_the_users_keyboard_focus
+          tests/clinic/browser/test_wfb_finish_dialog.py::test_finish_dialog
+          tests/clinic/browser/test_recordings_processing.py::test_open_recordings_follows_recognition
+          tests/clinic/browser/test_v8_139_processing.py::test_processing_labels_and_dictation_jobs
+          tests/clinic/browser/test_ops008_jobs_retry.py::test_admin_requeues_failed_job
+          tests/clinic/test_admin_system_navigation.py::test_system_navigation_and_user_audit
+          tests/clinic/test_admin_system_navigation.py::test_team_admin_cannot_open_native_system_hash
+          tests/clinic/browser/test_opencloud_save_dialog.py
           tests/clinic/test_p03_detail_playback_browser.py
           tests/clinic/test_admin_task_models_page.py
           tests/clinic/test_config_profiles.py

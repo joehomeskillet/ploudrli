@@ -101,6 +101,7 @@ def _state(row, edit):
         },
         'transcript_revision_id': head.id if head is not None else None,
         'may_edit': bool(edit),
+        'may_export': bool(document_job.may_use(current_user, 'export', row)),
         'may_generate': bool(edit and template is not None and _usable_head(row) is not None
                              and local_model_ready()),
     }
@@ -188,28 +189,34 @@ def _letterhead(template):
     return letterhead
 
 
-@blueprint.route(BASE + '/<uuid:doc_id>/docx', methods=['GET'])
-def download_docx(dictation_id, doc_id):
-    row = _visible(dictation_id)
-    doc = dictation_documents.get_for_dictation(row.id, str(doc_id))
-    if doc is None:
-        abort(404)
+def saved_word(row, doc):
+    """Render this immutable document with the same clinical letterhead and release state for both outputs."""
     template = db.session.get(recording_templates.ClinicRecordingTemplate, doc.template_id)
     recording = db.session.get(Recording, row.recording_id)
     moment = recording.created_at if recording is not None else None
     author = db.session.get(User, row.author_user_id)
     released = db.session.query(ClinicRelease.id).filter_by(
         dictation_id=row.id, transcript_revision_id=doc.transcript_revision_id).first() is not None
-    try:
-        content = render_document_docx(
-            doc.body_markdown, recording_type=row.recording_type, recording_time=moment,
-            author_name=(author.name or author.username) if author is not None else None,
-            letterhead=_letterhead(template), draft=not released)
-    except (TemplateMarkError, document_markdown.MarkdownError):
-        return _error(422, 'letterhead_invalid', message=LETTERHEAD_ERROR)
+    content = render_document_docx(
+        doc.body_markdown, recording_type=row.recording_type, recording_time=moment,
+        author_name=(author.name or author.username) if author is not None else None,
+        letterhead=_letterhead(template), draft=not released)
     label = RECORDING_TYPE_LABELS.get(row.recording_type, 'Dokument')
     date = moment.strftime('%d.%m.%Y') if moment is not None else ''
     name = sanitize_export_filename(f'{label} {date}') or 'Dokument'
+    return content, name
+
+
+@blueprint.route(BASE + '/<uuid:doc_id>/docx', methods=['GET'])
+def download_docx(dictation_id, doc_id):
+    row = _visible(dictation_id)
+    doc = dictation_documents.get_for_dictation(row.id, str(doc_id))
+    if doc is None:
+        abort(404)
+    try:
+        content, name = saved_word(row, doc)
+    except (TemplateMarkError, document_markdown.MarkdownError):
+        return _error(422, 'letterhead_invalid', message=LETTERHEAD_ERROR)
     response = send_file(BytesIO(content), mimetype=DOCX_MIMETYPE, as_attachment=True,
                          download_name=f'{name}.docx', max_age=0)
     response.headers['Cache-Control'] = 'no-store'

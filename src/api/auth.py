@@ -146,6 +146,8 @@ def _clinic_sign_in(user, security_version):
 
 
 def _clear_clinic_session():
+    from src.clinic.keycloak_session import forget_current
+    forget_current()
     logout_user()
     session.clear()
     session['_remember'] = 'clear'
@@ -245,6 +247,11 @@ def login():
             user = db.session.get(User, result.user_id, populate_existing=True)
             policy = db.session.get(identity.ClinicAccountPolicy, result.user_id, populate_existing=True)
             if user and policy and policy.security_version == result.security_version:
+                from src.clinic import opencloud_identity
+                if not opencloud_identity.local_login_permitted(user.id):
+                    # Keep this browser anonymous until its own directory identity is admitted.
+                    from src.clinic.routes_keycloak_login import login_continuation
+                    return login_continuation(user.id)
                 _clinic_sign_in(user, result.security_version)
                 audit.record('auth.login.succeeded', actor_kind='session', actor_user_id=user.id,
                              details={'method': 'password', 'remember': False})
@@ -263,7 +270,9 @@ def login():
         _audit_login_failed(candidate, reason)
         flash('Anmeldung fehlgeschlagen.', 'danger')
 
-    response = make_response(render_template('login.html', title='Anmelden', form=form))
+    from src.clinic.opencloud_identity import configured as keycloak_configured
+    response = make_response(render_template('login.html', title='Anmelden', form=form,
+                                             keycloak_enabled=keycloak_configured()))
     return _mark_signed_out(response) if stale_session else response
 
 

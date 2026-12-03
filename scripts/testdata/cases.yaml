@@ -1,0 +1,25 @@
+# Synthetic fixtures only. Keep every case ID quoted.
+- fall_id: "00004201"
+  autor: sozialarbeit
+  zugriff: Klinik
+  typ: Verlaufsbericht
+  person: Nora Musterwind
+  datum: "2026-01-12"
+  thema: Spaziergang im Garten
+  notiz: Die Testperson plant einen Spaziergang im Garten.
+- fall_id: "00142"
+  autor: psychologe_ambulant
+  zugriff: Klinik
+  typ: Gesprächsnotiz
+  person: Emil Beispielrain
+  datum: "2026-01-13"
+  thema: Besuch im Museum
+  notiz: Die Testperson plant einen Besuch im Museum.
+- fall_id: "142"
+  autor: arzt_ambulant
+  zugriff: Klinik
+  typ: Wochenplan
+  person: Lina Probewald
+  datum: "2026-01-14"
+  thema: Ausflug an den See
+  notiz: Die Testperson plant einen Ausflug an den See.

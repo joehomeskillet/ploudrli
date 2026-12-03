@@ -81,7 +81,7 @@ function problemFields(text) {
         const data = JSON.parse(text || '');
         if (!data || typeof data !== 'object') return { code: null, correlationId: null };
         return {
-            code: safeCode(data.code),
+            code: safeCode(data.code) || safeCode(data.error),
             correlationId: safeCorrelation(data.correlation_id),
         };
     } catch (e) {

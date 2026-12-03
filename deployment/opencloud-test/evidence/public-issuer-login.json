@@ -1,0 +1,34 @@
+{
+  "utc": "2026-12-03T10:37:46.809476+00:00",
+  "opencloud_entry": "https://opelcoud.joelduss.xyz/login",
+  "issuer": "https://keycloak.joelduss.xyz/realms/ploudrli-test",
+  "public_tls_issuer": "Let's Encrypt",
+  "public_route_statuses": {
+    "/realms/ploudrli-test/.well-known/openid-configuration": 200,
+    "/admin/": 404,
+    "/realms/master/.well-known/openid-configuration": 404,
+    "/admin/realms/ploudrli-test/groups": 404
+  },
+  "fresh_chromium_opencloud": {
+    "utc": "2026-12-03T10:37:46.447324+00:00",
+    "user": "p-pflege",
+    "opencloud_path": "/text-editor/personal/p-pflege/p-pflege-00142.md",
+    "successful_graph_paths": [
+      "/graph/v1.0/me",
+      "/graph/v1beta1/me/drives",
+      "/graph/v1beta1/roleManagement/permissions/roleDefinitions"
+    ],
+    "ploudrli_oidc_existing_web_sso": "code_before_product_callback"
+  },
+  "ploudrli_qa_chromium": {
+    "persona": "p-sozialarbeit",
+    "target": "isolated QA server, browser mapped only for Ploudrli",
+    "callback_http": 303,
+    "saved_document_fid": "00004201"
+  },
+  "unchanged_qa_identity_bindings": {
+    "ploudrli_qa": 4,
+    "ploudrli_panel_qa": 12
+  },
+  "unchanged_realm_jwks_sha256": "32c4a117ca8abfcf31a629fe257f5fe83ec29937f3264a82562bd900c6639f15"
+}

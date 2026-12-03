@@ -1,0 +1,15 @@
+{
+  "original_memberships": {
+    "social": "member",
+    "nursing": null
+  },
+  "unlocked_empty_legacy_pinned_before": false,
+  "configured_realm_pinned": true,
+  "scoped_lead_social": true,
+  "scoped_lead_nursing": true,
+  "native_provenance_verified": true,
+  "phase_before_cleanup": "admission",
+  "baseline_rule_set_restored": true,
+  "manual_member_restored_absent_member_removed": true,
+  "phase": "complete"
+}

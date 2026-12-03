@@ -50,6 +50,11 @@ def enforce_clinic_session():
     if not request.endpoint or request.endpoint == 'static':
         return None
     user_id = session.get('_user_id')
+    if user_id:
+        from src.clinic.opencloud_identity import admitted_session
+        if not admitted_session():
+            from src.api.auth import expire_clinic_session
+            return expire_clinic_session()
     remember_name = current_app.config.get('REMEMBER_COOKIE_NAME', 'remember_token')
     remember = request.cookies.get(remember_name)
     if remember is not None:
@@ -66,6 +71,10 @@ def enforce_clinic_session():
             # A direct login can carry provider/version metadata without an
             # enrolled policy. A clinic sign-in always records the auth time.
             if policy is None and not signed_in_by_clinic:
+                return None
+            if (policy and session.get('clinic_provider') == 'keycloak'
+                    and session.get('clinic_security_version') == policy.security_version
+                    and policy.status == 'active' and not policy.must_change_password):
                 return None
             if policy and clinic_session_matches(policy):
                 return None

@@ -1,0 +1,89 @@
+{
+  "instance": "https://opelcoud.joelduss.xyz",
+  "at": "2026-12-03T05:42:21.564953+00:00",
+  "identities": {
+    "p-chefarzt": {
+      "targets": [
+        {
+          "kind": "project",
+          "label": "Klinik",
+          "canWrite": true
+        },
+        {
+          "kind": "project",
+          "label": "Team Ambulanz",
+          "canWrite": true
+        },
+        {
+          "kind": "project",
+          "label": "Team Hauptklinik",
+          "canWrite": true
+        },
+        {
+          "kind": "personal",
+          "label": "Test p-chefarzt",
+          "canWrite": true
+        }
+      ],
+      "trail": [
+        "Klinik",
+        "Faelle",
+        "00142",
+        "Verlauf",
+        "Berichte"
+      ],
+      "writes": [
+        {
+          "name": "Ploudrli-DAV-Nachweis-33fdf14bcd184e2c804f9f3a3c0f5d9c.md",
+          "open_url": "https://opelcoud.joelduss.xyz/f/0b4e6200-3025-428b-bbfe-179662cf5430%246ba2fbf3-a697-407f-98d2-d11a84a3effb%2144785deb-86e1-4015-ad4b-e7ed60b97260",
+          "sha256": "098d754d436d5ed5f3ce80b107cac71b3109b9db59a845c31fec53e395ad2a7a",
+          "verified": true,
+          "conflict": 409,
+          "conflicting_content_did_not_replace": true
+        },
+        {
+          "name": "Ploudrli-DAV-Nachweis-611b361097e845338da2bdaf8b5c1a53.md",
+          "open_url": "https://opelcoud.joelduss.xyz/f/0b4e6200-3025-428b-bbfe-179662cf5430%243aeb61da-8f8f-4ced-80b4-59335f6ecd28%21dda25223-ba10-4f8f-b6ec-943097412361",
+          "sha256": "098d754d436d5ed5f3ce80b107cac71b3109b9db59a845c31fec53e395ad2a7a",
+          "verified": true,
+          "conflict": 409,
+          "conflicting_content_did_not_replace": true
+        }
+      ]
+    },
+    "p-schreibkraft-ambi": {
+      "targets": [
+        {
+          "kind": "mountpoint",
+          "label": "Fremdfreigabe Schreibdienst Ambulanz",
+          "canWrite": true
+        },
+        {
+          "kind": "project",
+          "label": "Team Ambulanz",
+          "canWrite": true
+        },
+        {
+          "kind": "personal",
+          "label": "Test p-schreibkraft-ambi",
+          "canWrite": true
+        }
+      ]
+    },
+    "p-datenschutz": {
+      "targets": [
+        {
+          "kind": "project",
+          "label": "Lesemappe",
+          "canWrite": false
+        },
+        {
+          "kind": "personal",
+          "label": "Test p-datenschutz",
+          "canWrite": true
+        }
+      ],
+      "read_only_rejected": "READ_ONLY"
+    }
+  }
+}

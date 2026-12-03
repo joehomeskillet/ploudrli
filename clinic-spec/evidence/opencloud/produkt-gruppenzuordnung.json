@@ -1,0 +1,49 @@
+{
+  "fixture": "local isolated QA",
+  "checks": [
+    {
+      "check": "directory_and_local_target_visible",
+      "groups": 7,
+      "targets": 5,
+      "directory": "ok"
+    },
+    {
+      "check": "mapping_saved_through_ui",
+      "group": "OC-Klinik",
+      "qa_target": "QA OpenCloud regeltreffer 1b8e02366d"
+    },
+    {
+      "check": "fresh_login_applies_social",
+      "persona": "p-sozialarbeit",
+      "regular_account_denied_mapping_admin": true,
+      "manual_preserved": true
+    },
+    {
+      "check": "fresh_login_applies_nursing",
+      "persona": "p-pflege",
+      "regular_account_denied_mapping_admin": true,
+      "manual_preserved": true
+    },
+    {
+      "check": "removed_only_qa_mapping"
+    },
+    {
+      "check": "fresh_login_revokes_social",
+      "persona": "p-sozialarbeit",
+      "original_manual_memberships_preserved": true
+    },
+    {
+      "check": "fresh_login_revokes_nursing",
+      "persona": "p-pflege",
+      "original_manual_memberships_preserved": true
+    },
+    {
+      "check": "complete"
+    }
+  ],
+  "at": "2026-12-03T06:08:18.521982+00:00",
+  "last_catalog": {
+    "http": 200,
+    "directory_status": "ok"
+  }
+}

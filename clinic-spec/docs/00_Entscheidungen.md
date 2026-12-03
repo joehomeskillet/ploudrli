@@ -20,3 +20,7 @@
 V4 ersetzt die vor dem Zwischeninput vorbereitete Windows-Companion-Architektur vollständig. Sie wird weder als versteckter Dienst noch als Browsererweiterung wieder eingeführt. Übernommene Altfunktionsverträge bleiben erhalten; widersprechende Architekturvorgaben aus dem Analysepaket (eigenständiger WPF-/SQLite-Neubau, Ausschluss von KIS/BYOD) gelten nicht.
 
 Reversible Entwicklungswerte stehen in `config/dev.defaults.json`. Keine Aufbewahrungsfrist, echte Lastzahl, RPO/RTO, Rechtsfreigabe oder Herstellerfähigkeit daraus als klinisch bestätigt ableiten. Der lokale Pilot kann vor realem Entra-/KIS-Anschluss entwickelt werden. Gesamtablösung verlangt dagegen alle notwendigen funktionsbezogenen Gates und geklärte WG-Teilverträge.
+
+## Freiwilliger Testbetrieb mit OpenCloud
+
+Der lokale Ploudrli-Zugang bleibt verfügbar. Für die Testumgebung föderiert Keycloak das vorhandene Samba-AD. OpenCloud entscheidet anhand desselben Verzeichnisses über Datei- und Space-Rechte. Die Person wählt Ziel, Namen und Format ausdrücklich. [Architektur und Datenverträge](21_OpenCloud_Testumgebung_und_Export.md)

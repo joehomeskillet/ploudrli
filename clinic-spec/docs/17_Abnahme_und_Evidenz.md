@@ -17,3 +17,7 @@ Jeden Original-BT unverändert ausführen oder konkreten Blocker dokumentieren. 
 
 ## Releaseentscheidung
 Lokaler synthetischer Prototyp kann vor allen Herstellerantworten entstehen. Reale einzelne Funktionen werden jeweils nach Gate freigegeben. Vollständige DNS-Comfort-/Philips-Ablösung erst bei 101 erfolgreichen fachlichen Vergleichen, keinen offenen scope-relevanten WG, freigegebener KIS/BYOD/Identity, Rollback, Betrieb und dokumentierter Cutoverzuständigkeit. Kein Erfolgsprozent aus kleinen Testzahlen als universelle Zuverlässigkeit melden.
+
+## OpenCloud-Erweiterung
+
+Die [Abnahmematrix für die Testumgebung und den manuellen Export](21_OpenCloud_Testumgebung_und_Export.md) nennt echte Konten, FIDs, positive und negative Zugriffe und den Stand der technischen Belege. Die [Produkt-WPs](../planning/OpenCloud_Arbeitspakete.md) verlangen den vollständigen Ablauf auf Staging.

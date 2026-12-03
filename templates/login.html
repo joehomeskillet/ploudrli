@@ -108,6 +108,12 @@
                     </div>
                 </form>
                 {% else %}
+                {% if keycloak_enabled %}
+                <form method="POST" action="{{ url_for('clinic_keycloak.login_start') }}">
+                    {{ form.csrf_token(id="keycloak-csrf") }}
+                    <button type="submit" class="button login-secondary">Mit Klinikkonto anmelden</button>
+                </form>
+                {% endif %}
                 <form method="POST" action="{{ url_for('auth.login', next=login_next) if login_next else url_for('auth.login') }}"
                       data-clinic-start="{{ url_for('recordings.index') }}" data-last-login="{{ request.cookies.get('clinic_last_login', '') }}">
                     {{ form.hidden_tag() }}

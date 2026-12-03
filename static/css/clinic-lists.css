@@ -804,3 +804,38 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
 
 .cl-scroller { max-height: 72vh; overflow-y: auto; min-width: 0; padding-right: var(--sp-1); }
 .cl-more { display: flex; justify-content: center; padding: var(--sp-3) 0; }
+
+/* Native save dialog shares the clinic's button, surface and form primitives. */
+.v8-ui dialog.oc-save-dialog:not([open]) { display: none; }
+.v8-ui dialog.oc-save-dialog[open] {
+    width: min(42rem, calc(100% - 1.25rem));
+    max-width: 100%;
+    max-height: calc(100vh - 1.25rem);
+    max-height: calc(100dvh - 1.25rem);
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding: 0;
+    margin: auto;
+    overflow: hidden;
+    background: var(--surface);
+    color: var(--v8-text);
+}
+.oc-save-head, .oc-save-body, .oc-save-foot { padding: var(--sp-3) var(--sp-4); }
+.oc-save-head { border-bottom: 1px solid var(--line); }
+.oc-save-head h2 { font-size: var(--fs-heading); font-weight: 700; }
+.oc-save-body { display: grid; gap: var(--sp-3); overflow-y: auto; min-height: 0; overflow-wrap: anywhere; }
+.oc-save-list, .oc-destination, .oc-fields label { display: grid; gap: var(--sp-1); }
+.oc-save-list { margin-top: var(--sp-2); }
+.oc-save-dialog .button { min-height: 48px; white-space: normal; overflow-wrap: anywhere; }
+.oc-actions, .oc-path { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); }
+.oc-save-dialog .button.oc-location { justify-content: space-between; width: 100%; text-align: start; }
+.oc-location span:first-child { flex: 1; }
+.oc-location small { display: block; }
+.oc-fields { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--sp-2); }
+.oc-fields input, .oc-fields select { min-width: 0; width: 100%; min-height: 48px; }
+.oc-save-foot { justify-content: flex-end; border-top: 1px solid var(--line); }
+@media (max-width: 480px) {
+    .oc-fields { grid-template-columns: minmax(0, 1fr); }
+    .oc-save-head, .oc-save-body, .oc-save-foot { padding: var(--sp-2) var(--sp-3); }
+}
