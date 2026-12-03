@@ -8,6 +8,7 @@ from typing import cast
 from src.clinic import policy, pools, recipient_defaults, workflow
 from src.clinic.admin_dictation_access import _is_active_site_admin
 from src.clinic.models import ClinicDictation
+from src.clinic.recording_type import PRIVATE_TYPES
 from src.database import db
 from src.models import User
 
@@ -32,20 +33,9 @@ def may_submit_for_acceptance(subject: policy.Subject, dictation: ClinicDictatio
     )
 
 
-def decide(
+def _decide_grants(
     subject: policy.Subject, action: str, dictation: ClinicDictation
 ) -> policy.Decision:
-    """Evaluate one action on a server-loaded dictation with a base policy subject.
-
-    The assigned pool scopes the pool service's rules. A current author
-    membership can match an explicit central grant for that assigned pool.
-    """
-    restriction = policy.recording_type_denial(dictation, subject.user_id, action)
-    if restriction is not None:
-        return restriction
-    if dictation.is_report and action in ('view', 'play', 'correction_read'):
-        if _is_active_site_admin(db.session, db.session.get(User, subject.user_id)):
-            return policy.Decision(True, 'admin_full', visible=True)
     facts = policy.build_facts(dictation.recording_id, dictation.author_user_id)
     pool_id = dictation.pool_id
     result = pools.grants_for(subject.user_id, dictation)
@@ -69,4 +59,41 @@ def decide(
     if action == 'play' and entry is None and policy.routed_team_may_listen(subject.user_id, dictation):
         # Owner Q-F3: listen before the lease. Bound to this author; denies above still win.
         grants += (policy.Grant('author', frozenset({'play'}), author_ids=frozenset({facts.owner_id})),)
-    return policy.decide(replace(subject, grants=grants, denies=denies), action, facts)
+    return policy.decide_base(replace(subject, grants=grants, denies=denies), action, facts)
+
+
+def decide(
+    subject: policy.Subject, action: str, dictation: ClinicDictation
+) -> policy.Decision:
+    """Evaluate one action on a server-loaded dictation with a base policy subject.
+
+    The assigned pool scopes the pool service's rules. A current author
+    membership can match an explicit central grant for that assigned pool.
+    """
+    restriction = policy.recording_type_denial(dictation, subject.user_id, action)
+    if restriction is not None:
+        return restriction
+    if dictation.is_report and action in ('view', 'play', 'correction_read'):
+        if _is_active_site_admin(db.session, db.session.get(User, subject.user_id)):
+            return policy.Decision(True, 'admin_full', visible=True)
+    return _decide_grants(subject, action, dictation)
+
+
+def decide_opencloud_document_export(
+    subject: policy.Subject, dictation: ClinicDictation
+) -> policy.Decision:
+    """Decide voluntary OpenCloud document export across report and private recording types."""
+    if dictation is None or dictation.private_purge_at is not None:
+        return policy.Decision(False, 'not_found')
+    if not dictation.is_report:
+        owner = subject.user_id == dictation.author_user_id
+        if dictation.recording_type not in PRIVATE_TYPES or not owner:
+            return policy.Decision(False, 'private_recording_type', visible=owner)
+        view_decision = decide(subject, 'view', dictation)
+        if not view_decision.allowed:
+            return view_decision
+        return _decide_grants(subject, 'export', dictation)
+    view_decision = decide(subject, 'view', dictation)
+    if not view_decision.allowed:
+        return view_decision
+    return decide(subject, 'export', dictation)
