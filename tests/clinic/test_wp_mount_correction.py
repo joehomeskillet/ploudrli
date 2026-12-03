@@ -100,7 +100,9 @@ with app.app_context():
         status=workflow.TO_WRITE, audio_seconds=4))
     db.session.commit()
     dictation_id = dic.id
-    if len(sys.argv) > 5:
+    if sys.argv[5:] == ['--recording-typist']:
+        pools.add_author_member(pool.id, typist.id, actor_id=admin.id)
+    elif len(sys.argv) > 5:
         owner = user('files213', sys.argv[5])
         authors = ClinicAuthorPool(name='Diktatdateien', created_by=admin.id)
         db.session.add(authors)
@@ -192,6 +194,12 @@ def _live_correction_server(tmp, source, *extra):
 @pytest.fixture(scope="module")
 def live_server(tmp_path_factory):
     with _live_correction_server(tmp_path_factory.mktemp("w213"), SERVER) as server:
+        yield server
+
+
+@pytest.fixture(scope="module")
+def recording_typist_server(tmp_path_factory):
+    with _live_correction_server(tmp_path_factory.mktemp("recording-typist"), SERVER, "--recording-typist") as server:
         yield server
 
 
