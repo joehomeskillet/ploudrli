@@ -14,7 +14,7 @@ from flask_wtf.csrf import CSRFError, validate_csrf
 from wtforms.validators import ValidationError
 
 from src.api.auth import clinic_session_matches
-from src.clinic import keycloak_mappings as km
+from src.clinic import keycloak_mappings as km, opencloud_identity as identity
 from src.clinic.identity import ClinicAccountPolicy
 from src.database import db
 
@@ -45,8 +45,15 @@ def _actor() -> ClinicAccountPolicy:
         raise km.KeycloakMapError("unauthenticated")
     policy = db.session.get(ClinicAccountPolicy, current_user.id)
     if (not current_user.is_admin or policy is None or not policy.is_identity_admin
-            or policy.status != "active" or policy.must_change_password
-            or not clinic_session_matches(policy)):
+            or policy.status != "active" or policy.must_change_password):
+        raise km.KeycloakMapError("unauthorized")
+    if session.get("clinic_provider") == "keycloak":
+        link = db.session.get(identity.ClinicOpenCloudIdentity, current_user.id)
+        if (not identity.configured() or not link or not link.subject or link.issuer != identity.issuer()
+                or session.get("clinic_security_version") != policy.security_version
+                or not identity.admitted_session()):
+            raise km.KeycloakMapError("unauthorized")
+    elif not clinic_session_matches(policy):
         raise km.KeycloakMapError("unauthorized")
     return policy
 
