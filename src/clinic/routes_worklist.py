@@ -53,6 +53,14 @@ def layout_columns(metadata_fields: Sequence[ClinicMetadataField]) -> tuple[str,
 
 
 @dataclass(frozen=True)
+class EntrySnapshot:
+    """Coherent single-statement ASR and workflow state carried by ``load_entries``."""
+
+    asr_outcome: str
+    recording_status: str | None
+
+
+@dataclass(frozen=True)
 class WorklistEntry:
     """Server-loaded recording and its bound WorklistRow metadata (ISO UTC timestamps)."""
 
@@ -61,6 +69,7 @@ class WorklistEntry:
     pool_id: str | None = None
     metadata_xml: str | None = field(default=None, repr=False)
     worklist_eligible: bool = True
+    snapshot: EntrySnapshot | None = field(default=None, repr=False, compare=False)
 
 
 @dataclass(frozen=True)
