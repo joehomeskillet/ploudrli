@@ -102,6 +102,20 @@ describe('freiwilliger OpenCloud-Export', () => {
         expect(t.state.openUrl).toBe('');
         expect(t.request.mock.calls.filter(([, o]) => o?.method === 'POST')).toHaveLength(1);
     });
+    it('beendet einen unbestätigten Vorgang ohne Wiederholung oder Erfolgsmeldung', async () => {
+        const t = setup();
+        await browse(t);
+        t.request.mockResolvedValueOnce(ok({ state: 'checking' }));
+        await t.c.save();
+        t.request.mockResolvedValueOnce(ok({ state: 'unconfirmed', error: 'upload_unconfirmed' }));
+        await t.c.check();
+        expect(t.state.page).toBe('unconfirmed');
+        expect(t.state.savedName).toBeTruthy();
+        expect(t.state.message).toMatch(/Prüfen Sie den Zielordner/);
+        expect(t.state.openUrl).toBe('');
+        await t.c.repeat();
+        expect(t.request.mock.calls.filter(([, opts]) => opts?.method === 'POST')).toHaveLength(1);
+    });
     it('wiederholt bei fehlender Quittung nur auf Klick mit demselben Ziel, Namen und Auftragskennzeichen', async () => {
         const t = setup();
         await browse(t);

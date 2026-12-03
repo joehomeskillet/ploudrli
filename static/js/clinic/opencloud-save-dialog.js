@@ -40,7 +40,7 @@ export const OpenCloudSaveDialog = {
             if (dialog.value?.open) focusHeading();
         }
         watch(() => [props.version, props.dirty], () => { if (dialog.value?.open) c.changed(); });
-        watch(() => s.page, (page) => { if (page === 'saved' || page === 'checking') focusHeading(); });
+        watch(() => s.page, (page) => { if (['saved', 'checking', 'unconfirmed'].includes(page)) focusHeading(); });
         const returned = event => {
             if (event.origin === window.location.origin && event.data?.type === 'ploudrli-opencloud-connected')
                 void c.loginReturn(event.source);
@@ -105,16 +105,16 @@ export const OpenCloudSaveDialog = {
     <p v-if="s.page === 'loading'" role="status">Verbindung wird geprüft …</p>
     <p v-if="s.page === 'connect' && currentPath">Ausgewähltes Ziel: {{ currentPath }} / {{ s.filename }}</p>
     <p v-if="s.message" role="status" aria-live="polite">{{ s.message }}</p>
-    <div v-if="s.page === 'checking' || s.page === 'saved'" class="oc-destination"><strong>{{ s.savedName }}</strong><p>{{ s.savedPath }}</p></div>
+    <div v-if="['checking','saved','unconfirmed'].includes(s.page)" class="oc-destination"><strong>{{ s.savedName }}</strong><p>{{ s.savedPath }}</p></div>
   </div>
   <footer class="oc-actions oc-save-foot">
     <button type="button" class="button" :disabled="s.busy && ['sending','checking'].includes(s.page)" @click="close">
-      {{ ['sending','checking','saved'].includes(s.page) ? 'Schliessen' : 'Abbrechen' }}</button>
+      {{ ['sending','checking','saved','unconfirmed'].includes(s.page) ? 'Schliessen' : 'Abbrechen' }}</button>
     <button v-if="s.page === 'browse'" type="button" class="button primary" :disabled="!c.canSave()" @click="c.save()" data-testid="opencloud-save">Speichern</button>
     <button v-if="s.page === 'connect'" type="button" class="button primary" :disabled="s.busy" @click="c.connect()">Persönliches Konto verbinden</button>
     <button v-if="s.page === 'dirty'" type="button" class="button primary" @click="leave('edit')">Zur Bearbeitung</button>
     <button v-if="s.page === 'changed'" type="button" class="button primary" @click="leave('refresh')">Dokument neu laden</button>
-    <button v-if="s.page === 'unavailable'" type="button" class="button primary" @click="move(c.fresh)">Ablagen neu laden</button>
+    <button v-if="s.page === 'unavailable' || s.page === 'unconfirmed'" type="button" class="button primary" @click="move(c.fresh)">Ablagen neu laden</button>
     <button v-if="s.page === 'checking'" type="button" class="button" :class="{ primary: !s.canRepeat }" :disabled="s.busy" @click="c.check()">Status prüfen</button>
     <button v-if="s.page === 'checking' && s.canRepeat" type="button" class="button primary" :disabled="s.busy" @click="c.repeat()">Gleichen Speicherversuch wiederholen</button>
     <a v-if="s.page === 'saved' && s.openUrl" class="button primary" :href="s.openUrl" target="_blank" rel="noopener noreferrer">In OpenCloud öffnen</a>

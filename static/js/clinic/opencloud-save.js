@@ -179,6 +179,12 @@ export function openCloudSave({ state, request, source, uuid = () => crypto.rand
             operation = null;
             return show('saved');
         }
+        if (data?.state === 'unconfirmed' || error === 'upload_unconfirmed') {
+            state.savedPath = operation.path;
+            state.savedName = operation.filename;
+            operation = null;
+            return show('unconfirmed', 'OpenCloud konnte das Speichern nicht bestätigen. Prüfen Sie den Zielordner und die Datei, bevor Sie erneut speichern.');
+        }
         if (error === 'integration_disabled') return show('disabled', 'OpenCloud ist derzeit nicht freigegeben.');
         if (error === 'letterhead_invalid') {
             operation = null;
