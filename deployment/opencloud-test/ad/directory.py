@@ -46,6 +46,11 @@ ADDITIONAL_PEOPLE = {
     "patientenadministration": ("p-patientenadmin", "Ramona", "Jakob"),
     "kueche": ("p-kueche", "Tobias", "Gasser"),
 }
+# Only these five additions join the original clinical group. The application
+# group command also checks the independently versioned persona roster.
+CLINICAL_PERSONAS = set(PERSONAS) | {
+    "fachstelle_anmeldung_beratung", "tagesklinik", "klinikapotheke", "sporttherapie", "kunsttherapie",
+}
 PERSONAS.update({role: sam for role, (sam, _, _) in ADDITIONAL_PEOPLE.items()})
 PERSON_NAMES = {sam: (given, family) for sam, given, family in ADDITIONAL_PEOPLE.values()}
 READERS = ["oc-kc-reader", "oc-ldap-reader"]
@@ -81,7 +86,7 @@ def app_groups(req):
     if (req["sams"] != PERSONAS or set(identifiers) != set(PERSONAS)
             or set(desired) != {"AP-OpenCloud", "AP-Ploudrli"}
             or set(desired["AP-OpenCloud"]) != set(PERSONAS)
-            or len(set(desired["AP-Ploudrli"])) != 17 or not set(desired["AP-Ploudrli"]) <= set(PERSONAS)):
+            or set(desired["AP-Ploudrli"]) != CLINICAL_PERSONAS):
         raise ValueError("Unexpected persona roster")
 
     def read(dn, object_class):
@@ -104,6 +109,7 @@ def app_groups(req):
         return row
 
     groups, changes, live_people = {}, [], {}
+    account_names = {**PERSONAS, ADMIN: ADMIN}
     db.transaction_start()
     try:
         for dn in (OU, PEOPLE, SERVICES, GROUP_BASE):
@@ -113,8 +119,13 @@ def app_groups(req):
             if guid(row) != identifiers[persona]:
                 raise ValueError("Test user GUID mismatch")
             live_people[str(row.dn).casefold()] = persona
+        operator = user(ADMIN, PEOPLE)
+        if guid(operator) != req["operator_guid"]:
+            raise ValueError("Technical operator GUID differs from the current AD seed")
+        live_people[str(operator.dn).casefold()] = ADMIN
         service = user("oc-ldap-reader", SERVICES)
         for name, members in sorted(desired.items()):
+            expected = set(members) | {ADMIN}
             dn = f"CN={name},{GROUP_BASE}"
             matches = db.search(base=BASE, expression="(sAMAccountName=%s)" % ldb.binary_encode(name),
                                 attrs=["distinguishedName"])
@@ -136,21 +147,25 @@ def app_groups(req):
                     raise ValueError("Foreign members in test group")
                 return {live_people[m] for m in current}
             actual = observed(group)
-            if actual - set(members):
+            if actual - expected:
                 raise ValueError("Unexpected members in test group")
-            missing = sorted(set(members) - actual)
+            missing = sorted(expected - actual)
             if missing:
-                changes.append({"add_to": name, "persona_ids": missing})
+                changes.append({"add_to": name, "persona_ids": [p for p in missing if p != ADMIN],
+                                "technical_sAMAccountNames": [ADMIN] if ADMIN in missing else []})
                 if apply:
-                    db.add_remove_group_members(name, [PERSONAS[p] for p in missing],
+                    db.add_remove_group_members(name, [account_names[p] for p in missing],
                                                 member_types=["user"], member_base_dn=PEOPLE)
                     actual = observed(read(dn, "group"))
-            if apply and actual != set(members):
+            if apply and actual != expected:
                 raise ValueError("Membership readback differs from target")
             groups[name] = {"dn": dn, "objectGUID": guid(group) if group is not None else None,
                             "groupType": int(group["groupType"][0]) if group is not None else None,
-                            "persona_ids": sorted(actual), "sAMAccountNames": sorted(PERSONAS[p] for p in actual)}
+                            "persona_ids": sorted(actual - {ADMIN}),
+                            "technical_sAMAccountNames": [ADMIN] if ADMIN in actual else [],
+                            "sAMAccountNames": sorted(account_names[p] for p in actual)}
         result = {"groups": groups, "changes": changes,
+                  "technical_operator": {"sAMAccountName": ADMIN, "objectGUID": guid(operator), "dn": str(operator.dn)},
                   "excluded_bind_account": {"sAMAccountName": "oc-ldap-reader", "objectGUID": guid(service),
                                             "dn": str(service.dn), "member_of_either_app_group": False}}
         if apply:

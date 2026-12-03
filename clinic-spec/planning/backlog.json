@@ -3,6 +3,55 @@
   "policy": "skip_external_blocked_task_continue_independent_work",
   "tasks": [
     {
+      "id": "UX-HANDY-A1",
+      "title": "Handyaufnahme ohne irreführenden Tastaturhinweis bedienen",
+      "depends_on": [],
+      "requirements": [],
+      "tests": [],
+      "implementation_inputs": "Ohne WebHID zeigt Chromium im Touch-Rekorder wie auf dem Originalbild «Verwenden Sie die Tastatur». Zuständig sind static/js/clinic/handmic-webhid.js und static/js/clinic/compose-recording.js. Prüfgrundlage: tests/clinic/browser/test_mobile_recorder_only.py::test_pause_leave_resume_and_send.",
+      "deliverable": "Bei Touch ohne Handmikrofon sind Start, Pause, Fortsetzen und Beenden verständlich. Desktop-Tastatur und unterstützte Handmikrofone separat prüfen. Auf echtem iPhone offen: M1 zwei Sätze sprechen, beenden, dieselbe Aufnahme wiederfinden und abhören; M2 Satz A, Pause, Satz B, beide hörbar und Pausenzeit aus der Aufnahmedauer ausgeschlossen. Nachrangig B1: Dauer ausdrücklich als Aufnahmedauer benennen, tatsächliches Versandziel und Versandstatus trennen, «Beenden und speichern» nur bei unmittelbarer Speicherung. Beschriftungen in Schweizer Hochdeutsch.",
+      "status": "not_started",
+      "needs_production_access": false,
+      "real_lab_evidence_required": true,
+      "evidence": "Handyaufnahme-Review vom 03.12.2026, Kandidat d55ae0c50: sieben Originalbilder, zwölf vom Auftraggeber zitierte KI-Perspektiven und gesonderte synthetische Chromium-Proben. Physischer iPhone-Betrieb offen. Download Ploudrli-Handyaufnahme-Review.md, SHA-256 5e8cbe15d55c3276c945dc8735c8380faabf52ed081ae7eeb1eecaef33a9ad55."
+    },
+    {
+      "id": "UX-HANDY-A2",
+      "title": "iOS-Bildschirmwarnung nur während derselben aktiven Aufnahme anzeigen",
+      "depends_on": [],
+      "requirements": [],
+      "tests": [],
+      "implementation_inputs": "Die Warnung blieb im Original neben «Aufnahme gespeichert» sichtbar. In Chromium löste ein simuliertes spätes Scheitern der iOS-Stummwiedergabe nach bestätigtem Upload den Hinweis aus. Zuständig: static/js/modules/composables/audio.js. Netzprobe: tests/clinic/browser/test_v8_recorder_adapter.py::test_only_attested_managed_browser_retains_take_when_network_drops.",
+      "deliverable": "Priorität 1. Nach dem Speichern verschwindet der alte Hinweis, auch wenn die Rückmeldung verspätet eintrifft. Berechtigte Warnungen für die nächste Aufnahme bleiben möglich. Auf echtem iPhone offen: M3 Benachrichtigung, Appwechsel und Sperre einzeln auslösen und Ton vor/nach dem Ereignis abhören. M4 bei langsamem oder fehlendem Netz beenden, lokale Sicherung, Serverquittung und Übergabe unterscheiden, kontrolliert wiederholen und genau eine Aufnahme belegen. M5 nach Quittung verlassen und wiederkehren, keine alte Warnung, korrekter Verarbeitungsstatus.",
+      "status": "not_started",
+      "needs_production_access": false,
+      "real_lab_evidence_required": true
+    },
+    {
+      "id": "UX-HANDY-A3",
+      "title": "Sitzungszusammenfassungen ohne oder mit wenigen Angaben verständlich anzeigen",
+      "depends_on": [],
+      "requirements": [],
+      "tests": [],
+      "implementation_inputs": "Das Original zeigt alle sieben Sitzungsrubriken mit «Nicht genannt». Audio und Transkript der Bildfolge fehlen. Die Standardvorlage lässt unbelegte Abschnitte weg; persönliche oder zentrale Vorgaben können abweichen. Quellen: src/clinic/prompts.py, src/clinic/dictation_summary.py, static/js/clinic/dictation-summary-ui.js. Prüfgrundlagen: tests/clinic/test_summary_de_prompts.py und tests/clinic/test_summary_everywhere.py.",
+      "deliverable": "Mit synthetischen Diktaten wirksame Vorlage, gespeicherte Transkriptrevision und Zusammenfassung vergleichen. Eine kurze Leeranzeige fachlich entscheiden. Teilweise belegte Angaben, Verneinungen und Unsicherheit sichtbar erhalten. Auf Anzeigeänderungen dürfen weder ungesagte Inhalte noch Änderungen an Audio, gespeicherten Texten oder Dokumentdownloads folgen. M6 bei leerem, teilweise gefülltem und langem Ergebnis auf echtem iPhone gemeinsam mit UX-HANDY-A4 abnehmen.",
+      "status": "not_started",
+      "needs_production_access": false,
+      "real_lab_evidence_required": true
+    },
+    {
+      "id": "UX-HANDY-A4",
+      "title": "Lange Zusammenfassungen am Abschlussknopf vorbei vollständig lesen",
+      "depends_on": [],
+      "requirements": [],
+      "tests": [],
+      "implementation_inputs": "Das Original zeigt Text hinter «Weitere Aufnahme starten» beim Scrollen und eine lesbare Schlusszeile danach. Chromium mit 320/390 px und 100/200 % CSS-Schrift bestätigte Zwischenüberdeckung bei grosser Schrift. Am Scrollende war die letzte Zeile in 4/4 Kombinationen erreichbar (38 px Abstand). Quellen: static/css/clinic-v8.css, static/js/clinic/compose-recording.js. Bestehende Probe: tests/clinic/test_summary_everywhere.py::test_phone_saved_screen_waits_for_summary_then_shows_it.",
+      "deliverable": "M6 auf echtem iPhone offen: bei Standardschrift, grosser Systemschrift und Safari-Seitenzoom bis 200 % jede Zeile lesen und die Folgeaktion erreichen. Leere, teilweise gefüllte und lange Zusammenfassungen prüfen. Eine Platzierung im normalen Lesefluss erproben. Sichtbarer Fokus und mind. 48 px pro Touchaktion. Nachrangig B2: in der mobilen Liste Titelzeit und zweite Zeitangabe mit einer Aufnahme über den Minutenwechsel prüfen (Bild: 18:37/18:38). Doppelte Angaben zusammenfassen oder verschiedene Zeitpunkte beschriften; Buttons beim Verdichten gross lassen.",
+      "status": "not_started",
+      "needs_production_access": false,
+      "real_lab_evidence_required": true
+    },
+    {
       "id": "UX-PRIVAT-BREITE",
       "title": "Ergebnis einer privaten Aufnahme auf dem Desktop über die verfügbare Breite anzeigen",
       "depends_on": [],
