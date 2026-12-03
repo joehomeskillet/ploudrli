@@ -2,6 +2,8 @@
 
 import json
 import shlex
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -27,7 +29,28 @@ def test_capture_flags_and_isolation(tmp_path, monkeypatch):
 
 
 @pytest.fixture
-def schedule(tmp_path, monkeypatch):
+def rtk_path(tmp_path, monkeypatch):
+    # CI exercises the scheduler with real children, independently of host RTK.
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    git = shutil.which("git")
+    assert git is not None, "The release runner tests need Git"
+    (bindir / "git").symlink_to(Path(git).resolve())
+    wrapper = bindir / "rtk"
+    wrapper.write_text('#!/bin/sh\nexec "$@"\n')
+    wrapper.chmod(0o700)
+    monkeypatch.setenv("PATH", str(bindir))
+
+
+def test_rtk_shim_preserves_real_git_arguments(rtk_path):
+    value = subprocess.check_output(
+        ["rtk", "git", "-c", "release.probe=value with spaces", "config", "--get", "release.probe"], text=True
+    )
+    assert value.strip() == "value with spaces"
+
+
+@pytest.fixture
+def schedule(tmp_path, monkeypatch, rtk_path):
     root = tmp_path / "source"
     root.mkdir()
     out = tmp_path / "release"
