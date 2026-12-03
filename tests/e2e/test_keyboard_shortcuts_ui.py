@@ -4,8 +4,10 @@
 then g+s and g+d, and checks that page's help. ``test_focus_typing_and_stored_shortcut_preference``
 checks that a focused account field keeps the keys as text, that Enter activates
 the focused preferences control, and that the saved shortcut setting turns the
-keys off and on again. The organizer-shell list, player and sidebar cases are
-in tests/e2e/historical/keyboard_shortcuts_ui.py.reference and are not collected.
+keys off and on again. ``test_the_phone_layout_has_no_shortcuts`` checks that at
+phone width (390x844) ``/account`` is desktop-only with no account menu offered
+and ``?`` does nothing. The organizer-shell list, player and sidebar cases are in
+tests/e2e/historical/keyboard_shortcuts_ui.py.reference and are not collected.
 
 It runs only with SPEAKR_BROWSER_SMOKE=1 against a running Ploudrli at
 SPEAKR_BASE_URL. With SPEAKR_E2E_SHOTS set, screenshots are saved in that directory.
@@ -474,4 +476,29 @@ def test_the_help_in_every_theme(browser, desk, theme, dark):
     finally:
         if session.page.url.startswith(BASE):
             session.set_prefs(ui_theme="default", dark_mode=False)
+        session.close()
+
+
+def test_the_phone_layout_has_no_shortcuts(browser, desk):
+    """At phone width (390x844), /account is desktop-only with no account menu and ? does nothing."""
+    session = App(browser, PHONE)
+    try:
+        page = session.page
+        page.goto(f"{BASE}/account")
+        heading = page.get_by_role("heading", name="Diese Seite ist nur am Computer verfügbar.", exact=True)
+        heading.wait_for(state="visible", timeout=WAIT)
+        back = page.get_by_role("link", name="Zur Aufnahme", exact=True)
+        playwright_api.expect(back).to_be_visible(timeout=WAIT)
+        playwright_api.expect(page.locator("[data-user-menu-toggle]")).not_to_be_visible()
+        playwright_api.expect(page.locator("[data-shortcuts-help]")).not_to_be_visible()
+
+        session.blur()
+        session.press("?")
+        assert page.url == f"{BASE}/account"
+        playwright_api.expect(heading).to_be_visible()
+        playwright_api.expect(back).to_be_visible()
+        assert page.locator(HELP).count() == 0
+        session.nothing_opened("phone account")
+        session.check("phone account", utilities=False)
+    finally:
         session.close()
