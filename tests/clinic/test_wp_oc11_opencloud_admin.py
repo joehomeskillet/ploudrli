@@ -16,7 +16,7 @@ from flask_login import LoginManager
 from flask_wtf.csrf import CSRFProtect, generate_csrf
 from sqlalchemy.exc import SQLAlchemyError
 
-from src.app import app, db
+from src.app import app as suite_app, db
 from src.clinic.identity import ClinicAccountPolicy
 from src.clinic.opencloud_settings import (
     SETTING_KEY,
@@ -38,29 +38,18 @@ _SECRET = "OC11-SYNTHETIC-SECRET"
 _ORIGIN = "https://oc11.invalid"
 
 
-@pytest.fixture(autouse=True)
-def _quiet_operator_config(monkeypatch):
-    for key in _CONFIG_KEYS:
-        monkeypatch.delitem(app.config, key, raising=False)
-        monkeypatch.delenv(key, raising=False)
-    yield
-    with app.app_context():
-        db.session.rollback()
-        SystemSetting.query.filter_by(key=SETTING_KEY).delete(synchronize_session=False)
-        db.session.commit()
-
-
 @pytest.fixture
-def endpoint_app():
+def endpoint_app(monkeypatch, tmp_path):
     test_app = Flask("oc11-opencloud")
-    test_app.config.update(app.config)
-    test_app.config["TESTING"] = True
-    test_app.config["SECRET_KEY"] = "oc11-synthetic-secret"
-    test_app.config["WTF_CSRF_ENABLED"] = True
-    test_app.config["WTF_CSRF_CHECK_DEFAULT"] = False
+    test_app.config.update(
+        TESTING=True, SECRET_KEY="oc11-synthetic-secret", WTF_CSRF_ENABLED=True,
+        WTF_CSRF_CHECK_DEFAULT=False, SQLALCHEMY_DATABASE_URI="sqlite:///" + str(tmp_path / "oc11.db"),
+    )
     for key in _CONFIG_KEYS:
-        test_app.config.pop(key, None)
+        monkeypatch.delenv(key, raising=False)
     db.init_app(test_app)
+    with test_app.app_context():
+        db.create_all()
     login_manager = LoginManager(test_app)
 
     @login_manager.user_loader
@@ -75,6 +64,13 @@ def endpoint_app():
         return jsonify(csrf_token=generate_csrf())
 
     return test_app
+
+
+def test_http_fixture_owns_its_database(endpoint_app):
+    with suite_app.app_context():
+        suite_database = db.engine.url
+    with endpoint_app.app_context():
+        assert db.engine.url != suite_database
 
 
 def _user(*, admin, status="active"):
@@ -111,49 +107,49 @@ def _client(test_app, user_id=None):
     ("https://oc11.invalid/.", ""),
     ("", ""),
 ])
-def test_base_url_is_a_bare_https_origin_or_empty(monkeypatch, raw, expected):
-    monkeypatch.setitem(app.config, "OPENCLOUD_BASE_URL", raw)
-    with app.app_context():
+def test_base_url_is_a_bare_https_origin_or_empty(endpoint_app, monkeypatch, raw, expected):
+    monkeypatch.setitem(endpoint_app.config, "OPENCLOUD_BASE_URL", raw)
+    with endpoint_app.app_context():
         assert base_url() == expected
 
 
-def test_config_wins_over_environment_and_env_is_the_fallback(monkeypatch):
+def test_config_wins_over_environment_and_env_is_the_fallback(endpoint_app, monkeypatch):
     monkeypatch.setenv("OPENCLOUD_BASE_URL", "https://from-env.invalid")
-    with app.app_context():
+    with endpoint_app.app_context():
         assert base_url() == "https://from-env.invalid"
-    monkeypatch.setitem(app.config, "OPENCLOUD_BASE_URL", "https://from-config.invalid")
-    with app.app_context():
+    monkeypatch.setitem(endpoint_app.config, "OPENCLOUD_BASE_URL", "https://from-config.invalid")
+    with endpoint_app.app_context():
         assert base_url() == "https://from-config.invalid"
 
 
-def test_ca_bundle_is_a_file_or_true_and_never_false(tmp_path, monkeypatch):
+def test_ca_bundle_is_a_file_or_true_and_never_false(endpoint_app, tmp_path, monkeypatch):
     ca = tmp_path / "ca.pem"
     ca.write_text("synthetic\n", encoding="utf-8")
-    monkeypatch.setitem(app.config, "OPENCLOUD_CA_FILE", str(ca))
-    with app.app_context():
+    monkeypatch.setitem(endpoint_app.config, "OPENCLOUD_CA_FILE", str(ca))
+    with endpoint_app.app_context():
         assert ca_bundle() == str(ca)
         assert ca_bundle() is not False
-    monkeypatch.setitem(app.config, "OPENCLOUD_CA_FILE", str(tmp_path / "missing.pem"))
-    with app.app_context():
+    monkeypatch.setitem(endpoint_app.config, "OPENCLOUD_CA_FILE", str(tmp_path / "missing.pem"))
+    with endpoint_app.app_context():
         assert ca_bundle() is True
-    monkeypatch.setitem(app.config, "OPENCLOUD_CA_FILE", "false")
-    with app.app_context():
+    monkeypatch.setitem(endpoint_app.config, "OPENCLOUD_CA_FILE", "false")
+    with endpoint_app.app_context():
         assert ca_bundle() is True
 
 
-def test_enabled_is_off_until_the_flag_and_a_usable_origin_exist(monkeypatch, tmp_path):
-    with app.app_context():
+def test_enabled_is_off_until_the_flag_and_a_usable_origin_exist(endpoint_app, monkeypatch, tmp_path):
+    with endpoint_app.app_context():
         assert stored_enabled() is False
         assert enabled() is False
         assert admin_view()["status"] == "origin_missing"
-    monkeypatch.setitem(app.config, "OPENCLOUD_BASE_URL", _ORIGIN)
-    with app.app_context():
+    monkeypatch.setitem(endpoint_app.config, "OPENCLOUD_BASE_URL", _ORIGIN)
+    with endpoint_app.app_context():
         persist_enabled(True)
         assert SystemSetting.get_setting(SETTING_KEY, False) is True
         assert enabled() is True
         assert admin_view()["status"] == "ready"
-    monkeypatch.setitem(app.config, "OPENCLOUD_CA_FILE", str(tmp_path / "missing.pem"))
-    with app.app_context():
+    monkeypatch.setitem(endpoint_app.config, "OPENCLOUD_CA_FILE", str(tmp_path / "missing.pem"))
+    with endpoint_app.app_context():
         assert enabled() is False
         assert admin_view()["status"] == "ca_missing"
         assert ca_bundle() is True
@@ -174,7 +170,7 @@ def test_get_is_admin_only_and_does_not_write_or_dial(endpoint_app, monkeypatch)
         raise AssertionError("network")
 
     monkeypatch.setattr(urllib.request, "urlopen", refuse_network)
-    with app.app_context():
+    with endpoint_app.app_context():
         admin = _user(admin=True)
         author = _user(admin=False)
         revoked = _user(admin=True, status="disabled")
@@ -202,7 +198,7 @@ def test_get_is_admin_only_and_does_not_write_or_dial(endpoint_app, monkeypatch)
     assert body["status"] == "origin_invalid"
     raw = response.get_data(as_text=True)
     assert _SECRET not in raw
-    with app.app_context():
+    with endpoint_app.app_context():
         assert SystemSetting.query.filter_by(key=SETTING_KEY).count() == 0
 
 
@@ -217,18 +213,18 @@ def test_get_is_admin_only_and_does_not_write_or_dial(endpoint_app, monkeypatch)
     {},
 ])
 def test_patch_rejects_anything_except_a_strict_boolean(endpoint_app, payload):
-    with app.app_context():
+    with endpoint_app.app_context():
         admin_id = _user(admin=True).id
     client, headers = _client(endpoint_app, admin_id)
     response = client.patch(PREFIX, json=payload, headers=headers)
     assert response.status_code == 400
     assert response.get_json()["code"] == "invalid"
-    with app.app_context():
+    with endpoint_app.app_context():
         assert stored_enabled() is False
 
 
 def test_patch_requires_csrf_and_a_usable_origin(endpoint_app, monkeypatch, tmp_path: Path):
-    with app.app_context():
+    with endpoint_app.app_context():
         admin_id = _user(admin=True).id
     client, headers = _client(endpoint_app, admin_id)
     missing = client.patch(PREFIX, json={"enabled": True})
@@ -260,18 +256,19 @@ def test_patch_requires_csrf_and_a_usable_origin(endpoint_app, monkeypatch, tmp_
     assert str(ca) not in turned_on.get_data(as_text=True)
     with endpoint_app.app_context():
         assert enabled() is True
-    with app.app_context():
-        assert SystemSetting.query.filter_by(key=SETTING_KEY).one().value == "true"
+        with db.engine.connect() as connection:
+            value = connection.execute(db.select(SystemSetting.value).where(SystemSetting.key == SETTING_KEY)).scalar_one()
+        assert value == "true"
     turned_off = client.patch(PREFIX, json={"enabled": False}, headers=headers)
     assert turned_off.status_code == 200
     assert turned_off.get_json()["enabled"] is False
     assert turned_off.get_json()["status"] == "off"
-    with app.app_context():
+    with endpoint_app.app_context():
         assert enabled() is False
 
 
 def test_failed_commit_does_not_keep_the_flag(endpoint_app, monkeypatch):
-    with app.app_context():
+    with endpoint_app.app_context():
         admin_id = _user(admin=True).id
     monkeypatch.setitem(endpoint_app.config, "OPENCLOUD_BASE_URL", _ORIGIN)
 
@@ -285,5 +282,5 @@ def test_failed_commit_does_not_keep_the_flag(endpoint_app, monkeypatch):
     assert response.get_json()["code"] == "dependency_unavailable"
     assert "database refused" not in response.get_data(as_text=True)
     monkeypatch.undo()
-    with app.app_context():
+    with endpoint_app.app_context():
         assert stored_enabled() is False
