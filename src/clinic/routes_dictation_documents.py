@@ -42,7 +42,7 @@ def _error(status, code, **extra):
 
 def _visible(dictation_id):
     """The dictation when the caller may read its document, else 404."""
-    row = db.session.get(ClinicDictation, str(dictation_id))
+    row = db.session.get(ClinicDictation, str(dictation_id), populate_existing=True)
     if row is None or not document_job.may_use(current_user, 'view', row):
         abort(404)
     return row
@@ -101,7 +101,7 @@ def _state(row, edit):
         },
         'transcript_revision_id': head.id if head is not None else None,
         'may_edit': bool(edit),
-        'may_export': bool(document_job.may_use(current_user, 'export', row)),
+        'may_export': bool(document_job.may_export_opencloud_document(current_user, row, document=doc)),
         'may_generate': bool(edit and template is not None and _usable_head(row) is not None
                              and local_model_ready()),
     }
