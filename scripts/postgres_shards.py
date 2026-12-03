@@ -46,9 +46,14 @@ def junit_results(directory):
         for child in case:
             if child.tag in {"failure", "error", "skipped"}:
                 statuses.append("xfail" if child.get("type") == "pytest.xfail" else child.tag)
-        if len(statuses) > 1:
+        if len(statuses) <= 1:
+            status = statuses[0] if statuses else "pass"
+        elif statuses in (["skipped", "error"], ["xfail", "error"], ["error", "error"]):
+            # pytest appends a failing teardown to a skipped call or a setup error.
+            status = "error"
+        else:
             raise ValueError(f"{directory.name}: ambiguous JUnit testcase status")
-        results[props[0].get("value")].append(statuses[0] if statuses else "pass")
+        results[props[0].get("value")].append(status)
 
     resolved = {}
     for node, rows in results.items():
