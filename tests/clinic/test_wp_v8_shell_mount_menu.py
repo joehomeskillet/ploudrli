@@ -19,6 +19,7 @@ import pytest
 
 from test_audit_live_draft_picker_browser import AUTHOR, _create, draft_app as _draft_app
 from test_wp_mount_correction import _login as _login_author
+from test_wp_mount_correction import recording_typist_server
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -107,16 +108,15 @@ def test_view_reachable_by_entry_and_by_hash_route(live_server, hash_route, root
 
 
 @pytest.mark.parametrize("width,height", [(1440, 900), (820, 844), (390, 844)])
-def test_recording_entry_matches_the_current_view(live_server, width: int, height: int) -> None:
+def test_recording_entry_matches_the_current_view(recording_typist_server, width: int, height: int) -> None:
     from playwright.sync_api import expect, sync_playwright
 
-    base, dictation = live_server
+    base, _ = recording_typist_server
+    preflight = base + "/api/clinic/v1/recording-takes/preflight"
     with sync_playwright() as p:
         browser = _launch(p)
         try:
             page = _login(browser, base, width, height)
-            _stub(page, dictation)
-            page.route("**/api/clinic/v1/recording-takes/preflight", lambda route: route.fulfill(json={"routable": True}))
             mobile = width < 768
             page.goto(base if mobile else base + "/#/aufnahmen")
             _mounted(page)
@@ -132,7 +132,9 @@ def test_recording_entry_matches_the_current_view(live_server, width: int, heigh
                 expect(new).to_be_hidden()
                 expect(worklist.get_by_role("link", name="Aufnahme starten", exact=True)).to_have_count(0)
                 page.get_by_test_id("nav-recordings").click()
-            start.click()
+            with page.expect_response(preflight, timeout=5000) as permission:
+                start.click()
+            assert permission.value.ok and permission.value.json().get("routable") is True
             _mounted(page)
             recorder_start = page.get_by_role("button").and_(page.get_by_test_id("rec-begin"))
             expect(recorder_start).to_be_visible()
@@ -144,7 +146,9 @@ def test_recording_entry_matches_the_current_view(live_server, width: int, heigh
             expect(templates.get_by_role("radio")).to_have_count(4)
             expect(templates.get_by_test_id("rec-start").get_by_role("radio")).to_be_checked()
             expect(new).to_be_hidden()
-            page.reload()
+            with page.expect_response(preflight, timeout=5000) as permission:
+                page.reload()
+            assert permission.value.ok and permission.value.json().get("routable") is True
             _mounted(page)
             expect(recorder_start).to_be_visible()
             expect(recorder_start).to_be_enabled()

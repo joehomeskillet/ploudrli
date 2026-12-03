@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 from uuid import uuid4
 
-from playwright.sync_api import APIResponse, Browser, expect
+from playwright.sync_api import APIResponse, Browser, Locator, expect
 
 import v8_browser_support as support
 
@@ -221,15 +221,21 @@ def test_fachrechte_denies_and_allows_each_action_independently(
 
         actor_page = actor.new_page()
 
-        def open_dictation(view: str) -> None:
+        def dictation_tab(view: str) -> Locator:
             actor_page.goto(base + "/#/aufnahmen")
             actor_page.get_by_test_id("open-link").click()
-            actor_page.get_by_test_id(f"clinic-dictation-link-{view}").click()
+            return actor_page.get_by_test_id(f"clinic-dictation-link-{view}")
 
-        open_dictation("review")
+        review = dictation_tab("review")
+        with actor_page.expect_event("requestfinished", predicate=lambda req: (
+            req.method == "GET" and req.url == path + "/acceptance-policy"
+        )) as policy_read:
+            review.click()
+        response = policy_read.value.response()
+        assert response is not None and response.status == 200
         expect(actor_page.get_by_role("region", name="Entscheidung", exact=True)).to_be_visible()
         expect(actor_page.get_by_role("button", name=ACTIONS["archive"], exact=True)).to_have_count(0)
-        open_dictation("detail")
+        dictation_tab("detail").click()
         expect(actor_page.get_by_test_id("detail-header")).to_be_visible()
         reopen = actor_page.get_by_role("button", name=ACTIONS["reopen"], exact=True)
         expect(reopen).to_have_count(0)
@@ -255,7 +261,7 @@ def test_fachrechte_denies_and_allows_each_action_independently(
         row = recording()
         assert_other_actions_denied()
 
-        open_dictation("detail")
+        dictation_tab("detail").click()
         expect(reopen).to_be_enabled()
         assert set(detail()["allowed_actions"]) == set(before["allowed_actions"]) | {"reopen"}
         assert _check(post(path + "/leases", {})).json()["holder_user_id"] == user_id
