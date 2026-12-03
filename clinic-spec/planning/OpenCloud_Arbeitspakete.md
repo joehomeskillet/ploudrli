@@ -1,10 +1,10 @@
 # OpenCloud-Arbeitspakete
 
-Planungsstand der ursprünglichen Aufträge. Der lokale Auslieferungsstand führt die tatsächlich ausgeführten Prüfungen im [Betriebshandbuch](../../deployment/opencloud-test/README.md#umfang).
+Die Tabelle zeigt den Prüfstand vom 3. Dezember 2026. Die Einzelaufträge darunter enthalten den ursprünglichen Auftrag und seine Abnahmekriterien. [Betriebshandbuch](../../deployment/opencloud-test/README.md#umfang) · [Browserablauf](../evidence/opencloud-product-browser.json) · [Gruppenzuordnung](../evidence/opencloud/produkt-gruppenzuordnung.json)
 
 Lesepaket für alle Aufträge: `AGENTS.md`, `clinic-spec/CLAUDE.md` und [Spezifikation mit HTTP-Vertrag](../docs/21_OpenCloud_Testumgebung_und_Export.md). [Maschinenlesbare Einzelaufträge](opencloud-wps.json).
 
-Pro Auftrag gilt ein eigener Worktree auf der geprüften Projektbasis. Die Zeit ist reine Umsetzung ohne Gate, Bild-/Sprachmodell oder Betreiberwartezeit. Befehle laufen im Repository-Stamm mit `rtk`. Die Standardgates und der WP-Bericht bleiben verbindlich. Bei neuen Dateien sind Routenregistrierung, erforderliche Schemaänderungen und die im Auftrag genannten Tests Teil des Ergebnisses. Status «Testaufbau» und «Testdaten» bezeichnen den Bereich; bestandene Einzelprüfungen stehen im SDD. Der Bereich «Leser belegt, Katalog offen» übernimmt nur die bereits geschriebene Verzeichnis-Quittung. Katalog, Zuordnung, Administration und Live-Abnahme bleiben offen. Unabhängige Pakete dürfen nach ihren Vorgängern parallel laufen. Für denselben Renderer, dieselbe Routenregistrierung oder dieselbe sichtbare Komponente arbeitet jeweils nur ein Paket.
+Pro Auftrag gilt ein eigener Worktree auf der geprüften Projektbasis. Die Zeit ist reine Umsetzung ohne Gate, Bild-/Sprachmodell oder Betreiberwartezeit. Befehle laufen im Repository-Stamm mit `rtk`. Die Standardgates und der WP-Bericht bleiben verbindlich. Bei neuen Dateien sind Routenregistrierung, erforderliche Schemaänderungen und die im Auftrag genannten Tests Teil des Ergebnisses. Status «Testaufbau» und «Testdaten» bezeichnen den Bereich; bestandene Einzelprüfungen stehen im SDD. Unabhängige Pakete dürfen nach ihren Vorgängern parallel laufen. Für denselben Renderer, dieselbe Routenregistrierung oder dieselbe sichtbare Komponente arbeitet jeweils nur ein Paket.
 
 | WP | Ergebnis | Vorgänger | Min. | Bereich |
 | --- | --- | --- | ---: | --- |
@@ -19,24 +19,24 @@ Pro Auftrag gilt ein eigener Worktree auf der geprüften Projektbasis. Die Zeit 
 | [OC-09](#oc-09) | Lokale Diktate und Videoclips | 08 | 75 | Testdaten |
 | [OC-10](#oc-10) | Paket, optionale Testbefüllung und Persistenz | 06, 09 | 60 | Testdaten |
 | [OC-15v](#oc-15v) | HTML-Vorlagen und Persona-Aufgaben | 02, 06 | 75 | Gestaltungsvorlage |
-| [OC-11](#oc-11) | Andere Dienste und Konfigurationsstatus | 05, 15v | 55 | Produkt offen |
-| [OC-12a](#oc-12a) | Zusätzlichen Keycloak-Login an lokale ID binden | 04, 11 | 80 | Produkt offen |
-| [OC-12b](#oc-12b) | Persönliche Verbindung und Tokenablage | 12a | 75 | Produkt offen |
-| [OC-12c](#oc-12c) | Zugängliche Vaults und eingehende Freigaben | 12b, 06 | 65 | Produkt offen |
-| [OC-12d](#oc-12d) | Unterordner, Pfad und effektive Rechte | 12c | 65 | Produkt offen |
-| [OC-12e](#oc-12e) | Bestätigte Version als Markdown oder Word | 11 | 50 | Produkt offen |
-| [OC-13](#oc-13) | Konfliktfreier DAV-Abschluss | 12d, 12e | 80 | Produkt offen |
-| [OC-14](#oc-14) | Operation, Doppelklick und Statusklärung | 13 | 75 | Produkt offen |
-| [OC-15a](#oc-15a) | Dokumentkarte und Popup-Navigation | 12d, 12e, 15v | 80 | Produkt offen |
-| [OC-15b](#oc-15b) | Format, Speichern, Fehler und Wiederfinden | 14, 15a | 60 | Produkt offen |
+| [OC-11](#oc-11) | Andere Dienste und Konfigurationsstatus | 05, 15v | 55 | Im Produktkandidaten geprüft |
+| [OC-12a](#oc-12a) | Zusätzlichen Keycloak-Login an lokale ID binden | 04, 11 | 80 | Browseranmeldung und Ablehnung geprüft |
+| [OC-12b](#oc-12b) | Persönliche Verbindung und Tokenablage | 12a | 75 | Persönliche Autorisierung geprüft |
+| [OC-12c](#oc-12c) | Zugängliche Vaults und eingehende Freigaben | 12b, 06 | 65 | Mehrere Teams und Fremdfreigabe geprüft |
+| [OC-12d](#oc-12d) | Unterordner, Pfad und effektive Rechte | 12c | 65 | Pfad, Navigation und Nur-Lesen geprüft |
+| [OC-12e](#oc-12e) | Bestätigte Version als Markdown oder Word | 11 | 50 | Markdown und Word bytegenau zurückgelesen |
+| [OC-13](#oc-13) | Konfliktfreier DAV-Abschluss | 12d, 12e | 80 | DAV-Konflikt und Rückleseprüfung belegt |
+| [OC-14](#oc-14) | Operation, Doppelklick und Statusklärung | 13 | 75 | Lokaler Wiederholungs- und Statustest bestanden |
+| [OC-15a](#oc-15a) | Dokumentkarte und Popup-Navigation | 12d, 12e, 15v | 80 | Desktop und Mobil im Produkt geprüft |
+| [OC-15b](#oc-15b) | Format, Speichern, Fehler und Wiederfinden | 14, 15a | 60 | Beide Formate im echten OpenCloud geöffnet |
 | [OC-16a](#oc-16a) | Simuliertes Interview vor der UI-Entscheidung | 02, 15v | 45 | 12/12 Antworten mit Nachlauf |
-| [OC-16b](#oc-16b) | Realer Ploudrli-End-to-End-Test | 15b, 10 | 90 | Produkt offen |
-| [OC-16c](#oc-16c) | Simulierter Desktop- und Mobil-Walkthrough | 15b, 16a, 16b | 45 | Produkt offen |
+| [OC-16b](#oc-16b) | Realer Ploudrli-End-to-End-Test | 15b, 10 | 90 | Kernablauf im echten System geprüft |
+| [OC-16c](#oc-16c) | Simulierter Desktop- und Mobil-Walkthrough | 15b, 16a, 16b | 45 | Live-Walkthrough nach Staging-Gates offen |
 | [OC-17](#oc-17) | Betrieb, Entzug und gezielter Rückbau | 10 | 55 | Testaufbau |
-| [OC-18](#oc-18) | Verzeichnisleser und Gruppenkatalog | 04 | 50 | Leser belegt, Katalog offen |
-| [OC-19](#oc-19) | Zuordnung bei der Anmeldung | 18, 12a | 70 | Produkt offen |
-| [OC-20](#oc-20) | Administration Keycloak | 11, 18, 19 | 60 | Produkt offen |
-| [OC-21](#oc-21) | Live-Abnahme der Gruppenzuordnung | 18, 19, 20 | 55 | Abnahme offen |
+| [OC-18](#oc-18) | Verzeichnisleser und Gruppenkatalog | 04 | 50 | Sieben echte Gruppen, Paging geprüft |
+| [OC-19](#oc-19) | Zuordnung bei der Anmeldung | 18, 12a | 70 | Direktes und indirektes Mitglied geprüft |
+| [OC-20](#oc-20) | Administration Keycloak | 11, 18, 19 | 60 | Admin-UI im echten Browser geprüft |
+| [OC-21](#oc-21) | Live-Abnahme der Gruppenzuordnung | 18, 19, 20 | 55 | Zuweisung und Entzug im echten Browser geprüft |
 
 <a id="oc-01"></a>
 

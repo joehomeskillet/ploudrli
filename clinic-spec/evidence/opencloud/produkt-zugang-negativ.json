@@ -1,0 +1,9 @@
+{
+  "persona": "p-ceo",
+  "directory_groups": "AP-OpenCloud without AP-Ploudrli",
+  "ploudrli_local_binding_present": true,
+  "existing_opencloud_web_sso": true,
+  "issuer_denial": 401,
+  "explicit_refusal_visible": true,
+  "ploudrli_protected_endpoint": 401
+}

@@ -1,5 +1,5 @@
 {
-  "status_reference": "Historical planning estimates and starting states. For the verified local delivery see deployment/opencloud-test/README.md.",
+  "status_reference": "Durchgeführte Funktionstests am lokalen Produktkandidaten und den Testdiensten. Details und Belege in OpenCloud_Arbeitspakete.md und deployment/opencloud-test/README.md.",
   "base": "fork/dev",
   "spec": "../docs/21_OpenCloud_Testumgebung_und_Export.md",
   "gate": "AGENTS.md, sechs Befehle in Reihenfolge; Gatezeit zusätzlich zum Aufwand. Keine produktiven Daten, kein Push oder Merge.",
@@ -168,7 +168,7 @@
         "OC-05",
         "OC-15v"
       ],
-      "status": "Produkt offen",
+      "status": "Im Produktkandidaten geprüft",
       "minutes": 55,
       "model": "Günstiges Coding-Modell geeignet",
       "implementation_inputs": "templates/admin.html; src/clinic/routes_identity_providers.py als Vorbild; neu src/clinic/routes_opencloud_admin.py und tests/clinic/test_opencloud_admin.py; clinic-spec/planning/OpenCloud_Gestaltungsvorlagen.md; tests/fixtures/prototypes/opencloud-connection/index.html",
@@ -183,7 +183,7 @@
         "OC-04",
         "OC-11"
       ],
-      "status": "Produkt offen",
+      "status": "Browseranmeldung und Ablehnung geprüft",
       "minutes": 80,
       "model": "Erfahrenes Modell oder fachlicher Review der Identitäts-/Konsistenzentscheidungen",
       "implementation_inputs": "src/clinic/{identity.py,entra_link_intent.py,routes_identity_providers.py}; templates/login.html; neu src/clinic/routes_keycloak_login.py und tests/clinic/test_opencloud_login.py; clinic-spec/planning/OpenCloud_Gestaltungsvorlagen.md; tests/fixtures/prototypes/opencloud-connection/index.html",
@@ -197,7 +197,7 @@
       "depends_on": [
         "OC-12a"
       ],
-      "status": "Produkt offen",
+      "status": "Persönliche Autorisierung geprüft",
       "minutes": 75,
       "model": "Erfahrenes Modell oder fachlicher Review der Identitäts-/Konsistenzentscheidungen",
       "implementation_inputs": "deployment/opencloud-test/identity/probe.py (Vertrag); src/clinic/routes_keycloak_login.py; neu src/clinic/opencloud_connection.py und tests/clinic/test_opencloud_connection.py; clinic-spec/planning/OpenCloud_Gestaltungsvorlagen.md; tests/fixtures/prototypes/opencloud-connection/index.html",
@@ -212,7 +212,7 @@
         "OC-12b",
         "OC-06"
       ],
-      "status": "Produkt offen",
+      "status": "Mehrere Teams und Fremdfreigabe geprüft",
       "minutes": 65,
       "model": "Günstiges Coding-Modell geeignet",
       "implementation_inputs": "src/clinic/opencloud_connection.py; neu src/clinic/opencloud_targets.py und tests/clinic/test_opencloud_targets.py; OpenCloud-Graph-Belege",
@@ -226,7 +226,7 @@
       "depends_on": [
         "OC-12c"
       ],
-      "status": "Produkt offen",
+      "status": "Pfad, Navigation und Nur-Lesen geprüft",
       "minutes": 65,
       "model": "Günstiges Coding-Modell geeignet",
       "implementation_inputs": "src/clinic/opencloud_targets.py; neu src/clinic/opencloud_folders.py und tests/clinic/test_opencloud_folders.py",
@@ -240,7 +240,7 @@
       "depends_on": [
         "OC-11"
       ],
-      "status": "Produkt offen",
+      "status": "Markdown und Word bytegenau zurückgelesen",
       "minutes": 50,
       "model": "Günstiges Coding-Modell geeignet",
       "implementation_inputs": "src/clinic/{routes_dictation_documents.py,dictation_documents.py}; static/js/clinic/document-ui.js; neu tests/clinic/test_opencloud_document_bytes.py",
@@ -255,7 +255,7 @@
         "OC-12d",
         "OC-12e"
       ],
-      "status": "Produkt offen",
+      "status": "DAV-Konflikt und Rückleseprüfung belegt",
       "minutes": 80,
       "model": "Erfahrenes Modell oder fachlicher Review der Identitäts-/Konsistenzentscheidungen",
       "implementation_inputs": "deployment/opencloud-test/opencloud/{corpus.py,save_contract.py}; neu src/clinic/opencloud_upload.py und tests/clinic/test_opencloud_upload.py",
@@ -269,7 +269,7 @@
       "depends_on": [
         "OC-13"
       ],
-      "status": "Produkt offen",
+      "status": "Lokaler Wiederholungs- und Statustest bestanden",
       "minutes": 75,
       "model": "Erfahrenes Modell oder fachlicher Review der Identitäts-/Konsistenzentscheidungen",
       "implementation_inputs": "src/clinic/opencloud_upload.py; neu src/clinic/routes_opencloud_exports.py und tests/clinic/test_opencloud_operations.py; bestehendes DB-Migrationsmuster",
@@ -285,7 +285,7 @@
         "OC-12e",
         "OC-15v"
       ],
-      "status": "Produkt offen",
+      "status": "Desktop und Mobil im Produkt geprüft",
       "minutes": 80,
       "model": "Günstiges Coding-Modell geeignet",
       "implementation_inputs": "static/js/clinic/document-ui.js; static/js/app-dialog.js; tests/clinic/ui/dictation-document-tab.test.js; neu static/js/clinic/opencloud-save-dialog.js; clinic-spec/planning/OpenCloud_Gestaltungsvorlagen.md; tests/fixtures/prototypes/opencloud-save/index.html",
@@ -300,7 +300,7 @@
         "OC-14",
         "OC-15a"
       ],
-      "status": "Produkt offen",
+      "status": "Beide Formate im echten OpenCloud geöffnet",
       "minutes": 60,
       "model": "Günstiges Coding-Modell geeignet",
       "implementation_inputs": "static/js/clinic/opencloud-save-dialog.js; neu tests/clinic/ui/opencloud-save.test.js; clinic-spec/planning/OpenCloud_Gestaltungsvorlagen.md; tests/fixtures/prototypes/opencloud-save/index.html",
@@ -330,7 +330,7 @@
         "OC-15b",
         "OC-10"
       ],
-      "status": "Produkt offen",
+      "status": "Kernablauf im echten System geprüft",
       "minutes": 90,
       "model": "Erfahrenes Modell oder fachlicher Review der Identitäts-/Konsistenzentscheidungen",
       "implementation_inputs": "tests/clinic/browser/; neu tests/clinic/browser/test_opencloud_export.py; deployment/opencloud-test/{identity,opencloud}/README.md; clinic-spec/planning/OpenCloud_Gestaltungsvorlagen.md",
@@ -347,7 +347,7 @@
         "OC-16b"
       ],
       "minutes": 45,
-      "status": "Produkt offen",
+      "status": "Live-Walkthrough nach Staging-Gates offen",
       "model": "Günstiges Coding-Modell geeignet",
       "implementation_inputs": "scripts/persona_panel/{persona_panel.py,capture.py}; tests/clinic/test_persona_panel_capture.py; eigener Staging-Capture aus OC-16b; clinic-spec/planning/OpenCloud_Gestaltungsvorlagen.md",
       "deliverable": "Alle zwölf vorhandenen Rollen den eigenen synthetischen Ploudrli-Dialog beurteilen lassen. Ansichten 390×844 und 1440×900. Automatische Own-View nur auf speakr.joelduss.xyz; Schreibdienst auf die Arbeitsliste führen. Für den geöffneten Dialog pro Rolle die zulässigen, vorab geprüften eigenen Staging-Screens aus OC-16b an den Bildmodus des Runners übergeben. Keycloak-/OpenCloud-Weiterleitungen separat technisch prüfen. Die fachlichen Gruppen gemäss Ploudrli-Personagruppen.md unterscheiden (17 Versorgung und Patientendokumentation, 15 Klinik Services, eine SAHAG-Persona). Den ergänzenden Marken- und Bedienreview mit Vera Aeschlimann (marketing_ci_ux) separat ausführen. Synthetische Staging-Aufnahmen bereitstellen; klinische oder administrative Zugänge sind dafür nicht erforderlich. Fragen zur eigenen Diktataufnahme nur klinischen Personen mit passender Tätigkeit stellen. Alle anderen ausschliesslich zu den für sie relevanten Themen befragen, etwa Dokumentbearbeitung, Ablage oder Gestaltung.",
@@ -374,7 +374,7 @@
       "depends_on": [
         "OC-04"
       ],
-      "status": "Leser belegt, Katalog offen",
+      "status": "Sieben echte Gruppen, Paging geprüft",
       "minutes": 50,
       "model": "Günstiges Coding-Modell geeignet",
       "implementation_inputs": "clinic-spec/docs/21_OpenCloud_Testumgebung_und_Export.md; deployment/opencloud-test/identity/{directory_reader.py,verify_directory_reader.py}; neu src/clinic/keycloak_directory.py und tests/clinic/test_keycloak_directory.py",
@@ -389,7 +389,7 @@
         "OC-18",
         "OC-12a"
       ],
-      "status": "Produkt offen",
+      "status": "Direktes und indirektes Mitglied geprüft",
       "minutes": 70,
       "model": "Erfahrenes Modell oder fachlicher Review der Identitäts-/Konsistenzentscheidungen",
       "implementation_inputs": "src/clinic/{identity.py,routes_keycloak_login.py}; src/models/organization.py; neu src/clinic/keycloak_group_map.py und tests/clinic/test_keycloak_group_map.py",
@@ -405,7 +405,7 @@
         "OC-18",
         "OC-19"
       ],
-      "status": "Produkt offen",
+      "status": "Admin-UI im echten Browser geprüft",
       "minutes": 60,
       "model": "Günstiges Coding-Modell geeignet",
       "implementation_inputs": "templates/admin.html; src/clinic/routes_preferences.py als Vorbild für CSRF und If-Match; neu src/clinic/routes_keycloak_admin.py und tests/clinic/test_keycloak_admin.py",
@@ -421,7 +421,7 @@
         "OC-19",
         "OC-20"
       ],
-      "status": "Abnahme offen",
+      "status": "Zuweisung und Entzug im echten Browser geprüft",
       "minutes": 55,
       "model": "Günstiges Modell mit Betreiber für Live-System",
       "implementation_inputs": "deployment/opencloud-test/identity/verify_directory_reader.py; tests/clinic/test_keycloak_admin.py; clinic-spec/docs/21_OpenCloud_Testumgebung_und_Export.md",
