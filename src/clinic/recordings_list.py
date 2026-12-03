@@ -294,7 +294,11 @@ def list_recordings(
     roles = project_roles([item[2] for item in page], now)
     assignees = {row["dictation_id"]: row.get("assignee")
                  for row in routes_worklist._with_names([item[3].row for item in page])}
-    outcomes = recognition_state.asr_outcomes(item[2] for item in page)
+    # The runtime loader read both axes together; injected entries can supply just workflow metadata.
+    outcomes = {d.id: entry.snapshot.asr_outcome for _, _, d, entry, *_ in page if entry.snapshot}
+    missing = [d for _, _, d, entry, *_ in page if entry.snapshot is None]
+    if missing:
+        outcomes.update(recognition_state.asr_outcomes(missing))
     contexts = worklist_entries.case_displays(page_ids)
     if archive_month is None and page_ids:
         archive_times = dict(db.session.query(ClinicArchiveEntry.dictation_id, ClinicArchiveEntry.archived_at)
@@ -327,6 +331,7 @@ def list_recordings(
             archived = recording.retention_archived_at or archive_times.get(dictation_id)
         else:
             archived = archive_times.get(dictation_id) or recording.retention_archived_at
+        anchor_status = entry.snapshot.recording_status if entry.snapshot else recording.status
         items.append({
             "dictation_id": dictation_id,
             "recording_id": recording.id,
@@ -338,7 +343,7 @@ def list_recordings(
             **roles[dictation_id],
             "processing_status": (recognition_state.asr_outcome(
                 dictation, outcomes=outcomes, detailed=True).upper()
-                if outcomes[dictation_id] != "none" else recording.status),
+                if outcomes[dictation_id] != "none" else anchor_status),
             "workflow_status": entry.row["status"],
             "in_worklist": routes_worklist.is_worklist_candidate(entry),
             "archived_at": None if archived is None else _iso(archived),
