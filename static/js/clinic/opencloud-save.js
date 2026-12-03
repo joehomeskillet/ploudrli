@@ -24,18 +24,51 @@ function webLink(value) {
 export function openCloudSave({ state, request, source, uuid = () => crypto.randomUUID(), openWindow }) {
     let generation = 0;
     let version = '';
+    let dictationId = '';
     let operation = null;
     let history = [];
     let loginWindow = null;
+    let failedNav = null;
+    const labels = new Map();
+    const rootKinds = new Map();
     const defaults = () => ({ page: 'loading', busy: false, message: '', format: 'md', filename: '',
-        here: null, trail: [], items: [], back: false, location: null, savedName: '', savedPath: '', openUrl: '', canRepeat: false });
+        here: null, trail: [], items: [], back: false, location: null, attemptedLocation: null, nameConflicts: new Set(),
+        targetKind: null, targetRejected: false,
+        savedName: '', savedPath: '', savedKind: null, savedFormat: '', openUrl: '', canRepeat: false });
     Object.assign(state, defaults());
+
+    function conflictKey(folderId, filename) { return JSON.stringify([folderId, filename]); }
+    function hasNameConflict() {
+        return !!state.here && state.nameConflicts.has(conflictKey(state.here.id, state.filename));
+    }
+    function showOperation() {
+        state.savedPath = operation.path;
+        state.savedName = operation.filename;
+        state.savedKind = operation.kind;
+        state.savedFormat = operation.format;
+    }
+    function labelFor(id) {
+        if (id === null) return 'Arbeitsbereiche';
+        return state.items.find(i => i.id === id)?.label
+            || state.trail.find(p => p.id === id)?.label
+            || labels.get(id)
+            || 'Gewählter Ordner';
+    }
+    function resolveTargetKind(trail) {
+        const root = trail[0];
+        if (!root) return null;
+        if (rootKinds.has(root.id)) return rootKinds.get(root.id);
+        return typeof root.kind === 'string' && root.kind ? root.kind : null;
+    }
 
     async function call(path, options) {
         try { return await request(path, options); } catch { return { outcome: 'network' }; }
     }
     function show(page, message = '') { state.page = page; state.message = message; }
-    function currentSource() { return source().id === version && !source().dirty; }
+    function currentSource() {
+        const doc = source();
+        return doc.dictationId === dictationId && doc.id === version && !doc.dirty;
+    }
     function editFormat(format) {
         if (!['md', 'docx'].includes(format) || state.busy || state.page !== 'browse') return;
         const previous = state.format;
@@ -56,15 +89,21 @@ export function openCloudSave({ state, request, source, uuid = () => crypto.rand
     async function navigate(id, way = 'forward') {
         const turn = ++generation;
         const previous = state.location;
+        const attempted = labelFor(id);
         state.busy = true;
         show('browse');
-        state.items = [];
         const isRoot = id === null;
         let cursor = null;
         let here = null;
         let trail = [];
         const items = new Map();
         const cursors = new Set();
+        const fail = response => {
+            failedNav = { id, way };
+            state.attemptedLocation = attempted;
+            state.busy = false;
+            loadProblem(response);
+        };
         do {
             const query = new URLSearchParams();
             if (!isRoot) query.set('parent', id);
@@ -73,15 +112,11 @@ export function openCloudSave({ state, request, source, uuid = () => crypto.rand
             const path = (isRoot ? '/opencloud/targets' : '/opencloud/folders') + (params ? '?' + params : '');
             const response = await call(path);
             if (turn !== generation) return;
-            if (response?.outcome !== 'ok' || !Array.isArray(response.data?.items)) {
-                state.busy = false; loadProblem(response); return;
-            }
+            if (response?.outcome !== 'ok' || !Array.isArray(response.data?.items)) return fail(response);
             const page = response.data;
             if (!isRoot && !cursor) {
                 here = page.here;
-                if (!here?.id || !here?.label || !Array.isArray(page.trail)) {
-                    state.busy = false; loadProblem(); return;
-                }
+                if (!here?.id || !here?.label || !Array.isArray(page.trail)) return fail();
                 trail = [...page.trail];
                 if (trail.at(-1)?.id !== here.id) trail.push(here);
             }
@@ -89,21 +124,31 @@ export function openCloudSave({ state, request, source, uuid = () => crypto.rand
                 if (typeof item.id === 'string' && typeof item.label === 'string') items.set(item.id, item);
             }
             cursor = page.cursor;
-            if (cursor && (typeof cursor !== 'string' || cursors.has(cursor))) {
-                state.busy = false; loadProblem(); return;
-            }
+            if (cursor && (typeof cursor !== 'string' || cursors.has(cursor))) return fail();
             if (cursor) cursors.add(cursor);
         } while (cursor);
-        if (way === 'back') history.pop();
+        for (const part of trail) if (part?.id && part?.label) labels.set(part.id, part.label);
+        if (isRoot) {
+            rootKinds.clear();
+            for (const item of items.values()) {
+                rootKinds.set(item.id, typeof item.kind === 'string' && item.kind ? item.kind : null);
+            }
+        }
+        if (way === 'overview') history = [];
+        else if (way === 'back') history.pop();
         else if (way === 'forward' && previous !== id) history.push(previous);
         state.location = id;
         state.back = history.length > 0;
         state.items = [...items.values()];
         state.here = here;
         state.trail = trail;
+        state.targetKind = isRoot ? null : resolveTargetKind(trail);
+        state.targetRejected = false;
+        state.attemptedLocation = null;
+        failedNav = null;
         state.busy = false;
     }
-    async function checkConnection() {
+    async function checkConnection(toOverview = false) {
         const turn = ++generation;
         state.busy = true;
         show('loading');
@@ -117,17 +162,20 @@ export function openCloudSave({ state, request, source, uuid = () => crypto.rand
             show('checking', 'Die Verbindung steht. Prüfen Sie den offenen Speichervorgang.');
             return;
         }
-        return navigate(state.location, 'initial');
+        return navigate(toOverview ? null : state.location, toOverview ? 'overview' : 'initial');
     }
     async function open() {
         ++generation;
         Object.assign(state, defaults());
         const doc = source();
         version = doc.id;
+        dictationId = doc.dictationId;
         history = [];
+        failedNav = null;
+        labels.clear();
+        rootKinds.clear();
         if (operation) {
-            state.savedPath = operation.path;
-            state.savedName = operation.filename;
+            showOperation();
             show('checking', 'Der Speicherstatus ist offen. Prüfen Sie, ob die Datei in OpenCloud angekommen ist.');
             return;
         }
@@ -173,15 +221,13 @@ export function openCloudSave({ state, request, source, uuid = () => crypto.rand
         const polling = state.page === 'checking';
         state.canRepeat = false;
         if (response?.outcome === 'ok' && data?.state === 'saved') {
-            state.savedPath = operation.path;
-            state.savedName = data.filename || operation.filename;
+            if (typeof data.filename === 'string' && data.filename) state.savedName = data.filename;
             state.openUrl = webLink(data.open_url);
             operation = null;
             return show('saved');
         }
         if (data?.state === 'unconfirmed' || error === 'upload_unconfirmed') {
-            state.savedPath = operation.path;
-            state.savedName = operation.filename;
+            showOperation();
             operation = null;
             return show('unconfirmed', 'OpenCloud konnte das Speichern nicht bestätigen. Prüfen Sie den Zielordner und die Datei, bevor Sie erneut speichern.');
         }
@@ -199,7 +245,7 @@ export function openCloudSave({ state, request, source, uuid = () => crypto.rand
             return show('connect', REAUTH);
         }
         if (polling && response?.status === 404 && ['', 'unknown', 'not_found'].includes(error)) {
-            state.canRepeat = currentSource() && operation.version === version;
+            state.canRepeat = currentSource() && operation.version === version && operation.dictationId === source().dictationId;
             return show('checking', 'Für diesen Speicherversuch ist kein Status verfügbar. Ein erneuter Versuch verwendet dieselbe Anfrage und denselben Dateinamen.');
         }
         if (polling && [403, 404].includes(response?.status)) {
@@ -207,16 +253,19 @@ export function openCloudSave({ state, request, source, uuid = () => crypto.rand
         }
         if (!polling && ([403, 404].includes(response?.status) || ['read_only', 'target_unavailable'].includes(error))) {
             operation = null;
+            if (['read_only', 'target_unavailable'].includes(error)) state.targetRejected = true;
             return show('unavailable', 'Für dieses Dokument oder Ziel fehlt die Berechtigung. Es wurde kein Speichern bestätigt.');
         }
-        if (error === 'target_busy' || error === 'operation_mismatch') {
+        const nameTaken = data?.state === 'conflict' || error === 'name_conflict';
+        if (error === 'target_busy' || error === 'operation_mismatch' || (response?.status === 409 && !nameTaken)) {
             operation = null;
             return show('browse', 'Ein anderer Speichervorgang betrifft dieses Ziel. Prüfen Sie die vorhandenen Dateien oder wählen Sie einen anderen Namen.');
         }
-        if (data?.state === 'conflict' || error === 'name_conflict' || response?.status === 409) {
+        if (nameTaken) {
+            state.nameConflicts.add(conflictKey(operation.body.folder_id, operation.filename));
             operation = null;
             if (!state.here) return show('unavailable', 'Eine Datei mit diesem Namen ist bereits vorhanden. Laden Sie die Ablagen erneut und wählen Sie einen anderen Namen.');
-            return show('browse', 'Eine Datei mit diesem Namen ist bereits vorhanden. Ändern Sie den Namen oder wählen Sie einen anderen Ordner.');
+            return show('browse');
         }
         if (data?.state === 'failed' || error === 'cloud_offline' || [400, 422].includes(response?.status)) {
             operation = null;
@@ -224,13 +273,13 @@ export function openCloudSave({ state, request, source, uuid = () => crypto.rand
             return show('browse', error === 'cloud_offline' ? 'OpenCloud ist nicht erreichbar. Versuchen Sie es später erneut.'
                 : 'Die Datei wurde nicht gespeichert. Prüfen Sie Dateinamen, Dokument und Zielordner.');
         }
-        state.savedName = operation.filename;
-        state.savedPath = operation.path;
+        showOperation();
         show('checking', 'Der Speicherstatus ist offen. Prüfen Sie, ob die Datei angekommen ist. Es wird keine weitere Kopie gesendet.');
     }
     function canSave() {
-        return state.page === 'browse' && !state.busy && state.here?.canWrite === true
-            && !nameError(state.filename, state.format) && currentSource();
+        return state.page === 'browse' && !state.busy && state.here?.canWrite === true && !state.targetRejected
+            && !nameError(state.filename, state.format) && currentSource()
+            && !hasNameConflict();
     }
     async function save() {
         if (state.page !== 'browse' || state.busy) return;
@@ -238,13 +287,15 @@ export function openCloudSave({ state, request, source, uuid = () => crypto.rand
         if (!canSave()) return;
         const doc = source();
         const id = uuid();
-        operation = { id, version, dictationId: doc.dictationId, filename: state.filename, path: state.trail.map(p => p.label).join(' / '),
+        operation = { id, version, dictationId: doc.dictationId, filename: state.filename,
+            path: state.trail.map(p => p.label).join(' / '), kind: state.targetKind ?? null, format: state.format,
             body: { folder_id: state.here.id, filename: state.filename, format: state.format, operation_id: id } };
         return send();
     }
     async function send() {
         const turn = ++generation;
         state.busy = true;
+        showOperation();
         show('sending', 'Die Datei wird in OpenCloud gespeichert …');
         const result = await call('/dictations/' + encodeURIComponent(operation.dictationId) + '/document/' + encodeURIComponent(operation.version) + '/opencloud',
             { method: 'POST', body: operation.body });
@@ -262,9 +313,14 @@ export function openCloudSave({ state, request, source, uuid = () => crypto.rand
         received(result);
     }
     function fresh() {
-        if (!state.busy) { history = []; state.location = null; state.trail = []; state.here = null; return checkConnection(); }
+        if (!state.busy) return checkConnection(true);
     }
-    return { open, close, connect, loginReturn, navigate, editFormat, save, check, canSave, fresh, readOnlyText: READONLY,
+    function retryNavigation() {
+        if (state.busy || !failedNav) return;
+        const { id, way } = failedNav;
+        return navigate(id, way);
+    }
+    return { open, close, connect, loginReturn, navigate, retryNavigation, editFormat, save, check, canSave, hasNameConflict, fresh, readOnlyText: READONLY,
         repeat() {
             if (!state.busy && state.page === 'checking' && state.canRepeat && currentSource()
                 && operation?.version === version && operation.dictationId === source().dictationId) return send();
@@ -272,6 +328,7 @@ export function openCloudSave({ state, request, source, uuid = () => crypto.rand
         back() { if (!state.busy && history.length) return navigate(history.at(-1), 'back'); },
         up() { if (!state.busy && state.here) return navigate(state.trail.at(-2)?.id ?? null); },
         changed() {
+            if (state.page === 'checking' && !currentSource()) state.canRepeat = false;
             if (['browse', 'connect', 'loading'].includes(state.page) && !currentSource()) {
                 ++generation; state.busy = false; show('changed', SOURCE);
             }

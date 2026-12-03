@@ -164,4 +164,166 @@ describe('freiwilliger OpenCloud-Export', () => {
     it.each(['../a.md', 'a/b.md', 'a.docx', '.md', 'a .md ', 'a'.repeat(256) + '.md'])('weist %s als Markdown-Dateiname ab', name => {
         expect(nameError(name, 'md')).not.toBe('');
     });
+    it('ignoriert verspätete Antworten beim Navigationswechsel A→B vollständig', async () => {
+        const t = setup();
+        t.request.mockResolvedValueOnce(allowed).mockResolvedValueOnce(targets);
+        await t.c.open();
+        let resolveA;
+        t.request.mockImplementationOnce(() => new Promise(r => { resolveA = r; }));
+        const navA = t.c.navigate('a');
+        await vi.waitFor(() => expect(resolveA).toBeTypeOf('function'));
+        t.request.mockResolvedValueOnce(ok({ trail: [row('b')], here: row('b'), items: [row('b1')], cursor: null }));
+        await t.c.navigate('b');
+        expect(t.state).toMatchObject({ page: 'browse', location: 'b', busy: false });
+        expect(t.state.items.map(i => i.id)).toEqual(['b1']);
+        resolveA(ok({ trail: [row('a')], here: row('a'), items: [row('a1')], cursor: null }));
+        await navA;
+        expect(t.state).toMatchObject({ page: 'browse', location: 'b', busy: false, attemptedLocation: null });
+        expect(t.state.items.map(i => i.id)).toEqual(['b1']);
+    });
+    it('bewahrt bei fehlgeschlagenem navigierendem GET letzten bestätigten Kontext und wiederholt exakt via retryNavigation', async () => {
+        const t = setup();
+        t.request.mockResolvedValueOnce(allowed).mockResolvedValueOnce(targets);
+        await t.c.open();
+        t.request.mockResolvedValueOnce(ok({ trail: [row('a')], here: row('a'), items: [row('sub')], cursor: null }));
+        await t.c.navigate('a');
+        t.request.mockRejectedValueOnce(new Error('offline'));
+        await t.c.navigate('sub');
+        expect(t.state.page).toBe('unavailable');
+        expect(t.c.canSave()).toBe(false);
+        expect(t.state.location).toBe('a');
+        expect(t.state.here.id).toBe('a');
+        expect(t.state.trail.map(p => p.id)).toEqual(['a']);
+        expect(t.state.items.map(i => i.id)).toEqual(['sub']);
+        expect(t.state.attemptedLocation).toBe('SUB');
+        t.request.mockResolvedValueOnce(ok({ trail: [row('a'), row('sub')], here: row('sub'), items: [row('leaf')], cursor: null }));
+        await t.c.retryNavigation();
+        expect(t.request).toHaveBeenLastCalledWith('/opencloud/folders?parent=sub', undefined);
+        expect(t.state).toMatchObject({ page: 'browse', location: 'sub', attemptedLocation: null });
+        t.request.mockRejectedValueOnce(new Error('offline'));
+        await t.c.back();
+        expect(t.state.page).toBe('unavailable');
+        expect(t.state.location).toBe('sub');
+        expect(t.state.attemptedLocation).toBe('A');
+        t.request.mockResolvedValueOnce(folder(['a']));
+        await t.c.retryNavigation();
+        expect(t.state).toMatchObject({ page: 'browse', location: 'a', back: true, attemptedLocation: null });
+        t.request.mockRejectedValueOnce(new Error('offline'));
+        await t.c.navigate(null);
+        expect(t.state.page).toBe('unavailable');
+        expect(t.state.attemptedLocation).toBe('Arbeitsbereiche');
+        t.request.mockResolvedValueOnce(allowed).mockResolvedValueOnce(targets);
+        await t.c.fresh();
+        expect(t.state).toMatchObject({ page: 'browse', location: null, here: null, attemptedLocation: null });
+    });
+    it('führt s.targetKind über root-id fort ohne Ableitung aus Namen', async () => {
+        const t = setup();
+        const roots = ok({ items: [
+            { id: 'p1', label: 'Privat', canWrite: true, kind: 'personal' },
+            { id: 'k1', label: 'Klinik', canWrite: true, kind: 'clinic' },
+            { id: 'u1', label: 'Privatbereich ohne Kind', canWrite: true },
+        ], cursor: null });
+        t.request.mockResolvedValueOnce(allowed).mockResolvedValueOnce(roots);
+        await t.c.open();
+        expect(t.state.targetKind).toBeNull();
+        t.request.mockResolvedValueOnce(folder(['p1', 'sub1', 'sub2']));
+        await t.c.navigate('sub2');
+        expect(t.state.targetKind).toBe('personal');
+        t.request.mockResolvedValueOnce(folder(['k1']));
+        await t.c.navigate('k1');
+        expect(t.state.targetKind).toBe('clinic');
+        t.request.mockResolvedValueOnce(folder(['u1']));
+        await t.c.navigate('u1');
+        expect(t.state.targetKind).toBeNull();
+    });
+    it('bindet savedKind, savedFormat, savedPath und savedName vor POST, bei ungewissem Ausgang, Wiederöffnen und Erfolg', async () => {
+        const t = setup();
+        t.request.mockResolvedValueOnce(allowed).mockResolvedValueOnce(ok({
+            items: [{ id: 'p1', label: 'Privat', canWrite: true, kind: 'personal' }], cursor: null,
+        }));
+        await t.c.open();
+        t.request.mockResolvedValueOnce(ok({
+            trail: [{ id: 'p1', label: 'Privat' }], here: { id: 'p1', label: 'Privat', canWrite: true }, items: [], cursor: null,
+        }));
+        await t.c.navigate('p1');
+        t.c.editFormat('docx');
+        let finishPost;
+        t.request.mockImplementationOnce(() => new Promise(r => { finishPost = r; }));
+        const saving = t.c.save();
+        await vi.waitFor(() => expect(finishPost).toBeTypeOf('function'));
+        expect(t.state).toMatchObject({
+            page: 'sending', savedKind: 'personal', savedFormat: 'docx', savedPath: 'Privat', savedName: 'Bericht.docx',
+        });
+        finishPost({ outcome: 'network' });
+        await saving;
+        expect(t.state).toMatchObject({
+            page: 'checking', savedKind: 'personal', savedFormat: 'docx', savedPath: 'Privat', savedName: 'Bericht.docx',
+        });
+        t.c.close();
+        t.doc.id = '';
+        t.doc.dirty = true;
+        await t.c.open();
+        expect(t.state).toMatchObject({
+            page: 'checking', savedKind: 'personal', savedFormat: 'docx', savedPath: 'Privat', savedName: 'Bericht.docx',
+        });
+        t.request.mockResolvedValueOnce(ok({
+            state: 'saved', filename: 'Bericht_final.docx', open_url: 'https://cloud.example/f/2',
+        }));
+        await t.c.check();
+        expect(t.state).toMatchObject({
+            page: 'saved', savedKind: 'personal', savedFormat: 'docx', savedPath: 'Privat', savedName: 'Bericht_final.docx',
+        });
+    });
+    it('sperrt NAME_CONFLICT exakt für Ordner+Dateiname auch bei Rückkehr vor und nach Namensänderung', async () => {
+        const t = setup();
+        await browse(t, 'a');
+        t.request.mockResolvedValueOnce({ outcome: 'error', status: 409, code: 'NAME_CONFLICT' });
+        await t.c.save();
+        expect(t.state.page).toBe('browse');
+        expect(t.c.canSave()).toBe(false);
+        expect(t.c.hasNameConflict()).toBe(true);
+        t.state.filename = 'Bericht-neu.md';
+        expect(t.c.hasNameConflict()).toBe(false);
+        expect(t.c.canSave()).toBe(true);
+        t.state.filename = 'Bericht.md';
+        expect(t.c.canSave()).toBe(false);
+        t.request.mockResolvedValueOnce(folder(['b']));
+        await t.c.navigate('b');
+        expect(t.c.canSave()).toBe(true);
+        t.request.mockResolvedValueOnce(folder(['a']));
+        await t.c.navigate('a');
+        expect(t.c.canSave()).toBe(false);
+    });
+    it('unterscheidet read_only/target_unavailable von generischem 403 und erlaubt explizite Navigation', async () => {
+        const t = setup();
+        await browse(t, 'a');
+        t.state.filename = 'Entwurf.md';
+        t.request.mockResolvedValueOnce({ outcome: 'error', status: 403, code: 'READ_ONLY' });
+        await t.c.save();
+        expect(t.state).toMatchObject({ page: 'unavailable', targetRejected: true, filename: 'Entwurf.md', format: 'md', openUrl: '' });
+        expect(t.c.canSave()).toBe(false);
+        t.request.mockResolvedValueOnce(folder(['b']));
+        await t.c.navigate('b');
+        expect(t.state).toMatchObject({ page: 'browse', location: 'b', targetRejected: false, filename: 'Entwurf.md', format: 'md' });
+        t.request.mockResolvedValueOnce({ outcome: 'error', status: 403 });
+        await t.c.save();
+        expect(t.state).toMatchObject({ page: 'unavailable', targetRejected: false, openUrl: '' });
+    });
+    it('verhindert bei sehr spätem 404-Statusabgleich Wiederholung nach Dokumentänderung', async () => {
+        const t = setup();
+        await browse(t, 'a');
+        t.request.mockRejectedValueOnce(new Error('offline'));
+        await t.c.save();
+        let finishCheck;
+        t.request.mockImplementationOnce(() => new Promise(r => { finishCheck = r; }));
+        const checking = t.c.check();
+        await vi.waitFor(() => expect(finishCheck).toBeTypeOf('function'));
+        t.doc.id = 'v2';
+        t.c.changed();
+        finishCheck({ status: 404, code: 'UNKNOWN' });
+        await checking;
+        expect(t.state.canRepeat).toBe(false);
+        await t.c.repeat();
+        expect(t.request.mock.calls.filter(([, o]) => o?.method === 'POST')).toHaveLength(1);
+    });
 });
