@@ -15,9 +15,9 @@ https://www.keycloak.org/docs-api/latest/rest-api/index.html
 
 from __future__ import annotations
 
-from contextlib import contextmanager
 import json
 import os
+from contextlib import contextmanager
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit, urlunsplit
 from uuid import UUID
@@ -59,7 +59,8 @@ class _Budget:
 
 
 class _Conn:
-    def __init__(self, http: requests.Session, budget: _Budget, admin: str, headers: dict[str, str], verify: str | bool) -> None:
+    def __init__(self, http: requests.Session, budget: _Budget, admin: str,
+                 headers: dict[str, str], verify: str | bool) -> None:
         self.http = http
         self.budget = budget
         self.admin = admin
@@ -75,7 +76,7 @@ def list_groups() -> list[dict[str, str]]:
 
         def walk(url: str, depth: int) -> None:
             pending: list[str] = []
-            for group, count in _paginate(conn, url):
+            for group, count in _paginate(conn, url, counts=True):
                 if group["id"] in seen:
                     raise KeycloakDirectoryError()
                 seen.add(group["id"])
@@ -99,7 +100,7 @@ def groups_for_subject(subject: str) -> set[str]:
     with _connection() as conn:
         found: set[str] = set()
         url = f"{conn.admin}/users/{user_id}/groups"
-        for group, _count in _paginate(conn, url):
+        for group, _count in _paginate(conn, url, counts=False):
             if group["id"] in found:
                 raise KeycloakDirectoryError()
             found.add(group["id"])
@@ -178,28 +179,42 @@ def _secret(path: str | None) -> str:
     return secret
 
 
+def _label(value: str, *, limit: int) -> bool:
+    cleaned = value.replace("-", "").replace("_", "").replace(".", "")
+    return value.isascii() and 1 <= len(value) <= limit and cleaned.isalnum() and ".." not in value
+
+
 def _endpoints(issuer: str | None) -> tuple[str, str]:
-    if issuer is None or len(issuer) > 512 or "\\" in issuer:
-        raise KeycloakDirectoryError()
-    parts = urlsplit(issuer)
-    host = parts.hostname
+    parsed = None
+    if issuer is not None and len(issuer) <= 512 and "\\" not in issuer:
+        try:
+            parsed = urlsplit(issuer)
+            host = parsed.hostname
+            port = parsed.port
+        except ValueError:
+            parsed = None
+            host = None
+            port = None
+    else:
+        host = None
+        port = None
     loopback = host in {"localhost", "127.0.0.1"}
-    if (parts.scheme not in {"https", "http"} or parts.query or parts.fragment or parts.username
-            or parts.password or host is None or ".." in host or not host.replace(".", "").isalnum()
-            or (parts.scheme == "http" and not loopback) or parts.port == 0):
+    if (parsed is None or host is None or parsed.scheme not in {"https", "http"} or parsed.query
+            or parsed.fragment or parsed.username or parsed.password or not _label(host, limit=253)
+            or (parsed.scheme == "http" and not loopback) or port == 0):
         raise KeycloakDirectoryError()
-    path = parts.path[:-1] if parts.path.endswith("/") else parts.path
+    path = parsed.path[:-1] if parsed.path.endswith("/") else parsed.path
     pieces = path.split("/")
     if (len(pieces) < 3 or pieces[0] != "" or pieces[-2] != "realms"
-            or any(piece in {"", ".", ".."} or not piece.replace(".", "").replace("_", "").replace("-", "").isalnum()
-                    for piece in pieces[1:])):
+            or any(not _label(piece, limit=64) or piece in {".", ".."} for piece in pieces[1:])):
         raise KeycloakDirectoryError()
     realm = pieces[-1]
     prefix = "/".join(pieces[1:-2])
     head = f"/{prefix}" if prefix else ""
-    netloc = host if parts.port is None else f"{host}:{parts.port}"
-    token = urlunsplit((parts.scheme, netloc, f"{head}/realms/{realm}/protocol/openid-connect/token", "", ""))
-    admin = urlunsplit((parts.scheme, netloc, f"{head}/admin/realms/{realm}", "", ""))
+    netloc = host if port is None else f"{host}:{port}"
+    token_path = f"{head}/realms/{realm}/protocol/openid-connect/token"
+    token = urlunsplit((parsed.scheme, netloc, token_path, "", ""))
+    admin = urlunsplit((parsed.scheme, netloc, f"{head}/admin/realms/{realm}", "", ""))
     return token, admin
 
 
@@ -212,7 +227,8 @@ def _json(http, budget, method, url, verify, headers, data, expect):
                           allow_redirects=False, stream=True) as response:
             encoding = response.headers.get("Content-Encoding", "identity").lower()
             media = response.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
-            if response.status_code != 200 or response.history or response.is_redirect or encoding != "identity" or media != "application/json":
+            redirected = response.status_code != 200 or response.history or response.is_redirect
+            if redirected or encoding != "identity" or media != "application/json":
                 failed = True
             else:
                 body = bytearray()
@@ -244,16 +260,14 @@ def _access_token(payload: dict) -> str:
     return token
 
 
-def _paginate(conn: _Conn, url: str) -> list[tuple[dict[str, str], object]]:
+def _paginate(conn: _Conn, url: str, *, counts: bool) -> list[tuple[dict[str, str], object]]:
     rows: list[tuple[dict[str, str], object]] = []
     offset = 0
     for _page in range(_MAX_PAGES):
-        query = urlencode({
-            "briefRepresentation": "true",
-            "first": str(offset),
-            "max": str(_PAGE),
-            "subGroupsCount": "true",
-        })
+        fields = {"briefRepresentation": "true", "first": str(offset), "max": str(_PAGE)}
+        if counts:
+            fields["subGroupsCount"] = "true"
+        query = urlencode(fields)
         batch = _json(conn.http, conn.budget, "GET", f"{url}?{query}", conn.verify, conn.headers, None, list)
         if not batch:
             return rows

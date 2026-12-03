@@ -170,10 +170,8 @@ def test_list_groups_pages_hierarchy_without_user_list_or_login_secret(realm):
     ]
     assert all(set(row) == {"id", "name", "path"} for row in found)
     assert "LEAKED-MAIL" not in json.dumps(found)
-    top = _queries(realm, "/groups")
-    assert [item["first"] for item in top if "children" not in item.get("first", [])]
-    group_pages = [item for item in top if item.get("first")]
-    assert [item["first"] for item in group_pages[:3]] == [["0"], ["2"], ["3"]]
+    group_pages = _queries(realm, "/groups")
+    assert [item["first"] for item in group_pages] == [["0"], ["2"], ["3"]]
     assert all(item["max"] == ["2"] and item["briefRepresentation"] == ["true"] for item in group_pages)
     assert all(item["subGroupsCount"] == ["true"] for item in group_pages)
     child_pages = _queries(realm, "/children")
@@ -194,7 +192,8 @@ def test_groups_for_subject_pages_stable_ids(realm):
     assert groups_for_subject(USER) == {CHILD_A, CHILD_C, OTHER}
     pages = _queries(realm, f"/users/{USER}/groups")
     assert [item["first"] for item in pages] == [["0"], ["2"], ["3"]]
-    assert all("search" not in item and "email" not in item and "username" not in item for item in pages)
+    assert all("search" not in item and "email" not in item and "username" not in item
+               and "subGroupsCount" not in item for item in pages)
     assert all(not path.rstrip("/").endswith("/users") and "/members" not in path
                for _method, path, _body, _auth in realm.requests)
 
