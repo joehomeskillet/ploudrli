@@ -54,7 +54,7 @@ export const MobileSavedDocuments = {
     template: `<section class="panel mt-4">
       <button v-if="!visible" ref="trigger" type="button" class="button !min-h-12" @click="load()">Gespeichertes Dokument öffnen</button>
       <template v-else>
-        <button type="button" class="button !min-h-12 !min-w-12"
+        <button type="button" class="button saved-document-nav"
                 :aria-label="selected ? 'Zurück zur Auswahl' : 'Auswahl schliessen'"
                 :title="selected ? 'Zurück zur Auswahl' : 'Auswahl schliessen'" @click="back">
           <i class="fas" :class="selected ? 'fa-arrow-left' : 'fa-times'" aria-hidden="true"></i>
