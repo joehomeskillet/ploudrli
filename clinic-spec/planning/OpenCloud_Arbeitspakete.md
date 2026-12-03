@@ -1,6 +1,6 @@
 # OpenCloud-Arbeitspakete
 
-Die Tabelle zeigt den Prüfstand vom 3. Dezember 2026. Die Einzelaufträge darunter enthalten den ursprünglichen Auftrag und seine Abnahmekriterien. [Betriebshandbuch](../../deployment/opencloud-test/README.md#umfang) · [Browserablauf](../evidence/opencloud-product-browser.json) · [Gruppenzuordnung](../evidence/opencloud/produkt-gruppenzuordnung.json)
+Die Tabelle zeigt den Prüfstand vom 3. Dezember 2026. Auf dem Produktcommit `48b9b53d26fdb3818916ff3b78bdbee3a783d086` bestanden alle sechs Repository-Gates. Die Laufzeiten, Belege und ihre jeweiligen Revisionen stehen im [technischen Abnahmestand](../docs/21_OpenCloud_Testumgebung_und_Export.md#technische-abnahme-am-3-dezember-2026). Die Einzelaufträge darunter enthalten den ursprünglichen Auftrag und seine Abnahmekriterien. [Betriebshandbuch](../../deployment/opencloud-test/README.md#umfang) · [Browserablauf](../evidence/opencloud-product-browser.json) · [Gruppenzuordnung](../evidence/opencloud/produkt-gruppenzuordnung.json)
 
 Lesepaket für alle Aufträge: `AGENTS.md`, `clinic-spec/CLAUDE.md` und [Spezifikation mit HTTP-Vertrag](../docs/21_OpenCloud_Testumgebung_und_Export.md). [Maschinenlesbare Einzelaufträge](opencloud-wps.json).
 
@@ -14,24 +14,26 @@ Pro Auftrag gilt ein eigener Worktree auf der geprüften Projektbasis. Die Zeit 
 | [OC-04](#oc-04) | Lesende LDAP-Föderation und Audience | 02, 03 | 75 | Testaufbau |
 | [OC-05](#oc-05) | OpenCloud starten und von innen/aussen prüfen | 04 | 75 | Testaufbau |
 | [OC-06](#oc-06) | Spaces, Ordner und effektive Zugriffe | 04, 05 | 75 | Testaufbau |
-| [OC-07](#oc-07) | Lokaler Generator und Manifest | 02 | 55 | Testdaten |
+| [OC-07](#oc-07) | Lokaler Generator und Manifest | 02 | 55 | Zwei Erzeugungen desselben fachlichen Korpus, je 30 Dateien |
 | [OC-08](#oc-08) | Dokumente, Tabellen und PDFs | 07 | 65 | Testdaten |
 | [OC-09](#oc-09) | Lokale Diktate und Videoclips | 08 | 75 | Testdaten |
 | [OC-10](#oc-10) | Paket, optionale Testbefüllung und Persistenz | 06, 09 | 60 | Testdaten |
 | [OC-15v](#oc-15v) | HTML-Vorlagen und Persona-Aufgaben | 02, 06 | 75 | Gestaltungsvorlage |
 | [OC-11](#oc-11) | Andere Dienste und Konfigurationsstatus | 05, 15v | 55 | Im Produktkandidaten geprüft |
-| [OC-12a](#oc-12a) | Zusätzlichen Keycloak-Login an lokale ID binden | 04, 11 | 80 | Browseranmeldung und Ablehnung geprüft |
+| [OC-12a](#oc-12a) | Zusätzlichen Keycloak-Login an lokale ID binden | 04, 11 | 80 | 17/17 zugelassen, 16/16 abgewiesen, OpenCloud 33/33 |
 | [OC-12b](#oc-12b) | Persönliche Verbindung und Tokenablage | 12a | 75 | Persönliche Autorisierung geprüft |
 | [OC-12c](#oc-12c) | Zugängliche Vaults und eingehende Freigaben | 12b, 06 | 65 | Mehrere Teams und Fremdfreigabe geprüft |
-| [OC-12d](#oc-12d) | Unterordner, Pfad und effektive Rechte | 12c | 65 | Pfad, Navigation und Nur-Lesen geprüft |
+| [OC-12d](#oc-12d) | Unterordner, Pfad und effektive Rechte | 12c | 65 | 52 reale Unterordner auf Seiten zu 50 und 2 |
 | [OC-12e](#oc-12e) | Bestätigte Version als Markdown oder Word | 11 | 50 | Markdown und Word bytegenau zurückgelesen |
 | [OC-13](#oc-13) | Konfliktfreier DAV-Abschluss | 12d, 12e | 80 | DAV-Konflikt und Rückleseprüfung belegt |
-| [OC-14](#oc-14) | Operation, Doppelklick und Statusklärung | 13 | 75 | Lokaler Wiederholungs- und Statustest bestanden |
+| [OC-14](#oc-14) | Operation, Doppelklick und Statusklärung | 13 | 75 | Worker gewechselt, identische Datei, kein weiterer DAV-Schreibzugriff |
 | [OC-15a](#oc-15a) | Dokumentkarte und Popup-Navigation | 12d, 12e, 15v | 80 | Desktop und Mobil im Produkt geprüft |
 | [OC-15b](#oc-15b) | Format, Speichern, Fehler und Wiederfinden | 14, 15a | 60 | Beide Formate im echten OpenCloud geöffnet |
 | [OC-16a](#oc-16a) | Simuliertes Interview vor der UI-Entscheidung | 02, 15v | 45 | 12/12 Antworten mit Nachlauf |
-| [OC-16b](#oc-16b) | Realer Ploudrli-End-to-End-Test | 15b, 10 | 90 | Kernablauf im echten System geprüft |
-| [OC-16c](#oc-16c) | Simulierter Desktop- und Mobil-Walkthrough | 15b, 16a, 16b | 45 | Live-Walkthrough nach Staging-Gates offen |
+| [OC-16b](#oc-16b) | Realer Ploudrli-End-to-End-Test | 15b, 10 | 90 | Markdown tief, Word im persönlichen Hauptverzeichnis, beides nachgelesen |
+| [OC-16c](#oc-16c) | Simulierter Desktop- und Mobil-Walkthrough | 15b, 16a, 16b | 45 | 12 Bildsätze und 12/12 originale Bildantworten mit Nachlauf |
+| [OC-16d](#oc-16d) | Verständnistest zu Fokus, Hauptverzeichnis und Kindordner | 16c, fachliche Freigabe | 35 | Optional |
+| [OC-16e](#oc-16e) | Verständnistest zu Leserechten an der Kopie | 16c, fachliche Freigabe | 35 | Optional |
 | [OC-17](#oc-17) | Betrieb, Entzug und gezielter Rückbau | 10 | 55 | Testaufbau |
 | [OC-18](#oc-18) | Verzeichnisleser und Gruppenkatalog | 04 | 50 | Sieben echte Gruppen, Paging geprüft |
 | [OC-19](#oc-19) | Zuordnung bei der Anmeldung | 18, 12a | 70 | Direktes und indirektes Mitglied geprüft |
@@ -356,7 +358,7 @@ Pro Auftrag gilt ein eigener Worktree auf der geprüften Projektbasis. Die Zeit 
 
 **Auftrag** Staging mit synthetischen Konten, beide Formate und Originaldownloads, gewählter Vault/Root/tiefer Pfad. Netzwerkzählung vor Absenden und nach Abbrechen. Reale Rücklese, Dateiname, FID, richtiger Benutzer und Link. Screenshots nur synthetisch. Mit allen zwölf Testkonten jeweils den vorgesehenen Sichtbarkeitsfall ausführen. Technische Nachweise und visuelle Abweichungen getrennt erfassen.
 
-**Prüfung** `rtk venv/bin/python -m pytest -q tests/clinic/browser/test_opencloud_export.py`
+**Prüfung** `rtk venv/bin/python -m pytest -q tests/clinic/browser/test_opencloud_save_dialog.py` prüft den Produktdialog im Browser. Die separat durchgeführte Live-Prüfung mit OpenCloud steht in den Prüfprotokollen unter `Live/Bedienerskript.json`. Dateiname, FID, Zielordner und Rücklese gegen die bestätigte Quellversion vergleichen.
 
 **Erwartete Evidenz** Reale positive/negative Matrix, Netz-/Namenskonflikt, Rechteentzug, abgelaufene Anmeldung, Mobil und Desktop. Ploudrli-Inhalt und Freigaben unverändert. Testinstanzen bleiben verfügbar. Eine private gespeicherte Ploudrli-Quelle aus einem Team-Ordner als berechtigtes zweites Teammitglied öffnen; dieselbe Person erhält weiterhin keinen Zugriff auf das private Original. Das Testkonto ohne Team-Mitgliedschaft kann die Kopie nicht lesen. Die mobile Abnahme umfasst eine geöffnete native Bildschirmtastatur. Der fokussierte Dateiname und die Speicheraktion bleiben erreichbar. Separat Clientzugang für 17/33 und 33/33 prüfen. Services und SAHAG dürfen OpenCloud mit ihren eigenen Rechten verwenden. Mindestens ein Klinik- und ein Services-Konto durch beide tatsächlichen Anmeldewege führen. AP-OpenCloud allein erlaubt keinen Zugriff auf nicht freigegebene Spaces.
 
@@ -373,6 +375,28 @@ Pro Auftrag gilt ein eigener Worktree auf der geprüften Projektbasis. Die Zeit 
 **Prüfung** `rtk python3 scripts/persona_panel/persona_panel.py walkthrough 'OpenCloud: eigener Speicherdialog' /tmp/oc-staging/sozialarbeit-desktop.png /tmp/oc-staging/sozialarbeit-mobil.png --personas sozialarbeit --cap-tokens 10000`
 
 **Erwartete Evidenz** Je Originalrolle eigene Staging-Bilder bei 390×844 und 1440×900 und ein Paar report.md/raw.json oder konkreter Blocker. Aufgaben für Anmeldung, Vault, Navigation, Leserechte, Abbruch und Öffnen auswerten. Gefundene Hürden dem betroffenen Produkt-WP zuordnen. Separater Originalbericht und Rohdaten für die Marketingperspektive, mit Ansicht, nächstem Schritt und begründeter Designentscheidung.
+
+**Ausgeführte Prüfung der zwölf Originalrollen** Staging war für die Aufnahmen 139,8 Sekunden auf den gegateten Kandidaten geschaltet. Der ursprüngliche Dienst war danach wieder unter seiner bisherigen Route erreichbar. Alle zwölf Originalrollen erhielten je einen freigegebenen Bildsatz aus ihrem zulässigen Bereich. Vier Originalantworten im ersten Budgetfenster und acht im genehmigten Nachlauf ergeben zwölf Bildantworten bei 251 154 Tokens. Die 43 Bilder deckten sieben eigene Dokumentabläufe, drei zugeteilte Schreibdienstaufträge und zwei eigene Kontoansichten ab. Zwei freigegebene Bilder der öffentlichen Anmeldung gehören zum separaten Designinterview mit Vera Aeschlimann. [Beobachtungen und Gegenproben](../docs/21_OpenCloud_Testumgebung_und_Export.md#was-die-rollen-auf-den-staging-bildern-erkannten)
+
+<a id="oc-16d"></a>
+
+### OC-16d · Erkennen des aktuellen Speicherorts
+
+**Auftrag nach fachlicher Freigabe** 35 Minuten Auswertung, Modelllauf und Gates separat. Ein günstiges Modell kann die Antworten nach dem folgenden Schema auswerten. Vorausgesetzt sind OC-16c, freigegebene synthetische Bilder aus `Ploudrli-OpenCloud-Personatest.zip` und ein genehmigtes Interviewbudget. Das Ergebnis ist ein Kurzprotokoll je Rolle und Bildschirmgrösse. Die Prüfung ändert keine Produktdatei.
+
+**Lesepaket und Schritte** Im [Dialog](../../static/js/clinic/opencloud-save-dialog.js) die Anzeige für aktuellen Ort, Unterordner und Fokus lesen. Ambulante Medizin und klinische Psychologie sehen ihren zulässigen Desktop- und Mobilbildsatz. Zuerst ohne Hinweis den Zielort benennen lassen, dann dieselbe Frage im Hauptverzeichnis und im geöffneten «Allgemein» mit sichtbarem Kind «Unterlagen» stellen. Nur wo der eigene Bildsatz die Aufgabe zeigt, die Antwort werten. Für die Gegenprobe «Unterlagen» im zulässigen Testbereich ausdrücklich öffnen und die Vorhersage mit dem tatsächlichen Pfad vergleichen. Ist eine ergänzende Aufnahme nötig, setzt sie erneut ein freigegebenes Staging-Fenster voraus.
+
+**Kriterium und Beleg** Vor der Bereichswahl gibt es kein gültiges Ziel. Nach dem Öffnen des Bereichs ist dessen Hauptverzeichnis gültig. Unter «Allgemein» wechselt der Zielpfad erst beim Öffnen von «Unterlagen». Den je Zustand erwarteten Pfad, wörtliche Vorhersage, Treffer oder Abweichung und tatsächlich gezeigtes Bild festhalten. Mit Sozialarbeit und Pflege zusätzlich prüfen, ob sie bei bewusst verschiedenem Fallordner die unveränderte FID der Quelle und den gewählten Speicherort benennen. Eine Variante kann beide Angaben getrennt beschriften. Keine FID aus Ordnernamen vergleichen oder ableiten, keine Ablage wegen des Namens sperren. Technische Gegenprobe mit `rtk npm test -- tests/clinic/ui/opencloud-save.test.js`. Die fachliche Leitung entscheidet anhand der Antworten, ob eine klarere Pfad- oder Fokusdarstellung erprobt wird.
+
+<a id="oc-16e"></a>
+
+### OC-16e · Leserkreis der exportierten Kopie erklären
+
+**Auftrag nach fachlicher Freigabe** 35 Minuten Auswertung zuzüglich Modelllauf und Gates. Ein günstiges Modell kann Originalantworten den Beobachtungen zuordnen. Voraussetzung ist OC-16c mit freigegebenem Material und Interviewbudget. Ergebnis ist ein Vergleich persönlich/gemeinsam. OC-16d und OC-16e können dieselben bereits genehmigten Aufnahmen verwenden, die Auswertungen erfassen unterschiedliche Fragen.
+
+**Lesepaket und Schritte** [Space-Rechte und Prüfanleitung](../../deployment/opencloud-test/opencloud/README.md), Schutz des Originals im [SDD](../docs/21_OpenCloud_Testumgebung_und_Export.md#persönlicher-vault-team-vaults-und-klinik-vault) sowie die vorhandenen persönlichen und gemeinsamen Ansichten lesen. Assistenzärztin und ambulante Psychologie vor dem Speichern fragen, wer die Kopie am gewählten Ziel lesen könnte, welche Rechte am Original gelten und was sie bei unklarem Empfängerkreis tun würden.
+
+**Kriterium und Beleg** Die Antwort ordnet die Kopie den effektiven OpenCloud-Zielrechten zu und behandelt die Ploudrli-Freigabe separat. Welche Einzelpersonen lesen dürfen, kann bei fehlender Empfängeranzeige offenbleiben. Pro Rolle und Bild die Antwort mit der bekannten Test-ACL und der vorhandenen Lese- oder Verweigerungsquittung abgleichen. `rtk venv/bin/python -m pytest -q tests/clinic/test_opencloud_navigation.py` prüft den technischen Navigationsvertrag. Eine Änderung des Hinweises benötigt einen eigenen Entscheid. Die Aufgaben erfordern weder eine Empfängerliste noch eine Rechteverwaltung in Ploudrli.
 
 <a id="oc-17"></a>
 

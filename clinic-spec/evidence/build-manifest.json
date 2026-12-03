@@ -18,8 +18,8 @@
     },
     {
       "path": "PROGRESS.md",
-      "bytes": 27582,
-      "sha256": "e92eae3de5c9113159c0e0e008a83bf4e9ec70a40a352027e71689bb89449505"
+      "bytes": 28041,
+      "sha256": "62ac4c9e522403a8893cf5120d1f11738eebdfc441571a841a4160f7e94161ae"
     },
     {
       "path": "README.md",
@@ -233,8 +233,8 @@
     },
     {
       "path": "docs/21_OpenCloud_Testumgebung_und_Export.md",
-      "bytes": 35453,
-      "sha256": "a4103fd322d05de61f83996461377c2833a9bba1861f5e5210ae853bbd23bef5"
+      "bytes": 41455,
+      "sha256": "1f01ea81437bbc2978e4d2994dfb14625709dd8b017ad29ab7e68a0503d62fb2"
     },
     {
       "path": "evidence/dns-functional-handoff.json",
@@ -483,8 +483,8 @@
     },
     {
       "path": "planning/OpenCloud_Arbeitspakete.md",
-      "bytes": 39123,
-      "sha256": "d621c63f11101032dad504f80fa5fb43e3df3c89f0ea3ae13b5ca3d18aa6f209"
+      "bytes": 44566,
+      "sha256": "276823c1f0bb87f6bf72d88f98a378eadd284c6953b95577368fa490380c0921"
     },
     {
       "path": "planning/OpenCloud_Gestaltungsvorlagen.md",
