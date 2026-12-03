@@ -31,8 +31,8 @@ from src.clinic.routes_opencloud_admin import ENDPOINTS, PREFIX, blueprint
 from src.models import SystemSetting, User
 
 _CONFIG_KEYS = (
-    "OPENCLOUD_BASE_URL", "OPENCLOUD_CA_FILE", "KEYCLOAK_ISSUER",
-    "KEYCLOAK_CLIENT_ID", "KEYCLOAK_CLIENT_SECRET",
+    "OPENCLOUD_BASE_URL", "OPENCLOUD_CA_FILE", "PLOUDRLI_KEYCLOAK_ISSUER",
+    "PLOUDRLI_KEYCLOAK_CLIENT_ID", "PLOUDRLI_KEYCLOAK_CLIENT_SECRET",
 )
 _SECRET = "OC11-SYNTHETIC-SECRET"
 _ORIGIN = "https://oc11.invalid"
@@ -186,9 +186,9 @@ def test_get_is_admin_only_and_does_not_write_or_dial(endpoint_app, monkeypatch)
     assert author_client.get(PREFIX).status_code == 403
     assert revoked_client.get(PREFIX).status_code == 403
     monkeypatch.setitem(endpoint_app.config, "OPENCLOUD_BASE_URL", f"https://user:{_SECRET}@oc11.invalid/dav?x=1")
-    monkeypatch.setitem(endpoint_app.config, "KEYCLOAK_ISSUER", f"https://admin:{_SECRET}@kc.invalid/realms/a")
-    monkeypatch.setitem(endpoint_app.config, "KEYCLOAK_CLIENT_ID", "ploudrli-web")
-    monkeypatch.setitem(endpoint_app.config, "KEYCLOAK_CLIENT_SECRET", _SECRET)
+    monkeypatch.setitem(endpoint_app.config, "PLOUDRLI_KEYCLOAK_ISSUER", f"https://admin:{_SECRET}@kc.invalid/realms/a")
+    monkeypatch.setitem(endpoint_app.config, "PLOUDRLI_KEYCLOAK_CLIENT_ID", "ploudrli-web")
+    monkeypatch.setitem(endpoint_app.config, "PLOUDRLI_KEYCLOAK_CLIENT_SECRET", _SECRET)
     client, _headers = _client(endpoint_app, admin_id)
     response = client.get(PREFIX)
     assert response.status_code == 200
@@ -242,8 +242,8 @@ def test_patch_requires_csrf_and_a_usable_origin(endpoint_app, monkeypatch, tmp_
     assert invalid.status_code == 409
     assert _SECRET not in invalid.get_data(as_text=True)
     monkeypatch.setitem(endpoint_app.config, "OPENCLOUD_BASE_URL", _ORIGIN)
-    monkeypatch.setenv("KEYCLOAK_ISSUER", "https://kc.invalid/realms/suedhang")
-    monkeypatch.setenv("KEYCLOAK_CLIENT_ID", "ploudrli-web")
+    monkeypatch.setenv("PLOUDRLI_KEYCLOAK_ISSUER", "https://kc.invalid/realms/suedhang")
+    monkeypatch.setenv("PLOUDRLI_KEYCLOAK_CLIENT_ID", "ploudrli-web")
     monkeypatch.setitem(endpoint_app.config, "OPENCLOUD_CA_FILE", str(tmp_path / "missing.pem"))
     ca_missing = client.patch(PREFIX, json={"enabled": True}, headers=headers)
     assert ca_missing.status_code == 409
@@ -258,8 +258,9 @@ def test_patch_requires_csrf_and_a_usable_origin(endpoint_app, monkeypatch, tmp_
     assert turned_on.get_json()["issuer"] == "https://kc.invalid/realms/suedhang"
     assert turned_on.get_json()["status"] == "ready"
     assert str(ca) not in turned_on.get_data(as_text=True)
-    with app.app_context():
+    with endpoint_app.app_context():
         assert enabled() is True
+    with app.app_context():
         assert SystemSetting.query.filter_by(key=SETTING_KEY).one().value == "true"
     turned_off = client.patch(PREFIX, json={"enabled": False}, headers=headers)
     assert turned_off.status_code == 200
