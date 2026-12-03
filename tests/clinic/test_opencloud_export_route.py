@@ -23,6 +23,7 @@ def _exercise():
     from src.app import app
     from src.clinic import opencloud_operations as ops, routes_opencloud_export as export
     from src.clinic.opencloud_transport import CloudError
+    from src.database import db
     from src.init_db import initialize_database
     app.config.update(TESTING=True, WTF_CSRF_ENABLED=True)
     with app.app_context():
@@ -82,6 +83,98 @@ def _exercise():
                 assert check.call_args.args[-1] == "from-lock"
             with patch.object(export.opencloud_upload, "check_saved", return_value=saved):
                 assert client.get(status + lost["operation_id"]).json["state"] == "saved"
+
+        def expire(opid):
+            with app.app_context():
+                row = ops.find(author, opid)
+                row.lock_until = datetime.now(timezone.utc) - ops.GRACE - timedelta(seconds=2)
+                db.session.commit()
+
+        def unchanged_put(opid):
+            with app.app_context():
+                row = ops.find(author, opid)
+                return row.state, row.remote_id, row.active_target
+
+        orphan = {**payload, "filename": "Ohne-Id.md", "operation_id": str(uuid4())}
+
+        def died(*args, on_reserved):
+            raise CloudError(202, "checking", "Status offen")
+
+        with patch.object(export.opencloud_upload, "save", side_effect=died) as writer:
+            assert post(orphan).status_code == 202 and writer.call_count == 1
+            with patch.object(export.opencloud_upload, "check_saved", side_effect=AssertionError("no id")):
+                assert client.get(status + orphan["operation_id"]).json["state"] == "checking"
+            assert unchanged_put(orphan["operation_id"])[1] is None
+            expire(orphan["operation_id"])
+            with patch.object(export.opencloud_upload, "check_saved", side_effect=AssertionError("no id")):
+                done = client.get(status + orphan["operation_id"])
+            assert done.status_code == 200 and done.json["state"] == "unconfirmed"
+            assert done.json["error"] == "upload_unconfirmed" and "open_url" not in done.json
+            assert "Zielordner" in done.json["message"] and "Platzhalter" in done.json["message"]
+            assert post(orphan).json["state"] == "unconfirmed" and writer.call_count == 1
+            chosen = {**orphan, "operation_id": str(uuid4())}
+            with patch.object(export.opencloud_upload, "save", side_effect=write) as explicit:
+                assert post(chosen).status_code == 201 and explicit.call_count == 1
+
+        held = {**payload, "filename": "Lease.md", "operation_id": str(uuid4())}
+        blank = {**payload, "filename": "Leer.md", "operation_id": str(uuid4())}
+        offline = {**payload, "filename": "Offline.md", "operation_id": str(uuid4())}
+        reauth = {**payload, "filename": "Reauth.md", "operation_id": str(uuid4())}
+
+        def locked(remote):
+            def accept(*args, on_reserved):
+                on_reserved(remote, datetime.now(timezone.utc) + timedelta(hours=1))
+                raise CloudError(202, "checking", "Status offen")
+            return accept
+
+        with patch.object(export.opencloud_upload, "save", side_effect=locked("held-id")):
+            assert post(held).status_code == 202
+            with patch.object(export.opencloud_upload, "check_saved", side_effect=CloudError(503, "CLOUD_OFFLINE", "weg")):
+                assert client.get(status + held["operation_id"]).status_code == 503
+            assert unchanged_put(held["operation_id"])[0] == "checking"
+            with patch.object(export.opencloud_upload, "check_saved", return_value=None):
+                assert client.get(status + held["operation_id"]).json["state"] == "checking"
+
+        with patch.object(export.opencloud_upload, "save", side_effect=locked("blank-id")) as writer:
+            assert post(blank).status_code == 202
+            expire(blank["operation_id"])
+            with patch.object(export.opencloud_upload, "check_saved", return_value=None) as check:
+                body = client.get(status + blank["operation_id"]).json
+            assert check.call_args.args[-1] == "blank-id"
+            assert body["state"] == "unconfirmed" and "Zielordner" in body["message"] and "Platzhalter" in body["message"]
+            assert post(blank).status_code == 200 and writer.call_count == 1
+
+        with patch.object(export.opencloud_upload, "save", side_effect=locked("offline-id")) as writer:
+            assert post(offline).status_code == 202
+            expire(offline["operation_id"])
+            with patch.object(export.opencloud_upload, "check_saved", side_effect=CloudError(503, "CLOUD_OFFLINE", "weg")):
+                body = client.get(status + offline["operation_id"]).json
+            assert body["state"] == "unconfirmed" and "Platzhalter" in body["message"]
+            assert post(offline).status_code == 200 and writer.call_count == 1
+            with patch.object(export.opencloud_upload, "check_saved", side_effect=AssertionError("closed")):
+                assert client.get(status + offline["operation_id"]).json["state"] == "unconfirmed"
+
+        with patch.object(export.opencloud_upload, "save", side_effect=locked("reauth-id")):
+            assert post(reauth).status_code == 202
+            expire(reauth["operation_id"])
+            with patch.object(export.opencloud_upload, "check_saved", side_effect=CloudError(401, "CLOUD_REAUTH", "erneut")):
+                assert client.get(status + reauth["operation_id"]).status_code == 401
+            state, remote, target = unchanged_put(reauth["operation_id"])
+            assert state == "checking" and remote == "reauth-id" and target
+
+        fenced = {**payload, "filename": "Zu-spaet.md", "operation_id": str(uuid4())}
+        puts = []
+
+        def late(*args, on_reserved):
+            ops.finish(ops.find(author, fenced["operation_id"]), "unconfirmed",
+                       error_code="upload_unconfirmed", status=200)
+            on_reserved("should-not-stick", datetime.now(timezone.utc) + timedelta(seconds=30))
+            puts.append("put")
+
+        with patch.object(export.opencloud_upload, "save", side_effect=late):
+            blocked = post(fenced)
+        assert puts == [] and blocked.json["state"] == "unconfirmed"
+        assert unchanged_put(fenced["operation_id"])[1] is None
 
         for status_code in (401, 403, 409, 503):
             rejected = {**payload, "operation_id": str(uuid4()), "filename": "Abgewiesen.md"}

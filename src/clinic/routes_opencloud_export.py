@@ -1,4 +1,5 @@
 """Export an explicitly selected saved version under the current user's two sets of rights."""
+from datetime import datetime, timezone
 from hashlib import sha256
 from uuid import UUID
 
@@ -12,12 +13,19 @@ from src.clinic.docx_template import TemplateMarkError
 from src.clinic.opencloud_document import CaseMetadataError, check_case_metadata
 from src.clinic.opencloud_transport import CloudError
 from src.clinic.routes_dictation_documents import BASE, LETTERHEAD_ERROR, _check_csrf, _visible, saved_word
-from src.database import db
 from src.services import audit
 from src.services.document import DOCX_MIMETYPE
 
 blueprint = Blueprint("clinic_opencloud_export", __name__)
 STATUS = "/api/clinic/v1/opencloud/operations/<uuid:operation_id>"
+# 11 characters: clinic_opencloud_operation.state is String(12).
+UNCONFIRMED = "unconfirmed"
+UNCONFIRMED_CODE = "upload_unconfirmed"
+UNCONFIRMED_MESSAGE = (
+    "Das Speichern wurde nicht bestätigt. Bitte den Zielordner prüfen. "
+    "Dort kann ein leerer Platzhalter liegen. "
+    "Ein weiteres Speichern braucht eine neue ausdrückliche Auswahl."
+)
 
 
 def _response(value, status):
@@ -38,6 +46,8 @@ def _receipt(row, *, poll=False):
     if row.state == "checking":
         return _response(result, 202)
     result["error"] = row.error_code
+    if row.state == UNCONFIRMED:
+        result["message"] = UNCONFIRMED_MESSAGE
     return _response(result, 200 if poll else row.http_status)
 
 
@@ -68,11 +78,42 @@ def _parse_body(body):
     return opid, name, fmt, folder
 
 
+def _aware(value):
+    return value if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
+
+
+def _close_unconfirmed(row):
+    # Releases the name. Does not PUT, overwrite, or delete the remote object.
+    ops.finish(row, UNCONFIRMED, error_code=UNCONFIRMED_CODE, status=200)
+
+
 def _reconcile(row):
-    if row.state == "checking" and row.remote_id:
+    if row.state != "checking":
+        return
+    now = datetime.now(timezone.utc)
+    if row.lock_until is None:
+        ops.arm_lease(row, now)
+        if row.state != "checking" or row.lock_until is None:
+            return
+    open_lease = now < _aware(row.lock_until) + ops.GRACE
+    if not row.remote_id:
+        # No durable LOCK identity. Nothing to read; wait out an in-flight request, then stop blocking the name.
+        if not open_lease:
+            _close_unconfirmed(row)
+        return
+    try:
         found = opencloud_upload.check_saved(row.folder_handle, row.filename, row.sha256, row.remote_id)
-        if found:
-            ops.finish(row, "saved", open_url=found["open_url"])
+    except CloudError as exc:
+        # A transport failure or an unavailable target cannot confirm a write.
+        # Once the lease expires, report uncertainty without replaying it.
+        if not open_lease and exc.code in ("CLOUD_OFFLINE", "TARGET_UNAVAILABLE"):
+            _close_unconfirmed(row)
+            return
+        raise
+    if found:
+        ops.finish(row, "saved", open_url=found["open_url"])
+    elif not open_lease:
+        _close_unconfirmed(row)
 
 
 @blueprint.post(BASE + "/<uuid:doc_id>/opencloud")
@@ -112,8 +153,9 @@ def save(dictation_id, doc_id):
         return _receipt(operation)
 
     def reserved(remote_id, lock_until):
-        operation.remote_id, operation.lock_until = remote_id, lock_until
-        db.session.commit()
+        # Atomic fence: a poll that already left 'checking' must not be followed by PUT.
+        if not ops.claim_put(operation, remote_id, lock_until):
+            raise CloudError(202, "checking", "Status offen")
         # The upstream LOCK involves a network round trip. Recheck the source immediately before PUT.
         try:
             _source(did)

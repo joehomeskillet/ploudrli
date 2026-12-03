@@ -1,4 +1,5 @@
 """Durable ownership and replay protection with real SQL transactions."""
+from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 import pytest
@@ -89,3 +90,55 @@ def test_simultaneous_confirmations_reserve_once(app, same_operation):
         results = list(pool.map(attempt, (first, first if same_operation else str(uuid4()))))
     assert results.count(True) == 1
     assert (False if same_operation else "target_busy") in results
+
+
+def _aware(value):
+    return value if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
+
+
+def test_lease_starts_at_reserve_and_late_claim_cannot_put(app):
+    from src.clinic.opencloud_upload import SECONDS
+    assert ops.LEASE == timedelta(seconds=SECONDS)
+    assert ops.GRACE == timedelta(seconds=5 + 25 + 3 * 25)
+    opid = str(uuid4())
+    row, fresh = reserve(opid)
+    assert fresh and _aware(row.lock_until) > datetime.now(timezone.utc)
+    expiry = datetime.now(timezone.utc) + timedelta(seconds=30)
+    assert ops.claim_put(row, "file", expiry) is True
+    assert ops.find(3, opid).remote_id == "file"
+    ops.finish(row, "saved", open_url="https://example.invalid/f/file")
+    assert ops.claim_put(row, "other", expiry) is False
+    done = ops.find(3, opid)
+    assert done.state == "saved" and done.remote_id == "file" and done.active_target is None
+    blocked = str(uuid4())
+    waiting, _ = reserve(blocked, name="Andere.md")
+    ops.finish(waiting, "unconfirmed", error_code="upload_unconfirmed", status=200)
+    assert ops.claim_put(waiting, "late", expiry) is False
+    released = ops.find(3, blocked)
+    assert released.state == "unconfirmed" and released.remote_id is None and released.active_target is None
+    again, fresh_again = reserve(str(uuid4()), name="Andere.md")
+    assert fresh_again and again.state == "checking"
+    assert reserve(blocked, name="Andere.md")[0].state == "unconfirmed"
+
+
+def test_missing_lease_is_armed_once(app):
+    row, _ = reserve(str(uuid4()), name="Alt.md")
+    row.lock_until = None
+    db.session.commit()
+    started = datetime.now(timezone.utc)
+    ops.arm_lease(row, started)
+    assert _aware(row.lock_until) >= started + ops.LEASE + ops.GRACE - timedelta(seconds=1)
+    stamped = row.lock_until
+    ops.arm_lease(row, started + timedelta(hours=1))
+    assert row.lock_until == stamped
+
+
+def test_new_explicit_attempt_can_reuse_expired_name_without_old_browser_receipt(app):
+    earlier, _ = reserve("old-receipt")
+    earlier.lock_until = datetime.now(timezone.utc) - ops.GRACE - timedelta(seconds=1)
+    db.session.commit()
+    later, fresh = reserve("new-receipt")
+    assert fresh and later.active_target
+    old = ops.find(3, "old-receipt")
+    assert (old.state, old.active_target) == ("unconfirmed", None)
+    assert not ops.claim_put(old, "too-late", datetime.now(timezone.utc) + ops.LEASE)
