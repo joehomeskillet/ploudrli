@@ -18,8 +18,8 @@
     },
     {
       "path": "PROGRESS.md",
-      "bytes": 26591,
-      "sha256": "956a4a27ead0a1000788bb6f9d7b9c8ab7f6ee6a214b46773e407d2da94ac256"
+      "bytes": 27230,
+      "sha256": "b32c771d3fbc78d68936dae79500b0a14e2784cdeddb9d961549863526be82a7"
     },
     {
       "path": "README.md",
@@ -235,6 +235,11 @@
       "path": "evidence/dns-functional-handoff.json",
       "bytes": 8679,
       "sha256": "fa3a6dbb688a5b9a76e373fe2836432e34b43b42004bd33cfbfb113f05b7446a"
+    },
+    {
+      "path": "evidence/opencloud-product-browser.json",
+      "bytes": 1408,
+      "sha256": "c73e8aa1e4c2d1bac6f850e4c9c86b6962c06af4e9be4d7acc74de9d66afd40a"
     },
     {
       "path": "evidence/s00-t051-2026-12-02.json",

@@ -1,5 +1,9 @@
 # Fortschritt V4
 
+## OpenCloud – freiwilliger Export
+
+Am 3. Dezember 2026 hat die synthetische Sozialarbeitsperson im Chromium-Browser eine gespeicherte Ploudrli-Version exportiert. Markdown lag im gewählten Klinik-Unterordner, Word im persönlichen Hauptverzeichnis. Beide Dateien öffneten sich im OpenCloud-Webinterface unter demselben Konto. Vor der Bestätigung und beim Abbruch gab es keinen Upload. Der mobile Einstieg erreichte denselben tiefen Klinikordner. Der Ploudrli-Kandidat lief mit eigener PostgreSQL-Testdatenbank; das Test-AD, Keycloak und OpenCloud liefen auf dem Testhost. [Browserprotokoll](evidence/opencloud-product-browser.json)
+
 ## S00 – Herkunft und Wiederverwendung (T-051)
 
 Der lokale Tag `v0.11.1` entspricht dem Lock und ist Vorfahr des geprüften Klinikstands. Die bestehende Verwaltungsoberfläche hat in Chromium einen fehlgeschlagenen Verarbeitungsauftrag erneut eingereiht. Vier Tests belegen die Verarbeitung über dieselben Benutzenden-, Aufnahme- und Jobtabellen sowie die bestehende Warteschlange. Der Lauf mit 14 bestandenen Tests deckt T-051 und das zugehörige Kriterium R-041 ab. T-035, T-057 und die Gesamtabnahme von S00 bleiben offen. [Laufmanifest](evidence/s00-t051-2026-12-02.json)
