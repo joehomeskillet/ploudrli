@@ -1,5 +1,9 @@
 # Fortschritt V4
 
+## Mobile Aufnahme – Symbole
+
+Ein Zurück-Pfeil führt vom Recorder zur Liste der eigenen offenen Aufnahmen. Zwei Balken pausieren die laufende Aufnahme. In der Dokumentauswahl führt der Pfeil zur zuvor gewählten Zeile zurück, das Kreuz schliesst die Auswahl. Starten, Fortsetzen und Beenden sind weiterhin beschriftet. Die Ergebnisansicht nennt Speicherstatus und Sichtbarkeit. Der [Browsertest](../tests/clinic/browser/test_mobile_recorder_only.py) prüft Tastaturnamen, Touchflächen und Fokusrückgabe. Die Beurteilung durch die simulierten Personas wird separat dokumentiert.
+
 ## OpenCloud – freiwilliger Export
 
 Der lokale Auslieferungsstand enthält die [Spezifikation](docs/21_OpenCloud_Testumgebung_und_Export.md), die [einzeln ausführbaren Arbeitspakete](planning/OpenCloud_Arbeitspakete.md), den [Testbetrieb mit 33 Persona-Konten](../deployment/opencloud-test/README.md) und die [geprüften Gestaltungsvorlagen](planning/OpenCloud_Gestaltungsvorlagen.md).

@@ -9,6 +9,7 @@ export const MobileSavedDocuments = {
         const { ref, nextTick, onBeforeUnmount } = globalThis.Vue;
         const visible = ref(false), busy = ref(false), message = ref(''), rows = ref([]), cursor = ref(null);
         const selected = ref(null), title = ref(null), trigger = ref(null);
+        const rowButtons = ref([]);
         let generation = 0;
         function focusTitle() { nextTick(() => title.value?.focus()); }
         async function load(more = false) {
@@ -38,17 +39,26 @@ export const MobileSavedDocuments = {
             if (!more) focusTitle();
         }
         function back() {
-            if (selected.value) { selected.value = null; focusTitle(); return; }
+            if (selected.value) {
+                const id = selected.value.id;
+                selected.value = null;
+                nextTick(() => (rowButtons.value.find(button => button.dataset.documentFor === id) || title.value)?.focus());
+                return;
+            }
             ++generation; busy.value = false; visible.value = false;
             nextTick(() => trigger.value?.focus());
         }
         onBeforeUnmount(() => { ++generation; });
-        return { visible, busy, message, rows, cursor, selected, title, trigger, load, back, focusTitle };
+        return { visible, busy, message, rows, cursor, selected, title, trigger, rowButtons, load, back, focusTitle };
     },
     template: `<section class="panel mt-4">
       <button v-if="!visible" ref="trigger" type="button" class="button !min-h-12" @click="load()">Gespeichertes Dokument öffnen</button>
       <template v-else>
-        <button type="button" class="button !min-h-12" @click="back">{{ selected ? 'Zurück zur Auswahl' : 'Auswahl schliessen' }}</button>
+        <button type="button" class="button !min-h-12 !min-w-12"
+                :aria-label="selected ? 'Zurück zur Auswahl' : 'Auswahl schliessen'"
+                :title="selected ? 'Zurück zur Auswahl' : 'Auswahl schliessen'" @click="back">
+          <i class="fas" :class="selected ? 'fa-arrow-left' : 'fa-times'" aria-hidden="true"></i>
+        </button>
         <h2 ref="title" class="mt-2 text-xl font-semibold" tabindex="-1">{{ selected?.label || 'Dokument einer eigenen Aufnahme öffnen' }}</h2>
         <DictationDocument v-if="selected" :key="selected.id" :client="client" :dictation-id="selected.id" :recording-type="selected.type"
           :recording-time="{ at: selected.time }" read-only export-only />
@@ -58,7 +68,7 @@ export const MobileSavedDocuments = {
           <button v-if="message" type="button" class="button !min-h-12" @click="load(!!cursor)">Erneut versuchen</button>
           <p v-if="!busy && !message && !rows.length">Keine eigenen Aufnahmen vorhanden.</p>
           <ul class="space-y-2 mt-2"><li v-for="row in rows" :key="row.id">
-            <button type="button" class="button !min-h-12" :data-document-for="row.id" @click="selected = row; focusTitle()">{{ row.label }} {{ row.date }}</button>
+            <button type="button" class="button !min-h-12" ref="rowButtons" :data-document-for="row.id" @click="selected = row; focusTitle()">{{ row.label }} {{ row.date }}</button>
           </li></ul>
           <button v-if="cursor" type="button" class="button !min-h-12 mt-2" :disabled="busy" @click="load(true)">Weitere Aufnahmen</button>
         </template>

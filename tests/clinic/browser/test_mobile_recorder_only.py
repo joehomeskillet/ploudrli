@@ -10,6 +10,43 @@ import v8_browser_support as support
 
 HINT = "Diese Seite ist nur am Computer verfügbar."
 HOME = "Meine offenen Aufnahmen"
+
+
+def assert_symbol_button(button, name, icon_selector):
+    expect(button).to_have_accessible_name(name)
+    icon = button.locator(icon_selector)
+    expect(icon).to_be_visible()
+    if icon_selector.startswith("i."):
+        assert icon.evaluate("""async el => {
+            await document.fonts.ready;
+            const style = getComputedStyle(el, '::before');
+            return style.fontFamily.includes('Font Awesome') && !['', 'none', 'normal'].includes(style.content)
+                && document.fonts.check(style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily);
+        }""")
+    assert not button.inner_text().strip()
+    bounds = button.bounding_box()
+    assert bounds and min(bounds["height"], bounds["width"]) >= 48
+
+
+def test_document_symbols_restore_keyboard_focus(browser, app_base, role_states):
+    with browser.new_context(storage_state=role_states["author"], **context_options("390x844")) as context:
+        page = context.new_page()
+        page.goto(app_base + "/#/aufnahme")
+        opener = page.get_by_role("button", name="Gespeichertes Dokument öffnen")
+        opener.press("Enter")
+        close = page.get_by_role("button", name="Auswahl schliessen")
+        assert_symbol_button(close, "Auswahl schliessen", "i.fa-times[aria-hidden=true]")
+        choice = page.locator("[data-document-for]").first
+        choice.press("Enter")
+        back = page.get_by_role("button", name="Zurück zur Auswahl")
+        assert_symbol_button(back, "Zurück zur Auswahl", "i.fa-arrow-left[aria-hidden=true]")
+        back.press("Enter")
+        expect(choice).to_be_focused()
+        close.press("Space")
+        expect(opener).to_be_focused()
+        assert opener.evaluate("el => getComputedStyle(el).outlineStyle") != "none"
+
+
 DESKTOP_ROUTES = (
     "/#/aufnahmen", "/#/arbeitsliste", "/#/ressourcen", "/#/diktat", "/#/diktat/details",
     "/#/diktat/00000000-0000-4000-8000-000000000001",
@@ -134,6 +171,8 @@ def test_pause_leave_resume_and_send(browser, mobile_send_server, size, theme):
             expect(page.get_by_test_id("rec-start").get_by_role("radio")).to_be_checked()
             start = page.get_by_test_id("rec-begin")
             expect(start).to_be_enabled()
+            home = page.get_by_role("button", name="Aufnahmen – Zu meinen offenen Aufnahmen", exact=True)
+            assert_symbol_button(home, "Aufnahmen – Zu meinen offenen Aufnahmen", "i.fa-arrow-left[aria-hidden=true]")
             destination = page.get_by_text("Geht nach dem Speichern automatisch an: Schreibdienst V860", exact=True)
             expect(destination).to_be_visible()
             support.capture_recorder_only(page, f"recorder-ready-{size}-{theme}")
@@ -144,8 +183,13 @@ def test_pause_leave_resume_and_send(browser, mobile_send_server, size, theme):
             start.click()
             pause = page.get_by_test_id("rec-pause")
             expect(pause).to_be_visible()
+            expect(page.get_by_role("heading", name="Aufnahme läuft")).to_be_visible()
+            assert_symbol_button(pause, "Pausieren", "svg[aria-hidden=true][focusable=false]")
+            expect(page.get_by_test_id("rec-stop")).to_have_text("Aufnahme beenden")
             page.wait_for_function("document.querySelector('[data-testid=elapsed]').textContent !== '00:00'")
             pause.click()
+            expect(page.get_by_role("heading", name="Aufnahme pausiert")).to_be_visible()
+            expect(page.get_by_test_id("rec-resume")).to_have_text("Fortsetzen")
             page.get_by_role("button", name="Zu meinen offenen Aufnahmen").click()
             row = page.get_by_role("listitem").filter(has_text="Aufnahme auf diesem Gerät")
             expect(row).to_be_visible()
