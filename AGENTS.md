@@ -50,7 +50,8 @@ Use synthetic personas and staging screenshots with synthetic data only. Never i
 
 ## Gate
 
-Run from the worktree root. Each line is a separate command, run in this order. Record the output verbatim.
+Run from the worktree root. Each line is a separate command. Record the output verbatim.
+For a single checkout, run the commands in the listed order.
 
 ```
 uv pip install --python venv/bin/python --require-hashes --no-deps -r requirements.lock -r requirements-dev.lock
@@ -60,6 +61,11 @@ venv/bin/python -m pytest tests/clinic -q -p no:cacheprovider
 venv/bin/python -I clinic-spec/scripts/Verify-SuedhangPackage.py --root clinic-spec
 npm test
 ```
+
+For a committed release candidate, run `rtk python3 scripts/run_release_gates.py --expected <full-commit-sha> --inputs <prepared-checkout> <new-run-directory>`.
+Use an output directory outside both checkouts. The prepared checkout supplies the Python interpreter, project Node dependencies and downloaded browser assets.
+The runner installs the locked Python dependencies in its own environment and builds CSS before testing. It runs the full pytest suite and the serial clinic suite in parallel in separate checkouts and temporary directories. With an external test database or `--serial`, it runs them in sequence.
+Promote only when the runner exits zero and all six entries in `receipt.json` show `passed`, exit zero and the requested commit. Each numbered log contains its gate output. CI and browser acceptance remain separate release requirements.
 
 ## Worker contract
 
