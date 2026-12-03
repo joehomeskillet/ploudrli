@@ -1,10 +1,10 @@
 directives:
   default-src: ["'none'"]
   child-src: ["'self'"]
-  connect-src: ["'self'", "blob:", "https://192.168.1.216:19443"]
+  connect-src: ["'self'", "blob:", "https://keycloak.joelduss.xyz"]
   font-src: ["'self'"]
   frame-ancestors: ["'self'"]
-  frame-src: ["'self'", "blob:", "https://192.168.1.216:19443"]
+  frame-src: ["'self'", "blob:", "https://keycloak.joelduss.xyz"]
   img-src: ["'self'", "data:", "blob:"]
   manifest-src: ["'self'"]
   media-src: ["'self'", "blob:"]

@@ -1,0 +1,19 @@
+keycloak.joelduss.xyz {
+	redir / /realms/ploudrli-test/account/ 302
+
+	@login path /realms/ploudrli-test /realms/ploudrli-test/* /resources/* /.well-known/openid-configuration/realms/ploudrli-test
+	handle @login {
+		reverse_proxy 127.0.0.1:19281
+	}
+	@directory {
+		remote_ip private_ranges
+		method GET
+		path /admin/realms/ploudrli-test/groups /admin/realms/ploudrli-test/groups/* /admin/realms/ploudrli-test/users/*
+	}
+	handle @directory {
+		reverse_proxy 127.0.0.1:19281
+	}
+	handle {
+		respond 404
+	}
+}

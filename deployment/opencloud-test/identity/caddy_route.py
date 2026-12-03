@@ -20,7 +20,7 @@ def configuration(path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("route", choices=["identity", "opencloud"])
+    parser.add_argument("route", choices=["identity", "public-identity", "opencloud"])
     parser.add_argument("--remove", action="store_true")
     args = parser.parse_args()
     route = BASE.parent / f"ploudrli-oc-test-{args.route}.caddy"

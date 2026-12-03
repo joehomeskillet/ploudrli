@@ -7,6 +7,8 @@ services:
     user: "1000:1000"
     entrypoint: [/bin/sh, /bootstrap/start.sh]
     ports: ["127.0.0.1:19280:9200"]
+    extra_hosts:
+      - "keycloak.joelduss.xyz:host-gateway"
     environment:
       OC_URL: https://opelcoud.joelduss.xyz
       PROXY_HTTP_ADDR: 0.0.0.0:9200
@@ -42,7 +44,7 @@ services:
       PROXY_AUTOPROVISION_ACCOUNTS: "false"
       PROXY_ROLE_ASSIGNMENT_DRIVER: oidc
       PROXY_ROLE_ASSIGNMENT_OIDC_CLAIM: roles
-      OC_OIDC_ISSUER: https://192.168.1.216:19443/realms/ploudrli-test
+      OC_OIDC_ISSUER: https://keycloak.joelduss.xyz/realms/ploudrli-test
       PROXY_OIDC_ACCESS_TOKEN_VERIFY_METHOD: jwt
       PROXY_OIDC_SKIP_USER_INFO: "true"
       PROXY_OIDC_AUDIENCES: opencloud
@@ -50,7 +52,7 @@ services:
       PROXY_USER_OIDC_CLAIM: uuid
       PROXY_USER_CS3_CLAIM: userid
       WEB_OIDC_CLIENT_ID: web
-      WEB_OPTION_ACCOUNT_EDIT_LINK_HREF: https://192.168.1.216:19443/realms/ploudrli-test/account
+      WEB_OPTION_ACCOUNT_EDIT_LINK_HREF: https://keycloak.joelduss.xyz/realms/ploudrli-test/account
       PROXY_CSP_CONFIG_FILE_LOCATION: /bootstrap/csp.yaml
       SSL_CERT_FILE: /bootstrap/trust.pem
       OC_LOG_LEVEL: warn

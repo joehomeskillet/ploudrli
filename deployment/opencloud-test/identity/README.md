@@ -1,12 +1,14 @@
-# Interner Keycloak für die Südhang-Testbasis
+# Keycloak für die Südhang-Testbasis
 
-Der Issuer ist `https://192.168.1.216:19443/realms/ploudrli-test`. Der bestehende Caddy bindet den Keycloak-Listener an die private Adresse und akzeptiert private Quellnetze. Der Container-Port ist nur an Loopback veröffentlicht. PostgreSQL nutzt ein privates Netz und ein eigenes persistentes Volume. Für diesen Realm liest Keycloak ausschliesslich die People- und Groups-Teilbäume der Test-OU.
+Der öffentliche Issuer ist `https://keycloak.joelduss.xyz/realms/ploudrli-test`. Caddy veröffentlicht den Test-Realm und seine Anmelderessourcen. Der private Admin-Endpunkt ist `https://192.168.1.216:19443`. Der Container-Port ist an Loopback gebunden. PostgreSQL nutzt ein privates Netz und ein eigenes persistentes Volume. Keycloak liest die People- und Groups-Teilbäume der Test-OU.
 
 ## Start
 
-OpenCloud unter https://opelcoud.joelduss.xyz/ aufrufen. Im Testnetz bei der Browserfrage den Zugriff dieser Website auf das lokale Netzwerk zulassen. Chromium benötigt diese Berechtigung für den internen Keycloak.
+[OpenCloud-Anmeldung öffnen](https://opelcoud.joelduss.xyz/login). Der Browser folgt der Weiterleitung auf `keycloak.joelduss.xyz` und verwendet seine normalen Zertifikatsprüfungen.
 
-Der Test-DC muss unter `dc01.int.suedhang.ch` auf dem dedizierten Docker-Netz `ploudrli-oc-test-ldap` erreichbar sein. Die AD-Einrichtung liefert die lesende Bind-Identität, Persona-Passwörter und `/var/lib/ploudrli-oc-test/trust/ad-ca.crt`. Das mit Caddy ausgestellte Issuer-Zertifikat benötigt die öffentliche Root-CA unter `trust/keycloak-ca.crt`. Auf diesem Host ist deren Quelle `/var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt`. Nur das öffentliche CA-Zertifikat auf die **Testgeräte** übertragen und dort als Vertrauensanker einrichten. Der Browser und das Telefon brauchen eine Route ins Testnetz. Ausserhalb dieses Netzes ist die OIDC-Anmeldung nicht verfügbar.
+Der Test-DC muss unter `dc01.int.suedhang.ch` auf dem dedizierten Docker-Netz `ploudrli-oc-test-ldap` erreichbar sein. Die AD-Einrichtung liefert die lesende Bind-Identität, Persona-Passwörter und `/var/lib/ploudrli-oc-test/trust/ad-ca.crt`. Die privaten Administrationswerkzeuge auf dem Testhost verwenden zusätzlich `trust/keycloak-ca.crt` für den internen Caddy-Endpunkt. Der persönliche Login verwendet eine öffentliche Zertifikatskette.
+
+Der Ploudrli-Backendprozess benötigt einen privaten Weg zum Caddy-Listener für die Directory-API. Der isolierte QA-Dienst bindet eine eigene Hosts-Datei mit `127.0.0.1 keycloak.joelduss.xyz` ein (systemd `BindReadOnlyPaths=/var/lib/ploudrli-oc-test/qa-hosts:/etc/hosts`). Container auf demselben Testhost können `keycloak.joelduss.xyz:host-gateway` verwenden, wie im OpenCloud-Compose. Browser und der übrige Host lösen den Namen über öffentliches DNS auf. Das TLS-Zertifikat gilt auf beiden Wegen.
 
 Aus diesem Verzeichnis, jeweils als eigener Aufruf auf dem Testhost:
 
@@ -23,7 +25,7 @@ rtk python3 check_web.py p-pflege --open-fixture
 
 `start.py` prüft Compose, startet die zwei Container und gleicht den eigenen Realm ab. Bestehende Secrets werden beibehalten. Nach Austausch einer CA Keycloak neu starten, damit Java seinen Truststore neu einliest. DNS und LDAP des Produktivnetzes werden nicht verwendet. Die zugehörigen Test-Spaces und Dateien richtet das OpenCloud-Paket ein.
 
-Die Programme verwenden System-Python mit `requests`, `beautifulsoup4`, `PyJWT[crypto]` und `playwright`. Der lokale Chromium-Browsertest benötigt Linux mit Mount-Namensräumen, System-Chromium und das Ubuntu-Paket `libnss3-tools`. Er importiert die Test-CA ausschliesslich in einen temporären Browser-Vertrauensspeicher. `check_access.py` prüft das TLS-Vertrauen vom Host, im echten Ploudrli-Staging-Container mit der Test-CA und in Chromium.
+Die Programme verwenden System-Python mit `requests`, `beautifulsoup4`, `PyJWT[crypto]` und `playwright`. Der Browsertest verwendet System-Chromium mit einem frischen Profil und öffentlichem TLS-Vertrauen. `check_access.py` prüft das TLS-Vertrauen vom Host, im echten Ploudrli-Staging-Container mit den öffentlichen Vertrauensankern und in Chromium.
 
 Für die Messung des Rechteentzugs während eines Testfensters `rtk python3 check_revocation.py` ausführen. Sie entfernt vorübergehend die direkte Ambulanz-Mitgliedschaft von `p-chefarzt` und sperrt das Konto kurz. Beide Schritte stellen den Ausgangszustand wieder her. Nach einer Unterbrechung den AD-Status und die Mitgliedschaft prüfen, bevor andere Tests mit diesem Konto beginnen.
 
@@ -42,6 +44,7 @@ Vorgesehen für einen späteren, ausdrücklich beauftragten Rückbau. Für weite
 
 ```sh
 rtk python3 caddy_route.py opencloud --remove
+rtk python3 caddy_route.py public-identity --remove
 rtk python3 caddy_route.py identity --remove
 rtk docker compose --env-file /var/lib/ploudrli-oc-test/secrets/identity.env down
 ```

@@ -7,7 +7,7 @@ from pathlib import Path
 import jwt
 import requests
 
-from configure_realm import CA, ORIGIN, REALM, STATE
+from configure_realm import ADMIN_CA, ADMIN_ORIGIN, CA, ORIGIN, REALM, STATE
 from directory_reader import CLIENT, read_secret
 
 ISSUER = f'{ORIGIN}/realms/{REALM}'
@@ -15,6 +15,10 @@ BASE = f'{ORIGIN}/admin/realms/{REALM}'
 
 
 def checked(session, method, url, expected=200, **kwargs):
+    # The standalone admin probe uses the private listener and the token's public issuer.
+    if url.startswith(BASE + '/'):
+        url = ADMIN_ORIGIN + url[len(ORIGIN):]
+        kwargs['verify'] = ADMIN_CA
     response = session.request(method,url,timeout=15,allow_redirects=False,**kwargs)
     if response.status_code != expected:
         raise RuntimeError(f'Expected {expected} for {method} {url}, received {response.status_code}')

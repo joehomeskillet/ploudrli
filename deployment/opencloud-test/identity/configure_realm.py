@@ -7,8 +7,10 @@ import requests
 
 STATE = Path("/var/lib/ploudrli-oc-test")
 SECRETS = STATE / "secrets"
-CA = str(STATE / "trust/keycloak-ca.crt")
-ORIGIN = "https://192.168.1.216:19443"
+ADMIN_CA = str(STATE / "trust/keycloak-ca.crt")
+ADMIN_ORIGIN = "https://192.168.1.216:19443"
+ORIGIN = "https://keycloak.joelduss.xyz"
+CA = True
 REALM = "ploudrli-test"
 CLOUD = "https://opelcoud.joelduss.xyz"
 APP = "https://speakr.joelduss.xyz"
@@ -29,8 +31,8 @@ def master():
     values = dict(line.split("=", 1) for line in (SECRETS / "identity.env").read_text().splitlines())
     session = requests.Session()
     session.trust_env = False
-    session.verify = CA
-    token = checked(session, "POST", ORIGIN + "/realms/master/protocol/openid-connect/token",
+    session.verify = ADMIN_CA
+    token = checked(session, "POST", ADMIN_ORIGIN + "/realms/master/protocol/openid-connect/token",
                     data={"grant_type": "password", "client_id": "admin-cli",
                           "username": "pld-infra-admin", "password": values["PLD_BOOTSTRAP_PASSWORD"]})
     session.headers["Authorization"] = "Bearer " + token.json()["access_token"]
@@ -40,12 +42,12 @@ def master():
 class Realm:
     def __init__(self, session, *, create=True):
         self.session = session
-        self.base = ORIGIN + "/admin/realms/" + REALM
+        self.base = ADMIN_ORIGIN + "/admin/realms/" + REALM
         response = session.get(self.base, timeout=20)
         if response.status_code == 404:
             if not create:
                 raise RuntimeError("Managed test realm does not exist")
-            checked(session, "POST", ORIGIN + "/admin/realms", json={
+            checked(session, "POST", ADMIN_ORIGIN + "/admin/realms", json={
                 "realm": REALM, "displayName": "Ploudrli Test", "enabled": True,
                 "registrationAllowed": False, "loginWithEmailAllowed": False,
                 "resetPasswordAllowed": False, "sslRequired": "all",

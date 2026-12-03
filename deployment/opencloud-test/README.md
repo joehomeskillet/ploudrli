@@ -1,6 +1,6 @@
 # Ploudrli-Testumgebung
 
-OpenCloud läuft unter https://opelcoud.joelduss.xyz/. Keycloak authentifiziert die 33 synthetischen Persona-Konten am Test-AD. Alle 33 erhalten OpenCloud-Zugang, die 17 Klinikpersonen zusätzlich Ploudrli-Zugang. Die verwalteten Appgruppen und die fachlichen Space-Mitgliedschaften werden getrennt vergeben. Der interne Issuer ist `https://192.168.1.216:19443/realms/ploudrli-test`. Auf dem Testgerät muss die öffentliche Keycloak-Test-CA vertrauenswürdig sein. Chromium braucht für diese Website die Berechtigung zum Zugriff auf das lokale Netzwerk.
+OpenCloud läuft unter https://opelcoud.joelduss.xyz/. Keycloak authentifiziert die 33 synthetischen Persona-Konten am Test-AD. Alle 33 erhalten OpenCloud-Zugang, die 17 Klinikpersonen zusätzlich Ploudrli-Zugang. Die verwalteten Appgruppen und die fachlichen Space-Mitgliedschaften werden getrennt vergeben. Für die Anmeldung verwendet OpenCloud den öffentlichen Issuer `https://keycloak.joelduss.xyz/realms/ploudrli-test`. Der Browser prüft das öffentliche TLS-Zertifikat.
 
 ## Zugang
 

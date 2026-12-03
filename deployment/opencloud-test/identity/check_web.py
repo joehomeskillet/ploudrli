@@ -6,9 +6,9 @@ import json
 import secrets
 from urllib.parse import parse_qs, urlencode, urlsplit
 
-from browser_trust import trusted_browser
+from playwright.sync_api import sync_playwright
 from client_access import DENIED
-from configure_realm import APP, CA, CLOUD, ORIGIN, SECRETS
+from configure_realm import APP, CLOUD, ORIGIN, SECRETS
 from probe import ISSUER, b64
 
 
@@ -51,17 +51,16 @@ def main():
     parser.add_argument("--open-fixture", action="store_true", help="Open the seeded personal Markdown file")
     args = parser.parse_args()
     graph = []
-    with trusted_browser(CA) as browser:
+    with sync_playwright() as runner:
+        browser = runner.chromium.launch(executable_path="/usr/bin/chromium")
         context = browser.new_context(viewport={"width": 1280, "height": 850})
-        # Match the user's browser permission for this site's connection to the private issuer.
-        context.grant_permissions(["local-network-access"], origin=CLOUD)
         page = context.new_page()
         def record(response):
             url = urlsplit(response.url)
             if url.netloc == urlsplit(CLOUD).netloc and url.path.startswith("/graph/") and response.status == 200:
                 graph.append(url.path)
         page.on("response", record)
-        page.goto(CLOUD, wait_until="domcontentloaded", timeout=30000)
+        page.goto(CLOUD + "/login", wait_until="domcontentloaded", timeout=30000)
         page.locator("#username").wait_for(timeout=35000)
         if not page.url.startswith(ORIGIN + "/realms/ploudrli-test/"):
             raise RuntimeError("Unexpected origin for test credential entry")

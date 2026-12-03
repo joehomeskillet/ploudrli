@@ -6,7 +6,7 @@ import time
 
 import requests
 
-from configure_realm import CA, ORIGIN, SECRETS, STATE
+from configure_realm import ADMIN_CA, ADMIN_ORIGIN, SECRETS, STATE
 
 HERE = Path(__file__).resolve().parent
 
@@ -16,20 +16,21 @@ def run(*args):
 
 
 def main():
-    if not (STATE / "trust/ad-ca.crt").is_file() or not Path(CA).is_file():
+    if not (STATE / "trust/ad-ca.crt").is_file() or not Path(ADMIN_CA).is_file():
         raise SystemExit("Install the test AD CA and the Caddy test CA before starting Keycloak.")
     run(sys.executable, "init_secrets.py")
     base = ["docker", "compose", "--env-file", str(SECRETS / "identity.env")]
     run(*base, "config", "--quiet")
     run(*base, "up", "-d")
     run(sys.executable, "caddy_route.py", "identity")
+    run(sys.executable, "caddy_route.py", "public-identity")
     deadline = time.monotonic() + 150
     session = requests.Session()
     session.trust_env = False
     while time.monotonic() < deadline:
         try:
-            response = session.get(ORIGIN + "/realms/master/.well-known/openid-configuration",
-                                   verify=CA, timeout=5)
+            response = session.get(ADMIN_ORIGIN + "/realms/master/.well-known/openid-configuration",
+                                   verify=ADMIN_CA, timeout=5)
             if response.status_code == 200:
                 break
         except requests.ConnectionError:
