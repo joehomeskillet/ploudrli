@@ -444,7 +444,10 @@
 
                 <clinic-model-selection v-if="activeTab === 'models'"></clinic-model-selection>
                 <clinic-recording-templates v-if="activeTab === 'recording-templates'"></clinic-recording-templates>
-                <clinic-other-services v-if="activeTab === 'services'"></clinic-other-services>
+                <template v-if="activeTab === 'services'">
+                    <clinic-other-services></clinic-other-services>
+                    <keycloak-admin></keycloak-admin>
+                </template>
                 <!-- System Settings Tab -->
                 {% set clinic_setting_labels = {
                     'asr_async_jobs': 'Transkription im Hintergrund',
@@ -983,6 +986,7 @@
             components: {
                 ClinicModelSelection: Vue.defineAsyncComponent(() => import("{{ url_for('static', filename='js/clinic/admin-task-models.js', v=app_version) }}")),
                 ClinicRecordingTemplates: Vue.defineAsyncComponent(() => import("{{ url_for('static', filename='js/clinic/admin-recording-templates.js', v=app_version) }}")),
+                KeycloakAdmin: Vue.defineAsyncComponent(() => import("{{ url_for('static', filename='js/clinic/admin-keycloak.js', v=app_version) }}")),
                 ClinicOtherServices: Vue.defineAsyncComponent(() => import("{{ url_for('static', filename='js/clinic/admin-other-services.js', v=app_version) }}")),
             },
             setup() {
