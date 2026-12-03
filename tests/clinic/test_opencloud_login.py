@@ -14,6 +14,9 @@ from src.clinic.identity import ClinicAccountPolicy
 
 @pytest.fixture
 def configured(monkeypatch):
+    # Real form path: other tests set WTF_CSRF_ENABLED=False at import, so
+    # login.html never gets form.csrf_token. Restore it for this module.
+    monkeypatch.setitem(app.config, "WTF_CSRF_ENABLED", True)
     monkeypatch.setenv("PLOUDRLI_KEYCLOAK_ISSUER", "https://id.example.test/realms/clinic")
     monkeypatch.setenv("PLOUDRLI_PUBLIC_ORIGIN", "https://app.example.test")
     with app.app_context():
@@ -138,10 +141,12 @@ def _post_login(client, login_id, password):
     page = client.get("/login")
     assert page.status_code == 200
     match = re.search(r'name="csrf_token"[^>]*value="([^"]+)"', page.get_data(as_text=True))
-    data = {"login_id": login_id, "password": password}
-    if match:
-        data["csrf_token"] = match.group(1)
-    return client.post("/login", data=data)
+    assert match and match.group(1)
+    return client.post("/login", data={
+        "login_id": login_id,
+        "password": password,
+        "csrf_token": match.group(1),
+    })
 
 
 def test_unbound_local_login_requires_explicit_opt_in_and_has_no_opencloud_grant(configured, monkeypatch):
