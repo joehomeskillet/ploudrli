@@ -121,3 +121,115 @@ def test_issuer_and_required_admission_cannot_silently_fall_back(monkeypatch, is
     with app.test_request_context():
         assert identity.enforce_admission() is expected
         assert identity.admitted_session() is not expected
+
+
+def _local_password_account(name, password, *, login_policy="local_only", status="active"):
+    from src.clinic.identity import hash_password
+    user = User(username=name, email=f"{name}@example.test", password=hash_password(password))
+    db.session.add(user)
+    db.session.flush()
+    db.session.add(ClinicAccountPolicy(user_id=user.id, login_policy=login_policy, status=status))
+    db.session.commit()
+    return user
+
+
+def _post_login(client, login_id, password):
+    import re
+    page = client.get("/login")
+    assert page.status_code == 200
+    match = re.search(r'name="csrf_token"[^>]*value="([^"]+)"', page.get_data(as_text=True))
+    data = {"login_id": login_id, "password": password}
+    if match:
+        data["csrf_token"] = match.group(1)
+    return client.post("/login", data=data)
+
+
+def test_unbound_local_login_requires_explicit_opt_in_and_has_no_opencloud_grant(configured, monkeypatch):
+    from src.clinic import opencloud_connection
+    from werkzeug.exceptions import Forbidden as WerkzeugForbidden
+
+    secret = "synthetic-local-passphrase-22"
+    user = _local_password_account("local22", secret)
+    monkeypatch.setattr("src.clinic.opencloud_settings.enabled", lambda: True)
+    monkeypatch.setattr("src.clinic.opencloud_settings.base_url", lambda: "https://oc.example.test")
+
+    # Strict default: opt-in is off -> unbound local account cannot sign in locally.
+    monkeypatch.delenv("PLOUDRLI_KEYCLOAK_ALLOW_LOCAL_LOGIN", raising=False)
+    client = app.test_client()
+    denied = _post_login(client, user.username, secret)
+    assert denied.status_code == 403
+    with client.session_transaction() as sess:
+        assert "_user_id" not in sess
+
+    # Explicit opt-in enabled: wrong password is still rejected.
+    monkeypatch.setenv("PLOUDRLI_KEYCLOAK_ALLOW_LOCAL_LOGIN", "1")
+    wrong = _post_login(client, user.username, "wrong-password")
+    assert wrong.status_code == 200
+    with client.session_transaction() as sess:
+        assert "_user_id" not in sess
+
+    # Correct password for active unbound local account succeeds and stays admitted.
+    ok = _post_login(client, user.username, secret)
+    assert ok.status_code == 302
+    with client.session_transaction() as sess:
+        assert sess.get("_user_id") == user.get_id()
+        assert sess.get("clinic_provider") == "local"
+        assert "keycloak_admitted_until" not in sess
+
+    # Subsequent authenticated request works, but OpenCloud authorization is absent.
+    conn_status = client.get("/api/clinic/v1/opencloud/connection")
+    assert conn_status.status_code == 200
+    assert conn_status.get_json() == {"enabled": True, "connected": False, "needs_reauth": False}
+    monkeypatch.setitem(app.config, "WTF_CSRF_ENABLED", False)
+    conn_start = client.post("/api/clinic/v1/opencloud/connection", json={})
+    assert conn_start.status_code == 403
+    with app.test_request_context():
+        from flask import session
+        from flask_login import login_user
+        login_user(db.session.get(User, user.id))
+        session["_user_id"] = user.get_id()
+        with pytest.raises(WerkzeugForbidden):
+            opencloud_connection.user_token()
+
+    # Turning opt-in off invalidates the local session on the next request.
+    monkeypatch.setenv("PLOUDRLI_KEYCLOAK_ALLOW_LOCAL_LOGIN", "0")
+    after_disable = client.get("/api/clinic/v1/opencloud/connection")
+    assert after_disable.status_code == 401
+
+
+def test_bound_account_cannot_bypass_ad_admission_or_revocation_via_local_password(configured, monkeypatch):
+    monkeypatch.setenv("PLOUDRLI_KEYCLOAK_ALLOW_LOCAL_LOGIN", "1")
+    secret = "synthetic-bound-passphrase-99"
+    user = _local_password_account("bound-ad-user", secret, login_policy="local_and_entra")
+    identity.bind_user(user.id, str(uuid4()))
+
+    # Federated-bound account must still go through Keycloak continuation, never direct local sign-in.
+    client = app.test_client()
+    response = _post_login(client, user.username, secret)
+    assert response.status_code == 200
+    assert b"keycloak-continue" in response.data
+    with client.session_transaction() as sess:
+        assert "_user_id" not in sess
+
+    # Expired AD session or missing/revoked group (renewal returns None) expires the session even with opt-in on.
+    monkeypatch.setattr("src.clinic.keycloak_session.renew_admission", lambda: False)
+    with client.session_transaction() as sess:
+        sess["_user_id"] = user.get_id()
+        sess["clinic_provider"] = "local"
+        sess["clinic_security_version"] = 1
+        sess["clinic_reauth_at"] = time()
+        sess["keycloak_admitted_uid"] = user.get_id()
+        sess["keycloak_admitted_issuer"] = identity.issuer()
+        sess["keycloak_admitted_until"] = time() - 5
+    expired = client.get("/api/clinic/v1/opencloud/connection")
+    assert expired.status_code == 401
+
+    # Even without keycloak_admitted_* keys, a bound user cannot be admitted as a local-only session.
+    with client.session_transaction() as sess:
+        sess.clear()
+        sess["_user_id"] = user.get_id()
+        sess["clinic_provider"] = "local"
+        sess["clinic_security_version"] = 1
+        sess["clinic_reauth_at"] = time()
+    forged_local = client.get("/api/clinic/v1/opencloud/connection")
+    assert forged_local.status_code == 401

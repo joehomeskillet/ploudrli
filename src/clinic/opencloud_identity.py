@@ -85,9 +85,57 @@ def enforce_admission():
     return configured() or required not in ("", "0", "false", "no")
 
 
+def allow_local_login():
+    """Explicit deployment opt-in allowing unbound local password accounts when Keycloak is active."""
+    allowed = os.getenv("PLOUDRLI_KEYCLOAK_ALLOW_LOCAL_LOGIN", "").strip().lower()
+    return allowed in ("1", "true", "yes")
+
+
+def local_login_permitted(user_id):
+    """True when local password sign-in may complete without a Keycloak admission."""
+    if not enforce_admission():
+        return True
+    if not allow_local_login() or not user_id:
+        return False
+    policy = db.session.get(identity.ClinicAccountPolicy, user_id, populate_existing=True)
+    if (policy is None or policy.status != "active" or policy.must_change_password
+            or policy.login_policy not in ("local_only", "local_and_entra")
+            or identity.account_locked(user_id)):
+        return False
+    return db.session.get(ClinicOpenCloudIdentity, user_id, populate_existing=True) is None
+
+
+def _local_session_admitted():
+    if not allow_local_login():
+        return False
+    if (session.get("clinic_provider") != "local"
+            or "clinic_reauth_at" not in session
+            or "clinic_security_version" not in session
+            or "keycloak_admitted_until" in session
+            or "keycloak_admitted_uid" in session
+            or "keycloak_admitted_issuer" in session):
+        return False
+    uid = session.get("_user_id")
+    try:
+        user_id = int(str(uid).partition(":")[0])
+    except (TypeError, ValueError):
+        return False
+    user = db.session.get(User, user_id, populate_existing=True)
+    policy = db.session.get(identity.ClinicAccountPolicy, user_id, populate_existing=True)
+    if (user is None or user.get_id() != uid or policy is None or policy.status != "active"
+            or policy.must_change_password
+            or policy.login_policy not in ("local_only", "local_and_entra")
+            or policy.security_version != session.get("clinic_security_version")
+            or identity.account_locked(user_id)):
+        return False
+    return db.session.get(ClinicOpenCloudIdentity, user_id, populate_existing=True) is None
+
+
 def admitted_session():
     """The signed cookie admits for at most 300 seconds. Only a fresh user token extends it."""
     if not enforce_admission() and "keycloak_admitted_until" not in session:
+        return True
+    if _local_session_admitted():
         return True
     if _admission_open():
         return True

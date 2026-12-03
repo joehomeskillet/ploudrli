@@ -483,8 +483,8 @@
     },
     {
       "path": "planning/OpenCloud_Arbeitspakete.md",
-      "bytes": 44566,
-      "sha256": "276823c1f0bb87f6bf72d88f98a378eadd284c6953b95577368fa490380c0921"
+      "bytes": 44765,
+      "sha256": "54f7f96654e4946e2af1859458c73a838fd60e0c0aeb6258b56de9ddf4b71d67"
     },
     {
       "path": "planning/OpenCloud_Gestaltungsvorlagen.md",
@@ -513,8 +513,8 @@
     },
     {
       "path": "planning/opencloud-wps.json",
-      "bytes": 38460,
-      "sha256": "13ec225bf981764d4971985d8f52d6a9d3c8cbd7aedc1e153a3890dd221e7262"
+      "bytes": 38657,
+      "sha256": "3b19acb67abd2033471a390056851120e0f8d05c5d0c7c64ae084ac6e59bb9b2"
     },
     {
       "path": "planning/owner-scope-deviations.json",

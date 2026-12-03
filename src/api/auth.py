@@ -248,7 +248,7 @@ def login():
             policy = db.session.get(identity.ClinicAccountPolicy, result.user_id, populate_existing=True)
             if user and policy and policy.security_version == result.security_version:
                 from src.clinic import opencloud_identity
-                if opencloud_identity.enforce_admission():
+                if not opencloud_identity.local_login_permitted(user.id):
                     # Keep this browser anonymous until its own directory identity is admitted.
                     from src.clinic.routes_keycloak_login import login_continuation
                     return login_continuation(user.id)
