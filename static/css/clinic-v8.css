@@ -152,7 +152,8 @@
 .v8-ui .clinic-recording-body{width:100%;max-width:32rem;min-width:0;text-align:center}
 .v8-ui .clinic-recording-body>.recorder-status{margin:0 0 var(--ui-space-3)}
 .v8-ui .ploudrli-recorder{align-items:start;padding:clamp(10px,5.5vh,54px) 10px var(--ui-space-6);background:var(--canvas)}
-.v8-ui .ploudrli-recorder .clinic-recording-body{display:grid;justify-items:stretch;max-width:420px}
+/* The action label's min-content must not widen this track past the phone column. */
+.v8-ui .ploudrli-recorder .clinic-recording-body{display:grid;grid-template-columns:minmax(0,1fr);justify-items:stretch;max-width:420px}
 .v8-ui .recorder-preparation .clinic-recording-body{max-width:80rem;text-align:start}
 .v8-ui .recorder-overview{display:inline-flex;align-items:center;justify-self:start;gap:var(--ui-space-2);min-block-size:48px;margin-block-end:var(--ui-space-2);font-size:.875rem;font-weight:600;color:var(--ui-text-muted);text-decoration:none}
 .v8-ui .recorder-overview:hover{text-decoration:underline}
@@ -220,7 +221,9 @@
 .v8-ui .recorder-list-type{color:var(--ui-text-muted)}
 .v8-ui .recorder-list-type .record-subtitle-item{display:inline-block;margin-inline-end:var(--ui-space-2)}
 .v8-ui .recorder-list-type svg{display:inline-block;inline-size:1em;block-size:1em;vertical-align:-.12em}
-.v8-ui .recorder-actions{display:grid;gap:var(--ui-space-3)}
+.v8-ui .recorder-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ui-space-3);min-inline-size:0}
+.v8-ui .recorder-actions>.button{display:block;inline-size:100%;max-inline-size:100%;min-inline-size:0;overflow-wrap:break-word;text-align:center}
+.v8-ui .recorder-actions>.button>.ui-icon{display:inline-block;vertical-align:middle;margin-inline-end:6px}
 .v8-ui .recorder-actions>.button,.v8-ui .ploudrli-recorder .recorder-upload{min-block-size:56px}
 .v8-ui .ploudrli-recorder .recorder-upload{margin-block-start:var(--ui-space-4)}
 .v8-ui .ploudrli-recorder .recorder-device-in-use{display:flex;align-items:center;gap:var(--ui-space-2);padding-block-start:var(--ui-space-4);margin:var(--ui-space-6) 0 0;border-block-start:1px solid var(--ui-border);font-size:.875rem}
@@ -268,6 +271,9 @@
 }
 .v8-ui .recorder-only-capture .recorder-capture-summary{flex-direction:column;gap:var(--ui-space-2)}
 .v8-ui .recorder-only-capture .recorder-capture-choices{text-align:center}
+@media(width < 768px),(pointer:coarse){
+  .v8-ui .recorder-only-capture .recorder-pause>.ui-icon{width:1.5em;height:1.5em}
+}
 @media(forced-colors:active){
   .v8-ui :is(.recorder-purpose,.recorder-recognition) input:checked+span{outline-color:Highlight;border-color:Highlight}
   .v8-ui :is(.recorder-purpose,.recorder-recognition) input:focus-visible+span{outline:2px solid Highlight;outline-offset:2px}
@@ -1107,7 +1113,11 @@
 .v8-ui .clinic-header .topnav :is(a,button):focus-visible{outline-offset:-3px}
 .v8-ui .clinic-header :is(.tool-icon,.top-icon),.v8-ui .clinic-header button.topavatar{background:var(--v8-s2);color:var(--v8-text);border:1px solid var(--line)}
 .v8-ui .clinic-header .top-icon:hover,.v8-ui .clinic-header button.topavatar:hover:not(:disabled){background:var(--v8-s1);border-color:var(--v8-text-2);color:var(--v8-text)}
-.v8-ui .topbar.recorder-header{flex-wrap:nowrap;gap:var(--ui-space-2);block-size:56px;min-block-size:56px;padding:0 var(--ui-space-4);background:var(--surface);color:var(--v8-text);border-block-end:1px solid var(--line)}
+.v8-ui .topbar.recorder-header{flex-wrap:wrap;gap:var(--ui-space-2);block-size:auto;min-block-size:56px;padding:0 var(--ui-space-4);background:var(--surface);color:var(--v8-text);border-block-end:1px solid var(--line)}
+.v8-ui .recorder-header .brand-link{min-inline-size:0;max-inline-size:100%}
+.v8-ui .recorder-header .brand-link img{max-inline-size:100%;block-size:auto}
+/* The page font is a fixed 13px, so these two labels follow the root size. At 16px they stay 13px. */
+.v8-ui :is(.recorder-home-button,.saved-document-nav){font-size:calc(13rem / 16);min-block-size:var(--ui-touch-min);min-inline-size:var(--ui-touch-min);max-inline-size:100%;white-space:normal;overflow-wrap:anywhere}
 .v8-ui .recorder-header .recorder-home-link{min-block-size:48px;padding-inline:var(--ui-space-2);border-color:transparent;background:transparent;color:var(--v8-text-2);white-space:nowrap}
 .v8-ui .recorder-header .v6-admin summary{background:var(--v8-s2);color:var(--v8-text);border:1px solid var(--line)}
 .v8-ui .v8-usermenu{width:300px;max-height:min(80dvh,calc(100dvh - 90px));overflow-y:auto}

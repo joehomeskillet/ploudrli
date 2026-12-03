@@ -10,6 +10,66 @@ import v8_browser_support as support
 
 HINT = "Diese Seite ist nur am Computer verfügbar."
 HOME = "Meine offenen Aufnahmen"
+
+
+def assert_symbol_button(button, name, icon_selector, visible_text=""):
+    expect(button).to_have_accessible_name(name)
+    icon = button.locator(icon_selector)
+    expect(icon).to_be_visible()
+    if icon_selector.startswith("i."):
+        assert icon.evaluate("""async el => {
+            await document.fonts.ready;
+            const style = getComputedStyle(el, '::before');
+            return style.fontFamily.includes('Font Awesome') && !['', 'none', 'normal'].includes(style.content)
+                && document.fonts.check(style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily);
+        }""")
+    expect(button).to_have_text(visible_text, use_inner_text=True)
+    bounds = button.bounding_box()
+    assert bounds and min(bounds["height"], bounds["width"]) >= 48
+
+
+def assert_zoom_symbol(button, name, icon, text, expected_font, check_focus=False):
+    assert_symbol_button(button, name, icon, text)
+    button.scroll_into_view_if_needed()
+    box = button.evaluate("""el => {
+        const r = el.getBoundingClientRect(), texts = [], w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let n; (n = w.nextNode());) if (n.nodeValue?.trim()) {
+            const range = document.createRange(); range.selectNodeContents(n);
+            for (const p of range.getClientRects()) texts.push([p.left, p.right, p.top, p.bottom]);
+        }
+        return {font: parseFloat(getComputedStyle(el).fontSize), x: r.x, y: r.y, right: r.right, bottom: r.bottom,
+                iw: innerWidth, sw: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth), texts};
+    }""")
+    assert box["x"] >= -1 and box["right"] <= box["iw"] + 1 and box["sw"] <= box["iw"] + 1, box
+    assert abs(box["font"] - expected_font) < 0.75 and all(
+        l >= box["x"] - 1 and r <= box["right"] + 1 and t >= box["y"] - 1 and b <= box["bottom"] + 1
+        for l, r, t, b in box["texts"]), box
+    if check_focus:
+        button.evaluate("el => el.focus({focusVisible: true})")
+        expect(button).to_be_focused()
+        ring = button.evaluate("el => [el.matches(':focus-visible'), getComputedStyle(el).outlineStyle, parseFloat(getComputedStyle(el).outlineWidth) || 0]")
+        assert ring[0] and ring[1] not in ("none", "hidden") and ring[2] >= 2, ring
+
+
+def test_document_symbols_restore_keyboard_focus(browser, app_base, role_states):
+    with browser.new_context(storage_state=role_states["author"], **context_options("390x844")) as context:
+        page = context.new_page()
+        page.goto(app_base + "/#/aufnahme")
+        opener = page.get_by_role("button", name="Gespeichertes Dokument öffnen")
+        opener.press("Enter")
+        close = page.get_by_role("button", name="Auswahl schliessen")
+        assert_symbol_button(close, "Auswahl schliessen", "i.fa-times[aria-hidden=true]", "Schliessen")
+        choice = page.locator("[data-document-for]").first
+        choice.press("Enter")
+        back = page.get_by_role("button", name="Zurück zur Auswahl")
+        assert_symbol_button(back, "Zurück zur Auswahl", "i.fa-arrow-left[aria-hidden=true]")
+        back.press("Enter")
+        expect(choice).to_be_focused()
+        close.press("Space")
+        expect(opener).to_be_focused()
+        assert opener.evaluate("el => getComputedStyle(el).outlineStyle") != "none"
+
+
 DESKTOP_ROUTES = (
     "/#/aufnahmen", "/#/arbeitsliste", "/#/ressourcen", "/#/diktat", "/#/diktat/details",
     "/#/diktat/00000000-0000-4000-8000-000000000001",
@@ -134,6 +194,8 @@ def test_pause_leave_resume_and_send(browser, mobile_send_server, size, theme):
             expect(page.get_by_test_id("rec-start").get_by_role("radio")).to_be_checked()
             start = page.get_by_test_id("rec-begin")
             expect(start).to_be_enabled()
+            home = page.get_by_role("button", name="Aufnahmen – Zu meinen offenen Aufnahmen", exact=True)
+            assert_symbol_button(home, "Aufnahmen – Zu meinen offenen Aufnahmen", "i.fa-arrow-left[aria-hidden=true]", "Aufnahmen")
             destination = page.get_by_text("Geht nach dem Speichern automatisch an: Schreibdienst V860", exact=True)
             expect(destination).to_be_visible()
             support.capture_recorder_only(page, f"recorder-ready-{size}-{theme}")
@@ -144,8 +206,13 @@ def test_pause_leave_resume_and_send(browser, mobile_send_server, size, theme):
             start.click()
             pause = page.get_by_test_id("rec-pause")
             expect(pause).to_be_visible()
+            expect(page.get_by_role("heading", name="Aufnahme läuft")).to_be_visible()
+            assert_symbol_button(pause, "Pause", "svg[aria-hidden=true][focusable=false]", "Pause")
+            expect(page.get_by_test_id("rec-stop")).to_have_text("Aufnahme beenden")
             page.wait_for_function("document.querySelector('[data-testid=elapsed]').textContent !== '00:00'")
             pause.click()
+            expect(page.get_by_role("heading", name="Aufnahme pausiert")).to_be_visible()
+            expect(page.get_by_test_id("rec-resume")).to_have_text("Fortsetzen")
             page.get_by_role("button", name="Zu meinen offenen Aufnahmen").click()
             row = page.get_by_role("listitem").filter(has_text="Aufnahme auf diesem Gerät")
             expect(row).to_be_visible()
@@ -279,3 +346,36 @@ def test_shell_and_standalone_visuals(browser, app_base, role_states, size, them
             page.goto(app_base + "/#/neu")
             expect(page.get_by_test_id("rec-begin")).to_be_enabled()
             support.capture_recorder_only(page, f"desktop-recorder-{size}-{theme}")
+
+
+@pytest.mark.parametrize("root_px", (16, 18, 32))
+def test_symbol_labels_scale_and_stay_inside(browser, app_base, role_states, root_px):
+    """390px phone: symbol buttons scale with root font size, stay inside viewport, and keep visible focus."""
+    with browser.browser_type.launch(
+        executable_path=os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE") or None,
+        args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
+    ) as capture_browser, capture_browser.new_context(
+        storage_state=role_states["author"], **context_options("390x844")
+    ) as context:
+        page = context.new_page()
+        page.goto(app_base)
+        support._wait_loading_overlay_gone(page)
+        page.add_style_tag(content=f"html{{font-size:{root_px}px !important}}")
+        page.get_by_role("button", name="Neue Aufnahme", exact=True).click()
+        home = page.get_by_role("button", name="Aufnahmen – Zu meinen offenen Aufnahmen", exact=True)
+        assert_zoom_symbol(home, "Aufnahmen – Zu meinen offenen Aufnahmen", "i.fa-arrow-left[aria-hidden=true]", "Aufnahmen", 13 * root_px / 16, True)
+        page.get_by_role("group", name="Automatisch in Text umwandeln?", exact=True).get_by_role("radio", name="Nein", exact=True).check()
+        page.get_by_test_id("rec-begin").click()
+        pause, stop = page.get_by_test_id("rec-pause"), page.get_by_test_id("rec-stop")
+        assert_zoom_symbol(pause, "Pause", "svg[aria-hidden=true][focusable=false]", "Pause", root_px, True)
+        assert_zoom_symbol(stop, "Aufnahme beenden", "svg.ui-icon[aria-hidden=true]", "Aufnahme beenden", root_px)
+        pause.click()
+        assert_zoom_symbol(page.get_by_test_id("rec-resume"), "Fortsetzen", "svg.ui-icon[aria-hidden=true]", "Fortsetzen", root_px)
+        assert_zoom_symbol(stop, "Aufnahme beenden", "svg.ui-icon[aria-hidden=true]", "Aufnahme beenden", root_px)
+        home.click()
+        page.get_by_role("button", name="Gespeichertes Dokument öffnen", exact=True).click()
+        choice = page.locator("[data-document-for]").first
+        expect(choice).to_be_visible()
+        assert_zoom_symbol(page.get_by_role("button", name="Auswahl schliessen"), "Auswahl schliessen", "i.fa-times[aria-hidden=true]", "Schliessen", 13 * root_px / 16, True)
+        choice.click()
+        assert_zoom_symbol(page.get_by_role("button", name="Zurück zur Auswahl"), "Zurück zur Auswahl", "i.fa-arrow-left[aria-hidden=true]", "", 13 * root_px / 16)

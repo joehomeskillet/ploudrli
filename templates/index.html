@@ -134,9 +134,12 @@
                 <span class="brand-link">
                     {{ brand_images('lockup-compact', 'w-28', 'Ploudrli') }}
                 </span>
-                <button v-if="recorderOnly && currentView === 'clinic-recording'" type="button" class="recorder-home-link"
-                        aria-label="Aufnahmen – Zu meinen offenen Aufnahmen" :disabled="clinicRecorderBusy"
-                        @click="recorderOnlyHome()">Aufnahmen</button>
+                <button v-if="recorderOnly && currentView === 'clinic-recording'" type="button" class="button recorder-home-button"
+                        aria-label="Aufnahmen – Zu meinen offenen Aufnahmen" title="Zu meinen offenen Aufnahmen"
+                        :disabled="clinicRecorderBusy" @click="recorderOnlyHome()">
+                    <i class="fas fa-arrow-left" aria-hidden="true"></i>
+                    <span>Aufnahmen</span>
+                </button>
                 <span class="topspacer"></span>
                 <details class="v6-admin" data-close-outside>
                     <summary class="!min-h-12 !min-w-12" aria-label="Benutzermenü">

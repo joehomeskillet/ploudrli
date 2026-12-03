@@ -2087,8 +2087,9 @@ export const RECORDING_TEMPLATE = `
             <button type="button" class="button" :class="{ 'recorder-primary': m.phase === 'recording' }" data-testid="rec-stop" :aria-keyshortcuts="shortcuts.stop" @click="c.stop()">
               <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons.stop" /></svg>{{ labels.stop }}
             </button>
-            <button v-if="m.phase === 'recording'" type="button" class="button" data-testid="rec-pause" :aria-keyshortcuts="shortcuts.pause" @click="c.pause()">
-              <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons.pause" /></svg>{{ labels.pause }}
+            <button v-if="m.phase === 'recording'" type="button" class="button recorder-pause" data-testid="rec-pause"
+                    :aria-keyshortcuts="shortcuts.pause" @click="c.pause()">
+              <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path :d="icons.pause" /></svg><span>{{ recorderOnly ? 'Pause' : labels.pause }}</span>
             </button>
           </div>
           <p class="recorder-device-in-use">
