@@ -8,6 +8,11 @@ on:
     tags-ignore: ['**']
   pull_request:
   workflow_dispatch:
+    inputs:
+      compare_postgres:
+        description: Also run the serial PostgreSQL reference and compare every test outcome
+        type: boolean
+        default: false
 
 # Read-only by default; a job that needs more declares it
 permissions:
@@ -80,8 +85,13 @@ jobs:
   # The same suite on PostgreSQL, the database of most deployments. SQLite
   # does not enforce column lengths or foreign keys the way PostgreSQL does,
   # so a test (or a code path) that only works on SQLite fails here.
-  python-tests-postgres:
+  postgres-shard:
+    name: postgres-shard (${{ matrix.shard }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON((github.event_name == 'workflow_dispatch' && inputs.compare_postgres && '["1","2","reference"]') || '["1","2"]') }}
 
     services:
       postgres:
@@ -141,7 +151,45 @@ jobs:
           # The migration tests read TEST_DATABASE_URI, which is not set
           # here, so they cannot drop the suite's tables.
           PYTEST_DATABASE_URI: postgresql://speakr:speakr@localhost:5432/speakr_suite
-        run: pytest tests/ -q -p no:cacheprovider --timeout=120
+          POSTGRES_SHARD: ${{ matrix.shard }}
+          POSTGRES_SHARD_OUTPUT: postgres-evidence
+        run: >-
+          python -m pytest tests/ -q -p no:cacheprovider --timeout=120
+          -p scripts.pytest_postgres_shard --junitxml=postgres-evidence/junit.xml
+
+      - name: Keep test node IDs, results and timings
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: postgres-shard-${{ matrix.shard }}
+          path: postgres-evidence/
+          if-no-files-found: error
+          overwrite: true
+
+  # Keep the original required check. Both shard tests and the independent
+  # comparison must pass, even when a runner failed before publishing receipts.
+  python-tests-postgres:
+    needs: postgres-shard
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: postgres-shard-*
+          path: postgres-evidence
+      - name: Verify complete, disjoint PostgreSQL results
+        env:
+          COMPARE_REFERENCE: ${{ github.event_name == 'workflow_dispatch' && inputs.compare_postgres }}
+        run: |
+          args=()
+          if [[ "$COMPARE_REFERENCE" == "true" ]]; then args+=(--reference); fi
+          python3 scripts/postgres_shards.py postgres-evidence "${args[@]}"
+      - name: Require all PostgreSQL runner checks
+        if: always()
+        env:
+          SHARDS_RESULT: ${{ needs.postgres-shard.result }}
+        run: test "$SHARDS_RESULT" = success
 
   # Ploudrli and whisperx-asr-service set up exactly as their docs describe
   # (config/env.whisperx.example; the service's docker-compose.yml plus its
