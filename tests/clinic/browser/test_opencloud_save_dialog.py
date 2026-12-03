@@ -2,13 +2,34 @@
 import re
 from urllib.parse import parse_qs, urlsplit
 
+import pytest
 from playwright.sync_api import expect
 
 import v8_browser_support as support
-from test_tpl_document_tab import PRIVATE_ID, SESSION_TEXT, _desktop, document_base, states
+from test_tpl_document_tab import _desktop
 
 
-def test_save_dialog_from_saved_document_on_desktop_and_mobile(browser, document_base, states):
+@pytest.fixture(scope="module")
+def document_base(tmp_path_factory):
+    seed = """
+    from src.clinic import dictation_documents, recording_templates, revisions
+
+    pools.allow(author.id, "pool", pool_id=pool.id, actions=("export",), actor_id=admin.id)
+    template = recording_templates.current(dic.recording_type)
+    dictation_documents.append(dic.id, None, kind="HUMAN",
+        body_markdown="## Synthetische Verlaufsnotiz: 00142",
+        transcript_revision_id=revisions.current_revision(dic).id,
+        template_id=template.id, author_user_id=author.id)
+    db.session.commit()
+"""
+    source = support.SERVER.replace("server = make_server", seed + "\nserver = make_server")
+    assert source != support.SERVER
+    with support.serve_app(tmp_path_factory.mktemp("oc-save-dialog"), source) as base:
+        yield base
+
+
+def test_save_dialog_from_saved_document_on_desktop_and_mobile(browser, document_base):
+    author = support.login(browser, document_base, support.ROLES["author"])
     posts = []
     journal = []
 
@@ -63,21 +84,23 @@ def test_save_dialog_from_saved_document_on_desktop_and_mobile(browser, document
         assert dlg.count() == 0  # accessible title changed to the receipt
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
-    with _desktop(browser, states["author"]) as context:
+    with _desktop(browser, author) as context:
         page = context.new_page()
         support._open_shell_view(page, document_base, "#/aufnahmen")
-        page.locator(f'[data-testid=open-link][data-id="{PRIVATE_ID}"]').click()
-        card = page.get_by_test_id("dictation-document")
-        card.get_by_test_id("document-fill").click()
-        card.get_by_test_id("document-textarea").fill(SESSION_TEXT)
-        card.get_by_role("button", name="Speichern", exact=True).click()
-        expect(card.get_by_test_id("document-basis")).to_be_visible()
+        listing = page.get_by_test_id("clinic-recordings-view").get_by_test_id("open-link")
+        expect(listing).to_have_count(1)
+        document_id = listing.get_attribute("data-id")
+        assert document_id
+        listing.click()
+        page.get_by_test_id("clinic-dictation-link-detail").filter(visible=True).click()
+        saved = page.request.get(document_base + f"/api/clinic/v1/dictations/{document_id}/document")
+        assert saved.ok and saved.json()["may_export"] is True
         exercise(page, False)
 
-    with browser.new_context(storage_state=states["author"], **support.recorder_context_options("390x844")) as context:
+    with browser.new_context(storage_state=author, **support.recorder_context_options("390x844")) as context:
         page = context.new_page()
         page.goto(document_base + "/#/aufnahme")
         page.get_by_role("button", name="Gespeichertes Dokument öffnen").click()
-        page.locator(f'[data-document-for="{PRIVATE_ID}"]').click()
+        page.locator(f'[data-document-for="{document_id}"]').click()
         expect(page.get_by_test_id("dictation-document").get_by_role("button", name="Bearbeiten")).to_have_count(0)
         exercise(page, True)
