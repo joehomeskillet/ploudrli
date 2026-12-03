@@ -202,6 +202,11 @@ def _exercise_matrix():
         notiz_rev = revisions.current_revision(db.session.get(ClinicDictation, notiz_did)).id
         db.session.commit()
 
+        # Ordinary report checks still delegate to the application's policy adapter.
+        with patch.dict(app.extensions, clinic_pool_policy=lambda *args: policy.Decision(False, "test_denial")):
+            report = db.session.get(ClinicDictation, report_did)
+            assert not document_job.may_use(db.session.get(User, owner), "view", report)
+
     owner_client, owner_headers = _client(app, owner)
     stranger_client, stranger_headers = _client(app, stranger)
     admin_client, admin_headers = _client(app, admin)

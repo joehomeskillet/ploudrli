@@ -33,9 +33,9 @@ def may_submit_for_acceptance(subject: policy.Subject, dictation: ClinicDictatio
     )
 
 
-def _decide_grants(
+def _grant_inputs(
     subject: policy.Subject, action: str, dictation: ClinicDictation
-) -> policy.Decision:
+) -> tuple[policy.Subject, policy.RecordingFacts]:
     facts = policy.build_facts(dictation.recording_id, dictation.author_user_id)
     pool_id = dictation.pool_id
     result = pools.grants_for(subject.user_id, dictation)
@@ -59,7 +59,7 @@ def _decide_grants(
     if action == 'play' and entry is None and policy.routed_team_may_listen(subject.user_id, dictation):
         # Owner Q-F3: listen before the lease. Bound to this author; denies above still win.
         grants += (policy.Grant('author', frozenset({'play'}), author_ids=frozenset({facts.owner_id})),)
-    return policy.decide_base(replace(subject, grants=grants, denies=denies), action, facts)
+    return replace(subject, grants=grants, denies=denies), facts
 
 
 def decide(
@@ -76,24 +76,18 @@ def decide(
     if dictation.is_report and action in ('view', 'play', 'correction_read'):
         if _is_active_site_admin(db.session, db.session.get(User, subject.user_id)):
             return policy.Decision(True, 'admin_full', visible=True)
-    return _decide_grants(subject, action, dictation)
+    subject, facts = _grant_inputs(subject, action, dictation)
+    return policy.decide(subject, action, facts)
 
 
-def decide_opencloud_document_export(
+def private_document_export(
     subject: policy.Subject, dictation: ClinicDictation
 ) -> policy.Decision:
-    """Decide voluntary OpenCloud document export across report and private recording types."""
-    if dictation is None or dictation.private_purge_at is not None:
+    """The owner may copy a saved private document with an explicit export grant."""
+    if dictation.private_purge_at is not None:
         return policy.Decision(False, 'not_found')
-    if not dictation.is_report:
-        owner = subject.user_id == dictation.author_user_id
-        if dictation.recording_type not in PRIVATE_TYPES or not owner:
-            return policy.Decision(False, 'private_recording_type', visible=owner)
-        view_decision = decide(subject, 'view', dictation)
-        if not view_decision.allowed:
-            return view_decision
-        return _decide_grants(subject, 'export', dictation)
-    view_decision = decide(subject, 'view', dictation)
-    if not view_decision.allowed:
-        return view_decision
-    return decide(subject, 'export', dictation)
+    owner = subject.user_id == dictation.author_user_id
+    if not owner or dictation.recording_type not in PRIVATE_TYPES:
+        return policy.Decision(False, 'private_recording_type', visible=owner)
+    subject, facts = _grant_inputs(subject, 'export', dictation)
+    return policy.decide_base(subject, 'export', facts)

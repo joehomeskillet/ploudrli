@@ -31,18 +31,11 @@ def local_model_ready():
     return local_text_client_ready(llm.client)
 
 
-def _active_clinic_user(user) -> bool:
-    if user is None or not getattr(user, 'is_authenticated', True) or not user.is_active:
-        return False
-    user_id = getattr(user, 'id', None)
-    if user_id is None:
-        return False
-    account = db.session.get(ClinicAccountPolicy, user_id, populate_existing=True)
-    return account is None or account.status == 'active'
-
-
 def may_use_dictation(user, action, dictation):
-    if not _active_clinic_user(user):
+    if user is None or not user.is_active or getattr(user, 'id', None) is None:
+        return False
+    account = db.session.get(ClinicAccountPolicy, user.id, populate_existing=True)
+    if account is not None and account.status != 'active':
         return False
     return pool_policy.decide(policy.build_subject(user.id), action, dictation).allowed
 
