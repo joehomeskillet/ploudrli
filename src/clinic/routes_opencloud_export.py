@@ -53,7 +53,7 @@ def _receipt(row, *, poll=False):
 
 def _source(did):
     row = _visible(did)
-    if not document_job.may_use(current_user, "export", row):
+    if not document_job.may_export_opencloud_document(current_user, row):
         abort(403)
     return row
 

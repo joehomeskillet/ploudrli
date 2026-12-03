@@ -32,11 +32,12 @@ def local_model_ready():
 
 
 def may_use_dictation(user, action, dictation):
-    if user is None or not user.is_active:
+    if user is None or not user.is_active or getattr(user, 'id', None) is None:
         return False
-    account = db.session.get(ClinicAccountPolicy, user.id)
-    return ((account is None or account.status == 'active')
-            and pool_policy.decide(policy.build_subject(user.id), action, dictation).allowed)
+    account = db.session.get(ClinicAccountPolicy, user.id, populate_existing=True)
+    if account is not None and account.status != 'active':
+        return False
+    return pool_policy.decide(policy.build_subject(user.id), action, dictation).allowed
 
 
 def usable(text):
