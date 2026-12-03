@@ -2088,8 +2088,8 @@ export const RECORDING_TEMPLATE = `
               <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons.stop" /></svg>{{ labels.stop }}
             </button>
             <button v-if="m.phase === 'recording'" type="button" class="button recorder-pause" data-testid="rec-pause"
-                    :aria-label="labels.pause" :title="labels.pause" :aria-keyshortcuts="shortcuts.pause" @click="c.pause()">
-              <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path :d="icons.pause" /></svg><span>{{ labels.pause }}</span>
+                    :aria-keyshortcuts="shortcuts.pause" @click="c.pause()">
+              <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path :d="icons.pause" /></svg><span>{{ recorderOnly ? 'Pause' : labels.pause }}</span>
             </button>
           </div>
           <p class="recorder-device-in-use">

@@ -269,8 +269,7 @@
 .v8-ui .recorder-only-capture .recorder-capture-summary{flex-direction:column;gap:var(--ui-space-2)}
 .v8-ui .recorder-only-capture .recorder-capture-choices{text-align:center}
 @media(width < 768px),(pointer:coarse){
-  .v8-ui .recorder-only-capture .recorder-actions:has(.recorder-pause){grid-template-columns:minmax(0,1fr) 56px}
-  .v8-ui .recorder-only-capture .recorder-pause>span{display:none}
+  .v8-ui .recorder-only-capture .recorder-pause>.ui-icon{width:1.5em;height:1.5em}
 }
 @media(forced-colors:active){
   .v8-ui :is(.recorder-purpose,.recorder-recognition) input:checked+span{outline-color:Highlight;border-color:Highlight}

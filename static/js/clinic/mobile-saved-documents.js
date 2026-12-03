@@ -58,6 +58,7 @@ export const MobileSavedDocuments = {
                 :aria-label="selected ? 'Zurück zur Auswahl' : 'Auswahl schliessen'"
                 :title="selected ? 'Zurück zur Auswahl' : 'Auswahl schliessen'" @click="back">
           <i class="fas" :class="selected ? 'fa-arrow-left' : 'fa-times'" aria-hidden="true"></i>
+          <span v-if="!selected">Schliessen</span>
         </button>
         <h2 ref="title" class="mt-2 text-xl font-semibold" tabindex="-1">{{ selected?.label || 'Dokument einer eigenen Aufnahme öffnen' }}</h2>
         <DictationDocument v-if="selected" :key="selected.id" :client="client" :dictation-id="selected.id" :recording-type="selected.type"

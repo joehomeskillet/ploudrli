@@ -12,7 +12,7 @@ HINT = "Diese Seite ist nur am Computer verfügbar."
 HOME = "Meine offenen Aufnahmen"
 
 
-def assert_symbol_button(button, name, icon_selector):
+def assert_symbol_button(button, name, icon_selector, visible_text=""):
     expect(button).to_have_accessible_name(name)
     icon = button.locator(icon_selector)
     expect(icon).to_be_visible()
@@ -23,7 +23,7 @@ def assert_symbol_button(button, name, icon_selector):
             return style.fontFamily.includes('Font Awesome') && !['', 'none', 'normal'].includes(style.content)
                 && document.fonts.check(style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily);
         }""")
-    assert not button.inner_text().strip()
+    expect(button).to_have_text(visible_text, use_inner_text=True)
     bounds = button.bounding_box()
     assert bounds and min(bounds["height"], bounds["width"]) >= 48
 
@@ -35,7 +35,7 @@ def test_document_symbols_restore_keyboard_focus(browser, app_base, role_states)
         opener = page.get_by_role("button", name="Gespeichertes Dokument öffnen")
         opener.press("Enter")
         close = page.get_by_role("button", name="Auswahl schliessen")
-        assert_symbol_button(close, "Auswahl schliessen", "i.fa-times[aria-hidden=true]")
+        assert_symbol_button(close, "Auswahl schliessen", "i.fa-times[aria-hidden=true]", "Schliessen")
         choice = page.locator("[data-document-for]").first
         choice.press("Enter")
         back = page.get_by_role("button", name="Zurück zur Auswahl")
@@ -172,7 +172,7 @@ def test_pause_leave_resume_and_send(browser, mobile_send_server, size, theme):
             start = page.get_by_test_id("rec-begin")
             expect(start).to_be_enabled()
             home = page.get_by_role("button", name="Aufnahmen – Zu meinen offenen Aufnahmen", exact=True)
-            assert_symbol_button(home, "Aufnahmen – Zu meinen offenen Aufnahmen", "i.fa-arrow-left[aria-hidden=true]")
+            assert_symbol_button(home, "Aufnahmen – Zu meinen offenen Aufnahmen", "i.fa-arrow-left[aria-hidden=true]", "Aufnahmen")
             destination = page.get_by_text("Geht nach dem Speichern automatisch an: Schreibdienst V860", exact=True)
             expect(destination).to_be_visible()
             support.capture_recorder_only(page, f"recorder-ready-{size}-{theme}")
@@ -184,7 +184,7 @@ def test_pause_leave_resume_and_send(browser, mobile_send_server, size, theme):
             pause = page.get_by_test_id("rec-pause")
             expect(pause).to_be_visible()
             expect(page.get_by_role("heading", name="Aufnahme läuft")).to_be_visible()
-            assert_symbol_button(pause, "Pausieren", "svg[aria-hidden=true][focusable=false]")
+            assert_symbol_button(pause, "Pause", "svg[aria-hidden=true][focusable=false]", "Pause")
             expect(page.get_by_test_id("rec-stop")).to_have_text("Aufnahme beenden")
             page.wait_for_function("document.querySelector('[data-testid=elapsed]').textContent !== '00:00'")
             pause.click()

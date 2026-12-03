@@ -2,7 +2,9 @@
 
 ## Mobile Aufnahme – Symbole
 
-Ein Zurück-Pfeil führt vom Recorder zur Liste der eigenen offenen Aufnahmen. Zwei Balken pausieren die laufende Aufnahme. In der Dokumentauswahl führt der Pfeil zur zuvor gewählten Zeile zurück, das Kreuz schliesst die Auswahl. Starten, Fortsetzen und Beenden sind weiterhin beschriftet. Die Ergebnisansicht nennt Speicherstatus und Sichtbarkeit. Der [Browsertest](../tests/clinic/browser/test_mobile_recorder_only.py) prüft Tastaturnamen, Touchflächen und Fokusrückgabe. Die Beurteilung durch die simulierten Personas wird separat dokumentiert.
+Vier diktierende TinyTroupe-Personas beurteilten synthetische Handyansichten. Alle vier erkannten die Pausenbalken und den Pfeil zurück zur Dokumentauswahl. Drei wünschten eine kurze Beschriftung für die Pause. Zwei hielten das alleinstehende Kreuz für eine mögliche Löschaktion. Der Zielname des Kopfpfeils blieb unklar.
+
+Der Kopfknopf zeigt «← Aufnahmen», die Aufnahmesteuerung zeigt Pausenbalken mit «Pause», und die Dokumentauswahl zeigt das Kreuz mit «Schliessen». Im geöffneten Dokument genügt der Zurück-Pfeil. Er führt zur zuvor gewählten Zeile und setzt den Tastaturfokus dorthin. Der [Browsertest](../tests/clinic/browser/test_mobile_recorder_only.py) prüft die sichtbaren Texte, zugänglichen Namen, Touchflächen, Fokusrückgabe und Aufnahmezustände.
 
 ## OpenCloud – freiwilliger Export
 
