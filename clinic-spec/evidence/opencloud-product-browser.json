@@ -1,0 +1,42 @@
+{
+  "at": "2026-12-03T05:54:13.199185+00:00",
+  "instance": "https://opelcoud.joelduss.xyz",
+  "account": "p-sozialarbeit",
+  "checks": [
+    "signed_ad_login_local_document",
+    "separate_user_api_authorization",
+    "navigate_back_up_cancel_zero_writes",
+    "md_same_user_web",
+    "docx_explicit_save_201",
+    "docx_same_user_web",
+    "mobile_real_document_navigation"
+  ],
+  "files": [
+    {
+      "name": "Ploudrli-adc68dd8f7.md",
+      "format": "md",
+      "target": [
+        "Klinik",
+        "Faelle",
+        "00142",
+        "Verlauf",
+        "Berichte"
+      ],
+      "open_url": "https://opelcoud.joelduss.xyz/f/0b4e6200-3025-428b-bbfe-179662cf5430%243aeb61da-8f8f-4ced-80b4-59335f6ecd28%219222a5a9-4fea-4916-9933-623d2bfb6814"
+    },
+    {
+      "name": "Ploudrli-b84ee157b6.docx",
+      "format": "docx",
+      "target": [
+        "Test p-sozialarbeit"
+      ],
+      "open_url": "https://opelcoud.joelduss.xyz/f/0b4e6200-3025-428b-bbfe-179662cf5430%24f209e7c6-476e-47b0-8964-c5d385889a75%219f937cd9-2b4d-488c-a2fb-0f3f573b85cb"
+    }
+  ],
+  "targets": [
+    "Klinik\nGemeinsame Ablage\n›",
+    "Team Hauptklinik\nGemeinsame Ablage\n›",
+    "Test p-sozialarbeit\nPersönliche Ablage\n›"
+  ],
+  "ploudrli": "Isolierter lokaler Produktkandidat auf PostgreSQL. Der Browser verwendete den registrierten Ploudrli-Callback. Keycloak, AD und OpenCloud waren die laufenden Testdienste."
+}

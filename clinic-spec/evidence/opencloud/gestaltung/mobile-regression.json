@@ -1,0 +1,40 @@
+{
+  "vorher": {
+    "chromium": "158.0.8127.88",
+    "input_sha256": {
+      "stand-vor-mobile-fix.html": "0c8862c619e95fcb185d0d8c6d4984663d930638a295fa6d33b396440bbf00e0"
+    },
+    "results": [
+      {
+        "viewport": "desktop",
+        "case": "short_viewport",
+        "pass": false,
+        "error": "415"
+      },
+      {
+        "viewport": "mobil",
+        "case": "short_viewport",
+        "pass": false,
+        "error": "415"
+      }
+    ]
+  },
+  "nachher": {
+    "chromium": "158.0.8127.88",
+    "input_sha256": {
+      "Ploudrli-OpenCloud-Speicherdialog.html": "a7a622e8d9fd9a6d42a9f746e3e658463095804a346123a2567aa2e24f3f584e"
+    },
+    "results": [
+      {
+        "viewport": "desktop",
+        "case": "short_viewport",
+        "pass": true
+      },
+      {
+        "viewport": "mobil",
+        "case": "short_viewport",
+        "pass": true
+      }
+    ]
+  }
+}

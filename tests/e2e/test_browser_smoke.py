@@ -351,12 +351,25 @@ def test_admin_account_sorting(clinic_account_page):
 
 
 def test_a_recording_detail_view(browser_page):
+    """The synthetic clinic dictation opens on its own deep link, with the clinic menu."""
+    from seed_recordings import OFFLINE_DICTATION_ID, OFFLINE_REPORT_TITLE, OFFLINE_TEXT
+
     page, problems = browser_page
-    listing = page.request.get(f"{BASE}/api/recordings?per_page=1")
-    items = listing.json().get("recordings", []) if listing.ok else []
-    if not items:
-        pytest.skip("no recordings on this instance")
-    path = f"/recordings/{items[0]['id']}"
-    _open(page, problems, path)
-    _check_user_menu(page, path)
+    path = f"/#/diktat/{OFFLINE_DICTATION_ID}"
+    alignment_path = f"/api/clinic/v1/dictations/{OFFLINE_DICTATION_ID}/alignment"
+    # The synthetic human revision has no server-generated word alignment.
+    page.goto("about:blank")
+    problems.reset()
+    problems.expect(404, alignment_path)
+    with page.expect_response(lambda response: urlsplit(response.url).path == alignment_path) as aligned:
+        assert page.goto(f"{BASE}{path}").ok
+    assert aligned.value.status == 404
+    assert aligned.value.json()["code"] == "ALIGNMENT_NOT_FOUND"
+    editor = page.get_by_test_id("clinic-correction-view")
+    playwright_api.expect(editor).to_have_attribute("data-dictation-id", OFFLINE_DICTATION_ID)
+    text = editor.get_by_test_id("text")
+    playwright_api.expect(text).to_be_visible()
+    playwright_api.expect(text).to_have_value(OFFLINE_TEXT, timeout=15000)
+    assert OFFLINE_REPORT_TITLE in text.input_value()
     _check_common(page, problems, path)
+    _clinic_menu(page, path)

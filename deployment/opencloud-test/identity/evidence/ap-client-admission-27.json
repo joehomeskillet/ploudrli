@@ -1,0 +1,377 @@
+{
+  "issuer": "https://192.168.1.216:19443/realms/ploudrli-test",
+  "utc": "2026-12-02T23:14:54.762231+00:00",
+  "max_online_session": 900,
+  "principals": [
+    {
+      "sam": "oc-test-admin",
+      "technical": true,
+      "ploudrli_member": false,
+      "opencloud_web_graph": 200,
+      "opencloud_silent_web_graph": 200,
+      "opencloud_api_graph": 200,
+      "ploudrli_fresh": "access_denied",
+      "ploudrli_existing_sso": "access_denied",
+      "ploudrli_silent_callback": "no_authorization_code",
+      "ploudrli_export_graph": "access_denied"
+    },
+    {
+      "sam": "p-anmeldung-beratung",
+      "technical": false,
+      "ploudrli_member": true,
+      "opencloud_web_graph": 200,
+      "opencloud_silent_web_graph": 200,
+      "opencloud_api_graph": 200,
+      "ploudrli_fresh": "signed_code_exchange",
+      "ploudrli_existing_sso": "signed_code_exchange",
+      "ploudrli_export_graph": 200
+    },
+    {
+      "sam": "p-arzt-ambi",
+      "technical": false,
+      "ploudrli_member": true,
+      "opencloud_web_graph": 200,
+      "opencloud_silent_web_graph": 200,
+      "opencloud_api_graph": 200,
+      "ploudrli_fresh": "signed_code_exchange",
+      "ploudrli_existing_sso": "signed_code_exchange",
+      "ploudrli_export_graph": 200
+    },
+    {
+      "sam": "p-assistenzaerztin",
+      "technical": false,
+      "ploudrli_member": true,
+      "opencloud_web_graph": 200,
+      "opencloud_silent_web_graph": 200,
+      "opencloud_api_graph": 200,
+      "ploudrli_fresh": "signed_code_exchange",
+      "ploudrli_existing_sso": "signed_code_exchange",
+      "ploudrli_export_graph": 200
+    },
+    {
+      "sam": "p-ceo",
+      "technical": false,
+      "ploudrli_member": false,
+      "opencloud_web_graph": 200,
+      "opencloud_silent_web_graph": 200,
+      "opencloud_api_graph": 200,
+      "ploudrli_fresh": "access_denied",
+      "ploudrli_existing_sso": "access_denied",
+      "ploudrli_silent_callback": "no_authorization_code",
+      "ploudrli_export_graph": "access_denied"
+    },
+    {
+      "sam": "p-chefarzt",
+      "technical": false,
+      "ploudrli_member": true,
+      "opencloud_web_graph": 200,
+      "opencloud_silent_web_graph": 200,
+      "opencloud_api_graph": 200,
+      "ploudrli_fresh": "signed_code_exchange",
+      "ploudrli_existing_sso": "signed_code_exchange",
+      "ploudrli_export_graph": 200
+    },
+    {
+      "sam": "p-controlling",
+      "technical": false,
+      "ploudrli_member": false,
+      "opencloud_web_graph": 200,
+      "opencloud_silent_web_graph": 200,
+      "opencloud_api_graph": 200,
+      "ploudrli_fresh": "access_denied",
+      "ploudrli_existing_sso": "access_denied",
+      "ploudrli_silent_callback": "no_authorization_code",
+      "ploudrli_export_graph": "access_denied"
+    },
+    {
+      "sam": "p-datenschutz",
+      "technical": false,
+      "ploudrli_member": true,
+      "opencloud_web_graph": 200,
+      "opencloud_silent_web_graph": 200,
+      "opencloud_api_graph": 200,
+      "ploudrli_fresh": "signed_code_exchange",
+      "ploudrli_existing_sso": "signed_code_exchange",
+      "ploudrli_export_graph": 200
+    },
+    {
+      "sam": "p-empfang",
+      "technical": false,
+      "ploudrli_member": false,
+      "opencloud_web_graph": 200,
+      "opencloud_silent_web_graph": 200,
+      "opencloud_api_graph": 200,
+      "ploudrli_fresh": "access_denied",
+      "ploudrli_existing_sso": "access_denied",
+      "ploudrli_silent_callback": "no_authorization_code",
+      "ploudrli_export_graph": "access_denied"
+    },
+    {
+      "sam": "p-gl-mitglied",
+      "technical": false,
+      "ploudrli_member": false,
+      "opencloud_web_graph": 200,
+      "opencloud_silent_web_graph": 200,
+      "opencloud_api_graph": 200,
+      "ploudrli_fresh": "access_denied",
+      "ploudrli_existing_sso": "access_denied",
+      "ploudrli_silent_callback": "no_authorization_code",
+      "ploudrli_export_graph": "access_denied"
+    },
+    {
+      "sam": "p-hausdienst",
+      "technical": false,
+      "ploudrli_member": false,
+      "opencloud_web_graph": 200,
+      "opencloud_silent_web_graph": 200,
+      "opencloud_api_graph": 200,
+      "ploudrli_fresh": "access_denied",
+      "ploudrli_existing_sso": "access_denied",
+      "ploudrli_silent_callback": "no_authorization_code",
+      "ploudrli_export_graph": "access_denied"
+    },
+    {
+      "sam": "p-hr",
+      "technical": false,
+      "ploudrli_member": false,
+      "opencloud_web_graph": 200,
+      "opencloud_silent_web_graph": 200,
+      "opencloud_api_graph": 200,
+      "ploudrli_fresh": "access_denied",
+      "ploudrli_existing_sso": "access_denied",
+      "ploudrli_silent_callback": "no_authorization_code",
+      "ploudrli_export_graph": "access_denied"
+    },
+    {
+      "sam": "p-klinik-it",
+      "technical": false,
+      "ploudrli_member": true,
+      "opencloud_web_graph": 200,
+      "opencloud_silent_web_graph": 200,
+      "opencloud_api_graph": 200,
+      "ploudrli_fresh": "signed_code_exchange",
+      "ploudrli_existing_sso": "signed_code_exchange",
+      "ploudrli_export_graph": 200
+    },
+    {
+      "sam": "p-klinikapotheke",
+      "technical": false,
+      "ploudrli_member": true,
+      "opencloud_web_graph": 200,
+      "opencloud_silent_web_graph": 200,
+      "opencloud_api_graph": 200,
+      "ploudrli_fresh": "signed_code_exchange",
+      "ploudrli_existing_sso": "signed_code_exchange",
+      "ploudrli_export_graph": 200
+    },
+    {
+      "sam": "p-leitung-sd",
+      "technical": false,
+      "ploudrli_member": true,
+      "opencloud_web_graph": 200,
+      "opencloud_silent_web_graph": 200,
+      "opencloud_api_graph": 200,
+      "ploudrli_fresh": "signed_code_exchange",
+      "ploudrli_existing_sso": "signed_code_exchange",
+      "ploudrli_export_graph": 200
+    },
+    {
+      "sam": "p-leitung-td-hd",
+      "technical": false,
+      "ploudrli_member": false,
+      "opencloud_web_graph": 200,
+      "opencloud_silent_web_graph": 200,
+      "opencloud_api_graph": 200,
+      "ploudrli_fresh": "access_denied",
+      "ploudrli_existing_sso": "access_denied",
+      "ploudrli_silent_callback": "no_authorization_code",
+      "ploudrli_export_graph": "access_denied"
+    },
+    {
+      "sam": "p-ltg-hotellerie",
+      "technical": false,
+      "ploudrli_member": false,
+      "opencloud_web_graph": 200,
+      "opencloud_silent_web_graph": 200,
+      "opencloud_api_graph": 200,
+      "ploudrli_fresh": "access_denied",
+      "ploudrli_existing_sso": "access_denied",
+      "ploudrli_silent_callback": "no_authorization_code",
+      "ploudrli_export_graph": "access_denied"
+    },
+    {
+      "sam": "p-marketing",
+      "technical": false,
+      "ploudrli_member": false,
+      "opencloud_web_graph": 200,
+      "opencloud_silent_web_graph": 200,
+      "opencloud_api_graph": 200,
+      "ploudrli_fresh": "access_denied",
+      "ploudrli_existing_sso": "access_denied",
+      "ploudrli_silent_callback": "no_authorization_code",
+      "ploudrli_export_graph": "access_denied"
+    },
+    {
+      "sam": "p-pflege",
+      "technical": false,
+      "ploudrli_member": true,
+      "opencloud_web_graph": 200,
+      "opencloud_silent_web_graph": 200,
+      "opencloud_api_graph": 200,
+      "ploudrli_fresh": "signed_code_exchange",
+      "ploudrli_existing_sso": "signed_code_exchange",
+      "ploudrli_export_graph": 200
+    },
+    {
+      "sam": "p-psychologin",
+      "technical": false,
+      "ploudrli_member": true,
+      "opencloud_web_graph": 200,
+      "opencloud_silent_web_graph": 200,
+      "opencloud_api_graph": 200,
+      "ploudrli_fresh": "signed_code_exchange",
+      "ploudrli_existing_sso": "signed_code_exchange",
+      "ploudrli_export_graph": 200
+    },
+    {
+      "sam": "p-psychologin-biel",
+      "technical": false,
+      "ploudrli_member": true,
+      "opencloud_web_graph": 200,
+      "opencloud_silent_web_graph": 200,
+      "opencloud_api_graph": 200,
+      "ploudrli_fresh": "signed_code_exchange",
+      "ploudrli_existing_sso": "signed_code_exchange",
+      "ploudrli_export_graph": 200
+    },
+    {
+      "sam": "p-qm",
+      "technical": false,
+      "ploudrli_member": false,
+      "opencloud_web_graph": 200,
+      "opencloud_silent_web_graph": 200,
+      "opencloud_api_graph": 200,
+      "ploudrli_fresh": "access_denied",
+      "ploudrli_existing_sso": "access_denied",
+      "ploudrli_silent_callback": "no_authorization_code",
+      "ploudrli_export_graph": "access_denied"
+    },
+    {
+      "sam": "p-schreibkraft",
+      "technical": false,
+      "ploudrli_member": true,
+      "opencloud_web_graph": 200,
+      "opencloud_silent_web_graph": 200,
+      "opencloud_api_graph": 200,
+      "ploudrli_fresh": "signed_code_exchange",
+      "ploudrli_existing_sso": "signed_code_exchange",
+      "ploudrli_export_graph": 200
+    },
+    {
+      "sam": "p-schreibkraft-ambi",
+      "technical": false,
+      "ploudrli_member": true,
+      "opencloud_web_graph": 200,
+      "opencloud_silent_web_graph": 200,
+      "opencloud_api_graph": 200,
+      "ploudrli_fresh": "signed_code_exchange",
+      "ploudrli_existing_sso": "signed_code_exchange",
+      "ploudrli_export_graph": 200
+    },
+    {
+      "sam": "p-sicherheit",
+      "technical": false,
+      "ploudrli_member": false,
+      "opencloud_web_graph": 200,
+      "opencloud_silent_web_graph": 200,
+      "opencloud_api_graph": 200,
+      "ploudrli_fresh": "access_denied",
+      "ploudrli_existing_sso": "access_denied",
+      "ploudrli_silent_callback": "no_authorization_code",
+      "ploudrli_export_graph": "access_denied"
+    },
+    {
+      "sam": "p-sozialarbeit",
+      "technical": false,
+      "ploudrli_member": true,
+      "opencloud_web_graph": 200,
+      "opencloud_silent_web_graph": 200,
+      "opencloud_api_graph": 200,
+      "ploudrli_fresh": "signed_code_exchange",
+      "ploudrli_existing_sso": "signed_code_exchange",
+      "ploudrli_export_graph": 200
+    },
+    {
+      "sam": "p-tagesklinik",
+      "technical": false,
+      "ploudrli_member": true,
+      "opencloud_web_graph": 200,
+      "opencloud_silent_web_graph": 200,
+      "opencloud_api_graph": 200,
+      "ploudrli_fresh": "signed_code_exchange",
+      "ploudrli_existing_sso": "signed_code_exchange",
+      "ploudrli_export_graph": 200
+    },
+    {
+      "sam": "p-techn-dienst",
+      "technical": false,
+      "ploudrli_member": false,
+      "opencloud_web_graph": 200,
+      "opencloud_silent_web_graph": 200,
+      "opencloud_api_graph": 200,
+      "ploudrli_fresh": "access_denied",
+      "ploudrli_existing_sso": "access_denied",
+      "ploudrli_silent_callback": "no_authorization_code",
+      "ploudrli_export_graph": "access_denied"
+    }
+  ],
+  "active_client_bindings": {
+    "ploudrli": {
+      "group": "AP-Ploudrli",
+      "flow": "managed-ap-ploudrli",
+      "max_client_session": 900,
+      "legacy_not_before": 1796253228,
+      "technical_admin": false
+    },
+    "web": {
+      "group": "AP-OpenCloud",
+      "flow": "managed-ap-opencloud",
+      "max_client_session": 900,
+      "legacy_not_before": 1796253229,
+      "technical_admin": true
+    },
+    "ploudrli-infra-probe": {
+      "group": "AP-OpenCloud",
+      "flow": "managed-ap-opencloud",
+      "max_client_session": 900,
+      "legacy_not_before": 1796253229,
+      "technical_admin": true
+    }
+  },
+  "chromium": [
+    {
+      "utc": "2026-12-02T23:17:35.897886+00:00",
+      "user": "p-pflege",
+      "opencloud_path": "/files/spaces/personal/p-pflege",
+      "successful_graph_paths": [
+        "/graph/v1.0/me",
+        "/graph/v1beta1/me/drives",
+        "/graph/v1beta1/roleManagement/permissions/roleDefinitions"
+      ],
+      "ploudrli_oidc_existing_web_sso": "code_before_product_callback"
+    },
+    {
+      "utc": "2026-12-02T23:17:35.839779+00:00",
+      "user": "p-ceo",
+      "opencloud_path": "/files/spaces/personal/p-ceo",
+      "successful_graph_paths": [
+        "/graph/v1.0/me",
+        "/graph/v1beta1/me/drives",
+        "/graph/v1beta1/roleManagement/permissions/roleDefinitions"
+      ],
+      "ploudrli_oidc_existing_web_sso": "explicit_401"
+    }
+  ],
+  "original_personal_space_checks": 12,
+  "graph_evidence": "HTTP 200 and personal AD GUID matched after exchanging the bounded online refresh grant."
+}

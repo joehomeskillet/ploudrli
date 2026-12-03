@@ -1,0 +1,23 @@
+Gedanklicher Test eines HTML-Entwurfs für den Ploudrli-Speicherdialog, nur Text, keine Bildschirmansicht. Alle Rollen, Konten, Dokumente und Nummern sind synthetisch. Stelle dir deinen eigenen Desktop oder dein Handy im normalen Arbeitsalltag vor. Sage an welcher Stelle du zögern würdest; nenne das konkrete Wort oder den Klick und was du dort erwarten würdest. Erfinde keine gemessenen Ladezeiten oder gesehenen Screens.
+
+Auf der Karte eines gespeicherten Dokuments stehen «Word herunterladen», «Bearbeiten», «Markdown herunterladen» und «In OpenCloud speichern…». Eine Anmeldung oder abgelaufene Verbindung kann auftreten. Der Popup zeigt alle für das jeweilige Testkonto erreichbaren Speicherbereiche (Vaults). Die persönliche Ablage, Teams, Klinik und ausdrücklich für dich freigegebene fremde Bereiche verwenden dieselbe Ordnernavigation. Ein fremder, nicht geteilter Bereich bleibt unsichtbar. Kein Ziel und kein Fall werden automatisch gewählt. Das ausgewählte Ziel, Dateiname und Format sind sichtbar. Den Namen kannst du ändern. Markdown (.md) und Word (.docx) sind im Entwurf zur Auswahl vorgesehen. Deine Aufgabe ist eine freiwillige Kopie der bestätigten gespeicherten Version zu erstellen. Bei Änderungen im Editor geht es erst um die Entscheidung zur gespeicherten Fassung. Die Quelle muss für den Export berechtigt sein. Lesezugriff im Ziel kann Ordner sichtbar und navigierbar machen, erlaubt aber keine Ablage.
+
+1. Du willst dein Dokument auf dem Computer behalten oder in einem bestimmten OpenCloud-Team speichern. Wie unterscheidest du die Aktionen? Was erwartest du beim ersten Öffnen, einer abgelaufenen Anmeldung und beim Zurückkehren?
+2. Öffne gedanklich zuerst deinen persönlichen Bereich und wähle dessen Hauptverzeichnis für eine allgemeine Notiz ohne Fallnummer. Wie stellst du vor dem Speichern fest, wo sie landen wird? Wechsle dann in ein für dich verfügbares Team. Wenn dir mehrere Teams angezeigt werden, wie erkennst du das gewünschte?
+3. Wähle in einem für dich beschreibbaren Bereich einen tief verschachtelten Beispielordner wie Faelle / 00142 / Verlauf / Dezember. Der Nachbarordner 142 ist ein anderer Fall. Wie gehst du zurück, eine Ebene hoch oder über die anklickbare Pfadnavigation? Welcher Pfad ist dein Ziel, welchen Dateinamen würdest du bearbeiten, und was soll die Dokument-FID dabei tun? Bei ausschliesslichem persönlichem Zugang nutze die beschriebenen (hypothetischen) Unterordner in deinem persönlichen Bereich.
+4. Woran erkennst du Leserechte an der Quelle einerseits und Schreibrechte im Ziel andererseits? Was soll passieren, wenn der geöffnete Zielordner nur lesbar ist oder Schreibrechte beim Speichern verloren gehen? Wie verstehst du einen ausdrücklich freigegebenen fremden Ordner? Gibt es dort etwas, das du nicht erwarten würdest?
+5. Wie triffst du die Entscheidung zwischen Markdown und Word für dein Zielpublikum? Wie erkennst du die exportierte Version und was geschieht bei ungespeicherten Änderungen? Zu welchem Zeitpunkt werden Daten tatsächlich übertragen? Du brichst eine Navigation ab: Was wurde gespeichert?
+6. Du klickst am gewünschten Ziel auf Speichern, tippst im Mobilnetz doppelt, die Verbindung fällt aus oder eine gleichnamige Datei ist schon da. Welche Rückmeldung lässt dich sicher weiterarbeiten? Wie unterscheiden sich ungewisser Status und bestätigter Erfolg? Wo erwartest du «In OpenCloud öffnen» und wessen Zugriffsrechte müssten dafür gelten?
+Nenne jeweils den wichtigsten Stolperstein, einen verständlichen Schweizer Wortlaut und den nächsten konkreten Schritt. Persönliche Ablage ist für jedes der zwölf Konten vorhanden. Die nachstehende Liste nennt zusätzliche Bereiche, die mit synthetischen Konten auf der Testinstanz tatsächlich sichtbar waren. Lesemappe ist nur lesbar. Der ambulante Schreibdienst kann einen explizit freigegebenen fremden Ordner lesen. Die Anmeldung als klinik_it erteilt keine klinischen Zielrechte.
+- arzt_ambulant (p-arzt-ambi): Persönlich, Team Ambulanz
+- assistenzaerztin (p-assistenzaerztin): Persönlich, Klinik, Team Hauptklinik
+- chefarzt (p-chefarzt): Persönlich, Klinik, Team Ambulanz, Team Hauptklinik
+- datenschutz (p-datenschutz): Persönlich, Lesemappe
+- klinik_it (p-klinik-it): Persönlich
+- leitung_schreibdienst (p-leitung-sd): Persönlich, Klinik, Team Ambulanz, Team Hauptklinik
+- pflege (p-pflege): Persönlich, Klinik, Team Hauptklinik
+- psychologe (p-psychologin): Persönlich, Klinik, Team Hauptklinik
+- psychologe_ambulant (p-psychologin-biel): Persönlich, Team Ambulanz
+- schreibkraft (p-schreibkraft): Persönlich, Klinik, Team Hauptklinik
+- schreibkraft_ambulant (p-schreibkraft-ambi): Persönlich, Team Ambulanz
+- sozialarbeit (p-sozialarbeit): Persönlich, Klinik, Team Hauptklinik

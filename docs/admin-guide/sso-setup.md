@@ -2,7 +2,7 @@
 
 [Deutsch](../de/admin-guide/sso-setup.md)
 
-With `CLINIC_MODE` enabled, sign-in is the normal web sign-in with local accounts. The login page shows **Lokale Anmeldung: Aktiv** and **Einmalanmeldung: Nicht eingerichtet**. Microsoft Entra ID may follow later; it does not work today. Prepared Entra and LDAP server-side code exists, but application startup leaves it disabled, and no administration setting or environment switch completes its integration.
+Ploudrli supports local sign-in. The configured clinic test environment also accepts Keycloak sign-in with a linked clinic AD account. Microsoft Entra ID remains a separate, inactive provider.
 
 Windows single sign-on is not offered in this fork: no integrated Windows authentication (IWA), no Negotiate and no Kerberos. The browser never signs a user in from a workstation's Windows account.
 
@@ -26,6 +26,10 @@ The clinic fork does not offer self-registration, email verification or password
 ## Upstream sign-in and tokens
 
 The upstream OIDC sign-in and account-linking controls are inactive in clinic mode. `ENABLE_SSO` and `SSO_*` do not enable the clinic identity adapters. The clinic fork also does not offer general API v1 or SSO token exchange for arbitrary applications; tokens are reserved for the import agent. The system ceilings keep `sso_api_tokens_enabled` and query-parameter token access disabled.
+
+## Keycloak, AD groups and OpenCloud
+
+On the clinic test instance, Keycloak uses read-only LDAPS to authenticate existing AD accounts. Ploudrli requires membership in `AP-Ploudrli` and an explicit link to its existing internal user ID. The **Other services** panel lets a site and identity administrator associate federated groups with existing Ploudrli pools or groups. Active browser sessions renew their clinic admission through Keycloak at least every five minutes. Each browser has a separate encrypted login grant. OpenCloud access requires its own delegated user grant. File permissions are managed in OpenCloud. See the [deployment settings and operator procedure](../de/admin-guide/sso-setup.md#test-ad-keycloak-und-opencloud).
 
 ## Prepared Entra adapter
 

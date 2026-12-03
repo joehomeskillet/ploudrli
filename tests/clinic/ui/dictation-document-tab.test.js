@@ -72,7 +72,7 @@ function mountDocument(client, props = {}) {
     const root = node();
     const app = renderer.createApp({
         ...compiled(DictationDocument),
-        components: { SummaryText: DictationDocument.components.SummaryText },
+        components: DictationDocument.components,
     }, { client, dictationId: 'd-1', recordingType: 'bericht', recordingTime: { at: '2026-11-29T14:06:00Z' }, ...props });
     app.mount(root);
     const byTestId = (id) => findAll(root, (item) => item.props['data-testid'] === id)[0];

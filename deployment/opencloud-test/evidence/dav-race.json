@@ -1,0 +1,18 @@
+{
+  "instance": "https://opelcoud.joelduss.xyz",
+  "name": "Ploudrli-DAV-Parallel-d97660991f5443d5a1a629586087ff52.md",
+  "results": {
+    "p-assistenzaerztin": {
+      "folder": "Klinik",
+      "competing_status": 409
+    },
+    "p-chefarzt": {
+      "folder": "Klinik",
+      "lost_ack_status": 202,
+      "confirmed_by_read": true,
+      "open_url": "https://opelcoud.joelduss.xyz/f/0b4e6200-3025-428b-bbfe-179662cf5430%243aeb61da-8f8f-4ced-80b4-59335f6ecd28%2189521326-23fa-4a40-8b5c-007c3de929b7"
+    }
+  },
+  "confirmed_PUTs": 1,
+  "competitor_PUTs": 0
+}

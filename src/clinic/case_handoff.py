@@ -174,6 +174,10 @@ def case_reference(marker):
 
 class CaseAccessLogFilter(logging.Filter):
     def filter(self, record):
-        if _SENSITIVE_QUERY.search(unquote_plus(record.getMessage())):
+        message = unquote_plus(record.getMessage())
+        if any(route in message for route in ('/oidc/keycloak/callback?', '/opencloud/connection/callback?',
+                                              '/opencloud/folders?', '/opencloud/targets?')):
+            record.msg, record.args = 'OpenCloud request (query redacted)', ()
+        elif _SENSITIVE_QUERY.search(message):
             record.msg, record.args = 'KIS handoff request (query redacted)', ()
         return True

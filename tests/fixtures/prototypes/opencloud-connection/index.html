@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="color-scheme" content="light">
+<title>OpenCloud-Verbindung · Ploudrli Gestaltungsvorlage</title>
+<link rel="stylesheet" href="../../../../static/css/tokens.css">
+<style>
+*{box-sizing:border-box} body{margin:0;background:var(--brand-canvas);color:var(--ui-text);font:1rem/1.55 var(--ui-font-sans)}
+body>header{background:var(--brand-primary);color:var(--ui-on-primary);padding:.85rem max(1rem,calc((100% - 60rem)/2));display:flex;align-items:center;gap:1rem}
+header strong{font-size:1.45rem;letter-spacing:-.04em}header span{border-inline-start:1px solid currentColor;padding-inline-start:1rem}
+main{max-width:62rem;margin:clamp(1rem,4vw,3rem) auto;padding:0 1rem}h1,h2,p{margin:0}h1{font-size:clamp(1.85rem,4vw,2.75rem);line-height:1.12;letter-spacing:-.045em;margin:.6rem 0 1.1rem}
+h2{font-size:1.28rem;letter-spacing:-.025em}.note{color:var(--ui-text-muted);font-size:.92rem}
+nav{display:flex;gap:.5rem;flex-wrap:wrap;margin:1rem 0 2rem}button{font:inherit;font-weight:600;min-height:48px;border-radius:.6rem;border:1px solid var(--ui-text-muted);background:var(--ui-surface);color:var(--ui-text);padding:.55rem 1rem;cursor:pointer}
+button:hover{background:var(--ui-hover)}button:focus-visible, input:focus-visible{outline:3px solid var(--ui-focus);outline-offset:3px}
+button[aria-pressed="true"]{border-color:var(--brand-primary);background:var(--ui-hover);box-shadow:inset 0 -3px var(--brand-primary)}
+.primary{background:var(--brand-primary);color:var(--ui-on-primary);border-color:var(--brand-primary)}.primary:hover{background:var(--brand-dark)}
+.panel{max-width:50rem;padding:clamp(1.05rem,3vw,2rem);border:1px solid var(--ui-border);border-radius:1rem;background:var(--ui-surface)}
+.row{display:flex;align-items:flex-start;justify-content:space-between;gap:.7rem;flex-wrap:wrap}.status{font-size:.88rem;font-weight:650;color:var(--ui-text-muted)}[data-connected="true"]{color:var(--ui-success)}
+.summary{margin-top:.6rem;max-width:58ch}dl{margin:1.25rem 0;border-block:1px solid var(--ui-border)}dl div{display:grid;grid-template-columns:minmax(7rem,.55fr) 1fr;gap:.5rem;padding:.65rem 0}dl div+div{border-top:1px solid var(--ui-border)}dt{color:var(--ui-text-muted)}dd{margin:0;overflow-wrap:anywhere}.actions{display:flex;gap:.65rem;flex-wrap:wrap;margin-top:1rem}
+dialog{width:min(29rem,calc(100% - 2rem));color:var(--ui-text);border:1px solid var(--ui-border);border-radius:.9rem;padding:1.4rem}dialog::backdrop{background:color-mix(in srgb,var(--brand-dark) 53%,transparent)}
+.notice{margin-top:1rem;color:var(--ui-text-muted)}fieldset{margin:1rem 0;padding:0;border:none}label{display:flex;gap:.7rem;align-items:center;min-height:48px}input[type="checkbox"]{width:1.25rem;height:1.25rem;accent-color:var(--brand-primary)}
+[hidden]{display:none!important}@media(max-width:34rem){nav{margin-bottom:1.2rem}header span{font-size:.88rem}dl div{grid-template-columns:1fr;gap:.1rem}.actions button{width:100%}}
+</style></head>
+<body><header><strong>Ploudrli</strong><span>Lokale Gestaltungsvorlage</span></header>
+<main><nav aria-label="Ansicht der Vorlage"><button id="personal-tab" aria-pressed="true">Persönliche Ansicht</button><button id="admin-tab" aria-pressed="false">Administrationsansicht</button></nav>
+<section id="personal" aria-labelledby="personal-title"><p class="note">Mein Konto</p><h1 id="personal-title">Andere Dienste</h1>
+<div class="panel"><div class="row"><h2>Meine OpenCloud-Verbindung</h2><span id="personal-status" class="status" role="status"></span></div>
+<p class="summary">Verbinde dein Testkonto, um ein gespeichertes Dokument später in einem eigenen oder gemeinsamen Arbeitsbereich abzulegen.</p>
+<dl><div><dt>Testinstanz</dt><dd>opelcoud.joelduss.xyz</dd></div><div><dt>Testkonto</dt><dd>Sozialarbeit · p-sozialarbeit</dd></div></dl>
+<div class="actions"><button type="button" id="connect" class="primary">Mit Testkonto verbinden</button><button type="button" id="disconnect" hidden>Verbindung trennen</button></div>
+<p id="personal-message" class="notice" role="status"></p></div></section>
+<section id="administration" hidden aria-labelledby="admin-title"><p class="note">Administration</p><h1 id="admin-title">Andere Dienste</h1>
+<div class="panel"><div class="row"><h2>OpenCloud</h2><span id="admin-status" class="status" role="status"></span></div>
+<p class="summary">Die Administration gibt den Dienst für Ploudrli frei. Jede Person verbindet danach ihr eigenes Konto.</p>
+<dl><div><dt>Registrierte Instanz</dt><dd>https://opelcoud.joelduss.xyz</dd></div><div><dt>Anmeldung</dt><dd>Keycloak · Testumgebung</dd></div></dl>
+<form id="admin-form"><fieldset><label><input id="enable-service" type="checkbox" checked> OpenCloud in Ploudrli anbieten</label></fieldset>
+<div class="actions"><button class="primary" type="submit">Einstellung übernehmen</button><button id="probe" type="button">Status prüfen</button></div></form>
+<p id="admin-message" class="notice" role="status"></p></div></section>
+<p class="note notice">Simulation mit synthetischen Daten. Alle Änderungen gelten nur bis zum Neuladen dieser Vorlage.</p>
+</main>
+<dialog aria-labelledby="auth-title" id="auth"><h2 id="auth-title">Testkonto verbinden</h2><p class="summary">Im späteren Ablauf bestätigt Keycloak das persönliche Konto. Hier kannst du diesen Schritt ohne Zugangsdaten ausprobieren.</p><div class="actions"><button type="button" id="abort">Abbrechen</button><button type="button" class="primary" id="approve">Testanmeldung bestätigen</button></div></dialog>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const state = {active:true, connected:false};
+function render() {
+  byId('personal-status').textContent = !state.active ? 'Dienst deaktiviert' : state.connected ? 'Verbunden' : 'Nicht verbunden';
+  byId('personal-status').dataset.connected = String(state.active && state.connected);
+  byId('admin-status').textContent = state.active ? 'Aktiviert' : 'Deaktiviert';
+  byId('connect').hidden = !state.active || state.connected;
+  byId('disconnect').hidden = !state.connected;
+}
+function tab(admin) {
+  byId('personal').hidden = admin;
+  byId('administration').hidden = !admin;
+  byId('admin-tab').setAttribute('aria-pressed',String(admin));
+  byId('personal-tab').setAttribute('aria-pressed',String(!admin));
+  byId('enable-service').checked = state.active;
+}
+byId('personal-tab').onclick = () => tab(false);
+byId('admin-tab').onclick = () => tab(true);
+byId('connect').onclick = () => byId('auth').showModal();
+byId('abort').onclick = () => byId('auth').close();
+byId('approve').onclick = () => {
+  state.connected = true; byId('auth').close(); render();
+  byId('personal-message').textContent = 'Testkonto verbunden. Den Zielordner wählst du später beim Speichern.';
+  byId('disconnect').focus();
+};
+byId('disconnect').onclick = () => {
+  state.connected = false; render(); byId('personal-message').textContent = 'Persönliche Verbindung getrennt.';
+  if (state.active) byId('connect').focus();
+};
+byId('admin-form').onsubmit = event => {
+  event.preventDefault(); state.active = byId('enable-service').checked; render();
+  byId('admin-message').textContent = state.active ? 'Testkonfiguration aktiviert.' : 'Dienst für diese Vorschau deaktiviert.';
+  byId('personal-message').textContent = '';
+};
+byId('probe').onclick = () => {
+  byId('admin-message').textContent = state.active ? 'Simulierter Status: Die Testinstanz ist erreichbar.' : 'Simulierter Status: Der Dienst ist deaktiviert.';
+};
+render();
+</script></body></html>

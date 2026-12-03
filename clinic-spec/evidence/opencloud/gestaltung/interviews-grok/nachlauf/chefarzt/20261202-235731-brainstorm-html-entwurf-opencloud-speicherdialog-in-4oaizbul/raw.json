@@ -1,0 +1,16 @@
+{
+  "results": {
+    "chefarzt": {
+      "name": "Dr. Markus Brunner",
+      "text": "Ich diktiere zwischen Visite und Auto. Vier Knöpfe auf der Karte sind schon zu viel. Markdown und OpenCloud sagen mir nichts.\n\n1. Muss: Zwei grosse Beschriftungen, sonst nichts. «Auf meinem Computer behalten» und «In die Klinik-Ablage». Grund: Word herunterladen und In OpenCloud speichern verwechsle ich, und ich lese nur die grösste Schrift.\n2. Muss: Vor dem Speichern in gross: wohin es geht, zum Beispiel «Team Ambulanz / Fälle / 00142 / Verlauf / Dezember», Name änderbar, danach ein klares «Gespeichert». Grund: Unklarer Status heisst für mich, die Diktat ist weg.\n3. Sollte: Word ist vorausgewählt. Markdown nur, wenn ich es ausdrücklich will. Grund: Der Hausarzt öffnet Word, keine .md-Datei.\n4. Sollte: Abgelaufene Anmeldung mit einem Schritt zurück an denselben Ort, Diktat bleibt. Grund: Sonst gebe ich nach dem zweiten Bildschirm auf und rufe die IT.\n\nRisiken: Ordner 142 neben 00142. Ein falscher Klick, falscher Fall, das geht nicht. Und Doppeltipp im Mobilnetz ohne klare Meldung: ich weiss nicht, ob ein-, zwei- oder nullmal gespeichert wurde. «In OpenCloud öffnen» erwarte ich erst nach «Gespeichert», und nur mit meinen Rechten, nicht mit denen von jemand anderem."
+    }
+  },
+  "stats": {
+    "input_tokens": 12030,
+    "output_tokens": 3584,
+    "total_tokens": 15614,
+    "model_calls": 2,
+    "cached_calls": 0
+  },
+  "subject": "HTML-Entwurf OpenCloud-Speicherdialog in Ploudrli – zwölf Rollen wählen ihren eigenen Ablageort"
+}

@@ -1,3 +1,4 @@
+# Historical reference: not collected by the source-browser glob tests/e2e/test_*_ui.py.
 """Browser test of the segment transcript editor, in a real browser.
 
 The unit tests (static/js/modules/asr-editor/*.test.js) cover the editing

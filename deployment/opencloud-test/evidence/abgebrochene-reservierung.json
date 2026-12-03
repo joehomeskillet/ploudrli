@@ -1,0 +1,44 @@
+{
+  "utc": "2026-12-03T06:27:41.927540+00:00",
+  "instance": "https://opelcoud.joelduss.xyz",
+  "subject": "p-chefarzt",
+  "folder": "Klinik/Faelle/00142/Verlauf/Berichte",
+  "reserved_id": "0b4e6200-3025-428b-bbfe-179662cf5430$3aeb61da-8f8f-4ced-80b4-59335f6ecd28!e117a2df-6840-4658-900f-1ceab3cc498c",
+  "name": "Ploudrli-Abbruch-30ed2e36b12843e9882e5954960d3c3e.md",
+  "abort": "SOURCE_CHANGED",
+  "fresh_GET_after": 404,
+  "fresh_PROPFIND_after": 404,
+  "existing_name": "p-assistenzaerztin-00142.md",
+  "existing_before": {
+    "file_id": "0b4e6200-3025-428b-bbfe-179662cf5430$3aeb61da-8f8f-4ced-80b4-59335f6ecd28!c1fbfcc4-519b-47de-8bd2-32ffb8dbd2a9",
+    "sha256": "3c5dfd03bd7dabb03d8873c16a6e10ee4d661f2752a1306abc0c82c1e633113a"
+  },
+  "existing_after": {
+    "file_id": "0b4e6200-3025-428b-bbfe-179662cf5430$3aeb61da-8f8f-4ced-80b4-59335f6ecd28!c1fbfcc4-519b-47de-8bd2-32ffb8dbd2a9",
+    "sha256": "3c5dfd03bd7dabb03d8873c16a6e10ee4d661f2752a1306abc0c82c1e633113a"
+  },
+  "existing_conflict": "NAME_CONFLICT",
+  "successful_puts": 0,
+  "operations": [
+    [
+      "Ploudrli-Abbruch-30ed2e36b12843e9882e5954960d3c3e.md",
+      "LOCK",
+      201
+    ],
+    [
+      "Ploudrli-Abbruch-30ed2e36b12843e9882e5954960d3c3e.md",
+      "DELETE",
+      204
+    ],
+    [
+      "p-assistenzaerztin-00142.md",
+      "LOCK",
+      200
+    ],
+    [
+      "p-assistenzaerztin-00142.md",
+      "UNLOCK",
+      204
+    ]
+  ]
+}
