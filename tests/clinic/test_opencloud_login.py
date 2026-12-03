@@ -88,3 +88,20 @@ def test_expired_callback_and_disabled_local_account_are_refused(configured):
     db.session.commit()
     with pytest.raises(Forbidden):
         identity.resolve_binding({"iss": binding.issuer, "uuid": guid, "sub": "account"})
+
+
+def test_login_post_finishes_locally_under_self_only_form_policy(configured):
+    from lxml import html
+    from src.clinic.routes_keycloak_login import login_continuation
+    from urllib.parse import parse_qs, urlsplit
+    with app.test_request_context(method="POST"):
+        response = login_continuation()
+        assert response.status_code == 200 and "Location" not in response.headers
+        assert response.headers["Referrer-Policy"] == "no-referrer"
+        dom = html.fromstring(response.data)
+        link = urlsplit(dom.get_element_by_id("keycloak-continue").get("href"))
+        assert (link.scheme, link.netloc) == ("https", "id.example.test")
+        query = parse_qs(link.query)
+        assert query["code_challenge_method"] == ["S256"] and "code_verifier" not in query
+        assert "opencloud-api" not in query["scope"][0]
+        assert dom.xpath("//script/@src") == ["/static/js/clinic/keycloak-login.js"]

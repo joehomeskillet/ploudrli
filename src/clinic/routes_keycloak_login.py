@@ -2,7 +2,7 @@
 from time import time
 
 import click
-from flask import Blueprint, abort, jsonify, redirect, render_template, request, session, url_for
+from flask import Blueprint, abort, jsonify, make_response, redirect, render_template, request, session, url_for
 from flask_login import current_user
 from werkzeug.exceptions import HTTPException
 
@@ -34,6 +34,13 @@ def _no_cache(response):
 blueprint.after_request(_no_cache)
 
 
+def login_continuation(local_user_id=None):
+    # A cross-origin 303 after a same-origin form POST violates the clinic CSP in Chromium.
+    # This page completes the POST. Its link starts a separate top-level navigation.
+    url = oidc.authorize("login", local_user_id)
+    return _no_cache(make_response(render_template("keycloak_login_continue.html", authorization_url=url)))
+
+
 def _signed_in():
     if not current_user.is_authenticated or session.get("_user_id") != current_user.get_id():
         abort(401)
@@ -46,7 +53,7 @@ def login_start():
         abort(404)
     if current_user.is_authenticated:
         abort(409)
-    return redirect(oidc.authorize("login"), code=303)
+    return login_continuation()
 
 
 @blueprint.get(LOGIN + "/callback")
