@@ -1,0 +1,85 @@
+# Derived from opencloud-eu/opencloud-compose at 61c99bcba87c7d672246c01d687e16ba53fd20d9.
+name: ploudrli-oc-cloud
+services:
+  opencloud:
+    image: opencloudeu/opencloud:9.1.1@sha256:d7d5b547f9e41db24f030d6a6857c4184752b2c875c936952ee0601b6531cd51
+    restart: unless-stopped
+    user: "1000:1000"
+    entrypoint: [/bin/sh, /bootstrap/start.sh]
+    ports: ["127.0.0.1:19280:9200"]
+    environment:
+      OC_URL: https://opelcoud.joelduss.xyz
+      PROXY_HTTP_ADDR: 0.0.0.0:9200
+      PROXY_TLS: "false"
+      OC_EXCLUDE_RUN_SERVICES: idm,idp
+      PROXY_ENABLE_BASIC_AUTH: "false"
+      OC_LDAP_URI: ldaps://dc01.int.suedhang.ch:636
+      OC_LDAP_INSECURE: "false"
+      OC_LDAP_CACERT: /bootstrap/ad-ca.crt
+      OC_LDAP_BIND_DN: CN=oc-ldap-reader,OU=Services,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch
+      OC_LDAP_USER_BASE_DN: OU=People,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch
+      OC_LDAP_GROUP_BASE_DN: OU=Groups,OU=Ploudrli-OpenCloud-Test,DC=int,DC=suedhang,DC=ch
+      OC_LDAP_USER_SCOPE: sub
+      OC_LDAP_GROUP_SCOPE: sub
+      OC_LDAP_USER_OBJECTCLASS: user
+      OC_LDAP_USER_FILTER: "(&(objectCategory=person)(!(userAccountControl:1.2.840.113556.1.4.803:=2)))"
+      OC_LDAP_GROUP_OBJECTCLASS: group
+      OC_LDAP_GROUP_SCHEMA_MEMBER: member
+      OC_LDAP_USER_SCHEMA_USERNAME: sAMAccountName
+      OC_LDAP_USER_SCHEMA_DISPLAYNAME: displayName
+      OC_LDAP_USER_SCHEMA_ID: objectGUID
+      OC_LDAP_GROUP_SCHEMA_ID: objectGUID
+      OC_LDAP_USER_SCHEMA_ID_IS_OCTETSTRING: "true"
+      OC_LDAP_GROUP_SCHEMA_ID_IS_OCTETSTRING: "true"
+      OC_LDAP_SERVER_WRITE_ENABLED: "false"
+      OC_LDAP_DISABLE_USER_MECHANISM: none
+      GRAPH_LDAP_SERVER_UUID: "true"
+      GRAPH_ASSIGN_DEFAULT_USER_ROLE: "false"
+      GRAPH_USERNAME_MATCH: none
+      FRONTEND_READONLY_USER_ATTRIBUTES: user.onPremisesSamAccountName,user.displayName,user.mail,user.passwordProfile,user.accountEnabled,user.appRoleAssignments
+      OC_ADMIN_USER_ID: ""
+      SETTINGS_SETUP_DEFAULT_ASSIGNMENTS: "false"
+      PROXY_AUTOPROVISION_ACCOUNTS: "false"
+      PROXY_ROLE_ASSIGNMENT_DRIVER: oidc
+      PROXY_ROLE_ASSIGNMENT_OIDC_CLAIM: roles
+      OC_OIDC_ISSUER: https://192.168.1.216:19443/realms/ploudrli-test
+      PROXY_OIDC_ACCESS_TOKEN_VERIFY_METHOD: jwt
+      PROXY_OIDC_SKIP_USER_INFO: "true"
+      PROXY_OIDC_AUDIENCES: opencloud
+      PROXY_OIDC_REWRITE_WELLKNOWN: "true"
+      PROXY_USER_OIDC_CLAIM: uuid
+      PROXY_USER_CS3_CLAIM: userid
+      WEB_OIDC_CLIENT_ID: web
+      WEB_OPTION_ACCOUNT_EDIT_LINK_HREF: https://192.168.1.216:19443/realms/ploudrli-test/account
+      PROXY_CSP_CONFIG_FILE_LOCATION: /bootstrap/csp.yaml
+      SSL_CERT_FILE: /bootstrap/trust.pem
+      OC_LOG_LEVEL: warn
+      OC_LOG_COLOR: "false"
+    volumes:
+      - config:/etc/opencloud
+      - data:/var/lib/opencloud
+      - ./start.sh:/bootstrap/start.sh:ro
+      - ./csp.yaml:/bootstrap/csp.yaml:ro
+      - type: bind
+        source: ${OC_TEST_ROOT:-/var/lib/ploudrli-oc-test}/opencloud/ldap-bind
+        target: /bootstrap/ldap-bind
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${OC_TEST_ROOT:-/var/lib/ploudrli-oc-test}/opencloud/trust.pem
+        target: /bootstrap/trust.pem
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${OC_TEST_ROOT:-/var/lib/ploudrli-oc-test}/trust/ad-ca.crt
+        target: /bootstrap/ad-ca.crt
+        read_only: true
+        bind: {create_host_path: false}
+    networks: [directory]
+volumes:
+  config: {}
+  data: {}
+networks:
+  directory:
+    external: true
+    name: ploudrli-oc-test-ldap

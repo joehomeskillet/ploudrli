@@ -18,8 +18,8 @@
     },
     {
       "path": "PROGRESS.md",
-      "bytes": 27230,
-      "sha256": "b32c771d3fbc78d68936dae79500b0a14e2784cdeddb9d961549863526be82a7"
+      "bytes": 27582,
+      "sha256": "e92eae3de5c9113159c0e0e008a83bf4e9ec70a40a352027e71689bb89449505"
     },
     {
       "path": "README.md",
@@ -128,8 +128,8 @@
     },
     {
       "path": "docs/00_Entscheidungen.md",
-      "bytes": 2274,
-      "sha256": "1ee173e4f452470afcc9f11ee05ee735fc81d58585289a56a1498e70585e2cf8"
+      "bytes": 2646,
+      "sha256": "547dedf1093f06fad3c36d7d0a139c779fbc6b42a5a81773371fe460d736be4e"
     },
     {
       "path": "docs/01_OSS_Bewertung.md",
@@ -213,8 +213,8 @@
     },
     {
       "path": "docs/17_Abnahme_und_Evidenz.md",
-      "bytes": 2596,
-      "sha256": "b9497f06cf3fddcf66590635fc51b69779adeaa662926af1406f245525a76401"
+      "bytes": 2933,
+      "sha256": "3d0d5de2aabf5bc5fdcaedcf170bddfea70433f1563aea0dd8658b9fa69e1551"
     },
     {
       "path": "docs/18_Web_Quellen.md",
@@ -232,6 +232,11 @@
       "sha256": "8bc38e66b63889d2e410d5cf37ce59bbd4ae33c005851429cd7839452edeb689"
     },
     {
+      "path": "docs/21_OpenCloud_Testumgebung_und_Export.md",
+      "bytes": 34790,
+      "sha256": "a2331175075a9e9317bfcd260199de50df1c0e6bb3918ffe50df98fca7f3cfb9"
+    },
+    {
       "path": "evidence/dns-functional-handoff.json",
       "bytes": 8679,
       "sha256": "fa3a6dbb688a5b9a76e373fe2836432e34b43b42004bd33cfbfb113f05b7446a"
@@ -240,6 +245,181 @@
       "path": "evidence/opencloud-product-browser.json",
       "bytes": 1408,
       "sha256": "c73e8aa1e4c2d1bac6f850e4c9c86b6962c06af4e9be4d7acc74de9d66afd40a"
+    },
+    {
+      "path": "evidence/opencloud/ad-appgruppen-31.json",
+      "bytes": 5568,
+      "sha256": "921ae566ccad9779cefb20a55e5048f8cde32d53586cadbda08c5f62355f0128"
+    },
+    {
+      "path": "evidence/opencloud/ad-appgruppen-33.json",
+      "bytes": 5386,
+      "sha256": "4cdf28b411be906b127118eef5107556e61b5fe266bc5ef9d7f08a8072cce974"
+    },
+    {
+      "path": "evidence/opencloud/ad-appgruppen.json",
+      "bytes": 7151,
+      "sha256": "d907fd16d5f39e213b1062371995b6ad76d43489adb9083ac26830769034aee8"
+    },
+    {
+      "path": "evidence/opencloud/ad-personas-27.json",
+      "bytes": 13201,
+      "sha256": "151c458ef12fb7e940cc87b9ad00a277c98faef9ca784448296571e386b491ed"
+    },
+    {
+      "path": "evidence/opencloud/ad-personas-31.json",
+      "bytes": 20279,
+      "sha256": "4cf63d5aa889681f86f0928c14c3228e3bc818c05c6aaf12b31914f838e5ebae"
+    },
+    {
+      "path": "evidence/opencloud/ad-personas-33.json",
+      "bytes": 21152,
+      "sha256": "349fa8eb91be6a41483e9b0bc46a699067f12b2beb623b4a094fd12292caa8c9"
+    },
+    {
+      "path": "evidence/opencloud/gestaltung/blocker-evidence.json",
+      "bytes": 1436,
+      "sha256": "b09c2e5c3de32989afcbbcd5926ba40e6b81de90202ef1667a14ec71013a2365"
+    },
+    {
+      "path": "evidence/opencloud/gestaltung/browser-dialog.json",
+      "bytes": 7472,
+      "sha256": "1c0e96a6edb705d51b0f47fbe84e7e7503471e30558a320dcfb573587e3f9196"
+    },
+    {
+      "path": "evidence/opencloud/gestaltung/browser-verbindung.json",
+      "bytes": 1300,
+      "sha256": "0fb3b9b0954cfb1714afa65de1dece08e7b3446bc4d13931c2eb2dd3c1c24683"
+    },
+    {
+      "path": "evidence/opencloud/gestaltung/grok-befund.md",
+      "bytes": 3235,
+      "sha256": "dd110121a4da90aae0a005f4d1ed48796240eb29114339707f27ffe7a8cea3a5"
+    },
+    {
+      "path": "evidence/opencloud/gestaltung/interview-termin.json",
+      "bytes": 1100,
+      "sha256": "989a8f94f65c4e4e667896f4f1198445548630f63fc637df0a5589ce0de2030b"
+    },
+    {
+      "path": "evidence/opencloud/gestaltung/interviewkontext.txt",
+      "bytes": 4793,
+      "sha256": "90078e9537f61f2ad700264fe2a092d6f56bf110a9b10c34a4b9b6eedf23c964"
+    },
+    {
+      "path": "evidence/opencloud/gestaltung/interviews-grok/Auswertung.md",
+      "bytes": 5127,
+      "sha256": "fe3b9703014382beee07053f47129e1327476bf42dbdfa55d653ce7d8f7c7d49"
+    },
+    {
+      "path": "evidence/opencloud/gestaltung/interviews-grok/context.sha256",
+      "bytes": 65,
+      "sha256": "b35d30f11ed4f882071f5ca79a44e4097d66f36a24e0221ae277c931237a9f6b"
+    },
+    {
+      "path": "evidence/opencloud/gestaltung/interviews-grok/ergebnisse-12.json",
+      "bytes": 25393,
+      "sha256": "ac67b30740db70881109056e5b187eec746b84c3eae8ba3f1d5ab354a731454a"
+    },
+    {
+      "path": "evidence/opencloud/gestaltung/interviews-grok/gruppe-a/20261202-234245-brainstorm-html-entwurf-opencloud-speicherdialog-in-wx_a4f6k/raw.json",
+      "bytes": 10754,
+      "sha256": "2a5137af8263304cf11a0c0083fe1b542a5473804fdd77235626a2aea5192e11"
+    },
+    {
+      "path": "evidence/opencloud/gestaltung/interviews-grok/gruppe-a/20261202-234245-brainstorm-html-entwurf-opencloud-speicherdialog-in-wx_a4f6k/report.md",
+      "bytes": 10775,
+      "sha256": "7d4cdbb6fdbd744e2eef6e0f464a01873fe8af8e3e24ae119e72262ed8643107"
+    },
+    {
+      "path": "evidence/opencloud/gestaltung/interviews-grok/gruppe-a/exit-code",
+      "bytes": 2,
+      "sha256": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3"
+    },
+    {
+      "path": "evidence/opencloud/gestaltung/interviews-grok/gruppe-b/20261202-234245-brainstorm-html-entwurf-opencloud-speicherdialog-in-1z6v52b1/raw.json",
+      "bytes": 9502,
+      "sha256": "a1d376478785255d24ff17db7b570021e2fe32189ab5394dbdead647dda8a633"
+    },
+    {
+      "path": "evidence/opencloud/gestaltung/interviews-grok/gruppe-b/20261202-234245-brainstorm-html-entwurf-opencloud-speicherdialog-in-1z6v52b1/report.md",
+      "bytes": 9537,
+      "sha256": "e5b455d1c5f5d63c29ff93432f5a43e23551e3405361e00032615edeed731d6b"
+    },
+    {
+      "path": "evidence/opencloud/gestaltung/interviews-grok/gruppe-b/exit-code",
+      "bytes": 2,
+      "sha256": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3"
+    },
+    {
+      "path": "evidence/opencloud/gestaltung/interviews-grok/interviewkontext.txt",
+      "bytes": 4793,
+      "sha256": "90078e9537f61f2ad700264fe2a092d6f56bf110a9b10c34a4b9b6eedf23c964"
+    },
+    {
+      "path": "evidence/opencloud/gestaltung/interviews-grok/merged.json",
+      "bytes": 24842,
+      "sha256": "f4d3d0c66912e4c907e3ba122b012815a480e90e724d4d990b014fd20c2e9c3a"
+    },
+    {
+      "path": "evidence/opencloud/gestaltung/interviews-grok/merged.md",
+      "bytes": 19855,
+      "sha256": "3e2896d1aac2296f132564ce0e89e12c204a86b82b28e13c0877e91a6be58692"
+    },
+    {
+      "path": "evidence/opencloud/gestaltung/interviews-grok/nachlauf/chefarzt/20261202-235731-brainstorm-html-entwurf-opencloud-speicherdialog-in-4oaizbul/raw.json",
+      "bytes": 1569,
+      "sha256": "9ee58c236f0d1393b670baf0a20df27f2a8b5bc36bc6593ae39f0fa5c511a926"
+    },
+    {
+      "path": "evidence/opencloud/gestaltung/interviews-grok/nachlauf/chefarzt/20261202-235731-brainstorm-html-entwurf-opencloud-speicherdialog-in-4oaizbul/report.md",
+      "bytes": 4631,
+      "sha256": "9d9433f029f0097424ea20a968c148d2fc1708ec94fb95fd939f1990a6ed69e9"
+    },
+    {
+      "path": "evidence/opencloud/gestaltung/interviews-grok/nachlauf/chefarzt/exit-code",
+      "bytes": 2,
+      "sha256": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3"
+    },
+    {
+      "path": "evidence/opencloud/gestaltung/interviews-grok/nachlauf/leitung_schreibdienst/20261202-235731-brainstorm-html-entwurf-opencloud-speicherdialog-in-the9n_tc/raw.json",
+      "bytes": 1760,
+      "sha256": "692b0d3297010ff6a2d282f2cbe3444967cfadd6ba11ed0e1fac4565e5b82119"
+    },
+    {
+      "path": "evidence/opencloud/gestaltung/interviews-grok/nachlauf/leitung_schreibdienst/20261202-235731-brainstorm-html-entwurf-opencloud-speicherdialog-in-the9n_tc/report.md",
+      "bytes": 4983,
+      "sha256": "b7e8d7bbbf29b9e83c8f0b661fd4b5bef75b63db40d9a31339b39836e67e59c1"
+    },
+    {
+      "path": "evidence/opencloud/gestaltung/interviews-grok/nachlauf/leitung_schreibdienst/exit-code",
+      "bytes": 2,
+      "sha256": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3"
+    },
+    {
+      "path": "evidence/opencloud/gestaltung/mobile-regression.json",
+      "bytes": 885,
+      "sha256": "c18f6f004b459762e3bc3aa1707eaa51841daf214b9cae489cb855b9f80c03b3"
+    },
+    {
+      "path": "evidence/opencloud/keycloak-appgruppen-31.json",
+      "bytes": 14687,
+      "sha256": "1ba5ed2b1217df6b1d79e7ee8e4485f715a0756c9bb00f4e88d02f81d820bf14"
+    },
+    {
+      "path": "evidence/opencloud/keycloak-appgruppen-33.json",
+      "bytes": 15649,
+      "sha256": "94f8d73850da7df5bcb8a5e561d25db5a18d0da0e4d7020d3e2c7056c6214048"
+    },
+    {
+      "path": "evidence/opencloud/keycloak-appgruppen.json",
+      "bytes": 11399,
+      "sha256": "1c0e58955c2a1c2f941f02289fce5fb4c9c46c97862b970977ceddf04762d0f1"
+    },
+    {
+      "path": "evidence/opencloud/persona-interview.json",
+      "bytes": 1505,
+      "sha256": "3112b396f4ac5f42c5b64949d4591a6dc43434c6605b221a8cd1259063bd731f"
     },
     {
       "path": "evidence/s00-t051-2026-12-02.json",
@@ -282,9 +462,24 @@
       "sha256": "dc01337a128495b79c8d7eeaf7f23027c3f229152a8931a355241c35d6fd0f68"
     },
     {
+      "path": "planning/OpenCloud_Arbeitspakete.md",
+      "bytes": 38729,
+      "sha256": "0cba25e071c09b2ef01b93892518827bf62b1e91ba47ebfe3a95e343b5402e1f"
+    },
+    {
+      "path": "planning/OpenCloud_Gestaltungsvorlagen.md",
+      "bytes": 17846,
+      "sha256": "37f7fd4f069542646e7455f411d8520d6a642da468464ae9dd8dc5c4e0068e3c"
+    },
+    {
+      "path": "planning/Ploudrli-Personagruppen.md",
+      "bytes": 3852,
+      "sha256": "11c0f1e9389324c4aad66ca4b05e21a87dbc7fecd04e56c246759b9e216102b0"
+    },
+    {
       "path": "planning/backlog.json",
-      "bytes": 24988,
-      "sha256": "89ade2731e633bddc6399d5f7e557747899e3276a7caf19553cbf08057d42158"
+      "bytes": 25551,
+      "sha256": "a26e99a34eabe62484b9a58aef7467a95254d271683355c06dcd22b5f8e9b78e"
     },
     {
       "path": "planning/blockers.json",
@@ -295,6 +490,11 @@
       "path": "planning/conflicts-resolved.json",
       "bytes": 8647,
       "sha256": "f6203f18a3f0b7ce668a9d19a6dedada1c18a6754cc0700d0e5ff2c51c2bc433"
+    },
+    {
+      "path": "planning/opencloud-wps.json",
+      "bytes": 38006,
+      "sha256": "84df6901c3555d7c0b81047038ddb92306ac813528fd47bcddb67288a606bd47"
     },
     {
       "path": "planning/owner-scope-deviations.json",
@@ -310,6 +510,111 @@
       "path": "planning/parity-matrix.json",
       "bytes": 236220,
       "sha256": "ee2b1f9bfde56e69603e704b1f2575b81efd338b46e944810111a2e07fdac035"
+    },
+    {
+      "path": "planning/personas/klinik-services/buchhaltung.agent.json",
+      "bytes": 2235,
+      "sha256": "ed2eaa05a99d9dd21e55ab1f4260e51485f72bff5296b8339e19ef178793f921"
+    },
+    {
+      "path": "planning/personas/klinik-services/ceo.agent.json",
+      "bytes": 2323,
+      "sha256": "0800539f689fa274e2066558c7bb606e9389fb0a0e153e483cebcb64b9b50303"
+    },
+    {
+      "path": "planning/personas/klinik-services/controlling.agent.json",
+      "bytes": 2211,
+      "sha256": "a28401181a5180a6609bcdabc69dbe65c20c787b85a09408fa8645b8a497099b"
+    },
+    {
+      "path": "planning/personas/klinik-services/empfang.agent.json",
+      "bytes": 2505,
+      "sha256": "ac647201b52c5e33b7b1f03efb99aeeaf7b6465ef36ac5e12cf38bc128abdd86"
+    },
+    {
+      "path": "planning/personas/klinik-services/gl_mitglied.agent.json",
+      "bytes": 2304,
+      "sha256": "1d5b54301832fcb30ea480b141f59fe433c4977adac153b0160ac44b00614492"
+    },
+    {
+      "path": "planning/personas/klinik-services/hausdienst.agent.json",
+      "bytes": 2282,
+      "sha256": "4fa51e51680a947ac0c87ec5c149798289ec672f1fb86c59a1c602e042b30be4"
+    },
+    {
+      "path": "planning/personas/klinik-services/hr.agent.json",
+      "bytes": 2226,
+      "sha256": "5495c2c9c725bd917c65cb62c93c824ea790ef9ff8ab048e71ebb325d7725a8a"
+    },
+    {
+      "path": "planning/personas/klinik-services/kueche.agent.json",
+      "bytes": 2367,
+      "sha256": "d13b9692148206a3b5d164914440a62824ed2ce1330c09ce7b99401330bf4786"
+    },
+    {
+      "path": "planning/personas/klinik-services/leitung_hotellerie.agent.json",
+      "bytes": 2437,
+      "sha256": "25a7a8496ad758e0db384db4e1aedf7fa5793221994eb1bedd9729d3f8af55e0"
+    },
+    {
+      "path": "planning/personas/klinik-services/leitung_technischer_dienst_hausdienst.agent.json",
+      "bytes": 2337,
+      "sha256": "5c88364fd61b91628dbefee14010b86dfd3bb1798ed4a203fbcaad47d86cfcc8"
+    },
+    {
+      "path": "planning/personas/klinik-services/marketing_ci_ux.agent.json",
+      "bytes": 3945,
+      "sha256": "1164d7e7bd490cdbc6faed911beeddecc028149bce79e254cb111a07085cc865"
+    },
+    {
+      "path": "planning/personas/klinik-services/patientenadministration.agent.json",
+      "bytes": 2349,
+      "sha256": "fd698767ba9728cabb7cdccacf65519d2b7b6097907ea02d385b0c0317ca26e1"
+    },
+    {
+      "path": "planning/personas/klinik-services/qualitaetsmanagement.agent.json",
+      "bytes": 3604,
+      "sha256": "307a13dce1e0de308126a583f827b3a2671fb8abe08163c8ff9120b5065b9aaa"
+    },
+    {
+      "path": "planning/personas/klinik-services/sicherheitsbeauftragter.agent.json",
+      "bytes": 2290,
+      "sha256": "bf566b719fa8a841d89e8001cb22ae381134317e8a97be02adda97629ff4641b"
+    },
+    {
+      "path": "planning/personas/klinik-services/technischer_dienst.agent.json",
+      "bytes": 2181,
+      "sha256": "0fd7d597be059708d1f71fb0af5a9baded47d0cfbe54e947f09019b7450709c1"
+    },
+    {
+      "path": "planning/personas/klinik/fachstelle_anmeldung_beratung.agent.json",
+      "bytes": 2572,
+      "sha256": "8af311172a1ca467d1330d478f7f57dc331821e41cecd8d47f09e2b124ef3d0b"
+    },
+    {
+      "path": "planning/personas/klinik/klinikapotheke.agent.json",
+      "bytes": 2632,
+      "sha256": "d60515fbeaf148d97b8a4be8d2799c19c2aa6ae5a5b0c144734fb7394ebade94"
+    },
+    {
+      "path": "planning/personas/klinik/kunsttherapie.agent.json",
+      "bytes": 2393,
+      "sha256": "6fec8502235151831403351b2155a49c42aac25e62b24a7a73a9febc6b85d1a2"
+    },
+    {
+      "path": "planning/personas/klinik/sporttherapie.agent.json",
+      "bytes": 2285,
+      "sha256": "29d61134c7d0bc50d34099f1b7bff37310e84b51af355fa13ace877de0cb1d7f"
+    },
+    {
+      "path": "planning/personas/klinik/tagesklinik.agent.json",
+      "bytes": 2641,
+      "sha256": "07c06657158b9ac5e61651c5e9eac704baab9616624bdce0c5fee3dea173c72c"
+    },
+    {
+      "path": "planning/personas/sahag/sahag_arbeitsintegration.agent.json",
+      "bytes": 2212,
+      "sha256": "ef867a0484d804bef6f0c6dcc6c36061c4a3f2453a9530498657e72ebddcd508"
     },
     {
       "path": "planning/reference-questions.json",

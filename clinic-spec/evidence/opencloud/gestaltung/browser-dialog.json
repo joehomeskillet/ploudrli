@@ -1,0 +1,350 @@
+{
+  "timestamp_utc": "2026-12-02T22:36:13.653302+00:00",
+  "input_sha256": {
+    "Ploudrli-OpenCloud-Speicherdialog.html": "a7a622e8d9fd9a6d42a9f746e3e658463095804a346123a2567aa2e24f3f584e"
+  },
+  "method": "local file, synthetic profiles, deterministic Playwright DOM interactions",
+  "viewports": {
+    "desktop": {
+      "viewport": [
+        1440,
+        900
+      ]
+    },
+    "mobil": {
+      "viewport": [
+        390,
+        844
+      ]
+    }
+  },
+  "results": [
+    {
+      "viewport": "desktop",
+      "case": "vaults",
+      "pass": true,
+      "observed": {
+        "assistenzaerztin": [
+          "Persönlich",
+          "Klinik",
+          "Team Hauptklinik"
+        ],
+        "chefarzt": [
+          "Persönlich",
+          "Klinik",
+          "Team Hauptklinik",
+          "Team Ambulanz"
+        ],
+        "psychologe": [
+          "Persönlich",
+          "Klinik",
+          "Team Hauptklinik"
+        ],
+        "pflege": [
+          "Persönlich",
+          "Klinik",
+          "Team Hauptklinik"
+        ],
+        "sozialarbeit": [
+          "Persönlich",
+          "Klinik",
+          "Team Hauptklinik"
+        ],
+        "schreibkraft": [
+          "Persönlich",
+          "Klinik",
+          "Team Hauptklinik"
+        ],
+        "leitung_schreibdienst": [
+          "Persönlich",
+          "Klinik",
+          "Team Hauptklinik",
+          "Team Ambulanz"
+        ],
+        "klinik_it": [
+          "Persönlich"
+        ],
+        "datenschutz": [
+          "Persönlich",
+          "Lesemappe"
+        ],
+        "psychologe_ambulant": [
+          "Persönlich",
+          "Team Ambulanz"
+        ],
+        "arzt_ambulant": [
+          "Persönlich",
+          "Team Ambulanz"
+        ],
+        "schreibkraft_ambulant": [
+          "Persönlich",
+          "Team Ambulanz",
+          "Fremdfreigabe Schreibdienst Ambulanz"
+        ]
+      }
+    },
+    {
+      "viewport": "desktop",
+      "case": "navigation",
+      "pass": true,
+      "observed": {
+        "width": 1440,
+        "height": 900,
+        "left": 400,
+        "right": 1040,
+        "top": 168.890625,
+        "bottom": 731.09375,
+        "scrollWidth": 1440
+      }
+    },
+    {
+      "viewport": "desktop",
+      "case": "readonly",
+      "pass": true
+    },
+    {
+      "viewport": "desktop",
+      "case": "explicit_save",
+      "pass": true
+    },
+    {
+      "viewport": "desktop",
+      "case": "format_and_deep_save",
+      "pass": true
+    },
+    {
+      "viewport": "desktop",
+      "case": "fid_and_teams",
+      "pass": true,
+      "observed": {
+        "source_fid": "00142",
+        "chosen_folder": "142",
+        "verified_teams": [
+          "Team Hauptklinik",
+          "Team Ambulanz"
+        ]
+      }
+    },
+    {
+      "viewport": "desktop",
+      "case": "failures",
+      "pass": true,
+      "observed": [
+        "offline",
+        "expired",
+        "unknown",
+        "revoked",
+        "conflict"
+      ]
+    },
+    {
+      "viewport": "desktop",
+      "case": "unknown_open",
+      "pass": true
+    },
+    {
+      "viewport": "desktop",
+      "case": "revoked_subtree",
+      "pass": true
+    },
+    {
+      "viewport": "desktop",
+      "case": "conflict_navigation",
+      "pass": true
+    },
+    {
+      "viewport": "desktop",
+      "case": "unknown_reopen_existing",
+      "pass": true
+    },
+    {
+      "viewport": "desktop",
+      "case": "dirty",
+      "pass": true
+    },
+    {
+      "viewport": "desktop",
+      "case": "short_viewport",
+      "pass": true
+    },
+    {
+      "viewport": "desktop",
+      "case": "no_network_download_storage_or_javascript_errors",
+      "observed": {
+        "events": [],
+        "cookie_count": 0,
+        "allowed_files": {
+          "Ploudrli-OpenCloud-Speicherdialog.html": 31
+        }
+      },
+      "pass": true
+    },
+    {
+      "viewport": "mobil",
+      "case": "vaults",
+      "pass": true,
+      "observed": {
+        "assistenzaerztin": [
+          "Persönlich",
+          "Klinik",
+          "Team Hauptklinik"
+        ],
+        "chefarzt": [
+          "Persönlich",
+          "Klinik",
+          "Team Hauptklinik",
+          "Team Ambulanz"
+        ],
+        "psychologe": [
+          "Persönlich",
+          "Klinik",
+          "Team Hauptklinik"
+        ],
+        "pflege": [
+          "Persönlich",
+          "Klinik",
+          "Team Hauptklinik"
+        ],
+        "sozialarbeit": [
+          "Persönlich",
+          "Klinik",
+          "Team Hauptklinik"
+        ],
+        "schreibkraft": [
+          "Persönlich",
+          "Klinik",
+          "Team Hauptklinik"
+        ],
+        "leitung_schreibdienst": [
+          "Persönlich",
+          "Klinik",
+          "Team Hauptklinik",
+          "Team Ambulanz"
+        ],
+        "klinik_it": [
+          "Persönlich"
+        ],
+        "datenschutz": [
+          "Persönlich",
+          "Lesemappe"
+        ],
+        "psychologe_ambulant": [
+          "Persönlich",
+          "Team Ambulanz"
+        ],
+        "arzt_ambulant": [
+          "Persönlich",
+          "Team Ambulanz"
+        ],
+        "schreibkraft_ambulant": [
+          "Persönlich",
+          "Team Ambulanz",
+          "Fremdfreigabe Schreibdienst Ambulanz"
+        ]
+      }
+    },
+    {
+      "viewport": "mobil",
+      "case": "navigation",
+      "pass": true,
+      "observed": {
+        "width": 390,
+        "height": 844,
+        "left": 6,
+        "right": 384,
+        "top": 66.703125,
+        "bottom": 777.28125,
+        "scrollWidth": 390
+      }
+    },
+    {
+      "viewport": "mobil",
+      "case": "readonly",
+      "pass": true
+    },
+    {
+      "viewport": "mobil",
+      "case": "explicit_save",
+      "pass": true
+    },
+    {
+      "viewport": "mobil",
+      "case": "format_and_deep_save",
+      "pass": true
+    },
+    {
+      "viewport": "mobil",
+      "case": "fid_and_teams",
+      "pass": true,
+      "observed": {
+        "source_fid": "00142",
+        "chosen_folder": "142",
+        "verified_teams": [
+          "Team Hauptklinik",
+          "Team Ambulanz"
+        ]
+      }
+    },
+    {
+      "viewport": "mobil",
+      "case": "failures",
+      "pass": true,
+      "observed": [
+        "offline",
+        "expired",
+        "unknown",
+        "revoked",
+        "conflict"
+      ]
+    },
+    {
+      "viewport": "mobil",
+      "case": "unknown_open",
+      "pass": true
+    },
+    {
+      "viewport": "mobil",
+      "case": "revoked_subtree",
+      "pass": true
+    },
+    {
+      "viewport": "mobil",
+      "case": "conflict_navigation",
+      "pass": true
+    },
+    {
+      "viewport": "mobil",
+      "case": "unknown_reopen_existing",
+      "pass": true
+    },
+    {
+      "viewport": "mobil",
+      "case": "dirty",
+      "pass": true
+    },
+    {
+      "viewport": "mobil",
+      "case": "short_viewport",
+      "pass": true
+    },
+    {
+      "viewport": "mobil",
+      "case": "no_network_download_storage_or_javascript_errors",
+      "observed": {
+        "events": [],
+        "cookie_count": 0,
+        "allowed_files": {
+          "Ploudrli-OpenCloud-Speicherdialog.html": 31
+        }
+      },
+      "pass": true
+    }
+  ],
+  "pass": true,
+  "chromium": "158.0.8127.88",
+  "screenshots": {
+    "desktop-zielordner.png": "87e390e9fe8808cd3cd22e581ee0e784db1684ae332f35d059ed1191a62c4f0d",
+    "desktop-vaults.png": "c35e837ba7a558bd2179a52e484bdbc885f215a45b2bdedcf6b4ef5a910a1ab5",
+    "mobil-zielordner.png": "f12362f08a6da66bc22d372e63d32aee73c9b5f213356d2d98d7cc3dd9100a3d"
+  }
+}

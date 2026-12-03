@@ -1,0 +1,41 @@
+{
+  "utc": "2026-12-03T05:52:36.676048+00:00",
+  "realm": "ploudrli-test",
+  "client": "ploudrli-directory-reader",
+  "signed_token_roles": [
+    "query-groups",
+    "query-users",
+    "view-users"
+  ],
+  "group_ids": {
+    "AP-OpenCloud": "efe5a927-4998-4ba8-8378-6faf9ce68378",
+    "AP-Ploudrli": "1776ea33-fb61-4d7a-9a41-b42cb960b939",
+    "OC-Ambulanz": "6b5a0f70-7e37-4d5c-9fc9-696ecd9e35e8",
+    "OC-Hauptklinik": "7ff7213b-90c6-4bcc-8dc1-848a4af9d434",
+    "OC-Klinik": "b0512dc3-46ea-4111-8056-5e6bf9250625",
+    "OC-Lesemappe": "531cc0db-1edf-4780-be1c-a5f920abc150",
+    "OC-Pflege": "b3f9ef4c-3e7d-473c-b991-69420d98cc70"
+  },
+  "page_size": 2,
+  "group_pages": 4,
+  "stable_ids_second_page_size": 3,
+  "person": "p-pflege",
+  "keycloak_user_id": "f7df6bc7-cb35-45f3-b28a-086675f6ae9c",
+  "ad_objectGUID": "82294f5e-a3b1-4d8c-80b2-8eba124bb3f3",
+  "membership_pages": 3,
+  "effective_group_names": [
+    "AP-OpenCloud",
+    "AP-Ploudrli",
+    "OC-Hauptklinik",
+    "OC-Klinik",
+    "OC-Pflege"
+  ],
+  "clinic_member_pages": 4,
+  "effective_clinic_members": 7,
+  "indirect_clinic_membership_confirmed": true,
+  "forbidden_admin_GET": {
+    "/components": 403,
+    "/clients": 403,
+    "/admin-events": 403
+  }
+}

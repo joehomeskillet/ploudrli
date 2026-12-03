@@ -2,6 +2,8 @@
 
 ## OpenCloud – freiwilliger Export
 
+Der lokale Auslieferungsstand enthält die [Spezifikation](docs/21_OpenCloud_Testumgebung_und_Export.md), die [einzeln ausführbaren Arbeitspakete](planning/OpenCloud_Arbeitspakete.md), den [Testbetrieb mit 33 Persona-Konten](../deployment/opencloud-test/README.md) und die [geprüften Gestaltungsvorlagen](planning/OpenCloud_Gestaltungsvorlagen.md).
+
 Am 3. Dezember 2026 hat die synthetische Sozialarbeitsperson im Chromium-Browser eine gespeicherte Ploudrli-Version exportiert. Markdown lag im gewählten Klinik-Unterordner, Word im persönlichen Hauptverzeichnis. Beide Dateien öffneten sich im OpenCloud-Webinterface unter demselben Konto. Vor der Bestätigung und beim Abbruch gab es keinen Upload. Der mobile Einstieg erreichte denselben tiefen Klinikordner. Der Ploudrli-Kandidat lief mit eigener PostgreSQL-Testdatenbank; das Test-AD, Keycloak und OpenCloud liefen auf dem Testhost. [Browserprotokoll](evidence/opencloud-product-browser.json)
 
 ## S00 – Herkunft und Wiederverwendung (T-051)

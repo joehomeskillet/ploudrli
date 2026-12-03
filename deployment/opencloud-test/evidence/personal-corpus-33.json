@@ -1,0 +1,625 @@
+{
+  "utc": "2026-12-03T06:17:40.871341+00:00",
+  "created_missing_markers": 21,
+  "unchanged_on_repeat": 21,
+  "strict_drive_and_dav_by_account": {
+    "p-anmeldung-beratung": {
+      "personal": "0b4e6200-3025-428b-bbfe-179662cf5430$445c7964-3234-4db1-9d9e-652265dd8506",
+      "projects": []
+    },
+    "p-arzt-ambi": {
+      "personal": "0b4e6200-3025-428b-bbfe-179662cf5430$a49f3c02-c068-4658-9e0c-f755609dbf6e",
+      "projects": [
+        "Team Ambulanz"
+      ]
+    },
+    "p-assistenzaerztin": {
+      "personal": "0b4e6200-3025-428b-bbfe-179662cf5430$7e046a8f-741c-49fd-9600-cc7d09caca2d",
+      "projects": [
+        "Klinik",
+        "Team Hauptklinik"
+      ]
+    },
+    "p-buchhaltung": {
+      "personal": "0b4e6200-3025-428b-bbfe-179662cf5430$76ed3857-f51a-4ed6-ba8b-12aee59f408d",
+      "projects": []
+    },
+    "p-ceo": {
+      "personal": "0b4e6200-3025-428b-bbfe-179662cf5430$2b8dc9df-1a5d-4bf4-8eb4-fea58403fd5f",
+      "projects": []
+    },
+    "p-chefarzt": {
+      "personal": "0b4e6200-3025-428b-bbfe-179662cf5430$6ba2fbf3-a697-407f-98d2-d11a84a3effb",
+      "projects": [
+        "Klinik",
+        "Team Ambulanz",
+        "Team Hauptklinik"
+      ]
+    },
+    "p-controlling": {
+      "personal": "0b4e6200-3025-428b-bbfe-179662cf5430$ae3a71d2-42ef-45d2-b9b5-2e1e83a40418",
+      "projects": []
+    },
+    "p-datenschutz": {
+      "personal": "0b4e6200-3025-428b-bbfe-179662cf5430$0c7e0a36-cf80-4a6a-bfe1-d3153bb54d0c",
+      "projects": [
+        "Lesemappe"
+      ]
+    },
+    "p-empfang": {
+      "personal": "0b4e6200-3025-428b-bbfe-179662cf5430$aadfd168-4b3b-4dfe-9fe0-d1c15accb9a3",
+      "projects": []
+    },
+    "p-gl-mitglied": {
+      "personal": "0b4e6200-3025-428b-bbfe-179662cf5430$bae8a0f6-cbba-4bae-bbcc-985b667b2e9c",
+      "projects": []
+    },
+    "p-hausdienst": {
+      "personal": "0b4e6200-3025-428b-bbfe-179662cf5430$ddf60249-14a7-4dd7-b039-d47add3130e4",
+      "projects": []
+    },
+    "p-hr": {
+      "personal": "0b4e6200-3025-428b-bbfe-179662cf5430$c08e235f-40ae-401c-b2d8-db8173adfe51",
+      "projects": []
+    },
+    "p-klinik-it": {
+      "personal": "0b4e6200-3025-428b-bbfe-179662cf5430$dc6a66de-41c7-459a-ba04-49ce34d354a3",
+      "projects": []
+    },
+    "p-klinikapotheke": {
+      "personal": "0b4e6200-3025-428b-bbfe-179662cf5430$4dd3ebbe-4909-4b6e-9cd0-7362bbfd2259",
+      "projects": []
+    },
+    "p-kueche": {
+      "personal": "0b4e6200-3025-428b-bbfe-179662cf5430$783eefcc-0b8d-4870-9ce5-83633c766b16",
+      "projects": []
+    },
+    "p-kunsttherapie": {
+      "personal": "0b4e6200-3025-428b-bbfe-179662cf5430$af844111-e2e7-41ae-aa62-57bbe863f8aa",
+      "projects": []
+    },
+    "p-leitung-sd": {
+      "personal": "0b4e6200-3025-428b-bbfe-179662cf5430$afb09d33-4c32-440d-9d38-436056f6f57a",
+      "projects": [
+        "Klinik",
+        "Team Ambulanz",
+        "Team Hauptklinik"
+      ]
+    },
+    "p-leitung-td-hd": {
+      "personal": "0b4e6200-3025-428b-bbfe-179662cf5430$fb8a7201-89fd-4d3c-8686-23b255014762",
+      "projects": []
+    },
+    "p-ltg-hotellerie": {
+      "personal": "0b4e6200-3025-428b-bbfe-179662cf5430$b82089a0-180e-4c18-9553-efa57259b8f5",
+      "projects": []
+    },
+    "p-marketing": {
+      "personal": "0b4e6200-3025-428b-bbfe-179662cf5430$dbca7f8b-6e55-4646-a392-e2ad4847acb2",
+      "projects": []
+    },
+    "p-patientenadmin": {
+      "personal": "0b4e6200-3025-428b-bbfe-179662cf5430$89d7bd75-ac36-4be7-af8f-fe9b51f215ad",
+      "projects": []
+    },
+    "p-pflege": {
+      "personal": "0b4e6200-3025-428b-bbfe-179662cf5430$6d75c9d8-7d4c-4a21-b293-0cb7c775dd60",
+      "projects": [
+        "Klinik",
+        "Team Hauptklinik"
+      ]
+    },
+    "p-psychologin": {
+      "personal": "0b4e6200-3025-428b-bbfe-179662cf5430$9b2d20bf-dc07-48f1-9346-2098b85d2dda",
+      "projects": [
+        "Klinik",
+        "Team Hauptklinik"
+      ]
+    },
+    "p-psychologin-biel": {
+      "personal": "0b4e6200-3025-428b-bbfe-179662cf5430$a224999b-5d45-45a1-9b1d-aa2ebb0f7c9d",
+      "projects": [
+        "Team Ambulanz"
+      ]
+    },
+    "p-qm": {
+      "personal": "0b4e6200-3025-428b-bbfe-179662cf5430$63f04103-95b7-4af9-873a-be9194578768",
+      "projects": []
+    },
+    "p-sahag-arbeit": {
+      "personal": "0b4e6200-3025-428b-bbfe-179662cf5430$4bfef1f4-f445-4ce8-9abb-c814dbde10f1",
+      "projects": []
+    },
+    "p-schreibkraft": {
+      "personal": "0b4e6200-3025-428b-bbfe-179662cf5430$fbff5729-f128-43de-8d8a-c1fc04a9556a",
+      "projects": [
+        "Klinik",
+        "Team Hauptklinik"
+      ]
+    },
+    "p-schreibkraft-ambi": {
+      "personal": "0b4e6200-3025-428b-bbfe-179662cf5430$aa155b64-989b-4b60-b779-264a01619caa",
+      "projects": [
+        "Team Ambulanz"
+      ]
+    },
+    "p-sicherheit": {
+      "personal": "0b4e6200-3025-428b-bbfe-179662cf5430$b2035ef0-587d-4a73-9508-b854566fb6de",
+      "projects": []
+    },
+    "p-sozialarbeit": {
+      "personal": "0b4e6200-3025-428b-bbfe-179662cf5430$f209e7c6-476e-47b0-8964-c5d385889a75",
+      "projects": [
+        "Klinik",
+        "Team Hauptklinik"
+      ]
+    },
+    "p-sporttherapie": {
+      "personal": "0b4e6200-3025-428b-bbfe-179662cf5430$7e31a189-69fc-498b-8cf5-7f9a261ea68f",
+      "projects": []
+    },
+    "p-tagesklinik": {
+      "personal": "0b4e6200-3025-428b-bbfe-179662cf5430$b980ec4b-1fc3-4563-addb-b9cb71cc4573",
+      "projects": []
+    },
+    "p-techn-dienst": {
+      "personal": "0b4e6200-3025-428b-bbfe-179662cf5430$9d55971e-d1f0-43bb-9105-ff864531c709",
+      "projects": []
+    }
+  },
+  "additional_personal_marker_readback": [
+    {
+      "persona": "buchhaltung",
+      "ad_account": "p-buchhaltung",
+      "personal_drive": "0b4e6200-3025-428b-bbfe-179662cf5430$76ed3857-f51a-4ed6-ba8b-12aee59f408d",
+      "file": "p-buchhaltung-00142.md",
+      "file_id": "0b4e6200-3025-428b-bbfe-179662cf5430$76ed3857-f51a-4ed6-ba8b-12aee59f408d!e8256074-6056-4ddc-9e53-667af0a2d828",
+      "status": "existing",
+      "sha256": "1970bcbbb0207fdaf6ad98cc71843612e788ac0dfd029c123e0a285bd748ca93"
+    },
+    {
+      "persona": "ceo",
+      "ad_account": "p-ceo",
+      "personal_drive": "0b4e6200-3025-428b-bbfe-179662cf5430$2b8dc9df-1a5d-4bf4-8eb4-fea58403fd5f",
+      "file": "p-ceo-00142.md",
+      "file_id": "0b4e6200-3025-428b-bbfe-179662cf5430$2b8dc9df-1a5d-4bf4-8eb4-fea58403fd5f!c9bfbf51-2cbb-4360-ae7e-a56e6f247c76",
+      "status": "existing",
+      "sha256": "2730bfb95ea263173be901833ab075cc3c4572d1c7e09004d0f7dc23004d0141"
+    },
+    {
+      "persona": "controlling",
+      "ad_account": "p-controlling",
+      "personal_drive": "0b4e6200-3025-428b-bbfe-179662cf5430$ae3a71d2-42ef-45d2-b9b5-2e1e83a40418",
+      "file": "p-controlling-00142.md",
+      "file_id": "0b4e6200-3025-428b-bbfe-179662cf5430$ae3a71d2-42ef-45d2-b9b5-2e1e83a40418!a85f40cf-cc5e-4918-8fb4-495794c18ea8",
+      "status": "existing",
+      "sha256": "093b9b858846a0c80a7ca1984bb8bee288ce9768a1cb49c51e51ac4915f1f73c"
+    },
+    {
+      "persona": "empfang",
+      "ad_account": "p-empfang",
+      "personal_drive": "0b4e6200-3025-428b-bbfe-179662cf5430$aadfd168-4b3b-4dfe-9fe0-d1c15accb9a3",
+      "file": "p-empfang-00142.md",
+      "file_id": "0b4e6200-3025-428b-bbfe-179662cf5430$aadfd168-4b3b-4dfe-9fe0-d1c15accb9a3!1bf2dd55-0f06-4545-80b3-867d88ff7f11",
+      "status": "existing",
+      "sha256": "fe1facb4a6b9989c2813d462284aa42343801d457fe0233839d5a7c90500f7b0"
+    },
+    {
+      "persona": "fachstelle_anmeldung_beratung",
+      "ad_account": "p-anmeldung-beratung",
+      "personal_drive": "0b4e6200-3025-428b-bbfe-179662cf5430$445c7964-3234-4db1-9d9e-652265dd8506",
+      "file": "p-anmeldung-beratung-00142.md",
+      "file_id": "0b4e6200-3025-428b-bbfe-179662cf5430$445c7964-3234-4db1-9d9e-652265dd8506!3a70b9e5-66e9-4750-b57d-13d454dd9c4a",
+      "status": "existing",
+      "sha256": "f73d602684d2ae62509c07938cc0fb46f2368351fe46f81bee020126eae4f6f6"
+    },
+    {
+      "persona": "gl_mitglied",
+      "ad_account": "p-gl-mitglied",
+      "personal_drive": "0b4e6200-3025-428b-bbfe-179662cf5430$bae8a0f6-cbba-4bae-bbcc-985b667b2e9c",
+      "file": "p-gl-mitglied-00142.md",
+      "file_id": "0b4e6200-3025-428b-bbfe-179662cf5430$bae8a0f6-cbba-4bae-bbcc-985b667b2e9c!51f94fc6-d35a-4839-a145-9d502476c5d0",
+      "status": "existing",
+      "sha256": "10bba69a54b1d8c07ff7ca3cc174e3352032da85d4b67d76ea7aa7f917c6b129"
+    },
+    {
+      "persona": "hausdienst",
+      "ad_account": "p-hausdienst",
+      "personal_drive": "0b4e6200-3025-428b-bbfe-179662cf5430$ddf60249-14a7-4dd7-b039-d47add3130e4",
+      "file": "p-hausdienst-00142.md",
+      "file_id": "0b4e6200-3025-428b-bbfe-179662cf5430$ddf60249-14a7-4dd7-b039-d47add3130e4!b465e5e5-f535-4743-8081-172c6e0ed173",
+      "status": "existing",
+      "sha256": "7c2e06982b52f641129e3d97f25be1e70b7ee4c0abcd22fcbd45641de4fc5c64"
+    },
+    {
+      "persona": "hr",
+      "ad_account": "p-hr",
+      "personal_drive": "0b4e6200-3025-428b-bbfe-179662cf5430$c08e235f-40ae-401c-b2d8-db8173adfe51",
+      "file": "p-hr-00142.md",
+      "file_id": "0b4e6200-3025-428b-bbfe-179662cf5430$c08e235f-40ae-401c-b2d8-db8173adfe51!ddd56ce6-fc53-4c91-8293-2dfe8bc0abeb",
+      "status": "existing",
+      "sha256": "7b97e834e1c55aababb4db574c78fdb2f58fa09f7539400d554578ff3e56fc7f"
+    },
+    {
+      "persona": "klinikapotheke",
+      "ad_account": "p-klinikapotheke",
+      "personal_drive": "0b4e6200-3025-428b-bbfe-179662cf5430$4dd3ebbe-4909-4b6e-9cd0-7362bbfd2259",
+      "file": "p-klinikapotheke-00142.md",
+      "file_id": "0b4e6200-3025-428b-bbfe-179662cf5430$4dd3ebbe-4909-4b6e-9cd0-7362bbfd2259!697fda66-7ac8-46b7-82f4-5f9cf627b092",
+      "status": "existing",
+      "sha256": "e7659d3c909be67351f967c41a5b0c7e4a523fa0c93600ce56b89f7faf947ed9"
+    },
+    {
+      "persona": "kueche",
+      "ad_account": "p-kueche",
+      "personal_drive": "0b4e6200-3025-428b-bbfe-179662cf5430$783eefcc-0b8d-4870-9ce5-83633c766b16",
+      "file": "p-kueche-00142.md",
+      "file_id": "0b4e6200-3025-428b-bbfe-179662cf5430$783eefcc-0b8d-4870-9ce5-83633c766b16!5529b1ac-40bb-465f-bf47-384fb4f51967",
+      "status": "existing",
+      "sha256": "25e476bb8bec982a9bac2161dec22f2daa766397d82a6023bd5a204f1c9d1e85"
+    },
+    {
+      "persona": "kunsttherapie",
+      "ad_account": "p-kunsttherapie",
+      "personal_drive": "0b4e6200-3025-428b-bbfe-179662cf5430$af844111-e2e7-41ae-aa62-57bbe863f8aa",
+      "file": "p-kunsttherapie-00142.md",
+      "file_id": "0b4e6200-3025-428b-bbfe-179662cf5430$af844111-e2e7-41ae-aa62-57bbe863f8aa!101554a2-03a7-44d8-92c1-a010638cea39",
+      "status": "existing",
+      "sha256": "219b997cec5e3987a0022f1b193bdd5eda3f2991113fdafc7c7d53c9d777fab9"
+    },
+    {
+      "persona": "leitung_hotellerie",
+      "ad_account": "p-ltg-hotellerie",
+      "personal_drive": "0b4e6200-3025-428b-bbfe-179662cf5430$b82089a0-180e-4c18-9553-efa57259b8f5",
+      "file": "p-ltg-hotellerie-00142.md",
+      "file_id": "0b4e6200-3025-428b-bbfe-179662cf5430$b82089a0-180e-4c18-9553-efa57259b8f5!0162c669-8b41-456f-9bf4-ad8c127300f8",
+      "status": "existing",
+      "sha256": "7040ac983dd3976f92159a1291b2ec33588c2095b47cda50583b041e075c2712"
+    },
+    {
+      "persona": "leitung_technischer_dienst_hausdienst",
+      "ad_account": "p-leitung-td-hd",
+      "personal_drive": "0b4e6200-3025-428b-bbfe-179662cf5430$fb8a7201-89fd-4d3c-8686-23b255014762",
+      "file": "p-leitung-td-hd-00142.md",
+      "file_id": "0b4e6200-3025-428b-bbfe-179662cf5430$fb8a7201-89fd-4d3c-8686-23b255014762!68dfafb2-af2a-4ae2-aba7-933d62ebdadf",
+      "status": "existing",
+      "sha256": "d17a922c4ad1e19d196ab58ab5f1d7f2ec55efbdbfc6802e88e7be41ddba0da2"
+    },
+    {
+      "persona": "marketing_ci_ux",
+      "ad_account": "p-marketing",
+      "personal_drive": "0b4e6200-3025-428b-bbfe-179662cf5430$dbca7f8b-6e55-4646-a392-e2ad4847acb2",
+      "file": "p-marketing-00142.md",
+      "file_id": "0b4e6200-3025-428b-bbfe-179662cf5430$dbca7f8b-6e55-4646-a392-e2ad4847acb2!1cb35b45-c183-4ed2-a12d-24a0daaf3f29",
+      "status": "existing",
+      "sha256": "22024302f42f594b12e0f996e9238d357021fef15e42c0433c805264bb5a2c1e"
+    },
+    {
+      "persona": "patientenadministration",
+      "ad_account": "p-patientenadmin",
+      "personal_drive": "0b4e6200-3025-428b-bbfe-179662cf5430$89d7bd75-ac36-4be7-af8f-fe9b51f215ad",
+      "file": "p-patientenadmin-00142.md",
+      "file_id": "0b4e6200-3025-428b-bbfe-179662cf5430$89d7bd75-ac36-4be7-af8f-fe9b51f215ad!d160d682-44c5-48d6-b55e-7660f55ea5e6",
+      "status": "existing",
+      "sha256": "3da406d151ab97d89b3f21d34e3ed97b4c8904e5c8c2e9b8b4baf8afbd057c3f"
+    },
+    {
+      "persona": "qualitaetsmanagement",
+      "ad_account": "p-qm",
+      "personal_drive": "0b4e6200-3025-428b-bbfe-179662cf5430$63f04103-95b7-4af9-873a-be9194578768",
+      "file": "p-qm-00142.md",
+      "file_id": "0b4e6200-3025-428b-bbfe-179662cf5430$63f04103-95b7-4af9-873a-be9194578768!b753ad9b-7891-4de3-b866-a88e71723c8a",
+      "status": "existing",
+      "sha256": "3aa42b03d9fd559dfd9414ac9fa0c2492c73e7debc8b31762fb2c9d05959ba12"
+    },
+    {
+      "persona": "sahag_arbeitsintegration",
+      "ad_account": "p-sahag-arbeit",
+      "personal_drive": "0b4e6200-3025-428b-bbfe-179662cf5430$4bfef1f4-f445-4ce8-9abb-c814dbde10f1",
+      "file": "p-sahag-arbeit-00142.md",
+      "file_id": "0b4e6200-3025-428b-bbfe-179662cf5430$4bfef1f4-f445-4ce8-9abb-c814dbde10f1!74d49586-afa0-4e90-bd34-1dd1f64fff18",
+      "status": "existing",
+      "sha256": "b341fb403e92a37e5c2e6ae634f948acce6a525a44ae47eb97efad185e403548"
+    },
+    {
+      "persona": "sicherheitsbeauftragter",
+      "ad_account": "p-sicherheit",
+      "personal_drive": "0b4e6200-3025-428b-bbfe-179662cf5430$b2035ef0-587d-4a73-9508-b854566fb6de",
+      "file": "p-sicherheit-00142.md",
+      "file_id": "0b4e6200-3025-428b-bbfe-179662cf5430$b2035ef0-587d-4a73-9508-b854566fb6de!37a031c2-fddb-4da7-abb1-5da0099e0e5d",
+      "status": "existing",
+      "sha256": "b167b46456e0d62100911641c2a1c266830103dc4dc92aaafba2e7a564a83e93"
+    },
+    {
+      "persona": "sporttherapie",
+      "ad_account": "p-sporttherapie",
+      "personal_drive": "0b4e6200-3025-428b-bbfe-179662cf5430$7e31a189-69fc-498b-8cf5-7f9a261ea68f",
+      "file": "p-sporttherapie-00142.md",
+      "file_id": "0b4e6200-3025-428b-bbfe-179662cf5430$7e31a189-69fc-498b-8cf5-7f9a261ea68f!4e7b9868-4534-4279-be2a-1561f062414e",
+      "status": "existing",
+      "sha256": "dea54c0f850181eb15eeabb38a5520e7c4cff7a1f0c9c0bf32a6a16866798115"
+    },
+    {
+      "persona": "tagesklinik",
+      "ad_account": "p-tagesklinik",
+      "personal_drive": "0b4e6200-3025-428b-bbfe-179662cf5430$b980ec4b-1fc3-4563-addb-b9cb71cc4573",
+      "file": "p-tagesklinik-00142.md",
+      "file_id": "0b4e6200-3025-428b-bbfe-179662cf5430$b980ec4b-1fc3-4563-addb-b9cb71cc4573!7adf2239-676c-43d2-866f-8dea6c228c89",
+      "status": "existing",
+      "sha256": "5fd0af80aa24d26dfa8f670536d46c537020b50e59ed579697db3460a3cf1d91"
+    },
+    {
+      "persona": "technischer_dienst",
+      "ad_account": "p-techn-dienst",
+      "personal_drive": "0b4e6200-3025-428b-bbfe-179662cf5430$9d55971e-d1f0-43bb-9105-ff864531c709",
+      "file": "p-techn-dienst-00142.md",
+      "file_id": "0b4e6200-3025-428b-bbfe-179662cf5430$9d55971e-d1f0-43bb-9105-ff864531c709!1b3dbc5f-b356-476c-8370-dc5a39023d82",
+      "status": "existing",
+      "sha256": "2291838053ca49760c29eeca25747e3e0a19cf0d20a3a04463e70360e19a9e4a"
+    }
+  ],
+  "role_corpus": {
+    "utc": "2026-12-03T06:16:55.603273+00:00",
+    "manifest_sha256": "a363969e7e4b5b419a37f448c03498fd8f2442229f0ce84fc52e8e0da8f718fa",
+    "created_files": [],
+    "cases": [
+      {
+        "persona_id": "sozialarbeit",
+        "ad_account": "p-sozialarbeit",
+        "fid": "00004201",
+        "area": "Klinik",
+        "path": "Testdaten-a363969e7e4b5b419a37f448c03498fd8f2442229f0ce84fc52e8e0da8f718fa/Faelle/00004201/bericht.docx",
+        "format": "DOCX",
+        "source_persona_id": "sozialarbeit",
+        "expected": "read",
+        "http_status": 200,
+        "observed": "read",
+        "verified_sha256": "dd272d924461ee8d98fb73ce26f31584b4c3ed59879041b5485c813b66808044",
+        "verified_bytes": 6145,
+        "verified_file_id": "0b4e6200-3025-428b-bbfe-179662cf5430$3aeb61da-8f8f-4ced-80b4-59335f6ecd28!756ff03b-9982-4386-9a5a-342f1a5a9dd4"
+      },
+      {
+        "persona_id": "sozialarbeit",
+        "ad_account": "p-sozialarbeit",
+        "fid": "00004201",
+        "area": "Klinik",
+        "path": "Testdaten-a363969e7e4b5b419a37f448c03498fd8f2442229f0ce84fc52e8e0da8f718fa/Faelle/00004201/bericht.pdf",
+        "format": "PDF",
+        "source_persona_id": "sozialarbeit",
+        "expected": "read",
+        "http_status": 200,
+        "observed": "read",
+        "verified_sha256": "be777471bd215ad17b431d50675f36b0c3acf3c3d73fa0b5ff927343b8412a21",
+        "verified_bytes": 40565,
+        "verified_file_id": "0b4e6200-3025-428b-bbfe-179662cf5430$3aeb61da-8f8f-4ced-80b4-59335f6ecd28!b371a85c-117d-4430-9999-6487eeb08645"
+      },
+      {
+        "persona_id": "sozialarbeit",
+        "ad_account": "p-sozialarbeit",
+        "fid": "00004201",
+        "area": "Klinik",
+        "path": "Testdaten-a363969e7e4b5b419a37f448c03498fd8f2442229f0ce84fc52e8e0da8f718fa/Faelle/00004201/bild.png",
+        "format": "PNG",
+        "source_persona_id": "sozialarbeit",
+        "expected": "read",
+        "http_status": 200,
+        "observed": "read",
+        "verified_sha256": "dd4f50db0192901f124f4ac0ca984e7a87f599ceb854a01befbb5a9f14746ec0",
+        "verified_bytes": 42550,
+        "verified_file_id": "0b4e6200-3025-428b-bbfe-179662cf5430$3aeb61da-8f8f-4ced-80b4-59335f6ecd28!8621798a-364c-4af8-a079-bfd45332fc02"
+      },
+      {
+        "persona_id": "sozialarbeit",
+        "ad_account": "p-sozialarbeit",
+        "fid": "00004201",
+        "area": "Klinik",
+        "path": "Testdaten-a363969e7e4b5b419a37f448c03498fd8f2442229f0ce84fc52e8e0da8f718fa/Faelle/00004201/diktat.wav",
+        "format": "WAV",
+        "source_persona_id": "sozialarbeit",
+        "expected": "read",
+        "http_status": 200,
+        "observed": "read",
+        "verified_sha256": "b0bee3b38875dbc1f4a79004fc44ef1bb5f7b16b21f612caf51834ea1cc6c676",
+        "verified_bytes": 701484,
+        "verified_file_id": "0b4e6200-3025-428b-bbfe-179662cf5430$3aeb61da-8f8f-4ced-80b4-59335f6ecd28!4cb9e738-1a7d-40fe-bb75-f74090286078"
+      },
+      {
+        "persona_id": "sozialarbeit",
+        "ad_account": "p-sozialarbeit",
+        "fid": "00004201",
+        "area": "Klinik",
+        "path": "Testdaten-a363969e7e4b5b419a37f448c03498fd8f2442229f0ce84fc52e8e0da8f718fa/Faelle/00004201/film.mp4",
+        "format": "MP4",
+        "source_persona_id": "sozialarbeit",
+        "expected": "read",
+        "http_status": 200,
+        "observed": "read",
+        "verified_sha256": "d62e86c38470d6d5559bd27d7eabab3e8ee54ce9eb014456257310f8fc7dcd17",
+        "verified_bytes": 217968,
+        "verified_file_id": "0b4e6200-3025-428b-bbfe-179662cf5430$3aeb61da-8f8f-4ced-80b4-59335f6ecd28!a24e69e2-34e6-403b-9e30-82173b7c0092"
+      },
+      {
+        "persona_id": "sozialarbeit",
+        "ad_account": "p-sozialarbeit",
+        "fid": "00004201",
+        "area": "Klinik",
+        "path": "Testdaten-a363969e7e4b5b419a37f448c03498fd8f2442229f0ce84fc52e8e0da8f718fa/Faelle/00004201/notiz.md",
+        "format": "MD",
+        "source_persona_id": "sozialarbeit",
+        "expected": "read",
+        "http_status": 200,
+        "observed": "read",
+        "verified_sha256": "96bee870b98efa8e92394e8f2a07a282787d4a46fcea4c370baf120ac15dde8e",
+        "verified_bytes": 337,
+        "verified_file_id": "0b4e6200-3025-428b-bbfe-179662cf5430$3aeb61da-8f8f-4ced-80b4-59335f6ecd28!c89e0ca2-5458-47fe-8cb9-f6b864d25f99"
+      },
+      {
+        "persona_id": "sozialarbeit",
+        "ad_account": "p-sozialarbeit",
+        "fid": "00004201",
+        "area": "Klinik",
+        "path": "Testdaten-a363969e7e4b5b419a37f448c03498fd8f2442229f0ce84fc52e8e0da8f718fa/Faelle/00004201/scan.pdf",
+        "format": "PDF",
+        "source_persona_id": "sozialarbeit",
+        "expected": "read",
+        "http_status": 200,
+        "observed": "read",
+        "verified_sha256": "1d9d94e8c7c64447d6b2ca0537b837d040dc58dc43a025a3a42be74d94527c2e",
+        "verified_bytes": 111606,
+        "verified_file_id": "0b4e6200-3025-428b-bbfe-179662cf5430$3aeb61da-8f8f-4ced-80b4-59335f6ecd28!f668eed0-d513-4f92-9ebd-c19e5e396a18"
+      },
+      {
+        "persona_id": "sozialarbeit",
+        "ad_account": "p-sozialarbeit",
+        "fid": "00004201",
+        "area": "Klinik",
+        "path": "Testdaten-a363969e7e4b5b419a37f448c03498fd8f2442229f0ce84fc52e8e0da8f718fa/Faelle/00004201/schlussbild.png",
+        "format": "PNG",
+        "source_persona_id": "sozialarbeit",
+        "expected": "read",
+        "http_status": 200,
+        "observed": "read",
+        "verified_sha256": "58541a2a8f0a4636b8f1db0afe3db09f9e08994d0a20cfd1672b2b4801b013ad",
+        "verified_bytes": 30582,
+        "verified_file_id": "0b4e6200-3025-428b-bbfe-179662cf5430$3aeb61da-8f8f-4ced-80b4-59335f6ecd28!fe77c858-6b74-4fde-ab07-38862c7c8f99"
+      },
+      {
+        "persona_id": "sozialarbeit",
+        "ad_account": "p-sozialarbeit",
+        "fid": "00004201",
+        "area": "Klinik",
+        "path": "Testdaten-a363969e7e4b5b419a37f448c03498fd8f2442229f0ce84fc52e8e0da8f718fa/Faelle/00004201/tabelle.xlsx",
+        "format": "XLSX",
+        "source_persona_id": "sozialarbeit",
+        "expected": "read",
+        "http_status": 200,
+        "observed": "read",
+        "verified_sha256": "4befdfe11a3458231b054f35e248700f2a7f414ef61eae585374e4e1941a32a0",
+        "verified_bytes": 5804,
+        "verified_file_id": "0b4e6200-3025-428b-bbfe-179662cf5430$3aeb61da-8f8f-4ced-80b4-59335f6ecd28!6fc41cc6-ebb8-4179-b30a-f7470be99f24"
+      },
+      {
+        "persona_id": "sozialarbeit",
+        "ad_account": "p-sozialarbeit",
+        "fid": "00004201",
+        "area": "Klinik",
+        "path": "Testdaten-a363969e7e4b5b419a37f448c03498fd8f2442229f0ce84fc52e8e0da8f718fa/Faelle/00004201/transkript.txt",
+        "format": "TXT",
+        "source_persona_id": "sozialarbeit",
+        "expected": "read",
+        "http_status": 200,
+        "observed": "read",
+        "verified_sha256": "c745a43d97f01c51b5725a5864cf14e6817434811f478ff48ea2f3626bed2979",
+        "verified_bytes": 518,
+        "verified_file_id": "0b4e6200-3025-428b-bbfe-179662cf5430$3aeb61da-8f8f-4ced-80b4-59335f6ecd28!662339de-8663-4842-b8db-775ccea12f90"
+      },
+      {
+        "persona_id": "pflege",
+        "ad_account": "p-pflege",
+        "fid": "00004201",
+        "area": "Klinik",
+        "path": "Testdaten-a363969e7e4b5b419a37f448c03498fd8f2442229f0ce84fc52e8e0da8f718fa/Faelle/00004201/bericht.docx",
+        "format": "DOCX",
+        "source_persona_id": "sozialarbeit",
+        "expected": "read",
+        "http_status": 200,
+        "observed": "read",
+        "verified_sha256": "dd272d924461ee8d98fb73ce26f31584b4c3ed59879041b5485c813b66808044",
+        "verified_bytes": 6145,
+        "verified_file_id": "0b4e6200-3025-428b-bbfe-179662cf5430$3aeb61da-8f8f-4ced-80b4-59335f6ecd28!756ff03b-9982-4386-9a5a-342f1a5a9dd4"
+      },
+      {
+        "persona_id": "klinik_it",
+        "ad_account": "p-klinik-it",
+        "fid": "00142",
+        "area": "Klinik",
+        "path": "Testdaten-a363969e7e4b5b419a37f448c03498fd8f2442229f0ce84fc52e8e0da8f718fa/Faelle/00142/bericht.docx",
+        "format": "DOCX",
+        "source_persona_id": "psychologe_ambulant",
+        "expected": "denied",
+        "http_status": 404,
+        "observed": "denied",
+        "visible_in_drive_list": false,
+        "file_bytes_received": false
+      },
+      {
+        "persona_id": "psychologe_ambulant",
+        "ad_account": "p-psychologin-biel",
+        "fid": "00142",
+        "area": "Klinik",
+        "path": "Testdaten-a363969e7e4b5b419a37f448c03498fd8f2442229f0ce84fc52e8e0da8f718fa/Faelle/00142/notiz.md",
+        "format": "MD",
+        "source_persona_id": "psychologe_ambulant",
+        "expected": "denied",
+        "http_status": 404,
+        "observed": "denied",
+        "visible_in_drive_list": false,
+        "file_bytes_received": false
+      },
+      {
+        "persona_id": "arzt_ambulant",
+        "ad_account": "p-arzt-ambi",
+        "fid": "142",
+        "area": "Persönlich",
+        "path": "Persona-a363969e7e4b-142-bericht.docx",
+        "format": "DOCX",
+        "source_persona_id": "arzt_ambulant",
+        "expected": "read",
+        "http_status": 200,
+        "observed": "read",
+        "verified_sha256": "6fe233b847b852bf1f1775a20cefe2ba048875106bf03463e1b7d91352e0ffd6",
+        "verified_bytes": 6137,
+        "verified_file_id": "0b4e6200-3025-428b-bbfe-179662cf5430$a49f3c02-c068-4658-9e0c-f755609dbf6e!729ceff2-04e5-4ef6-aa55-17a93f52882e",
+        "dav_parent_writable": true
+      },
+      {
+        "persona_id": "arzt_ambulant",
+        "ad_account": "p-arzt-ambi",
+        "fid": "00142",
+        "area": "Team Ambulanz",
+        "path": "Allgemein/Unterlagen/Persona-a363969e7e4b-00142-tabelle.xlsx",
+        "format": "XLSX",
+        "source_persona_id": "psychologe_ambulant",
+        "expected": "read",
+        "http_status": 200,
+        "observed": "read",
+        "verified_sha256": "a3cd149aae28354903e57806198646dd666483797cc8757a230056c20c5b00d0",
+        "verified_bytes": 5807,
+        "verified_file_id": "0b4e6200-3025-428b-bbfe-179662cf5430$66781d1b-ce32-40a5-9d45-a544b0e5b6a3!4fbdee16-a23d-4289-80bf-6a2dca13c7ac",
+        "dav_parent_writable": true
+      },
+      {
+        "persona_id": "psychologe_ambulant",
+        "ad_account": "p-psychologin-biel",
+        "fid": "142",
+        "area": "Team Ambulanz",
+        "path": "Allgemein/Unterlagen/Persona-a363969e7e4b-142-film.mp4",
+        "format": "MP4",
+        "source_persona_id": "arzt_ambulant",
+        "expected": "read",
+        "http_status": 200,
+        "observed": "read",
+        "verified_sha256": "a703ee2d139d519332b809d8011e4e2130debab0addd26d5c58482429a6698bc",
+        "verified_bytes": 166949,
+        "verified_file_id": "0b4e6200-3025-428b-bbfe-179662cf5430$66781d1b-ce32-40a5-9d45-a544b0e5b6a3!54676ab2-3dd0-4b03-b259-1051fafde4e8",
+        "dav_parent_writable": true
+      },
+      {
+        "persona_id": "datenschutz",
+        "ad_account": "p-datenschutz",
+        "fid": "00142",
+        "area": "Lesemappe",
+        "path": "Allgemein/Unterlagen/Persona-a363969e7e4b-00142-scan.pdf",
+        "format": "PDF",
+        "source_persona_id": "psychologe_ambulant",
+        "expected": "read-only",
+        "http_status": 200,
+        "observed": "read-only",
+        "verified_sha256": "966ebb6c46888d73df31e2e64b8fba7ee638075fb9bd7af04a6fff2af0533369",
+        "verified_bytes": 110845,
+        "verified_file_id": "0b4e6200-3025-428b-bbfe-179662cf5430$8c7954bb-350b-4311-92fb-cf14227a8003!47999289-5818-4d4d-ab6d-ecf439fb6152",
+        "dav_parent_writable": false
+      }
+    ]
+  }
+}

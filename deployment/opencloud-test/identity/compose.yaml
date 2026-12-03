@@ -1,0 +1,57 @@
+name: ploudrli-oc-idm
+services:
+  database:
+    image: postgres:17.12-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: ${PLD_DATABASE_PASSWORD:?run init_secrets.py}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    networks: [database]
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
+    command: ["start"]
+    restart: unless-stopped
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://database:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${PLD_DATABASE_PASSWORD:?run init_secrets.py}
+      KC_BOOTSTRAP_ADMIN_USERNAME: pld-infra-admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${PLD_BOOTSTRAP_PASSWORD:?run init_secrets.py}
+      KC_HOSTNAME: https://192.168.1.216:19443
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+      KC_CACHE: local
+      KC_TRUSTSTORE_PATHS: /opt/keycloak/conf/test-trust
+    volumes:
+      - /var/lib/ploudrli-oc-test/trust:/opt/keycloak/conf/test-trust:ro
+    ports:
+      - "127.0.0.1:19281:8080"
+    networks: [database, ldap]
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+volumes:
+  database: {}
+networks:
+  database:
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.241.182.16/28
+  ldap:
+    external: true
+    name: ploudrli-oc-test-ldap
