@@ -12,6 +12,7 @@ try:
         PersonaSpec,
         format_skill_tree,
         group_skills,
+        load_clinic_context,
         load_population,
         meeting_brief,
         run_ids,
@@ -21,6 +22,7 @@ except ImportError:
         PersonaSpec,
         format_skill_tree,
         group_skills,
+        load_clinic_context,
         load_population,
         meeting_brief,
         run_ids,
@@ -44,6 +46,17 @@ def test_group_skills_assigns_fach_and_werkzeug() -> None:
         "Fach": ["Professional documentation"],
         "Werkzeug": ["Stations-PC"],
     }
+
+
+def test_load_clinic_context_strips_whitespace(tmp_path: Path) -> None:
+    path = tmp_path / "context.txt"
+    path.write_text(" \nOrganigramm\n\t", encoding="utf-8")
+
+    assert load_clinic_context(path) == "Organigramm"
+
+
+def test_load_clinic_context_returns_empty_for_missing_file(tmp_path: Path) -> None:
+    assert load_clinic_context(tmp_path / "missing.txt") == ""
 
 
 def test_meeting_brief_contains_topic_skill_and_prior_statement() -> None:

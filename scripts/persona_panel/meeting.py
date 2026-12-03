@@ -126,6 +126,14 @@ def format_skill_tree(personas: Iterable[PersonaSpec]) -> str:
     return "\n".join(lines)
 
 
+def load_clinic_context(path: Path) -> str:
+    """Return the clinic working context, or empty when the file is missing or unreadable."""
+    try:
+        return path.read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeError):
+        return ""
+
+
 def meeting_brief(
     subject: str,
     skills: Sequence[str],
