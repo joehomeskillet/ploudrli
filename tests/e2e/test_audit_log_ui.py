@@ -1,11 +1,14 @@
-"""Browser test of the Audit log tab of the admin page.
+"""Browser test of the system audit log on the admin page.
 
 The server tests (tests/test_audit_log_routes.py) cover the routes; this test
-covers the page: the tab and its table, the row that opens to its details,
-the filters (applied on the server), paging by "Older" and "Newer", the
-"Refresh" button, the two export links, "View activity" on a user row, the notice that is shown until
-it is dismissed, and the tab in each of the six UI themes, light and dark,
-at the width of a desktop and of a phone.
+covers the page. ``/admin`` still contains ``[data-audit-tab]``, hidden on the
+default subsection. The navigable view is ``/admin#/system/audit``
+(Systemprotokoll): ``[data-audit-log]``, ``[data-audit-table]``, the CSV and
+JSONL exports, and ``GET /admin/audit-log``. Event names in the table are the
+clinic labels from the admin template; ``t()`` strings follow the German UI.
+A theme the registry does not offer is read as a refusal that leaves the
+supported default in place. Offered themes still get the contrast, paging and
+phone-width checks.
 
 The events it reads are made by the test itself through the app: the admin's
 own sign-in, one refused sign-in, and a series of setting changes. The steps
@@ -37,7 +40,7 @@ pytestmark = pytest.mark.skipif(os.environ.get("SPEAKR_BROWSER_SMOKE") != "1",
 
 playwright_api = pytest.importorskip("playwright.sync_api") if os.environ.get("SPEAKR_BROWSER_SMOKE") == "1" else None
 
-from browser_checks import PageProblems, check_common, en, login, open_page  # noqa: E402
+from browser_checks import PageProblems, check_common, login  # noqa: E402
 from smoke_env import read_example  # noqa: E402
 
 if playwright_api is not None:
@@ -55,6 +58,7 @@ ADMIN_PASSWORD = os.environ.get("SPEAKR_SMOKE_PASSWORD", _example.get("ADMIN_PAS
 SHOTS = os.environ.get("SPEAKR_E2E_SHOTS")
 
 THEMES = ("default", "cards", "classic", "desk", "focus", "workspace")
+AUDIT_PATH = "/admin#/system/audit"
 TAB = "[data-audit-log]"
 ROWS = f"{TAB} [data-audit-row]"
 REFRESH = f"{TAB} [data-audit-refresh]"
@@ -64,6 +68,68 @@ DESKTOP = {"width": 1400, "height": 900}
 NOTICE_SETTING = "audit_log_notice_dismissed"
 # Enough setting changes for a second page (the page holds 50 rows).
 CHANGES = 55
+# Visible event names hardcoded in templates/admin.html (clinic_audit_events).
+CLINIC_EVENT_LABEL = {
+    "auth.login.succeeded": "Angemeldet",
+    "auth.login.failed": "Anmeldung fehlgeschlagen",
+    "auth.login.locked": "Anmeldung gesperrt",
+    "auth.logout": "Abgemeldet",
+    "auth.password.changed": "Passwort geändert",
+    "auth.sso.linked": "Externe Anmeldung verknüpft",
+    "auth.sso.unlinked": "Externe Anmeldung gelöst",
+    "auth.sso.link_requested": "Verknüpfung beantragt",
+    "token.created": "Zugangsschlüssel erstellt",
+    "token.changed": "Zugangsschlüssel geändert",
+    "token.revoked": "Zugangsschlüssel widerrufen",
+    "token.first_used": "Zugangsschlüssel erstmals verwendet",
+    "recording.viewed": "Aufnahme geöffnet",
+    "recording.content.read": "Aufnahmeinhalt gelesen",
+    "clinic.kis.case_handoff": "Fall im Kliniksystem geöffnet",
+    "recording.media.played": "Aufnahme abgespielt",
+    "recording.media.downloaded": "Audio heruntergeladen",
+    "recording.downloaded": "Aufnahme heruntergeladen",
+    "recording.exported": "Aufnahme exportiert",
+    "recording.edited": "Aufnahme bearbeitet",
+    "recording.deleted": "Aufnahme gelöscht",
+    "recording.audio.deleted": "Audio gelöscht",
+    "recording.archived": "Aufnahme archiviert",
+    "recording.unarchived": "Aufnahme aus Archiv geholt",
+    "recording.reprocessed": "Verarbeitung erneut gestartet",
+    "recording.job.canceled": "Verarbeitung abgebrochen",
+    "admin.user.created": "Konto angelegt",
+    "admin.user.changed": "Konto geändert",
+    "admin.user.password_set": "Passwort gesetzt",
+    "admin.user.unlocked": "Konto entsperrt",
+    "admin.user.role_changed": "Rolle geändert",
+    "admin.user.deleted": "Konto gelöscht",
+    "admin.setting.changed": "Einstellung geändert",
+    "admin.retention.run": "Archivierung ausgeführt",
+    "admin.inquire.processed": "Aufnahmen für die Suche verarbeitet",
+    "group.created": "Gruppe angelegt",
+    "group.changed": "Gruppe geändert",
+    "group.deleted": "Gruppe gelöscht",
+    "group.member.added": "Gruppenmitglied hinzugefügt",
+    "group.member.role_changed": "Gruppenrolle geändert",
+    "group.member.removed": "Gruppenmitglied entfernt",
+    "audit.viewed": "Protokoll geöffnet",
+    "audit.exported": "Protokoll exportiert",
+    "audit.pruned": "Alte Protokolleinträge entfernt",
+    "audit.write_failed": "Protokollierung fehlgeschlagen",
+}
+_de = None
+
+
+def de(key):
+    """The German interface string. The clinic admin page uses this language."""
+    global _de
+    if _de is None:
+        root = os.path.dirname(os.path.dirname(HERE))
+        with open(os.path.join(root, "static", "locales", "de.json"), encoding="utf-8") as handle:
+            _de = json.load(handle)
+    value = _de
+    for part in key.split("."):
+        value = value[part]
+    return value
 
 
 class Admin:
@@ -98,12 +164,28 @@ class Admin:
         assert response.ok, f"could not save {key}: HTTP {response.status}"
 
     def open_admin(self):
-        open_page(self.page, self.problems, self.base, "/admin")
+        self.open_path("/admin")
+
+    def open_path(self, path):
+        """Open an admin path. Statistics probes are refused for this fixture."""
+        page = self.page
+        page.goto("about:blank")
+        page.wait_for_timeout(300)
+        self.problems.reset()
+        self.problems.expect(403, "/api/clinic/v1/statistics/aggregates")
+        self.problems.expect(404, "/api/clinic/v1/statistics/collection")
+        response = page.goto(f"{self.base}{path}")
+        page.wait_for_load_state("load")
+        page.wait_for_timeout(2500)
+        return response
 
     def open_tab(self):
+        """The default /admin subsection hides the audit link. The hash route shows the log."""
         page = self.page
-        page.locator("[data-audit-tab]").click()
+        self.open_path(AUDIT_PATH)
         page.locator(f"{TAB} [data-audit-table]").wait_for(state="visible", timeout=10000)
+        heading = page.get_by_role("heading", name="Systemprotokoll", exact=True)
+        heading.wait_for(state="visible", timeout=10000)
         self.loaded()
 
     def loaded(self):
@@ -123,12 +205,39 @@ class Admin:
             })""", ROWS)
 
     def filter(self, name, value):
+        if name in ("outcome", "recording_id", "actor_kind"):
+            control = self.page.locator(f'{TAB} [data-audit-filter="{name}"]')
+            if not control.is_visible():
+                self.page.locator(TAB).get_by_text("Weitere Filter", exact=True).click()
+                control.wait_for(state="visible", timeout=5000)
         control = self.page.locator(f'{TAB} [data-audit-filter="{name}"]')
-        if control.evaluate("el => el.tagName") == "SELECT":
-            control.select_option(value)
-        else:
-            control.fill(value)
+
+        def apply():
+            if control.evaluate("el => el.tagName") == "SELECT":
+                control.select_option(value)
+            else:
+                control.fill(value)
+
+        self.follow(apply)
+
+    def follow(self, action):
+        """Run an action that reloads the log and keep the server page."""
+        with self.page.expect_response(lambda response: PAGE_REQUEST.search(response.url)
+                                       and response.request.method == "GET") as answered:
+            action()
+        response = answered.value
+        assert response.ok, f"HTTP {response.status} for {response.url}"
+        self.events = response.json()["events"]
         self.loaded()
+        return response.url
+
+    def assert_visible_matches_server(self):
+        rows = self.rows()
+        assert len(rows) == len(self.events)
+        for event, row in zip(self.events, rows):
+            code = event["event"]
+            assert row["event"] == CLINIC_EVENT_LABEL[code], (code, row["event"])
+            assert row["result"] == de(f"auditLog.outcomes.{event['outcome']}")
 
     def check(self, step, utilities=True):
         """No failed request, script error or template text. The probe of the
@@ -201,21 +310,30 @@ def admin(browser):
     session.context.close()
 
 
+@pytest.fixture(autouse=True)
+def open_current_audit_page(request):
+    if "admin" in request.fixturenames:
+        request.getfixturevalue("admin").open_tab()
+
+
 def test_the_tab_lists_events_newest_first(admin):
     page = admin.page
+    admin.open_admin()
     tab = page.locator("[data-audit-tab]")
-    assert tab.inner_text().strip() == "System-Auditprotokoll"
+    assert tab.count() == 1
+    assert not tab.is_visible(), "/admin leaves the audit link hidden on the default subsection"
     admin.open_tab()
+    assert tab.is_visible() and tab.inner_text().strip() == "Systemprotokoll"
     heads = [text.strip().lower() for text in page.locator(f"{TAB} [data-audit-table] thead th").all_inner_texts()]
-    assert heads == [en(f"auditLog.{key}").lower() for key in ("time", "user", "event", "recording", "address", "result")]
+    assert heads == [de(f"auditLog.{key}").lower() for key in ("time", "user", "event", "recording", "address", "result")]
     rows = admin.rows()
     assert len(rows) == 50, f"{len(rows)} rows on the first page"
     # The setting changes of the fixture fill most of the page. A sign-in or
     # a read of the log can lie between them: such an event is written by
     # the background writer up to a second after it happened.
-    changes = [row for row in rows if row["event"] == "admin.setting.changed"]
+    changes = [row for row in rows if row["event"] == CLINIC_EVENT_LABEL["admin.setting.changed"]]
     assert len(changes) >= 40, [row["event"] for row in rows]
-    assert all(row["result"] == en("auditLog.outcomes.success") for row in changes)
+    assert all(row["result"] == de("auditLog.outcomes.success") for row in changes)
     assert all(row["user"] and row["time"] and row["address"] for row in rows), rows[:3]
     # The time is relative, with the full date and time on hover.
     time = page.locator(f"{ROWS} time").first
@@ -231,8 +349,8 @@ def test_the_notice_names_what_is_recorded(admin):
     notice = admin.page.locator(f"{TAB} [data-audit-notice]")
     assert notice.is_visible()
     text = notice.locator("p").inner_text()
-    assert en("auditLog.notice") in text and en("auditLog.noticeAddress") in text
-    assert en("auditLog.noticeDays").replace("{{days}}", "365") in text
+    assert de("auditLog.notice") in text and de("auditLog.noticeAddress") in text
+    assert de("auditLog.noticeDays").replace("{{days}}", "365") in text
     assert admin.page.locator(f"{TAB} [data-audit-off]").count() == 0
 
 
@@ -240,16 +358,18 @@ def test_a_row_opens_to_its_details(admin):
     page = admin.page
     # A setting change of the fixture; a sign-in written a moment later by
     # the background writer can be the newest row.
-    first = page.locator(ROWS, has_text="admin.setting.changed").first
+    first = page.locator(ROWS, has_text=CLINIC_EVENT_LABEL["admin.setting.changed"]).first
     assert first.get_attribute("aria-expanded") == "false"
     first.click()
     details = page.locator(f"{TAB} [data-audit-details]")
     details.wait_for(state="visible", timeout=5000)
     assert first.get_attribute("aria-expanded") == "true"
     text = details.inner_text()
-    assert en("auditLog.accessBy") in text and en("auditLog.actors.session") in text
+    assert de("auditLog.accessBy") in text and de("auditLog.actors.session") in text
     assert "key" in text and "help_center_label" in text
-    assert en("auditLog.userAgent") in text
+    assert "admin.setting.changed" in text
+    # The detail label is fixed in the template, not the locale string "User-Agent".
+    assert "Browserkennung" in text
     admin.shot("audit-log-02-details")
     first.click()
     details.wait_for(state="detached", timeout=5000)
@@ -259,20 +379,19 @@ def test_a_row_opens_to_its_details(admin):
 def test_filters_are_applied_on_the_server(admin):
     page = admin.page
     admin.filter("group", "auth")
-    rows = admin.rows()
-    assert rows and all(row["event"].split(".")[0] in ("auth", "token") for row in rows), rows[:5]
-    assert any(row["event"] == "auth.login.succeeded" for row in rows)
+    assert admin.events and all(event["event"].split(".")[0] in ("auth", "token") for event in admin.events)
+    assert any(event["event"] == "auth.login.succeeded" for event in admin.events)
+    admin.assert_visible_matches_server()
 
     admin.filter("outcome", "failed")
-    rows = admin.rows()
-    assert rows and all(row["event"] == "auth.login.failed" for row in rows), rows
-    assert all(row["result"] == en("auditLog.outcomes.failed") for row in rows)
-    assert rows[0]["user"] == en("auditLog.actors.anonymous")
+    assert admin.events and all(event["event"] == "auth.login.failed" for event in admin.events)
+    admin.assert_visible_matches_server()
+    assert admin.rows()[0]["user"] == de("auditLog.actors.anonymous")
     admin.shot("audit-log-03-filtered")
 
     admin.filter("recording_id", "987654321")
-    assert admin.rows() == []
-    assert page.locator(f"{TAB} [data-audit-empty]").inner_text().strip() == en("auditLog.empty")
+    assert admin.events == [] and admin.rows() == []
+    assert page.locator(f"{TAB} [data-audit-empty]").inner_text().strip() == de("auditLog.empty")
 
     clear = page.locator(f"{TAB} [data-audit-clear]")
     assert clear.is_visible()
@@ -284,8 +403,8 @@ def test_filters_are_applied_on_the_server(admin):
     assert admin.rows() == []
     admin.filter("from", "")
     admin.filter("actor_kind", "anonymous")
-    rows = admin.rows()
-    assert rows and all(row["user"] == en("auditLog.actors.anonymous") for row in rows)
+    assert admin.events and all(event["actor_kind"] == "anonymous" for event in admin.events)
+    assert all(row["user"] == de("auditLog.actors.anonymous") for row in admin.rows())
     page.locator(f"{TAB} [data-audit-clear]").click()
     admin.loaded()
     admin.check("filters")
@@ -317,8 +436,8 @@ def test_refresh_reads_the_page_on_screen_again(admin):
     refresh = page.locator(REFRESH)
     older = page.locator(f"{TAB} [data-audit-older]")
     newer = page.locator(f"{TAB} [data-audit-newer]")
-    assert refresh.inner_text().strip() == en("buttons.refresh")
-    assert refresh.locator("i.fa-sync-alt").count() == 1
+    assert refresh.inner_text().strip() == de("buttons.refresh")
+    assert refresh.is_enabled()
     admin.filter("group", "admin")
 
     # The newest page: an event written since the last read is listed first.
@@ -341,7 +460,7 @@ def test_refresh_reads_the_page_on_screen_again(admin):
     table = page.locator(f"{TAB} [data-audit-table]")
 
     def state():
-        return {"disabled": refresh.is_disabled(), "spins": refresh.locator("i.fa-spin").count(),
+        return {"disabled": refresh.is_disabled(), "label": refresh.inner_text(),
                 "button": refresh.bounding_box(), "table": table.bounding_box(), "rows": len(admin.rows())}
 
     before, waiting = state(), []
@@ -356,8 +475,8 @@ def test_refresh_reads_the_page_on_screen_again(admin):
         admin.turn(refresh)
     finally:
         page.unroute(PAGE_REQUEST)
-    assert before["disabled"] is False and before["spins"] == 0 and before["rows"] == len(second)
-    assert waiting == [dict(before, disabled=True, spins=1)]
+    assert before["disabled"] is False and before["label"] == de("buttons.refresh") and before["rows"] == len(second)
+    assert waiting == [dict(before, disabled=True)]
     assert state() == before
 
     admin.turn(newer)
@@ -371,8 +490,8 @@ def test_export_links_carry_the_filters(admin):
     admin.filter("group", "admin")
     admin.filter("outcome", "success")
     links = {kind: page.locator(f'{TAB} [data-audit-export="{kind}"]') for kind in ("csv", "jsonl")}
-    assert links["csv"].inner_text().strip() == en("auditLog.exportCsv")
-    assert links["jsonl"].inner_text().strip() == en("auditLog.exportJsonl")
+    assert links["csv"].inner_text().strip() == de("auditLog.exportCsv")
+    assert links["jsonl"].inner_text().strip() == de("auditLog.exportJsonl")
     for kind, link in links.items():
         href = link.get_attribute("href")
         assert href.startswith("/admin/audit-log/export?") and f"format={kind}" in href
@@ -458,8 +577,18 @@ def test_view_activity_opens_the_tab_for_one_user(activity_admin):
 
 @pytest.mark.parametrize("theme", THEMES)
 def test_the_tab_in_every_theme_light_and_dark(admin, theme):
+    from src.config.ui_themes import DEFAULT_THEME, is_available
+
     page = admin.page
     response = admin.api("POST", "/api/user/preferences", {"ui_theme": theme})
+    if not is_available(theme):
+        assert response.status == 400, f"unsupported theme {theme} was stored: HTTP {response.status}"
+        admin.open_tab()
+        applied = page.locator("html").get_attribute("data-ui-theme") or DEFAULT_THEME
+        assert applied == DEFAULT_THEME
+        assert len(admin.rows()) == 50, theme
+        admin.check(f"{theme} unsupported", utilities=False)
+        return
     assert response.ok, f"could not save the theme {theme}: HTTP {response.status}"
     try:
         for mode in ("light", "dark"):
@@ -507,18 +636,15 @@ def test_the_tab_in_every_theme_light_and_dark(admin, theme):
             admin.check(f"{theme} {mode}", utilities=False)
             admin.no_sideways_scroll(f"{theme} {mode}")
             admin.shot(f"audit-log-theme-{theme}-{mode}")
-            # At the width of a phone the buttons of the tab stay inside the page.
+            # Phone access to system administration uses the clinic desktop-only notice.
             page.set_viewport_size(PHONE)
             try:
-                admin.open_admin()
-                admin.open_tab()
-                edges = page.evaluate(
-                    """(selector) => [...document.querySelectorAll(selector)].map(el => {
-                        const box = el.getBoundingClientRect();
-                        return [Math.floor(box.left), Math.ceil(box.right)];
-                    })""", f"{REFRESH}, {TAB} [data-audit-export]")
-                assert len(edges) == 3, f"{theme} {mode}: {edges}"
-                assert all(left >= 0 and right <= PHONE["width"] for left, right in edges), f"{theme} {mode}: {edges}"
+                admin.open_path(AUDIT_PATH)
+                hint = page.locator("[data-recorder-only-hint]")
+                playwright_api.expect(hint).to_be_visible()
+                playwright_api.expect(hint.get_by_role("link", name="Zur Aufnahme")).to_be_visible()
+                playwright_api.expect(page.locator(f"{TAB} [data-audit-table]")).to_be_hidden()
+                playwright_api.expect(page.locator(f'{TAB} [data-audit-export="csv"]')).to_be_hidden()
                 admin.no_sideways_scroll(f"{theme} {mode} phone")
                 admin.check(f"{theme} {mode} phone", utilities=False)
                 admin.shot(f"audit-log-theme-{theme}-{mode}-phone")
@@ -537,7 +663,7 @@ def test_the_notice_is_dismissed_once(admin):
     notice = page.locator(f"{TAB} [data-audit-notice]")
     assert notice.is_visible()
     dismiss = notice.locator("button")
-    assert dismiss.inner_text().strip() == en("auditLog.dismiss")
+    assert dismiss.inner_text().strip() == "Schliessen"
     with page.expect_response(lambda r: r.url.endswith("/admin/settings") and r.request.method == "POST") as saved:
         dismiss.click()
     assert saved.value.ok

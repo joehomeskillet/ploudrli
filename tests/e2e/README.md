@@ -34,7 +34,21 @@ To test the service setup behind #409 (no `PRELOAD_MODEL` in the service's
 
 It runs in two places:
 
-- `test.yml`, job `browser-smoke`: Speakr from source via `run_speakr.py`, after `PRODUCTION=1 python scripts/download_offline_deps.py`, exactly as the image build downloads the vendor files.
+- `test.yml`, job `browser-smoke`: Speakr from source via `run_speakr.py`, after `PRODUCTION=1 python scripts/download_offline_deps.py`, exactly as the image build downloads the vendor files. The source step collects `test_browser_smoke.py` and `tests/e2e/test_*_ui.py` (`--noconftest`). Historical source references end in `.py.reference`; repository-wide pytest collection also omits them.
+
+## Source browser contract
+
+Retired organizer-shell checks are kept as historical reference and are not collected by the source glob. Each row is one move. The clinic column is the browser suite the same job runs instead.
+
+| Retired node | Product reason | Current browser check |
+| --- | --- | --- |
+| `test_asr_editor_ui.py` (whole module) | Segment and speaker timeline at `/recordings/<id>` is gone | `test_recordings_text_pruefen.py` text review, `test_editor_direct_links.py` editor id and rights, `test_manual_first_correction.py::test_signed_in_owner_types_saves_and_reopens` |
+| `test_transcript_view_ui.py` (whole module) | Virtual segment transcript at `/recordings/<id>` is gone | same text-review and editor links |
+| `test_keyboard_shortcuts_ui.py` except `test_g_then_a_letter_opens_a_page_and_its_help` | Those keys waited on `aside.sidebar` | `test_g_then_a_letter_opens_a_page_and_its_help` stays; `test_recordings_focus.py::test_return_to_recordings_keeps_the_users_keyboard_focus`; `test_wfb_finish_dialog.py::test_finish_dialog` |
+| `test_toast_queue_ui.py` except the four toast cases below | Queue panel waited on `aside.sidebar` and `#mainContentColumns` | `test_recordings_processing.py::test_open_recordings_follows_recognition`, `test_v8_139_processing.py::test_processing_labels_and_dictation_jobs`, `test_ops008_jobs_retry.py::test_admin_requeues_failed_job` |
+| `test_a_recording_detail_view` old `/recordings/<id>` and skip | Clinic record is `/#/diktat/<uuid>` | same test, synthetic `OFFLINE_DICTATION_ID` and `OFFLINE_TEXT`, clinic menu, no skip |
+
+Kept in the source glob, unchanged: `test_app_dialog_ui.py`, `test_group_permission_ui.py`, `test_i18n_payload_ui.py`, `test_service_worker_ui.py`, and the other tests in `test_browser_smoke.py`. `test_audit_log_ui.py` stays in the glob and opens `/admin#/system/audit`. The four toast cases that stay are `test_each_toast_type_has_its_color_badge_role_and_time`, `test_hover_and_focus_hold_a_toast_and_escape_closes_it`, `test_the_same_message_is_counted_and_gets_its_time_again`, and `test_an_old_call_gets_its_type_from_its_icon`. They were not in the 111-node failure baseline. OpenCloud save is `tests/clinic/browser/test_opencloud_save_dialog.py`. Audit rights for a team admin are `test_admin_system_navigation.py`. A theme id the registry marks unavailable is read as HTTP 400 and the default theme; the six ids that are still offered keep the contrast and phone checks.
 - `test.yml`, job `image-smoke`: the locally built amd64 candidate, started with `smoke_env.py`'s settings on a fresh PostgreSQL database. The job provisions a clinic administrator inside the running container.
 
 To run from source with Playwright installed, give the launcher and browser the same generated account:
