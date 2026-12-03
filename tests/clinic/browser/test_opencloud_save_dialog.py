@@ -87,7 +87,7 @@ def test_save_dialog_from_saved_document_on_desktop_and_mobile(browser, document
         assert {k: posts[0][k] for k in ("folder_id", "format", "filename")} == {
             "folder_id": "test-child", "format": "docx", "filename": "Sitzung 00142.docx"}
         assert dlg.count() == 0  # accessible title changed to the receipt
-        receipt = page.get_by_role("dialog", name="In OpenCloud gespeichert")
+        receipt = page.get_by_role("dialog", name="Kopie gespeichert")
         expect(receipt.get_by_text("Sitzung 00142.docx", exact=True)).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
