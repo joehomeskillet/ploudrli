@@ -161,6 +161,136 @@ describe('admin pools view: pool administration', () => {
         expect(c.state.createName).toBe('');
     });
 
+    // The new row is editable while the member-list GET after POST is still running.
+    async function createWhileListReloads(before, during) {
+        let listGets = 0;
+        let memberGets = 0;
+        let release = () => {};
+        const held = new Promise((resolve) => { release = resolve; });
+        const created = { kind: 'staff', id: 's9', name: 'Neu', active: true, valid_from: null, valid_to: null, routable: true };
+        const members = MEMBERS(5);
+        const { client, c } = await ready({
+            'POST /pool-admin/pools': () => ok(created),
+            'GET /pool-admin/pools': () => {
+                listGets += 1;
+                const meta = META();
+                if (listGets === 1) return ok(meta);
+                return ok({ author_pools: meta.author_pools, staff_pools: meta.staff_pools.concat([created]) });
+            },
+            'GET /pools': () => {
+                memberGets += 1;
+                if (memberGets === 1) return ok(members);
+                return held.then(() => ok({
+                    revision: members.revision,
+                    author_pools: members.author_pools,
+                    staff_pools: members.staff_pools.concat([{ id: 's9', name: 'Neu', member_user_ids: [] }]),
+                }));
+            },
+            'GET /pool-admin/pools/staff/s9/usage': () => ok({ kind: 'staff', pool_id: 's9', open_dictations: 0, members: 0, links: 0 }),
+        });
+        if (before) await before(c);
+        c.state.createOpen = true;
+        c.state.createName = 'Neu';
+        const done = c.create();
+        let actError = null;
+        try {
+            await vi.waitFor(() => {
+                if (!c.state.meta.some((p) => p.id === 's9')) throw new Error('new pool is not in the list yet');
+                if (!c.state.busy) throw new Error('reload already finished');
+            });
+            if (during) await during(c);
+        } catch (err) {
+            actError = err;
+        }
+        release();
+        const res = await done;
+        if (actError) throw actError;
+        return { client, c, res };
+    }
+
+    it('opens the new pool when the admin does not navigate during the reload', async () => {
+        const { client, c, res } = await createWhileListReloads();
+        expect(res.ok).toBe(true);
+        expect(calls(client, 'POST', '/pool-admin/pools')[0][1].body).toEqual({ kind: 'staff', name: 'Neu' });
+        expect(c.state.selectedId).toBe('s9');
+        expect(c.state.search).toBe('');
+        expect(c.state.createName).toBe('');
+        expect(c.state.createOpen).toBe(false);
+        expect(c.state.busy).toBe(false);
+        expect(calls(client, 'GET', '/pool-admin/pools/staff/s9/usage')).toHaveLength(1);
+    });
+
+    it('keeps the new pool and a member query typed while the reload is still running', async () => {
+        const { client, c, res } = await createWhileListReloads(null, async (c) => {
+            await c.select('s9');
+            c.state.search = 'w226typist';
+        });
+        expect(res.ok).toBe(true);
+        expect(c.state.selectedId).toBe('s9');
+        expect(c.state.search).toBe('w226typist');
+        expect(c.state.createOpen).toBe(false);
+        expect(c.state.busy).toBe(false);
+        expect(calls(client, 'GET', '/pool-admin/pools/staff/s9/usage')).toHaveLength(1);
+    });
+
+    it('keeps another pool chosen while the reload is still running', async () => {
+        const { client, c } = await createWhileListReloads(null, async (c) => {
+            await c.select('s2');
+            c.state.search = 'w226typist';
+        });
+        expect(c.state.selectedId).toBe('s2');
+        expect(c.state.search).toBe('w226typist');
+        expect(c.state.createOpen).toBe(false);
+        expect(calls(client, 'GET', '/pool-admin/pools/staff/s9/usage')).toHaveLength(0);
+    });
+
+    it('still opens the new pool when an older pool stayed untouched', async () => {
+        const { client, c } = await createWhileListReloads(async (c) => {
+            await c.select('s1');
+            c.state.search = 'vorher';
+        });
+        expect(c.state.selectedId).toBe('s9');
+        expect(c.state.search).toBe('');
+        expect(calls(client, 'GET', '/pool-admin/pools/staff/s9/usage')).toHaveLength(1);
+    });
+
+    it('keeps text typed into the already open pool during the reload', async () => {
+        const { c } = await createWhileListReloads(async (c) => {
+            await c.select('s1');
+        }, async (c) => {
+            c.state.search = 'w226typist';
+        });
+        expect(c.state.selectedId).toBe('s1');
+        expect(c.state.search).toBe('w226typist');
+        expect(c.state.createOpen).toBe(false);
+    });
+
+    it('keeps an explicit switch away from the previously open pool', async () => {
+        const { client, c } = await createWhileListReloads(async (c) => {
+            await c.select('s1');
+        }, async (c) => {
+            await c.select('s2');
+            c.state.search = 'w226typist';
+        });
+        expect(c.state.selectedId).toBe('s2');
+        expect(c.state.search).toBe('w226typist');
+        expect(c.state.createName).toBe('');
+        expect(c.state.busy).toBe(false);
+        expect(calls(client, 'GET', '/pool-admin/pools/staff/s9/usage')).toHaveLength(0);
+    });
+
+    it('keeps a deliberate return to the pool that was already open', async () => {
+        const { client, c } = await createWhileListReloads(async (c) => {
+            await c.select('s1');
+        }, async (c) => {
+            await c.select('s2');
+            await c.select('s1');
+        });
+        expect(c.state.selectedId).toBe('s1');
+        expect(c.state.search).toBe('');
+        expect(calls(client, 'GET', '/pool-admin/pools/staff/s9/usage')).toHaveLength(0);
+    });
+
     it('refuses an empty name locally and maps a server name clash', async () => {
         const { client, c } = await ready({ 'POST /pool-admin/pools': () => fail('conflict', 'name_taken', 409) });
         c.state.createName = '   ';
