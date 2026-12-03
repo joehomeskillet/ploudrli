@@ -232,8 +232,12 @@ def load_entries(actor: int, *, include_own_private: bool = False,
                  include_unassigned_pool: bool = True) -> list[routes_worklist.WorklistEntry]:
     """Entries the actor may see (W12/W13); the live view policy still decides every row."""
     item = workflow.ClinicWorkflowDictation
+    rev_rank_col, anchor_job_rank_col, linked_rank_col = recognition_state.outcome_columns(db.session.get_bind().dialect.name)
     query = (
-        db.session.query(ClinicDictation, item, Recording)
+        db.session.query(
+            ClinicDictation, item, Recording, item.status, item.resume_status, Recording.status,
+            rev_rank_col, anchor_job_rank_col, linked_rank_col,
+        )
         .join(Recording, Recording.id == ClinicDictation.recording_id)
     )
     types = ClinicDictation.is_report
@@ -267,7 +271,9 @@ def load_entries(actor: int, *, include_own_private: bool = False,
     from src.clinic.routes_dictation_properties import content_unlocked
 
     found = []
-    for dictation, row, recording in query:
+    outcomes, states = {}, {}
+    # Scalars describe the actual statement, including when an ORM object is already cached.
+    for dictation, row, recording, status, resume, anchor, rev_rank, anchor_job_rank, linked_rank in query:
         if (row is not None and not admin
                 and actor not in (dictation.author_user_id, row.assignee_user_id)
                 and dictation.id not in review):
@@ -275,16 +281,20 @@ def load_entries(actor: int, *, include_own_private: bool = False,
             if target is not None and target.mode == 'self_correction':
                 continue
         found.append((dictation, row, recording))
+        outcomes[dictation.id] = recognition_state.outcome_from_columns(
+            rev_rank, anchor_job_rank, linked_rank, anchor,
+        )
+        states[dictation.id] = status or workflow.DRAFT, resume, anchor
     roles = project_roles(dictation for dictation, _row, _rec in found)
     sources = _sources([dictation.id for dictation, _row, _rec in found])
-    outcomes = recognition_state.asr_outcomes(d for d, _, _ in found)
     names = _assignee_names(row for _dictation, row, _rec in found if row is not None)
     entries = []
     for dictation, row, rec in found:
-        status = row.status if row is not None else workflow.DRAFT
-        queue_status = row.resume_status if status == workflow.IN_PROGRESS else status
+        status, resume, anchor_status = states[dictation.id]
+        queue_status = resume if status == workflow.IN_PROGRESS else status
         source_kind, source_label, metadata_xml = sources.get(dictation.id, _DEFAULT_SOURCE)
         assignee = row.assignee_user_id if row is not None else None
+        snapshot = routes_worklist.EntrySnapshot(outcomes[dictation.id], anchor_status)
         entries.append(routes_worklist.WorklistEntry(rec, dict(
             dictation_id=dictation.id, title=rec.title or "", status=status,
             author_user_id=dictation.author_user_id, priority=row.priority if row is not None else workflow.PRIORITY_NORMAL,
@@ -298,7 +308,7 @@ def load_entries(actor: int, *, include_own_private: bool = False,
             open_mode=_open_mode(actor, dictation, queue_status), revision=dictation.version_counter,
             source_label=source_label, asr_state=_asr_state(dictation, queue_status, outcomes),
             **roles[dictation.id]), dictation.pool_id, metadata_xml=metadata_xml,
-            worklist_eligible=dictation.is_report and row is not None))
+            worklist_eligible=dictation.is_report and row is not None, snapshot=snapshot))
     if admin:
         foreign = {d.id: (rec.id, rec.user_id) for d, _, rec in found
                    if actor not in (d.author_user_id, rec.user_id)}

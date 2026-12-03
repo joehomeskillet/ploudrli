@@ -1,6 +1,7 @@
 """Local browser proof of the real review endpoint and P07 mount."""
 
 from pathlib import Path
+from tempfile import gettempdir
 
 import pytest
 
@@ -12,7 +13,7 @@ def test_review_live_endpoint_and_visual(live_server, width):
     from playwright.sync_api import sync_playwright
 
     base, dictation = live_server
-    proof = Path('/tmp/speakr-v8-130-proof')
+    proof = Path(gettempdir()) / 'speakr-v8-130-proof'
     proof.mkdir(exist_ok=True)
     with sync_playwright() as p:
         browser = _launch(p)

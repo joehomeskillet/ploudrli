@@ -1,0 +1,16 @@
+{
+  "results": {
+    "assistenzaerztin": {
+      "name": "Dr. Laura Keller",
+      "text": "Kurz zwischen zwei Visiten, einhändig.\n\n1. WALKTHROUGH: Bild 1: «Bericht» ist schon dunkel umrandet, das lasse ich. «Nein» bei der Textumwandlung ist grau hinterlegt, auch das lasse ich. Ich tippe den grossen weinroten Knopf «Aufnahme starten» und erwarte, dass die Zeit läuft. Bild 2: Oben «Aufnahme läuft», roter Punkt, «Mikrofon zeichnet auf», 00:01, Balken dunkel. Wenn die Kollegin reinkommt, tippe ich rechts den kleinen weissen Knopf mit den zwei Strichen. Bild 3: «Aufnahme pausiert», «Die Aufnahme ist unterbrochen.» Danach der weinrote Knopf «Fortsetzen». Zum Schluss der weisse Knopf «Aufnahme beenden». Bild 4: grüner Haken, «Aufnahme gespeichert», Dauer 00:02. Für mich liegt der Bericht als Entwurf. «Weitere Aufnahme starten» nutze ich nicht zum Nachschauen. Bild 5: das frühere Schriftstück ist die Zeile «TEST Gespeichertes Dokument …», die tippe ich. Zum offenen Diktat eher «Weiter aufnehmen», nicht «Senden». Bild 6: ich lese den Mustertext. Zurück der Pfeil links in der Karte, ich erwarte wieder die Liste. «Neue Aufnahme» bringt mich nur an den Start, nicht sicher zum unterbrochenen Bericht.\n\n2. CONFUSION: Bild 4 sagt «Versand ans Sekretariat ausstehend», direkt darunter «Noch nicht gesendet: kein Sekretariat hinterlegt.» Vorher stand «Nichts wird gesendet.» Bild 5 zeigt bei derselben Aufnahme trotzdem ein Sekretariat-Zeichen und «Senden». Die Diktat-Zeile schreibt Datum und Uhrzeit doppelt. «Am Computer unter Aufnahmen» hilft mir hier auf dem Handy nicht.\n\n3. UNKNOWN WORDS: Bild 1: «ploudrli.» Bild 5: kein einzelnes Wort, aber die doppelte Datumszeile ist mir unklar. Bild 6: «OpenCloud», «Vorlage Version 1», «p-assistenzaerztin». «TESTDATEN–synthetischer Mustertext» lese ich als Testdaten.\n\n4. UNSURE MOMENT: Bild 4. Gespeichert, aber der einzige Knopf heisst «Weitere Aufnahme starten». Kein Weg zum früheren Dokument und keiner zurück zur offenen Aufnahme.\n\n5. FEARS: «Senden» könnte den Entwurf ans Sekretariat schicken, obwohl keines hinterlegt ist. «Versand ausstehend» klingt, als ginge später doch etwas raus. «Neue Aufnahme» und «Weitere Aufnahme starten» verwechsle ich leicht mit dem offenen Entwurf. «Word herunterladen» und «In OpenCloud speichern...» könnten etwas aus der Klinik kopieren.\n\n6. BLOCKERS: Widersprüchliche Versandhinweise, ein aktiver «Senden»-Knopf ohne Sekretariat, und dass ich den Entwurf auf dem Handy nicht eindeutig wiederfinde. Dann höre ich auf.\n\n7. PROPOSALS: Erstens nur ein Satz, «Entwurf, wird nicht gesendet», und «Senden» ausblenden. Zweitens nach dem Speichern «Meine Aufnahmen» statt nur «Weitere Aufnahme starten». Drittens den Pausenknopf mit dem Wort «Pause» beschriften.\n\n8. LAIEN: Screen 1: 7/10. Screen 2: 8/10. Screen 3: 8/10. Screen 4: 5/10. Screen 5: 4/10. Screen 6: 6/10.\n\n9. SCORE: 4/10, Aufnahme und Pause sind klar, dem Versandstatus traue ich nicht und den Weg zurück zum Entwurf sehe ich nicht. Keine Freigabe."
+    }
+  },
+  "stats": {
+    "input_tokens": 20696,
+    "output_tokens": 8715,
+    "total_tokens": 29411,
+    "model_calls": 3,
+    "cached_calls": 0
+  },
+  "subject": "Eigene mobile Sprachnotiz"
+}

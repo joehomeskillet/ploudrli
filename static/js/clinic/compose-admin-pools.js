@@ -166,6 +166,7 @@ export function createAdminPoolsController(options) {
     if (!client || typeof client.request !== 'function') throw new Error('client is required');
     const reactive = options.reactive || ((o) => o);
     let disposed = false;
+    let selectionCount = 0;
 
     const state = reactive({
         status: 'idle', // idle | loading | ready | denied | error
@@ -295,6 +296,7 @@ export function createAdminPoolsController(options) {
     async function select(id) {
         const next = id == null ? null : String(id);
         if (next !== null && !state.meta.some((p) => p.id === next)) return false;
+        selectionCount += 1;
         state.selectedId = next;
         state.confirmDeactivate = false;
         state.search = '';
@@ -358,8 +360,8 @@ export function createAdminPoolsController(options) {
             if (res.outcome !== 'ok') return refuse(errorText(res));
             const keep = state.selectedId;
             await load({ silent: true });
-            if (keep && state.meta.some((p) => p.id === keep)) {
-                state.selectedId = keep;
+            // The list is editable while this reload is in flight. Keep a choice made then.
+            if (state.selectedId === keep && keep && state.meta.some((p) => p.id === keep)) {
                 fillForm();
                 await loadUsage();
             }
@@ -374,11 +376,15 @@ export function createAdminPoolsController(options) {
     async function create() {
         const name = state.createName.trim();
         if (!name) return refuse(TEXT.nameRequired);
+        const choice = selectionCount;
+        const typed = state.search;
         const done = await write('/pools', 'POST', { kind: KIND, name });
         if (done.ok) {
             state.createName = '';
             state.createOpen = false;
-            if (done.data && done.data.id) await select(done.data.id);
+            // Automatic open only when the admin did not choose or type during the reload.
+            const untouched = selectionCount === choice && state.search === typed;
+            if (untouched && done.data && done.data.id) await select(done.data.id);
         }
         return done;
     }

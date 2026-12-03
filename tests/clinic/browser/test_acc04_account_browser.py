@@ -9,6 +9,7 @@ ACC04_ARTIFACTS=<dir> also writes screenshots and the rendered DOM.
 import os
 import re
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from playwright.sync_api import expect
 
@@ -53,17 +54,27 @@ def test_author_saves_the_standard_secretariat(browser, app_base, role_states):
         context.close()
 
 
-def test_settings_switch_dark_and_font_size(browser, app_base, role_states):
-    context = browser.new_context(storage_state=role_states["author"], viewport={"width": 1440, "height": 900},
-                                  **support.theme_context_options("light"))
-    try:
+def test_settings_switch_dark_and_font_size(browser, tmp_path):
+    # An account's saved theme overrides the browser preference on later visits.
+    with (
+        TemporaryDirectory(dir=tmp_path) as directory,
+        support.serve_app(Path(directory), support.SERVER) as app_base,
+        browser.new_context(
+            storage_state=support.login(browser, app_base, support.ROLES["author"]),
+            viewport={"width": 1440, "height": 900}, **support.theme_context_options("light"),
+        ) as context,
+    ):
         context.add_init_script(support.theme_init_script("light"))
         page = context.new_page()
         _open(page, app_base, "preferences")
         settings = page.locator("#content-preferences")
         expect(settings.get_by_role("heading", name="Einstellungen")).to_be_visible()
         assert settings.locator("input").count() == 5
-        settings.get_by_text("Dunkel", exact=True).click()
+        with page.expect_response(lambda r: r.url == app_base + "/api/user/preferences"
+                                  and r.request.method == "POST") as saved:
+            settings.get_by_text("Dunkel", exact=True).click()
+        assert saved.value.ok, saved.value.status
+        assert saved.value.request.post_data_json == {"dark_mode": True}
         expect(page.locator("html")).to_have_class(re.compile(r"\bdark\b"))
         expect(page.locator("#settings-status")).to_have_text("Gespeichert: Dunkel.")
         assert page.evaluate("localStorage.getItem('darkMode')") == "true"
@@ -72,8 +83,6 @@ def test_settings_switch_dark_and_font_size(browser, app_base, role_states):
         assert page.evaluate("getComputedStyle(document.documentElement).fontSize") == "18px"
         page.goto(app_base + "/")
         assert page.evaluate("getComputedStyle(document.documentElement).fontSize") == "18px"
-    finally:
-        context.close()
 
 
 def test_account_sections_switch_with_native_buttons(browser, app_base, role_states) -> None:

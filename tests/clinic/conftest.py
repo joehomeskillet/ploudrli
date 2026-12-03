@@ -128,7 +128,7 @@ def world(_queue_table_quiet):
                         password='x', is_admin=admin)
             db.session.add(user)
             users[name] = user
-        db.session.commit()
+        db.session.flush()
         w.update({f'user_{k}': v.id for k, v in users.items()})
         rec_a = Recording(user_id=users['a'].id, title='A own dictation', status='COMPLETED',
                           original_filename='a.wav', transcription=f'{SECRET_MARKER}A')
@@ -136,7 +136,7 @@ def world(_queue_table_quiet):
                           original_filename='b.wav', transcription=f'{SECRET_MARKER}B',
                           summary=f'{SECRET_MARKER}B-summary')
         db.session.add_all([rec_a, rec_b])
-        db.session.commit()
+        db.session.flush()
         # Any bearer string: the app accepts no API token, so no token row exists.
         plain = f'tok-{secrets.token_urlsafe(16)}'
         job_a = ProcessingJob(user_id=users['a'].id, recording_id=rec_a.id, job_type='transcribe', status='queued')
