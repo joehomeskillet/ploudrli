@@ -5,6 +5,11 @@
 Wenn beim Erstellen eines Sekretariats die aktualisierte Liste verspätet eintraf, konnten die aktive Auswahl und die laufende Mitgliedersuche verloren gehen. Der Fix erhält die letzte bewusste Auswahl. Drei synthetische Chromium-Proben verzögerten die echte Listenantwort. Geprüft wurden das neue Sekretariat, ein inzwischen gewähltes anderes Sekretariat und der Wechsel A → B → A. In allen drei Fällen blieb der Suchbegriff erhalten. Genau ein erfolgreicher Schreibzugriff fügte das Mitglied dem gewählten Sekretariat hinzu. Eine separate API-Lesung bestätigte die Zuordnung. [Verspätete Listenantworten im Komponententest](../tests/clinic/ui/compose-admin-pools.test.js) · [Browsertest für die Mitgliedschaft](../tests/clinic/test_wp_v8_142_clients.py)
 
 Zwei weitere Browserprüfungen warten auf den sichtbaren Zielzustand. Nach dem Öffnen eines Manifest-Kurzbefehls muss der abgemeldete Browser auf der erfolgreichen Anmeldeseite genau ein sichtbares Passwortfeld vorfinden. In der Berechtigungsmatrix muss die tatsächliche Entscheidungsvorgabe geladen sein. Beide Prüfungen bestanden auch bei gezielter Verzögerung. [Manifest-Kurzbefehle](../tests/clinic/test_wp_clinic_manifest.py) · [Berechtigungsmatrix](../tests/clinic/browser/test_adm_action_matrix.py)
+## Arbeitsstand nach der Spracherkennung
+
+Wenn die Spracherkennung während des Ladens einer Aufnahmeliste fertig wurde, konnte die Anzeige «Text erstellt» und «In Vorbereitung» zusammen stehen bleiben. Die Liste liest jetzt den Arbeitsstand und das Erkennungsergebnis mit derselben Datenbankabfrage. Solange die Erkennung läuft, aktualisiert der Browser die Anzeige weiter. Eine frühere Textversion bleibt auch dann sichtbar, wenn das Diktat wieder in Vorbereitung ist.
+
+Auf SQLite und PostgreSQL 16 prüften sechs Browserläufe den Abschluss der Erkennung zu drei verschiedenen Zeitpunkten. Sechs weitere Prüfungen bestätigten unter anderem den Erhalt der laufenden Datenbanktransaktion, die Protokollierung eines berechtigten Fremdzugriffs und die Anzeige fehlgeschlagener Erkennungen. [Regressionstests](../tests/clinic/test_wp_v8_recordings_asr_snapshot.py)
 
 ## Mobile Aufnahme – Symbole
 
