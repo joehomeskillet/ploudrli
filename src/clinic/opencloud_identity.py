@@ -50,9 +50,11 @@ class ClinicOpenCloudGrant(db.Model):
 
 
 def create_tables(bind=None):
+    from src.clinic.keycloak_session import ClinicKeycloakLogin
     db.metadata.create_all(bind=bind if bind is not None else db.engine,
                            tables=[cls.__table__ for cls in (ClinicOpenCloudIdentity, ClinicOpenCloudPending,
-                                                               ClinicOpenCloudGrant)], checkfirst=True)
+                                                               ClinicOpenCloudGrant, ClinicKeycloakLogin)],
+                           checkfirst=True)
 
 
 def _url(key, origin_only=False):
@@ -84,12 +86,22 @@ def enforce_admission():
 
 
 def admitted_session():
+    """The signed cookie admits for at most 300 seconds. Only a fresh user token extends it."""
     if not enforce_admission() and "keycloak_admitted_until" not in session:
         return True
+    if _admission_open():
+        return True
+    from src.clinic.keycloak_session import renew_admission
+    return renew_admission()
+
+
+def _admission_open():
     end = session.get("keycloak_admitted_until")
+    now = time()
     return (bool(session.get("_user_id")) and session.get("keycloak_admitted_uid") == session["_user_id"]
             and session.get("keycloak_admitted_issuer") == issuer()
-            and isinstance(end, (int, float)) and end > time())
+            and isinstance(end, (int, float)) and not isinstance(end, bool)
+            and now < end <= now + 300)
 
 
 def eligible(user_id):

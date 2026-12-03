@@ -119,9 +119,24 @@ def exchange(pending, code):
         if (token["sub"], token["uuid"]) != (user["sub"], user["uuid"]):
             abort(403)
         return user, (issued, token)
-    return user, None
+    refresh_token = issued.get("refresh_token")
+    if pending.purpose != "login" or not isinstance(refresh_token, str) or not 0 < len(refresh_token) <= 32768:
+        abort(403)
+    return user, refresh_token
 
 
 def refresh(token):
     issued = _tokens({"grant_type": "refresh_token", "refresh_token": token})
     return issued, access(issued.get("access_token"), _request("GET", "certs"))
+
+
+def refresh_user(token):
+    """Refresh the clinic user's own token. Does not accept an OpenCloud access token or an admin grant."""
+    if not isinstance(token, str) or not 0 < len(token) <= 32768:
+        abort(403)
+    issued = _tokens({"grant_type": "refresh_token", "refresh_token": token})
+    user = claims(issued.get("id_token"), _request("GET", "certs"), client_id())
+    refreshed = issued.get("refresh_token")
+    if not isinstance(refreshed, str) or not 0 < len(refreshed) <= 32768:
+        abort(401)
+    return {"refresh_token": refreshed}, user

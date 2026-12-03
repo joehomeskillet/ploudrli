@@ -29,7 +29,7 @@ The upstream OIDC sign-in and account-linking controls are inactive in clinic mo
 
 ## Keycloak, AD groups and OpenCloud
 
-On the clinic test instance, Keycloak uses read-only LDAPS to authenticate existing AD accounts. Ploudrli requires membership in `AP-Ploudrli` and an explicit link to its existing internal user ID. The **Other services** panel lets a site and identity administrator associate federated groups with existing Ploudrli pools or groups. The separate OpenCloud connection uses the user's delegated access token. File permissions are managed in OpenCloud. See the [deployment settings and operator procedure](../de/admin-guide/sso-setup.md#test-ad-keycloak-und-opencloud).
+On the clinic test instance, Keycloak uses read-only LDAPS to authenticate existing AD accounts. Ploudrli requires membership in `AP-Ploudrli` and an explicit link to its existing internal user ID. The **Other services** panel lets a site and identity administrator associate federated groups with existing Ploudrli pools or groups. Active browser sessions renew their clinic admission through Keycloak at least every five minutes. Each browser has a separate encrypted login grant. OpenCloud access requires its own delegated user grant. File permissions are managed in OpenCloud. See the [deployment settings and operator procedure](../de/admin-guide/sso-setup.md#test-ad-keycloak-und-opencloud).
 
 ## Prepared Entra adapter
 

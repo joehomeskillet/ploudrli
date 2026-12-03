@@ -146,6 +146,8 @@ def _clinic_sign_in(user, security_version):
 
 
 def _clear_clinic_session():
+    from src.clinic.keycloak_session import forget_current
+    forget_current()
     logout_user()
     session.clear()
     session['_remember'] = 'clear'

@@ -64,6 +64,7 @@ MODEL_MODULES = (
     "keycloak_mappings",
     "opencloud_operations",
     "opencloud_identity",
+    "keycloak_session",
 )
 
 

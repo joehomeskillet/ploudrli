@@ -60,10 +60,11 @@ def login_start():
 def login_callback():
     if not identity.configured():
         abort(404)
+    browser = session.get("keycloak_browser")
     pending = identity.consume(request.args.get("state"), "login")
     if request.args.get("error") or current_user.is_authenticated:
         abort(403)
-    user_claims, _ = oidc.exchange(pending, request.args.get("code"))
+    user_claims, refresh = oidc.exchange(pending, request.args.get("code"))
     row = identity.resolve_binding(user_claims, expected_user=pending.user_id)
     user, policy = identity.eligible(row.user_id)
     if pending.account_version is not None and pending.account_version != policy.security_version:
@@ -72,9 +73,12 @@ def login_callback():
     decision = keycloak_mappings.reconcile(user.id, user_claims["sub"])["reason"]
     if decision != "ok":
         abort(503 if decision == "directory_unavailable" else 403)
+    from src.clinic.keycloak_session import remember
+    remember(row, refresh, browser)
     from src.api.auth import _clinic_sign_in
     _clinic_sign_in(user, policy.security_version)
     session["clinic_provider"] = "local" if pending.user_id is not None else "keycloak"
+    session["keycloak_browser"] = browser
     session["keycloak_admitted_uid"] = user.get_id()
     session["keycloak_admitted_issuer"] = row.issuer
     session["keycloak_admitted_until"] = min(user_claims["exp"], int(time())+300)

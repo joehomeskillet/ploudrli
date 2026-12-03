@@ -23,9 +23,11 @@ Für die Ploudrli-Instanz gelten folgende Einstellungen. Dateipfade beziehen sic
 | `PLOUDRLI_KEYCLOAK_ENFORCE_ADMISSION` | Bei konfiguriertem Issuer ist die aktuelle Mitgliedschaft in `AP-Ploudrli` auch nach lokaler Passwortprüfung erforderlich. `1` verlangt die Prüfung bereits vor der Issuer-Konfiguration. |
 | `OPENCLOUD_BASE_URL` | `https://opelcoud.joelduss.xyz` |
 | `OPENCLOUD_CA_FILE` | Optionaler CA-Pfad für OpenCloud. Bei öffentlichem TLS gilt der Systemvertrauensspeicher. |
-| `PLOUDRLI_OPENCLOUD_TOKEN_KEY_FILE` | Datei mit Fernet-Schlüsseln. Der erste Schlüssel verschlüsselt neue persönliche Verbindungen. |
+| `PLOUDRLI_OPENCLOUD_TOKEN_KEY_FILE` | Datei mit Fernet-Schlüsseln. Der erste Schlüssel verschlüsselt neue persönliche OpenCloud-Verbindungen und die getrennten Keycloak-Anmeldedaten je Browsersitzung. |
 | `PLOUDRLI_KEYCLOAK_DIRECTORY_CLIENT_ID` | `ploudrli-directory-reader`, lesender Dienstclient für Gruppen |
 | `PLOUDRLI_KEYCLOAK_DIRECTORY_CLIENT_SECRET_FILE` | Separate Secretdatei dieses Dienstclients |
+
+Bei aktiver Nutzung prüft Ploudrli die AD-Zulassung spätestens nach fünf Minuten erneut über Keycloak. Dafür braucht die Person keine OpenCloud-Verbindung. Entfällt die Zulassung, fordert Ploudrli zur neuen Anmeldung auf. Bei bereits vor dem Update eröffneten Sitzungen kann dies einmalig auch bei bestehender Zulassung erforderlich sein.
 
 Im Webclient werden zwei Redirects am exakten Ploudrli-Ursprung registriert: `/api/clinic/v1/oidc/keycloak/callback` für die Anmeldung und `/api/clinic/v1/opencloud/connection/callback` für die persönliche Verbindung. Die persönliche Verbindung fordert den Scope `opencloud-api` an. Der Access-Token braucht die Audience `opencloud`. Das OpenCloud-Webinterface hat seinen eigenen Client.
 
