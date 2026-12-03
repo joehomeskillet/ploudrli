@@ -54,6 +54,12 @@ class DAV:
             return Response(204)
         if method == 'GET':
             return Response(200,self.data)
+        if method == 'DELETE':
+            assert kw['headers']['If'] == '(<urn:uuid:synthetic>)'
+            assert kw['headers']['If-Match'] == '"etag"'
+            assert self.data == b''
+            self.data = None
+            return Response(204)
         assert method=='UNLOCK'
         return Response(204)
 
@@ -105,16 +111,25 @@ def test_source_recheck_raises_and_lock_always_releases(dav):
         raise CloudError(409,'stale_document','neu')
     with pytest.raises(CloudError,match='neu'):
         write(b'test',changed)
-    assert dav.methods == ['LOCK','UNLOCK'] and dav.data == b''
+    assert dav.methods == ['LOCK','GET','DELETE','UNLOCK'] and dav.data is None
     assert upload.check_saved('signed','name.md',sha256(b'').hexdigest(),'fileID') is None
 
 
-def test_write_right_rechecked_after_reservation(dav):
-    def revoke(*_):
-        dav.read_only=True
+def test_write_right_rechecked_after_reservation(dav, monkeypatch):
+    seen = {'n': 0}
+    original = dav.folder
+
+    def folder(client, handle):
+        seen['n'] += 1
+        if seen['n'] == 2:
+            dav.read_only = True
+        return original(client, handle)
+
+    monkeypatch.setattr(upload, 'resolve', folder)
     with pytest.raises(CloudError) as error:
-        write(b'data',revoke)
-    assert error.value.status == 403 and dav.methods == ['LOCK','UNLOCK']
+        write(b'data')
+    assert error.value.status == 403
+    assert dav.methods == ['LOCK','GET','DELETE','UNLOCK'] and dav.data is None
     dav.methods.clear()
     with pytest.raises(CloudError) as error:
         write(b'data')
@@ -128,6 +143,7 @@ def test_transport_error_after_write_is_unresolved_and_never_replayed(dav,stage)
         write(b'data')
     assert error.value.status == 202
     assert dav.methods.count(stage) == 1
+    assert 'DELETE' not in dav.methods
     if stage == 'LOCK':
         assert dav.methods == ['LOCK']
     else:
@@ -139,7 +155,7 @@ def test_unsafe_or_unconfirmed_private_link_never_becomes_a_receipt(dav):
     with pytest.raises(CloudError) as error:
         write(b'data')
     assert error.value.status==202
-    assert dav.methods[-1]=='UNLOCK'
+    assert 'DELETE' not in dav.methods and dav.methods[-1]=='UNLOCK'
     dav.link=dav.origin+'/f/wrongID'
     assert upload.check_saved('signed','name.md',sha256(b'data').hexdigest(),'fileID') is None
 

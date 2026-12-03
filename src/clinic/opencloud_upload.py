@@ -54,6 +54,52 @@ def _write_folder(client, folder_id):
     return here
 
 
+def _live(expiry):
+    if datetime.now(timezone.utc) >= expiry:
+        raise _unknown()
+
+
+def _definite(status):
+    return 400 <= status < 500
+
+
+def _same_locked_file(found, reserved):
+    etag = reserved.etag
+    if (found.collection or not reserved.identity or found.identity != reserved.identity
+            or not etag or found.etag != etag
+            or any(ord(char) < 32 or ord(char) == 127 for char in etag)):
+        return False
+    return True
+
+
+def _body_empty(response):
+    try:
+        for chunk in response.iter_content(65536):
+            if chunk:
+                return False
+    except requests.RequestException:
+        raise _unknown() from None
+    return True
+
+
+def _drop_new_empty(client, url, path, token, reserved, expiry):
+    """Delete the empty file a 201 LOCK created. Any doubt leaves every byte in place."""
+    _live(expiry)
+    current, _ = properties(client, path)
+    if not _same_locked_file(current, reserved):
+        raise _unknown()
+    with client.request('GET', url, (200, 412), headers={'If-Match': reserved.etag},
+                        stream=True) as response:
+        if response.status_code != 200 or not _body_empty(response):
+            raise _unknown()
+    current, _ = properties(client, path)
+    if not _same_locked_file(current, reserved):
+        raise _unknown()
+    _live(expiry)
+    client.request('DELETE', url, (204,), headers={
+        'If': f'({token})', 'If-Match': reserved.etag})
+
+
 def _verify(client, path, digest, remote_id):
     before, _ = properties(client, path)
     if before.collection or before.identity != remote_id:
@@ -106,8 +152,11 @@ def save(folder_id, filename, content, mime, *, on_reserved):
         token = lock.headers.get('Lock-Token', '')
         if not re.fullmatch(r'<[A-Za-z][A-Za-z0-9+.-]*:[^<>\s()]+>', token):
             raise _conflict() if lock.status_code == 200 else _unknown()
+        reserved = None
+        expiry = None
+        put_started = False
         try:
-            if lock.status_code == 200:
+            if lock.status_code != 201:
                 raise _conflict()
             try:
                 reserved, _ = properties(client, path)
@@ -115,16 +164,18 @@ def save(folder_id, filename, content, mime, *, on_reserved):
                 raise _unknown() from None
             if reserved.collection:
                 raise _unknown()
-            # Persist ownership before handing content to the transport. This
-            # callback also revalidates the Ploudrli version and its source ACL.
             expiry = _expiry(lock, started)
-            on_reserved(reserved.identity, expiry)
+            _live(expiry)
+            # Folder PROPFIND first. The source check is the last decision before PUT.
             _write_folder(client, folder_id)
-            if datetime.now(timezone.utc) >= expiry:
-                raise _unknown()
+            _live(expiry)
+            on_reserved(reserved.identity, expiry)
+            _live(expiry)
             headers = {'If': f'({token})', 'Content-Type': mime}
             if reserved.etag:
                 headers['If-Match'] = reserved.etag
+            # Entering PUT means bytes may already be remote. Later failures stay read-only.
+            put_started = True
             try:
                 client.request('PUT', url, (201, 204), data=content, headers=headers)
             except CloudError as exc:
@@ -138,6 +189,14 @@ def save(folder_id, filename, content, mime, *, on_reserved):
             if result is None:
                 raise _unknown()
             return result
+        except CloudError as exc:
+            if (lock.status_code == 201 and not put_started and reserved is not None
+                    and expiry is not None and _definite(exc.status)):
+                try:
+                    _drop_new_empty(client, url, path, token, reserved, expiry)
+                except CloudError:
+                    raise _unknown() from None
+            raise
         finally:
             try:
                 client.request('UNLOCK', url, (204,), headers={'Lock-Token': token})
