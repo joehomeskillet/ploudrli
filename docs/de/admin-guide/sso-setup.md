@@ -2,9 +2,49 @@
 
 [English](../../admin-guide/sso-setup.md)
 
-Bei aktiviertem `CLINIC_MODE` ist die normale Web-Anmeldung mit lokalen Konten der Anmeldeweg. Die Anmeldeseite zeigt **Lokale Anmeldung: Aktiv** und **Einmalanmeldung: Nicht eingerichtet**. Microsoft Entra ID kann später folgen; es funktioniert heute nicht. Für Entra und LDAP-Föderation besteht vorbereiteter serverseitiger Code; der Anwendungsstart lässt ihn aber deaktiviert, und keine Verwaltungseinstellung und kein Umgebungsschalter vervollständigt die Anbindung.
+Ploudrli unterstützt die lokale Anmeldung. In der Testumgebung bietet die Anmeldeseite zusätzlich Keycloak für die Klinik-AD-Konten an. Beide Anmeldewege verwenden dieselbe geprüfte interne Benutzer-ID. Microsoft Entra ID bleibt ein separat vorbereiteter Anbieter.
 
 Windows-Einmalanmeldung wird in diesem Fork nicht angeboten: keine integrierte Windows-Authentifizierung (IWA), kein Negotiate und kein Kerberos. Der Browser meldet niemanden anhand des Windows-Kontos eines Arbeitsplatzes an.
+
+
+## Test-AD, Keycloak und OpenCloud
+
+Im Südhang-Testaufbau prüft Keycloak die AD-Anmeldung über LDAPS. Auf dem Testhost muss der AD-Name zum Test-Domänencontroller auflösen. Ploudrli vertraut der konfigurierten Keycloak-CA. Die OpenCloud-Testinstanz ist unter [opelcoud.joelduss.xyz](https://opelcoud.joelduss.xyz/) erreichbar.
+
+Für die Ploudrli-Instanz gelten folgende Einstellungen. Dateipfade beziehen sich auf die Sicht des Flask-Prozesses. Der Betreiber stellt Schlüsseldateien mit eingeschränkten Rechten bereit und bindet sie in den Container ein.
+
+| Einstellung | Wert im Test oder Bedeutung |
+| --- | --- |
+| `PLOUDRLI_PUBLIC_ORIGIN` | Registrierter HTTPS-Ursprung von Ploudrli ohne Pfad |
+| `PLOUDRLI_KEYCLOAK_ISSUER` | `https://192.168.1.216:19443/realms/ploudrli-test` |
+| `PLOUDRLI_KEYCLOAK_CA_FILE` | Lesbarer Pfad zur Test-CA für Keycloak |
+| `PLOUDRLI_KEYCLOAK_CLIENT_ID` | `ploudrli`, vertraulicher Webclient |
+| `PLOUDRLI_KEYCLOAK_CLIENT_SECRET_FILE` | Datei mit dem Secret des Webclients |
+| `PLOUDRLI_KEYCLOAK_ENFORCE_ADMISSION` | Bei konfiguriertem Issuer ist die aktuelle Mitgliedschaft in `AP-Ploudrli` auch nach lokaler Passwortprüfung erforderlich. `1` verlangt die Prüfung bereits vor der Issuer-Konfiguration. |
+| `OPENCLOUD_BASE_URL` | `https://opelcoud.joelduss.xyz` |
+| `OPENCLOUD_CA_FILE` | Optionaler CA-Pfad für OpenCloud. Bei öffentlichem TLS gilt der Systemvertrauensspeicher. |
+| `PLOUDRLI_OPENCLOUD_TOKEN_KEY_FILE` | Datei mit Fernet-Schlüsseln. Der erste Schlüssel verschlüsselt neue persönliche Verbindungen. |
+| `PLOUDRLI_KEYCLOAK_DIRECTORY_CLIENT_ID` | `ploudrli-directory-reader`, lesender Dienstclient für Gruppen |
+| `PLOUDRLI_KEYCLOAK_DIRECTORY_CLIENT_SECRET_FILE` | Separate Secretdatei dieses Dienstclients |
+
+Im Webclient werden zwei Redirects am exakten Ploudrli-Ursprung registriert: `/api/clinic/v1/oidc/keycloak/callback` für die Anmeldung und `/api/clinic/v1/opencloud/connection/callback` für die persönliche Verbindung. Die persönliche Verbindung fordert den Scope `opencloud-api` an. Der Access-Token braucht die Audience `opencloud`. Das OpenCloud-Webinterface hat seinen eigenen Client.
+
+Eine Person mit vorhandenem Ploudrli-Konto wird anhand der im Test-AD ausgelesenen Benutzer-`objectGUID` an ihre bisherige interne ID gebunden. Der Operator verwendet `flask --app src.app opencloud-bind --user-id <lokale-id> --object-guid <guid>`. Dafür benötigt er eine geprüfte Kontenmatrix. Bei der Anmeldung prüft Ploudrli die Signatur, den Issuer, die Audience und die individuelle Bindung.
+
+Unter **Andere Dienste** lässt sich OpenCloud freigeben. Jede berechtigte Person verbindet danach ihr eigenes Konto. Die Dokumentkarte speichert die gewählte Version als Markdown oder Word. OpenCloud bestimmt die lesbaren Arbeitsbereiche und prüft das Schreibrecht am Ziel.
+
+Der Dienstclient für den Gruppenkatalog besitzt im Testrealm `realm-management/view-users` mit den enthaltenen Leserechten `query-users` und `query-groups`. Der Client-Scope `kc-admin-api` ist für die Admin-REST-API aktiviert. Gruppen werden über den Realm und die stabile Keycloak-Gruppen-ID referenziert. Die AD-Benutzer-GUID, der OIDC-Subject einer Person und die Keycloak-ID einer Gruppe sind drei verschiedene Kennungen. [Keycloak Admin REST API](https://www.keycloak.org/docs-api/latest/rest-api/index.html)
+
+### AD-Gruppen in Ploudrli zuordnen
+
+1. Melden Sie sich mit einem zugelassenen Konto mit Standort- und Identitätsadministration an.
+2. Öffnen Sie **Verwaltung → Andere Dienste → Keycloak und AD-Gruppen**. Prüfen Sie den angezeigten Issuer und den Verzeichnisstatus.
+3. Wählen Sie eine AD-Gruppe und ein bestehendes Ploudrli-Ziel. Klicken Sie auf **Zuordnung hinzufügen** und danach auf **Zuordnungen speichern**.
+4. Melden Sie eine berechtigte Testperson erneut an. Prüfen Sie ihren Zugriff im gewählten Pool oder in der gewählten Gruppe.
+5. Eine Zuordnung lässt sich aus der Liste entfernen. Speichern Sie erneut und prüfen Sie den Entzug mit einer frischen Anmeldung. Schon vorher manuell vergebene Mitgliedschaften behalten ihre Herkunft.
+
+Die Zugangsgruppe `AP-Ploudrli` ist Voraussetzung für die Anwendung. Die Zuordnung im Panel steuert die fachliche Arbeit innerhalb von Ploudrli. Datei- und Ordnerrechte vergibt OpenCloud. Die Einrichtung eines persönlichen Vaults erfordert die passende OpenCloud-Benutzerrolle.
+
 
 ## Lokaler Zugriff
 
