@@ -99,9 +99,10 @@ def evidence(cli, report):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("dry-run", "apply"))
-    parser.add_argument("--accounts", type=Path, required=True)
-    parser.add_argument("--categories", type=Path, required=True)
-    parser.add_argument("--evidence-dir", type=Path)
+    parser.add_argument("--accounts", type=Path, required=True,
+                        help="Current seed matrix or legacy persona receipt (uses the runtime ad-matrix.json)")
+    parser.add_argument("--categories", type=Path, required=True, help="Versioned clinical/services/SAHAG persona roster")
+    parser.add_argument("--evidence-dir", type=Path, help="New receipt directory; dry-run attests only a converged AD")
     cli = parser.parse_args()
     accounts = json.loads(cli.accounts.read_text())
     matrix_path = RUNTIME / "ad-matrix.json" if "rows" in accounts else cli.accounts
@@ -128,7 +129,7 @@ def main():
                     "second_dry_run": verified["changes"]}
     for name, members in request["targets"].items():
         group = verified["groups"][name]
-        technical = ["oc-test-admin"] if name == "AP-Ploudrli" else []
+        technical = ["oc-test-admin"]
         expected_sams = [request["sams"][p] for p in members] + technical
         if (group["persona_ids"] != members or group["technical_sAMAccountNames"] != technical
                 or group["sAMAccountNames"] != sorted(expected_sams) or group["groupType"] != -2147483646):

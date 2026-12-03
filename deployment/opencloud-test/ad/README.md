@@ -49,7 +49,8 @@ creation receipt.
 AP-Ploudrli contains 17 clinical personas and the single operator `oc-test-admin`.
 The current seed GUID, exact account name, managed People OU, ownership marker and
 enabled user record must agree before any group write. AP-OpenCloud contains 33
-personas. The operator receives its OpenCloud admission separately from the realm.
+personas plus the same operator. Direct membership supplies the signed group claim
+required by Ploudrli export. The existing OpenCloud-only realm grant is retained.
 A reader account or any other unrecognised direct member aborts the transaction.
 
 ```bash

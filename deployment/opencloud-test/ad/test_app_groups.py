@@ -1,4 +1,5 @@
 """Validate the input contract before the Samba process receives any request."""
+from contextlib import nullcontext
 import json
 from pathlib import Path
 import string
@@ -115,8 +116,8 @@ def population_inputs(monkeypatch, tmp_path):
     receipt = {"technical_operator": operator, "accounts": people,
                "groups": {"AP-Ploudrli": {"sAMAccountNames": ["p-pflege", "oc-test-admin"],
                                           "technical_sAMAccountNames": ["oc-test-admin"], "persona_ids": ["pflege"]},
-                          "AP-OpenCloud": {"sAMAccountNames": list(people.values()),
-                                           "technical_sAMAccountNames": [], "persona_ids": list(people)}}}
+                          "AP-OpenCloud": {"sAMAccountNames": [*people.values(), "oc-test-admin"],
+                                           "technical_sAMAccountNames": ["oc-test-admin"], "persona_ids": list(people)}}}
     return verifier, receipt
 
 
@@ -124,13 +125,17 @@ def test_operator_access_and_separate_persona_counts(population_inputs):
     verifier, receipt = population_inputs
     _, login, cloud = verifier.population(receipt, expected_cloud=3, expected_ploudrli=1)
     assert login == {"oc-test-admin", "p-pflege"}
-    assert cloud == {"p-pflege", "p-kueche", "p-sahag-arbeit"}
+    assert cloud == {"p-pflege", "p-kueche", "p-sahag-arbeit", "oc-test-admin"}
+    with pytest.raises(RuntimeError, match="counts"):
+        verifier.population(receipt, expected_cloud=4, expected_ploudrli=1)
     with pytest.raises(RuntimeError, match="counts"):
         verifier.population(receipt, expected_cloud=3, expected_ploudrli=2)
 
 
 @pytest.mark.parametrize(("group", "field", "value"), [
-    ("AP-OpenCloud", "technical_sAMAccountNames", ["oc-test-admin"]),
+    ("AP-OpenCloud", "technical_sAMAccountNames", []),
+    ("AP-OpenCloud", "technical_sAMAccountNames", ["oc-ldap-reader"]),
+    ("AP-OpenCloud", "sAMAccountNames", ["p-pflege", "p-kueche", "p-sahag-arbeit"]),
     ("AP-Ploudrli", "technical_sAMAccountNames", ["oc-kc-reader"]),
     ("AP-Ploudrli", "technical_sAMAccountNames", ["oc-test-admin", "oc-test-admin"]),
     ("AP-Ploudrli", "sAMAccountNames", ["p-pflege"]),
@@ -165,8 +170,8 @@ def test_directory_accepts_only_the_versioned_clinical_roster(monkeypatch):
             directory.app_groups({**request, "mode": "dry-run"})
 
 
-@pytest.mark.parametrize("pending", [False, True])
-def test_read_only_receipt_requires_convergence(monkeypatch, tmp_path, pending):
+@pytest.mark.parametrize(("pending", "legacy_input"), [(False, False), (False, True), (True, False)])
+def test_read_only_receipt_requires_convergence(monkeypatch, tmp_path, pending, legacy_input):
     import app_groups
     legacy, categories = sources()
     people = {row["persona_id"]: row["sAMAccountName"] for row in legacy["rows"]}
@@ -174,8 +179,12 @@ def test_read_only_receipt_requires_convergence(monkeypatch, tmp_path, pending):
                                               for row in legacy["rows"]}}
     operator = operator_source()["objects"]["oc-test-admin"]
     matrix["objects"]["oc-test-admin"] = operator
-    matrix_path, roster_path = tmp_path / "matrix.json", tmp_path / "roles.md"
+    matrix_path, roster_path = tmp_path / "ad-matrix.json", tmp_path / "roles.md"
     matrix_path.write_text(json.dumps(matrix))
+    if legacy_input:
+        monkeypatch.setattr(app_groups, "RUNTIME", tmp_path)
+        matrix_path = tmp_path / "legacy-receipt.json"
+        matrix_path.write_text(json.dumps(legacy))
     roster_path.write_text(categories)
     output = tmp_path / "receipt"
     monkeypatch.setattr(sys, "argv", ["app_groups.py", "dry-run", "--accounts", str(matrix_path),
@@ -184,7 +193,7 @@ def test_read_only_receipt_requires_convergence(monkeypatch, tmp_path, pending):
         assert mode == "dry-run" and request["operator_guid"] == operator["objectGUID"]
         groups = {}
         for name, ids in request["targets"].items():
-            extra = ["oc-test-admin"] if name == "AP-Ploudrli" else []
+            extra = ["oc-test-admin"]
             groups[name] = {"persona_ids": ids, "technical_sAMAccountNames": extra,
                             "sAMAccountNames": sorted([people[p] for p in ids] + extra),
                             "objectGUID": str(uuid.uuid4()), "groupType": -2147483646}
@@ -201,3 +210,45 @@ def test_read_only_receipt_requires_convergence(monkeypatch, tmp_path, pending):
         receipt = json.loads((output / "Ploudrli-AD-Appgruppen.json").read_text())
         assert receipt["mode"] == "dry-run" and "applied" not in receipt
         assert receipt["groups"]["AP-Ploudrli"]["technical_sAMAccountNames"] == ["oc-test-admin"]
+
+
+@pytest.mark.parametrize("group_claim", [None, ["AP-Ploudrli"], "AP-OpenCloud"])
+def test_export_probe_rejects_token_without_exact_group_before_graph(monkeypatch, population_inputs, group_claim):
+    verifier, _ = population_inputs
+    claims = {"uuid": "test-guid", "groups": group_claim}
+    monkeypatch.setattr(verifier, "browser_tokens", lambda *a, **kw: (None, claims))
+    with pytest.raises(RuntimeError, match="Missing signed AP-OpenCloud group"):
+        verifier.graph("oc-test-admin", "export", "test-guid", None)
+
+
+def test_34_distinct_logins_and_18_personal_export_checks(monkeypatch, tmp_path, population_inputs):
+    import directory
+    verifier, receipt = population_inputs
+    people = directory.PERSONAS
+    admin = directory.ADMIN
+    matrix = operator_source()
+    matrix["personas"] = people
+    matrix["objects"].update({sam: {"objectGUID": str(uuid.UUID(int=n))}
+                              for n, sam in enumerate(people.values(), 1)})
+    (tmp_path / "ad-matrix.json").write_text(json.dumps(matrix))
+    receipt["accounts"] = people
+    for name, ids in [("AP-Ploudrli", directory.CLINICAL_PERSONAS), ("AP-OpenCloud", people.keys())]:
+        receipt["groups"][name].update(persona_ids=sorted(ids), sAMAccountNames=sorted([people[p] for p in ids] + [admin]))
+    inputs = verifier.population(receipt, expected_cloud=33, expected_ploudrli=17)
+    exports = []
+    def graph(sam, flow, guid, *args, **kwargs):
+        if flow == "export":
+            exports.append(sam)
+        return 200
+    monkeypatch.setattr(verifier, "graph", graph)
+    monkeypatch.setattr(verifier, "browser_session", nullcontext)
+    def tokens(sam, **kwargs):
+        if "denied_message" not in kwargs:
+            return None, {"uuid": matrix["objects"][sam]["objectGUID"], "groups": ["AP-Ploudrli"]}
+    monkeypatch.setattr(verifier, "browser_tokens", tokens)
+    rows = verifier.verify(*inputs)
+    assert len(rows) == len({r["sam"] for r in rows}) == 34
+    assert len(exports) == len(set(exports)) == 18 and admin in exports
+    assert [r["sam"] for r in rows if r["technical"]] == [admin]
+    assert {r["sam"] for r in rows if r["ploudrli_export_graph"] == 200} == set(exports)
+    assert {people["kueche"], people["sahag_arbeitsintegration"]}.isdisjoint(exports)

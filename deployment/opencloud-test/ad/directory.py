@@ -125,7 +125,7 @@ def app_groups(req):
         live_people[str(operator.dn).casefold()] = ADMIN
         service = user("oc-ldap-reader", SERVICES)
         for name, members in sorted(desired.items()):
-            expected = set(members) | ({ADMIN} if name == "AP-Ploudrli" else set())
+            expected = set(members) | {ADMIN}
             dn = f"CN={name},{GROUP_BASE}"
             matches = db.search(base=BASE, expression="(sAMAccountName=%s)" % ldb.binary_encode(name),
                                 attrs=["distinguishedName"])
