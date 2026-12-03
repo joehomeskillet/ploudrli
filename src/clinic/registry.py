@@ -61,6 +61,8 @@ MODEL_MODULES = (
     "text_blocks",
     "recording_templates",
     "dictation_documents",
+    "opencloud_operations",
+    "opencloud_identity",
 )
 
 

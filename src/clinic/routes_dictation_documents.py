@@ -101,6 +101,7 @@ def _state(row, edit):
         },
         'transcript_revision_id': head.id if head is not None else None,
         'may_edit': bool(edit),
+        'may_export': bool(document_job.may_use(current_user, 'export', row)),
         'may_generate': bool(edit and template is not None and _usable_head(row) is not None
                              and local_model_ready()),
     }

@@ -30,6 +30,7 @@ import { createDetailClient, ensureHostedStyles, statusTone } from './compose-wo
 import { WORKFLOW_ACTIONS_TEMPLATE, createWorkflowActions } from './workflow-actions-ui.js';
 import { DictationSummary } from './dictation-summary-ui.js';
 import { DictationDocument, saveTextFile } from './document-ui.js';
+import { MobileSavedDocuments } from './mobile-saved-documents.js';
 import { DetailPlayback } from './detail-playback-ui.js';
 import { DictationProtectionComponent } from './dictation-protection-ui.js';
 import { MetadataEdit } from './metadata-edit-ui.js';
@@ -731,5 +732,6 @@ export const DetailView = {
 
 export function registerDetailView(app) {
     app.component('clinic-detail-view', DetailView);
+    app.component('clinic-mobile-saved-documents', MobileSavedDocuments);
     return app;
 }

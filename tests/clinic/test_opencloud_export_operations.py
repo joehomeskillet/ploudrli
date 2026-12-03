@@ -15,7 +15,7 @@ def app(tmp_path):
     db.init_app(app)
     with app.app_context():
         ops.Operation.__table__.create(db.engine)
-        yield
+        yield app
 
 
 def reserve(opid, *, uid=3, name="Notizen.md", folder="stable-id", handle="user-handle", doc="doc-version"):

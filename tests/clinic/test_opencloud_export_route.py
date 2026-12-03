@@ -34,6 +34,7 @@ def _exercise():
     text = "## Testdaten\nFall 00004201. Nur synthetische Angaben.\n"
     doc = client.post(base, headers=headers, json={"parent_document_id": None, "markdown": text})
     assert doc.status_code == 201, doc.status_code
+    assert client.get(base).json["may_export"] is True
     version = doc.json["document"]["id"]
     url = f"{base}/{version}/opencloud"
     status = "/api/clinic/v1/opencloud/operations/"

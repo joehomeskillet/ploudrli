@@ -178,11 +178,12 @@
                     '#/system/einstellungen': {'tab': 'settings', 'label': 'Systemeinstellungen'},
                     '#/system/modelle': {'tab': 'models', 'label': 'Modellwahl'},
                     '#/system/diktatvorlagen': {'tab': 'recording-templates', 'label': 'Diktatvorlagen'},
+                    '#/system/andere-dienste': {'tab': 'services', 'label': 'Andere Dienste'},
                     '#/system/audit': {'tab': 'audit', 'label': 'Systemprotokoll'},
                 } %}
                 {% for hash, section in clinic_system_sections.items() %}
                 <teleport v-if="activeTab !== 'mounting'" to="#clinic-admin-system-nav-{{ section.tab }}">
-                  <a href="{{ hash }}" class="cadm-nav__item"{% if section.tab == 'audit' %} data-audit-tab{% endif %}
+                  <a href="{{ hash }}" class="cadm-nav__item"{% if section.tab == 'audit' %} data-audit-tab{% endif %}{% if section.tab == 'services' %} data-testid="clinic-admin-nav-services"{% endif %}
                      :class="{ 'is-active': activeTab === '{{ section.tab }}' }"
                      :aria-current="activeTab === '{{ section.tab }}' ? 'page' : null">{{ section.label }}</a>
                 </teleport>
@@ -443,6 +444,7 @@
 
                 <clinic-model-selection v-if="activeTab === 'models'"></clinic-model-selection>
                 <clinic-recording-templates v-if="activeTab === 'recording-templates'"></clinic-recording-templates>
+                <clinic-other-services v-if="activeTab === 'services'"></clinic-other-services>
                 <!-- System Settings Tab -->
                 {% set clinic_setting_labels = {
                     'asr_async_jobs': 'Transkription im Hintergrund',
@@ -482,7 +484,7 @@
                     'api_query_tokens_enabled', 'audit_log_notice_dismissed', 'embedding_identifier',
                     'embedding_model_name', 'enable_folders', 'sso_api_allowed_clients',
                     'sso_api_client_names', 'sso_api_client_scopes', 'sso_api_exchange_clients',
-                    'sso_api_scopes', 'sso_api_tokens_enabled', 'webhook_delivery_retention_days', 'webhook_omit_titles',
+                    'sso_api_scopes', 'sso_api_tokens_enabled', 'webhook_delivery_retention_days', 'webhook_omit_titles', 'opencloud_enabled',
                 ] %}
                 <div class="tab-content" :class="{ hidden: activeTab !== 'settings' }">
                   <div class="tab-scroll">
@@ -981,6 +983,7 @@
             components: {
                 ClinicModelSelection: Vue.defineAsyncComponent(() => import("{{ url_for('static', filename='js/clinic/admin-task-models.js', v=app_version) }}")),
                 ClinicRecordingTemplates: Vue.defineAsyncComponent(() => import("{{ url_for('static', filename='js/clinic/admin-recording-templates.js', v=app_version) }}")),
+                ClinicOtherServices: Vue.defineAsyncComponent(() => import("{{ url_for('static', filename='js/clinic/admin-other-services.js', v=app_version) }}")),
             },
             setup() {
                 
@@ -1041,6 +1044,7 @@
                     'llm_temperature_event',
                     'voice_space_current', 'voice_space_legacy',
                     'voice_embedding_reference',
+                    'opencloud_enabled',
                 ]);
                 const displayedSettings = computed(() =>
                     (settings.value || []).filter(s => !HIDDEN_SETTING_KEYS.has(s.key)).slice().sort((a, b) => String(a.key).localeCompare(String(b.key)))
@@ -2290,7 +2294,7 @@
         const NAV_GROUPS = [
             { id: 'people', label: 'Personen', ids: ['users', 'admin-pools', 'authors', 'directory'] },
             { id: 'dictations', label: 'Diktate', ids: ['categories', 'regex', 'columns', 'vocabulary', 'commands-templates', 'recording-templates', 'acceptance'] },
-            { id: 'operations', label: 'Betrieb', ids: ['asr-profiles', 'import', 'jobs'],
+            { id: 'operations', label: 'Betrieb', ids: ['asr-profiles', 'import', 'jobs', 'services'],
                 more: { label: 'Weitere Einstellungen', ids: ['preferences', 'settings', 'models'] } },
             { id: 'reports', label: 'Auswertungen', ids: ['stats'],
                 more: { label: 'Protokolle', ids: ['activity', 'audit'] } },

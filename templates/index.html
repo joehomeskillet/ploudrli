@@ -234,6 +234,7 @@
                             <p v-if="clinicOpenRecordingMessage && ((!clinicRecorderTake && !clinicInterrupted && !clinicOffline?.controller.state.drafts.length) || clinicOpenRecordingMessage !== 'Keine offenen Aufnahmen.')"
                                role="status" class="mt-2" v-text="clinicOpenRecordingMessage"></p>
                         </section>
+                        <clinic-mobile-saved-documents :client="clinicClient" :user-id="clinicUser.id"></clinic-mobile-saved-documents>
                     </div>
                 </div>
                 <!-- Clinic shell (CLINIC_MODE only): the primary tabs are in the topbar above. -->

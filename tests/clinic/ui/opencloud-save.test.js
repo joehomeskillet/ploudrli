@@ -1,0 +1,153 @@
+import { describe, expect, it, vi } from 'vitest';
+import { nameError, openCloudSave } from '../../../static/js/clinic/opencloud-save.js';
+
+const ok = data => ({ outcome: 'ok', data });
+const allowed = ok({ enabled: true, connected: true });
+const row = (id, canWrite = true) => ({ id, label: id.toUpperCase(), canWrite });
+const targets = ok({ items: [row('a'), row('b', false)], cursor: null });
+const folder = (ids, canWrite = true) => ok({ trail: ids.map(id => row(id)), here: row(ids.at(-1), canWrite), items: [], cursor: null });
+function setup() {
+    const state = {}, doc = { id: 'v1', dictationId: 'd1', filename: 'Bericht.md', dirty: false };
+    const request = vi.fn(), openWindow = vi.fn();
+    const c = openCloudSave({ state, request, source: () => doc, uuid: () => 'op-1', openWindow });
+    return { state, doc, c, request, openWindow };
+}
+async function browse(t, id = 'a') {
+    t.request.mockResolvedValueOnce(allowed).mockResolvedValueOnce(targets);
+    await t.c.open();
+    t.request.mockResolvedValueOnce(folder([id]));
+    await t.c.navigate(id);
+}
+describe('freiwilliger OpenCloud-Export', () => {
+    it('lädt alle Vault- und Ordnerseiten und verwechselt Verlauf und Elternordner nicht', async () => {
+        const { request, state, c } = setup();
+        const nested = ['klinik', ...Array.from({ length: 22 }, (_, i) => 'ebene' + i)];
+        request.mockResolvedValueOnce(allowed).mockResolvedValueOnce(ok({ items: [row('privat')], cursor: 'weiter' }))
+            .mockResolvedValueOnce(ok({ items: [row('team1'), row('team2'), row('klinik', false)], cursor: null }));
+        await c.open();
+        expect(state.items.map(i => i.id)).toEqual(['privat', 'team1', 'team2', 'klinik']);
+        request.mockResolvedValueOnce(ok({ ...folder(['klinik'], false).data, items: [row('lesbar', false)], cursor: '2' }))
+            .mockResolvedValueOnce(ok({ items: [row('ebene0')], cursor: null }));
+        await c.navigate('klinik');
+        expect(state.items).toHaveLength(2);
+        expect(c.canSave()).toBe(false);
+        await c.save();
+        request.mockResolvedValueOnce(folder(nested));
+        await c.navigate(nested.at(-1));
+        expect(c.canSave()).toBe(true);
+        request.mockResolvedValueOnce(folder(nested.slice(0, -1)));
+        await c.up();
+        expect(state.location).toBe(nested.at(-2));
+        request.mockResolvedValueOnce(folder(nested));
+        await c.back();
+        expect(state.location).toBe(nested.at(-1));
+        c.close();
+        expect(request.mock.calls.every(([, opts]) => !opts?.method)).toBe(true);
+    });
+    it('bricht ohne Transfer ab und zeigt nur vollständig geladene Ziele', async () => {
+        const { request, state, c } = setup();
+        let finish;
+        request.mockResolvedValueOnce(allowed).mockResolvedValueOnce(ok({ items: [row('a')], cursor: 'next' }))
+            .mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+        const loading = c.open();
+        await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
+        c.close();
+        finish(targets);
+        await loading;
+        expect(state.items).toEqual([]);
+        expect(request.mock.calls.every(([, opts]) => !opts?.method)).toBe(true);
+    });
+    it('sperrt ungespeicherte und geänderte Fassungen vor dem Upload', async () => {
+        const t = setup();
+        t.doc.dirty = true;
+        await t.c.open();
+        expect(t.state.page).toBe('dirty');
+        expect(t.request).not.toHaveBeenCalled();
+        t.doc.dirty = false;
+        await browse(t);
+        t.doc.id = 'v2';
+        await t.c.save();
+        expect(t.state.page).toBe('changed');
+        expect(t.request).toHaveBeenCalledTimes(3);
+    });
+    it('sendet bei Doppelklick genau die bestätigte Version und das gewählte Format einmal', async () => {
+        const t = setup();
+        await browse(t);
+        t.state.filename = 'Fall 00142.md';
+        t.c.editFormat('docx');
+        let finish;
+        t.request.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+        const first = t.c.save();
+        await t.c.save();
+        expect(t.c.close()).toBe(false);
+        expect(t.request).toHaveBeenLastCalledWith('/dictations/d1/document/v1/opencloud', { method: 'POST',
+            body: { folder_id: 'a', filename: 'Fall 00142.docx', format: 'docx', operation_id: 'op-1' } });
+        finish(ok({ state: 'saved', filename: 'Fall 00142.docx', open_url: 'https://cloud.example/f/1' }));
+        await first;
+        expect(t.state).toMatchObject({ page: 'saved', savedName: 'Fall 00142.docx', savedPath: 'A', openUrl: 'https://cloud.example/f/1' });
+        expect(t.request).toHaveBeenCalledTimes(4);
+    });
+    it('liest nach Netzunterbruch und erneutem Öffnen den Status derselben Operation', async () => {
+        const t = setup();
+        await browse(t);
+        t.request.mockRejectedValueOnce(new Error('offline'));
+        await t.c.save();
+        expect(t.state.page).toBe('checking');
+        t.c.close();
+        await t.c.open();
+        t.request.mockResolvedValueOnce(ok({ state: 'saved', open_url: 'javascript:alert(1)' }));
+        await t.c.check();
+        expect(t.request).toHaveBeenLastCalledWith('/opencloud/operations/op-1', undefined);
+        expect(t.state.page).toBe('saved');
+        expect(t.state.openUrl).toBe('');
+        expect(t.request.mock.calls.filter(([, o]) => o?.method === 'POST')).toHaveLength(1);
+    });
+    it('wiederholt bei fehlender Quittung nur auf Klick mit demselben Ziel, Namen und Auftragskennzeichen', async () => {
+        const t = setup();
+        await browse(t);
+        t.request.mockRejectedValueOnce(new Error('offline'));
+        await t.c.save();
+        const first = t.request.mock.calls.at(-1);
+        t.request.mockResolvedValueOnce({ status: 404, code: 'UNKNOWN' });
+        await t.c.check();
+        expect(t.state.canRepeat).toBe(true);
+        t.request.mockResolvedValueOnce(ok({ state: 'saved', open_url: 'https://cloud.example/f/1' }));
+        await t.c.repeat();
+        expect(t.request.mock.calls.at(-1)).toEqual(first);
+        expect(t.state.page).toBe('saved');
+    });
+    it.each([[409, 'NAME_CONFLICT', 'browse'], [403, 'READ_ONLY', 'unavailable'], [409, 'stale_document', 'changed'],
+        [404, 'TARGET_UNAVAILABLE', 'unavailable'], [503, 'UPLOAD_UNCERTAIN', 'checking']])(
+        'zeigt bei HTTP %s / %s keinen Erfolg', async (status, code, page) => {
+            const t = setup();
+            await browse(t);
+            t.request.mockResolvedValueOnce({ outcome: 'error', status, code });
+            await t.c.save();
+            expect(t.state.page).toBe(page);
+            expect(t.state.openUrl).toBe('');
+        });
+    it('öffnet OIDC nur auf Klick, erhält die Auswahl und prüft nach der Rückkehr lesend', async () => {
+        const t = setup();
+        await browse(t);
+        t.state.filename = 'Wunsch.md';
+        t.request.mockResolvedValueOnce({ status: 401, code: 'CLOUD_REAUTH' });
+        await t.c.save();
+        expect(t.state.page).toBe('connect');
+        const popup = { closed: false, location: {}, close: vi.fn(), focus: vi.fn() };
+        t.openWindow.mockReturnValueOnce(null).mockReturnValueOnce(popup);
+        await t.c.connect();
+        expect(t.state.message).toMatch(/blockiert/);
+        t.request.mockResolvedValueOnce(ok({ authorization_url: 'https://sso.example/oidc' }));
+        await t.c.connect();
+        expect(popup.location.href).toBe('https://sso.example/oidc');
+        await t.c.loginReturn({});
+        expect(t.request).toHaveBeenCalledTimes(5);
+        t.request.mockResolvedValueOnce(allowed).mockResolvedValueOnce(folder(['a']));
+        await t.c.loginReturn(popup);
+        expect(t.state).toMatchObject({ page: 'browse', location: 'a', filename: 'Wunsch.md' });
+        expect(t.request.mock.calls.slice(-2).every(([, o]) => !o)).toBe(true);
+    });
+    it.each(['../a.md', 'a/b.md', 'a.docx', '.md', 'a .md ', 'a'.repeat(256) + '.md'])('weist %s als Markdown-Dateiname ab', name => {
+        expect(nameError(name, 'md')).not.toBe('');
+    });
+});

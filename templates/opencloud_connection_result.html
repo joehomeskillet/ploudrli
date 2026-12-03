@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Verbindung mit OpenCloud · Ploudrli</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/tailwind.css') }}">
+</head>
+<body class="p-6">
+    <main class="mx-auto max-w-md space-y-4" data-connected="{{ 'yes' if connected else 'no' }}">
+        <h1 class="text-xl font-bold">{{ 'OpenCloud ist verbunden.' if connected else 'OpenCloud konnte nicht verbunden werden.' }}</h1>
+        <p>{{ 'Sie können mit der Ordnerauswahl fortfahren.' if connected else 'Schliessen Sie das Fenster und starten Sie die Verbindung in Ploudrli erneut.' }}</p>
+        <button type="button" id="connection-close" class="rounded border px-4 py-3">Schliessen</button>
+        <a href="{{ url_for('auth.account') }}">Zurück zum Konto</a>
+    </main>
+    <script src="{{ url_for('static', filename='js/clinic/opencloud-connection-result.js') }}"></script>
+</body>
+</html>
