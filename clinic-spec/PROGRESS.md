@@ -1,5 +1,11 @@
 # Fortschritt V4
 
+## Arbeitsstand nach der Spracherkennung
+
+Wenn die Spracherkennung während des Ladens einer Aufnahmeliste fertig wurde, konnte die Anzeige «Text erstellt» und «In Vorbereitung» zusammen stehen bleiben. Die Liste liest jetzt den Arbeitsstand und das Erkennungsergebnis mit derselben Datenbankabfrage. Solange die Erkennung läuft, aktualisiert der Browser die Anzeige weiter. Eine frühere Textversion bleibt auch dann sichtbar, wenn das Diktat wieder in Vorbereitung ist.
+
+Auf SQLite und PostgreSQL 16 prüften sechs Browserläufe den Abschluss der Erkennung zu drei verschiedenen Zeitpunkten. Sechs weitere Prüfungen bestätigten unter anderem den Erhalt der laufenden Datenbanktransaktion, die Protokollierung eines berechtigten Fremdzugriffs und die Anzeige fehlgeschlagener Erkennungen. [Regressionstests](../tests/clinic/test_wp_v8_recordings_asr_snapshot.py)
+
 ## Mobile Aufnahme – Symbole
 
 Vier diktierende TinyTroupe-Personas beurteilten synthetische Handyansichten. Alle vier erkannten die Pausenbalken und den Pfeil zurück zur Dokumentauswahl. Drei wünschten eine kurze Beschriftung für die Pause. Zwei hielten das alleinstehende Kreuz für eine mögliche Löschaktion. Der Zielname des Kopfpfeils blieb unklar.
