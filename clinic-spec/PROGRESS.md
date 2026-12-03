@@ -1,5 +1,11 @@
 # Fortschritt V4
 
+## Sekretariate – Auswahl beim Nachladen
+
+Wenn beim Erstellen eines Sekretariats die aktualisierte Liste verspätet eintraf, konnten die aktive Auswahl und die laufende Mitgliedersuche verloren gehen. Der Fix erhält die letzte bewusste Auswahl. Drei synthetische Chromium-Proben verzögerten die echte Listenantwort. Geprüft wurden das neue Sekretariat, ein inzwischen gewähltes anderes Sekretariat und der Wechsel A → B → A. In allen drei Fällen blieb der Suchbegriff erhalten. Genau ein erfolgreicher Schreibzugriff fügte das Mitglied dem gewählten Sekretariat hinzu. Eine separate API-Lesung bestätigte die Zuordnung. [Verspätete Listenantworten im Komponententest](../tests/clinic/ui/compose-admin-pools.test.js) · [Browsertest für die Mitgliedschaft](../tests/clinic/test_wp_v8_142_clients.py)
+
+Zwei weitere Browserprüfungen warten auf den sichtbaren Zielzustand. Nach dem Öffnen eines Manifest-Kurzbefehls muss der abgemeldete Browser auf der erfolgreichen Anmeldeseite genau ein sichtbares Passwortfeld vorfinden. In der Berechtigungsmatrix muss die tatsächliche Entscheidungsvorgabe geladen sein. Beide Prüfungen bestanden auch bei gezielter Verzögerung. [Manifest-Kurzbefehle](../tests/clinic/test_wp_clinic_manifest.py) · [Berechtigungsmatrix](../tests/clinic/browser/test_adm_action_matrix.py)
+
 ## Mobile Aufnahme – Symbole
 
 Vier diktierende TinyTroupe-Personas beurteilten synthetische Handyansichten. Alle vier erkannten die Pausenbalken und den Pfeil zurück zur Dokumentauswahl. Drei wünschten eine kurze Beschriftung für die Pause. Zwei hielten das alleinstehende Kreuz für eine mögliche Löschaktion. Der Zielname des Kopfpfeils blieb unklar.
