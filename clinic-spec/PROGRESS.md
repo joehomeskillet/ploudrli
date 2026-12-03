@@ -8,10 +8,10 @@ Der Login wurde lokal mit 120 gezielten Tests geprüft und am 2. Dezember 2026 a
 
 ## B1 – Korrektur zur Abnahme einreichen
 
-Eine zugewiesene Schreibkraft mit Bearbeitungsrecht kann einen korrigierten Bericht ihres Sekretariats unter «Details» zur Abnahme einreichen. Die Abnahme und das Fertigstellen benötigen weiterhin das Freigaberecht. Die Staging-Abnahme steht aus.
+Eine zugewiesene Schreibkraft mit Bearbeitungsrecht kann einen korrigierten Bericht ihres Sekretariats unter «Details» zur Abnahme einreichen. Die Abnahme und das Fertigstellen benötigen weiterhin das Freigaberecht. Auf Staging reichte eine Schreibkraft den korrigierten Bericht ein. Eine zweite Person gab die aktuelle Revision frei und exportierte sie als Word-Dokument. Die frühere Revision wurde abgewiesen. [Rollenfix auf Staging](https://github.com/joehomeskillet/ploudrli/pull/179)
 ## UX-PRIVAT-BREITE – Ergebnis einer privaten Aufnahme
 
-Die Ergebnisansicht von Notizen und Sitzungen nutzt die verfügbare Inhaltsbreite. Ab 1024 px stehen Transkription und Zusammenfassung links und das Word-Dokument rechts. In schmaleren Desktopfenstern erscheinen die Karten untereinander. Der Browsertest prüft die Anordnung mit synthetischen Daten bei 820, 1280 und 1440 px.
+Die Ergebnisansicht von Notizen und Sitzungen nutzt die verfügbare Inhaltsbreite. Ab 1024 px stehen Transkription und Zusammenfassung links und das Word-Dokument rechts. In schmaleren Desktopfenstern erscheinen die Karten untereinander. Der Browsertest prüft die Anordnung mit synthetischen Daten bei 820, 1280 und 1440 px. Die Staging-Abnahme vom 2. Dezember bestand bei 390, 820 und 1440 px ohne horizontalen Überlauf. [Messwerte der privaten Ansicht](../clinic-evidence/staging-acceptance-2026-12-02.md#ux-privat-breite)
 ## C8-MIN – Korrekturen aus der Staging-Abnahme
 
 Die Arbeitsliste der Schreibkraft führt zum Diktat, der Zurück-Pfeil zeigt nach links und der Avatar verwendet Buchstaben. Bei der KI-Dokumenterstellung erscheint die erwartete Wartezeit. Der Schreibplatz lädt Vorlagen beim Öffnen der Auswahl. Die Staging-Abnahme steht aus.
@@ -34,7 +34,7 @@ Die Administration kann unter «Diktatvorlagen» die Anweisung für alle Zusamme
 
 ## SUM-03 – Persönliche Zusammenfassungsvorlagen
 
-In den Einstellungen kann jede Person pro Aufnahmeart die eigene Vorlage anpassen oder wieder die Klinik-Vorlage wählen. Berichte für das Sekretariat verwenden die Klinik-Vorlage. Falls bereits eine persönliche Zusammenfassung besteht, wird sie beim Senden mit der Klinik-Vorlage neu erstellt. Staging-Abnahme und Persona-Panel folgen nach Integration.
+In den Einstellungen kann jede Person pro Aufnahmeart die eigene Vorlage anpassen oder wieder die Klinik-Vorlage wählen. Berichte für das Sekretariat verwenden die Klinik-Vorlage. Falls bereits eine persönliche Zusammenfassung besteht, wird sie beim Senden mit der Klinik-Vorlage neu erstellt. Auf Staging verwendete die private Notiz die eigene Vorlage und der gesendete Bericht alle sieben Überschriften der Klinik-Vorlage. Die ursprünglichen Kontoeinstellungen wurden wiederhergestellt. Das Persona-Panel steht noch aus. [Wirkungsnachweis vom 2. Dezember](../clinic-evidence/staging-acceptance-2026-12-02.md#sum-03)
 
 ## SUM-02 – Zusammenfassung nach Aufnahmeart
 

@@ -465,6 +465,7 @@ def test_review_turn_requires_current_acceptance_rule_and_release_grant(scene):
         ledger = AcceptanceLedger()
         ledger.publish(SCOPE_DICTATION, waiting.id, required=True, approver_user_ids=(scene.a,), now=now)
         ledger.publish(SCOPE_DICTATION, other.id, required=True, approver_user_ids=(scene.typist,), now=now)
+        db.session.commit()
     client = client_for(scene, scene.a)
     assert all('viewer_review_turn' not in row for row in get(client).json['items'])
     with app.app_context():

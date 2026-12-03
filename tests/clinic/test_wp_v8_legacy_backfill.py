@@ -14,6 +14,8 @@ from types import SimpleNamespace
 import pytest
 from flask import Flask
 from flask_login import LoginManager, login_user
+from sqlalchemy import text
+from sqlalchemy.exc import InternalError, OperationalError
 
 from src.app import app, db
 from src.clinic import legacy_backfill, policy, worklist_entries, workflow
@@ -234,7 +236,15 @@ def _runner():
 def test_runner_defaults_to_dry_run_and_apply_prints_created_ids(scene, capsys):
     runner = _runner()
     read_only_app = runner._backfill_app(False)
-    assert read_only_app.config["SQLALCHEMY_DATABASE_URI"].query["mode"] == "ro"
+    backend = read_only_app.config["SQLALCHEMY_DATABASE_URI"].get_backend_name()
+    if backend == "sqlite":
+        assert read_only_app.config["SQLALCHEMY_DATABASE_URI"].query["mode"] == "ro"
+    elif backend == "postgresql":
+        assert read_only_app.config["SQLALCHEMY_ENGINE_OPTIONS"]["execution_options"]["postgresql_readonly"] is True
+        with read_only_app.app_context():
+            assert db.session.execute(text("SHOW transaction_read_only")).scalar() == "on"
+    else:
+        pytest.fail(f"unexpected backend {backend}")
     with app.app_context():
         count = ClinicDictation.query.count()
     assert runner.run([]) == 0
@@ -257,3 +267,61 @@ def test_runner_backfills_without_legacy_mode_flag(scene, monkeypatch):
     assert _runner().run(['--apply']) == 0
     with app.app_context():
         assert ClinicOriginal.query.filter(ClinicOriginal.origin_ref.like(f'legacy:recording:{scene.done}:%')).count() == 1
+
+
+def test_runner_dry_run_enforces_read_only_transaction_and_pool_return(scene):
+    runner = _runner()
+    read_only_app = runner._backfill_app(False)
+    apply_app = runner._backfill_app(True)
+    backend = read_only_app.config["SQLALCHEMY_DATABASE_URI"].get_backend_name()
+
+    if backend == "sqlite":
+        assert read_only_app.config["SQLALCHEMY_DATABASE_URI"].query["mode"] == "ro"
+        assert apply_app.config["SQLALCHEMY_DATABASE_URI"].query["mode"] == "rw"
+        with read_only_app.app_context():
+            with pytest.raises(OperationalError, match="readonly"):
+                db.session.execute(
+                    Recording.__table__.update().where(Recording.id == scene.done).values(status='FAILED')
+                )
+            db.session.rollback()
+    elif backend == "postgresql":
+        assert read_only_app.config["SQLALCHEMY_ENGINE_OPTIONS"]["execution_options"]["postgresql_readonly"] is True
+        assert apply_app.config["SQLALCHEMY_ENGINE_OPTIONS"] == {}
+        with read_only_app.app_context():
+            assert db.session.execute(text("SHOW transaction_read_only")).scalar() == "on"
+            with pytest.raises(InternalError) as error:
+                db.session.execute(
+                    Recording.__table__.update().where(Recording.id == scene.done).values(status='FAILED')
+                )
+            assert error.value.orig.pgcode == "25006"
+            db.session.rollback()
+        # Connection returned to pool cleanly; next checkout re-applies read-only transaction.
+        with read_only_app.app_context():
+            assert db.session.execute(text("SHOW transaction_read_only")).scalar() == "on"
+            assert db.session.execute(text("SELECT 1")).scalar() == 1
+        with apply_app.app_context():
+            assert db.session.execute(text("SHOW transaction_read_only")).scalar() == "off"
+    else:
+        pytest.fail(f"unexpected backend {backend}")
+
+
+def test_backfill_app_dialect_checks(monkeypatch):
+    runner = _runner()
+
+    monkeypatch.setenv("SQLALCHEMY_DATABASE_URI", "sqlite:///:memory:")
+    assert runner._backfill_app(False) is None
+
+    for pg_uri in (
+        "postgresql://clinic:pw@127.0.0.1:5432/clinic_test",
+        "postgresql+psycopg2://clinic:pw@127.0.0.1:5432/clinic_test",
+    ):
+        monkeypatch.setenv("SQLALCHEMY_DATABASE_URI", pg_uri)
+        ro_app = runner._backfill_app(False)
+        rw_app = runner._backfill_app(True)
+        assert ro_app.config["SQLALCHEMY_ENGINE_OPTIONS"] == {"execution_options": {"postgresql_readonly": True}}
+        assert rw_app.config["SQLALCHEMY_ENGINE_OPTIONS"] == {}
+
+    monkeypatch.setenv("SQLALCHEMY_DATABASE_URI", "sqlite:///postgresql.db")
+    other_app = runner._backfill_app(False)
+    assert other_app.config["SQLALCHEMY_ENGINE_OPTIONS"] == {}
+    assert other_app.config["SQLALCHEMY_DATABASE_URI"].query["mode"] == "ro"

@@ -30,7 +30,9 @@ def _backfill_app(apply):
     # The full app runs migrations and the original-store sweep on import.
     app = Flask("src.app")
     url = make_url(os.environ.get("SQLALCHEMY_DATABASE_URI", "sqlite:////data/instance/transcriptions.db"))
-    if url.get_backend_name() == "sqlite":
+    engine_options = {}
+    backend = url.get_backend_name()
+    if backend == "sqlite":
         if not url.database or url.database == ":memory:":
             print("Error: backfill requires an existing database file.", file=sys.stderr)
             return None
@@ -38,7 +40,13 @@ def _backfill_app(apply):
             path = Path(app.instance_path, url.database).resolve()
             url = url.set(database=path.as_uri())
         url = url.update_query_dict({"uri": "true", "mode": "rw" if apply else "ro"})
-    app.config.update(SQLALCHEMY_DATABASE_URI=url, UPLOAD_FOLDER=os.environ.get("UPLOAD_FOLDER", "/data/uploads"))
+    elif backend == "postgresql" and not apply:
+        engine_options["execution_options"] = {"postgresql_readonly": True}
+    app.config.update(
+        SQLALCHEMY_DATABASE_URI=url,
+        SQLALCHEMY_ENGINE_OPTIONS=engine_options,
+        UPLOAD_FOLDER=os.environ.get("UPLOAD_FOLDER", "/data/uploads"),
+    )
     db.init_app(app)
     return app
 

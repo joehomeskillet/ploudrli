@@ -10,7 +10,8 @@
       "tests": [],
       "implementation_inputs": "Nach der Aufnahme begrenzt die Ansicht #/diktat/privat Text, Zusammenfassung und Word-Dokument auf eine schmale Spalte. Die dafür nötigen Scrollwege erschweren den Vergleich.",
       "deliverable": "Ab 1024 px stehen Transkription und Zusammenfassung neben dem Word-Dokument. Auf schmaleren Ansichten bleiben die Karten einspaltig und ohne seitliches Scrollen lesbar.",
-      "status": "implemented_locally",
+      "status": "passed",
+      "evidence": "clinic-evidence/staging-acceptance-2026-12-02.md#ux-privat-breite",
       "needs_production_access": false
     },
     {
