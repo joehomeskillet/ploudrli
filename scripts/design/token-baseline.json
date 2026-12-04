@@ -51,51 +51,51 @@
     },
     "static/css/queue.css": {
       "raw-color-fn": 3,
-      "raw-spacing": 33,
-      "raw-font-size": 23,
+      "raw-spacing": 20,
+      "raw-font-size": 15,
       "raw-radius": 5
     },
     "static/css/styles.css": {
-      "raw-hex": 399,
-      "raw-color-fn": 128,
-      "raw-radius": 94,
-      "raw-spacing": 254,
-      "raw-font-size": 108
+      "raw-hex": 326,
+      "raw-color-fn": 78,
+      "raw-radius": 52,
+      "raw-spacing": 157,
+      "raw-font-size": 58
     },
     "static/css/themes/cards.css": {
-      "raw-hex": 44,
-      "raw-color-fn": 39,
-      "raw-spacing": 82,
-      "raw-font-size": 16,
-      "raw-radius": 5
+      "raw-hex": 40,
+      "raw-color-fn": 32,
+      "raw-spacing": 33,
+      "raw-font-size": 3,
+      "raw-radius": 4
     },
     "static/css/themes/classic.css": {
       "raw-color-fn": 24,
       "raw-hex": 52,
-      "raw-font-size": 47,
-      "raw-spacing": 59,
-      "raw-radius": 31
+      "raw-spacing": 28,
+      "raw-font-size": 22,
+      "raw-radius": 11
     },
     "static/css/themes/desk.css": {
-      "raw-hex": 33,
+      "raw-hex": 31,
       "raw-color-fn": 5,
-      "raw-font-size": 52,
-      "raw-radius": 12,
-      "raw-spacing": 39
+      "raw-font-size": 21,
+      "raw-radius": 4,
+      "raw-spacing": 12
     },
     "static/css/themes/focus.css": {
       "raw-hex": 49,
       "raw-color-fn": 7,
-      "raw-spacing": 89,
-      "raw-radius": 34,
-      "raw-font-size": 36
+      "raw-radius": 16,
+      "raw-spacing": 52,
+      "raw-font-size": 23
     },
     "static/css/themes/workspace.css": {
       "raw-hex": 71,
-      "raw-color-fn": 40,
-      "raw-radius": 12,
-      "raw-font-size": 52,
-      "raw-spacing": 141
+      "raw-color-fn": 37,
+      "raw-radius": 4,
+      "raw-spacing": 42,
+      "raw-font-size": 10
     }
   }
 }

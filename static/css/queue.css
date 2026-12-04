@@ -97,32 +97,15 @@
     max-width: 360px;
     height: 20px;
     gap: 6px;
-    padding: 0 8px;
+    padding: 0 var(--ui-space-2);
     border-radius: 3px;
     box-shadow: none;
-    font-size: 12px;
+    font-size: var(--ui-label-min);
 }
 .queue-ind--status .queue-spin, .queue-ind--status .queue-ind__icon { font-size: 12px; }
 .queue-ind--status .queue-ind__chevron { font-size: 9px; }
 
 /* ---- 2. Dock and float ------------------------------------------------------ */
-
-/* At the foot of the recording list. The list above is the flexible part of
-   the column, so an open panel makes it shorter and nothing lies over it. */
-.queue-dock {
-    flex: none;
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    padding: 10px;
-    border-top: 1px solid var(--border-primary);
-}
-.queue-dock.is-open {
-    flex: 0 1 auto;
-    max-height: 54%;
-    padding: 8px;
-}
-.queue-dock:empty { display: none; }
 
 /* Under the top bar, while the recording list is collapsed */
 .queue-float {
@@ -165,9 +148,9 @@
     flex: none;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--ui-space-2);
     min-width: 0;
-    padding: 8px 8px 8px 12px;
+    padding: var(--ui-space-2) var(--ui-space-2) var(--ui-space-2) var(--ui-space-3);
     border-bottom: 1px solid var(--pop-hairline);
 }
 .queue-panel__head .queue-spin, .queue-panel__icon { flex: none; font-size: 18px; }
@@ -175,9 +158,9 @@
 .queue-panel__icon.is-ok { color: var(--type-success-fg); }
 .queue-panel__icon.is-error { color: var(--type-error-fg); }
 .queue-panel__title { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.queue-panel__title strong { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.queue-panel__title strong { font-size: var(--ui-font-control); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .queue-panel__title small {
-    font-size: 12px;
+    font-size: var(--ui-label-min);
     color: var(--text-secondary);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
@@ -196,7 +179,7 @@
     border-radius: var(--pop-radius-sm);
     background: transparent;
     color: var(--text-primary);
-    font-size: 12px;
+    font-size: var(--ui-label-min);
     font-weight: 600;
     letter-spacing: 0;
     text-transform: none;
@@ -234,7 +217,7 @@
     text-transform: uppercase;
     color: var(--text-secondary);
 }
-.queue-group:first-child .queue-group__head { margin-top: 4px; }
+.queue-group:first-child .queue-group__head { margin-top: var(--ui-space-1); }
 .queue-group__head.is-error { color: var(--type-error-fg); }
 .queue-group__count { flex: 1; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 
@@ -266,21 +249,21 @@
 .queue-row[data-tone="proc"] .queue-row__mark { background: var(--bg-processing-light); color: var(--text-processing-strong); }
 .queue-row[data-tone="ok"] .queue-row__mark { background: var(--bg-success-light); color: var(--text-success-strong); }
 .queue-row[data-tone="error"] .queue-row__mark { background: var(--type-error); color: var(--type-on); }
-.queue-row[data-tone="done"] .queue-row__mark { background: transparent; color: var(--type-success-fg); font-size: 16px; }
+.queue-row[data-tone="done"] .queue-row__mark { background: transparent; color: var(--type-success-fg); font-size: var(--ui-font-body); }
 .queue-row__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .queue-row__title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .queue-group[data-queue-group="done"] .queue-row__title { font-weight: 500; color: var(--text-secondary); }
 .queue-row__line {
     display: flex;
     align-items: baseline;
-    gap: 4px;
+    gap: var(--ui-space-1);
     min-width: 0;
-    font-size: 12px;
+    font-size: var(--ui-label-min);
     color: var(--text-secondary);
 }
 .queue-row__stage { flex: 0 1 auto; min-width: 0; font-weight: 600; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .queue-row__detail { flex: 0 100 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.queue-row__num { flex: none; margin-inline-start: auto; padding-inline-start: 8px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.queue-row__num { flex: none; margin-inline-start: auto; padding-inline-start: var(--ui-space-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .queue-row__line--failed { flex-direction: column; align-items: stretch; gap: 1px; }
 .queue-row__error { color: var(--type-error-fg); font-weight: 600; }
 .queue-row__reason {
@@ -295,7 +278,7 @@
     flex: none;
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--ui-space-1);
     margin-inline-start: auto;
     color: var(--type-warning-fg);
     white-space: nowrap;
@@ -336,7 +319,7 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 4px;
+    gap: var(--ui-space-1);
     padding: 22px 16px 24px;
     text-align: center;
     color: var(--text-secondary);
@@ -348,11 +331,7 @@
 
 @media (max-width: 767px) {
     /* The strip: at the foot of the list and above the player strip */
-    .queue-dock { padding: 8px 10px; border-top: 0; background: var(--ph-page, var(--bg-primary)); }
-    .queue-dock--recording { padding-top: 6px; }
-    .queue-ind--strip { height: 44px; font-size: 14px; box-shadow: var(--shadow-md); }
-    /* The New recording button of the list stays above the strip */
-    body.queue-minimized .ph-fab { bottom: calc(76px + var(--ph-safe-b)); }
+    .queue-ind--strip { height: 44px; font-size: var(--ui-font-control); box-shadow: var(--shadow-md); }
 
     /* The sheet */
     .queue-sheet { padding: 0 10px 8px; font-size: 14px; line-height: 1.4; }
@@ -364,9 +343,9 @@
     }
     .queue-sheet .queue-row { padding-block: 10px; }
     .queue-sheet .queue-row__line { font-size: 13px; }
-    .queue-sheet .queue-ibtn { width: 44px; height: 44px; font-size: 16px; }
+    .queue-sheet .queue-ibtn { width: 44px; height: 44px; font-size: var(--ui-font-body); }
     .queue-sheet .queue-tbtn { min-height: 36px; padding-inline: 12px; font-size: 13px; }
-    .queue-sheet .queue-row__mark { width: 32px; height: 32px; margin-top: 4px; }
+    .queue-sheet .queue-row__mark { width: 32px; height: 32px; margin-top: var(--ui-space-1); }
 }
 
 /* ---- 5. Reduced motion ------------------------------------------------------ */
