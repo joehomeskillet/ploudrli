@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { cellText, formatDateTime, WorklistView } from '../../../static/js/clinic/compose-worklist.js';
+import { cellText, formatDateTime, HOSTED_CSS, WorklistView } from '../../../static/js/clinic/compose-worklist.js';
 import { RecordingsView } from '../../../static/js/clinic/compose-recordings.js';
 import { WorklistFiltersPanel } from '../../../static/js/clinic/worklist-filters-ui.js';
 import { WorklistLayoutControls } from '../../../static/js/clinic/worklist-layout-ui.js';
@@ -47,6 +47,30 @@ describe('worklist list visuals', () => {
         const css = readFileSync('static/css/clinic-lists.css', 'utf8');
         expect(css).toMatch(/\.cl-body\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
         expect(css).toMatch(/\.cl-detail \.clinic-lease\s*\{[^}]*padding:/);
+    });
+
+    it('draws filter, refresh, preview and identifier actions as framed buttons', () => {
+        const css = readFileSync('static/css/clinic-lists.css', 'utf8');
+        const list = css.match(/\.v8-ui\.v8-ui \.clinic-list-page :is\(button\.record-list-link[\s\S]*?\n\}/);
+        expect(list).not.toBeNull();
+        expect(list[0]).toContain('border: 1px solid var(--line)');
+        expect(list[0]).toContain('background: var(--surface)');
+        expect(list[0]).toContain('border-radius: 8px');
+        expect(list[0]).toContain('padding: 0 12px');
+        expect(list[0]).toContain('text-decoration: none');
+        expect(list[0]).toContain('min-height: var(--ui-touch-min)');
+        expect(list[0]).not.toContain('underline');
+        const summary = css.match(/\.cl-id-disclosure > summary \{[\s\S]*?\n\}/);
+        expect(summary[0]).toContain('border: 1px solid var(--line)');
+        expect(summary[0]).toContain('min-height: var(--ui-touch-min)');
+        expect(summary[0]).not.toContain('underline');
+        const actions = HOSTED_CSS.split('\n').filter((line) => /\.cl-(open-title|preview|id-disclosure)/.test(line)).join('\n');
+        expect(actions).toContain('border:1px solid var(--line)');
+        expect(actions).toContain('background:var(--surface)');
+        expect(actions).toContain('text-decoration:none');
+        expect(actions).toContain('min-height:48px');
+        expect(actions).not.toContain('text-decoration:underline');
+        expect(actions).not.toContain('border:0');
     });
 
     it('uses tokens only in the list stylesheet and the templates', () => {
