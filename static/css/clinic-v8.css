@@ -220,6 +220,10 @@
 .v8-ui .recorder-capture-time .recorder-elapsed{color:var(--ui-text)}
 .v8-ui .recorder-capture-choices{font-size:.875rem;text-align:start;color:var(--ui-text-muted)}
 .v8-ui .recorder-capture-choices p{margin:0}
+.v8-ui [data-testid="clinic-recorder-home"] .button.primary{font-size:1rem}
+.v8-ui .recorder-blocked-reason{margin:.5rem 0 0;font-size:1rem;line-height:1.4;color:var(--v8-text);overflow-wrap:anywhere}
+.v8-ui #clinic-open-take-facts{font-size:1rem;overflow-wrap:anywhere}
+.v8-ui #clinic-open-take-facts p{margin:0 0 .5rem}
 .v8-ui .recorder-list-type{color:var(--ui-text-muted)}
 .v8-ui .recorder-list-type .record-subtitle-item{display:inline-block;margin-inline-end:var(--ui-space-2)}
 .v8-ui .recorder-list-type svg{display:inline-block;inline-size:1em;block-size:1em;vertical-align:-.12em}
@@ -235,7 +239,7 @@
 .v8-ui .recorder-settings-fields{display:grid;justify-items:center;gap:var(--ui-space-2)}
 .v8-ui .recorder-routing{display:inline-flex;justify-content:center;align-items:center;gap:var(--ui-space-1);color:var(--ui-text-muted)}
 .v8-ui .recorder-routing svg{flex:none}
-.v8-ui .recorder-purpose .recorder-routing{font-size:.75rem;font-weight:500}
+.v8-ui .recorder-purpose .recorder-routing{font-size:.75rem;font-weight:500;overflow-wrap:break-word;hyphens:manual}
 .v8-ui .recorder-review-body,.v8-ui .recorder-review-content,.v8-ui .recorder-complete{display:grid;gap:var(--ui-space-3);min-inline-size:0}
 .v8-ui .recorder-review-content audio{inline-size:100%}
 .v8-ui .recorder-review-content .field{max-inline-size:100%}

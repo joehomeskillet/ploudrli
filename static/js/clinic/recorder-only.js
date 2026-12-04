@@ -1,3 +1,13 @@
+import { formatAudioDuration } from './worklist-ui.js';
+
+function openRecordingFacts(item, time) {
+    const when = time && time !== '–' ? time : '';
+    const ms = Number(item.duration_ms);
+    const duration = Number.isFinite(ms) ? formatAudioDuration(Math.round(ms / 1000)) : '';
+    const facts = [when ? 'Uhrzeit ' + when : '', duration ? 'Dauer ' + duration : ''].filter(Boolean).join(' · ');
+    return { when, duration, facts };
+}
+
 export function watchRecorderOnly(matchMedia, update) {
     // Match the lower side of Tailwind's md breakpoint, including fractional widths.
     const narrow = matchMedia('(width < 768px)');
@@ -43,13 +53,16 @@ export async function loadOpenRecordings(client, userId, isCurrent) {
                 const source = { recorded: 'Aufgenommen', created: 'Erstellt', imported: 'Importiert' }[item.time_source];
                 const stamp = time === '–' ? day : day + ' um ' + time;
                 const label = source ? source + ': ' + stamp : stamp;
+                const facts = openRecordingFacts(item, time);
                 if (isPrivateRecordingType(recordingType)) {
                     rows.set(item.dictation_id, { id: item.dictation_id, recordingType,
-                        title: item.own_title || RECORDING_TYPES[recordingType], label, canSend: false });
+                        title: item.own_title || RECORDING_TYPES[recordingType], label, canSend: false,
+                        saved: true, ...facts });
                     return;
                 }
                 const canSend = detail?.outcome === 'ok' && detail.data?.allowed_actions?.includes('send') === true;
-                rows.set(item.dictation_id, { id: item.dictation_id, label, canSend, recordingType });
+                rows.set(item.dictation_id, { id: item.dictation_id, label, canSend, recordingType,
+                    saved: false, ...facts });
             });
         }
         const next = result.data.next_cursor;

@@ -62,6 +62,24 @@ const EDITOR_OPEN_MS = 1500;
 const SELF_CORRECTION_LABEL = 'Selbst korrigieren';
 const isSelfCorrectionLabel = (label) => label === SELF_CORRECTION_LABEL || label?.startsWith(SELF_CORRECTION_LABEL + ' (');
 const NO_SECRETARIAT = 'Kein Sekretariat hinterlegt – wird nur als Entwurf gespeichert. Nichts wird gesendet.';
+const SENDS_TO_SECRETARIAT = 'Geht nach dem Speichern automatisch an:';
+
+/** Drop the account list the server appends as " (name, name)". */
+export function secretariatName(label) {
+    // shortcut: a secretariat name that itself ends in parentheses is cut; upgrade when pool names can contain parentheses.
+    if (typeof label !== 'string') return '';
+    const trimmed = label.trim();
+    return trimmed.replace(/\s*\([^)]*\)\s*$/, '').trim() || trimmed;
+}
+
+/** Owner B1: «Beenden und speichern» only when stopping stores the recording at once. */
+export function stopActionLabel({ privateTake, mobileDestination } = {}) {
+    if (privateTake) return 'Beenden und speichern';
+    const destination = typeof mobileDestination === 'string' ? mobileDestination : '';
+    if (destination.startsWith(SENDS_TO_SECRETARIAT)) return 'Beenden und senden';
+    if (destination.startsWith('Kein Sekretariat')) return 'Beenden und speichern';
+    return 'Aufnahme beenden';
+}
 
 function swissDeadline(value) {
     return value?.split('-').reverse().join('.') || '';
@@ -1532,7 +1550,7 @@ export function createRecordingViewController(options) {
                 : asrStatus === 'FAILED' ? 'Text konnte nicht erstellt werden · Aufnahme gespeichert'
                 : textPending ? 'Text wird erstellt' : '',
             textPending,
-            mobileDestination: secretariat ? `Geht nach dem Speichern automatisch an: ${secretariat.label}`
+            mobileDestination: secretariat ? `${SENDS_TO_SECRETARIAT} ${secretariat.label}`
                 : !starting && !s.recordingType && routing ? '' : NO_SECRETARIAT,
             saveStatus: phase() === 'sending' ? 'Wird gespeichert …' : '',
             mobileCompletion: saveConfirmed && mobileDelivery !== null,
@@ -1886,7 +1904,7 @@ const RECORDER_REVIEW = `
       <template v-else>${ENVELOPE_ICON}</template>
       {{ m.savedRouting }}
     </p>
-    <p v-if="m.phase === 'submitted' && m.confirmedTarget" data-testid="saved-destination">Versandziel: {{ m.confirmedTarget }}</p>
+    <p v-if="m.phase === 'submitted' && m.confirmedTarget" data-testid="saved-destination">Versandziel: {{ secretariatName(m.confirmedTarget) }}</p>
     <p v-if="m.savedText" role="status" data-testid="saved-text">{{ m.savedText }}</p>
     <p v-if="m.textPending" class="hint">${BACKGROUND_TRANSCRIPTION_HINT}</p>
     <p v-if="reviewDuration" data-testid="receipt-duration">Aufnahmedauer {{ reviewDuration }}</p>
@@ -1969,7 +1987,7 @@ export const RECORDING_TEMPLATE = `
          v-if="m.uploadPercent !== null && status === c.text.sendingBytes" data-testid="upload-percent" aria-hidden="true"
          style="font-variant-numeric: tabular-nums">{{ ' ' + m.uploadPercent + ' %' }}</span><span
          v-if="m.slowUpload" data-testid="upload-slow" style="display: block; margin-top: var(--ui-space-2)">{{ m.slowUpload }}</span>
-      <span v-if="m.confirmedTarget" data-testid="send-receipt" style="display: block; font-size: 1rem; font-weight: normal; overflow-wrap: anywhere">{{ ' Ziel: ' + m.confirmedTarget }}</span>
+      <span v-if="m.confirmedTarget" data-testid="send-receipt" style="display: block; font-size: 1rem; font-weight: normal; overflow-wrap: anywhere">{{ ' Ziel: ' + secretariatName(m.confirmedTarget) }}</span>
     </p>
     <button v-if="m.mode === 'file' && m.canChangeSpeechRecognition" type="button" role="switch" data-testid="recognition-switch"
             class="button quiet focus-visible:outline focus-visible:outline-2 focus-visible:outline-ui-text"
@@ -2005,8 +2023,8 @@ export const RECORDING_TEMPLATE = `
                       <path :d="purposeIcons[type.id]" />
                     </svg>
                     <span lang="de" class="recorder-purpose-label">{{ type.label }}</span>
-                    <small v-if="type.id !== 'bericht' || !recorderOnly" class="recorder-routing">
-                      <template v-if="type.id === 'bericht'">${ENVELOPE_ICON} Ans Sekretariat</template>
+                    <small class="recorder-routing">
+                      <template v-if="type.id === 'bericht'">${ENVELOPE_ICON} {{ recorderOnly ? 'geht ans Sekretariat' : 'Ans Sekretariat' }}</template>
                       <template v-else>${LOCK_ICON} Nur für mich · wird nicht gesendet</template>
                     </small>
                   </span>
@@ -2028,7 +2046,7 @@ export const RECORDING_TEMPLATE = `
             </fieldset>
             <p id="crv-start-destination" class="recorder-start-destination" aria-live="polite">
               <template v-if="chosenType !== 'bericht'">${LOCK_ICON} Nur für mich · wird nicht gesendet</template>
-              <template v-else>{{ m.mobileDestination }}</template>
+              <template v-else>{{ secretariatName(m.mobileDestination) }}</template>
             </p>
             <button type="button" class="button recorder-primary recorder-start" data-testid="rec-begin"
                     :aria-keyshortcuts="shortcuts.start" :disabled="!m.starting && !captureReady"
@@ -2084,7 +2102,7 @@ export const RECORDING_TEMPLATE = `
             </label>
             <div v-if="selectedType" class="recorder-capture-choices">
               <p data-testid="recording-type">{{ selectedType.label }}<template v-if="m.privateTake"> · Nur für mich</template></p>
-              <p v-if="!m.privateTake && m.mobileDestination">{{ m.mobileDestination }}</p>
+              <p v-if="!m.privateTake && m.mobileDestination">{{ secretariatName(m.mobileDestination) }}</p>
               <p data-testid="capture-recognition">Automatische Textumwandlung: {{ m.useSpeechRecognition ? 'Ja' : 'Nein' }}</p>
             </div>
           </div>
@@ -2100,7 +2118,7 @@ export const RECORDING_TEMPLATE = `
               <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons.resume" /></svg>{{ labels.resume }}
             </button>
             <button type="button" class="button" :class="{ 'recorder-primary': m.phase === 'recording' }" data-testid="rec-stop" :aria-keyshortcuts="shortcuts.stop" @click="c.stop()">
-              <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons.stop" /></svg>{{ labels.stop }}
+              <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons.stop" /></svg>{{ stopLabel }}
             </button>
             <button v-if="m.phase === 'recording'" type="button" class="button recorder-pause" data-testid="rec-pause"
                     :aria-keyshortcuts="shortcuts.pause" @click="c.pause()">
@@ -2250,6 +2268,9 @@ export const RECORDING_TEMPLATE = `
               data-testid="edit-created-audio" @click="openAudioEdits">Audio bearbeiten</button>
     </div>
   </div>
+  <teleport v-if="showOpenTakeFacts" to="#clinic-open-take-facts">
+    <p data-testid="open-take-facts">{{ startedClock ? 'Uhrzeit ' + startedClock + ' · ' : '' }}Dauer {{ elapsed }}</p>
+  </teleport>
 </section>`;
 
 
@@ -2343,6 +2364,18 @@ export const RecordingView = {
             restoreTake: c.restoreTake,
         });
         const m = V.computed(() => (tick.value, c.model()));
+        const stopLabel = V.computed(() => stopActionLabel(m.value));
+        const startedClock = V.computed(() => {
+            const match = /^Diktat \d{2}\.\d{2}\.\d{4} (\d{2}:\d{2})$/.exec(m.value.title || '');
+            return match ? match[1] : '';
+        });
+        const factsTick = V.ref(0);
+        V.watch?.(() => props.active, () => { V.nextTick(() => { factsTick.value += 1; }); });
+        const showOpenTakeFacts = V.computed(() => {
+            factsTick.value;
+            return recorderOnly.value && props.active === false && ['recording', 'paused'].includes(m.value.phase)
+                && typeof document !== 'undefined' && !!document.getElementById('clinic-open-take-facts');
+        });
         V.watch?.(authorized, () => c.handmic.sync());
         const root = V.ref(null);
         const filePicker = V.ref(null);
@@ -2657,6 +2690,7 @@ export const RecordingView = {
             finishDurationProbe,
             shortcuts,
             labels: LABELS,
+            stopLabel, secretariatName, showOpenTakeFacts, startedClock,
             icons: ICON_PATHS,
             recordingTypes,
             localPicker,
@@ -2759,6 +2793,7 @@ export const ReportSend = {
         V.onBeforeUnmount(() => { off(); void c.dispose(); });
         return {
             c, m, canSend, canLeave, targetExpanded, targetPicker, rememberTarget, Protection, protection, completion,
+            secretariatName,
             reloadDraft, toggleTarget, sendReviewed,
         };
     },
@@ -2770,7 +2805,7 @@ export const ReportSend = {
     <p role="status" data-testid="saved-routing">{{ m.savedRouting }}</p>
     <p v-if="m.savedText" role="status" data-testid="saved-text">{{ m.savedText }}</p>
     <p v-if="m.textPending" class="hint">${BACKGROUND_TRANSCRIPTION_HINT}</p>
-    <p v-if="m.confirmedTarget">{{ m.confirmedTarget }}</p>
+    <p v-if="m.confirmedTarget">{{ secretariatName(m.confirmedTarget) }}</p>
     <p v-if="m.duration">Dauer {{ m.duration }}</p>
     <div class="recorder-complete-actions">
       <button type="button" class="button primary" @click="$emit('again')">Weitere Aufnahme starten</button>
