@@ -660,6 +660,7 @@ const LiveBody = {
         const registerSwitch = V.inject?.('clinicUserSwitch', null);
         let unregisterSwitch;
         const LiveHandoff = V.defineAsyncComponent?.(() => import('./live-handoff-ui.js').then((mod) => mod.LiveHandoff));
+        const LiveFloatControl = V.defineAsyncComponent?.(() => import('./live-float-ui.js').then((mod) => mod.LiveFloatControl));
         const SessionVocabularyReview = V.defineAsyncComponent?.(() =>
             import('./vocabulary-review-ui.js').then((mod) => mod.SessionVocabularyReview));
         const client = props.client || createClinicApiClient();
@@ -786,7 +787,7 @@ const LiveBody = {
         return { c, state, actions, pending, confirmed, local, controlsPinned, toggleControlsPin, handoffLocked, submitted, openCorrection,
             cleared, restoreButton, workspaceTitle, transferContext, finishTransfer, restoreWorkspace,
             showHandoff, handoffReady, FOCUS, DISABLED, box, TEXT, ICON_PATHS,
-            client, userId, controls, reviewOpen, dismissReview, SessionVocabularyReview, LiveHandoff };
+            client, userId, controls, reviewOpen, dismissReview, SessionVocabularyReview, LiveHandoff, LiveFloatControl };
     },
     template: `
 <section class="clinic-live-view v8-page" data-testid="clinic-live-view" aria-labelledby="clv-title" :data-phase="state.phase" style="width: 100%; max-width: 1440px; margin-inline: auto">
@@ -843,6 +844,11 @@ const LiveBody = {
             {{ a.label }}
           </button>
         </template>
+        <component :is="LiveFloatControl" v-if="LiveFloatControl" :controller="c" :client="client" :dictation-id="state.dictationId"
+          :vue="vue" :draft-title="draftTitle" :draft-session="draftSession"
+          :bound="!!draftSession?.position" :uncertain="!!draftSession?.uncertain"
+          :has-draft-session="!!draftSession" :pending="pending" :handoff-locked="handoffLocked" :review-open="reviewOpen"
+          :draft-busy="draftBusy" :submitted="submitted" />
         <button v-if="draftSession" type="button" class="button" data-testid="live-pin-controls"
                 style="min-width: 48px; min-height: 48px" :style="FOCUS"
                 :aria-pressed="controlsPinned" @click="toggleControlsPin">
