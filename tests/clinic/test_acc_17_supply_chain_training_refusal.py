@@ -211,14 +211,7 @@ def _process(job_id):
 
 @pytest.mark.parametrize("compress_uploads", [
     pytest.param(False, id="pcm-upload"),
-<<<<<<< HEAD
-    pytest.param(True, id="default-compression", marks=pytest.mark.xfail(
-        strict=True, raises=AssertionError,
-        reason="recording_ingestion.py transcodes the WAV to MP3 by default; clinic_stub accepts only PCM WAV",
-    )),
-=======
     pytest.param(True, id="default-compression"),
->>>>>>> fix/acc17-supply-chain
 ])
 def test_t_056_dev_mock_upload_runs_through_the_real_queue(
     local_user, wav_bytes, monkeypatch, compress_uploads,
@@ -280,11 +273,6 @@ def test_t_057_licenses_hashes_dependency_scan_and_unresolved_pin(sealed_model_b
     assert "pip-audit --disable-pip --require-hashes" in audit
 
 
-<<<<<<< HEAD
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="templates/account.html links the repository root without the running fork commit")
-=======
->>>>>>> fix/acc17-supply-chain
 def test_t_057_source_offer_identifies_this_fork_commit(local_user):
     client, _ = local_user
     page = client.get("/account")
@@ -298,11 +286,6 @@ def test_t_057_source_offer_identifies_this_fork_commit(local_user):
     assert source[1] in (f"{FORK_URL}/tree/{commit}", f"{FORK_URL}/commit/{commit}"), source[1]
 
 
-<<<<<<< HEAD
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="src/app.py and initialize_config start production even with unresolved artifact pins")
-=======
->>>>>>> fix/acc17-supply-chain
 def test_t_057_production_rejects_unresolved_artifact_pins_at_startup(tmp_path):
     child = _boot_production(tmp_path, "openai_whisper")
     status = next((line for line in child.stdout.splitlines() if line.startswith("LOGIN_STATUS ")), None)
@@ -386,11 +369,6 @@ def test_x4_021_no_vendor_artifacts_in_repository(tracked):
             assert not any(name in instruction.lower() for name in legacy_names)
 
 
-<<<<<<< HEAD
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="Dockerfile COPY . . includes a local 02_Originalartefakte directory if present")
-=======
->>>>>>> fix/acc17-supply-chain
 def test_x4_021_build_excludes_original_archive_from_copy_context():
     if re.search(r"^COPY\s+\.\s", _read(ROOT / "Dockerfile"), re.M):
         excludes = set(_read(ROOT / ".dockerignore").splitlines())
