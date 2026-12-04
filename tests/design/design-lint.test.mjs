@@ -68,6 +68,22 @@ describe('design-lint', () => {
         expect(r.lines).toEqual([expect.stringMatching(/^static\/css\/app\.css:4 raw-color-fn/)]);
     });
 
+    it('behält eine unveränderte Altlast im Kontext und meldet die neue Zeile', () => {
+        const repeated = '.a { margin: 0; }\n';
+        const legacy = '.legacy { padding: 9px; }\n';
+        const moved = '.c { margin: 0; }\n';
+        put('static/css/app.css', repeated + legacy + repeated + moved);
+        git('add', 'static/css/app.css');
+        git('commit', '-q', '-m', 'CSS-Altbestand');
+        git('update-ref', 'refs/remotes/fork/dev', 'HEAD');
+        git('config', 'diff.algorithm', 'histogram');
+
+        put('static/css/app.css', repeated + moved + legacy + repeated + '.new { margin: 5px; }\n');
+        const r = lint('--base=fork/dev');
+        expect(r.code).toBe(1);
+        expect(r.lines).toEqual([expect.stringMatching(/^static\/css\/app\.css:5 raw-spacing/)]);
+    });
+
     it('erfasst neue ungetrackte Dateien', () => {
         put('templates/new.html', '<div>\n<button style="border-radius: 6px">x</button>\n</div>\n');
         const r = lint('--base=fork/dev');
