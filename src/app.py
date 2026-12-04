@@ -973,8 +973,8 @@ def register_clinic_worklist(flask_app):
         value = value if value.tzinfo else value.replace(tzinfo=timezone.utc)
         return value.astimezone(timezone.utc).isoformat().replace('+00:00', 'Z')
 
-    def load_entries(actor):
-        return worklist_entries.load_entries(actor)
+    def load_entries(actor, **kwargs):
+        return worklist_entries.load_entries(actor, **kwargs)
 
     def layout_policy(_actor):
         return routes_worklist._DEFAULT_LAYOUT, routes_worklist.layout_columns(worklist_entries.active_metadata_fields())
