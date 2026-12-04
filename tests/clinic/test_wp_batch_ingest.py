@@ -1,7 +1,10 @@
 """Bounded multi-file import (w035). Synthetic bytes only; authorization is injected."""
 from __future__ import annotations
 
+import hashlib
+import json
 import uuid
+from io import BytesIO
 
 import pytest
 
@@ -9,9 +12,10 @@ from src.app import app, db
 from src.clinic import batch_ingest as bi
 from src.clinic.batch_ingest import BatchFile, BatchIngestError, ingest_batch
 from src.clinic.ingest import IngestError, IngestService
+from src.clinic.migration_import_intent_metadata import legacy_metadata
 from src.clinic.models import ClinicDictation, ClinicOriginal
 from src.clinic.revisions import history
-from src.models import Recording, User
+from src.models import ProcessingJob, Recording, User
 
 
 def _wav(tag: bytes) -> bytes:
@@ -62,6 +66,68 @@ def test_each_file_gets_own_key_and_outcome(ctx):
     assert out[0].import_key != out[1].import_key
     assert out[0].original_id != out[1].original_id
     assert out[0].dictation_id != out[1].dictation_id
+
+
+def test_batch_keeps_each_filename_as_title_and_asr_filename(ctx):
+    author = ctx[1]
+    files = [
+        BatchFile("alpha.wav", _wav(b"alpha"), author),
+        BatchFile("beta.dss", b"\x02dss" + bytes(508), author),
+    ]
+    outcomes = _run(ctx, files, batch="filenames")
+    assert [outcome.status for outcome in outcomes] == [bi.STORED, bi.STORED]
+    assert outcomes[0].dictation_id != outcomes[1].dictation_id
+    for outcome, name in zip(outcomes, ("alpha.wav", "beta.dss")):
+        dictation = db.session.get(ClinicDictation, outcome.dictation_id)
+        assert db.session.get(Recording, dictation.recording_id).title == name
+        original = db.session.get(ClinicOriginal, outcome.original_id)
+        source_id = int(original.origin_ref.split(":")[2])
+        job = ProcessingJob.query.filter_by(recording_id=source_id, job_type="transcribe").one()
+        assert (job.recording.title, job.recording.original_filename) == (name, name)
+
+
+@pytest.mark.parametrize("filename", ["", "   "])
+def test_batch_rejects_file_without_usable_name(ctx, filename):
+    before = ClinicDictation.query.count()
+    outcome, = _run(ctx, [BatchFile(filename, _wav(b"empty-name"), ctx[1])])
+    assert (outcome.status, outcome.code) == (bi.REJECTED, "bad_name")
+    assert outcome.original_id is None and outcome.dictation_id is None
+    assert ClinicDictation.query.count() == before
+
+
+def test_long_batch_filename_stays_complete_in_asr_and_receipt(ctx):
+    filename = "a" * 205 + ".wav"
+    outcome, = _run(ctx, [BatchFile(filename, _wav(b"long-name"), ctx[1])])
+    assert outcome.status == bi.STORED
+    dictation = db.session.get(ClinicDictation, outcome.dictation_id)
+    assert db.session.get(Recording, dictation.recording_id).title == "a" * 200
+    job = ProcessingJob.query.filter_by(user_id=ctx[1], job_type="transcribe").one()
+    assert job.recording.original_filename == filename
+    assert json.loads(db.session.get(ClinicOriginal, outcome.original_id).receipt)["origin_ref"] == filename
+
+
+@pytest.mark.parametrize(("origin", "origin_ref", "title", "asr_filename"), [
+    ("batch", "source.wav", "Kliniktitel", "source.wav"),
+    ("agent", "agent:fixture", None, "Diktat.wav"),
+])
+def test_import_filename_and_metadata_title(ctx, origin, origin_ref, title, asr_filename):
+    service, author, _o, _d = ctx
+    data = _wav(b"metadata")
+    metadata = legacy_metadata()
+    if title is not None:
+        metadata["title"] = {"op": "set", "value": title}
+    receipt = service.store_original(
+        BytesIO(data), declared_sha256=hashlib.sha256(data).hexdigest(), declared_size=len(data),
+        origin=origin, origin_ref=origin_ref, author_user_id=author, idempotency_key=f"metadata:{origin}",
+        intent_metadata=metadata,
+    )
+    dictation = db.session.get(ClinicDictation, receipt.dictation_id)
+    assert db.session.get(Recording, dictation.recording_id).title == title
+    job = ProcessingJob.query.filter_by(user_id=author, job_type="transcribe").one()
+    assert (job.recording.title, job.recording.original_filename) == (title, asr_filename)
+    original = db.session.get(ClinicOriginal, receipt.original_id)
+    assert original.origin_ref == f"upload:recording:{job.recording_id}:time=upload"
+    assert json.loads(original.receipt)["origin_ref"] == origin_ref
 
 
 def test_mixed_batch_keeps_good_files(ctx):
