@@ -6,17 +6,25 @@ const ok = (data) => ({ outcome: 'ok', data });
 const binding = (revision) => ({ original_version_id: 'audio', transcript_revision_id: revision,
     context_revision_id: 'context', text_sha256: 'hash' });
 const releasePaths = ['/api/clinic/v1/dictations/dictation/leases', '/api/clinic/v1/dictations/dictation/releases'];
-const outputPaths = [...releasePaths, '/dictations/dictation/output-targets'];
+const outputPaths = [...releasePaths, '/dictations/dictation/output-targets?file_formats=all', '/preferences/output'];
+const fileTarget = (id) => ({ id, channel: 'file', available: true });
 
-function setup({ active = 'reviewed', released = 'reviewed', refusal, empty = false } = {}) {
+function setup({ active = 'reviewed', released = 'reviewed', refusal, empty = false, formats = [], targets, clipboard } = {}) {
+    const listed = empty ? [] : (targets || [
+        fileTarget('txt'), fileTarget('docx'), fileTarget('pdf'),
+        { id: 'kis', channel: 'kis', available: true },
+    ]);
     const client = { request: vi.fn(async (path, options) => {
         if (path.endsWith('/leases')) return ok({ held: true, lease_id: 'lease', generation: 1 });
         if (path.endsWith('/releases')) return refusal || ok({ transcript_revision_id: released });
-        if (path.endsWith('/output-targets')) return ok({ released_revision_id: active, targets: empty ? [] : [
-            ...['txt', 'docx', 'pdf'].map((id) => ({ id, channel: 'file', available: true })),
-            { id: 'kis', channel: 'kis', available: true },
-        ] });
+        if (path.includes('/output-targets')) return ok({ released_revision_id: active, targets: listed });
+        if (path === '/preferences/output') return ok({ version: 1, formats, open_after_export: false });
+        if (path.includes('/clipboard/')) {
+            if (path.endsWith('/outcome')) return ok({ status: 'recorded' });
+            return ok({ 'text/plain': 'Text', 'text/html': '<p>Text</p>', revision_id: released });
+        }
         if (options?.body.format === 'txt') return ok({ id: 'txt-job', status: 'ready' });
+        if (options?.body.format === 'rtf') return { outcome: 'validation' };
         if (options?.body.format === 'docx') return { outcome: 'validation' };
         throw new Error(`Unexpected request: ${path}`);
     }) };
@@ -26,7 +34,7 @@ function setup({ active = 'reviewed', released = 'reviewed', refusal, empty = fa
             binding: { release: binding(revision) }, allowedActions: ['release'] });
     }
     load('reviewed', 3);
-    const c = createFinishOptionsController({ workflow, client });
+    const c = createFinishOptionsController({ workflow, client, clipboard });
     const check = () => { c.state.content = c.state.context = true; };
     const paths = () => client.request.mock.calls.map(([path]) => path);
     return { c, check, client, load, paths };
@@ -68,8 +76,36 @@ it('requires separate selections and uses the same released revision with distin
         { revision_id: 'reviewed', format: 'txt' }, { revision_id: 'reviewed', format: 'docx' },
     ]);
     expect(c.state.step).toBe('done');
-    expect(c.state.results.txt).toMatchObject({ phase: 'ready', job: { id: 'txt-job' } });
-    expect(c.state.results.docx).toMatchObject({ phase: 'validation', job: null });
+    expect(c.state.results.txt).toMatchObject({ phase: 'ready', label: 'Datei erzeugt', job: { id: 'txt-job' } });
+    expect(c.state.results.docx).toMatchObject({ phase: 'validation', label: 'Die Ausgabe wurde abgelehnt.', job: null });
+});
+
+it('preselects saved formats and never offers kis, even when one target fails', async () => {
+    const writeText = vi.fn(async () => {});
+    const targets = [
+        { id: 'clipboard', channel: 'clipboard', available: true, revision_id: 'reviewed', binding: 'released' },
+        fileTarget('txt'), fileTarget('rtf'), fileTarget('docx'), fileTarget('odt'), fileTarget('pdf'),
+        { id: 'kis', channel: 'kis', available: true },
+        { id: 'kis_draft', channel: 'kis_draft', available: true },
+    ];
+    const { c, check, paths } = setup({
+        formats: ['clipboard', 'txt', 'kis_draft', 'formatted'], targets, clipboard: { writeText },
+    });
+    c.open();
+    check();
+    await c.release(true);
+    expect(c.state.targets.map(({ id }) => id)).toEqual(['clipboard', 'txt', 'rtf', 'docx']);
+    expect(c.state.selected).toEqual({ clipboard: true, txt: true });
+    expect(paths().some((path) => path.includes('kis'))).toBe(false);
+    c.state.selected.rtf = true;
+    await c.exportSelected();
+    expect(writeText).toHaveBeenCalledWith('Text');
+    expect(c.state.results.clipboard).toMatchObject({ phase: 'copied', label: 'In die Zwischenablage kopiert.' });
+    expect(c.state.results.txt).toMatchObject({ phase: 'ready', label: 'Datei erzeugt' });
+    expect(c.state.results.rtf).toMatchObject({ phase: 'validation', label: 'Die Ausgabe wurde abgelehnt.' });
+    expect(c.state.results.kis).toBeUndefined();
+    expect(c.state.results.kis_draft).toBeUndefined();
+    expect(c.state.step).toBe('done');
 });
 
 it.each([{ active: 'different' }, { released: 'different' }, { empty: true }])('does not export when no bound targets are presented (%j)', async (fixture) => {
