@@ -3,6 +3,9 @@ import { createClinicApiClient } from './api-client.js';
 export const PATH = '/admin/keycloak';
 export const API_PATH = '/api/clinic/v1/admin/keycloak';
 
+// Gleiches Fensterereignis wie in admin-other-services.js: eine Hauptaktion auf «Andere Dienste».
+const SECTION_EVENT = 'clinic-admin-section-dirty';
+
 export const DIRECTORY_STATUS_LABEL = {
     ok: 'Verzeichnis lesbar',
     unavailable: 'Verzeichnis nicht erreichbar',
@@ -166,6 +169,14 @@ export const KeycloakAdmin = {
         const conflict = ref(false);
         const uncertain = ref(false);
         const dirty = computed(() => loaded.value && !sameMappings(draft.value, baseline.value));
+        const yielded = ref(false);
+        const leads = computed(() => dirty.value && !yielded.value);
+        const onSection = (event) => { if (event.detail.section !== 'keycloak') yielded.value = event.detail.dirty; };
+        function announce() {
+            yielded.value = false;
+            globalThis.dispatchEvent?.(new CustomEvent(SECTION_EVENT, { detail: { section: 'keycloak', dirty: dirty.value } }));
+        }
+        globalThis.addEventListener?.(SECTION_EVENT, onSection);
         const directoryClosed = computed(() => loaded.value && view.value && view.value.directory_status === 'unavailable');
         const writeLocked = computed(() => busy.value || !loaded.value || directoryClosed.value || conflict.value);
         const showReload = computed(() => Boolean(loadError.value || conflict.value || uncertain.value || directoryClosed.value));
@@ -214,6 +225,7 @@ export const KeycloakAdmin = {
             loadError.value = '';
             conflict.value = false;
             uncertain.value = false;
+            announce();
         }
 
         function note(text, alert) {
@@ -270,18 +282,21 @@ export const KeycloakAdmin = {
                 return;
             }
             draft.value = [...draft.value, next];
+            announce();
             note('', false);
         }
 
         function removeMapping(id, target) {
             if (writeLocked.value) return;
             draft.value = draft.value.filter((row) => !(row.group_id === id && row.target_id === target));
+            announce();
             note('', false);
         }
 
         function discard() {
             if (busy.value || !dirty.value || uncertain.value) return;
             draft.value = baseline.value.map((row) => ({ ...row }));
+            announce();
             note('', false);
         }
 
@@ -315,9 +330,12 @@ export const KeycloakAdmin = {
         }
 
         onMounted(() => { load(); });
-        onBeforeUnmount(() => { if (ownsClient) client.switchContext({ accountId: 'leave' }); });
+        onBeforeUnmount(() => {
+            globalThis.removeEventListener?.(SECTION_EVENT, onSection);
+            if (ownsClient) client.switchContext({ accountId: 'leave' });
+        });
         return {
-            loaded, busy, dirty, loadError, message, messageAlert, conflict, uncertain, writeLocked, showReload,
+            loaded, busy, dirty, leads, loadError, message, messageAlert, conflict, uncertain, writeLocked, showReload,
             issuerText, clientText, admissionText, directoryText, directoryWarning,
             groups, targets, rows, groupId, targetId,
             chooseGroup, chooseTarget, addMapping, removeMapping, discard, save, load, reload,
@@ -396,7 +414,8 @@ export const KeycloakAdmin = {
             <button type="submit" class="btn btn--ghost btn--lg min-h-12" data-testid="kc-add" :disabled="writeLocked || !groupId || !targetId">Zuordnung hinzufügen</button>
         </form>
         <div class="actions">
-            <button type="button" class="btn btn--primary btn--lg min-h-12" data-testid="kc-save" :disabled="writeLocked || !dirty" @click="save">Zuordnungen speichern</button>
+            <button v-if="leads" type="button" class="btn btn--primary btn--lg min-h-12" :class="{ primary: true }" data-testid="kc-save" :disabled="writeLocked || !dirty" @click="save">Zuordnungen speichern</button>
+            <button v-else type="button" class="btn btn--ghost btn--lg min-h-12" data-testid="kc-save" :disabled="writeLocked || !dirty" @click="save">Zuordnungen speichern</button>
             <button type="button" class="btn btn--ghost btn--lg min-h-12" data-testid="kc-discard" :disabled="busy || !dirty || uncertain" @click="discard">Änderungen verwerfen</button>
             <button v-if="showReload" type="button" class="btn btn--ghost btn--lg min-h-12" data-testid="kc-reload" :disabled="busy" @click="reload">Stand neu laden</button>
             <p v-if="message" class="note" :class="{ warning: messageAlert }" :role="messageAlert ? 'alert' : 'status'" data-testid="kc-message" v-text="message"></p>
