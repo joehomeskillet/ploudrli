@@ -12,8 +12,16 @@ Diese Entscheide ersetzen abweichende Empfehlungen. Die Abschnitte unten sind en
 | OQ-3 | Das Philips-SDK wird beantragt. Den Antrag stellt die Klinik oder ihre IT, nicht Ploudrli. Textvorlage: [philips-sdk-antrag.md](../../docs/devices/philips-sdk-antrag.md). |
 | OQ-4 | Keine PIN. PIN-Felder, PIN-Speicherung und die Einstellung «Sperre mit PIN» entfallen. |
 | OQ-8 | Die Vorgabe wird **automatisch** übertragen, sobald ein Gerät an einem Südhang-Arbeitsplatz angeschlossen wird: mit Audit, Sicherung vorher, Vergleich nachher und Abbruch bei Fehler. |
+| OQ-1 | Laborgerät: SpeechMike / LFH 9600 (4. Dezember 2026, 19:52 Uhr). |
+| OQ-2 | Keine SpeechExec-Enterprise- oder Remote-Device-Manager-Lizenz, kein Händlervertrag (19:52 Uhr). |
+| OQ-5 | Aufnahmeverschlüsselung **nie** (19:52 Uhr). |
+| OQ-6 | Eine Administratorin oder ein Administrator gibt Gerätesoftware frei. Rollout zuerst an markierten IT-Arbeitsplätzen (19:52 Uhr). |
+| OQ-7 | Das Laborgerät enthält nur Testaufnahmen. Zurücksetzen über den Herstellerweg ist erlaubt (19:52 Uhr). |
+| OQ-9 | Weg C ist als Übergang akzeptiert (19:52 Uhr). |
 
-PAR-IMP-009 nennt «PIN/Sperrregeln». Diese Teilklausel wird nach OQ-4 nicht umgesetzt und bleibt unter WG-IMP-009 offen. Ein Eintrag in `owner-scope-deviations.json` ist noch nicht erfolgt.
+PAR-IMP-009 nennt «Aufnahmeverschlüsselung» und «PIN/Sperrregeln». Die PIN-Teilklausel (OQ-4) und die Aufnahmeverschlüsselung (OQ-5) werden nicht umgesetzt. Beide sind in [owner-scope-deviations.json](owner-scope-deviations.json) eingetragen (OSD-OQ-4, OSD-OQ-5). WG-IMP-009 und WG-IMP-010 bleiben `open`.
+
+**Noch nicht nachgeführt zu OQ-5.** Stellen weiter unten, die Aufnahmeverschlüsselung, das Verschlüsselungskennwort oder `clinic_device_secret` planen, sind überholt. Der Entscheid in dieser Tabelle geht vor. Diese Teile werden nicht gebaut.
 
 **Auslöser.** Owner-Entscheide vom 4. Dezember 2026, 17:26 Uhr (Register `.claude/state/acc-evidence/OWNER_QUESTIONS.json`):
 
@@ -131,15 +139,15 @@ Im Projekt selbst ([sources/dns-functional](../sources/dns-functional)) gibt es 
 
 | Nr. | Frage | Empfehlung |
 |---|---|---|
-| OQ-1 | Welche Modelle setzt die Klinik ein, wie viele Geräte, welche Gerätesoftware? (LFH9600/9620 oder DPM8000-Serie) | Das Labor liest das Modell am mitgebrachten Gerät ab; die IT liefert die Bestandsliste. |
-| OQ-2 | Hat die Klinik eine SpeechExec-Enterprise-, Remote-Device-Manager- oder Partnerlizenz? Wer ist der Philips-Händler? | Klären, bevor Weg A beantragt wird. |
-| OQ-3 | Darf Ploudrli das Philips-SDK beantragen und intern einsetzen? Kosten? Rechtliche Prüfung der Kombination mit AGPL-Code? | **Entschieden:** beantragen; den Antrag stellt Klinik/IT. SDK nur im internen Adapterprojekt; Rechtsprüfung vor dem ersten produktiven Build. |
-| OQ-4 | PIN: eine PIN je Gerät oder je Person? | **Entschieden:** keine PIN. |
-| OQ-5 | Aufnahmen verschlüsseln: überhaupt einschalten? | Erst nach Labornachweis L8, zuerst ein Pilotgerät. |
-| OQ-6 | Gerätesoftware: Wer gibt ein Paket frei? Vier-Augen-Prinzip? Nur an IT-Arbeitsplätzen? | Freigabe durch eine Administratorin oder einen Administrator; Aktualisierung zuerst nur an Arbeitsplätzen, die als «Gerätesoftware erlaubt» markiert sind. |
-| OQ-7 | Enthält das Laborgerät nur synthetische Aufnahmen? Darf es zurückgesetzt werden? | Nur ein Gerät ohne Patientenaufnahmen; Zurücksetzen nur nach dokumentiertem Herstellerweg. |
-| OQ-8 | Vorgabe automatisch übertragen, sobald ein Gerät angeschlossen wird, oder nur auf Knopfdruck? | **Entschieden:** automatisch, mit Audit, Sicherung vorher, Vergleich nachher und Abbruch bei Fehler. |
-| OQ-9 | Falls Weg A und B für das Modell nicht möglich sind: Ist Weg C (Herstellerwerkzeug plus Soll/Ist in Ploudrli) akzeptiert? | Ja, als Übergang; WG-IMP-009/010 bleiben dann offen. |
+| OQ-1 | Welche Modelle setzt die Klinik ein, wie viele Geräte, welche Gerätesoftware? (LFH9600/9620 oder DPM8000-Serie) | **Entschieden (4.12.2026):** Laborgerät SpeechMike / LFH 9600. Das Labor liest Modell und Gerätesoftware am Gerät ab; Anzahl und Bestandsliste sind offen. |
+| OQ-2 | Hat die Klinik eine SpeechExec-Enterprise-, Remote-Device-Manager- oder Partnerlizenz? Wer ist der Philips-Händler? | **Entschieden (4.12.2026):** keine SpeechExec-Enterprise- oder Remote-Device-Manager-Lizenz, kein Händlervertrag. |
+| OQ-3 | Darf Ploudrli das Philips-SDK beantragen und intern einsetzen? Kosten? Rechtliche Prüfung der Kombination mit AGPL-Code? | **Entschieden (4.12.2026):** beantragen; den Antrag stellt Klinik/IT. SDK nur im internen Adapterprojekt; Rechtsprüfung vor dem ersten produktiven Build. |
+| OQ-4 | PIN: eine PIN je Gerät oder je Person? | **Entschieden (4.12.2026):** keine PIN. |
+| OQ-5 | Aufnahmen verschlüsseln: überhaupt einschalten? | **Entschieden (4.12.2026):** nie. |
+| OQ-6 | Gerätesoftware: Wer gibt ein Paket frei? Vier-Augen-Prinzip? Nur an IT-Arbeitsplätzen? | **Entschieden (4.12.2026):** Freigabe durch eine Administratorin oder einen Administrator; Rollout zuerst an markierten IT-Arbeitsplätzen. |
+| OQ-7 | Enthält das Laborgerät nur synthetische Aufnahmen? Darf es zurückgesetzt werden? | **Entschieden (4.12.2026):** nur Testaufnahmen; Zurücksetzen über den Herstellerweg erlaubt. |
+| OQ-8 | Vorgabe automatisch übertragen, sobald ein Gerät angeschlossen wird, oder nur auf Knopfdruck? | **Entschieden (4.12.2026):** automatisch, mit Audit, Sicherung vorher, Vergleich nachher und Abbruch bei Fehler. |
+| OQ-9 | Falls Weg A und B für das Modell nicht möglich sind: Ist Weg C (Herstellerwerkzeug plus Soll/Ist in Ploudrli) akzeptiert? | **Entschieden (4.12.2026):** ja, als Übergang; WG-IMP-009/010 bleiben offen. |
 
 **An den Hersteller** (Philips / Speech Processing Solutions, über den Händler):
 
@@ -481,14 +489,14 @@ Hot-Dateien: `templates/admin.html` und `static/js/app.modular.js` nur in DM-05.
 | L5 | Ausgangszustand lesen: Einstellungen im Gerätemenü oder mit dem Herstellerwerkzeug, nur lesen | Vollständige Liste der lesbaren Einstellungen als Ausgangszustand (BT-IMP-009 «dokumentierter Ausgangszustand») | Bildschirmfotos, Tabelle im Protokoll |
 | L6 | Rücksetzweg laut Handbuch bestimmen, nicht ausführen | Dokumentierter Weg vorhanden oder nicht; ohne ihn keine Schreibtests | Seitenverweis |
 | L7 | Nur mit L6 und Owner-Zustimmung: einen unkritischen Wert (Energiesparen) mit dem Herstellerwerkzeug oder im Gerätemenü ändern, am Gerät ablesen, zurücksetzen | Wert ändert sich und lässt sich zurücksetzen | Vorher-/Nachher-Bildschirmfotos |
-| L8 | Nur wenn das Modell Verschlüsselung kann und der Owner zustimmt: synthetische verschlüsselte Aufnahme mit Laborkennwort, Import, Dekodierung in Ploudrli | Entweder dekodiert mit Kennwort oder klarer Fehler; Entscheid für OQ-5 | Quittung, Jobstatus, Fehlermeldung |
+| L8 | Entfällt: Aufnahmeverschlüsselung nie (OQ-5, 4.12.2026) | – | – |
 | L9 | Gerätesoftware nur lesen: installierte Version gegen Herstellerangabe des Modells; **kein Aufspielen** in diesem Labor | Vergleich «älter/gleich/neuer» stimmt mit `GET /imports/firmware` überein | Bildschirmfoto Gerätemenü und Ploudrli |
 | L10 | Abziehen und wieder anstecken, auch an einem anderen USB-Anschluss | Gerätebericht wechselt «angeschlossen/nicht angeschlossen», keine doppelten Importe (P-223 Schritt 4) | Bildschirmfotos Geräteliste |
 | L11 | Falls DM-06 schon läuft: Gerätedienst im Simulator-Modus neben dem echten Gerät; Ist-Bericht des Simulators mit L5 vergleichen | Felder decken sich mit den echten Einstellungen; Lücken werden Fähigkeiten «unbekannt» | Protokoll, kein Gerätenachweis |
 
 Was das Labor **nicht** tut: keine Gerätesoftware aufspielen, keine PIN setzen, keine Verschlüsselung am Klinikgerät einschalten, keine Quelle löschen, keine Herstellerdateien kopieren oder verändern, kein Herstellerprotokoll mitschneiden.
 
-Ergebnis des Labors: Modell und Weg (A, B oder C) je Einstellung, Fähigkeitsmatrix als Grundlage für DM-08, Antworten auf OQ-1, OQ-2, OQ-5 und OQ-7.
+Ergebnis des Labors: Modell und Weg (A, B oder C) je Einstellung, Fähigkeitsmatrix als Grundlage für DM-08, Bestätigung von Modell und Gerätesoftware zu OQ-1.
 
 ## 5. Anpassungsvorschlag für Regeln und Konfliktregister
 
@@ -534,7 +542,7 @@ Neuer Eintrag in `clinic-spec/planning/conflicts-resolved.json`:
 
 Folgeänderungen in DM-00: Tabellenzeilen PAR-IMP-009/010 in `docs/11_Paritaet_und_Webgrenze.md`, Absatz «Quellenpflege ist keine Gerätesteuerung» in `docs/04_Geraete_BYOD.md`, Satz «er ist kein Remote-Managementprodukt» in `docs/12_Webclient_und_Importagent.md` mit Verweis auf C4-19. `requirements.json` (V4-005, V4-010) bleibt unverändert; der Vorrang des Registers gilt nach §2.
 
-O-WG-06 und O-WG-09 erweitern den Umfang. OQ-4 (keine PIN) lässt dagegen die Teilklausel «PIN/Sperrregeln» von PAR-IMP-009 weg. Der Eintrag in `owner-scope-deviations.json` gehört nicht zu DM-00 und ist noch offen.
+O-WG-06 und O-WG-09 erweitern den Umfang. OQ-4 (keine PIN) und OQ-5 (Aufnahmeverschlüsselung nie) lassen dagegen zwei Teilklauseln von PAR-IMP-009 weg. Die Einträge OSD-OQ-4 und OSD-OQ-5 stehen in `owner-scope-deviations.json` (DM-11).
 
 ### 5.4 Tests bei der Grenzänderung
 
