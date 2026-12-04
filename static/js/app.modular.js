@@ -3056,6 +3056,12 @@ document.addEventListener('DOMContentLoaded', async () => {
             const clinicRecoveryMessage = ref('');
             const clinicRecoveryBusy = ref(false);
             const clinicServerRecovery = ref(false);
+            // The clinic recording view handles its own screen. This covers the
+            // server-recovery screen, which is not that view and still says the take is running.
+            audioComposable.onUnexpectedRecordingStop?.(() => {
+                if (!clinicServerRecovery.value) return;
+                clinicRecoveryMessage.value = 'Die Aufnahme wurde unterbrochen. Der bisherige Ton ist noch da. Tippen Sie auf «Senden».';
+            });
             const recorderInUse = computed(() => clinicRecorderTake.value || clinicRecorderBusy.value ||
                 clinicRecoveryBusy.value || (clinicServerRecovery.value && isRecording.value));
             if (clinicWorklist) {
