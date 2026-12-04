@@ -897,13 +897,19 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
     outline-offset: 2px;
 }
 .oc-save-dialog .oc-icon { width: 1.25rem; flex: none; text-align: center; }
-.oc-save-dialog .oc-nav-icon { width: var(--ui-touch-min); padding: 0; }
 .oc-save-dialog .oc-place:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; }
 .oc-place, .oc-field, .oc-target, .oc-result, .oc-file { display: grid; gap: var(--sp-2); min-width: 0; }
-.oc-nav, .oc-actions, .oc-path { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); min-width: 0; }
-.oc-path .button { max-width: 100%; overflow-wrap: anywhere; text-align: start; }
-.oc-save-dialog .oc-path [aria-current="location"] { border-color: transparent; background: transparent; color: var(--v8-text); font-weight: 700; opacity: 1; cursor: default; }
-.oc-sep { color: var(--ui-text-muted); }
+.oc-nav, .oc-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); min-width: 0; }
+.oc-save-dialog .oc-nav .button { flex: none; padding: 0 var(--sp-4); }
+.oc-save-dialog .oc-path {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+    color: var(--v8-text);
+    font-size: var(--fs-body);
+    font-weight: 650;
+}
 .oc-save-list { list-style: none; margin: 0; padding: 0; border-top: var(--border-hairline) solid var(--line); border-bottom: var(--border-hairline) solid var(--line); }
 .oc-save-list li { margin: 0; min-width: 0; }
 .oc-save-dialog .button.oc-row {
