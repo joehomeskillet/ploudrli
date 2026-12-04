@@ -1,0 +1,2979 @@
+{
+  "schemaVersion": "1.0",
+  "sourceRevision": "f943a2a85269fc877cda3d261aa0aa392f357a33",
+  "status": "complete_21_of_21",
+  "evidenceScope": "Statisches UI-/Host-Quellinventar; kein vollständiger serverseitiger Berechtigungsnachweis. Namen und Daten in Mockups ausschliesslich synthetisch.",
+  "pages": [
+    {
+      "id": "benutzer",
+      "registryId": "users",
+      "title": "Benutzer und Rollen",
+      "subviews": [
+        {
+          "title": "Konten",
+          "columns": [
+            "Benutzername",
+            "E-Mail-Adresse",
+            "Rollen",
+            "Status",
+            "Anmelderichtlinie",
+            "Aktionen"
+          ],
+          "fields": [
+            "Suche nach Benutzername/E-Mail",
+            "Rolle",
+            "Status",
+            "Anmelderichtlinie",
+            "Sortierung",
+            "Benutzername",
+            "E-Mail",
+            "Anzeigename (bei Anlage und Bearbeitung)",
+            "Anmerkung",
+            "Anmeldesperre aufheben, sofern gesperrt",
+            "Anmelderichtlinie (aktuell nur lokale Wahl; vorhandene andere Richtlinie anzeigen)",
+            "Administration",
+            "Identitätsadministration",
+            "Gruppen erstellen, sofern unterstützt und kein Admin",
+            "Speicherquote MB",
+            "Tokenlimit pro Monat",
+            "Transkriptionslimit pro Monat (Sekunden)"
+          ],
+          "actions": [
+            "Konto anlegen",
+            "Bearbeiten",
+            "Speichern und schliessen",
+            "Übernehmen ohne Schliessen",
+            "Abbrechen",
+            "Deaktivieren/Reaktivieren",
+            "Neues Passwort: Rückfrage «Neuen Einmalcode für «X» ausstellen?», Bestätigung «Einmalcode ausstellen», Code einmalig anzeigen",
+            "Code ausblenden",
+            "Filter zurücksetzen",
+            "Paginieren",
+            "Anmelderichtlinie des gewählten Kontos öffnen",
+            "Systemaktivität des Kontos öffnen"
+          ],
+          "saveBoundary": "Ein Konto pro POST /admin/users oder PUT /admin/users/<id> mit expected_version; Recovery separate explizite Aktion.",
+          "notes": [
+            "Keine Kontolöschung belegt.",
+            "Für Administratorkonten kein lokaler Wiederherstellungscode.",
+            "Vorhandene Entra-Optionen nicht als neu verfügbare Anmeldung anbieten.",
+            "Details zeigen letzte Aktivität, Diktatanzahl, Speicher und laufende Monatsnutzung.",
+            "Zeilenknöpfe real: «Bearbeiten», «Deaktivieren»/«Reaktivieren», «Neues Passwort» (Ist-Abgleich R-03).",
+            "Nach der Anlage nennt ein Hinweis «Neues Passwort» und «Konto aktivieren» (Ist-Abgleich R-03)."
+          ]
+        },
+        {
+          "title": "Zuordnung zu Sekretariaten",
+          "fields": [
+            "Benutzer wählen"
+          ],
+          "columns": [
+            "Autorenpools",
+            "Sekretariate"
+          ],
+          "actions": [
+            "Benutzer auswählen",
+            "Erneut laden"
+          ],
+          "saveBoundary": "Lesende Mitgliedschaftsanzeige; Änderungen im zuständigen Poolbereich.",
+          "notes": [
+            "Nicht versehentlich einen zweiten Mitgliedschaftseditor erfinden."
+          ]
+        },
+        {
+          "title": "Fachrechte",
+          "fields": [
+            "Benutzer wählen",
+            "Geltungsbereich Eigene Diktate / Pool / Alle Diktate",
+            "Autorenpool",
+            "Wirkung Erlauben / Verweigern",
+            "Aktionen: ansehen, abspielen, bearbeiten, exportieren, Originalaudio exportieren, freigeben, archivieren, löschen, umbenennen, Priorität ändern, neu zuordnen, wieder öffnen",
+            "Nur diese Autoren",
+            "Ausser diesen Autoren",
+            "Empfängerwahl: nur Standard / nur Sekretariate / Personen und Sekretariate"
+          ],
+          "columns": [
+            "Bestehende Berechtigungen",
+            "Wirksames Ergebnis"
+          ],
+          "actions": [
+            "Recht speichern",
+            "Recht entziehen",
+            "Empfängerwahl übernehmen",
+            "Aktuellen Stand laden"
+          ],
+          "saveBoundary": "Ein Grant bzw. explizite Ausnahme mit Revision; Empfängerwahl separate PUT-Operation.",
+          "notes": [
+            "Verweigerung gewinnt.",
+            "Autoren-/Ausnahmewahl nach Namen; nicht aus Freigaben Zugriff auf Audio ableiten."
+          ]
+        },
+        {
+          "title": "Statistik",
+          "fields": [
+            "Benutzer wählen",
+            "Freigabe für diktierende Person oder Autorengruppe",
+            "Ziel wählen"
+          ],
+          "columns": [
+            "Erteilte Statistikfreigaben"
+          ],
+          "actions": [
+            "Statistik freigeben",
+            "Zugriff entziehen mit Bestätigung",
+            "Aktuellen Stand laden"
+          ],
+          "saveBoundary": "Statistikfreigaben des gewählten Benutzers über /statistics/users/<id>/grants; eigener Versionsvertrag.",
+          "notes": [
+            "Nur aggregierte Zahlen, kein Ton-/Text-/Kontoverwaltungsrecht."
+          ]
+        }
+      ],
+      "permissionHints": [
+        "Kontoliste403 sperrt gesamte Benutzeransicht.",
+        "Fachrechte im Host nur is_admin editierbar; Server prüft jeden Write.",
+        "Statistik-Unteransicht im Host nur is_admin.",
+        "Identitätsrollen verleihen keinen Diktatzugriff."
+      ],
+      "sourceRefs": [
+        {
+          "path": "static/js/clinic/compose-users.js",
+          "lines": "27–40;191–246;272–311",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "static/js/clinic/accounts-ui.js",
+          "lines": "9–19;25–88;544–665",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "static/js/clinic/grants-ui.js",
+          "lines": "1–93;106ff",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "static/js/clinic/statistics-grants-ui.js",
+          "lines": "14–73",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        }
+      ],
+      "route": "/admin#/benutzer",
+      "groupId": "people",
+      "blueprintId": "ABP-01"
+    },
+    {
+      "id": "sekretariate",
+      "registryId": "admin-pools",
+      "title": "Sekretariate",
+      "subviews": [
+        {
+          "title": "Sekretariate",
+          "fields": [
+            "Suche nach Sekretariat oder Mitglied",
+            "Name des neuen Sekretariats"
+          ],
+          "columns": [
+            "Sekretariat",
+            "Mitglieder",
+            "Status",
+            "Aktion"
+          ],
+          "actions": [
+            "Sekretariat anlegen",
+            "Details öffnen",
+            "Filter zurücksetzen",
+            "Aktuellen Stand laden"
+          ],
+          "saveBoundary": "Neuer staff-Pool über /pool-admin/pools; separater Detail-/Mitgliedschaftsvertrag."
+        },
+        {
+          "title": "Sekretariat bearbeiten",
+          "fields": [
+            "Name",
+            "Gültig ab",
+            "Gültig bis"
+          ],
+          "columns": [
+            "Verwendung: offene Diktate, Mitglieder, verknüpfte Autorenpools"
+          ],
+          "actions": [
+            "Umbenennen",
+            "Gültigkeit speichern",
+            "Deaktivieren nach Verwendungsvorschau und Bestätigung",
+            "Reaktivieren"
+          ],
+          "saveBoundary": "Metadaten eines staff-Pools; Umbenennen, Gültigkeit und Status sind bestehende gesonderte Aktionen.",
+          "notes": [
+            "Deaktivieren verschiebt keine offenen Diktate.",
+            "Pools werden nicht gelöscht."
+          ]
+        },
+        {
+          "title": "Mitglieder",
+          "fields": [
+            "Aktive Benutzer nach Name suchen",
+            "Leitung je Mitglied, sofern berechtigt"
+          ],
+          "columns": [
+            "Mitglied",
+            "Leitungsrolle",
+            "Entfernen"
+          ],
+          "actions": [
+            "Mitglied hinzufügen",
+            "Mitglied nach Bestätigung entfernen",
+            "Leitungsrolle ändern"
+          ],
+          "saveBoundary": "Mitgliedschaften mit persisted revision über pools-ui; Leitungsrolle separat PUT /pool-admin/pools/staff/<pool>/members/<user>/role.",
+          "notes": [
+            "Leere Mitgliedschaft bedeutet unbesetzt.",
+            "Keine stillschweigende Umverteilung oder Änderung Diktiert von."
+          ]
+        }
+      ],
+      "permissionHints": [
+        "403 zeigt keine Adminformulare.",
+        "Leitungsrolle im UI nur currentUser.is_admin.",
+        "Serverrechte je Pool/Mutation weiterverwenden."
+      ],
+      "sourceRefs": [
+        {
+          "path": "static/js/clinic/compose-admin-pools.js",
+          "lines": "1–29;41–105;191–215;517–668",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "static/js/clinic/pools-ui.js",
+          "lines": "1–18",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        }
+      ],
+      "route": "/admin#/schreibkraefte-pools",
+      "groupId": "people",
+      "blueprintId": "ABP-01"
+    },
+    {
+      "id": "diktierende",
+      "registryId": "authors",
+      "title": "Diktierende und Autorenpools",
+      "subviews": [
+        {
+          "title": "Diktierende",
+          "fields": [
+            "Suche nach Name/Kontonummer/Pool",
+            "Autorenpoolfilter"
+          ],
+          "columns": [
+            "Anzeigename",
+            "Autorenpools",
+            "Sekretariate",
+            "Diktierrolle",
+            "Kontostatus"
+          ],
+          "actions": [
+            "Aktualisieren",
+            "Filter zurücksetzen",
+            "Zugehörigen Autorenpool öffnen"
+          ],
+          "saveBoundary": "Lesende abgeleitete Liste aus Konten und Mitgliedschaften.",
+          "notes": [
+            "Diktierende sind bestehende Konten, kein zweiter Personenstamm."
+          ]
+        },
+        {
+          "title": "Autorenpools",
+          "fields": [
+            "Name für neuen Autorenpool",
+            "Benutzer je Pool zuordnen",
+            "Sekretariat je Pool verbinden"
+          ],
+          "columns": [
+            "Autorenpool",
+            "Mitglieder",
+            "Verbundene Sekretariate"
+          ],
+          "actions": [
+            "Autorenpool anlegen",
+            "Benutzer zuordnen",
+            "Sekretariat verbinden"
+          ],
+          "saveBoundary": "POST /pool-admin/pools kind author; Mitgliedschaft separat; POST /pool-admin/pools/author/<id>/links mit staff_pool_id separat.",
+          "notes": [
+            "Nicht den veralteten Ein-Pool-Kommentar übernehmen: aktuelles pools-ui erlaubt mehrere Pools; aktuelle UI weist auf alphabetisch ersten Pool für Empfängervorgabe hin."
+          ]
+        },
+        {
+          "title": "Poolmitgliedschaften (bisher Weitere Einstellungen)",
+          "fields": [
+            "Autorenpool oder Sekretariat",
+            "Kontonummer des neuen Mitglieds im bestehenden generischen Editor"
+          ],
+          "columns": [
+            "Getrennte Autorenpools und Sekretariate",
+            "Mitglieder",
+            "Revision"
+          ],
+          "actions": [
+            "Mitglied hinzufügen",
+            "Mitglied nach Bestätigung entfernen",
+            "Aktuellen Stand laden"
+          ],
+          "saveBoundary": "PUT /pools/<kind>/<pool_id> mit gesamter Mitgliedschaft und expected_revision.",
+          "notes": [
+            "Die bestehende generische Poolunteransicht nicht entfernen; Namenwahl kann nur mit vorhandener berechtigter Kontenquelle ergänzt werden."
+          ]
+        }
+      ],
+      "permissionHints": [
+        "Keine Rechte aus Gruppenanzeige ableiten; der Server entscheidet jede Änderung.",
+        "Mehrfachzugehörigkeit beibehalten; keine neue Ein-Pool-Beschränkung."
+      ],
+      "sourceRefs": [
+        {
+          "path": "static/js/clinic/compose-authors.js",
+          "lines": "25–81;223–265;319–432",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "static/js/clinic/pools-ui.js",
+          "lines": "1–18;21–49",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        }
+      ],
+      "route": "/admin#/diktierende",
+      "groupId": "people",
+      "blueprintId": "ABP-01"
+    },
+    {
+      "id": "verzeichnis",
+      "registryId": "directory",
+      "title": "Verzeichnisabgleich",
+      "subviews": [
+        {
+          "title": "Verfügbarkeit",
+          "fields": [],
+          "columns": [
+            "Verzeichnis verfügbar / nicht verfügbar / Ladefehler"
+          ],
+          "actions": [
+            "Status/Vorschau neu laden",
+            "Lokale Konten verwalten"
+          ],
+          "saveBoundary": "Lesende capability-Abfrage /directory/capability.",
+          "notes": [
+            "Kein bestätigter letzter Synczeitpunkt aus dem Host belegt.",
+            "Keine neue LDAP/Entra-Einrichtung erfinden; Browser kann keine lokalen Windowskonten aufzählen."
+          ]
+        },
+        {
+          "title": "Änderungsvorschau",
+          "fields": [
+            "Verwaltete Diktier-/Schreibgruppen auswählen",
+            "Änderungen und Gruppenmitgliedschaften selektieren"
+          ],
+          "columns": [
+            "Neue Personen im Verzeichnis",
+            "Änderungen an Anzeigename/E-Mail mit vorher/nachher",
+            "Konten zur Deaktivierung",
+            "Gruppenmitgliedschaften"
+          ],
+          "actions": [
+            "Vorschau laden",
+            "Auswahl prüfen",
+            "Auswahl übernehmen mit expliziter Bestätigung",
+            "Appkonto anlegen → Anlegen und verknüpfen",
+            "Abbrechen",
+            "Lokale Konten verwalten"
+          ],
+          "saveBoundary": "POST /directory/preview; explizit POST /directory/apply oder /directory/link-new, gebunden an Vorschauversion und Hash.",
+          "notes": [
+            "409/stale erzwingt neue Vorschau.",
+            "Keine stillen Änderungen oder Kontolöschung.",
+            "Aktive Integration benötigt diesen Reviewablauf, nicht bloss einen grünen Status."
+          ]
+        }
+      ],
+      "permissionHints": [
+        "Host zeigt Review nur bei directory_available true;403 erfordert Identitätsverwaltungsrechte.",
+        "Providerzustand und Windowsgrenze nicht durch synthetische Verfügbarkeit als implementiert ausweisen."
+      ],
+      "sourceRefs": [
+        {
+          "path": "templates/admin.html",
+          "lines": "2041–2069",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "static/js/clinic/directory-ui.js",
+          "lines": "1–40;140–142;241–242;356–429",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        }
+      ],
+      "route": "/admin#/verzeichnis",
+      "groupId": "people",
+      "blueprintId": "ABP-04"
+    },
+    {
+      "id": "kategorien",
+      "registryId": "categories",
+      "title": "Kategorien",
+      "subviews": [
+        {
+          "title": "Kategoriegruppen",
+          "fields": [
+            "Name der Gruppe",
+            "Pflichtfeld je Gruppe",
+            "Neue Kategorie je Gruppe"
+          ],
+          "columns": [
+            "Gruppe",
+            "Kategorien",
+            "Pflichtstatus"
+          ],
+          "actions": [
+            "Gruppe anlegen",
+            "Kategorie hinzufügen",
+            "Kategorie entfernen",
+            "Gruppe speichern",
+            "Neue ungespeicherte Gruppe verwerfen",
+            "Kategorien neu laden"
+          ],
+          "saveBoundary": "Gesamte Kategoriegruppe: Kategorien/Pflichtstatus/Zielfeld/Scope; POST neu oder PUT mit id+version, nicht einzelnes loses Wort.",
+          "notes": [
+            "Mindestens eine Kategorie für Pflichtgruppe; Duplikate/leere Werte verhindern.",
+            "Ausstehende gültige Auswahl darf durch Entfernen nicht ungültig werden."
+          ]
+        },
+        {
+          "title": "Vorschau fürs Senden",
+          "fields": [],
+          "columns": [
+            "Kategoriegruppe",
+            "Pflichtfeld"
+          ],
+          "actions": [
+            "Vorschau aufklappen"
+          ],
+          "saveBoundary": "Nur lokale Vorschau."
+        }
+      ],
+      "permissionHints": [
+        "canManage true steuert Anlage/Änderung; übrige Ansicht lesend.",
+        "Bestehende Gruppenrechte und Versionskonflikte beibehalten."
+      ],
+      "sourceRefs": [
+        {
+          "path": "static/js/clinic/categories-ui.js",
+          "lines": "1–10;18–41;56–65;181–187;238–310",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        }
+      ],
+      "route": "/admin#/kategorien",
+      "groupId": "workflow",
+      "blueprintId": "ABP-01"
+    },
+    {
+      "id": "regeln",
+      "registryId": "regex",
+      "title": "Regeln",
+      "subviews": [
+        {
+          "title": "Regelverwaltung",
+          "fields": [
+            "Name",
+            "Regex-Suchmuster",
+            "Zielfeld: Titel/Anmerkungen/Dringlichkeit/Frist",
+            "Ersetzung optional",
+            "Zeichen ab Textanfang 1–10000"
+          ],
+          "columns": [
+            "Name",
+            "Suchmuster",
+            "Zielfeld",
+            "Ersetzung",
+            "Speicherstand"
+          ],
+          "actions": [
+            "Regel hinzufügen",
+            "Regel speichern",
+            "Neuen Entwurf verwerfen",
+            "Neu laden"
+          ],
+          "saveBoundary": "POST /regex/rules; bestehende Regeln/Systemscope und Reihenfolge priority_order erhalten.",
+          "notes": [
+            "Backend besitzt Delete-Routen; aktueller manageRules-Editor zeigt dafür keinen Löschknopf. Nicht als schon vorhandene UI ausgeben.",
+            "priority_order ist im Modell vorhanden; kein sichtbares Prioritätsfeld in der aktuellen manageRules-Vorlage belegt.",
+            "Neuanlage bietet title,notes,priority,deadline. Backend erlaubt zusätzlich dictation_name,remarks,urgency,due_date.",
+            "Kategorie ist KEIN erlaubtes Regex-Zielfeld."
+          ]
+        },
+        {
+          "title": "Vorschau und Übernahme (Soll-Reiter Testen)",
+          "fields": [
+            "Berechtigtes Diktat auswählen",
+            "Beispieltext"
+          ],
+          "columns": [
+            "Feld",
+            "Bisheriger Wert",
+            "Neuer Wert",
+            "Regelversion",
+            "Eingabe-Prüfsumme"
+          ],
+          "actions": [
+            "Weitere Diktate laden",
+            "Vorschau erstellen",
+            "Vorschau verwerfen",
+            "Werte im Diktat explizit übernehmen",
+            "Erneut versuchen"
+          ],
+          "saveBoundary": "POST /regex/preview verändert nichts; /regex/apply übernimmt exakt den geprüften Snapshot mit Regelversion/Input-Digest.",
+          "notes": [
+            "Diktatkontext ist Pflicht; kein neuer Text-only-Endpunkt.",
+            "Jede Eingabeänderung verwirft die Vorschau; manageRules-Übernahme verlangt gespeicherte Regeln.",
+            "Zulässiges synthetisches Beispiel: Notiz: DEMO → notes=DEMO, Regex Notiz: (DEMO), Ersetzung leer (=erste Capturegruppe).",
+            "Engine verwendet Python m.expand: Backreference \\\\1, kein JavaScript-$1.",
+            "Vorschau max20Regeln; Regelzielberechtigung vom Server."
+          ]
+        }
+      ],
+      "permissionHints": [
+        "Metadatenrechte statt Routing-/Patienten-/Konto-ID-Manipulation.",
+        "403/forbidden target nicht als leeres Ergebnis darstellen."
+      ],
+      "sourceRefs": [
+        {
+          "path": "static/js/clinic/regex-ui.js",
+          "lines": "19–60;77–89;181–185;204–267;389–483",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "templates/admin.html",
+          "lines": "2072–2144",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "src/clinic/routes_regex.py",
+          "lines": "32–38;55–83;181–184",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "src/clinic/presets.py",
+          "lines": "36–41;530–546",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        }
+      ],
+      "route": "/admin#/regeln",
+      "groupId": "workflow",
+      "blueprintId": "ABP-05"
+    },
+    {
+      "id": "spalten",
+      "registryId": "columns",
+      "title": "Spalten",
+      "subviews": [
+        {
+          "title": "Vorhandene Spalten",
+          "fields": [
+            "Bezeichnung",
+            "Anzeigetyp: Text/Ganzzahl/Dezimalzahl/Ja-Nein/Datum/Datum und Uhrzeit",
+            "XML-Pfad",
+            "Anzeigeformat"
+          ],
+          "columns": [
+            "Spaltenname",
+            "Bezeichnung",
+            "Anzeigetyp",
+            "Verfügbarkeit/Lesbarkeit/Aktivität"
+          ],
+          "actions": [
+            "Spalte speichern",
+            "Enter speichern",
+            "Escape Entwurf zurücksetzen"
+          ],
+          "saveBoundary": "Ein Metadatenfeld je PUT /metadata-fields/<name> mit expected_version (Inhaltshash).",
+          "notes": [
+            "Nicht verfügbare, nicht lesbare, inaktive oder stale Felder nicht speichern."
+          ]
+        },
+        {
+          "title": "Neue Spalte",
+          "fields": [
+            "Spaltenname (technischer Schlüssel)",
+            "Bezeichnung",
+            "Anzeigetyp",
+            "XML-Pfad",
+            "Anzeigeformat"
+          ],
+          "columns": [],
+          "actions": [
+            "Neue Spalte anlegen"
+          ],
+          "saveBoundary": "Neue Felddefinition über bestehenden PUT-Vertrag.",
+          "notes": [
+            "Max30Felder; Schlüsselmax64; Bezeichnungmax128; XML-Pfadmax256 und eingeschränkte Elementpfadsyntax; Anzeigeformatmax64."
+          ]
+        },
+        {
+          "title": "Vorschau Spalten",
+          "fields": [],
+          "columns": [
+            "Lesbare aktive Metadatenfelder und Beispielwerte"
+          ],
+          "actions": [
+            "Lokale Vorschau"
+          ],
+          "saveBoundary": "Keine Speicherung.",
+          "notes": [
+            "Werte werden escaped; nicht lesbare/inaktive Felder fehlen."
+          ]
+        }
+      ],
+      "permissionHints": [
+        "Feldverfügbarkeit/Lesbarkeit erhalten; nicht mit UI-Spaltenanordnung der Arbeitsliste verwechseln.",
+        "409 markiert Feld als veraltet."
+      ],
+      "sourceRefs": [
+        {
+          "path": "static/js/clinic/columns-ui.js",
+          "lines": "1–16;22–84;218;300;381–447",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        }
+      ],
+      "route": "/admin#/spalten",
+      "groupId": "workflow",
+      "blueprintId": "ABP-01"
+    },
+    {
+      "id": "abnahme",
+      "registryId": "acceptance",
+      "title": "Abnahme je Diktat",
+      "subviews": [
+        {
+          "title": "Diktat laden",
+          "fields": [
+            "Diktat-ID"
+          ],
+          "columns": [],
+          "actions": [
+            "Richtlinie laden"
+          ],
+          "saveBoundary": "GET /dictations/<uuid>/acceptance-policy.",
+          "notes": [
+            "Ohne Diktatkontext keine globale Richtlinie."
+          ]
+        },
+        {
+          "title": "Pflichtfreigabe",
+          "fields": [
+            "Freigabe erforderlich",
+            "Freigebende Benutzer-IDs",
+            "Berechtigte Autorenpool-IDs",
+            "Ausgeschlossene Benutzer-IDs"
+          ],
+          "columns": [
+            "Gewählte Freigebende",
+            "Gewählte Pools",
+            "Ausgeschlossene Benutzer",
+            "Version"
+          ],
+          "actions": [
+            "Freigebende hinzufügen/entfernen",
+            "Pool aufnehmen/entfernen",
+            "Benutzer ausschliessen/Ausschluss entfernen",
+            "Speichern"
+          ],
+          "saveBoundary": "Eine Diktatrichtlinie per PUT mit If-Match; erforderliche Freigabe benötigt gültige Person oder Pool.",
+          "notes": [
+            "Im Ist-Host manuelle IDs; einen Namenpicker nur bei zusätzlicher berechtigter Quellenintegration anbieten.",
+            "409stale/422ungültigeScopes/503AuditUnavailable erhalten."
+          ]
+        },
+        {
+          "title": "Entscheidungen",
+          "fields": [],
+          "columns": [
+            "Entscheidung",
+            "Verantwortlich",
+            "Revisions-/Policybezug, wenn geliefert"
+          ],
+          "actions": [],
+          "saveBoundary": "Nur Anzeige vorhandener Entscheidungen.",
+          "notes": [
+            "Nicht mit allgemeinem Freigeben/Sig­nieren oder KIS-Signatur verwechseln."
+          ]
+        }
+      ],
+      "permissionHints": [
+        "Autor/Admin werden nicht allein durch ihre Bezeichnung zu Freigebenden.",
+        "Server validiert Personen, aktive Pools und Ausschlüsse; UI-Status erzeugt keine Rechte."
+      ],
+      "sourceRefs": [
+        {
+          "path": "templates/admin.html",
+          "lines": "2145–2266",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "static/js/clinic/acceptance-policy-ui.js",
+          "lines": "1–17;23–50;202",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "src/clinic/routes_acceptance_policy.py",
+          "lines": "GET/PUT acceptance-policy, If-Match",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        }
+      ],
+      "route": "/admin#/abnahme",
+      "groupId": "workflow",
+      "blueprintId": "ABP-02"
+    },
+    {
+      "id": "wortschatz",
+      "registryId": "vocabulary",
+      "title": "Wortschatz",
+      "subviews": [
+        {
+          "title": "Wörter",
+          "fields": [
+            "Eigene Wortliste oder berechtigter Autorenpool",
+            "Suchen nach Schreibweise/Sprechform",
+            "Suchmodus enthält/beginnt/endet/ist genau",
+            "Status aktiv/ausgeblendet/alle",
+            "Suchbegriff",
+            "Schreibweise",
+            "Sprechform optional"
+          ],
+          "columns": [
+            "Schreibweise",
+            "Sprechform",
+            "Status",
+            "Aktion",
+            "Auswahl für Mehrfachlöschung"
+          ],
+          "actions": [
+            "Wort hinzufügen/bearbeiten",
+            "Ausblenden/Reaktivieren",
+            "Auswahl nach Bestätigung löschen",
+            "Vorschlag einreichen/Unterdrückung vorschlagen, wenn nur dieses Recht vorhanden",
+            "Markierten Text hinzufügen",
+            "Aktuellen Stand laden"
+          ],
+          "saveBoundary": "Ein Vokabulareintrag im gewählten user-/pool-Scope; Löschung/Unterdrückung/Proposal jeweils eigener vorhandener Vertrag.",
+          "notes": [
+            "Ausgeblendetes Wort kann von ASR weiterhin erkannt werden.",
+            "Markierten Text nur mit vorhandener verständlicher Textquelle anbieten."
+          ]
+        },
+        {
+          "title": "Wörter → Import/Export",
+          "fields": [
+            "TXT-Datei oder Text pro Zeile",
+            "Zeichensatz",
+            "Regel für Duplikate"
+          ],
+          "columns": [
+            "Importbericht: hinzugefügt/aktualisiert/übersprungen/fehlerhafte Zeilen"
+          ],
+          "actions": [
+            "Datei auswählen",
+            "Text eingeben",
+            "Importvorschau (dry run)",
+            "Importieren",
+            "Liste exportieren",
+            "Wirksame Liste exportieren"
+          ],
+          "saveBoundary": "Dry run ohne Speicherung; Import bestätigte Serveroperation auf gewählter Liste.",
+          "notes": [
+            "Eine optionale Sprechform per Tabulator.",
+            "Export beachtet gewählten Scope/Status und tatsächlich gelieferte Daten."
+          ]
+        },
+        {
+          "title": "Vorschläge",
+          "fields": [
+            "Eigene Liste oder Autorenpool"
+          ],
+          "columns": [
+            "Wort-/Änderungsvorschlag",
+            "Status",
+            "Bisherige Entscheidungen"
+          ],
+          "actions": [
+            "Für mich/für Autor übernehmen je Kontext",
+            "Für Pool übernehmen wenn berechtigt",
+            "Ablehnen",
+            "Zurückstellen",
+            "Rückgängig",
+            "Neu laden"
+          ],
+          "saveBoundary": "Je Reviewentscheidung parity command review_resource_change; Undo eigener Endpunkt, Revision/Idempotenz erhalten."
+        },
+        {
+          "title": "Vorschläge → Vorbehaltswörter",
+          "fields": [
+            "Liste global oder Autorenpool",
+            "Wörter, eines pro Zeile",
+            "Beispieltext nur mit Poolkontext"
+          ],
+          "columns": [
+            "Aktuelle Wörter",
+            "Version",
+            "Frühere Versionen"
+          ],
+          "actions": [
+            "Veröffentlichen",
+            "Treffer prüfen"
+          ],
+          "saveBoundary": "Versionierte globale Basis oder Poolergänzung über /vocabulary/caution-words; Prüfung verändert nichts.",
+          "notes": [
+            "Globale Basis durch Site-Admin, Poolergänzung durch berechtigte Poolschreibende."
+          ]
+        },
+        {
+          "title": "Aussprache",
+          "fields": [
+            "Schreibweise",
+            "Lautschrift",
+            "Klingt wie optional"
+          ],
+          "columns": [
+            "Bestehende Aussprachehinweise"
+          ],
+          "actions": [
+            "Hinweis bearbeiten",
+            "Speichern",
+            "Abbrechen/Zurücksetzen",
+            "Erneut laden"
+          ],
+          "saveBoundary": "Aussprachehinweis, kein automatischer Trainingslauf.",
+          "notes": [
+            "Aussprachetraining nur bei nachgewiesener Capability."
+          ]
+        },
+        {
+          "title": "Spracherkennung",
+          "fields": [
+            "Profil-/Quellen-/Speicherregel- und Wartezeitfelder des wiederverwendeten ASR-Panels"
+          ],
+          "columns": [
+            "Nachgewiesene Enginefähigkeiten",
+            "Konfigurierte/tatsächliche Engine",
+            "Fallbackgrund",
+            "Ausgabeformat"
+          ],
+          "actions": [
+            "Profilauswahl speichern/abbrechen gemäss ASR-Panel"
+          ],
+          "saveBoundary": "Bestehendes /asr-profiles/selection; kein gesonderter zweiter Modellstore.",
+          "notes": [
+            "Nicht bloss eine allgemeine Infoleerseite: bestehendes ASR-Panel ist gemountet."
+          ]
+        }
+      ],
+      "permissionHints": [
+        "403 auf eigenen Probelesezugriff mountet keine fremde Wortliste.",
+        "Pro Scope read/write/propose unterscheiden; Poolübernahme bleibt separat berechtigt."
+      ],
+      "sourceRefs": [
+        {
+          "path": "static/js/clinic/compose-vocabulary.js",
+          "lines": "1–55;142–180;325–350",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "static/js/clinic/vocabulary-ui.js",
+          "lines": "15–18;449–467;475–641",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "static/js/clinic/vocabulary-review-ui.js",
+          "lines": "1–61;381–419",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "static/js/clinic/voice-commands-ui.js",
+          "lines": "348–385",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "static/js/clinic/compose-resources.js",
+          "lines": "156–273",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        }
+      ],
+      "route": "/admin#/wortschatz",
+      "groupId": "language",
+      "blueprintId": "ABP-01"
+    },
+    {
+      "id": "befehle",
+      "registryId": "commands-templates",
+      "title": "Befehle und Vorlagen",
+      "subviews": [
+        {
+          "title": "Befehle",
+          "fields": [
+            "Auslösephrase",
+            "Aktionen (eine pro Zeile)"
+          ],
+          "columns": [
+            "Gesprochener Befehl",
+            "Aktion",
+            "Aufklappbare Beschreibung"
+          ],
+          "actions": [
+            "Neu laden",
+            "Befehl anlegen",
+            "Makro-Vorschau",
+            "Sensible Aktion frisch bestätigen",
+            "Speichern"
+          ],
+          "saveBoundary": "Ein Befehlsressourcenobjekt über /resources/commands; bestehende Makrovalidierung und frische Bestätigung behalten.",
+          "notes": [
+            "Unterstützte Appaktionen u.a. Editor öffnen/fokussieren, Markierung einfügen/wechseln, senden, freigeben.",
+            "Tiefe max8, Schritte max64; Senden/Freigeben bleiben an Fachrechte und Bestätigung gebunden.",
+            "Nicht unbesehen einen beliebigen Code-/Shell-Editor hinzufügen."
+          ]
+        },
+        {
+          "title": "Bausteine",
+          "fields": [],
+          "columns": [],
+          "actions": [],
+          "saveBoundary": "UI-Anbindung offen; aktueller KINDS-Eintrag path:null.",
+          "notes": [
+            "UI meldet Textbausteine noch nicht verfügbar.",
+            "Backend /api/clinic/v1/resources/text-blocks ist in routes_commands.py bereits vorhanden. Veralteter Kommentar 'no server resource' ist falsch.",
+            "Design zeigt ehrlichen offenen Zustand; Vollintegration wäre eigener Anschluss an bestehenden Ressourcenvertrag."
+          ]
+        },
+        {
+          "title": "Vorlagen",
+          "fields": [
+            "Name",
+            "DOCX/ODT bis2MiB",
+            "Bereich Benutzerkonto/Autorenpool/Für alle",
+            "Pool-/Kontokennung",
+            "Anmerkung",
+            "Einfügemarke",
+            "Zuweisen an Benutzer/Pool",
+            "Beispieltext",
+            "Einzufügender Text",
+            "Autor %A",
+            "Titel %T"
+          ],
+          "columns": [
+            "Gespeicherte Vorlagen mit Version und Bereich",
+            "Frühere Versionen"
+          ],
+          "actions": [
+            "Vorlage hochladen",
+            "Vorlage auswählen",
+            "Neue Version speichern",
+            "Deaktivieren",
+            "Zuweisen",
+            "Textvorschau",
+            "Frühere Versionen ansehen",
+            "Vorlagen neu laden"
+          ],
+          "saveBoundary": "Append-only Ressourcen-Vorlage mit If-Match und Idempotency-Key; Zuweisung separat; Deaktivierung separat.",
+          "notes": [
+            "Einfügemarke und Positionsplatzhalter behalten.",
+            "Diese DOCX/ODT-Ressourcen sind von Aufnahmeart-Markdown-Diktatvorlagen getrennt.",
+            "Bestehende aktive systemweite DOCX können Briefköpfe der Diktatvorlagen sein."
+          ]
+        }
+      ],
+      "permissionHints": [
+        "401/403 mountet keinen Editor.",
+        "Ressourcenbereiche behalten serverseitige Autorisierung.",
+        "Sensible Makroaktionen verleihen keine neuen Diktatrechte."
+      ],
+      "sourceRefs": [
+        {
+          "path": "static/js/clinic/compose-commands-templates.js",
+          "lines": "1–49;164–208",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "static/js/clinic/voice-commands-ui.js",
+          "lines": "13–49;419–447",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "static/js/clinic/templates-ui.js",
+          "lines": "1–47;234;302–323;432–485",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "src/clinic/routes_commands.py",
+          "lines": "/resources/text-blocks-Routen",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        }
+      ],
+      "route": "/admin#/befehle-vorlagen",
+      "groupId": "language",
+      "blueprintId": "ABP-01"
+    },
+    {
+      "id": "diktatvorlagen",
+      "registryId": "recording-templates",
+      "title": "Diktatvorlagen",
+      "subviews": [
+        {
+          "title": "Bericht / Sitzung / Patientengespräch / Persönliche Notizen",
+          "fields": [
+            "Dokument-Markdown",
+            "Zusammenfassungs-Markdown",
+            "Briefkopf für Word (bestehende systemweite DOCX oder keiner)"
+          ],
+          "columns": [
+            "Aktuelle Version",
+            "Änderungszeit/-autor",
+            "Lokale Vorschau"
+          ],
+          "actions": [
+            "Aufnahmeart wechseln mit Entwurfschutz",
+            "Dokument/Zusammenfassung innerhalb gemeinsamen Entwurfs wechseln",
+            "Als neue Version speichern",
+            "Zusammenfassung auf Standard zurücksetzen",
+            "Frühere Versionen öffnen",
+            "Frühere Version ansehen",
+            "Als neue Version übernehmen"
+          ],
+          "saveBoundary": "Eine Aufnahmeart umfasst Dokument, Zusammenfassung und Briefkopf; neuer Versionssatz mit expected_version.",
+          "notes": [
+            "Zusammenfassung nonblank oder Standard(null); maximal8000Zeichen.",
+            "Dokumentvalidierung lässt nur vorhandenen Markdown-Subset zu; HTML/Links/Tabellen/Code nicht einfach durchreichen.",
+            "Hinweis bei Persönlichen Notizen (keine Patientendaten) erhalten.",
+            "Briefkopfupload unter Befehle und Vorlagen; kein weiterer Uploadstore.",
+            "Versionsrestore erzeugt neue Version."
+          ]
+        },
+        {
+          "title": "Globale Anweisung für Zusammenfassungen",
+          "fields": [
+            "Modellanweisung für alle Aufnahmearten"
+          ],
+          "columns": [
+            "Aktuelle/Standardanweisung"
+          ],
+          "actions": [
+            "Anweisung speichern",
+            "Standard wiederherstellen nach Bestätigung"
+          ],
+          "saveBoundary": "Eigenes PUT /admin/recording-templates/summary-agent-prompt mit prompt; null stellt Standard wieder her; getrennt von Aufnahmeartversion.",
+          "notes": [
+            "Nichtleer und maximal8000Zeichen; Restore/dirty handling behalten.",
+            "Lokales Prompteditieren verändert nicht das Modell selbst."
+          ]
+        }
+      ],
+      "permissionHints": [
+        "Bestehende Site-Admin-Grenze dieser Adminroute erhalten.",
+        "Vorlagenberechtigung ist keine Diktatinhaltsberechtigung."
+      ],
+      "sourceRefs": [
+        {
+          "path": "static/js/clinic/admin-recording-templates.js",
+          "lines": "244–265;308–336;395–460;482–597",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "src/clinic/routes_recording_templates.py",
+          "lines": "97–121;155–197",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        }
+      ],
+      "route": "/admin#/system/diktatvorlagen",
+      "groupId": "language",
+      "blueprintId": "ABP-03"
+    },
+    {
+      "id": "sprachprofile",
+      "registryId": "asr-profiles",
+      "title": "Sprachprofile",
+      "subviews": [
+        {
+          "title": "Profilkonfiguration",
+          "fields": [
+            "Quelle Headset/Aufnahmegerät",
+            "Profil beim Diktieren",
+            "Profil nach der Aufnahme",
+            "Wartezeit",
+            "Quellenzuordnung gemeinsam/getrennt",
+            "Gerät für nachträgliche Erkennung",
+            "Speicherregel nie/nach Rückfrage/immer"
+          ],
+          "columns": [],
+          "actions": [
+            "Auswahl speichern",
+            "Änderung abbrechen",
+            "Neu laden"
+          ],
+          "saveBoundary": "PUT /asr-profiles/selection mit bestehender Revision; nicht globale Task-Modellwahl.",
+          "notes": [
+            "Nur angebotene Profile auswählbar.",
+            "Getrennte Quellen verwenden dasselbe Erkennungsmodell; getrennte Akustikprofile werden nicht unterstützt."
+          ]
+        },
+        {
+          "title": "Profilstand und technische Details",
+          "fields": [],
+          "columns": [
+            "Profil/Version",
+            "Konfigurierte und tatsächliche Engine",
+            "CPU/GPU-Fallbackgrund",
+            "Ausgabeformat",
+            "Nachgewiesene Fähigkeiten",
+            "Aussprachetrainingstatus"
+          ],
+          "actions": [
+            "Wortschatz prüfen"
+          ],
+          "saveBoundary": "Lesender Zustand, kein Speichern.",
+          "notes": [
+            "Konfiguriert, nachgewiesen und unbekannt unterscheiden.",
+            "Modellhash/Checkpoint bleiben 'Nicht gemeldet', wenn Quelle sie nicht liefert."
+          ]
+        },
+        {
+          "title": "Eigenes Stimmprofil (freiwillig)",
+          "fields": [
+            "Einwilligungstext und Version",
+            "Aktueller Einwilligungsstatus"
+          ],
+          "columns": [],
+          "actions": [
+            "Einwilligen",
+            "Einwilligung widerrufen",
+            "Widerruf bestätigen",
+            "Abbrechen",
+            "Neu laden"
+          ],
+          "saveBoundary": "Eigene /voice-consent/grant oder /revoke mit expected_consent_id und Idempotency-Key.",
+          "notes": [
+            "Diese gemountete Adminunteransicht zeigt Consentaktionen, keine Verwaltung fremder Stimmprofile.",
+            "Keine Patientensprecherprofile und keine Embedding-Payloads anzeigen."
+          ]
+        },
+        {
+          "title": "Optimierung",
+          "fields": [
+            "Art Sprachmodell (nur Text) / Akustik (Text und Audio)",
+            "Freigegebenes Material"
+          ],
+          "columns": [
+            "Fähigkeit/Status",
+            "Lauf",
+            "Art",
+            "Beispiele",
+            "Status"
+          ],
+          "actions": [
+            "Material prüfen",
+            "Optimierung starten, wenn Voraussetzungen erfüllt",
+            "Lauf abbrechen, wenn erlaubt",
+            "Neu laden"
+          ],
+          "saveBoundary": "Manifestprüfung getrennt von POST /admin/clinic/training/runs; Abbruch /runs/<id>/cancel separat.",
+          "notes": [
+            "Wortliste allein trainiert kein Sprachprofil.",
+            "Keine Cloud-Fallbackoption hinzufügen; Anpassung nur als nachgewiesen darstellen, wenn Quelle dies bestätigt."
+          ]
+        }
+      ],
+      "permissionHints": [
+        "Optimierung nur mit vorhandenem adminClient; Serverrechte massgebend.",
+        "Stimmconsent ausschliesslich angemeldetes eigenes Konto."
+      ],
+      "sourceRefs": [
+        {
+          "path": "static/js/clinic/compose-asr-profiles.js",
+          "lines": "1–62;139–252;337–409;485–501",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "static/js/clinic/compose-resources.js",
+          "lines": "156–273",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "static/js/clinic/asr-profiles-ui.js",
+          "lines": "10–38;301–302",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "static/js/clinic/voice-consent-ui.js",
+          "lines": "1–29;179–203",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        }
+      ],
+      "route": "/admin#/sprachprofile",
+      "groupId": "language",
+      "blueprintId": "ABP-01"
+    },
+    {
+      "id": "verarbeitung",
+      "registryId": "jobs",
+      "title": "Verarbeitung",
+      "subviews": [
+        {
+          "title": "Übersicht",
+          "fields": [],
+          "columns": [
+            "Wartend",
+            "In Arbeit",
+            "Fehlgeschlagen",
+            "Hängend",
+            "Längste Wartezeit",
+            "Abgeschlossen, soweit geliefert"
+          ],
+          "actions": [
+            "Aktualisieren",
+            "Erneut laden"
+          ],
+          "saveBoundary": "Lesendes /jobs/health, nicht Konfiguration.",
+          "notes": [
+            "Reduzierte Betriebsdaten; keine freien Fehlertexte, Audio-Pfade oder Transkripte."
+          ]
+        },
+        {
+          "title": "Fehlgeschlagene Aufträge",
+          "fields": [
+            "Statusfilter"
+          ],
+          "columns": [
+            "Referenz",
+            "Art",
+            "Status",
+            "Aktion"
+          ],
+          "actions": [
+            "Erneut versuchen bei vorhandener Berechtigung und Version",
+            "Bei UNKNOWN: Abgleich prüfen statt blind erneut senden"
+          ],
+          "saveBoundary": "Expliziter Retry eines einzelnen Jobs mit numerischer Version und Idempotency-Key; UNKNOWN eigener Abgleichpfad.",
+          "notes": [
+            "Kein Job-Abbrechen-Endpunkt im allgemeinen Jobsvertrag; keinen Knopf erfinden.",
+            "Korrigierten Text nicht ohne bestehende Bestätigung ersetzen.",
+            "Nativer Tray/Autostart bleibt offene Paritätslücke."
+          ]
+        }
+      ],
+      "permissionHints": [
+        "Globaler Healthzugriff und Retryberechtigung getrennt erhalten.",
+        "Jobliste kann auch für ein einzelnes Diktat gemountet werden, dies ist keine neue globale Berechtigung."
+      ],
+      "sourceRefs": [
+        {
+          "path": "static/js/clinic/compose-jobs.js",
+          "lines": "1–62;254–310",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "static/js/clinic/jobs-ui.js",
+          "lines": "1–35;173–185",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        }
+      ],
+      "route": "/admin#/verarbeitung",
+      "groupId": "system",
+      "blueprintId": "ABP-06"
+    },
+    {
+      "id": "einstellungen",
+      "route": "/admin#/system/einstellungen",
+      "title": "Systemeinstellungen",
+      "purpose": "Systemweite Konfigurationswerte einzeln anzeigen, ändern oder auf eine Systemvorgabe zurücksetzen; zusätzlich sichtbare Transkriptionsmodelle anzeigen.",
+      "subviews": [
+        {
+          "id": "transcription-catalog",
+          "title": "Modelle für die Aufnahme",
+          "mode": "read_only",
+          "description": "Katalog der vom Server sichtbaren Modelle mit CPU-Standard; kein Installations- oder Modellverwaltungseditor.",
+          "columns": [
+            "Standard (Ja/—)",
+            "Modellkennung",
+            "Lesbarer Modellname"
+          ],
+          "empty": "Keine Modelle eingerichtet."
+        },
+        {
+          "id": "settings-list",
+          "title": "Weitere Einstellungen",
+          "mode": "read_and_write",
+          "description": "Werte aus /admin/settings nach serverseitiger Lieferung und zwei Frontend-Hiding-Filtern. Zeigt Name, Herkunft und aktuellen Wert; öffnet Einzeleditor."
+        },
+        {
+          "id": "setting-editor",
+          "title": "Einstellung bearbeiten",
+          "mode": "write",
+          "description": "Modaler Editor für einen ausgewählten Schlüssel, typabhängige Eingabe und gegebenenfalls Rückkehr zur Systemvorgabe."
+        }
+      ],
+      "fields": [
+        {
+          "key": "boolean",
+          "widget": "Radios/typabhängige Auswahl",
+          "validation": "Boolescher Wert"
+        },
+        {
+          "key": "integer",
+          "widget": "Zahleingabe",
+          "validation": "Ganzzahl; spezifische Grenzen je Schlüssel"
+        },
+        {
+          "key": "float",
+          "widget": "Zahleingabe",
+          "validation": "Zahl"
+        },
+        {
+          "key": "string",
+          "widget": "Textfeld/Textarea",
+          "validation": "Schlüsselabhängig"
+        },
+        {
+          "key": "transcript_length_limit",
+          "widget": "Ganzzahl oder Ohne Begrenzung",
+          "validation": "Mindestens 1000 Zeichen oder -1"
+        },
+        {
+          "key": "max_file_size_mb",
+          "widget": "Zahleingabe",
+          "validation": "1 bis 10000 MB"
+        },
+        {
+          "key": "asr_timeout_seconds",
+          "widget": "Minuten und Sekunden",
+          "validation": "Gesamt 60 bis 36000 Sekunden"
+        },
+        {
+          "key": "user_search_scope",
+          "widget": "Auswahl",
+          "values": [
+            "everyone",
+            "groups",
+            "exact"
+          ]
+        },
+        {
+          "key": "permission_create_groups",
+          "widget": "Auswahl",
+          "values": [
+            "admins",
+            "selected",
+            "everyone"
+          ]
+        },
+        {
+          "key": "deletion_mode",
+          "widget": "Auswahl",
+          "values": [
+            "archive"
+          ]
+        },
+        {
+          "key": "default_timezone",
+          "widget": "Zeitzonen-Auswahl im vorhandenen typabhängigen Template",
+          "note": "Position im Quelltemplate ist ungewöhnlich; keine Korrektur oder Laufzeitbehauptung aus dem Inventar ableiten."
+        }
+      ],
+      "knownLabeledKeys": [
+        "asr_async_jobs",
+        "asr_timeout_seconds",
+        "audit_log_enabled",
+        "audit_log_record_views",
+        "audit_log_retention_days",
+        "audit_log_store_ip",
+        "auto_export_delete_with_recording",
+        "custom_banner",
+        "default_audio_player_position",
+        "default_color_scheme",
+        "default_storage_quota_mb",
+        "default_timezone",
+        "default_ui_theme",
+        "disable_auto_summarization",
+        "disable_auto_translation",
+        "help_center_label",
+        "help_center_url",
+        "login_lockout_minutes",
+        "login_max_failed_attempts",
+        "max_audio_only_video_size_mb",
+        "max_concurrent_uploads",
+        "max_file_size_mb",
+        "permission_create_groups",
+        "recording_disclaimer",
+        "recording_tombstone_days",
+        "session_idle_timeout_minutes",
+        "transcript_length_limit",
+        "upload_disclaimer",
+        "user_search_scope",
+        "users_can_delete",
+        "video_passthrough_asr",
+        "video_retention"
+      ],
+      "keyScopeNote": "Dies sind bekannte Beschriftungen in der Quelle, kein Nachweis, dass alle Werte im laufenden System geliefert oder bearbeitbar sind. Hiding-Filter bleiben erhalten, darunter Secrets, SSO, OpenCloud und Modellkonfigurationen anderer Seiten.",
+      "actions": [
+        {
+          "label": "Aktualisieren",
+          "kind": "read",
+          "method": "GET",
+          "path": "/admin/settings"
+        },
+        {
+          "label": "Sichtbare Transkriptionsmodelle laden",
+          "kind": "read",
+          "method": "GET",
+          "path": "/admin/transcription/visible-models"
+        },
+        {
+          "label": "Bearbeiten",
+          "kind": "local",
+          "effect": "Öffnet Editor und lädt vorhandenen Wert."
+        },
+        {
+          "label": "Änderungen speichern",
+          "kind": "write",
+          "method": "POST",
+          "path": "/admin/settings",
+          "bodyKeys": [
+            "key",
+            "value",
+            "description",
+            "setting_type"
+          ]
+        },
+        {
+          "label": "Systemvorgabe verwenden",
+          "kind": "write",
+          "method": "POST",
+          "path": "/admin/settings",
+          "effect": "Für denselben Schlüssel value:null; nur bei vorhandener Systemvorgabe/Override."
+        },
+        {
+          "label": "Abbrechen",
+          "kind": "local",
+          "effect": "Schliesst den Einzeleditor."
+        }
+      ],
+      "saveBoundaries": [
+        {
+          "id": "single-setting",
+          "scope": "Genau ein ausgewählter Schlüssel pro POST.",
+          "concurrency": "Kein Revisionsfeld in diesem gelesenen Request.",
+          "refresh": "Erfolgreicher POST lädt die Einstellungsübersicht erneut."
+        }
+      ],
+      "permissionHints": [
+        "Die Systemsektionen werden für team-Kontext nicht in systemDefs aufgenommen.",
+        "Schreibrequest trägt vorhandenen CSRF-Header, wenn Meta-Token verfügbar.",
+        "Serverseitige Autorisierung der /admin/settings-Route in dieser Teilaufgabe nicht gelesen."
+      ],
+      "importantGaps": [
+        "updateSetting fängt Fehler ab; saveSettingValue schliesst danach den Dialog trotzdem. Deshalb Erhalt des Entwurfs bei Fehler im Neudesign als noch umzusetzende Verbesserung kennzeichnen.",
+        "Keine vorhandene atomare seitenweite Speichern-Aktion behaupten."
+      ],
+      "mandatoryMockupExamples": [
+        "Geladener Katalog",
+        "Leerer Katalog",
+        "Boolescher Einzeleditor",
+        "Feldvalidierung",
+        "Systemvorgabe und Override",
+        "Ladefehler",
+        "Speicherfehler mit erhaltenem Entwurf (Zielverhalten)"
+      ],
+      "registryId": "settings",
+      "sourceRefs": [
+        {
+          "path": "templates/admin.html",
+          "lines": "176-183",
+          "note": "Route und Titel",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "templates/admin.html",
+          "lines": "451-591",
+          "note": "Beschriftungen, Hiding, Katalog und Liste",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "templates/admin.html",
+          "lines": "824-978",
+          "note": "Typabhängiger Einzeleditor",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "templates/admin.html",
+          "lines": "1045-1078",
+          "note": "Zusätzliche Hiding-Filter, Katalog-GET",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "templates/admin.html",
+          "lines": "1125-1171",
+          "note": "Einstellungen laden",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "templates/admin.html",
+          "lines": "1397-1538",
+          "note": "Editieren, Validieren, POST, Systemvorgabe, tatsächliches Fehlerschliessen",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "templates/admin.html",
+          "lines": "2309",
+          "note": "Team-Kontext ohne Systemnavigation",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        }
+      ],
+      "groupId": "system",
+      "blueprintId": "ABP-02"
+    },
+    {
+      "id": "modelle",
+      "route": "/admin#/system/modelle",
+      "title": "Modellwahl",
+      "purpose": "Drei Aufgabenmodellen eine lokale Auswahl zuweisen oder die gültige System-/Dienstvorgabe übernehmen.",
+      "subviews": [
+        {
+          "id": "transcription",
+          "title": "Transkription",
+          "mode": "write",
+          "fields": [
+            "GPU (asr_gpu)",
+            "CPU (asr_cpu)"
+          ]
+        },
+        {
+          "id": "summary",
+          "title": "Zusammenfassung",
+          "mode": "write",
+          "fields": [
+            "Textmodell (summary)"
+          ]
+        },
+        {
+          "id": "effective",
+          "title": "Wirksame Auswahl",
+          "mode": "read_only",
+          "fields": [
+            "Effektiver Wert",
+            "Aktiv/inaktiv",
+            "Herkunft"
+          ],
+          "origins": [
+            "override",
+            "deployment",
+            "service",
+            "existing_default",
+            "unset"
+          ],
+          "originLabels": [
+            "Hier festgelegt",
+            "Systemvorgabe",
+            "Vorgabe des lokalen Dienstes",
+            "Standardmodell",
+            "Keine Vorgabe"
+          ]
+        }
+      ],
+      "fields": [
+        {
+          "key": "asr_gpu",
+          "label": "GPU",
+          "widget": "Select bei striktem Katalog, sonst Textfeld mit Datalist",
+          "inherited": "Leerer Wert übernimmt Vorgabe"
+        },
+        {
+          "key": "asr_cpu",
+          "label": "CPU",
+          "widget": "Select bei striktem Katalog, sonst Textfeld mit Datalist",
+          "inherited": "Leerer Wert übernimmt Vorgabe"
+        },
+        {
+          "key": "summary",
+          "label": "Textmodell",
+          "widget": "Select bei striktem Katalog, sonst Textfeld mit Datalist",
+          "inherited": "Leerer Wert übernimmt Vorgabe"
+        }
+      ],
+      "actions": [
+        {
+          "label": "Modellwahl laden/neu laden",
+          "kind": "read",
+          "method": "GET",
+          "path": "/api/clinic/v1/admin/task-models",
+          "clientPath": "/admin/task-models"
+        },
+        {
+          "label": "Vorgabe übernehmen",
+          "kind": "local",
+          "effect": "Leere Auswahl wird als null übermittelt."
+        },
+        {
+          "label": "Modellwahl speichern",
+          "kind": "write",
+          "method": "PUT",
+          "path": "/api/clinic/v1/admin/task-models",
+          "clientPath": "/admin/task-models",
+          "bodyKeys": [
+            "revision",
+            "models"
+          ],
+          "modelKeys": [
+            "asr_gpu",
+            "asr_cpu",
+            "summary"
+          ]
+        }
+      ],
+      "saveBoundaries": [
+        {
+          "id": "task-model-overrides",
+          "scope": "Die drei Auswahlwerte gemeinsam als revisionierter models-Block.",
+          "concurrency": "409-Konflikt behält Entwurf, sperrt erneutes Speichern bis Neuladen; serverseitige stale_revision-Prüfung vorhanden.",
+          "notIncluded": "Keine Modellinstallation, kein Download, keine neue Dienstkonfiguration."
+        }
+      ],
+      "permissionHints": [
+        "Backendquelle verlangt aktive Siteadmin-Rechte vor und nach dem Kataloglesen.",
+        "PUT prüft CSRF und das erwartete Payload-Schema.",
+        "Gelesener bestehender Test prüft Teamlead: kein Navigationspunkt und 403 bei Direktzugriff/API.",
+        "Tests wurden in dieser Teilaufgabe gelesen, nicht ausgeführt."
+      ],
+      "knownFailureStates": [
+        "Nicht geladen",
+        "Laden fehlgeschlagen",
+        "403 Keine Berechtigung",
+        "400 Modell nicht akzeptiert",
+        "409 Stand veraltet",
+        "Keine Änderungen",
+        "Speichern läuft",
+        "Kein Modell aktiv"
+      ],
+      "mandatoryMockupExamples": [
+        "Wirksame Vorgabe und Herkunft",
+        "Explizite GPU/CPU/summary-Auswahl",
+        "Inaktiver Eintrag",
+        "Strikter Auswahlkatalog",
+        "Freier Katalog mit Datalist",
+        "Kein Änderungsstand",
+        "409 mit erhaltenem Entwurf",
+        "403"
+      ],
+      "registryId": "models",
+      "sourceRefs": [
+        {
+          "path": "templates/admin.html",
+          "lines": "176-183",
+          "note": "Route und Titel",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "static/js/clinic/admin-task-models.js",
+          "lines": "3-15",
+          "note": "Aufgaben und Herkunftskennzeichnungen",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "static/js/clinic/admin-task-models.js",
+          "lines": "18-58",
+          "note": "GET/PUT, Revision, Fehler und Dirty-Gating",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "static/js/clinic/admin-task-models.js",
+          "lines": "63-108",
+          "note": "Feldvarianten, effektive Werte, Speichern und Neu laden",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "src/clinic/routes_task_models.py",
+          "lines": "15-40",
+          "note": "Siteadmin, CSRF, Schema und stale_revision",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "tests/clinic/test_admin_task_models_page.py",
+          "lines": "15-81",
+          "note": "Vorhandener Erreichbarkeits-/Speichertest, nicht ausgeführt",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "tests/clinic/test_admin_task_models_page.py",
+          "lines": "84-116",
+          "note": "Vorhandene Konflikt-/Siteadmin-Tests, nicht ausgeführt",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        }
+      ],
+      "groupId": "system",
+      "blueprintId": "ABP-02"
+    },
+    {
+      "id": "vorgaben",
+      "route": "/admin#/vorgaben",
+      "title": "Vorgaben",
+      "purpose": "Zentrale Arbeitsplatzwerte sperren sowie gelieferte Diktatablauf-Vorgaben festlegen oder entfernen.",
+      "criticalMountScope": "Der Admin-Mount verwendet createPreferencesComponent(Vue, client, {}) und übergibt keinen recipientTarget, keine workstationId und kein issueWorkstation. Das Empfängerformular wird nur mit recipientTarget teleportiert. Ohne workstationId bleiben persönliche workstation.values leer. Daher keine persönliche Empfänger- oder Arbeitsplatzbearbeitung als vorhandene sichtbare Adminfunktion behaupten.",
+      "subviews": [
+        {
+          "id": "central-workstation",
+          "title": "Zentrale Vorgaben – Arbeitsplatz",
+          "mode": "write",
+          "fields": [
+            "Einstellung",
+            "Aktueller Status",
+            "Neuer Wert"
+          ],
+          "effects": [
+            "Wert festlegen und sperren",
+            "Sperre aufheben"
+          ]
+        },
+        {
+          "id": "central-preset",
+          "title": "Zentrale Vorgaben – Diktatablauf",
+          "mode": "write",
+          "condition": "Nur Schlüssel, die in data.preset_defaults tatsächlich geliefert werden.",
+          "fields": [
+            "Einstellung",
+            "Aktueller Standard/Vorgabewert",
+            "Neuer Wert",
+            "Persönliche Änderungen sperren"
+          ],
+          "effects": [
+            "Vorgabe speichern",
+            "Vorgabe entfernen"
+          ]
+        }
+      ],
+      "workstationFields": [
+        {
+          "key": "theme_dark_mode",
+          "label": "Dunkle Darstellung",
+          "type": "boolean"
+        },
+        {
+          "key": "ui_language",
+          "label": "Sprache der Oberfläche",
+          "values": [
+            "de",
+            "en",
+            "es",
+            "fr",
+            "pt-BR",
+            "ru",
+            "zh"
+          ]
+        },
+        {
+          "key": "ui_theme",
+          "label": "Ansicht",
+          "values": [
+            "default",
+            "classic",
+            "workspace",
+            "focus",
+            "desk",
+            "cards"
+          ]
+        },
+        {
+          "key": "theme_color_scheme",
+          "label": "Akzentfarbe",
+          "values": [
+            "blue",
+            "emerald",
+            "purple",
+            "rose",
+            "amber",
+            "teal"
+          ]
+        },
+        {
+          "key": "audio_player_position",
+          "label": "Position der Wiedergabe",
+          "values": [
+            "bottom",
+            "top"
+          ]
+        },
+        {
+          "key": "keyboard_shortcuts",
+          "label": "Tastenkürzel",
+          "type": "boolean"
+        },
+        {
+          "key": "show_timestamps_simple_view",
+          "label": "Zeitangaben im Text anzeigen",
+          "type": "boolean"
+        },
+        {
+          "key": "editor_autosave",
+          "label": "Text automatisch speichern",
+          "type": "boolean"
+        }
+      ],
+      "presetFields": [
+        {
+          "key": "language",
+          "label": "Diktatsprache",
+          "type": "text"
+        },
+        {
+          "key": "priority",
+          "label": "Priorität",
+          "values": [
+            0,
+            1,
+            128
+          ],
+          "labels": [
+            "Niedrig",
+            "Normal",
+            "Dringend"
+          ]
+        },
+        {
+          "key": "security",
+          "label": "Vertraulichkeit",
+          "values": [
+            "normal",
+            "confidential",
+            "restricted"
+          ]
+        },
+        {
+          "key": "use_speech_recognition",
+          "label": "Spracherkennung verwenden",
+          "type": "type_from_default"
+        },
+        {
+          "key": "with_approval",
+          "label": "Abnahme verlangen",
+          "type": "type_from_default"
+        },
+        {
+          "key": "pool",
+          "label": "Schreibgruppe",
+          "type": "text"
+        },
+        {
+          "key": "typist",
+          "label": "Schreibkraft",
+          "type": "optional_text",
+          "emptyValue": null
+        }
+      ],
+      "actions": [
+        {
+          "label": "Zentrale Vorgaben laden",
+          "kind": "read",
+          "method": "GET",
+          "path": "/preferences/central"
+        },
+        {
+          "label": "Einstellung auswählen",
+          "kind": "local",
+          "effect": "Lädt den lokalen Entwurf mit dem aktuellen Wert; vorhandener Code verwirft dabei Entwurf ohne Dirty-Dialog."
+        },
+        {
+          "label": "Wert festlegen und sperren",
+          "kind": "write",
+          "method": "PUT",
+          "path": "/preferences/workstation-locks/{key}",
+          "bodyKeys": [
+            "value"
+          ]
+        },
+        {
+          "label": "Sperre aufheben",
+          "kind": "write",
+          "method": "DELETE",
+          "path": "/preferences/workstation-locks/{key}",
+          "confirmation": "Vorhandene window.confirm-Bestätigung."
+        },
+        {
+          "label": "Vorgabe speichern",
+          "kind": "write",
+          "method": "PUT",
+          "path": "/preferences/presets/{key}",
+          "bodyKeys": [
+            "value",
+            "is_locked"
+          ]
+        },
+        {
+          "label": "Vorgabe entfernen",
+          "kind": "write",
+          "method": "DELETE",
+          "path": "/preferences/presets/{key}",
+          "confirmation": "Vorhandene window.confirm-Bestätigung."
+        }
+      ],
+      "saveBoundaries": [
+        {
+          "id": "selected-central-key",
+          "scope": "Eine zentrale Vorgabe oder Arbeitsplatzsperre für den ausgewählten Schlüssel je Request.",
+          "concurrency": "Keine Revision im gelesenen Zentral-Request; keine bestehende Konfliktgarantie aus dem persönlichen Preferences-Controller übertragen."
+        }
+      ],
+      "permissionHints": [
+        "Route besitzt Probe auf /preferences/recipient-default.",
+        "Zentralbereich blendet sich bei permission-Antwort auf /preferences/central aus.",
+        "Serverseitige Rechteprüfung der Zentral-Endpunkte in dieser Teilaufgabe nicht gelesen."
+      ],
+      "importantGaps": [
+        "Empfänger-Modi aus dem gemeinsam verwendeten Modul sind nicht automatisch Admin-Unteransichten.",
+        "Arbeitsplatzoption 'cards' und weitere vorhandene Optionswerte nicht stillschweigend aufgrund neuer flacher Optik entfernen; optische Migration und Funktionsinventar trennen.",
+        "Ein Wechsel des ausgewählten Schlüssels braucht im Ziel einen DirtyGuard; aktuell select() überschreibt den Entwurf."
+      ],
+      "mandatoryMockupExamples": [
+        "Zentrale Arbeitsplatzsperre",
+        "Änderbare Diktatvorgabe",
+        "Gesperrte Diktatvorgabe",
+        "Gelieferter optionaler Schlüssel fehlt",
+        "Entfernen bestätigen",
+        "Speicherfehler",
+        "Keine Berechtigung",
+        "Dirty-Wechsel (Zielverhalten)"
+      ],
+      "registryId": "preferences",
+      "sourceRefs": [
+        {
+          "path": "templates/admin.html",
+          "lines": "2274-2279",
+          "note": "Konkreter Admin-Mount ohne persönliche Props",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "templates/admin.html",
+          "lines": "2465-2466",
+          "note": "CentralPreferences und generischer aktiver Mount",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "static/js/clinic/preferences-ui.js",
+          "lines": "25-43",
+          "note": "Acht vorhandene Arbeitsplatzschlüssel",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "static/js/clinic/preferences-ui.js",
+          "lines": "93-116",
+          "note": "Workstation-ID und anfänglich leere Werte",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "static/js/clinic/preferences-ui.js",
+          "lines": "180-231",
+          "note": "Persönliche Werte nur bei vorhandener workstationId laden",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "static/js/clinic/preferences-ui.js",
+          "lines": "404-420",
+          "note": "Feldliste nur bei vorhandenen workstation.values",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "static/js/clinic/preferences-ui.js",
+          "lines": "516-592",
+          "note": "Recipient-Teleport-Gate und Arbeitsplatzfeldliste",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "static/js/clinic/preferences-ui.js",
+          "lines": "601-654",
+          "note": "Props und Mount-Verhalten",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "static/js/clinic/preferences-ui.js",
+          "lines": "660-716",
+          "note": "Diktatvorgabeschlüssel und zentrale Oberfläche",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "static/js/clinic/preferences-ui.js",
+          "lines": "719-815",
+          "note": "Zentralwerte, GET, PUT/DELETE und Speichergrenzen",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        }
+      ],
+      "groupId": "system",
+      "blueprintId": "ABP-02"
+    },
+    {
+      "id": "import",
+      "registryId": "import",
+      "title": "Import",
+      "subviews": [
+        {
+          "title": "Diktiergeräte",
+          "fields": [
+            "Modellfilter"
+          ],
+          "columns": [
+            "Gemeldetes Modell",
+            "Quellkennung",
+            "Gerätefähigkeiten",
+            "Letzte Meldung / gemeldete Daten"
+          ],
+          "actions": [
+            "Aktualisieren",
+            "Ansicht nach Modell filtern"
+          ],
+          "saveBoundary": "Nur lesendes Geräteinventar.",
+          "notes": [
+            "Modellfilter konfiguriert keine überwachten Gerätetypen."
+          ]
+        },
+        {
+          "title": "Importstationen",
+          "fields": [
+            "Name der Station",
+            "Kennungen erlaubter Quellen",
+            "Fingerabdruck des Stationszertifikats"
+          ],
+          "columns": [
+            "Station",
+            "Status",
+            "Gemeldeter Zustand"
+          ],
+          "actions": [
+            "Importstation registrieren",
+            "Aktivieren, sofern angeboten",
+            "Einmal angezeigten Schlüssel sichern und ausblenden"
+          ],
+          "saveBoundary": "Je Agent eigene Registrierung/Aktivierung über /admin/agents; Schlüssel nur einmal anzeigen.",
+          "notes": [
+            "Keinen echten Schlüssel in Mockups generieren oder speichern.",
+            "Quelle zeigt Aktivieren, keine pauschale unbestätigte Lösch-/Deaktivierungsaktion erfinden."
+          ]
+        },
+        {
+          "title": "Importaufträge",
+          "fields": [],
+          "columns": [
+            "Quelle",
+            "Dateien",
+            "Status",
+            "Erstellt",
+            "Aktion"
+          ],
+          "actions": [
+            "Aktualisieren",
+            "Erneut versuchen, wenn angeboten"
+          ],
+          "saveBoundary": "Ein Importauftrag pro Retry mit Idempotency-Key.",
+          "notes": [
+            "Status Ausstehend/Übernommen/Abgelaufen/Abgebrochen/Fehlgeschlagen auseinanderhalten."
+          ]
+        },
+        {
+          "title": "Dateien auf Geräten",
+          "fields": [
+            "Dateien auswählen",
+            "Gemeinsamer Titel",
+            "Priorität",
+            "Empfänger",
+            "Automatische Texterstellung"
+          ],
+          "columns": [
+            "Datei",
+            "Aufnahmeende",
+            "Quelle",
+            "Grösse",
+            "Aufnahmedatum",
+            "Dateistand"
+          ],
+          "actions": [
+            "Ausgewählte Dateien senden/vormerken",
+            "Früheres Diktat öffnen",
+            "Von Quelle löschen nach Bestätigung"
+          ],
+          "saveBoundary": "Device-send-Vormerkung und Source-cleanup-Freigabe sind getrennte Operationen.",
+          "notes": [
+            "Cleanup bestätigt nur Freigabe; auf Gerät ist dann noch nichts gelöscht.",
+            "Ploudrli-Kopie bleibt erhalten.",
+            "EOL entfernt bedeutet keine automatische Übernahme; separate gesprochene Instruktionen nicht unterstützt."
+          ]
+        },
+        {
+          "title": "Gerätesoftware",
+          "fields": [],
+          "columns": [
+            "Gerätetyp",
+            "Vorgesehene Version",
+            "Gemeldete Version",
+            "Vergleich"
+          ],
+          "actions": [
+            "Aktualisieren"
+          ],
+          "saveBoundary": "Lesender Katalog und gemeldete Versionen.",
+          "notes": [
+            "Gerätesoftware kann hier nicht aktualisiert werden; keinen Firmware-Updateknopf ergänzen."
+          ]
+        },
+        {
+          "title": "Importzuordnung",
+          "fields": [
+            "Kurzname",
+            "Freigegebener Ordnerpfad",
+            "Diktiert von/Importautor",
+            "Autorengruppe/Autorenpool",
+            "Dateimuster",
+            "Priorität",
+            "Sprache",
+            "Spracherkennungsprofil optional",
+            "Automatisch versenden",
+            "Nur beendete Diktate (EOL)",
+            "Automatisches Quellenlöschen erlauben, sofern Capability",
+            "Sicherungskopie aktiv",
+            "Freigegebener Sicherungsordner",
+            "Dateinamensmuster %A/%T",
+            "Aufbewahrungsfrist Tage"
+          ],
+          "columns": [
+            "Bestehende Quellen",
+            "Zuordnung",
+            "Status"
+          ],
+          "actions": [
+            "Eingangsordner anlegen",
+            "Quelle bearbeiten",
+            "Speichern",
+            "Abbrechen",
+            "Eingangsordner nach Bestätigung entfernen"
+          ],
+          "saveBoundary": "Je Quelle POST/PUT /imports/sources; Entfernen getrennte DELETE; Backupfelder nur für berechtigten Kontext.",
+          "notes": [
+            "Sicherungsordner ausserhalb Importordner.",
+            "Quellenlöschen setzt vorhandene Bedingungen für sichere Übernahme/Sicherung voraus.",
+            "Device-/Dropfolderfelder abhängig vom tatsächlichen Quellentyp."
+          ]
+        },
+        {
+          "title": "Klärliste",
+          "fields": [
+            "Person und Team aus berechtigter Kandidatenliste"
+          ],
+          "columns": [
+            "Datei",
+            "Quelle",
+            "Zuweisung"
+          ],
+          "actions": [
+            "Zuweisen öffnen",
+            "Stimmhinweis anzeigen",
+            "Zuweisung bestätigen",
+            "Abbrechen"
+          ],
+          "saveBoundary": "Explizite Zuordnung eines ungeklärten Imports mit snapshot_version und Idempotency-Key.",
+          "notes": [
+            "Stimmhinweis ist Vorschlag, keine automatische Zuordnung.",
+            "Keine Patientendaten anzeigen; Dateinamen/Quellreferenzen beibehalten."
+          ]
+        },
+        {
+          "title": "Geräteautor am Philips LFH9600/LFH9620",
+          "fields": [],
+          "columns": [],
+          "actions": [
+            "Vorhandenes Herstellerhandbuch öffnen"
+          ],
+          "saveBoundary": "Statische Gerätehilfe.",
+          "notes": [
+            "Namen werden am Gerät/SpeechExec verwaltet, nicht durch diese Hilfe."
+          ]
+        }
+      ],
+      "permissionHints": [
+        "Klärliste für bestehende Admin-/Poollead-/Servercapability-Kontexte.",
+        "Importstationen nur user.is_admin; nach403 Aktionen entfernen.",
+        "Sicherungskonfiguration nur canConfigureBackup.",
+        "Pro Gerät nur tatsächlich gelieferte Send-/Cleanupcapabilities anbieten."
+      ],
+      "sourceRefs": [
+        {
+          "path": "static/js/clinic/compose-import.js",
+          "lines": "52–65;70–150;201–248;339–393;653–944;970",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "static/js/clinic/import-source-routing.js",
+          "lines": "4–16;52–64;142;211–223;315–473",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        }
+      ],
+      "route": "/admin#/import",
+      "groupId": "integrations",
+      "blueprintId": "ABP-04"
+    },
+    {
+      "id": "dienste",
+      "route": "/admin#/system/andere-dienste",
+      "title": "Andere Dienste",
+      "purpose": "OpenCloud-Verfügbarkeit in Ploudrli steuern und vorhandene AD/Keycloak-Gruppen auf Ploudrli-Ziele zuordnen.",
+      "subviews": [
+        {
+          "id": "opencloud",
+          "title": "OpenCloud",
+          "mode": "read_and_write",
+          "fields": [
+            "Status",
+            "Konfigurierte Origin (lesend)",
+            "Keycloak-Issuer (lesend)",
+            "Client-ID (lesend)",
+            "OpenCloud in Ploudrli anbieten"
+          ],
+          "statuses": [
+            "ready",
+            "off",
+            "origin_missing",
+            "origin_invalid",
+            "ca_missing"
+          ]
+        },
+        {
+          "id": "keycloak-directory",
+          "title": "Keycloak – Verzeichnis",
+          "mode": "read_only",
+          "fields": [
+            "Issuer",
+            "Client-ID",
+            "Zutrittsgruppe",
+            "Verzeichnisstatus"
+          ],
+          "statuses": [
+            "ok",
+            "unavailable",
+            "unconfigured",
+            "forbidden"
+          ],
+          "columns": [
+            "AD-Gruppe",
+            "Pfad"
+          ]
+        },
+        {
+          "id": "keycloak-mappings",
+          "title": "Keycloak – Zuordnungen",
+          "mode": "write",
+          "columns": [
+            "AD-Gruppe",
+            "Ploudrli-Ziel",
+            "Art",
+            "Aktion"
+          ],
+          "fields": [
+            "AD-Gruppe auswählen",
+            "Ploudrli-Ziel auswählen"
+          ],
+          "targetKinds": [
+            "author",
+            "staff",
+            "lead",
+            "group"
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "label": "OpenCloud-Status laden",
+          "kind": "read",
+          "method": "GET",
+          "path": "/admin/opencloud"
+        },
+        {
+          "label": "Einstellung übernehmen",
+          "kind": "write",
+          "method": "PATCH",
+          "path": "/admin/opencloud",
+          "bodyKeys": [
+            "enabled"
+          ],
+          "effect": "Nur Freigabe-Flag; kein Origin-/Issuer-/Secret-Editor."
+        },
+        {
+          "label": "Keycloak laden/neu laden",
+          "kind": "read",
+          "method": "GET",
+          "path": "/admin/keycloak"
+        },
+        {
+          "label": "Zuordnung hinzufügen",
+          "kind": "local",
+          "effect": "Fügt bekannte AD-Gruppe und bekanntes Ploudrli-Ziel zum Entwurf hinzu; verhindert Duplikate."
+        },
+        {
+          "label": "Zuordnung entfernen",
+          "kind": "local",
+          "effect": "Entfernt nur aus dem Entwurf bis Speichern."
+        },
+        {
+          "label": "Zuordnungen speichern",
+          "kind": "write",
+          "method": "PUT",
+          "path": "/admin/keycloak",
+          "bodyKeys": [
+            "revision",
+            "mappings"
+          ],
+          "mappingKeys": [
+            "group_id",
+            "target_id"
+          ]
+        },
+        {
+          "label": "Änderungen verwerfen",
+          "kind": "local",
+          "effect": "Zurück zur geladenen Basis; bei busy/ungeklärtem Speicherergebnis eingeschränkt."
+        }
+      ],
+      "saveBoundaries": [
+        {
+          "id": "opencloud-enabled",
+          "scope": "Ein enabled-Flag, eigenständiger PATCH.",
+          "concurrency": "Kein Revisionsfeld im gelesenen PATCH."
+        },
+        {
+          "id": "keycloak-mappings",
+          "scope": "Gesamte Zuordnungsliste als revisionierter PUT.",
+          "concurrency": "409/412 bleibt Konflikt mit erhaltenem Entwurf; unsicherer Netz-/5xx-/Abbruchausgang führt zu uncertain und verhindert unüberlegtes Wiederholen.",
+          "interaction": "Beide Bereiche koordinieren ihre primären Aktionen über clinic-admin-section-dirty; keine neue gekoppelte Transaktion."
+        }
+      ],
+      "permissionHints": [
+        "AD-Verzeichnis auf dieser Seite ist nur lesend. Keine AD-Gruppen oder AD-Mitgliedschaften ändern.",
+        "AP-Ploudrli-Zutrittsgruppe erteilt laut UI nicht automatisch Adminrolle oder Datei-/Ordnerrechte.",
+        "OpenCloud verwaltet Datei-/Ordnerrechte selbst; diese Seite stellt keine OpenCloud-Berechtigungsverwaltung dar.",
+        "401/403- und Verzeichnisverfügbarkeitszustände werden in den Modulen verarbeitet. Endpunkt-Rechtechecks hier nicht separat gelesen.",
+        "Issuer und Client-ID sind Konfiguration, keine Eingabe/Ausgabe von Secrets."
+      ],
+      "importantGaps": [
+        "Nicht auf OpenCloud reduzieren; Keycloak-Zuordnungen sind zweite bestehende Hauptfunktion.",
+        "Kein neues Verbinden persönlicher Konten im Admin-Mockup; Benutzer verbinden ihre Konten separat.",
+        "Unklarer Speichererfolg und Konflikt sind unterschiedliche Zustände."
+      ],
+      "mandatoryMockupExamples": [
+        "OpenCloud bereit",
+        "OpenCloud ausgeschaltet",
+        "Origin/CA fehlt",
+        "Keycloak-Verzeichnis nicht verfügbar",
+        "Keine Zuordnungen",
+        "Neue Zuordnung als Entwurf",
+        "Konflikt",
+        "Unklarer Speichererfolg",
+        "Berechtigung fehlt"
+      ],
+      "registryId": "services",
+      "sourceRefs": [
+        {
+          "path": "templates/admin.html",
+          "lines": "445-450",
+          "note": "Beide Services-Komponenten gemountet",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "static/js/clinic/admin-other-services.js",
+          "lines": "1-45",
+          "note": "Scope, Pfad, Statuswerte",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "static/js/clinic/admin-other-services.js",
+          "lines": "49-141",
+          "note": "Laden, enabled-PATCH, Dirty-Koordination",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "static/js/clinic/admin-other-services.js",
+          "lines": "143-176",
+          "note": "OpenCloud-Oberfläche",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "static/js/clinic/admin-keycloak.js",
+          "lines": "3-21",
+          "note": "Endpunkt, Verzeichnisstatus und Zielarten",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "static/js/clinic/admin-keycloak.js",
+          "lines": "65-130",
+          "note": "Revision-/Mappingvalidierung, Konflikt und unklarer Ausgang",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "static/js/clinic/admin-keycloak.js",
+          "lines": "152-223",
+          "note": "Entwurf, Baseline, Schreibsperren",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "static/js/clinic/admin-keycloak.js",
+          "lines": "236-330",
+          "note": "Laden, hinzufügen/entfernen/verwerfen und PUT",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "static/js/clinic/admin-keycloak.js",
+          "lines": "345-423",
+          "note": "Konfiguration, Rechtehinweise, Tabellen und Aktionen",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        }
+      ],
+      "groupId": "integrations",
+      "blueprintId": "ABP-04"
+    },
+    {
+      "id": "statistik",
+      "route": "/admin#/system/statistik",
+      "title": "Systemstatistik",
+      "purpose": "Nutzung, Verarbeitung, Budgets und Systemzustand lesen; Stimmprofile gezielt prüfen oder Referenz zurücksetzen.",
+      "notReadOnlyReason": "Die Unteransicht Stimmprofile enthält zwei echte POST-Operationen; eine davon setzt eine Referenz mit nachhaltigen Folgen zurück.",
+      "subviews": [
+        {
+          "id": "overview",
+          "title": "Übersicht",
+          "mode": "read_only",
+          "fields": [
+            "Zeitraum 7/30/90 Tage",
+            "Aufnahmen im Zeitraum und vorheriger Zeitraum",
+            "Audiominuten",
+            "KI-Anfragen",
+            "KI-Kosten sofern keine ausschliesslich lokalen Modelle",
+            "Aktive Benutzer",
+            "Gesamtspeicher",
+            "Gesamtaufnahmen"
+          ]
+        },
+        {
+          "id": "recordings-processing",
+          "title": "Aufnahmen und Verarbeitung",
+          "mode": "read_only",
+          "fields": [
+            "Aufnahmen je Tag",
+            "Erstellte Aufnahmen",
+            "Median der Verarbeitungsdauer",
+            "Fehlerrate",
+            "Verarbeitungsstatus",
+            "Warteschlange: wartend/laufend",
+            "Fehler letzte 7 Tage",
+            "Letzte Fehler mit Details"
+          ]
+        },
+        {
+          "id": "voice-profiles",
+          "title": "Stimmprofile",
+          "mode": "read_and_operate",
+          "condition": "voiceEmbedding.supported !== false",
+          "fields": [
+            "Status ok/changed/unknown",
+            "Letzter Prüfzeitpunkt",
+            "Technische Details",
+            "Dimension",
+            "Detail",
+            "Embedding-Räume"
+          ],
+          "columns": [
+            "ID und aktueller Raum",
+            "Dimension",
+            "Beispielanzahl",
+            "Kalibrierter Schwellwert",
+            "Zuletzt gesehen"
+          ]
+        },
+        {
+          "id": "usage-cost",
+          "title": "Nutzung und Kosten",
+          "mode": "read_only",
+          "fields": [
+            "LLM-Token je Tag",
+            "Cache-Lese- und Schreibtoken",
+            "Minuten je Tag",
+            "Embedding-Token je Tag",
+            "Monatskosten"
+          ],
+          "columns": [
+            "Modell/Art",
+            "Anfragen",
+            "Volumen",
+            "Kosten"
+          ]
+        },
+        {
+          "id": "users",
+          "title": "Benutzerübersicht",
+          "mode": "read_only",
+          "sortableColumns": [
+            "Benutzername",
+            "Aufnahmen",
+            "Speicher/Quote",
+            "Letzte Aufnahme",
+            "Token im Monat/Budget",
+            "Minuten im Monat/Budget",
+            "Kosten im Monat"
+          ],
+          "indicators": [
+            "Budget ab 80 %",
+            "Budget ab 100 %"
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "label": "7/30/90 Tage wählen",
+          "kind": "read",
+          "method": "GET",
+          "path": "/admin/stats/overview?days=..."
+        },
+        {
+          "label": "Aktualisieren",
+          "kind": "read",
+          "paths": [
+            "/admin/stats",
+            "/admin/stats/overview?days=..."
+          ]
+        },
+        {
+          "label": "Stimmprofilstatus laden",
+          "kind": "read",
+          "method": "GET",
+          "path": "/admin/voice-embeddings/status"
+        },
+        {
+          "label": "Jetzt prüfen",
+          "kind": "operation",
+          "method": "POST",
+          "path": "/admin/voice-embeddings/check",
+          "effect": "Explizite Prüfung; Quellkommentar weist auf reale Transkriptionskosten hin."
+        },
+        {
+          "label": "Referenz neu setzen",
+          "kind": "dangerous_operation",
+          "method": "POST",
+          "path": "/admin/voice-embeddings/rebaseline",
+          "confirmation": "Vorhandener danger:true Bestätigungsdialog.",
+          "effect": "Verwirft die Referenz, gegen die vorhandene Stimmprofile erstellt wurden. Laut Quellkommentar kann ein Zurückstellen des alten Backends dies nicht rückgängig machen."
+        },
+        {
+          "label": "Benutzertabelle sortieren",
+          "kind": "local"
+        }
+      ],
+      "saveBoundaries": [
+        {
+          "id": "dashboard",
+          "scope": "Keine Formularspeicherung; reine GET-Auswertungen."
+        },
+        {
+          "id": "voice-check",
+          "scope": "Ein gezielter Prüfauftrag, unabhängig vom Laden der Kennzahlen."
+        },
+        {
+          "id": "voice-rebaseline",
+          "scope": "Explizite bestätigte Neuinitialisierung der Referenz; darf nicht an Aktualisieren oder ein generisches Speichern gekoppelt werden."
+        }
+      ],
+      "permissionHints": [
+        "Systemnavigation ist im team-Kontext ausgeblendet.",
+        "POSTs verwenden vorhandene CSRF-Header.",
+        "Serverseitige Rollen- und Berechtigungsprüfung dieser Statistik-/Stimmprofilendpunkte in dieser Teilaufgabe nicht gelesen."
+      ],
+      "importantGaps": [
+        "Keine reine Nur-Lesen-Freigabe für die ganze Route.",
+        "Keine neue Hintergrundprüfung oder automatische Neuinitialisierung erfinden.",
+        "Kosten-, lokale Modelle- und supported-Bedingungen nicht ignorieren."
+      ],
+      "mandatoryMockupExamples": [
+        "Geladene Kennzahlen mit Zeitraum",
+        "Keine Daten",
+        "Fehlerhafte Abfrage",
+        "Stimmprofile nicht unterstützt",
+        "Stimmprofilprüfung läuft",
+        "Referenz geändert",
+        "Rücksetzbestätigung",
+        "Operationsfehler",
+        "Budgetindikatoren"
+      ],
+      "registryId": "stats",
+      "sourceRefs": [
+        {
+          "path": "templates/admin.html",
+          "lines": "176-183",
+          "note": "Route",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "templates/admin.html",
+          "lines": "193-443",
+          "note": "Alle Statistik-Unteransichten",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "templates/admin.html",
+          "lines": "1039-1043",
+          "note": "Statusinitialisierung und Kostenhinweis",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "templates/admin.html",
+          "lines": "1081-1110",
+          "note": "Stimmprofil-GET, Check-POST und Rebaseline-POST mit Bestätigung",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "templates/admin.html",
+          "lines": "1112-1123",
+          "note": "Statistik-GET",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "templates/admin.html",
+          "lines": "1175-1194",
+          "note": "Zeitraum und Übersicht",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "templates/admin.html",
+          "lines": "1237-1308",
+          "note": "KPI- und Benutzerfelder, Sortierung",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        }
+      ],
+      "groupId": "reports",
+      "blueprintId": "ABP-06"
+    },
+    {
+      "id": "diktatverlauf",
+      "registryId": "activity",
+      "title": "Diktatverlauf und Statistik",
+      "subviews": [
+        {
+          "title": "Verlauf eines Diktats",
+          "fields": [
+            "Diktat suchen bzw. berechtigte ID"
+          ],
+          "columns": [
+            "Geordnete Ereignisse",
+            "Aktion",
+            "Verantwortliche/Referenzen soweit geliefert",
+            "Revisionen; keine Texte"
+          ],
+          "actions": [
+            "Auswahl neu laden",
+            "Weitere Diktate laden",
+            "Verlauf anzeigen"
+          ],
+          "saveBoundary": "Lesender Verlauf eines berechtigten Diktats."
+        },
+        {
+          "title": "Statistik",
+          "fields": [
+            "Bericht: Diktate Anzahl/Dauer; Fristen; Löschungen; Bearbeitungszeiten; Abrufe des Prüfstatus",
+            "Massgebendes Ereignis: Eingang/Fertigstellung; Ende Spracherkennung für passende Berichte",
+            "Ab",
+            "Bis vor",
+            "Einteilung Tag/Woche/Monat",
+            "Diktierende Person (Nummer)",
+            "Schreibkraft (Nummer)",
+            "Gruppieren nach Status/Diktiert von/Schreibkraft/Zeitraum"
+          ],
+          "columns": [
+            "Gruppierte Dimensionen",
+            "Anzahl",
+            "Gesamtdauer",
+            "Durchschnitt",
+            "Bekannte Dauer",
+            "Vollständigkeit",
+            "Berichtsabhängige Kennzahlen"
+          ],
+          "actions": [
+            "Statistik laden",
+            "CSV exportieren",
+            "Erneut versuchen"
+          ],
+          "saveBoundary": "Lesende scoped Statistik/Export; gewählte Filter keine Speicherung.",
+          "notes": [
+            "Zeitraum Europe/Zurich [von,bis).",
+            "Fehlende Audiodauer heisst Nicht erhoben, nicht0.",
+            "Datenherkunft/Stand/Erfassung im Zeitraum anzeigen.",
+            "Kein neuer diktatübergreifender Auditstream."
+          ]
+        },
+        {
+          "title": "Statistikerfassung einstellen",
+          "fields": [
+            "Anwendungsnutzung: Erfassen, Tage aufbewahren",
+            "Diktatverlauf: Erfassen, Tage aufbewahren"
+          ],
+          "columns": [
+            "Aktuelle Erfassung",
+            "Abdeckung im Zeitraum"
+          ],
+          "actions": [
+            "Je Erfassungsart speichern",
+            "Einstellungen erneut laden"
+          ],
+          "saveBoundary": "Je Art eigener PUT /statistics/collection mit kind/enabled/retention_days; keine gemeinsame atomare Speicherung.",
+          "notes": [
+            "Änderungen gelten für neue Einträge.",
+            "Aufbewahrung1–3650Tage.",
+            "Alter Kommentar 'both read-only' ist überholt: diese Unteransicht mutiert."
+          ]
+        }
+      ],
+      "permissionHints": [
+        "Scopes/Statistikberechtigung vom Server; 403 anders als leer.",
+        "Statistikfreigaben geben keine Audio-/Textrechte; Audit und Diktatverlauf getrennt halten."
+      ],
+      "sourceRefs": [
+        {
+          "path": "static/js/clinic/compose-activity.js",
+          "lines": "30–36;40–118;364–381;521–697",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "templates/admin.html",
+          "lines": "activity-Mount",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        }
+      ],
+      "route": "/admin#/diktatverlauf",
+      "groupId": "reports",
+      "blueprintId": "ABP-06"
+    },
+    {
+      "id": "protokolle",
+      "route": "/admin#/system/audit",
+      "title": "Systemprotokoll",
+      "purpose": "Systemereignisse filtern, lesen, öffnen und exportieren; einmaligen Installationshinweis bestätigen.",
+      "notReadOnlyReason": "Die Protokolleinträge sind lesend. Das Schliessen des Installationshinweises schreibt jedoch audit_log_notice_dismissed über /admin/settings.",
+      "subviews": [
+        {
+          "id": "notice",
+          "title": "Hinweis zur Protokollierung",
+          "mode": "acknowledge",
+          "fields": [
+            "Aufbewahrungstage oder unbegrenzt",
+            "IP-Erfassung",
+            "Verweis auf Einstellungen"
+          ],
+          "scope": "Einmal je Installation, nicht rein lokaler Hinweis."
+        },
+        {
+          "id": "protection-status",
+          "title": "Protokollierungs- und Schutzstatus",
+          "mode": "read_only",
+          "states": [
+            "Protokollierung ausgeschaltet",
+            "locked",
+            "basic",
+            "fehlender/anderer Schutzstatus"
+          ]
+        },
+        {
+          "id": "filters",
+          "title": "Filter",
+          "mode": "local_and_read",
+          "fields": [
+            "Von",
+            "Bis",
+            "Benutzername oder Kontonummer",
+            "Ereignisgruppe"
+          ],
+          "advancedFields": [
+            "Aufnahme-ID",
+            "Ergebnis",
+            "Akteursart"
+          ],
+          "groups": [
+            "auth",
+            "access",
+            "change",
+            "admin",
+            "audit"
+          ],
+          "outcomes": [
+            "success",
+            "denied",
+            "failed"
+          ],
+          "actorKinds": [
+            "session",
+            "api_token",
+            "sso_token",
+            "system",
+            "anonymous"
+          ]
+        },
+        {
+          "id": "events",
+          "title": "Ereignisse",
+          "mode": "read_only",
+          "columns": [
+            "Zeit",
+            "Benutzer/Akteur",
+            "Ereignis",
+            "Aufnahme",
+            "IP-Adresse",
+            "Ergebnis"
+          ]
+        },
+        {
+          "id": "event-detail",
+          "title": "Ereignisdetails",
+          "mode": "read_only",
+          "fields": [
+            "Ereigniscode",
+            "Exakter Zeitpunkt",
+            "Akteursart",
+            "Token-ID (Kennung, kein Secret)",
+            "Zielbenutzer",
+            "Aufnahmeeigentümer",
+            "Gruppen-ID",
+            "Weitere Ereignisdetails",
+            "User-Agent"
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "label": "Aktualisieren",
+          "kind": "read",
+          "method": "GET",
+          "path": "/admin/audit-log"
+        },
+        {
+          "label": "Filter anwenden",
+          "kind": "read",
+          "effect": "Filteränderung löst nach 300 ms GET aus; Datum wird in UTC-Tagesgrenzen umgesetzt."
+        },
+        {
+          "label": "Filter zurücksetzen",
+          "kind": "local_and_read"
+        },
+        {
+          "label": "Details öffnen/schliessen",
+          "kind": "local"
+        },
+        {
+          "label": "Ältere/Neuere",
+          "kind": "read",
+          "path": "/admin/audit-log",
+          "query": [
+            "before_id",
+            "after_id"
+          ]
+        },
+        {
+          "label": "CSV exportieren",
+          "kind": "read_export",
+          "method": "GET",
+          "path": "/admin/audit-log/export?format=csv&...filters"
+        },
+        {
+          "label": "JSONL exportieren",
+          "kind": "read_export",
+          "method": "GET",
+          "path": "/admin/audit-log/export?format=jsonl&...filters"
+        },
+        {
+          "label": "Hinweis schliessen",
+          "kind": "write",
+          "method": "POST",
+          "path": "/admin/settings",
+          "body": {
+            "key": "audit_log_notice_dismissed",
+            "value": "true",
+            "setting_type": "boolean"
+          }
+        }
+      ],
+      "saveBoundaries": [
+        {
+          "id": "event-data",
+          "scope": "Protokolleinträge werden auf dieser Seite nicht geändert."
+        },
+        {
+          "id": "notice-acknowledgement",
+          "scope": "Installationsweite Bestätigung als eigener Setting-POST. Kein Löschen oder Ändern von Protokolldaten."
+        }
+      ],
+      "permissionHints": [
+        "Quellkommentar nennt site admins only; das ist kein eigenständiger Nachweis der Backend-Autorisierung.",
+        "Systemnavigation fehlt im team-Kontext.",
+        "Anzeige des Schutzstatus wird aus einer Serverantwort abgeleitet; Integrität oder Manipulationssicherheit wurde nicht geprüft."
+      ],
+      "importantGaps": [
+        "Vorhandener Ladefehler leert die Ereignisliste; einen Erhalt des letzten gültigen Stands als Zielverhalten kennzeichnen.",
+        "Hinweis wird vor erfolgreicher Serverbestätigung lokal ausgeblendet; Verbesserung separat ausweisen.",
+        "Keine neue Lösch-/Bearbeitungsfunktion für Auditdaten im Mockup."
+      ],
+      "mandatoryMockupExamples": [
+        "Filter und Ergebnisse",
+        "Leeres Ergebnis",
+        "Ereignisdetails",
+        "Ladefehler",
+        "Protokollierung deaktiviert",
+        "Schutzstatus",
+        "Export mit Filtern",
+        "Hinweis bestätigt/Fehler"
+      ],
+      "registryId": "audit",
+      "sourceRefs": [
+        {
+          "path": "templates/admin.html",
+          "lines": "594-595",
+          "note": "Quellkommentar zum Scope",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "templates/admin.html",
+          "lines": "644-801",
+          "note": "Protokoll-Oberfläche",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "templates/admin.html",
+          "lines": "1632-1680",
+          "note": "Filterwerte, Zeitgrenzen und Export",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "templates/admin.html",
+          "lines": "1683-1730",
+          "note": "Laden, Pagination und Fehlerverhalten",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        },
+        {
+          "path": "templates/admin.html",
+          "lines": "1732-1775",
+          "note": "Debounce, Details und persistente Hinweisbestätigung",
+          "revision": "f943a2a85269fc877cda3d261aa0aa392f357a33"
+        }
+      ],
+      "groupId": "reports",
+      "blueprintId": "ABP-06"
+    }
+  ],
+  "pageCount": 21,
+  "subviewCount": 71,
+  "schemaNote": "Die ersten 15 Seiten beschreiben Aktionen und Speichergrenzen meist innerhalb der Unteransichten; die sechs Systemseiten enthalten zusätzlich präzise actions/saveBoundaries auf Seitenebene. sourceRefs beziehen sich ausschliesslich auf den gepinnten Quellstand.",
+  "globalBoundaries": [
+    "Die URL-Slugs bleiben unverändert. Neue Gruppierung der Navigation darf Funktionen nicht entfernen.",
+    "Referenzierte client.request-Pfade sind vorhandene Pfade. Keine neuen Endpunkte aus den Mockups ableiten.",
+    "UI-Sichtbarkeit ist kein Nachweis serverseitiger Autorisierung. Nur beim Modellwahl-Endpunkt wurde die vorhandene Backend-Prüfung in dieser Teilaufgabe gelesen.",
+    "Ein gemeinsamer Monitor-Blueprint bedeutet nicht, dass alle Unteransichten dieser Seite rein lesend sind.",
+    "Quellen mit mehreren unabhängig speichernden Bereichen benötigen getrennte Speichergrenzen. Keine neue seitenweite Sammelspeicherung erfinden.",
+    "Vorhandene servergelieferte Optionen dürfen durch eine visuelle Vereinheitlichung nicht unbemerkt entfernt werden."
+  ]
+}

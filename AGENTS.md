@@ -38,11 +38,21 @@ When Ploudrli needs a new feature or UI pattern, check the sibling project `../f
 
 ## Binding design manifest
 
-For every UI, UX, copy, styling or component work package, read `docs/design/DESIGN_MANIFEST.md` (version 1.1, rules DM-01 to DM-22), `docs/design/DESIGN_GOVERNANCE.md` and `docs/design/AGENT_DESIGN_CHECKLIST.md` before implementation. `static/css/tokens.css` is the single implementation source for shared design tokens. Reuse existing clinic components and the original brand assets in `static/img/brand/`; do not create a parallel design system. The entry files `CLAUDE.md`, `GEMINI.md`, `DESIGN.md` and `clinic-spec/START_CLAUDE.md` only point to this file and to `docs/design/`; they carry no design rules of their own.
+For every UI, UX, copy, styling or component work package, read `docs/design/DESIGN_MANIFEST.md` (version 1.2, rules DM-01 to DM-22 plus the admin extension), `docs/design/DESIGN_GOVERNANCE.md` and `docs/design/AGENT_DESIGN_CHECKLIST.md` before implementation. `static/css/tokens.css` is the single implementation source for shared design tokens. Reuse existing clinic components and the original brand assets in `static/img/brand/`; do not create a parallel design system. The entry files `CLAUDE.md`, `GEMINI.md`, `DESIGN.md` and `clinic-spec/START_CLAUDE.md` only point to this file and to `docs/design/`; they carry no design rules of their own.
 
 The manifest refines the owner UI rules above. It does not override `clinic-spec/CLAUDE.md`, permissions, clinical behaviour, source provenance, release gates or the worker contract. Keep all existing features and status mappings unless the owner explicitly changes their scope. Mobile remains the recording companion; desktop remains the writing workplace.
 
 The orchestrator includes the manifest version and the relevant `DM-xx` rule IDs in each delegated UI task and tells running workers about rule changes. Every UI worker adds the report block from `docs/design/AGENT_DESIGN_CHECKLIST.md` (rules applied, affected personas, real verification evidence, remaining design deviations) to its report, before the `WP-REPORT` line. A screenshot or mockup alone is not execution evidence; keep `passed`, `not_run` and `blocked` distinct.
+
+## Mandatory admin page blueprints
+
+For every new or changed administration page, also read `docs/design/admin/ADMIN_BLUEPRINTS.md` (version 1.0, rules ADM-01 to ADM-12), `ADMIN_REGISTRY.json`, `ADMIN_PAGE_CONTENT.json` and the applicable cases in `ABNAHME_ADMIN.md` before implementation. Use the common ABP-00 shell and exactly one main ABP-01 through ABP-06. The confirmed flat design and existing DM rules remain unchanged.
+
+Every reachable admin target, including direct-only targets and existing aliases, must be inventoried independently from the registry and assigned its group, blueprint, existing component/capability references, primary action or explicit none, real save boundaries, preserved subfunctions and state evidence. Preserve server-side authorisation and each existing transaction/version contract. A navigation registry does not grant permissions. Do not introduce a second shell, palette, button system or global save transaction.
+
+Before integration, run the admin contract check against the actual checkout and the existing rendered design/function gates. The full implementation phase must reject planned pages and every declared state without real passing evidence, including additional domain-specific write/conflict states. Evidence must be bound to the tested commit; existence of a file alone is insufficient. New routing locations require an independent inventory adapter. Do not weaken tests, blueprint states or baselines to obtain a pass.
+
+The orchestrator assigns the relevant ADM/ABP identifiers and `docs/design/admin/AGENT_ADMIN_AUFTRAG_VORLAGE.md` to each worker. Workers report preserved functionality, actual save boundaries, rights, static/rendered/interactive checks and remaining blockers before the existing WP-REPORT line. An HTML mockup is a design example, not product acceptance. The contract check is `npm run design:admin` (`scripts/design/admin/verify_admin_blueprints.py`, phase `contract` against this checkout); its counterexamples in `tests/design/admin/` run in the full pytest gate. `npm run design:admin -- --phase implementation` fails until every admin page is implemented with passing state evidence; binding that evidence to the tested commit is not automated yet and stays a review duty.
 
 ## Persona panel
 
@@ -77,6 +87,7 @@ Run these design gates in addition to the six release-runner commands.
 npm run test:design
 npm run design:tokens
 npm run design:lint -- --base=fork/dev
+npm run design:admin
 ```
 
 For every UI change, additionally run `npm run design:audit -- --views=<affected views>` (views from `scripts/design/audit.config.json`) and put its result in the report.
