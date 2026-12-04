@@ -148,6 +148,7 @@ class TranscriptionResponse:
 
     # Raw response for debugging
     raw_response: Optional[Dict[str, Any]] = None
+    no_speech: bool = False
 
     def normalize_speaker_labels(self) -> Dict[Any, str]:
         """

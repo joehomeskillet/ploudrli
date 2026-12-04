@@ -210,7 +210,8 @@ export const PrivateRecordingView = {
                    aria-labelledby="private-transcript-title" data-testid="private-text" v-text="state.text"></p>
                 <p v-else-if="state.processing || state.starting" role="status">Text wird erstellt …</p>
                 <template v-else>
-                  <p v-if="state.detail.status_axes?.processing === 'FAILED'">Text konnte nicht erstellt werden.</p>
+                  <p v-if="state.detail.asr_no_speech" role="status">Keine Sprache erkannt</p>
+                  <p v-else-if="state.detail.status_axes?.processing === 'FAILED'">Text konnte nicht erstellt werden.</p>
                   <p v-else>Keine automatische Textumwandlung</p>
                   <button v-if="controller.canCreate()" class="button !min-h-12" type="button"
                           @click="controller.createText()">Text jetzt erstellen</button>

@@ -728,8 +728,8 @@ class AudioChunkingService:
             if not chunk_text:
                 continue
             
-            if i == 0:
-                # First chunk: use entire transcription
+            if not merged_text:
+                # First chunk with text: use its entire transcription.
                 merged_text = chunk_text
             else:
                 # Subsequent chunks: try to handle overlap

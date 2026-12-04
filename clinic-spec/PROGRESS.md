@@ -5,6 +5,11 @@
 Die Prüfung T-055 wartet nach der Abmeldung auf das Anmeldedokument und danach auf die Browserbereinigung. Eine verzögert ausgelieferte Anmeldeseite reproduzierte den bisherigen Testfehler. Der [Auditkatalog](../docs/admin-guide/audit-log.md#clinic-events) dokumentiert angenommene Aufnahmen älterer Webrecorder ohne Prüfangaben.
 
 Eine separate Chromium-Probe bestätigt für X4-024 normalisierten Bundle-Text (NFC) und den Erhalt des gültigen Audioankers nach dem erneuten Öffnen. Die Änderung der bisherigen Testannahme steht zur Entscheidung aus.
+## FX-ASR-SILENCE – Stille und Geräusche im Diktat
+
+Die lokale Erkennung verwirft Segmente mit hoher Wahrscheinlichkeit für fehlende Sprache und zugleich geringer Textsicherheit. Bei digitaler Stille wird auch Text ohne solche Messwerte verworfen. Die beobachtete Floskel «Bis zum nächsten Mal.» zählt nur zusammen mit einem gleichförmigen Geräusch oder Ton in einer kurzen Aufnahme. Leise Sprache und diese Formulierung in diktiertem Text bleiben erhalten, wenn die Signale keinen Ausschluss begründen.
+
+Ohne erkannte Sprache zeigt Ploudrli «Keine Sprache erkannt». Die Aufnahme bleibt abspielbar. Der Lauf legt keine Textfassung und keinen Auftrag für eine Zusammenfassung an. Synthetische Upload-Tests decken Stille, Rauschen, Ton und leise Sprache ab. [Regressionstests](../tests/clinic/test_asr_silence.py)
 
 ## GRK-T-05 – Gesamtkosten prüfen
 
