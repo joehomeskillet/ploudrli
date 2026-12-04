@@ -1,0 +1,5 @@
+Synthetische Überschrift
+Ein fetter Satz im Absatz.
+Erster Listenpunkt
+Zweiter Listenpunkt
+Weiterer Absatz nach der Liste.
