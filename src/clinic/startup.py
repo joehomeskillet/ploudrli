@@ -9,24 +9,26 @@ from src.clinic.ingest_recovery import sweep_originals
 
 
 UPSTREAM_LOCK = Path(__file__).resolve().parents[2] / 'clinic-evidence' / 'upstream-lock.resolved.json'
+# The only lock statuses that release the production profile. Every other value counts as open.
+RELEASED_LOCK_STATUSES = frozenset({'all_pins_recorded'})
 
 
 def require_resolved_pins() -> None:
-    """Refuse the production profile while the upstream lock lists open pins.
+    """Refuse the production profile unless the upstream lock carries a released status.
 
-    CLINIC_UPSTREAM_LOCK names another lock file. A lock that cannot be read
-    counts as open.
+    Only the fixed lock file in the checkout is read; no setting names another
+    one. A lock that cannot be read counts as open.
     """
     if os.environ.get('CLINIC_PROFILE', '').strip().lower() != 'production':
         return
     if os.environ.get('TRANSCRIPTION_CONNECTOR', '').strip().lower() == 'clinic_stub':
         return  # the synthetic connector refuses this profile itself, with its own message
-    path = Path(os.environ.get('CLINIC_UPSTREAM_LOCK', '').strip() or UPSTREAM_LOCK)
+    path = UPSTREAM_LOCK
     try:
         status = str(json.loads(path.read_text(encoding='utf-8'))['status']).strip()
     except (OSError, ValueError, KeyError, TypeError) as exc:
         status = f'unreadable ({type(exc).__name__})'
-    if not status or any(word in status for word in ('unresolved', 'unreadable', 'blocked')):
+    if status not in RELEASED_LOCK_STATUSES:
         raise RuntimeError(
             'CLINIC_PROFILE=production refuses to start: unresolved image and ASR model pins in '
             f'{path.name} (status: {status or "empty"}). Record the container image digests and ASR '

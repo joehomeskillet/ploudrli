@@ -54,7 +54,7 @@ Administratoren setzen keine Passwörter anderer Personen. Benutzer können ihr 
 
 ## Bearbeiten, deaktivieren und Limits
 
-Suchen oder filtern Sie die Kontenliste und wählen Sie **Bearbeiten**. Der Editor zeigt Profilfelder, Limits, **Zuletzt aktiv**, Verbrauch, Anmelderichtlinie und Administrationskennzeichen. **Übernehmen** speichert und lässt den Editor offen; **Speichern und schließen** speichert und schliesst ihn. **Systemaktivität dieses Kontos** öffnet das auf dieses Konto gefilterte System-Auditprotokoll.
+Suchen oder filtern Sie die Kontenliste und wählen Sie **Bearbeiten**. Der Editor zeigt Profilfelder, Limits, **Zuletzt aktiv**, Verbrauch, Anmelderichtlinie und Administrationskennzeichen. **Übernehmen** speichert und lässt den Editor offen; **Speichern und schliessen** speichert und schliesst ihn. **Systemaktivität dieses Kontos** öffnet das auf dieses Konto gefilterte System-Auditprotokoll.
 
 Das Entfernen der **Administrationsrolle** entfernt auch **Identitätsadministration**. Änderungen an einem der Kennzeichen beenden die Sitzungen des Zielkontos. Die letzte aktive, lokal nutzbare Identitätsadministration ist vor Deaktivierung, Rollenentzug und Wechsel zu ausschliesslicher Entra-Anmeldung geschützt.
 

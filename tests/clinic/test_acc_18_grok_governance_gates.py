@@ -22,6 +22,7 @@ import pytest
 from flask import Flask
 from sqlalchemy import inspect
 
+import tests.released_lock  # noqa: F401  (must precede src.app)
 from src.app import app, db
 from src.clinic import agent_channel as ch
 from src.clinic import dictation_upload, import_centre as ic, kis, workflow

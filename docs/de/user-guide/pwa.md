@@ -2,7 +2,7 @@
 
 [English](../../user-guide/pwa.md) · Deutsch
 
-Öffnen Sie die HTTPS-Adresse Ihrer Klinik im unterstützten Browser. Bietet dieser **App installieren** oder **Zum Home-Bildschirm** an, können Sie die Funktion gemäß Arbeitsplatzvorgabe nutzen. Das Symbol öffnet dieselbe Klinikseite mit der üblichen Anmeldung. Die Mikrofonfreigabe erfolgt separat für die Website.
+Öffnen Sie die HTTPS-Adresse Ihrer Klinik im unterstützten Browser. Bietet dieser **App installieren** oder **Zum Home-Bildschirm** an, können Sie die Funktion gemäss Arbeitsplatzvorgabe nutzen. Das Symbol öffnet dieselbe Klinikseite mit der üblichen Anmeldung. Die Mikrofonfreigabe erfolgt separat für die Website.
 
 Im Klinikmodus bieten unterstützte Browser am installierten App-Symbol die Schnellzugriffe **Neue Aufnahme**, **Aufnahmen** und **Arbeitsliste** an. Alternativ speichern Sie die gewünschte Ansicht als Lesezeichen: Hängen Sie an die Klinikadresse `/#/neu`, `/#/aufnahmen` oder `/#/arbeitsliste` an. Ist Ihre Sitzung abgelaufen, melden Sie sich zuerst an und öffnen den Schnellzugriff oder das Lesezeichen bei Bedarf erneut.
 

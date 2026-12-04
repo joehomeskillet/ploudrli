@@ -27,6 +27,7 @@ def test_context_route(profile, tmp_path):
 
 
 def exercise(profile):
+    import tests.released_lock  # noqa: F401
     from src.app import app, db
     from src.clinic import finalize_gates, lease, policy
     from src.clinic.context_grants import ClinicContextGrantUse
