@@ -169,14 +169,14 @@ _ORIGINAL_TABLE = "clinic_original_version"
 _ORIGINAL_TRIGGERS = ("clinic_original_immutable", "clinic_original_no_delete")
 _TRANSCRIPT_TABLE = "clinic_transcript_revision"
 _TRANSCRIPT_TRIGGERS = ("clinic_transcript_immutable", "clinic_transcript_no_delete")
-_GUARDED_TABLES = (_ORIGINAL_TABLE, _TRANSCRIPT_TABLE, "clinic_archive_event", *APPEND_ONLY_TABLES)
+_FIXED_GUARDED_TABLES = (_ORIGINAL_TABLE, _TRANSCRIPT_TABLE, "clinic_archive_event")
 
 
 def _guarded_tables():
     present = set(inspect(db.engine).get_table_names())
     return [
         name
-        for name in _GUARDED_TABLES
+        for name in (*_FIXED_GUARDED_TABLES, *APPEND_ONLY_TABLES)
         if name in present
     ]
 
@@ -203,7 +203,8 @@ def _purge_sqlite_without_rebuilding_guards(conn, tables):
         " UNION ALL ".join(f"SELECT ? WHERE EXISTS (SELECT 1 FROM {format_table(table)})" for table in tables),
         tuple(table.name for table in tables),
     ).scalars())
-    if not occupied.isdisjoint(_GUARDED_TABLES):
+    # Some fixtures register more guards in APPEND_ONLY_TABLES during the run.
+    if not occupied.isdisjoint((*_FIXED_GUARDED_TABLES, *APPEND_ONLY_TABLES)):
         return False
     for table in tables:
         if table.name in occupied:
