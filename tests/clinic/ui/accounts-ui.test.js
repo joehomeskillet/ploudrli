@@ -249,4 +249,29 @@ describe('accounts admin', () => {
         expect(t.match(/<input id="acc-username"[^>]*>/)[0]).not.toContain('maxlength=');
         expect(t).toContain('scope="col"');
     });
+
+    it('offers «Deaktivieren» for pending_activation accounts with the same confirmation (a02-zeile-wartend)', async () => {
+        const { c, client } = await loaded([row(4, { status: 'pending_activation' })]);
+        const panel = { rows: c.state.table.users, controller: c };
+        const writes = () => client.calls.filter((x) => x[1].method);
+        const ask = vi.fn(async () => false);
+        vi.stubGlobal('window', { confirmDialog: ask });
+        try {
+            expect(await AccountsAdminPanel.methods.changeStatus.call(panel, 4, 'disabled')).toBe(false);
+            expect(ask).toHaveBeenCalledWith({
+                title: 'Konto deaktivieren',
+                message: 'Nach der Deaktivierung kann sich «user4» nicht mehr anmelden.',
+                confirmLabel: LABELS.disable,
+                cancelLabel: LABELS.cancel,
+                danger: true,
+            });
+            expect(writes()).toEqual([]);
+
+            ask.mockResolvedValue(true);
+            expect(await AccountsAdminPanel.methods.changeStatus.call(panel, 4, 'disabled')).toBe(true);
+            expect(writes().map((x) => x[1].body)).toEqual([{ expected_version: 3, status: 'disabled' }]);
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
 });

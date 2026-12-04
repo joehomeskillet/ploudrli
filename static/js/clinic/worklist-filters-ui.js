@@ -65,11 +65,13 @@ export const LABELS = Object.freeze({
         created: 'Erstellt', deadline: 'Frist', assignee: 'Zugewiesen an', audio_seconds: 'Audiodauer',
     },
     errors: {
-        name_required: 'Bitte einen Namen eingeben.',
+        name_required: 'Bitte einen Namen für den Filter eingeben.',
         name_too_long: 'Der Name darf höchstens 60 Zeichen haben.',
+        condition_required: 'Bitte mindestens eine Bedingung hinzufügen.',
         unknown_field: 'Dieses Feld wird nicht unterstützt.',
         unknown_op: 'Dieser Operator wird nicht unterstützt.',
         bad_value: 'Der Wert ist ungültig.',
+        value_required: 'Bitte einen Wert für die Bedingung eingeben.',
         too_many_conditions: 'Es sind höchstens 20 Bedingungen erlaubt.',
         query_too_long: 'Die Suche darf höchstens 200 Zeichen haben.',
         limit_reached: 'Es sind höchstens 20 Filter möglich.',
@@ -117,6 +119,7 @@ export function validateDraft(draft) {
     const name = String(draft.name ?? '').trim();
     if (!name) return 'name_required';
     if (name.length > MAX_NAME_LENGTH) return 'name_too_long';
+    if (!draft.conditions.length) return 'condition_required';
     if (draft.conditions.length > MAX_CONDITIONS) return 'too_many_conditions';
     for (const cond of draft.conditions) {
         const bad = validateCondition(cond);
@@ -285,6 +288,7 @@ export function createWorklistFilters(options) {
 
     function addCondition() {
         if (state.draft.conditions.length >= MAX_CONDITIONS) return fail('too_many_conditions');
+        if (state.error === 'condition_required') clearMessage();
         state.draft.conditions.push(emptyCondition());
         return true;
     }
@@ -384,6 +388,16 @@ export const WorklistFiltersPanel = {
             const spec = this.selectedFilter && this.selectedFilter.spec;
             return spec ? specToConditions(spec).map(describeCondition) : [];
         },
+        nameError() {
+            return this.s.error === 'name_required' || this.s.error === 'name_too_long';
+        },
+        fieldError() {
+            return this.nameError || this.s.error === 'condition_required' || this.s.error === 'bad_value';
+        },
+        invalidConditionIndex() {
+            if (this.s.error !== 'bad_value') return -1;
+            return (this.s.draft.conditions || []).findIndex((c) => validateCondition(c) === 'bad_value');
+        },
         chips() {
             const out = [];
             const query = String(this.s.query || '').trim();
@@ -406,6 +420,19 @@ export const WorklistFiltersPanel = {
             if (typeof this.$nextTick === 'function') await this.$nextTick();
             const root = this.$el;
             (root && root.querySelector ? root.querySelector('#wf-search') : null)?.focus?.();
+        },
+        async saveDraft(asNew) {
+            const ok = await this.controller.save(asNew);
+            if (ok) return true;
+            if (typeof this.$nextTick === 'function') await this.$nextTick();
+            if (this.nameError) {
+                this.$el.querySelector('#wf-name')?.focus();
+            } else if (this.s.error === 'condition_required') {
+                this.$el.querySelector('[data-testid="add-condition"]')?.focus();
+            } else if (this.invalidConditionIndex >= 0) {
+                this.$el.querySelector(`#wf-v${this.invalidConditionIndex}`)?.focus();
+            }
+            return false;
         },
     },
     mounted() { if (this.autoLoad && !this.s.loaded) this.controller.load(); },
@@ -430,7 +457,6 @@ export const WorklistFiltersPanel = {
       </select>
     </label>
     <div class="record-filter-field">
-      <span>Filterregeln</span>
       <button type="button" class="record-select" data-testid="filter-toggle" aria-controls="wf-editor"
               :aria-expanded="open ? 'true' : 'false'" @click="open = !open">
         <i class="fa-solid fa-sliders" aria-hidden="true"></i> {{ labels.filter }}
@@ -450,7 +476,7 @@ export const WorklistFiltersPanel = {
   <div role="status" aria-live="polite">
     <p v-if="s.message && !s.error" class="cl-note">{{ s.message }}</p>
   </div>
-  <div v-if="s.error" role="alert" class="cl-alert" data-testid="filter-error">
+  <div v-if="s.error && !fieldError" role="alert" class="cl-alert" data-testid="filter-error">
     <span>{{ s.message }}</span>
     <button type="button" class="btn btn--ghost btn--sm" v-if="s.error === 'network'" @click="controller.load()">{{ labels.reload }}</button>
   </div>
@@ -460,13 +486,16 @@ export const WorklistFiltersPanel = {
       <h3 class="cl-panel__title">{{ labels.editor }}</h3>
       <p id="wf-count" aria-live="polite" class="cl-hint">{{ countLabel }}</p>
     </div>
-    <form @submit.prevent="controller.save(false)" novalidate>
+    <form @submit.prevent="saveDraft(false)" novalidate>
       <label for="wf-name" class="cl-label cl-namefield">{{ labels.name }}
         <input id="wf-name" type="text" class="field" maxlength="60" autocomplete="off" v-model="s.draft.name"
                :readonly="!s.specLoaded"
-               :aria-invalid="s.error === 'name_required' || s.error === 'name_too_long' ? 'true' : 'false'">
+               :aria-invalid="nameError ? 'true' : 'false'"
+               :aria-describedby="nameError ? 'wf-name-error' : undefined">
       </label>
-      <p v-if="!s.draft.conditions.length" class="cl-hint">{{ labels.noConditions }}</p>
+      <p v-if="nameError" id="wf-name-error" role="alert" class="cl-alert" data-testid="wf-name-error">{{ s.message }}</p>
+      <p v-if="s.error === 'condition_required'" id="wf-conditions-error" role="alert" class="cl-alert" data-testid="wf-conditions-error">{{ s.message }}</p>
+      <p v-else-if="!s.draft.conditions.length" class="cl-hint">{{ labels.noConditions }}</p>
       <div class="cl-conditions">
         <fieldset v-for="(c, i) in s.draft.conditions" :key="i" class="cl-condition">
           <legend>{{ labels.fields[c.field] || c.field }}</legend>
@@ -481,17 +510,22 @@ export const WorklistFiltersPanel = {
             </select>
           </label>
           <label v-if="c.op !== 'is_null'" :for="'wf-v' + i" class="cl-label">{{ labels.value }}
-            <input :id="'wf-v' + i" type="text" class="field" autocomplete="off" v-model="c.value">
+            <input :id="'wf-v' + i" type="text" class="field" autocomplete="off" v-model="c.value"
+                   :aria-invalid="i === invalidConditionIndex ? 'true' : 'false'"
+                   :aria-describedby="i === invalidConditionIndex ? 'wf-value-error' : undefined">
           </label>
           <span v-else></span>
           <button type="button" class="secondary" @click="controller.removeCondition(i)">{{ labels.removeCondition }}</button>
+          <p v-if="i === invalidConditionIndex" id="wf-value-error" role="alert" class="cl-alert" data-testid="wf-value-error">{{ c.value.trim() ? s.message : labels.errors.value_required }}</p>
         </fieldset>
       </div>
       <div class="cl-panel__foot">
-        <button type="button" class="secondary" @click="controller.addCondition()">{{ labels.addCondition }}</button>
+        <button type="button" class="secondary" data-testid="add-condition"
+                :aria-describedby="s.error === 'condition_required' ? 'wf-conditions-error' : undefined"
+                @click="controller.addCondition()">{{ labels.addCondition }}</button>
         <span class="cl-toolbar__spacer" aria-hidden="true"></span>
         <button type="submit" class="primary" :disabled="s.busy || !s.specLoaded">{{ labels.save }}</button>
-        <button type="button" class="secondary" :disabled="s.busy || !s.specLoaded || s.limitReached || !s.selectedId" @click="controller.save(true)">{{ labels.saveNew }}</button>
+        <button type="button" class="secondary" :disabled="s.busy || !s.specLoaded || s.limitReached || !s.selectedId" @click="saveDraft(true)">{{ labels.saveNew }}</button>
         <button type="button" class="secondary" :disabled="s.busy || !s.specLoaded || !s.selectedId" @click="controller.remove()">{{ labels.remove }}</button>
       </div>
     </form>

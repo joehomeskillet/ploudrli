@@ -488,3 +488,20 @@ describe('design package CC-05d', () => {
         expect(tpl).toContain('<div v-if="leaseState?.mayAcquire !== false || c.canDownloadOriginal()" class="head-actions flex flex-wrap gap-2">');
     });
 });
+
+describe('persona f1-02 Versandziel without account names', () => {
+    it('shows the secretariat name instead of account names when routed to all_eligible', async () => {
+        const target = { mode: 'all_eligible', label: 'Alle berechtigten Schreibkräfte (admin, QA Visuell, qa-lead)' };
+        const client = fakeClient({
+            'GET /dictations/d1/detail': ok(detail({
+                staff_pools: [{ id: 'sp1', name: 'Staging Schreibdienst' }],
+                routing_target: target,
+            })),
+        });
+        const c = controllerFor(client);
+        await c.start();
+        expect(c.header().target).toBe('Staging Schreibdienst');
+        expect(c.header().goesTo).toBe('Staging Schreibdienst');
+        c.dispose();
+    });
+});
