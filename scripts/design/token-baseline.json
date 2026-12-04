@@ -27,10 +27,9 @@
     },
     "static/css/clinic-v8.css": {
       "raw-color-fn": 5,
-      "raw-radius": 96,
-      "raw-spacing": 337,
-      "raw-hex": 87,
-      "raw-font-size": 201
+      "raw-radius": 9,
+      "raw-spacing": 297,
+      "raw-font-size": 50
     },
     "static/css/loading.css": {
       "raw-hex": 7,
