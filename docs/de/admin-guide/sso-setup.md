@@ -33,7 +33,7 @@ Im Webclient werden zwei Redirects am exakten Ploudrli-Ursprung registriert: `/a
 
 Eine Person mit vorhandenem Ploudrli-Konto wird anhand der im Test-AD ausgelesenen Benutzer-`objectGUID` an ihre bisherige interne ID gebunden. Der Operator verwendet `flask --app src.app opencloud-bind --user-id <lokale-id> --object-guid <guid>`. Dafür benötigt er eine geprüfte Kontenmatrix. Bei der Anmeldung prüft Ploudrli die Signatur, den Issuer, die Audience und die individuelle Bindung.
 
-Unter **Andere Dienste** lässt sich OpenCloud freigeben. Jede berechtigte Person verbindet danach ihr eigenes Konto. Die Dokumentkarte speichert die gewählte Version als Markdown oder Word. OpenCloud bestimmt die lesbaren Arbeitsbereiche und prüft das Schreibrecht am Ziel.
+Unter **Andere Dienste** lässt sich OpenCloud freigeben. Jede berechtigte Person verbindet danach ihr eigenes Konto. Im Speicherdialog wählt sie Zielordner, **Markdown (.md)** oder **Word (.docx)** und den Dateinamen. Ein belegter Name wird nicht überschrieben. Ist der Status unklar, prüft **Status prüfen** die Ablage. Der Ablauf für Mitarbeitende steht unter [Abhören, korrigieren und prüfen](../user-guide/transcripts.md#ein-gespeichertes-dokument-in-opencloud-ablegen). OpenCloud bestimmt die lesbaren Arbeitsbereiche und prüft das Schreibrecht am Ziel.
 
 Der Dienstclient für den Gruppenkatalog besitzt im Testrealm `realm-management/view-users` mit den enthaltenen Leserechten `query-users` und `query-groups`. Der Client-Scope `kc-admin-api` ist für die Admin-REST-API aktiviert. Gruppen werden über den Realm und die stabile Keycloak-Gruppen-ID referenziert. Die AD-Benutzer-GUID, der OIDC-Subject einer Person und die Keycloak-ID einer Gruppe sind drei verschiedene Kennungen. [Keycloak Admin REST API](https://www.keycloak.org/docs-api/latest/rest-api/index.html)
 
@@ -52,7 +52,9 @@ Die Zugangsgruppe `AP-Ploudrli` ist Voraussetzung für die Anwendung. Die Zuordn
 
 Verwenden Sie Benutzername oder E-Mail-Adresse (Anmeldename des Kontos; es wird nie eine E-Mail versendet) und das lokale Passwort. Die Anmeldung benötigt eine aktive Klinik-Kontorichtlinie, einen gespeicherten unterstützten Passwort-Hash und die Richtlinie **Nur lokal** oder **Lokal und Entra**. Ein ausstehender Passwortwechsel oder eine Anmeldesperre verhindert den Zugriff. **Keine Anmelderichtlinie** bedeutet, dass ein Bestandskonto keine Klinik-Kontorichtlinie besitzt; es bezeichnet keinen externen Anbieter.
 
-Die Klinikanmeldung verwendet kein **Angemeldet bleiben**. Sitzungen sind an die Sicherheitsversion des Kontos gebunden. Deaktivierung, das Ausstellen eines Rücksetzcodes und relevante Rollen- oder Anmelderichtlinienänderungen machen bestehende Sitzungen ungültig. Sensible Identitätsverwaltung benötigt zusätzlich eine lokale Anmeldung innerhalb der letzten fünf Minuten.
+Die Klinikanmeldung verwendet kein **Angemeldet bleiben**. Sitzungen sind an die Sicherheitsversion des Kontos gebunden. Deaktivierung, das Ausstellen eines Rücksetzcodes und relevante Rollen- oder Anmelderichtlinienänderungen machen bestehende Sitzungen ungültig. Sensible Identitätsverwaltung benötigt zusätzlich eine lokale Anmeldung innerhalb der letzten fünf Minuten. Liegt die Anmeldung länger zurück, ist zuerst eine frische Anmeldung nötig.
+
+Ohne Aktivität endet die Sitzung nach 15 Minuten. Eine laufende Aufnahme zählt als Aktivität. Spätestens nach 8 Stunden seit der Anmeldung endet sie in jedem Fall. **Abmelden** löscht die Sitzung in der Anwendungsdatenbank. Ein noch vorhandenes Browsercookie stellt sie nicht wieder her.
 
 Neue Konten verwenden **Nur lokal**. Entra-Richtlinien im Kontoeditor aktivieren Entra nicht. **Nur Gerät** und **Nur Entra** erlauben keine lokale Passwortanmeldung. Das Deaktivieren eines externen Anbieters stellt den lokalen Passwortzugang eines Entra-only-Kontos nicht stillschweigend wieder her.
 

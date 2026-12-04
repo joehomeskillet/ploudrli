@@ -101,9 +101,15 @@ Diktatdateien von freigegebenen Geräten und Ordnern gelangen über den [Windows
 
 ## Wartung und Aktualisierung
 
-Terminieren Sie TLS am Proxy und veröffentlichen Sie am App-Container nur den privaten Zugang. Veröffentlichen Sie den Datenbankport nicht. Begrenzen Sie den Zugriff auf Konfiguration und Sicherungen. Verwenden Sie auf etwaigen Repliken denselben Sitzungsschlüssel. Datenbank-, Instanz- und Uploadpfade benötigen passende Rechte für den tatsächlichen Containerprozess. Audiodateien gehören auf einen dauerhaften Speicher.
+Terminieren Sie TLS am Reverse-Proxy, zum Beispiel Caddy, und veröffentlichen Sie am App-Container nur den privaten Zugang. Setzen Sie `TRUSTED_PROXIES` auf die Adresse oder das Netz, von dem der Proxy Ploudrli erreicht. Ohne diesen Wert ignoriert Ploudrli weitergeleitete Angaben zu Adresse, Protokoll und Host. Dann stimmen Anmeldung, Rate-Limits und erzeugte Links hinter dem Proxy nicht. Veröffentlichen Sie den Datenbankport nicht. Begrenzen Sie den Zugriff auf Konfiguration und Sicherungen. Verwenden Sie auf etwaigen Repliken denselben Sitzungsschlüssel. Datenbank-, Instanz- und Uploadpfade benötigen passende Rechte für den tatsächlichen Containerprozess. Audiodateien gehören auf einen dauerhaften Speicher.
 
 Sie können die öffentliche HTTPS-Adresse samt Pfadpräfix über `APP_BASE_URL` setzen. Erzeugte Dokumente verwenden diese Adresse für absolute Links. Bleibt die Einstellung leer, verwenden sie die URL der Anfrage.
+
+Setzen Sie beim Image-Build `PLOUDRLI_REVISION` auf den vollen Commit (40 hexadezimale Stellen). Dieselbe Angabe kann in der Datei `REVISION` stehen. Die Kontoseite verlinkt damit unter **Quellcode von Ploudrli** genau diesen Stand. Fehlt die Angabe in einem Image ohne Git-Verzeichnis, zeigt der Link nur das Repository, nicht den laufenden Commit. Das ist die Quellenangabe nach AGPL §13.
+
+Das Profil `production` startet nur, wenn die Sperrdatei der vorgelagerten Images und Spracherkennungsmodelle einen abgeschlossenen Stand hat (`status` ohne `unresolved`, `unreadable` oder `blocked`). Offene Pins, eine fehlende Datei oder unlesbares JSON beenden den Start mit einer Meldung zu ungelösten Image- und Modell-Pins. Legen Sie die Digests und Modell-Hashes fest und setzen Sie einen abgeschlossenen Status, bevor Sie `CLINIC_PROFILE=production` verwenden. Andere Profile starten auch mit offener Sperrdatei.
+
+Der Docker-Buildkontext schliesst den Ordner der Originalartefakte aus (`.dockerignore`, Muster `02_Originalartefakte`). Diese Dateien gehören nicht ins Image. Legen Sie Klinikoriginale auf den dauerhaften Speicher, nicht in den Build.
 
 Halten Sie vor einem Update laufenden Image-Digest und Quellcommit fest. Sichern Sie Datenbank und Audio konsistent und stellen Sie beides in einer getrennten Testumgebung wieder her. Bauen Sie den Kandidaten vom vorgesehenen `main`-Commit. Geben Sie ihm eine eigene Testdatenbank und eigene Volumes. Prüfen Sie Anmeldung, Wiedergabe, neuen Testentwurf, lokale Erkennung und gespeicherte Korrektur. Lassen Sie beim Wechsel aktive Aufträge abschliessen und genau einen Queue-Eigentümer arbeiten. Bewahren Sie das alte Image und die passende Sicherung bis zur erfolgreichen Abnahme auf. Eine bestehende Speakr-Installation, auch eine mit SQLite, übernehmen Sie nach [Aktualisierung und Migration](../admin-guide/migration-guide.md).
 

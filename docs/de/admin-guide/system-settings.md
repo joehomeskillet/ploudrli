@@ -38,13 +38,17 @@ Der Klinikrekorder sendet eine ganze Aufnahme über `/upload`. Dimensionieren Si
 |---|---|---|
 | `login_max_failed_attempts` | `5` | Fehlpasswortgrenze je Konto und Clientadresse; `0` deaktiviert die Sperre |
 | `login_lockout_minutes` | `15` | Sperrdauer |
-| `session_idle_timeout_minutes` | `15` | Inaktivitätsgrenze in Minuten. `0` schaltet diese Grenze aus. |
+| `session_idle_timeout_minutes` | `15` | Inaktivitätsgrenze in Minuten. `0` schaltet nur diese Grenze aus. Die Grenze von 8 Stunden seit der Anmeldung bleibt. |
 | `default_timezone` | `UTC` oder der ältere `TIMEZONE`-Wert beim ersten Start | Rückfallzeitzone |
 | `default_ui_theme` | `cards` | Oberflächenthema für neue Konten |
 | `default_color_scheme` | `emerald` | Farbschema für neue Konten |
 | `default_audio_player_position` | `top` | Playerposition für neue Konten |
 
-Der Inaktivitätstimeout zählt Benutzeraktivität, nicht die ausgenommenen Hintergrundabfragen der Anwendung. Das Aufheben von Kontosperren und Änderungen bestehender Konten gehören zu **Benutzer** mit dessen gesonderten Prüfungen der Identitätsadministration. Darstellungsstandards überschreiben keine bestehenden Konten. Siehe [Benutzerverwaltung](user-management.md) und [Anmeldung](sso-setup.md).
+Der Inaktivitätstimeout zählt Benutzeraktivität, nicht die ausgenommenen Hintergrundabfragen der Anwendung. Eine laufende Aufnahme zählt als Aktivität: der Browser meldet sie während der Aufnahme, und ein laufender Upload zählt beim erfolgreichen Abschluss. Eine nur offene Seite zählt nicht. Unabhängig davon endet jede Browsersitzung spätestens 8 Stunden nach der Anmeldung. **Abmelden** löscht die Sitzung auf dem Server. Das Anmeldecookie allein öffnet danach keine Sitzung mehr.
+
+Sensible Kontoaktionen, zum Beispiel Passwortänderung und das Ausstellen eines Einmalcodes, brauchen eine lokale Anmeldung, die höchstens fünf Minuten zurückliegt. Liegt sie länger zurück, ist eine frische Anmeldung nötig.
+
+Das Aufheben von Kontosperren und Änderungen bestehender Konten gehören zu **Benutzer** mit dessen gesonderten Prüfungen der Identitätsadministration. Darstellungsstandards überschreiben keine bestehenden Konten. Siehe [Benutzerverwaltung](user-management.md) und [Anmeldung](sso-setup.md).
 
 ## Spracherkennung und Zusammenfassungen
 
