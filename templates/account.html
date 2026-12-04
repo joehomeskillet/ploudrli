@@ -480,7 +480,7 @@
 
                             <!-- System Configuration -->
                             <section class="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg p-5" aria-labelledby="account-system-title">
-                                <header><h3 id="account-system-title" class="text-sm font-semibold text-[var(--text-secondary)] mb-4" data-i18n="aboutPage.systemConfiguration">Systemkonfiguration</h3></header>
+                                <header><h3 id="account-system-title" class="text-sm font-semibold text-[var(--text-secondary)] mb-4" data-i18n="aboutPage.systemConfiguration">Systemeinstellungen</h3></header>
                                 <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
                                     <div>
                                         <h4 class="text-sm font-medium text-[var(--text-primary)] mb-2" data-i18n="aboutPage.largeLanguageModel">Grosses Sprachmodell</h4>
@@ -490,7 +490,7 @@
                                                 <dd id="llm-model" data-i18n="common.loading" class="font-mono text-[var(--text-primary)] break-all">Lädt…</dd>
                                             </div>
                                             <div class="flex items-baseline gap-2">
-                                                <dt class="text-[var(--text-muted)] flex-shrink-0" data-i18n="aboutPage.endpoint">Endpunkt</dt>
+                                                <dt class="text-[var(--text-muted)] flex-shrink-0" data-i18n="aboutPage.endpoint">Adresse</dt>
                                                 <dd id="llm-endpoint" data-i18n="common.loading" class="font-mono text-[var(--text-muted)] break-all">Lädt…</dd>
                                             </div>
                                         </dl>
@@ -503,7 +503,7 @@
                                                 <dd id="transcription-model" data-i18n="common.loading" class="font-mono text-[var(--text-primary)] break-all">Lädt…</dd>
                                             </div>
                                             <div class="flex items-baseline gap-2">
-                                                <dt class="text-[var(--text-muted)] flex-shrink-0" data-i18n="aboutPage.endpoint">Endpunkt</dt>
+                                                <dt class="text-[var(--text-muted)] flex-shrink-0" data-i18n="aboutPage.endpoint">Adresse</dt>
                                                 <dd id="transcription-endpoint" data-i18n="common.loading" class="font-mono text-[var(--text-muted)] break-all">Lädt…</dd>
                                             </div>
                                         </dl>
@@ -562,7 +562,7 @@
             <form id="changePasswordForm" method="POST" action="{{ url_for('auth.change_password') }}" style="display: contents;">
                 <div class="modal-header">
                     <h3 id="change-password-title" class="modal-title" data-i18n="account.changePassword">Passwort ändern</h3>
-                    <button type="button" id="closeModalBtn" class="modal-close !min-h-12 !min-w-12" title="Schliessen" data-i18n-title="common.close"><i class="fas fa-times" aria-hidden="true"></i></button>
+                    <button type="button" id="closeModalBtn" class="modal-close !min-h-12 !min-w-12" title="Schliessen" data-i18n-title="common.close" aria-label="Schliessen"><i class="fas fa-times" aria-hidden="true"></i></button>
                 </div>
                 <div class="modal-body space-y-4">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>

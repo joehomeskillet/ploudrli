@@ -560,11 +560,11 @@ export const ACTIVITY_TEMPLATE = `
           </div>
           <div class="field">
             <label for="act-from">${LABELS.from}</label>
-            <input id="act-from" type="date" style="min-height: 48px !important; min-width: 0" v-model="state.form.from" />
+            <input id="act-from" type="date" lang="de-CH" style="min-height: 48px !important; min-width: 0" v-model="state.form.from" />
           </div>
           <div class="field">
             <label for="act-to">${LABELS.to}</label>
-            <input id="act-to" type="date" style="min-height: 48px !important; min-width: 0" v-model="state.form.to" />
+            <input id="act-to" type="date" lang="de-CH" style="min-height: 48px !important; min-width: 0" v-model="state.form.to" />
           </div>
         </div>
         <details class="mb-4">

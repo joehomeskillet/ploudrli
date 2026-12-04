@@ -337,10 +337,10 @@ export const RecordingsView = {
     </div>
     <div v-if="c.picker.period === 'custom'" class="record-filter-grid record-date-fields">
       <label><span>{{ t.from }}</span>
-        <input type="date" class="record-select" data-testid="filter-from" v-model="c.state.draft.from">
+        <input type="date" lang="de-CH" class="record-select" data-testid="filter-from" v-model="c.state.draft.from">
       </label>
       <label><span>{{ t.to }}</span>
-        <input type="date" class="record-select" data-testid="filter-to" v-model="c.state.draft.to">
+        <input type="date" lang="de-CH" class="record-select" data-testid="filter-to" v-model="c.state.draft.to">
       </label>
     </div>
     <div class="record-list-actions">
