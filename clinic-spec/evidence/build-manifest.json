@@ -542,6 +542,56 @@
       "sha256": "dc01337a128495b79c8d7eeaf7f23027c3f229152a8931a355241c35d6fd0f68"
     },
     {
+      "path": "lab/README.md",
+      "bytes": 7132,
+      "sha256": "fa8efe60389312a177b08f57c35ccfb0614979b1b39d590c98f3b8118bdb7627"
+    },
+    {
+      "path": "lab/betrieb-asr.md",
+      "bytes": 19655,
+      "sha256": "e5a58a6142d8f0874b8f60c368924c4bcffbf4a5102516d57f280b71329c1ae1"
+    },
+    {
+      "path": "lab/dns-referenz.md",
+      "bytes": 43443,
+      "sha256": "5c97b7bc9a53e5739214e1eda7b7bdf6d60c0787d45e3421b0a0af4727a5758a"
+    },
+    {
+      "path": "lab/entra.md",
+      "bytes": 25254,
+      "sha256": "9fdd924ece42266e7c92f6b5c71a9725f91a5754ec915cf079c069ef8b872e1a"
+    },
+    {
+      "path": "lab/iphone-handyaufnahme.md",
+      "bytes": 32707,
+      "sha256": "182ffcb878da0dba2b66e63b24dbc6345cc4d21feea5bd9137b4b33e186dc001"
+    },
+    {
+      "path": "lab/kis.md",
+      "bytes": 26532,
+      "sha256": "f1be1ecdb5d9e501234aafd02de752f751428e75745e68b755b4806940a789d7"
+    },
+    {
+      "path": "lab/konten-pools.md",
+      "bytes": 22248,
+      "sha256": "66b3e56fe7b0d58bd6d34f06bda217ac2806a9e77129446a78903be0a2f3e1ec"
+    },
+    {
+      "path": "lab/office-writer.md",
+      "bytes": 23092,
+      "sha256": "205764bef0677ad770fbce68da9645f0bcf8ec5208df7fe35174b93b8c975c6d"
+    },
+    {
+      "path": "lab/pedal-mikrofon.md",
+      "bytes": 17016,
+      "sha256": "97f48a8547f4f19658d91cc847e0d943e71ba519cde5d6a1494777b33a098475"
+    },
+    {
+      "path": "lab/philips-geraete.md",
+      "bytes": 45869,
+      "sha256": "b1f966be84c142056b96312a9c25d251b0ff5caaa2170dcb46383008fade04bd"
+    },
+    {
       "path": "planning/OpenCloud_Arbeitspakete.md",
       "bytes": 44765,
       "sha256": "54f7f96654e4946e2af1859458c73a838fd60e0c0aeb6258b56de9ddf4b71d67"
