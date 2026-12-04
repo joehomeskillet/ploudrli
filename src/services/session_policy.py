@@ -53,6 +53,9 @@ def enforce_clinic_session():
     """Reject obsolete browser credentials before the guard resolves an actor."""
     if not request.endpoint or request.endpoint == 'static':
         return None
+    if getattr(session, 'invalid_browser_session', False):
+        from src.api.auth import expire_clinic_session
+        return expire_clinic_session()
     user_id = session.get('_user_id')
     if user_id:
         from src.clinic.opencloud_identity import admitted_session

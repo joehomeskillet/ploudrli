@@ -109,3 +109,19 @@ def test_issuing_recovery_requires_recent_sign_in(signed_in):
     fresh = app.test_client()
     assert login(fresh).status_code == 302
     assert fresh.put(path, json=payload, headers={'X-CSRFToken': token(fresh)}).status_code == 201
+
+
+def test_logout_revokes_only_its_browser_session(signed_in):
+    client, _, _ = signed_in
+    other_sign_in = app.test_client()
+    assert login(other_sign_in).status_code == 302
+    cookie_name = app.config['SESSION_COOKIE_NAME']
+    cookie = client.get_cookie(cookie_name)
+    reference = app.session_interface.get_signing_serializer(app).loads(cookie.value)
+    assert set(reference) == {'sid'}
+
+    assert client.post('/logout', data={'csrf_token': token(client)}).status_code == 302
+    revoked = app.test_client()
+    revoked.set_cookie(cookie_name, cookie.value)
+    assert revoked.get('/api/recordings').status_code == 401
+    assert other_sign_in.get('/api/recordings').status_code == 200

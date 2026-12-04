@@ -149,8 +149,10 @@ def media_activity():
 
 
 def _clinic_sign_in(user, security_version):
+    from src.clinic.browser_session import revoke_current
     from src.services.session_policy import LAST_ACTIVITY_KEY
 
+    revoke_current()
     session.clear()
     session['_remember'] = 'clear'
     login_user(user, remember=False)
@@ -160,7 +162,10 @@ def _clinic_sign_in(user, security_version):
 
 
 def _clear_clinic_session():
+    from src.clinic.browser_session import revoke_current
     from src.clinic.keycloak_session import forget_current
+
+    revoke_current()
     forget_current()
     logout_user()
     session.clear()
