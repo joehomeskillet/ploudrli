@@ -153,7 +153,8 @@ describe('Andere Dienste admin page', () => {
         expect(adminSource).toMatch(/<template v-if="activeTab === 'services'">\s*<clinic-other-services><\/clinic-other-services>\s*<keycloak-admin><\/keycloak-admin>\s*<\/template>/);
         expect(adminSource).toContain('js/clinic/admin-other-services.js');
         // Admin-Shell (AWP-03): «Andere Dienste» liegt im Bereich «Integrationen» neben dem Import.
-        expect(adminSource).toContain('const NAV_GROUPS = ADMIN_NAV_GROUPS;');
+        expect(adminSource).toContain('<admin-shell :targets="targets"');
+        expect(shellSource).toContain("'clinic-admin-system-nav-' + d.id");
         expect(shellSource).toContain("{ id: 'integrations', label: 'Integrationen', ids: ['import', 'services'] }");
         expect(adminSource).toContain("'opencloud_enabled'");
     });

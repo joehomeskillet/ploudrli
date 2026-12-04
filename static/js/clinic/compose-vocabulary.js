@@ -22,6 +22,7 @@
  * addition list per author pool by authorized pool writers; the server decides every scope.
  */
 
+import { AdminPageHeader } from './admin-shell.js';
 import { createVocabularyComponent } from './vocabulary-ui.js';
 import { createPronunciationHintsComponent } from './voice-commands-ui.js';
 import { createPanels } from './compose-resources.js';
@@ -324,15 +325,14 @@ function box(kind) {
 
 export const VOCABULARY_VIEW_TEMPLATE = `
 <section class="v8-page clinic-vocabulary-view" data-testid="clinic-vocabulary-view" aria-labelledby="cvv-title">
-  <header class="pagehead">
-    <div>
-      <h1 id="cvv-title">${TEXT.title}</h1>
+  <admin-page-header title="${TEXT.title}" title-id="cvv-title">
+    <template #details>
       <p v-if="state.status === 'loading'" class="subline" role="status">${TEXT.loading}</p>
-    </div>
-    <div class="head-actions">
+    </template>
+    <template #actions>
       <button v-if="state.status === 'error'" type="button" class="small" @click="load()">${TEXT.retry}</button>
-    </div>
-  </header>
+    </template>
+  </admin-page-header>
   <p v-if="state.status === 'denied'" role="alert" class="note burgundy" :style="errorStyle">${TEXT.denied}</p>
   <p v-else-if="state.status === 'forbidden'" role="alert" data-testid="forbidden" class="note burgundy" :style="errorStyle">${TEXT.forbidden}</p>
   <p v-else-if="state.status === 'error'" role="alert" data-testid="load-error" class="note burgundy" :style="errorStyle">${TEXT.failed} {{ state.message }}</p>
@@ -359,6 +359,7 @@ export const VOCABULARY_VIEW_TEMPLATE = `
 
 export const VocabularyView = {
     name: 'ClinicVocabularyView',
+    components: { AdminPageHeader },
     props: {
         client: { type: Object, required: true },
         currentUser: { type: Object, default: null },

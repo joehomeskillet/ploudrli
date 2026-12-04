@@ -100,6 +100,7 @@ describe('Suche nach Admin-Zielen', () => {
         expect(matchAdminTargets('wortschatz', visible).map((t) => t.id)).toEqual(['vocabulary']);
         expect(matchAdminTargets('Abnahme', visible).map((t) => t.id)).toEqual(['acceptance']);
         expect(matchAdminTargets('Verzeichnis', visible).map((t) => t.id)).toEqual(['directory']);
+        expect(matchAdminTargets('Diktatverlauf und Statistik', visible).map((t) => t.id)).toEqual(['activity']);
         expect(matchAdminTargets('Integrationen', visible).map((t) => t.id)).toEqual(['import', 'services']);
         expect(matchAdminTargets('Aktivität', visible).map((t) => t.id)).toEqual(['activity']);
         expect(matchAdminTargets('gerateimport', visible).map((t) => t.id)).toEqual(['import']);

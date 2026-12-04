@@ -16,6 +16,7 @@
  * Status colours come from tokens.js only.
  */
 
+import { AdminPageHeader } from './admin-shell.js';
 import { createClinicApiClient } from './api-client.js';
 import { surfaceFor } from './tokens.js';
 
@@ -362,6 +363,7 @@ export function useColumnsEditor(vue, options) {
 export function columnsComponent(vue, options) {
     return {
         name: 'ClinicColumns',
+        components: { AdminPageHeader },
         setup() {
             const editor = useColumnsEditor(vue, options);
             editor.load();
@@ -377,9 +379,7 @@ export function columnsComponent(vue, options) {
         },
         template: `
 <section role="region" aria-labelledby="clinic-col-title" :aria-busy="editor.state.status === 'processing'" class="v8-page v8-admin-page">
-  <header class="pagehead">
-    <h1 id="clinic-col-title">${LABELS.title}</h1>
-  </header>
+  <admin-page-header title="${LABELS.title}" title-id="clinic-col-title"></admin-page-header>
   <div>
     <p v-if="editor.state.status === 'processing'" role="status" class="text-sm text-[var(--text-muted)]">Spalten werden geladen.</p>
     <p v-else-if="editor.state.loaded && !editor.state.fields.length" role="status" class="empty">Keine Spalten vorhanden.</p>

@@ -13,6 +13,7 @@
  * shared api client handed in as `client`.
  */
 
+import { AdminPageHeader } from './admin-shell.js';
 import { surfaceFor } from './tokens.js';
 import { V8_PAGE } from './compose-import.js';
 import { LABELS as JOB_LABELS, TRAY_AUTOSTART_PARITY, jobTypeLabel, useJobs } from './jobs-ui.js';
@@ -224,6 +225,7 @@ export function createJobsViewController(options) {
 
 export const JobsView = {
     name: 'ClinicJobsView',
+    components: { AdminPageHeader },
     props: {
         client: { type: Object, required: true },
         canRetry: { type: Boolean, default: false },
@@ -250,12 +252,11 @@ export const JobsView = {
     template: `
 <section class="${V8_PAGE} clinic-jobs-view" data-testid="clinic-jobs-view" aria-labelledby="cjv-title"
          :data-scoped="c.scoped() ? 'true' : 'false'">
-  <div class="pagehead">
-    <h1 id="cjv-title">{{ c.scoped() ? c.text.scopedTitle : c.text.title }}</h1>
-    <div v-if="!adminLayout || c.denied.value" class="head-actions">
+  <admin-page-header :title="c.scoped() ? c.text.scopedTitle : c.text.title" title-id="cjv-title">
+    <template v-if="!adminLayout || c.denied.value" #actions>
       ${REFRESH_BUTTON}
-    </div>
-  </div>
+    </template>
+  </admin-page-header>
   <div role="status" aria-live="polite" class="result-count" data-testid="status">{{ c.state.value.loading ? c.text.loading : c.state.value.notice }}</div>
   <p v-if="!c.denied.value" class="hint" data-testid="processing-scope">{{ c.text.processing }}</p>
   <div v-if="c.state.value.error" role="alert" class="note burgundy" data-testid="load-error"

@@ -21,6 +21,7 @@
  * recognition stays local; the view never offers a cloud fallback.
  */
 
+import { AdminPageHeader } from './admin-shell.js';
 import { createPanels } from './compose-resources.js';
 import { asrCapabilityLabel } from './asr-profiles-ui.js';
 import { createVoiceConsentController } from './voice-consent-ui.js';
@@ -484,10 +485,7 @@ export function createSections(Vue) {
 
 export const ASR_PROFILES_TEMPLATE = `
 <div class="v8-page clinic-asr-profiles-view" :class="{ 'asr-admin-layout': adminClient }">
-  <div class="pagehead">
-    <h1>${TEXT.title}</h1>
-    <div class="head-actions"></div>
-  </div>
+  <admin-page-header title="${TEXT.title}"></admin-page-header>
   <p v-if="state.denied" role="alert" class="note burgundy" data-testid="denied">${TEXT.denied}</p>
   <template v-else>
     <div class="asr-panels">
@@ -505,6 +503,7 @@ export const ASR_PROFILES_TEMPLATE = `
 
 export const AsrProfilesView = {
     name: 'ClinicAsrProfilesView',
+    components: { AdminPageHeader },
     props: {
         client: { type: Object, required: true },
         adminClient: { type: Object, default: null },

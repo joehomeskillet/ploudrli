@@ -21,6 +21,7 @@
  * Nothing is written to browser storage; colours come only from the token contract.
  */
 
+import { AdminPageHeader } from './admin-shell.js';
 import { createAccountsAdmin, AccountsAdminPanel } from './accounts-ui.js';
 import { createPoolsStore, POOL_TYPES } from './pools-ui.js';
 import { createGrantsComponent } from './grants-ui.js';
@@ -37,7 +38,7 @@ const STATISTICS_SECTION = Object.freeze({ id: 'statistics', label: 'Statistik' 
 const ADMIN_SECTIONS = Object.freeze([...SECTIONS, STATISTICS_SECTION]);
 
 export const LABELS = Object.freeze({
-    title: 'Benutzer und Rollen',
+    title: 'Benutzer',
     sections: 'Bereiche',
     denied: 'Dieses Konto hat keinen Zugriff auf die Benutzerverwaltung.',
     deniedAnonymous: 'Bitte melden Sie sich an.',
@@ -184,13 +185,12 @@ export function createPoolsPanel(Vue) {
 
 export const USERS_TEMPLATE = `
 <div class="clinic-users-view v8-page v8-admin-page" data-testid="clinic-users-view">
-  <div class="pagehead">
-    <h1>{{ labels.title }}</h1>
-    <div v-if="accounts.loaded && !state.denied && !state.forbidden && state.active !== 'statistics' && !(state.active === 'accounts' && accounts.draft?.mode === 'create')" class="head-actions">
+  <admin-page-header :title="labels.title">
+    <template v-if="accounts.loaded && !state.denied && !state.forbidden && state.active !== 'statistics' && !(state.active === 'accounts' && accounts.draft?.mode === 'create')" #actions>
       <button type="button" :class="state.active === 'accounts' && accounts.draft ? 'btn btn--ghost' : 'primary'"
         :disabled="accounts.busy" @click="startCreate">Konto anlegen</button>
-    </div>
-  </div>
+    </template>
+  </admin-page-header>
   <p v-if="state.denied" role="alert" class="note burgundy">{{ labels.deniedAnonymous }}</p>
   <p v-else-if="state.forbidden" role="alert" class="note burgundy">{{ labels.denied }}</p>
   <template v-else>
@@ -240,6 +240,7 @@ export const USERS_TEMPLATE = `
 
 export const UsersView = {
     name: 'ClinicUsersView',
+    components: { AdminPageHeader },
     props: {
         client: { type: Object, required: true },
         adminClient: { type: Object, default: null },

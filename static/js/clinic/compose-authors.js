@@ -18,12 +18,13 @@
  * rules and default staff pool, resource references per pool, device mapping (P09).
  */
 
+import { AdminPageHeader } from './admin-shell.js';
 import { createAccountsAdmin } from './accounts-ui.js';
 import { createPoolsComponent, createPoolsStore } from './pools-ui.js';
 import { surfaceFor } from './tokens.js';
 
 export const LABELS = Object.freeze({
-    title: 'Diktierende und Autorenpools',
+    title: 'Diktierende',
     reload: 'Aktualisieren',
     retry: 'Erneut versuchen',
     loading: 'Diktierende werden geladen.',
@@ -315,12 +316,11 @@ const ICONS = Object.freeze({
 
 export const AUTHORS_TEMPLATE = `
 <section class="clinic-authors-view v8-page v8-admin-page" data-testid="clinic-authors-view" aria-labelledby="authors-title">
-  <div class="pagehead">
-    <h1 id="authors-title">{{ labels.title }}</h1>
-    <div class="head-actions">
+  <admin-page-header :title="labels.title" title-id="authors-title">
+    <template #actions>
       <button type="button" :disabled="state.status === 'loading'" @click="controller.load()">{{ labels.reload }}</button>
-    </div>
-  </div>
+    </template>
+  </admin-page-header>
   <p v-if="state.status === 'loading'" role="status" aria-live="polite" class="hint">{{ labels.loading }}</p>
   <p v-if="state.status === 'denied'" role="alert" class="note burgundy">{{ state.message }}</p>
   <p v-if="state.status === 'error'" role="alert" class="note burgundy">{{ state.message }}
@@ -435,6 +435,7 @@ export const AUTHORS_TEMPLATE = `
 
 export const AuthorsView = {
     name: 'ClinicAuthorsView',
+    components: { AdminPageHeader },
     props: {
         client: { type: Object, required: true },
         currentUser: { type: Object, default: null },

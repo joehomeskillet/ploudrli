@@ -51,7 +51,9 @@ def _relative(path) -> PurePosixPath | None:
 
 
 def _source_files(registry) -> set[PurePosixPath]:
-    files = {PurePosixPath("templates/admin.html")}
+    files = {PurePosixPath(path) for path in (
+        "templates/admin.html", "templates/group-admin.html", "static/js/app.modular.js", "src/api/admin.py",
+    )}
     for page in registry.get("pages", []):
         for ref in ("componentRef", "capabilityRef"):
             path = _relative((page.get(ref) or {}).get("path"))
@@ -260,8 +262,17 @@ class AdminBlueprintContractTests(unittest.TestCase):
         inventory = parse_source(self.base_source)
         self.registry["pages"] = []
         result = self.run_gate()
-        self.assertEqual(result["sourceInventory"], inventory)
+        for key in ("pages", "aliases"):
+            self.assertEqual(result["sourceInventory"][key], inventory[key])
         self.assertIn("unregistered-route", self.error_codes(result))
+
+    def test_additional_mounts_detect_source_and_registry_drift(self):
+        for mount in ("clinic-shell", "team"):
+            with self.subTest(mount=mount):
+                self.registry = copy.deepcopy(self.base_registry)
+                entry = next(item for item in self.registry["additionalMounts"] if item["id"] == mount)
+                entry["views" if mount == "clinic-shell" else "targets"].pop()
+                self.assertIn("additional-mount", self.error_codes(self.run_gate()))
 
 
 if __name__ == "__main__":

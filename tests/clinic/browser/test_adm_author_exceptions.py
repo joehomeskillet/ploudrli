@@ -137,7 +137,7 @@ def _open(browser, url, width=1440, height=900):
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(url)
     page.wait_for_function("window.mounted === true")
-    expect(page.get_by_role("heading", name="Benutzer und Rollen")).to_be_visible()
+    expect(page.get_by_role("heading", name="Benutzer")).to_be_visible()
     return page, errors
 
 

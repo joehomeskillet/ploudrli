@@ -73,6 +73,9 @@ with app.app_context():
     if "statistics_grant" in sys.argv[5:]:
         from src.clinic.statistics_access import grant_aggregate
         grant_aggregate(admin.id, "author", author_ids=[typist.id])
+    if "lead_statistics_grant" in sys.argv[5:]:
+        from src.clinic.statistics_access import grant_aggregate
+        grant_aggregate(lead.id, "author", author_ids=[typist.id])
     staff = pools.create_staff_pool("Staff 226", actor_id=admin.id)
     foreign = pools.create_staff_pool("Foreign Staff 226", actor_id=admin.id)
     pools.link_staff_pool(pool.id, staff.id, actor_id=admin.id)
@@ -296,9 +299,9 @@ def test_team_admin_sees_only_authorised_panels_and_denied_state(live_server, br
     assert "Meine Teams" in names and "Fachrechte" in names
     page.get_by_role("button", name="Aktuellen Stand laden").click()
     expect(page.get_by_role("status").filter(has_text="Aktueller Stand geladen.")).to_be_visible()
-    assert "Konten" not in names and "Verzeichnis" not in names
+    assert "Konten" not in names and "Verzeichnisabgleich" not in names
     withheld = page.locator("[data-testid=clinic-admin-withheld]").inner_text()
-    assert "Konten" in withheld and "Verzeichnis" in withheld
+    assert "Konten" in withheld and "Verzeichnisabgleich" in withheld
 
     # Own rights are readable (read-only); another user's rights show the denied state.
     page.locator("[data-testid=clinic-panel-grants]").click()
@@ -314,12 +317,15 @@ def test_clinic_pages_carry_the_mount_without_mode_flag(http_results):
     pages = http_results["pages"]
     assert pages["admin"][0] == pages["lead"][0] == 200
     admin, team = pages["admin"][2], pages["lead"][2]
-    assert 'data-testid="admin-tab-clinic"' in admin and 'data-mode="admin"' in admin
+    assert 'data-mode="admin"' in admin
     assert 'data-mode="team"' in team and "admin-tab-clinic" not in team
+    shell = (ROOT / "static/js/clinic/admin-shell.js").read_text(encoding="utf-8")
+    assert 'd.v8 && d.id === \'users\'" data-testid="admin-tab-clinic"' in shell
     assert "createPoolsComponent(window.Vue, client, { readOnly: true })" in team
     assert "/static/css/clinic-admin.css" in team
     for out in (admin, team):
         assert 'id="clinic-admin-root"' in out
+        assert "<admin-shell " in out and "/static/js/clinic/admin-shell.js" in out
         assert 'type="module"' in out and "/static/js/clinic/accounts-ui.js" in out
         assert "/static/js/clinic/regex-ui.js" in out
         assert "data-recorder-only-hint" in out

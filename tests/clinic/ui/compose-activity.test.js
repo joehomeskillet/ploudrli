@@ -84,7 +84,7 @@ describe('activity view composition', () => {
     });
 
     it('has german labels and accessible names on every button', () => {
-        expect(LABELS.title).toBe('Aktivität und Audit');
+        expect(LABELS.title).toBe('Diktatverlauf');
         expect(LABELS.historyTitle).toBe('Verlauf eines Diktats');
         expect(LABELS.notCollected).toBe('Nicht erhoben');
         const buttons = ACTIVITY_TEMPLATE.match(/<button[^>]*>/g);

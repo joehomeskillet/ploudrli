@@ -1140,11 +1140,11 @@
       "istAbgleich": [
         {
           "ref": "R-05",
-          "note": "Die Navigation zeigt heute «Verzeichnis». Die Zielbeschriftung «Verzeichnisabgleich» gilt erst nach Owner-Entscheid und wird als Umbenennung mit ausgewiesener Testumstellung eingeführt, nicht stillschweigend."
+          "note": "Im Ist-Abgleich vor AWP-03 lautete der Navigationseintrag «Verzeichnis»."
         },
         {
           "ref": "AWP-03",
-          "note": "Die Navigation zeigt seit AWP-03 «Verzeichnisabgleich» (SDD §3, ADM-01). Die frühere Beschriftung «Verzeichnis» bleibt Suchsynonym (static/js/clinic/admin-shell.js). Die angepassten Tests stehen im AWP-03-Bericht."
+          "note": "Der bestätigte Seitenname ist «Verzeichnisabgleich» (O-ADM-LABELS, ADM-01). Die frühere Beschriftung «Verzeichnis» bleibt Suchsynonym in static/js/clinic/admin-shell.js. Die angepassten Tests stehen im AWP-03b-Bericht."
         }
       ]
     },
@@ -1662,11 +1662,11 @@
       "istAbgleich": [
         {
           "ref": "R-05",
-          "note": "Die Navigation zeigt heute «Abnahme». Die Zielbeschriftung «Abnahme je Diktat» gilt erst nach Owner-Entscheid und wird als Umbenennung mit ausgewiesener Testumstellung eingeführt, nicht stillschweigend."
+          "note": "Im Ist-Abgleich vor AWP-03 lautete der Navigationseintrag «Abnahme»."
         },
         {
           "ref": "AWP-03",
-          "note": "Die Navigation zeigt seit AWP-03 «Abnahme je Diktat» (SDD §3, ADM-01). Die frühere Beschriftung «Abnahme» bleibt Suchsynonym (static/js/clinic/admin-shell.js). Die angepassten Tests stehen im AWP-03-Bericht."
+          "note": "Der bestätigte Seitenname ist «Abnahme je Diktat» (O-ADM-LABELS, ADM-01). Die frühere Beschriftung «Abnahme» bleibt Suchsynonym in static/js/clinic/admin-shell.js. Die angepassten Tests stehen im AWP-03b-Bericht."
         }
       ]
     },
@@ -4119,11 +4119,11 @@
       "istAbgleich": [
         {
           "ref": "R-05",
-          "note": "Die Navigation zeigt heute «Diktatverlauf und Statistik». Die Zielbeschriftung «Diktatverlauf» gilt erst nach Owner-Entscheid und wird als Umbenennung mit ausgewiesener Testumstellung eingeführt, nicht stillschweigend."
+          "note": "Im Ist-Abgleich vor AWP-03 lautete der Navigationseintrag «Diktatverlauf und Statistik»."
         },
         {
           "ref": "AWP-03",
-          "note": "Die Navigation zeigt seit AWP-03 «Diktatverlauf» (SDD §3, ADM-01). Die frühere Beschriftung «Diktatverlauf und Statistik» bleibt Suchsynonym (static/js/clinic/admin-shell.js). Die angepassten Tests stehen im AWP-03-Bericht."
+          "note": "Der bestätigte Seitenname ist «Diktatverlauf» (O-ADM-LABELS, ADM-01). Die frühere Beschriftung «Diktatverlauf und Statistik» bleibt Suchsynonym in static/js/clinic/admin-shell.js. Die angepassten Tests stehen im AWP-03b-Bericht."
         }
       ]
     },
@@ -4275,7 +4275,7 @@
         "L-02",
         "L-03"
       ],
-      "note": "Ist-Befunde aus AWP-01, aus dem Quelltext übernommen. Gerenderte Seiten wurden dafür nicht geprüft. Zusatzfelder (istAbgleich, currentLabel, queryParameters, mountedComponents, labelSource, additionalMounts, accessProbe, connectionGaps) prüft der Vertragsvalidator nicht."
+      "note": "Ist-Befunde aus AWP-01, aus dem Quelltext übernommen. Gerenderte Seiten wurden dafür nicht geprüft. Der Vertragsvalidator prüft die Zielinventare in additionalMounts. Die beschreibenden Ist-Felder bleiben ergänzende Dokumentation."
     },
     {
       "package": "AWP-03",
@@ -4302,57 +4302,66 @@
         "symbol": "CLINIC_ADMIN_VIEWS"
       },
       "template": "templates/index.html",
-      "behaviour": "Probe je Ansicht. Administratoren werden auf das gleiche Ziel in /admin weitergeleitet; alle anderen sehen die Ansicht in der Klinik-Shell oder den Hinweis ohne Freigabe. Die Shell-Ansichten haben keine eigene Funktion.",
+      "behaviour": "Gemeinsame Shell ABP-00. Erhält die vorhandenen Ansichten, Probes und die Weiterleitung für Site-Admins. Direkt aufgerufene verweigerte Ziele zeigen H1, Kontextpfad und einen Grund. Sichtbare Ziele übernehmen Gruppe, Blueprint, Komponenten und Speichergrenzen der zugeordneten Admin-Seite über id.",
       "views": [
         {
           "hash": "#/verwaltung/schreibkraefte-pools",
           "label": "Sekretariate",
-          "target": "/admin#/schreibkraefte-pools"
+          "target": "/admin#/schreibkraefte-pools",
+          "id": "admin-pools"
         },
         {
           "hash": "#/verwaltung/diktierende",
-          "label": "Diktierende und Autorenpools",
-          "target": "/admin#/diktierende"
+          "label": "Diktierende",
+          "target": "/admin#/diktierende",
+          "id": "authors"
         },
         {
           "hash": "#/verwaltung/benutzer",
-          "label": "Benutzer und Rollen",
-          "target": "/admin#/benutzer"
+          "label": "Benutzer",
+          "target": "/admin#/benutzer",
+          "id": "users"
         },
         {
           "hash": "#/verwaltung/wortschatz",
           "label": "Wortschatz",
-          "target": "/admin#/wortschatz"
+          "target": "/admin#/wortschatz",
+          "id": "vocabulary"
         },
         {
           "hash": "#/verwaltung/befehle-vorlagen",
-          "label": "Sprachbefehle und Vorlagen",
-          "target": "/admin#/befehle-vorlagen"
+          "label": "Befehle und Vorlagen",
+          "target": "/admin#/befehle-vorlagen",
+          "id": "commands-templates"
         },
         {
           "hash": "#/verwaltung/sprachprofile",
-          "label": "ASR und Sprachprofile",
-          "target": "/admin#/sprachprofile"
+          "label": "Sprachprofile",
+          "target": "/admin#/sprachprofile",
+          "id": "asr-profiles"
         },
         {
           "hash": "#/verwaltung/import",
-          "label": "Dateien und Geräteimport",
-          "target": "/admin#/import"
+          "label": "Import",
+          "target": "/admin#/import",
+          "id": "import"
         },
         {
           "hash": "#/verwaltung/verarbeitung",
           "label": "Verarbeitung",
-          "target": "/admin#/verarbeitung"
+          "target": "/admin#/verarbeitung",
+          "id": "jobs"
         },
         {
           "hash": "#/verwaltung/aktivitaet",
-          "label": "Aktivität und Audit",
+          "label": "Diktatverlauf",
           "target": "/admin#/aktivitaet",
-          "note": "Alias; /admin#/aktivitaet führt per replaceState auf /admin#/diktatverlauf, die Query bleibt erhalten."
+          "note": "Alias; /admin#/aktivitaet führt per replaceState auf /admin#/diktatverlauf, die Query bleibt erhalten.",
+          "id": "activity"
         }
       ],
-      "adapterCoverage": "not_covered",
-      "coverageNote": "Der Vertragsadapter liest nur templates/admin.html. Diese Liste ist aus dem Quelltext übernommen und wird nicht unabhängig geprüft. Ein eigener Inventaradapter für CLINIC_ADMIN_VIEWS ist offen."
+      "adapterCoverage": "covered",
+      "coverageNote": "Der Vertragsadapter inventarisiert CLINIC_ADMIN_VIEWS, Hash-Anbindung und Admin-Weiterleitung unabhängig vom Register."
     },
     {
       "id": "team",
@@ -4370,49 +4379,112 @@
       "targets": [
         {
           "id": "accounts",
-          "label": "Konten"
+          "label": "Konten",
+          "groupId": "people",
+          "blueprintId": "ABP-01",
+          "component": "AccountsAdminPanel",
+          "access": "Site-Admin",
+          "primaryAction": "Konto anlegen",
+          "saveBoundary": "Je Kontomutation",
+          "preserved": "Kontenliste und Kontobearbeitung"
         },
         {
           "id": "pools",
-          "label": "Meine Teams"
+          "label": "Meine Teams",
+          "groupId": "people",
+          "blueprintId": "ABP-06",
+          "component": "createPoolsComponent",
+          "access": "Leitung, auf eigene Teams begrenzt",
+          "primaryAction": "keine",
+          "saveBoundary": "nur lesen",
+          "preserved": "Teamzahlen und aktueller Stand"
         },
         {
           "id": "grants",
-          "label": "Fachrechte"
+          "label": "Fachrechte",
+          "groupId": "people",
+          "blueprintId": "ABP-01",
+          "component": "GrantsHost / createGrantsComponent",
+          "access": "Eigene Fachrechte lesbar, fremde verweigert",
+          "primaryAction": "Fachrechte laden",
+          "saveBoundary": "für die Teamleitung nur lesen",
+          "preserved": "Fachrechte nach Benutzer-ID"
         },
         {
           "id": "directory",
-          "label": "Verzeichnis"
+          "label": "Verzeichnisabgleich",
+          "groupId": "people",
+          "blueprintId": "ABP-04",
+          "component": "clinic-directory-review",
+          "access": "Aktive Site- und Identitätsadministration",
+          "primaryAction": "Vorschau erstellen",
+          "saveBoundary": "Bestätigung des geprüften Abgleichs",
+          "preserved": "Verfügbarkeit und Änderungsvorschau"
         },
         {
           "id": "templates",
-          "label": "Vorlagen"
+          "label": "Vorlagen",
+          "groupId": "language",
+          "blueprintId": "ABP-03",
+          "component": "templatesComponent",
+          "access": "Bestehende Vorlagenfreigaben",
+          "primaryAction": "Speichern",
+          "saveBoundary": "Je Vorlagenrevision",
+          "preserved": "Vorlagenliste, Bearbeitung und Einfügevorschau"
         },
         {
           "id": "categories",
-          "label": "Kategorien"
+          "label": "Kategorien",
+          "groupId": "workflow",
+          "blueprintId": "ABP-05",
+          "component": "categoriesComponent",
+          "access": "Lesbare Kategorien, Schreiben für Site-Admins",
+          "primaryAction": "keine",
+          "saveBoundary": "für die Teamleitung nur lesen",
+          "preserved": "Kategoriegruppen und Vorschau"
         },
         {
           "id": "regex",
-          "label": "Regeln"
+          "label": "Regeln",
+          "groupId": "workflow",
+          "blueprintId": "ABP-05",
+          "component": "RegexHost / createRegexRulesComponent",
+          "access": "Berechtigung am gewählten Diktat",
+          "primaryAction": "Regeln laden",
+          "saveBoundary": "Je bestätigter Regelübernahme am Diktat",
+          "preserved": "Diktatauswahl, Vorschau und Übernahme"
         },
         {
           "id": "columns",
-          "label": "Spalten"
+          "label": "Spalten",
+          "groupId": "workflow",
+          "blueprintId": "ABP-05",
+          "component": "columnsComponent",
+          "access": "Lesbare Spalten, Schreiben für Site-Admins",
+          "primaryAction": "Speichern",
+          "saveBoundary": "Je Feld mit Versionsprüfung",
+          "preserved": "Spaltenliste, Feldformular und Vorschau"
         },
         {
           "id": "preferences",
-          "label": "Vorgaben"
+          "label": "Vorgaben",
+          "groupId": "system",
+          "blueprintId": "ABP-02",
+          "component": "createPreferencesComponent",
+          "access": "Bestehender Empfänger- und Arbeitsplatzkontext",
+          "primaryAction": "keine im Team-Mount",
+          "saveBoundary": "Je vorhandener Einstellung",
+          "preserved": "Vorgaben ohne Empfänger- oder Arbeitsplatzparameter"
         }
       ],
-      "migrationScope": "Nicht Teil der 21 Admin-Ziele. Die Team-Seite wird ohne eigenen Auftrag nicht migriert. Ihr gerahmter Inhaltskasten ist als Abweichung von der flachen Gestaltung bekannt.",
-      "adapterCoverage": "not_covered",
-      "coverageNote": "Eigene Ziele und eigener Probe-Weg; der Vertragsadapter prüft sie nicht."
+      "migrationScope": "Gemeinsame Shell ABP-00 für die bisherigen Team-Ziele. Lesbare und schreibbare Funktionen behalten ihre bisherigen serverseitigen Grenzen.",
+      "adapterCoverage": "covered",
+      "coverageNote": "Der Vertragsadapter inventarisiert den Flask-Einstieg und die Zieldeklarationen in templates/group-admin.html unabhängig vom Register."
     }
   ],
   "accessProbe": {
     "ref": "R-08",
-    "rule": "Jedes Klinikziel in /admin wird per Probe-GET geprüft und bei 401/403 ausgeblendet («Für dieses Konto nicht freigegeben»). Die Sichtbarkeit ist keine Berechtigungsquelle; der Server prüft jede Anfrage.",
+    "rule": "Vorhandene Probes und serverseitige Rechte bestimmen die sichtbaren Ziele. Ein bereits bekannter fehlender Zugriff löst für die Shell keine Anfrage aus. Die APIs prüfen jede direkte Anfrage weiterhin selbst.",
     "alwaysVisible": [
       "directory",
       "regex"
@@ -4442,5 +4514,13 @@
       "gap": "Der Admin-Mount hat keinen Empfänger- und keinen Arbeitsplatzkontext: createPreferencesComponent(client, {}) ohne recipientTarget und workstationId.",
       "rule": "Persönliche Funktionen des Moduls sind keine Adminfunktionen."
     }
-  ]
+  ],
+  "ownerDecisions": {
+    "O-ADM-ZOOM": {
+      "decision": "Die Administration bleibt dem Desktop vorbehalten. Die bestehende Regel narrow || coarse gilt weiter.",
+      "case": "200 % Browserzoom / 320 px CSS-Breite",
+      "status": "not_run",
+      "note": "Der Desktop-Hinweis ist der erwartete Zustand bei aktiver Sperre. Er ist kein Nachweis für die Benutzbarkeit der Admin-Oberfläche bei 200 % / 320 px."
+    }
+  }
 }

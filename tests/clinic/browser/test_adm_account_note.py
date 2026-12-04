@@ -42,7 +42,7 @@ def _server_source():
 def _open_accounts(page, base):
     page.goto(base + "/admin#/benutzer")
     view = page.get_by_test_id("clinic-users-view")
-    expect(view.get_by_role("heading", name="Benutzer und Rollen", exact=True)).to_be_visible(
+    expect(view.get_by_role("heading", name="Benutzer", exact=True)).to_be_visible(
         timeout=support.SHOW_TIMEOUT_MS
     )
     expect(view.get_by_role("table")).to_contain_text("Alpha", timeout=support.SHOW_TIMEOUT_MS)

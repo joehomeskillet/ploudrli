@@ -80,7 +80,7 @@ def _open_grants(page, base, account=READER_NAME):
     else:
         page.goto(url)
     view = page.get_by_test_id("clinic-users-view")
-    expect(view.get_by_role("heading", name="Benutzer und Rollen", exact=True)).to_be_visible(
+    expect(view.get_by_role("heading", name="Benutzer", exact=True)).to_be_visible(
         timeout=support.SHOW_TIMEOUT_MS
     )
     view.get_by_role("button", name="Statistik", exact=True).click()
@@ -246,7 +246,7 @@ def _snapshot_panel(page, path):
             .flatMap(sheet => [...sheet.cssRules].map(rule => rule.cssText)).join('\\n');
         return '<!doctype html><html lang="de-CH"><head><meta charset="utf-8">' +
             '<meta name="viewport" content="width=device-width, initial-scale=1">' +
-            '<title>Benutzer und Rollen</title><style>' + css + '</style></head>' +
+            '<title>Benutzer</title><style>' + css + '</style></head>' +
             '<body class="v8-ui"><main class="cadm cadm-main">' + view.outerHTML + '</main></body></html>';
     }""")
     path.write_text(html, encoding="utf-8")

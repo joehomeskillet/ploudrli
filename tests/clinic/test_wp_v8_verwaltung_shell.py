@@ -28,19 +28,19 @@ ROOT = Path(__file__).resolve().parents[2]
 # view id -> (hash route, label in admin navigation, heading the page component renders)
 PAGES = {
     "clinic-admin-pools": ("#/verwaltung/schreibkraefte-pools", "Sekretariate", "Sekretariate"),
-    "clinic-admin-authors": ("#/verwaltung/diktierende", "Diktierende", "Diktierende und Autorenpools"),
-    "clinic-admin-users": ("#/verwaltung/benutzer", "Benutzer", "Benutzer und Rollen"),
+    "clinic-admin-authors": ("#/verwaltung/diktierende", "Diktierende", "Diktierende"),
+    "clinic-admin-users": ("#/verwaltung/benutzer", "Benutzer", "Benutzer"),
     "clinic-admin-vocabulary": ("#/verwaltung/wortschatz", "Wortschatz", "Wortschatz"),
     "clinic-admin-commands": ("#/verwaltung/befehle-vorlagen", "Befehle und Vorlagen", "Befehle und Vorlagen"),
     "clinic-admin-asr": ("#/verwaltung/sprachprofile", "Sprachprofile", "Sprachprofile"),
     "clinic-admin-import": ("#/verwaltung/import", "Import", "Import"),
     "clinic-admin-jobs": ("#/verwaltung/verarbeitung", "Verarbeitung", "Verarbeitung"),
-    "clinic-admin-activity": ("#/verwaltung/diktatverlauf", "Diktatverlauf", "Aktivität und Audit"),
+    "clinic-admin-activity": ("#/verwaltung/diktatverlauf", "Diktatverlauf", "Diktatverlauf"),
 }
 
 def _grant_statistics(page):
     # The statistics route needs an explicit grant (statistics_access); the admin of the harness has none, so the API refuses
-    # the probe of "Aktivität und Audit". Reachability of that page is checked with the route answered.
+    # the probe of "Diktatverlauf". Reachability of that page is checked with the route answered.
     page.route("**/api/clinic/v1/statistics/aggregates*", lambda route: route.fulfill(status=200, content_type="application/json", body="{}"))
 
 
@@ -172,7 +172,8 @@ def test_activity_is_withheld_when_the_api_refuses_the_statistics_probe(live_ser
     _mounted(page)
     denied = page.get_by_test_id("clinic-admin-denied")
     expect(denied).to_have_attribute("role", "status")
-    expect(denied).to_contain_text("Diktatverlauf")
+    expect(page.get_by_role("heading", name="Diktatverlauf", level=1, exact=True)).to_be_visible()
+    expect(denied).to_contain_text("Die Statistik ist für dieses Konto nicht freigegeben.")
     assert page.url == _canonical(base, PAGES["clinic-admin-activity"][0])
     assert page.request.get(base + "/api/clinic/v1/statistics/aggregates").status == 403
     assert not page.get_by_test_id("clinic-activity-view").count()
@@ -210,7 +211,8 @@ def test_non_admin_gets_no_admin_page_and_no_menu_entry(live_server, browser):
     _mounted(page)
     page.locator("[data-testid=clinic-admin-denied]").wait_for(state="visible", timeout=30000)
     assert page.locator("[data-testid=clinic-users-view]").count() == 0
-    assert page.locator("[data-testid=clinic-admin-breadcrumb]").inner_text().replace("\n", " ").endswith("Benutzer und Rollen")
+    expect(page.get_by_test_id("clinic-admin-crumb")).to_have_text("Administration › Personen & Zugriff")
+    expect(page.get_by_role("heading", name="Benutzer", level=1, exact=True)).to_be_visible()
     page.locator("[data-user-menu-toggle]").first.click()
     assert page.locator('[data-user-menu-dropdown] a[href^="/admin"]').count() == 0
     assert not admin_requests, admin_requests

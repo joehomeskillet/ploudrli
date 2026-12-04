@@ -1,22 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { VOCABULARY_VIEW_TEMPLATE } from '../../../static/js/clinic/compose-vocabulary.js';
+import { AdminPageHeader } from '../../../static/js/clinic/admin-shell.js';
+import { VocabularyView, VOCABULARY_VIEW_TEMPLATE } from '../../../static/js/clinic/compose-vocabulary.js';
 import { COMMANDS_TEMPLATES_TEMPLATE, CommandsTemplatesView } from '../../../static/js/clinic/compose-commands-templates.js';
-import { ASR_PROFILES_TEMPLATE, createSections, createTrainingController } from '../../../static/js/clinic/compose-asr-profiles.js';
-
-const head = ['class="pagehead"', 'class="head-actions"'];
+import { AsrProfilesView, createSections, createTrainingController } from '../../../static/js/clinic/compose-asr-profiles.js';
 
 describe('V8 prototype structure of the content Verwaltung pages', () => {
     it.each([
-        ['vocabulary', VOCABULARY_VIEW_TEMPLATE],
-        ['commands and templates', COMMANDS_TEMPLATES_TEMPLATE],
-        ['asr profiles', ASR_PROFILES_TEMPLATE],
-    ])('%s renders the V8 page head under the v8-page root', (_name, template) => {
+        ['vocabulary', VocabularyView],
+        ['commands and templates', CommandsTemplatesView],
+        ['asr profiles', AsrProfilesView],
+    ])('%s renders the V8 page head under the v8-page root', (_name, view) => {
+        const { template } = view;
         expect(template).toContain('v8-page');
-        for (const part of head) expect(template).toContain(part);
-        if (template === ASR_PROFILES_TEMPLATE) expect(template).not.toContain('class="subline"');
-        else expect(template).toContain('class="subline"');
+        expect(view.components.AdminPageHeader).toBe(AdminPageHeader);
+        expect(template.match(/<admin-page-header\b/g)).toHaveLength(1);
+        expect(AdminPageHeader.template).toContain('class="pagehead cadm-pagehead"');
+        expect(AdminPageHeader.template).toContain('class="head-actions"');
+        expect(AdminPageHeader.template.match(/<h1\b/g)).toHaveLength(1);
+        if (view === AsrProfilesView) expect(template).not.toMatch(/class="subline"|#actions/);
+        else expect(template).toMatch(/<template #details>[\s\S]*?class="subline"[\s\S]*?<\/template>/);
         expect(template).not.toContain('class="eyebrow"');
-        expect(template.match(/<h1[ >]/g)).toHaveLength(1);
+        expect(template).not.toMatch(/<h1\b/);
     });
 
     it('uses the prototype tab bar and panel card, keeping tab roles', () => {
@@ -28,7 +32,7 @@ describe('V8 prototype structure of the content Verwaltung pages', () => {
     });
 
     it('keeps the reload control in the head actions of the commands view', () => {
-        expect(COMMANDS_TEMPLATES_TEMPLATE).toMatch(/head-actions">[\s\S]*data-testid="reload"/);
+        expect(COMMANDS_TEMPLATES_TEMPLATE).toMatch(/<template #actions>\s*<button[^>]*data-testid="reload"/);
     });
 
     it.each([VOCABULARY_VIEW_TEMPLATE, COMMANDS_TEMPLATES_TEMPLATE])('scrolls wide tab content inside its panel', (template) => {

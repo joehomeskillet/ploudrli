@@ -975,6 +975,21 @@ def index(recording_id=None, label_name=None, case_view=False):
 
     from src.clinic.pools import ui_role
     clinic_role = ui_role(current_user.id)  # UI hint only, never a permission input
+    clinic_admin_probe_access = {}
+    if not current_user.is_admin:
+        from src.clinic.identity import ClinicAccountPolicy
+        from src.clinic.routes_imports_web import _can_import
+        from src.clinic.routes_pool_admin import _is_manager
+        from src.clinic.statistics_grants import grants_for
+
+        account = db.session.get(ClinicAccountPolicy, current_user.id)
+        active = account is not None and account.status == 'active'
+        # Avoid shell probes that would be refused. The APIs still authorise every request.
+        clinic_admin_probe_access = {
+            'admin-pools': _is_manager(current_user.id),
+            'import': active and _can_import(current_user.id),
+            'activity': active and bool(grants_for(current_user.id)),
+        }
     case_marker = None
     if case_view:
         from src.clinic.case_handoff import private_response, view_marker
@@ -984,6 +999,7 @@ def index(recording_id=None, label_name=None, case_view=False):
                          clinic_mode=True,
                          clinic_case_marker=case_marker,
                          clinic_role=clinic_role,
+                         clinic_admin_probe_access=clinic_admin_probe_access,
                          use_asr_endpoint=USE_ASR_ENDPOINT,  # Backwards compat
                          connector_supports_diarization=connector_supports_diarization,
                          connector_supports_speaker_count=connector_supports_speaker_count,
