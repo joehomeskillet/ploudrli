@@ -24,6 +24,10 @@
         {% else %}
         <a href="{{ url_for('recordings.index') }}#/aufnahmen" data-testid="nav-recordings">Aufnahmen</a>
         <a href="{{ url_for('recordings.index') }}#/arbeitsliste" data-testid="nav-clinic-worklist">Arbeitsliste</a>
+        {% if clinic_admin_header %}
+        {#- Admin-Shell (ABP-00): die Administration ist der aktuelle Kontext; Aufnahmen und Arbeitsliste bleiben erreichbar. -#}
+        <a href="/admin" data-testid="nav-admin" aria-current="page">Administration</a>
+        {% endif %}
         {% endif %}
     </nav>
     {% endif %}

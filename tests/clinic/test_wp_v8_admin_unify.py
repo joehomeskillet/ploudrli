@@ -20,7 +20,7 @@ import re
 from playwright.sync_api import expect
 
 from test_wp_mount_admin import (  # noqa: F401  (fixtures and helpers of the earlier mount package)
-    ADMIN_EMAIL, _login, browser, live_server,
+    ADMIN_EMAIL, _login, _open_all_nav_groups, browser, live_server,
 )
 
 # The imported fixtures are used by name as test arguments.
@@ -29,10 +29,10 @@ _FIXTURES = (browser, live_server)
 # Every entry of the grouped navigation, each exactly once (no Konten/Pools/Fachrechte/
 # Vorlagen duplicates of the composed pages).
 NAV_LABELS = [
-    "Benutzer", "Sekretariate", "Diktierende", "Verzeichnis",
+    "Benutzer", "Sekretariate", "Diktierende", "Verzeichnisabgleich",
     "Kategorien", "Regeln", "Spalten", "Wortschatz", "Befehle und Vorlagen",
-    "Abnahme",
-    "Vorgaben", "Sprachprofile", "Import", "Verarbeitung", "Diktatverlauf und Statistik",
+    "Abnahme je Diktat",
+    "Vorgaben", "Sprachprofile", "Import", "Verarbeitung", "Diktatverlauf",
 ]
 MERGED = {"Konten", "Pools", "Fachrechte", "Vorlagen"}
 
@@ -53,21 +53,21 @@ def test_navigation_lists_every_function_once_and_lands_on_users(live_server, br
     base, _ids = live_server
     page, js_errors = _open_admin(browser, base)
     page.locator("[data-testid=clinic-v8-view-users]").wait_for(state="visible", timeout=20000)
-    page.get_by_test_id("clinic-v8-nav").locator("summary", has_text="Weitere Einstellungen").click()
+    _open_all_nav_groups(page)
     labels = _nav_labels(page)
     assert sorted(labels) == sorted(set(labels)), labels  # no label twice
     # Statistics requires a separate grant. Directory status remains available to
     # explain the required identity permission without loading the directory preview.
-    assert set(labels) == set(NAV_LABELS) - {"Diktatverlauf und Statistik"}, labels
+    assert set(labels) == set(NAV_LABELS) - {"Diktatverlauf"}, labels
     assert not (set(labels) & MERGED), labels
     withheld = page.locator("[data-testid=clinic-admin-withheld]").inner_text()
-    assert "Diktatverlauf und Statistik" in withheld
+    assert "Diktatverlauf" in withheld
     # Landing page is Benutzer und Rollen (it carries the former Konten panel).
     current = page.locator("[data-testid=clinic-v8-nav] [aria-current=page]")
     assert current.count() == 1 and current.inner_text().strip() == "Benutzer"
     seen_requests = []
     page.on("request", lambda request: seen_requests.append(request.url.removeprefix(base)))
-    page.get_by_role("button", name="Verzeichnis", exact=True).click()
+    page.get_by_role("button", name="Verzeichnisabgleich", exact=True).click()
     directory = page.get_by_test_id("clinic-view-directory")
     directory.get_by_text("Der Verzeichnisabgleich erfordert Rechte zur Identitätsverwaltung.").wait_for()
     assert directory.get_by_role("button", name="Vorschau laden").count() == 0

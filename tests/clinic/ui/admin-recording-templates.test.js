@@ -7,6 +7,7 @@ const vueSource = new URL('../../../static/vendor/js/vue.global.js', import.meta
 const Vue = runInNewContext(readFileSync(vueSource, 'utf8') + '\nVue', { console });
 const componentSource = readFileSync(new URL('../../../static/js/clinic/admin-recording-templates.js', import.meta.url), 'utf8');
 const adminSource = readFileSync(new URL('../../../templates/admin.html', import.meta.url), 'utf8');
+const shellSource = readFileSync(new URL('../../../static/js/clinic/admin-shell.js', import.meta.url), 'utf8');
 
 const node = (text = '') => ({ text, children: [], props: {}, tag: null });
 function remove(item) {
@@ -288,6 +289,8 @@ describe('admin recording templates', () => {
         expect(adminSource).toContain("'#/system/diktatvorlagen': {'tab': 'recording-templates', 'label': 'Diktatvorlagen'}");
         expect(adminSource).toContain("js/clinic/admin-recording-templates.js");
         expect(adminSource).toContain('<clinic-recording-templates v-if="activeTab === \'recording-templates\'"></clinic-recording-templates>');
-        expect(adminSource).toMatch(/'commands-templates', 'recording-templates', 'acceptance'/);
+        // Admin-Shell (AWP-03): «Diktatvorlagen» liegt im Bereich «Sprache & Vorlagen», getrennt von «Befehle und Vorlagen».
+        expect(adminSource).toContain('const NAV_GROUPS = ADMIN_NAV_GROUPS;');
+        expect(shellSource).toMatch(/'commands-templates', 'recording-templates', 'asr-profiles'/);
     });
 });

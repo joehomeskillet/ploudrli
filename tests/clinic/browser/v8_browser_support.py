@@ -274,12 +274,21 @@ def _expand_admin_nav(page) -> None:
         toggle.click()
 
 
+def _open_admin_group(page, label: str) -> None:
+    """Admin-Shell (AWP-03): die Bereiche sind aufklappbar; öffnet den genannten Bereich, falls er zu ist."""
+    summary = page.get_by_role("navigation", name="Verwaltung", exact=True).locator("summary", has_text=label)
+    summary.wait_for(state="visible", timeout=SHOW_TIMEOUT_MS)
+    if summary.evaluate("el => !el.parentElement.open"):
+        summary.click()
+
+
 def _show_admin_accounts(page, base: str) -> None:
     _open_admin(page, base)
     # Keep the former Abnahme check, then prove the actual P12 accounts page.
     _expand_admin_nav(page)
+    _open_admin_group(page, "Diktat & Workflow")
     page.get_by_role("navigation", name="Verwaltung", exact=True).get_by_role(
-        "button", name="Abnahme", exact=True).click()
+        "button", name="Abnahme je Diktat", exact=True).click()
     page.locator("#acc-title").wait_for(state="visible", timeout=SHOW_TIMEOUT_MS)
     _expand_admin_nav(page)
     page.get_by_role("navigation", name="Verwaltung", exact=True).get_by_role(

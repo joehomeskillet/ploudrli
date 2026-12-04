@@ -38,7 +38,7 @@ def test_one_grouped_navigation_with_every_panel_and_test_id(live_server, browse
     } | {"clinic-policy-panel-acceptance"}
     ids = nav.locator("button[data-testid^=clinic-]").evaluate_all("items => items.map(el => el.dataset.testid)")
     assert sorted(ids) == sorted(expected)
-    expect(page.get_by_test_id("clinic-admin-withheld")).to_contain_text("Diktatverlauf und Statistik")
+    expect(page.get_by_test_id("clinic-admin-withheld")).to_contain_text("Diktatverlauf")
     assert not js_errors, js_errors
 
 
@@ -67,7 +67,7 @@ def test_no_horizontal_page_overflow_at_1440_px_for_the_four_identity_panels(liv
         ("accounts", "Benutzer", "#acc-title"),
         ("pools", "Diktierende", "#pools-title"),
         ("grants", "Benutzer", "#grants-title"),
-        ("directory", "Verzeichnis", "[data-testid=clinic-view-directory]"),
+        ("directory", "Verzeichnisabgleich", "[data-testid=clinic-view-directory]"),
     ):
         nav.get_by_role("button", name=entry, exact=True).click()
         if panel == "pools":

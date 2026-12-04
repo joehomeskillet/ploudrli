@@ -1824,7 +1824,6 @@
     <!-- Clinic administration panels: a separate Vue app with one shared clinic API client.
          No interpolation braces here: Jinja would evaluate them, so the template uses v-text. -->
     <style>
-        .cadm-nav__subitems { padding-inline-start: var(--sp-3); }
         .clinic-regex-host .clinic-regex { min-width: 0; overflow-wrap: anywhere; }
         .clinic-regex-host .clinic-regex > * + * { margin-block-start: var(--sp-3); }
         .clinic-regex-host .clinic-regex :is(fieldset, .field, label) { min-width: 0; }
@@ -1982,8 +1981,9 @@
         import { registerJobsView } from "{{ url_for('static', filename='js/clinic/compose-jobs.js', v=app_version) }}";
         import { registerActivityView } from "{{ url_for('static', filename='js/clinic/compose-activity.js', v=app_version) }}";
         import { useAcceptancePolicyEditor } from "{{ url_for('static', filename='js/clinic/acceptance-policy-ui.js', v=app_version) }}";
+        import { ADMIN_NAV_GROUPS, adminGroupOf, matchAdminTargets, createAdminShellComponents } from "{{ url_for('static', filename='js/clinic/admin-shell.js', v=app_version) }}";
 
-        const { createApp, ref, computed, markRaw, onMounted } = window.Vue;
+        const { createApp, ref, computed, markRaw, onMounted, watch } = window.Vue;
         const root = document.getElementById('clinic-admin-root');
         const team = root.dataset.mode === 'team';
         const userId = Number(root.dataset.userId);
@@ -2061,7 +2061,7 @@
 <div class="clinic-directory-host">
   <clinic-directory-review v-if="available" :client="client" @open-accounts="$emit('open-accounts')"></clinic-directory-review>
   <section v-else aria-labelledby="directory-status-title">
-    <h2 id="directory-status-title" class="t-heading clinic-directory-heading">Verzeichnisabgleich</h2>
+    <admin-page-header title="Verzeichnisabgleich" title-id="directory-status-title"></admin-page-header>
     <p role="status" v-text="message"></p>
     <p role="note">${WINDOWS_GAP}</p>
     <button type="button" class="btn btn--ghost min-h-12" @click="$emit('open-accounts')">Lokale Konten verwalten</button>
@@ -2207,8 +2207,7 @@
             },
             template: `
 <div class="acc-host" data-testid="clinic-acceptance">
-  <h3 class="t-heading" id="acc-title">Abnahme</h3>
-  <p class="t-meta acc-lead">Legt je Diktat fest, ob eine Freigabe erforderlich ist und wer freigeben darf.</p>
+  <admin-page-header title="Abnahme je Diktat" title-id="acc-title" lead="Legt je Diktat fest, ob eine Freigabe erforderlich ist und wer freigeben darf."></admin-page-header>
   <form class="acc-form" @submit.prevent="open">
     <label for="acc-dictation" class="t-label">Diktat-ID</label>
     <input id="acc-dictation" class="field field--sm acc-id" type="text" autocomplete="off" spellcheck="false" v-model="draft">
@@ -2271,7 +2270,7 @@
         // Autorenpools: Pool-Mitgliedschaften; Befehle und Vorlagen: Vorlagen), so they are no longer
         // separate navigation targets.
         const defs = [
-            { id: 'directory', label: 'Verzeichnis', probe: null, comp: DirectoryHost, props: {} },
+            { id: 'directory', label: 'Verzeichnisabgleich', probe: null, comp: DirectoryHost, props: {} },
             { id: 'categories', label: 'Kategorien', probe: '/categories', comp: categoriesComponent(window.Vue, { client, canManage: true }), props: {} },
             { id: 'regex', label: 'Regeln', probe: null, comp: RegexHost, props: {} },
             { id: 'columns', label: 'Spalten', probe: '/metadata-fields', comp: columnsComponent(window.Vue, { client }), props: {} },
@@ -2298,23 +2297,19 @@
             { id: 'asr-profiles', label: 'Sprachprofile', probe: '/admin/clinic/training/schedule', probeVia: adminClient, comp: 'clinic-asr-profiles-view', props: { ...v8props, adminClient } },
             { id: 'import', label: 'Import', probe: '/imports/intents', comp: 'clinic-import-view', props: v8props },
             { id: 'jobs', label: 'Verarbeitung', probe: '/jobs/health', comp: 'clinic-jobs-view', props: { client, canRetry: !team, adminLayout: true } },
-            { id: 'activity', label: 'Diktatverlauf und Statistik', probe: '/statistics/aggregates', probeVia: { request: probeActivity }, comp: 'clinic-activity-view', props: v8props },
+            { id: 'activity', label: 'Diktatverlauf', probe: '/statistics/aggregates', probeVia: { request: probeActivity }, comp: 'clinic-activity-view', props: v8props },
         ].map((d) => Object.assign(d, { v8: true }));
         // Policy pages (v8-92): own navigation row; the page is hidden for accounts the admin API refuses.
         const policyDefs = [
-            { id: 'acceptance', label: 'Abnahme', probe: '/admin/users', probeVia: adminClient, comp: AcceptanceHost, props: {} },
+            { id: 'acceptance', label: 'Abnahme je Diktat', probe: '/admin/users', probeVia: adminClient, comp: AcceptanceHost, props: {} },
         ].map((d) => Object.assign(d, { policy: true, comp: markRaw(d.comp) }));
         const allDefs = defs.concat(v8defs, policyDefs);
 
         const systemDefs = team ? [] : Object.values(clinicSystemSections).map(({ tab, label }) => ({ id: tab, label, system: true }));
-        const NAV_GROUPS = [
-            { id: 'people', label: 'Personen', ids: ['users', 'admin-pools', 'authors', 'directory'] },
-            { id: 'dictations', label: 'Diktate', ids: ['categories', 'regex', 'columns', 'vocabulary', 'commands-templates', 'recording-templates', 'acceptance'] },
-            { id: 'operations', label: 'Betrieb', ids: ['asr-profiles', 'import', 'jobs', 'services'],
-                more: { label: 'Weitere Einstellungen', ids: ['preferences', 'settings', 'models'] } },
-            { id: 'reports', label: 'Auswertungen', ids: ['stats'],
-                more: { label: 'Protokolle', ids: ['activity', 'audit'] } },
-        ];
+        // Admin-Shell (ABP-00): sechs Bereiche in Registerreihenfolge (static/js/clinic/admin-shell.js, gegen
+        // docs/design/admin/ADMIN_REGISTRY.json getestet). Jedes Ziel hat genau einen Ort; keine Sammelmenüs.
+        const NAV_GROUPS = ADMIN_NAV_GROUPS;
+        const SYSTEM_HASH_BY_TAB = Object.fromEntries(Object.entries(clinicSystemSections).map(([hash, section]) => [section.tab, hash]));
         // Deep links: /admin#/<page> selects the page; the nine pre-existing Verwaltung hashes keep their
         // destinations (the shell forwards /#/verwaltung/<page> here), the remaining panels get their own.
         // Back/forward follow the hash.
@@ -2390,15 +2385,56 @@
                 const active = computed(() => shown.value.concat(shownV8.value, shownPolicy.value).find((d) => d.id === activeId.value) || null);
                 const viewTestId = computed(() => (active.value && active.value.policy ? 'clinic-policy-view-' : active.value && active.value.v8 ? 'clinic-v8-view-' : 'clinic-view-') + (active.value ? active.value.id : ''));
                 const withheldText = computed(() => 'Für dieses Konto nicht freigegeben: ' + withheld.value.join(', ') + '.');
+                // Only the targets this account may see (probe above); the navigation grants nothing itself.
                 const groups = computed(() => {
                     const visible = shown.value.concat(shownV8.value, shownPolicy.value, systemDefs);
-                    const itemsFor = (ids) => ids.map((id) => visible.find((d) => d.id === id)).filter(Boolean);
-                    return NAV_GROUPS.map((g) => {
-                        const blocks = [{ items: itemsFor(g.ids) }];
-                        if (g.more) blocks.push({ label: g.more.label, items: itemsFor(g.more.ids) });
-                        return { ...g, blocks: blocks.filter((block) => block.items.length) };
-                    }).filter((g) => g.blocks.length);
+                    return NAV_GROUPS.map((g) => ({ ...g, items: g.ids.map((id) => visible.find((d) => d.id === id)).filter(Boolean) }))
+                        .filter((g) => g.items.length);
                 });
+                // Areas fold out one by one; the area of the current page is open after a direct call, reload or
+                // back/forward, areas opened on purpose stay open. The search filters admin targets only.
+                const currentGroup = computed(() => adminGroupOf(currentId.value));
+                const openGroups = ref(new Set());
+                const query = ref('');
+                const searchInput = ref(null);
+                const searching = computed(() => query.value.trim() !== '');
+                const matchedIds = computed(() => new Set(matchAdminTargets(query.value, groups.value.flatMap((g) => g.items)).map((d) => d.id)));
+                const showItem = (d) => !searching.value || matchedIds.value.has(d.id);
+                const showGroup = (g) => !searching.value || g.items.some(showItem);
+                const noMatch = computed(() => searching.value && matchedIds.value.size === 0);
+                const isOpen = (id) => searching.value || openGroups.value.has(id);
+                const toggleGroup = (id) => {
+                    if (searching.value) return;
+                    const next = new Set(openGroups.value);
+                    if (!next.delete(id)) next.add(id);
+                    openGroups.value = next;
+                };
+                const searchSummary = computed(() => {
+                    if (!searching.value) return '';
+                    const count = matchedIds.value.size;
+                    return count === 1 ? '1 passende Seite.' : count ? count + ' passende Seiten.' : 'Keine passende Seite.';
+                });
+                const resetSearch = () => {
+                    query.value = '';
+                    window.Vue.nextTick(() => searchInput.value?.focus());
+                };
+                const onSearchEscape = (event) => {
+                    if (!query.value) return;
+                    event.stopPropagation();
+                    query.value = '';
+                };
+                const openFirstMatch = () => {
+                    const first = searching.value && groups.value.flatMap((g) => g.items).find((d) => matchedIds.value.has(d.id));
+                    if (!first) return;
+                    if (first.system) window.location.hash = SYSTEM_HASH_BY_TAB[first.id];
+                    else open(first.id);
+                    closeNavigation();
+                };
+                watch(currentId, (id, previous) => {
+                    const group = adminGroupOf(id);
+                    if (group && !openGroups.value.has(group.id)) openGroups.value = new Set(openGroups.value).add(group.id);
+                    if (previous !== undefined && id !== previous) query.value = '';
+                }, { immediate: true });
                 async function probe() {
                     const results = await Promise.all(allDefs.map((d) => (d.probe ? (d.probeVia || client).request(d.probe) : Promise.resolve({ outcome: 'ok' }))));
                     // Withheld only when the API refuses the account (401/403); a missing route or a
@@ -2421,7 +2457,8 @@
                 }
                 onMounted(probe);
                 return { team, CentralPreferences, shown, shownV8, withheld, withheldText, probing, activeId, active, viewTestId, groups, selected, viewName, deniedIds, open,
-                    navExpanded, navToggle, sectionLabel, currentId, closeNavigation };
+                    navExpanded, navToggle, sectionLabel, currentId, closeNavigation, currentGroup, query, searchInput, searching, showItem, showGroup,
+                    isOpen, toggleGroup, searchSummary, noMatch, resetSearch, onSearchEscape, openFirstMatch };
             },
             template: `
 <section class="cadm" aria-labelledby="clinic-admin-title" data-testid="clinic-admin">
@@ -2437,28 +2474,43 @@
           <span v-text="sectionLabel ? 'Bereich: ' + sectionLabel : 'Bereich wählen'"></span>
           <i class="fas fa-chevron-down" aria-hidden="true"></i>
         </button>
-        <nav id="clinic-admin-section-list" class="cadm-nav" aria-label="Verwaltung" data-testid="clinic-v8-nav"
-             @click="$event.target.closest('button.cadm-nav__item, a.cadm-nav__item') && closeNavigation()">
-          <div v-for="g in groups" :key="g.id" class="cadm-nav__group" role="group" :data-testid="g.id === 'dictations' ? 'clinic-policy-nav' : null" :aria-labelledby="'cadm-group-' + g.id">
-            <p class="cadm-nav__label" :id="'cadm-group-' + g.id" v-text="g.label"></p>
-            <component v-for="block in g.blocks" :key="block.label || g.id" :is="block.label ? 'details' : 'div'"
-                       :class="{ 'cadm-nav__items': !block.label }"
-                       :open="block.label && block.items.some(d => d.id === currentId) ? currentId : null">
-              <summary v-if="block.label" class="cadm-nav__item cadm-nav__summary" v-text="block.label"></summary>
-              <div :class="block.label ? 'cadm-nav__subitems' : 'cadm-nav__items'">
-                <template v-for="d in block.items" :key="d.id">
-                  <div v-if="d.system" class="cadm-nav__items" :id="'clinic-admin-system-nav-' + d.id"></div>
-                  <button v-else type="button" class="cadm-nav__item" :class="{ 'is-active': d.id === activeId }"
-                          :aria-current="d.id === activeId ? 'page' : null" :data-testid="(d.policy ? 'clinic-policy-panel-' : d.v8 ? 'clinic-v8-panel-' : 'clinic-panel-') + d.id"
-                          @click="open(d.id)"><span v-if="d.id === 'users'" data-testid="admin-tab-clinic" v-text="d.label"></span><span v-else v-text="d.label"></span></button>
-                </template>
-              </div>
-            </component>
+        <div id="clinic-admin-section-list" class="cadm-section-nav__panel">
+          <div class="cadm-nav__search" role="search" aria-label="Admin-Seiten">
+            <label for="clinic-admin-nav-search" class="cadm-nav__search-label">Seite suchen</label>
+            <input id="clinic-admin-nav-search" ref="searchInput" v-model="query" type="search" class="field" data-testid="clinic-admin-nav-search"
+                   autocomplete="off" spellcheck="false" placeholder="z. B. Wortschatz" aria-describedby="clinic-admin-nav-search-result"
+                   @keydown.esc="onSearchEscape" @keydown.enter.prevent="openFirstMatch">
+            <p id="clinic-admin-nav-search-result" class="sr-only" role="status" v-text="searchSummary"></p>
           </div>
-          <p v-if="withheld.length" role="status" class="cadm-nav__notice" data-testid="clinic-admin-withheld" v-text="withheldText"></p>
-        </nav>
+          <nav class="cadm-nav" aria-label="Verwaltung" data-testid="clinic-v8-nav"
+               @click="$event.target.closest('button.cadm-nav__item, a.cadm-nav__item') && closeNavigation()">
+            <div v-for="g in groups" v-show="showGroup(g)" :key="g.id" class="cadm-nav__group" role="group"
+                 :aria-labelledby="'cadm-group-' + g.id" :data-testid="'clinic-admin-group-' + g.id">
+              <details class="cadm-nav__fold" :open="isOpen(g.id)">
+                <summary class="cadm-nav__summary" @click.prevent="toggleGroup(g.id)">
+                  <span class="cadm-nav__label" :id="'cadm-group-' + g.id" v-text="g.label"></span>
+                  <i class="fas fa-chevron-down cadm-nav__chevron" aria-hidden="true"></i>
+                </summary>
+                <div class="cadm-nav__items">
+                  <template v-for="d in g.items" :key="d.id">
+                    <div v-if="d.system" v-show="showItem(d)" class="cadm-nav__slot" :id="'clinic-admin-system-nav-' + d.id"></div>
+                    <button v-else v-show="showItem(d)" type="button" class="cadm-nav__item" :class="{ 'is-active': d.id === activeId }"
+                            :aria-current="d.id === activeId ? 'page' : null" :data-testid="(d.policy ? 'clinic-policy-panel-' : d.v8 ? 'clinic-v8-panel-' : 'clinic-panel-') + d.id"
+                            @click="open(d.id)"><span v-if="d.id === 'users'" data-testid="admin-tab-clinic" v-text="d.label"></span><span v-else v-text="d.label"></span></button>
+                  </template>
+                </div>
+              </details>
+            </div>
+            <p v-if="withheld.length" role="status" class="cadm-nav__notice" data-testid="clinic-admin-withheld" v-text="withheldText"></p>
+          </nav>
+          <div v-if="noMatch" class="cadm-nav__empty" data-testid="clinic-admin-nav-empty">
+            <p>Keine passende Seite. Suchbegriff ändern oder Suche zurücksetzen.</p>
+            <button type="button" class="btn btn--ghost" @click="resetSearch">Suche zurücksetzen</button>
+          </div>
+        </div>
       </div>
       <div class="cadm-main" :data-testid="active && active.id === 'users' ? 'clinic-view-accounts' : null">
+        <admin-breadcrumb :group="currentGroup ? currentGroup.label : ''"></admin-breadcrumb>
         <div v-if="!team" id="clinic-admin-system-content"></div>
         <section v-if="selected" class="cadm-main" data-testid="clinic-admin-view" :data-admin-view="viewName" :aria-label="selected.label">
           <div v-if="active" :key="active.id" :data-testid="viewTestId">
@@ -2480,6 +2532,11 @@
         // finished, or the page app would absorb this container.
         function mountClinic() {
             const app = createApp(Root);
+            const shell = createAdminShellComponents(window.Vue);
+            app.component('admin-breadcrumb', shell.AdminBreadcrumb);
+            app.component('admin-page-header', shell.AdminPageHeader);
+            app.component('admin-status', shell.AdminStatus);
+            app.component('admin-save-bar', shell.AdminSaveBar);
             registerDirectoryReview(app);
             [registerAdminPoolsView, registerAuthorsView, registerUsersView, registerVocabularyView, registerCommandsTemplatesView,
                 registerAsrProfilesView, registerImportView, registerJobsView, registerActivityView].forEach((register) => register(app));

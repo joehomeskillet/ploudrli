@@ -1136,11 +1136,15 @@
       ],
       "contentInventoryRef": "ADMIN_PAGE_CONTENT.json",
       "contentInventoryKey": "directory",
-      "currentLabel": "Verzeichnis",
+      "currentLabel": "Verzeichnisabgleich",
       "istAbgleich": [
         {
           "ref": "R-05",
           "note": "Die Navigation zeigt heute «Verzeichnis». Die Zielbeschriftung «Verzeichnisabgleich» gilt erst nach Owner-Entscheid und wird als Umbenennung mit ausgewiesener Testumstellung eingeführt, nicht stillschweigend."
+        },
+        {
+          "ref": "AWP-03",
+          "note": "Die Navigation zeigt seit AWP-03 «Verzeichnisabgleich» (SDD §3, ADM-01). Die frühere Beschriftung «Verzeichnis» bleibt Suchsynonym (static/js/clinic/admin-shell.js). Die angepassten Tests stehen im AWP-03-Bericht."
         }
       ]
     },
@@ -1654,11 +1658,15 @@
       ],
       "contentInventoryRef": "ADMIN_PAGE_CONTENT.json",
       "contentInventoryKey": "acceptance",
-      "currentLabel": "Abnahme",
+      "currentLabel": "Abnahme je Diktat",
       "istAbgleich": [
         {
           "ref": "R-05",
           "note": "Die Navigation zeigt heute «Abnahme». Die Zielbeschriftung «Abnahme je Diktat» gilt erst nach Owner-Entscheid und wird als Umbenennung mit ausgewiesener Testumstellung eingeführt, nicht stillschweigend."
+        },
+        {
+          "ref": "AWP-03",
+          "note": "Die Navigation zeigt seit AWP-03 «Abnahme je Diktat» (SDD §3, ADM-01). Die frühere Beschriftung «Abnahme» bleibt Suchsynonym (static/js/clinic/admin-shell.js). Die angepassten Tests stehen im AWP-03-Bericht."
         }
       ]
     },
@@ -4107,11 +4115,15 @@
       ],
       "contentInventoryRef": "ADMIN_PAGE_CONTENT.json",
       "contentInventoryKey": "activity",
-      "currentLabel": "Diktatverlauf und Statistik",
+      "currentLabel": "Diktatverlauf",
       "istAbgleich": [
         {
           "ref": "R-05",
           "note": "Die Navigation zeigt heute «Diktatverlauf und Statistik». Die Zielbeschriftung «Diktatverlauf» gilt erst nach Owner-Entscheid und wird als Umbenennung mit ausgewiesener Testumstellung eingeführt, nicht stillschweigend."
+        },
+        {
+          "ref": "AWP-03",
+          "note": "Die Navigation zeigt seit AWP-03 «Diktatverlauf» (SDD §3, ADM-01). Die frühere Beschriftung «Diktatverlauf und Statistik» bleibt Suchsynonym (static/js/clinic/admin-shell.js). Die angepassten Tests stehen im AWP-03-Bericht."
         }
       ]
     },
@@ -4264,6 +4276,20 @@
         "L-03"
       ],
       "note": "Ist-Befunde aus AWP-01, aus dem Quelltext übernommen. Gerenderte Seiten wurden dafür nicht geprüft. Zusatzfelder (istAbgleich, currentLabel, queryParameters, mountedComponents, labelSource, additionalMounts, accessProbe, connectionGaps) prüft der Vertragsvalidator nicht."
+    },
+    {
+      "package": "AWP-03",
+      "source": "static/js/clinic/admin-shell.js, templates/admin.html",
+      "basis": "f943a2a85269fc877cda3d261aa0aa392f357a33",
+      "items": [
+        "ADM-01",
+        "ADM-02",
+        "ADM-03",
+        "ADM-05",
+        "ADM-07",
+        "R-05"
+      ],
+      "note": "Gemeinsame Admin-Shell (ABP-00): sechs aufklappbare Bereiche in Registerreihenfolge, Suche über Admin-Ziele mit Synonymen, Kontextpfad, Seitenkopf-, Status- und Speicherleisten-Bausteine. Seiteninhalte sind nicht migriert; implementationStatus und stateCoverage bleiben unverändert (AWP-04 bis AWP-06)."
     }
   ],
   "additionalMounts": [

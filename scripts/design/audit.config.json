@@ -539,6 +539,304 @@
           "wait": "[data-testid=clinic-jobs-view]"
         }
       ]
+    },
+    "admin-kopf": {
+      "type": "app",
+      "page": "P12",
+      "role": "admin",
+      "scope": "[data-testid=clinic-header]",
+      "readySelector": "[data-testid=clinic-v8-nav]",
+      "viewports": [
+        "desktop-1440"
+      ],
+      "inventory": [
+        {
+          "selector": "a.brand-link",
+          "kind": "brand",
+          "appearance": "brand",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (synthetische Seed-Daten); templates/components/clinic-header.html brand-link, Original-Logo frei"
+        },
+        {
+          "selector": "[data-testid=nav-recordings],[data-testid=nav-clinic-worklist],[data-testid=nav-admin]",
+          "kind": "navigation",
+          "appearance": "tab",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (synthetische Seed-Daten); Hauptnavigation flach mit Unterlinie; «Administration» als aktueller Kontext (ABP-00 AppHeader, AWP-03)"
+        },
+        {
+          "selector": "[data-testid=nav-clinic-new]",
+          "kind": "operation",
+          "appearance": "button",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (synthetische Seed-Daten); «Neue Aufnahme» im Admin-Kontext sekundär (top-action--secondary), weiterhin sichtbarer Button"
+        },
+        {
+          "selector": "button.topavatar",
+          "kind": "account",
+          "appearance": "avatar",
+          "avatarSelector": ".topavatar",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (synthetische Seed-Daten); Konto-Avatar ohne zusätzliche Box"
+        }
+      ]
+    },
+    "admin-personen": {
+      "type": "app",
+      "page": "P12",
+      "role": "admin",
+      "scope": ".cadm-section-nav",
+      "readySelector": "[data-testid=clinic-v8-panel-users][aria-current=page]",
+      "viewports": [
+        "desktop-1440"
+      ],
+      "inventory": [
+        {
+          "selector": "#clinic-admin-nav-search",
+          "kind": "field",
+          "appearance": "field",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (synthetische Seed-Daten); templates/admin.html Admin-Shell (AWP-03): Suchfeld «Seite suchen» über Admin-Ziele; Bereich «Personen & Zugriff», Benutzer aktiv"
+        },
+        {
+          "selector": ".cadm-nav__summary",
+          "kind": "navigation",
+          "appearance": "plain",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (synthetische Seed-Daten); Bereichsköpfe der sechs aufklappbaren Bereiche (ADM-01): Navigation, flach ohne Rahmen und Fläche; Bereich «Personen & Zugriff», Benutzer aktiv"
+        },
+        {
+          "selector": ".cadm-nav__item",
+          "kind": "navigation",
+          "appearance": "tab",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (synthetische Seed-Daten); Seitenziele der Bereichsnavigation (Klinikziele als Button, Systemziele als Link): flach, aktive Seite mit Unterlinie in --brand-accent; Bereich «Personen & Zugriff», Benutzer aktiv"
+        }
+      ]
+    },
+    "admin-workflow": {
+      "type": "app",
+      "page": "P12",
+      "role": "admin",
+      "scope": ".cadm-section-nav",
+      "readySelector": "[data-testid=clinic-v8-nav]",
+      "viewports": [
+        "desktop-1440"
+      ],
+      "steps": [
+        {
+          "fill": "#clinic-admin-nav-search",
+          "value": "Abnahme"
+        },
+        {
+          "click": "[data-testid=clinic-policy-panel-acceptance]"
+        },
+        {
+          "wait": "[data-testid=clinic-policy-panel-acceptance][aria-current=page]"
+        }
+      ],
+      "inventory": [
+        {
+          "selector": "#clinic-admin-nav-search",
+          "kind": "field",
+          "appearance": "field",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (synthetische Seed-Daten); templates/admin.html Admin-Shell (AWP-03): Suchfeld «Seite suchen» über Admin-Ziele; Bereich «Diktat & Workflow», Abnahme je Diktat über die Suche geöffnet"
+        },
+        {
+          "selector": ".cadm-nav__summary",
+          "kind": "navigation",
+          "appearance": "plain",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (synthetische Seed-Daten); Bereichsköpfe der sechs aufklappbaren Bereiche (ADM-01): Navigation, flach ohne Rahmen und Fläche; Bereich «Diktat & Workflow», Abnahme je Diktat über die Suche geöffnet"
+        },
+        {
+          "selector": ".cadm-nav__item",
+          "kind": "navigation",
+          "appearance": "tab",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (synthetische Seed-Daten); Seitenziele der Bereichsnavigation (Klinikziele als Button, Systemziele als Link): flach, aktive Seite mit Unterlinie in --brand-accent; Bereich «Diktat & Workflow», Abnahme je Diktat über die Suche geöffnet"
+        }
+      ]
+    },
+    "admin-sprache": {
+      "type": "app",
+      "page": "P15",
+      "role": "admin",
+      "scope": ".cadm-section-nav",
+      "readySelector": "[data-testid=clinic-v8-panel-asr-profiles][aria-current=page]",
+      "viewports": [
+        "desktop-1440"
+      ],
+      "inventory": [
+        {
+          "selector": "#clinic-admin-nav-search",
+          "kind": "field",
+          "appearance": "field",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (synthetische Seed-Daten); templates/admin.html Admin-Shell (AWP-03): Suchfeld «Seite suchen» über Admin-Ziele; Bereich «Sprache & Vorlagen», Sprachprofile per Direktaufruf"
+        },
+        {
+          "selector": ".cadm-nav__summary",
+          "kind": "navigation",
+          "appearance": "plain",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (synthetische Seed-Daten); Bereichsköpfe der sechs aufklappbaren Bereiche (ADM-01): Navigation, flach ohne Rahmen und Fläche; Bereich «Sprache & Vorlagen», Sprachprofile per Direktaufruf"
+        },
+        {
+          "selector": ".cadm-nav__item",
+          "kind": "navigation",
+          "appearance": "tab",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (synthetische Seed-Daten); Seitenziele der Bereichsnavigation (Klinikziele als Button, Systemziele als Link): flach, aktive Seite mit Unterlinie in --brand-accent; Bereich «Sprache & Vorlagen», Sprachprofile per Direktaufruf"
+        }
+      ]
+    },
+    "admin-system": {
+      "type": "app",
+      "page": "P12",
+      "role": "admin",
+      "scope": ".cadm-section-nav",
+      "readySelector": "[data-testid=clinic-v8-nav]",
+      "viewports": [
+        "desktop-1440"
+      ],
+      "steps": [
+        {
+          "fill": "#clinic-admin-nav-search",
+          "value": "Systemeinstellungen"
+        },
+        {
+          "click": "a.cadm-nav__item[href=\"#/system/einstellungen\"]"
+        },
+        {
+          "wait": "[data-testid=clinic-admin-group-system] a[aria-current=page]"
+        }
+      ],
+      "inventory": [
+        {
+          "selector": "#clinic-admin-nav-search",
+          "kind": "field",
+          "appearance": "field",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (synthetische Seed-Daten); templates/admin.html Admin-Shell (AWP-03): Suchfeld «Seite suchen» über Admin-Ziele; Bereich «System & Verarbeitung», Systemeinstellungen (Systemziel als Link)"
+        },
+        {
+          "selector": ".cadm-nav__summary",
+          "kind": "navigation",
+          "appearance": "plain",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (synthetische Seed-Daten); Bereichsköpfe der sechs aufklappbaren Bereiche (ADM-01): Navigation, flach ohne Rahmen und Fläche; Bereich «System & Verarbeitung», Systemeinstellungen (Systemziel als Link)"
+        },
+        {
+          "selector": ".cadm-nav__item",
+          "kind": "navigation",
+          "appearance": "tab",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (synthetische Seed-Daten); Seitenziele der Bereichsnavigation (Klinikziele als Button, Systemziele als Link): flach, aktive Seite mit Unterlinie in --brand-accent; Bereich «System & Verarbeitung», Systemeinstellungen (Systemziel als Link)"
+        }
+      ]
+    },
+    "admin-integrationen": {
+      "type": "app",
+      "page": "P12",
+      "role": "admin",
+      "scope": ".cadm-section-nav",
+      "readySelector": "[data-testid=clinic-v8-nav]",
+      "viewports": [
+        "desktop-1440"
+      ],
+      "steps": [
+        {
+          "fill": "#clinic-admin-nav-search",
+          "value": "Import"
+        },
+        {
+          "click": "[data-testid=clinic-v8-panel-import]"
+        },
+        {
+          "wait": "[data-testid=clinic-v8-panel-import][aria-current=page]"
+        }
+      ],
+      "inventory": [
+        {
+          "selector": "#clinic-admin-nav-search",
+          "kind": "field",
+          "appearance": "field",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (synthetische Seed-Daten); templates/admin.html Admin-Shell (AWP-03): Suchfeld «Seite suchen» über Admin-Ziele; Bereich «Integrationen», Import"
+        },
+        {
+          "selector": ".cadm-nav__summary",
+          "kind": "navigation",
+          "appearance": "plain",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (synthetische Seed-Daten); Bereichsköpfe der sechs aufklappbaren Bereiche (ADM-01): Navigation, flach ohne Rahmen und Fläche; Bereich «Integrationen», Import"
+        },
+        {
+          "selector": ".cadm-nav__item",
+          "kind": "navigation",
+          "appearance": "tab",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (synthetische Seed-Daten); Seitenziele der Bereichsnavigation (Klinikziele als Button, Systemziele als Link): flach, aktive Seite mit Unterlinie in --brand-accent; Bereich «Integrationen», Import"
+        }
+      ]
+    },
+    "admin-protokolle": {
+      "type": "app",
+      "page": "P12",
+      "role": "admin",
+      "scope": ".cadm-section-nav",
+      "readySelector": "[data-testid=clinic-v8-nav]",
+      "viewports": [
+        "desktop-1440"
+      ],
+      "steps": [
+        {
+          "fill": "#clinic-admin-nav-search",
+          "value": "Systemstatistik"
+        },
+        {
+          "click": "a.cadm-nav__item[href=\"#/system/statistik\"]"
+        },
+        {
+          "wait": "[data-testid=clinic-admin-group-reports] a[aria-current=page]"
+        }
+      ],
+      "inventory": [
+        {
+          "selector": "#clinic-admin-nav-search",
+          "kind": "field",
+          "appearance": "field",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (synthetische Seed-Daten); templates/admin.html Admin-Shell (AWP-03): Suchfeld «Seite suchen» über Admin-Ziele; Bereich «Protokolle & Auswertungen», Systemstatistik; Diktatverlauf ohne Statistikfreigabe ausgeblendet"
+        },
+        {
+          "selector": ".cadm-nav__summary",
+          "kind": "navigation",
+          "appearance": "plain",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (synthetische Seed-Daten); Bereichsköpfe der sechs aufklappbaren Bereiche (ADM-01): Navigation, flach ohne Rahmen und Fläche; Bereich «Protokolle & Auswertungen», Systemstatistik; Diktatverlauf ohne Statistikfreigabe ausgeblendet"
+        },
+        {
+          "selector": ".cadm-nav__item",
+          "kind": "navigation",
+          "appearance": "tab",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (synthetische Seed-Daten); Seitenziele der Bereichsnavigation (Klinikziele als Button, Systemziele als Link): flach, aktive Seite mit Unterlinie in --brand-accent; Bereich «Protokolle & Auswertungen», Systemstatistik; Diktatverlauf ohne Statistikfreigabe ausgeblendet"
+        }
+      ]
+    },
+    "admin-suche-nulltreffer": {
+      "type": "app",
+      "page": "P12",
+      "role": "admin",
+      "scope": ".cadm-section-nav",
+      "readySelector": "[data-testid=clinic-v8-nav]",
+      "viewports": [
+        "desktop-1440"
+      ],
+      "steps": [
+        {
+          "fill": "#clinic-admin-nav-search",
+          "value": "Patientin Muster"
+        },
+        {
+          "wait": "[data-testid=clinic-admin-nav-empty]"
+        }
+      ],
+      "inventory": [
+        {
+          "selector": "#clinic-admin-nav-search",
+          "kind": "field",
+          "appearance": "field",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (synthetische Seed-Daten); templates/admin.html Admin-Shell (AWP-03): Suchfeld «Seite suchen» über Admin-Ziele"
+        },
+        {
+          "selector": "[data-testid=clinic-admin-nav-empty] button",
+          "kind": "operation",
+          "appearance": "button",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (synthetische Seed-Daten); Nulltreffer der Admin-Suche: «Suche zurücksetzen» als sichtbarer Button (ADM-01)"
+        }
+      ]
     }
   }
 }

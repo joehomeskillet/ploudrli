@@ -33,7 +33,7 @@ ADMIN_EMAIL = "w226admin@local.test"
 LEAD_EMAIL = "w226lead@local.test"
 AUTHOR_EMAIL = "w226other@local.test"
 TEAM_PAGE = "/group-management"
-PANELS = ["Verzeichnis", "Kategorien", "Regeln", "Spalten", "Vorgaben"]
+PANELS = ["Verzeichnisabgleich", "Kategorien", "Regeln", "Spalten", "Vorgaben"]
 
 SEED = r'''
 import json, sys
@@ -226,6 +226,19 @@ def _panel_names(page) -> list[str]:
     return [label.strip() for label in page.locator("[data-testid^=clinic-panel-]").all_text_contents()]
 
 
+def _open_all_nav_groups(page) -> None:
+    """Admin-Shell (AWP-03): die sechs Bereiche sind aufklappbar und bleiben offen, bis man sie schliesst.
+
+    Öffnet jeden geschlossenen Bereich, damit alle Ziele wie bisher direkt anklickbar sind."""
+    page.get_by_test_id("clinic-v8-nav").wait_for(state="visible", timeout=20000)
+    closed = page.locator("[data-testid=clinic-v8-nav] details:not([open]) > summary")
+    for _ in range(10):
+        if not closed.count():
+            return
+        closed.first.click()
+    raise AssertionError("Bereiche der Admin-Navigation lassen sich nicht öffnen")
+
+
 def test_admin_tab_panels_apply_and_membership_removal(live_server, browser):
     base, ids = live_server
     page, js_errors = _login(browser, base, ADMIN_EMAIL)
@@ -233,7 +246,7 @@ def test_admin_tab_panels_apply_and_membership_removal(live_server, browser):
     nav = page.get_by_test_id("clinic-v8-nav")
     users = page.get_by_test_id("clinic-v8-view-users")
     expect(users.locator("#acc-title")).to_be_visible()
-    nav.locator("summary", has_text="Weitere Einstellungen").click()
+    nav.locator("summary", has_text="System & Verarbeitung").click()
     assert _panel_names(page) == PANELS
 
     # The author pool page exposes the same membership editor and confirmation.

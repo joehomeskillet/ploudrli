@@ -24,7 +24,7 @@ def test_model_selection_reachable_and_saved(live_server, browser, width, height
 
     open_navigation()
     nav = page.get_by_role("navigation", name="Verwaltung", exact=True)
-    nav.locator("summary", has_text="Weitere Einstellungen").click()
+    nav.locator("summary", has_text="System & Verarbeitung").click()
     link = nav.get_by_role("link", name="Modellwahl", exact=True)
     expect(link).to_have_count(1)
     link.focus()

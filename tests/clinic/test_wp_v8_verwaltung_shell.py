@@ -17,7 +17,7 @@ from jinja2 import Environment, nodes
 from playwright.sync_api import expect
 
 from test_wp_mount_admin import (  # noqa: F401  (fixtures and helpers of the earlier mount package)
-    ADMIN_EMAIL, LEAD_EMAIL, _login, browser, live_server,
+    ADMIN_EMAIL, LEAD_EMAIL, _login, _open_all_nav_groups, browser, live_server,
 )
 
 # The imported fixtures are used by name as test arguments.
@@ -35,7 +35,7 @@ PAGES = {
     "clinic-admin-asr": ("#/verwaltung/sprachprofile", "Sprachprofile", "Sprachprofile"),
     "clinic-admin-import": ("#/verwaltung/import", "Import", "Import"),
     "clinic-admin-jobs": ("#/verwaltung/verarbeitung", "Verarbeitung", "Verarbeitung"),
-    "clinic-admin-activity": ("#/verwaltung/diktatverlauf", "Diktatverlauf und Statistik", "Aktivität und Audit"),
+    "clinic-admin-activity": ("#/verwaltung/diktatverlauf", "Diktatverlauf", "Aktivität und Audit"),
 }
 
 def _grant_statistics(page):
@@ -86,8 +86,9 @@ def test_every_page_is_reachable_by_hash_and_marked_current_as_admin(live_server
         expect(page.get_by_role("link", name="Ploudrli: Aufnahmen", exact=True)).to_have_attribute("href", "/#/aufnahmen")
         expect(page.get_by_role("navigation", name="Verwaltung").get_by_role("button", name=label, exact=True)).to_have_attribute("aria-current", "page")
         assert page.url == _canonical(base, route)
-        # The primary tabs stay in the header; neither is the current page.
-        assert page.locator("[data-testid=clinic-primary-nav] [aria-current=page]").count() == 0
+        # The primary tabs stay in the header; neither is the current page. The admin shell (AWP-03, ABP-00) marks
+        # the administration as the current context instead.
+        assert page.locator("[data-testid=clinic-primary-nav] [aria-current=page]").all_inner_texts() == ["Administration"]
     assert not js_errors, js_errors
 
 
@@ -98,9 +99,8 @@ def test_admin_menu_opens_navigation_to_every_admin_page(live_server, browser):
     page.goto(base + "/#/aufnahmen")
     _mounted(page)
     nav = _open_admin_from_menu(page)
+    _open_all_nav_groups(page)
     for view, (route, label, _) in PAGES.items():
-        if view == "clinic-admin-activity":
-            nav.locator("summary").get_by_text("Protokolle", exact=True).click()
         nav.get_by_role("button", name=label, exact=True).click()
         _wait_page(page, view)
         assert page.url == _canonical(base, route)
@@ -172,7 +172,7 @@ def test_activity_is_withheld_when_the_api_refuses_the_statistics_probe(live_ser
     _mounted(page)
     denied = page.get_by_test_id("clinic-admin-denied")
     expect(denied).to_have_attribute("role", "status")
-    expect(denied).to_contain_text("Diktatverlauf und Statistik")
+    expect(denied).to_contain_text("Diktatverlauf")
     assert page.url == _canonical(base, PAGES["clinic-admin-activity"][0])
     assert page.request.get(base + "/api/clinic/v1/statistics/aggregates").status == 403
     assert not page.get_by_test_id("clinic-activity-view").count()

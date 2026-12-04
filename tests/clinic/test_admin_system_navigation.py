@@ -31,7 +31,7 @@ def test_system_navigation_and_user_audit(live_server, browser, width, height):
     assert nav.locator('[aria-current="page"]').all_inner_texts() == ["Systemprotokoll"]
     assert not account.is_visible()
     nav.get_by_role("link", name="Systemstatistik").click()
-    nav.locator("summary", has_text="Weitere Einstellungen").click()
+    nav.locator("summary", has_text="System & Verarbeitung").click()
     nav.get_by_role("link", name="Systemeinstellungen").click()
     page.get_by_role("heading", name="Systemeinstellungen").wait_for()
     page.go_back()
@@ -39,7 +39,7 @@ def test_system_navigation_and_user_audit(live_server, browser, width, height):
     page.reload()
     nav.get_by_role("link", name="Systemstatistik").wait_for()
     assert nav.locator('[aria-current="page"]').all_inner_texts() == ["Systemstatistik"]
-    nav.locator("summary", has_text="Weitere Einstellungen").click()
+    nav.locator("summary", has_text="System & Verarbeitung").click()
     nav.get_by_role("link", name="Systemeinstellungen").click()
     page.get_by_role("heading", name="Systemeinstellungen").wait_for()
     expect_in_nav = """() => {

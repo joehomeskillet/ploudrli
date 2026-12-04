@@ -16,7 +16,7 @@ import pytest
 from playwright.sync_api import expect
 
 from test_wp_mount_admin import (  # noqa: F401  (fixtures and helpers of the earlier mount package)
-    ADMIN_EMAIL, LEAD_EMAIL, PANELS, TEAM_PAGE, _login, _panel_names, _render, browser, live_server,
+    ADMIN_EMAIL, LEAD_EMAIL, PANELS, TEAM_PAGE, _login, _open_all_nav_groups, _panel_names, _render, browser, live_server,
 )
 
 # The imported fixtures are used by name as test arguments.
@@ -32,9 +32,9 @@ V8_PAGES = {
     "vocabulary": ("Wortschatz", "Wortschatz"),
     "commands-templates": ("Befehle und Vorlagen", "Befehle und Vorlagen"),
     "asr-profiles": ("Sprachprofile", "Sprachprofile"),
-    "import": ("Import", "Import"),
     "jobs": ("Verarbeitung", "Verarbeitung"),
-    "activity": ("Diktatverlauf und Statistik", "Aktivität und Audit"),
+    "import": ("Import", "Import"),
+    "activity": ("Diktatverlauf", "Aktivität und Audit"),
 }
 
 
@@ -51,9 +51,7 @@ def test_site_admin_sees_every_v8_page_and_its_module_root_renders(live_server, 
     page.locator("[data-testid=clinic-admin]").wait_for(state="visible", timeout=20000)
 
     # Both module families share one navigation; every granted route is reachable once.
-    nav = page.get_by_test_id("clinic-v8-nav")
-    nav.locator("summary", has_text="Weitere Einstellungen").click()
-    nav.locator("summary", has_text="Protokolle").click()
+    _open_all_nav_groups(page)
     assert _panel_names(page) == PANELS
     assert _v8_names(page) == [label for label, _ in V8_PAGES.values()]
 
@@ -81,6 +79,7 @@ def test_users_and_asr_profiles_load_real_data_through_the_admin_client(live_ser
     users.get_by_text("w226admin").first.wait_for(state="visible", timeout=20000)
     assert users.locator("[role=alert]").count() == 0
 
+    _open_all_nav_groups(page)
     with page.expect_response(lambda r: r.url.endswith("/api/admin/clinic/training/schedule") and r.status == 200):
         page.locator("[data-testid=clinic-v8-panel-asr-profiles]").click()
     asr = page.locator("[data-testid=clinic-v8-view-asr-profiles]")

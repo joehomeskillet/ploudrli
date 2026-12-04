@@ -7,6 +7,7 @@ const vueSource = new URL('../../../static/vendor/js/vue.global.js', import.meta
 const Vue = runInNewContext(readFileSync(vueSource, 'utf8') + '\nVue', { console });
 const adminSource = readFileSync(new URL('../../../templates/admin.html', import.meta.url), 'utf8');
 const componentSource = readFileSync(new URL('../../../static/js/clinic/admin-other-services.js', import.meta.url), 'utf8');
+const shellSource = readFileSync(new URL('../../../static/js/clinic/admin-shell.js', import.meta.url), 'utf8');
 
 const node = (text = '') => ({ text, children: [], props: {}, tag: null });
 function remove(item) {
@@ -151,7 +152,9 @@ describe('Andere Dienste admin page', () => {
         expect(adminSource).toContain('<a href="{{ hash }}" class="cadm-nav__item"');
         expect(adminSource).toMatch(/<template v-if="activeTab === 'services'">\s*<clinic-other-services><\/clinic-other-services>\s*<keycloak-admin><\/keycloak-admin>\s*<\/template>/);
         expect(adminSource).toContain('js/clinic/admin-other-services.js');
-        expect(adminSource).toContain("'asr-profiles', 'import', 'jobs', 'services'");
+        // Admin-Shell (AWP-03): «Andere Dienste» liegt im Bereich «Integrationen» neben dem Import.
+        expect(adminSource).toContain('const NAV_GROUPS = ADMIN_NAV_GROUPS;');
+        expect(shellSource).toContain("{ id: 'integrations', label: 'Integrationen', ids: ['import', 'services'] }");
         expect(adminSource).toContain("'opencloud_enabled'");
     });
 });

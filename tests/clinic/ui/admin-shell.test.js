@@ -1,0 +1,214 @@
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import { describe, expect, it } from 'vitest';
+import {
+    ADMIN_NAV_GROUPS, ADMIN_SEARCH_SYNONYMS, SAVE_STATES, adminGroupOf, createAdminShellComponents, matchAdminTargets,
+    normalizeSearch, saveStateFor, saveStateText,
+} from '../../../static/js/clinic/admin-shell.js';
+
+// Admin-Shell (AWP-03, ABP-00): Navigation aus dem Register, Suche nur über Admin-Ziele, Speicherleiste als Konvention.
+const registry = JSON.parse(readFileSync(new URL('../../../docs/design/admin/ADMIN_REGISTRY.json', import.meta.url), 'utf8'));
+const adminSource = readFileSync(new URL('../../../templates/admin.html', import.meta.url), 'utf8');
+const vueSource = new URL('../../../static/vendor/js/vue.global.js', import.meta.url);
+const Vue = runInNewContext(readFileSync(vueSource, 'utf8') + '\nVue', { console });
+
+const node = (text = '') => ({ text, children: [], props: {}, tag: null, parent: null });
+function remove(item) {
+    item.parent.children.splice(item.parent.children.indexOf(item), 1);
+    item.parent = null;
+}
+function insert(item, parent, before) {
+    if (item.parent) remove(item);
+    item.parent = parent;
+    const index = before ? parent.children.indexOf(before) : parent.children.length;
+    parent.children.splice(index, 0, item);
+}
+const renderer = Vue.createRenderer({
+    createElement: (tag) => Object.assign(node(), { tag }),
+    createText: node,
+    createComment: () => node(),
+    setText: (item, text) => { item.text = text; },
+    setElementText: (item, text) => { item.text = text; item.children = []; },
+    patchProp: (item, name, _previous, value) => { item.props[name] = value; },
+    insert,
+    remove,
+    parentNode: (item) => item.parent,
+    nextSibling: (item) => item.parent.children[item.parent.children.indexOf(item) + 1] || null,
+    insertStaticContent(text, parent, before) {
+        const item = node(text);
+        insert(item, parent, before);
+        return [item, item];
+    },
+});
+const findAll = (item, predicate) => [...(predicate(item) ? [item] : []), ...item.children.flatMap((child) => findAll(child, predicate))];
+const textOf = (item) => (item.props.textContent ?? item.text) + item.children.map(textOf).join('');
+
+function render(component, props) {
+    const root = node();
+    const app = renderer.createApp({ render: () => Vue.h(component, props) });
+    app.mount(root);
+    return { root, app };
+}
+
+const sourceIds = () => {
+    const slugs = /const SLUG_BY_ID = \{([\s\S]*?)\};/.exec(adminSource)[1];
+    const clinic = [...slugs.matchAll(/'?([a-z-]+)'?\s*:/g)].map((m) => m[1]);
+    const system = [...adminSource.matchAll(/'#\/system\/[a-z-]+': \{'tab': '([a-z-]+)'/g)].map((m) => m[1]);
+    return clinic.concat(system);
+};
+
+describe('Bereichsnavigation aus dem Register', () => {
+    it('übernimmt die sechs Bereiche mit Beschriftung und Reihenfolge aus ADMIN_REGISTRY.json', () => {
+        const groups = registry.groups.slice().sort((a, b) => a.order - b.order);
+        expect(ADMIN_NAV_GROUPS.map((g) => [g.id, g.label])).toEqual(groups.map((g) => [g.id, g.label]));
+        for (const group of ADMIN_NAV_GROUPS) {
+            const pages = registry.pages.filter((p) => p.groupId === group.id).sort((a, b) => a.order - b.order);
+            expect(group.ids).toEqual(pages.map((p) => p.id));
+        }
+    });
+
+    it('führt jedes Ziel des echten Routers genau einmal und kein unbekanntes Ziel', () => {
+        const navIds = ADMIN_NAV_GROUPS.flatMap((g) => g.ids);
+        expect(new Set(navIds).size).toBe(navIds.length);
+        expect(navIds.slice().sort()).toEqual(sourceIds().sort());
+        expect(navIds).toHaveLength(21);
+    });
+
+    it('verwendet in templates/admin.html die Registerbeschriftungen als Navigationstext', () => {
+        for (const page of registry.pages) {
+            const clinic = new RegExp("\\{ id: '" + page.id + "', label: '([^']+)'").exec(adminSource);
+            const system = new RegExp("\\{'tab': '" + page.id + "', 'label': '([^']+)'\\}").exec(adminSource);
+            expect((clinic || system)[1], page.id).toBe(page.label);
+        }
+    });
+
+    it('ordnet jede Seite ihrem Bereich zu und kennt keine Sammelmenüs', () => {
+        expect(adminGroupOf('acceptance').label).toBe('Diktat & Workflow');
+        expect(adminGroupOf('settings').label).toBe('System & Verarbeitung');
+        expect(adminGroupOf('audit').id).toBe('reports');
+        expect(adminGroupOf('unbekannt')).toBeNull();
+        expect(ADMIN_NAV_GROUPS.map((g) => g.label)).not.toContain('Weitere Einstellungen');
+        expect(adminSource).not.toMatch(/more: \{ label:/);
+    });
+});
+
+describe('Suche nach Admin-Zielen', () => {
+    const visible = ADMIN_NAV_GROUPS.flatMap((g) => g.ids)
+        .map((id) => ({ id, label: registry.pages.find((p) => p.id === id).label }));
+
+    it('findet Ziele über Beschriftung, Bereich und erlaubte Synonyme', () => {
+        expect(matchAdminTargets('wortschatz', visible).map((t) => t.id)).toEqual(['vocabulary']);
+        expect(matchAdminTargets('Abnahme', visible).map((t) => t.id)).toEqual(['acceptance']);
+        expect(matchAdminTargets('Verzeichnis', visible).map((t) => t.id)).toEqual(['directory']);
+        expect(matchAdminTargets('Integrationen', visible).map((t) => t.id)).toEqual(['import', 'services']);
+        expect(matchAdminTargets('Aktivität', visible).map((t) => t.id)).toEqual(['activity']);
+        expect(matchAdminTargets('gerateimport', visible).map((t) => t.id)).toEqual(['import']);
+    });
+
+    it('liefert bei leerer Suche alle und bei unbekanntem Begriff keine Ziele', () => {
+        expect(matchAdminTargets('   ', visible)).toHaveLength(21);
+        expect(matchAdminTargets('Patientin Muster', visible)).toEqual([]);
+    });
+
+    it('sucht nur in den übergebenen, für das Konto sichtbaren Zielen', () => {
+        const withoutActivity = visible.filter((t) => t.id !== 'activity');
+        expect(matchAdminTargets('Diktatverlauf', withoutActivity)).toEqual([]);
+    });
+
+    it('vergleicht ohne Gross-/Kleinschreibung, Akzente und ß', () => {
+        expect(normalizeSearch('  Geräte  Import ')).toBe('gerate import');
+        expect(normalizeSearch('Strasse')).toBe(normalizeSearch('Straße'));
+    });
+
+    it('nennt nur Synonyme für vorhandene Ziele', () => {
+        const ids = new Set(ADMIN_NAV_GROUPS.flatMap((g) => g.ids));
+        expect(Object.keys(ADMIN_SEARCH_SYNONYMS).every((id) => ids.has(id))).toBe(true);
+    });
+});
+
+describe('Speicherzustände', () => {
+    it('meldet Erfolg nur nach bestätigter Antwort', () => {
+        expect(saveStateFor({ outcome: 'ok', status: 200 })).toBe('saved');
+        expect(saveStateFor({ outcome: 'network', status: null })).toBe('unknown');
+        expect(saveStateFor({ outcome: 'network', status: 408 })).toBe('unknown');
+        expect(saveStateFor({ outcome: 'UNKNOWN', status: 200 })).toBe('unknown');
+        expect(saveStateFor({ outcome: 'cancelled', status: null })).toBe('unknown');
+        expect(saveStateFor(null)).toBe('unknown');
+    });
+
+    it('unterscheidet Konflikt, verlorenes Schreibrecht, ungültige Eingabe und Serverfehler', () => {
+        expect(saveStateFor({ outcome: 'conflict', status: 409 })).toBe('conflict');
+        expect(saveStateFor({ outcome: 'permission', status: 403 })).toBe('forbidden');
+        expect(saveStateFor({ outcome: 'permission', status: 401 })).toBe('forbidden');
+        expect(saveStateFor({ outcome: 'validation', status: 422 })).toBe('invalid');
+        expect(saveStateFor({ outcome: 'network', status: 503 })).toBe('error');
+    });
+
+    it('beschreibt jeden Zustand in Worten', () => {
+        const texts = SAVE_STATES.map((state) => saveStateText(state));
+        expect(new Set(texts).size).toBe(SAVE_STATES.length);
+        expect(saveStateText('saved', 4)).toBe('Gespeichert. Version 4.');
+        expect(saveStateText('conflict')).toContain('Eingaben sind erhalten');
+        expect(texts.join(' ')).not.toMatch(/ß/);
+    });
+});
+
+describe('Gemeinsame Bausteine', () => {
+    const shell = createAdminShellComponents(Vue);
+    const buttons = (root) => findAll(root, (item) => item.tag === 'button');
+    const enabled = (root) => buttons(root).filter((b) => !b.props.disabled).map(textOf);
+
+    it('Speicherleiste: speichern nur bei Änderungen, nie zwei Erfolgsbehauptungen ohne Antwort', () => {
+        let view = render(shell.AdminSaveBar, { state: 'clean' });
+        expect(textOf(view.root)).toContain('Keine ungespeicherten Änderungen.');
+        expect(enabled(view.root)).toEqual([]);
+        view = render(shell.AdminSaveBar, { state: 'dirty' });
+        expect(enabled(view.root)).toEqual(['Änderungen verwerfen', 'Änderungen speichern']);
+        view = render(shell.AdminSaveBar, { state: 'saving' });
+        expect(enabled(view.root)).toEqual([]);
+        const primary = buttons(view.root).find((b) => b.props.class.includes('btn--primary'));
+        expect(primary.props['aria-busy']).toBe('true');
+    });
+
+    it('Speicherleiste: unklarer Ausgang und Konflikt verlangen erst den aktuellen Stand', () => {
+        for (const state of ['unknown', 'conflict']) {
+            const { root } = render(shell.AdminSaveBar, { state });
+            expect(enabled(root)).toEqual(['Aktuellen Stand laden', 'Änderungen verwerfen']);
+            const status = findAll(root, (item) => item.props.role === 'alert');
+            expect(status).toHaveLength(1);
+        }
+        const forbidden = render(shell.AdminSaveBar, { state: 'forbidden' }).root;
+        expect(enabled(forbidden)).toEqual(['Änderungen verwerfen']);
+        expect(buttons(render(shell.AdminSaveBar, { state: 'readonly' }).root)).toEqual([]);
+    });
+
+    it('Speicherleiste: meldet die Handlungen als Ereignisse an die Seite', () => {
+        const calls = [];
+        const { root } = render(shell.AdminSaveBar, { state: 'dirty', onSave: () => calls.push('save'), onDiscard: () => calls.push('discard') });
+        for (const button of buttons(root)) button.props.onClick();
+        expect(calls).toEqual(['discard', 'save']);
+    });
+
+    it('Seitenkopf: genau ein H1, Zweck-Satz und Aktionsgruppe', () => {
+        const root = node();
+        renderer.createApp({
+            render: () => Vue.h(shell.AdminPageHeader, { title: 'Abnahme je Diktat', lead: 'Je Diktat.', titleId: 'acc-title' },
+                { actions: () => Vue.h('button', { type: 'button', class: 'btn btn--primary' }, 'Speichern') }),
+        }).mount(root);
+        const h1 = findAll(root, (item) => item.tag === 'h1');
+        expect(h1).toHaveLength(1);
+        expect(textOf(h1[0])).toBe('Abnahme je Diktat');
+        expect(h1[0].props.id).toBe('acc-title');
+        expect(textOf(root)).toContain('Je Diktat.');
+        expect(findAll(root, (item) => item.props.class === 'head-actions')).toHaveLength(1);
+    });
+
+    it('Kontextpfad und Statusbaustein', () => {
+        expect(textOf(render(shell.AdminBreadcrumb, { group: 'Integrationen' }).root).replace(/\s+/g, ' ').trim())
+            .toBe('Administration › Integrationen');
+        const danger = render(shell.AdminStatus, { kind: 'danger', text: 'Wortliste konnte nicht geladen werden.' }).root;
+        expect(findAll(danger, (item) => item.props.role === 'alert')).toHaveLength(1);
+        const loading = render(shell.AdminStatus, { kind: 'loading', text: 'Lädt …' }).root;
+        expect(findAll(loading, (item) => item.props.role === 'status')).toHaveLength(1);
+    });
+});
