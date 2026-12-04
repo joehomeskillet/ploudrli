@@ -75,6 +75,9 @@ class ClinicStubTranscriptionConnector(BaseTranscriptionConnector):
         max_file_size_bytes=None,
         max_duration_seconds=None,
         handles_chunking_internally=True,
+        # The stub reads the duration from a PCM WAV header, so uploads must
+        # arrive as sent: the default lossless compression would turn them into MP3.
+        preserve_original_audio=True,
     )
 
     def __init__(self, config: Dict[str, Any]):

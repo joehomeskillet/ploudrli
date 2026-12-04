@@ -1,0 +1,5 @@
+{
+  "schema_version": 1,
+  "status": "synthetic_test_lock_all_pins_recorded",
+  "note": "Test fixture only. It is no evidence for any image digest or ASR model hash."
+}
