@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 import json
+import os
 import re
 import tempfile
 from datetime import datetime
@@ -360,53 +361,23 @@ def withdraw_package(package_id: str, *, now: datetime | None = None):
     return pkg
 
 
-def prepare_package_download(
-    station_id: str,
-    package_id: str,
-    *,
-    now: datetime | None = None,
-    storage: StorageService | None = None,
-):
-    """Authorize and materialize a firmware package for a station's active claimed job."""
-    from src.clinic import agent_channel
-    from src.clinic import device_management as dm
-
-    moment = agent_channel.aware(now) or agent_channel.utcnow()
-    station = dm._station(station_id)
-    if not station.firmware_allowed:
-        raise dm.DeviceManagementError("forbidden", "firmware disabled at this station")
-    pkg = db.session.get(dm.ClinicFirmwarePackage, package_id)
-    if pkg is None:
-        raise dm.DeviceManagementError("not_found", "firmware package")
-
-    claimed_jobs = dm.ClinicDeviceJob.query.filter_by(
-        station_id=station_id, kind="update_firmware", firmware_package_id=package_id, status="CLAIMED",
-    ).all()
-    active_job = None
-    for job in claimed_jobs:
-        dm._refresh_job(job, moment)
-        if (job.status == "CLAIMED" and agent_channel.aware(job.claimed_at) <= moment < agent_channel.aware(job.lease_until)
-                and moment < agent_channel.aware(job.expires_at)):
-            active_job = job
-            break
-    db.session.flush()
-    if active_job is None:
-        raise dm.DeviceManagementError("forbidden", "no active claimed firmware job")
-
-    device = db.session.get(dm.ClinicDevice, active_job.device_id)
-    if device is None:
-        raise dm.DeviceManagementError("forbidden", "device missing")
-    dm._firmware(device, package_id)
-
-    store = storage or get_storage_service()
-    if not store.exists(pkg.storage_ref):
-        raise dm.DeviceManagementError("unavailable", "firmware package missing from storage")
-    cm = store.materialize(pkg.storage_ref)
-    materialized = cm.__enter__()
+def read_package_blob(package) -> tuple[bytes, float]:
+    """Read and verify the bytes of an already authorized catalog package."""
+    store = get_storage_service()
+    locator = store.parse_locator(package.storage_ref)
+    if (locator is None or locator.scheme not in ("local", "s3")
+            or locator.key != _package_storage_key(package.sha256)
+            or not 0 < package.size <= MAX_PACKAGE_BYTES):
+        raise _error("unavailable", "invalid firmware storage reference")
+    if not store.exists(package.storage_ref):
+        raise _error("unavailable", "firmware package missing from storage")
     try:
-        if not _verify_stored_blob(materialized.local_path, pkg.size, pkg.sha256):
-            raise dm.DeviceManagementError("unavailable", "firmware package integrity mismatch")
-    except Exception:
-        cm.__exit__(None, None, None)
-        raise
-    return pkg, cm, materialized
+        with store.materialize(package.storage_ref) as materialized:
+            with open(materialized.local_path, "rb") as stream:
+                modified = os.fstat(stream.fileno()).st_mtime
+                data = stream.read(package.size + 1)
+    except OSError as exc:
+        raise _error("unavailable", "firmware package could not be read") from exc
+    if len(data) != package.size or not hmac.compare_digest(hashlib.sha256(data).hexdigest(), package.sha256):
+        raise _error("unavailable", "firmware package integrity mismatch")
+    return data, modified

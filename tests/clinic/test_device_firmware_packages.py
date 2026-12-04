@@ -9,7 +9,6 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
-from cryptography.fernet import Fernet
 from flask import Flask
 from flask_login import LoginManager
 from flask_wtf.csrf import generate_csrf
@@ -47,10 +46,6 @@ def _add_user(name: str, *, is_admin: bool = False, status: str = "active") -> U
 
 @pytest.fixture
 def env(tmp_path, monkeypatch, clinic_on):
-    key_file = tmp_path / "device-secret-key"
-    key_file.write_bytes(Fernet.generate_key())
-    monkeypatch.setenv("PLOUDRLI_DEVICE_SECRET_KEY_FILE", str(key_file))
-
     storage_root = tmp_path / "storage"
     staging_dir = tmp_path / "staging"
     storage_root.mkdir()
@@ -85,7 +80,7 @@ def env(tmp_path, monkeypatch, clinic_on):
         return {"token": generate_csrf()}
 
     test_app.register_blueprint(routes_device_admin.create_blueprint(MASTER))
-    test_app.register_blueprint(routes_device_service.create_blueprint(PROXY))
+    test_app.register_blueprint(routes_device_service.create_blueprint(PROXY, MASTER, firmware_root=tmp_path))
     test_app.register_blueprint(routes_imports_web.blueprint)
 
     with test_app.app_context():
@@ -120,6 +115,8 @@ def env(tmp_path, monkeypatch, clinic_on):
             station.id, device_type="DPM8000", serial="SYNTH-FW-1", adapter="simulator",
             firmware_version="2.30", settings={}, capabilities={"power_saving": True}, now=dm.utcnow(),
         )
+        device.import_root_id = "usb-1"
+        db.session.add(ch.ClinicAgentDeviceReport(agent_id=agent.id, root_id="usb-1", devices=[], reported_at=dm.utcnow()))
         dm.replace_assignments(device.id, [author.id], "personal", admin.id, now=dm.utcnow())
         db.session.commit()
 
@@ -398,11 +395,15 @@ def test_machine_download_requires_claimed_job_supports_range_and_checks_integri
         db.session.commit()
     assert mc.get(url, headers=env.machine_headers()).status_code == 403
 
-    # Claim on station 1 -> station 2 still gets 403, station 1 gets 200
+    # A claim cannot replace administrative permission at either station.
     with env.app.app_context():
         dm.claim_job(job_id, env.ids.station_id, "claim-fw-1", now=dm.utcnow(), lease=timedelta(minutes=5))
         db.session.commit()
     assert mc.get(url, headers=env.machine_headers(fingerprint=OTHER_STATION_FP)).status_code == 403
+    assert mc.get(url, headers=env.machine_headers()).status_code == 403
+    with env.app.app_context():
+        dm.bind_station(env.ids.device_id, env.ids.station_id, env.ids.admin_id)
+        db.session.commit()
 
     full = mc.get(url, headers=env.machine_headers())
     assert full.status_code == 200
@@ -432,13 +433,13 @@ def test_machine_download_requires_claimed_job_supports_range_and_checks_integri
         def __exit__(self, *args):
             temp_copy.unlink(missing_ok=True)
 
-    monkeypatch.setattr(env.storage, "materialize", lambda _loc: _FakeCm())
-    s3_res = mc.get(url, headers=env.machine_headers())
-    assert s3_res.status_code == 200
-    assert s3_res.data == blob
-    s3_res.close()
+    with monkeypatch.context() as patch:
+        patch.setattr(env.storage, "materialize", lambda _loc: _FakeCm())
+        s3_res = mc.get(url, headers=env.machine_headers())
+        assert s3_res.status_code == 200
+        assert s3_res.data == blob
+        s3_res.close()
     assert not temp_copy.exists()
-    monkeypatch.undo()
 
     # Station with firmware_allowed=False -> 403
     with env.app.app_context():
@@ -468,7 +469,7 @@ def test_machine_download_requires_claimed_job_supports_range_and_checks_integri
     assert mc.get(url, headers=env.machine_headers()).status_code == 403
 
 
-def test_expired_lease_cannot_download_and_releases_job(env):
+def test_expired_lease_cannot_download_and_releases_job(env, monkeypatch):
     admin_c, h = env.client("admin")
     blob = b"SYNTHETIC-EXPIRED-LEASE"
     assert admin_c.put(
@@ -479,13 +480,14 @@ def test_expired_lease_cannot_download_and_releases_job(env):
     pkg_id = _upload(admin_c, h, blob).json["package_id"]
     with env.app.app_context():
         firmware_catalog.approve_package(pkg_id, actor_user_id=env.ids.admin_id, lab_evidence_ref="LAB-SYNTH-3")
-        past = dm.utcnow() - timedelta(minutes=10)
-        db.session.get(dm.ClinicDevice, env.ids.device_id).last_seen_at = past
-        job = dm.enqueue_job(env.ids.device_id, "update_firmware", firmware_package_id=pkg_id, now=past)
-        dm.claim_job(job.id, env.ids.station_id, "claim-expired", now=past, lease=timedelta(minutes=1))
+        claimed_at = dm.utcnow()
+        dm.bind_station(env.ids.device_id, env.ids.station_id, env.ids.admin_id, now=claimed_at)
+        job = dm.enqueue_job(env.ids.device_id, "update_firmware", firmware_package_id=pkg_id, now=claimed_at)
+        dm.claim_job(job.id, env.ids.station_id, "claim-expired", now=claimed_at, lease=timedelta(minutes=1))
         job_id = job.id
         db.session.commit()
 
+    monkeypatch.setattr(dm, "utcnow", lambda: claimed_at + timedelta(minutes=10))
     res = env.app.test_client().get(
         f"{routes_device_service.PREFIX}/firmware/{pkg_id}",
         headers=env.machine_headers(),

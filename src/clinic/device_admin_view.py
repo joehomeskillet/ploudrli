@@ -174,8 +174,6 @@ def build_device_items(devices: list[dm.ClinicDevice], *, visible: set[int] | No
         dm.ClinicDeviceProfile.id.in_(profile_ids)).all()} if profile_ids else {}
     stations = {r.id: r for r in dm.ClinicDeviceStation.query.filter(
         dm.ClinicDeviceStation.id.in_(station_ids)).all()} if station_ids else {}
-    secrets = {r.device_id: r for r in dm.ClinicDeviceSecret.query.filter(
-        dm.ClinicDeviceSecret.device_id.in_(device_ids)).all()}
     active_assignments: dict[str, list[dm.ClinicDeviceAssignment]] = defaultdict(list)
     for row in dm.ClinicDeviceAssignment.query.filter(
         dm.ClinicDeviceAssignment.device_id.in_(device_ids), dm.ClinicDeviceAssignment.valid_to.is_(None),
@@ -210,7 +208,6 @@ def build_device_items(devices: list[dm.ClinicDevice], *, visible: set[int] | No
         profile = profiles.get(device.profile_id) if device.profile_id else None
         station = stations.get(device.last_station_id)
         latest_state = latest_states.get(device.id)
-        secret = secrets.get(device.id)
         device_live_jobs = live_jobs.get(device.id, [])
         unreconciled = False
         try:
@@ -236,8 +233,7 @@ def build_device_items(devices: list[dm.ClinicDevice], *, visible: set[int] | No
             "assignments": serialize_assignments(assigned, names),
             "desired": serialize_profile(profile) if profile else None,
             "latest_state": serialize_state(latest_state) if latest_state else None,
-            "secret_set": secret is not None, "secret_revision": secret.revision if secret else 0,
-            "secret_set_at": stamp(secret.set_at) if secret else None,
+            "secret_set": False, "secret_revision": 0, "secret_set_at": None,
             "sync_status": status_code, "unsupported_capabilities": unsupported,
             "reported_author": reported_author, "assigned_author": assigned_author,
             "author_mismatch": author_mismatch,

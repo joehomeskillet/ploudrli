@@ -7,7 +7,6 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
-from cryptography.fernet import Fernet
 from flask import Flask, request
 from flask_login import LoginManager
 from flask_wtf.csrf import generate_csrf
@@ -45,11 +44,7 @@ def _add_user(name: str, *, is_admin: bool = False, status: str | None = "active
 
 
 @pytest.fixture
-def env(tmp_path, monkeypatch, clinic_on):
-    key_file = tmp_path / "device-secret-key"
-    key_file.write_bytes(Fernet.generate_key())
-    monkeypatch.setenv("PLOUDRLI_DEVICE_SECRET_KEY_FILE", str(key_file))
-
+def env(clinic_on):
     test_app = Flask(__name__)
     test_app.config.update(
         TESTING=True,
@@ -343,26 +338,23 @@ def test_device_sync_status_assignments_secret_and_jobs(env):
     assert admin_c.patch(f"{PREFIX}/{dev1}", json={"pin": "1234"}, headers=h).status_code == 400
     assert admin_c.put(f"{PREFIX}/{dev1}/secret", json={"kind": "pin", "password": "1234"}, headers=h).status_code == 400
 
-    # Encryption secret is write-only, revision-protected, and never returned anywhere
+    # Recording encryption is disabled and the old endpoint never returns the submitted password.
     secret_pw = "SYNTH-enc-secret-value"
     s1 = admin_c.put(
         f"{PREFIX}/{dev1}/secret",
         json={"kind": "encryption", "password": secret_pw, "expected_revision": 0},
         headers=h,
     )
-    assert s1.status_code == 200
-    assert s1.json == {"device_id": dev1, "kind": "encryption", "secret_set": True, "revision": 1}
+    assert s1.status_code == 403
+    assert s1.json == {"error": "recording encryption disabled", "code": "recording_encryption_disabled"}
     assert secret_pw not in s1.get_data(as_text=True)
 
-    # Stale secret revision -> 409
+    # Invalid revision input is still rejected at validation.
     assert admin_c.put(
         f"{PREFIX}/{dev1}/secret",
-        json={"kind": "encryption", "password": "new", "expected_revision": 0},
+        json={"kind": "encryption", "password": "new", "expected_revision": -1},
         headers=h,
-    ).status_code == 409
-
-    with env.app.app_context():
-        assert dm.get_encryption_password(dev1) == secret_pw
+    ).status_code == 400
 
     # Assignments: cannot assign disabled user; can switch to shared and back
     assert admin_c.put(
@@ -411,7 +403,7 @@ def test_device_sync_status_assignments_secret_and_jobs(env):
     detail = admin_c.get(f"{PREFIX}/{dev1}")
     assert detail.status_code == 200
     assert detail.json["sync_status"] == "in_progress"
-    assert detail.json["secret_set"] is True
+    assert (detail.json["secret_set"], detail.json["secret_revision"], detail.json["secret_set_at"]) == (False, 0, None)
     assert secret_pw not in detail.get_data(as_text=True)
 
     # Cancel job, second cancel returns 409
@@ -426,11 +418,14 @@ def test_device_sync_status_assignments_secret_and_jobs(env):
         names = {e.event for e in events}
         assert {"admin.device.changed", "admin.device.assigned", "admin.device.secret_set",
                 "admin.device.job_created"} <= names
+        assert [(row.outcome, row.details) for row in events if row.event == "admin.device.secret_set"] == [
+            ("denied", {"device_id": dev1, "kind": "encryption"}),
+        ]
         for row in events:
             assert secret_pw not in repr(row.details)
 
 
-def test_missing_secret_key_file_and_audit_rollback(env, monkeypatch):
+def test_encryption_refusal_without_key_file_and_audit_rollback(env, monkeypatch):
     admin_c, h = env.client("admin")
     dev1 = env.ids.dev1_id
 
@@ -439,13 +434,13 @@ def test_missing_secret_key_file_and_audit_rollback(env, monkeypatch):
         f"{PREFIX}/{dev1}/secret",
         json={"kind": "encryption", "password": "pw"},
         headers=h,
-    ).status_code == 503
+    ).status_code == 403
 
     monkeypatch.setattr(audit, "record_in_tx", lambda *args, **kwargs: None)
     assert admin_c.patch(f"{PREFIX}/{dev1}", json={"label": "RolledBack"}, headers=h).status_code == 503
     with env.app.app_context():
         assert db.session.get(dm.ClinicDevice, dev1).label is None
-        assert AuditEvent.query.count() == 0
+        assert [row.event for row in AuditEvent.query.all()] == ["admin.device.secret_set"]
 
 
 def test_personal_assignment_retargets_the_linked_import_source(env, monkeypatch):
@@ -539,7 +534,7 @@ def test_team_lead_view_of_shared_device_hides_other_pools(env):
     }).json["profile_id"]
     assert admin_c.patch(f"{PREFIX}/{dev1}", json={"profile_id": profile}, headers=h).status_code == 200
     assert admin_c.put(f"{PREFIX}/{dev1}/secret", headers=h,
-                       json={"kind": "encryption", "password": "SYNTH-pw"}).status_code == 200
+                       json={"kind": "encryption", "password": "SYNTH-pw"}).status_code == 403
     for kind, users in (("personal", [foreign]), ("shared", [own, foreign])):
         assert admin_c.put(f"{PREFIX}/{dev1}/assignments", headers=h,
                            json={"kind": kind, "user_ids": users}).status_code == 200
@@ -574,7 +569,7 @@ def test_team_lead_view_of_shared_device_hides_other_pools(env):
 
     full = admin_c.get(f"{PREFIX}/{dev1}").json
     assert {row["user_id"] for row in full["assignments"]} == {own, foreign}
-    assert full["secret_set"] is True and full["jobs"]
+    assert full["secret_set"] is False and full["jobs"]
 
 
 def _begun_write(env, *, claimed_ago=timedelta(0)):
@@ -640,9 +635,10 @@ def test_expired_begun_write_stays_unknown_even_if_the_request_is_refused(env, t
         recovery = dm.ClinicDeviceJob.query.filter_by(kind="read_state", status="OPEN").one()
         report = dict(device_type="DPM8000", serial="SYNTH-D1", adapter="simulator", settings={}, capabilities={})
         dm.record_state(env.ids.station_id, **report)
-        dm.claim_job(recovery.id, env.ids.station_id, "claim-r")
-        _, after = dm.record_state(env.ids.station_id, **report)
-        dm.finish_job(recovery.id, env.ids.station_id, "claim-r", "result-r", "unchanged", after_state_id=after.id)
+        claimed = dm.claim_job(recovery.id, env.ids.station_id, "claim-r")
+        _, after = dm.record_state(env.ids.station_id, lease_id=claimed.lease_id, **report)
+        dm.finish_job(recovery.id, env.ids.station_id, "claim-r", "result-r", "unchanged",
+                      after_state_id=after.id, lease_id=claimed.lease_id)
         db.session.commit()
     assert _new_write(env, admin_c, h).status_code == 201
 
