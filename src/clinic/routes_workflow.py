@@ -76,6 +76,8 @@ _SEND_CONFLICTS = {
     'live_session_active': 'Bitte beenden Sie die Aufnahme vor dem Einreichen.',
     'audio_required': 'Keine Audiorevision vorhanden.',
     'no_staff_pool': 'Das Diktat wurde nicht gesendet. Es ist kein Sekretariat zugeordnet.',
+    'previous_release_running': 'Die vorherige Freigabe wird noch verarbeitet. Es wurde nichts gespeichert. '
+                                'Bitte versuchen Sie es in einer Minute erneut.',
 }
 _STATUS = {'forbidden': 403, 'unauthorized': 403, 'not_found': 404,
            'audit_unavailable': 503, 'recipient_not_eligible': 403, 'choice_disabled': 403,
