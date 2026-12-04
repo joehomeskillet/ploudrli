@@ -159,11 +159,10 @@ const CONTROL = '!min-h-12 !border-[color:var(--v8-text-2)]';
 const AGENT_BUTTON = 'min-h-12 disabled:!cursor-not-allowed disabled:!bg-[var(--v8-s1)] disabled:!text-[var(--v8-text-2)]';
 
 const RETRYABLE = new Set(['FAILED', 'EXPIRED']);
-const FIRMWARE_CURRENT = { label: 'Aktuell', surface: 'success' };
 const FIRMWARE_COMPARISON = new Map([
-    ['equal', FIRMWARE_CURRENT],
-    ['newer', FIRMWARE_CURRENT],
+    ['equal', { label: 'Gleich', surface: 'success' }],
     ['older', { label: 'Älter', surface: 'warning' }],
+    ['newer', { label: 'Neuer', surface: 'normal' }],
 ]);
 const FIRMWARE_UNKNOWN = { label: 'Unbekannt', surface: 'normal' };
 
