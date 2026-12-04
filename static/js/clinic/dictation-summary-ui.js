@@ -45,7 +45,7 @@ export const SUMMARY_NOTE = 'Automatisch erstellt vom lokalen Sprachmodell der K
 // Exact empty markers, after case, wrapping quotes and trailing punctuation are folded.
 const EMPTY_RUBRIC = new Set(['nicht genannt', 'keine angaben', '—', '–', '-']);
 const RUBRIC_HEADING = /^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$/;
-const ALL_EMPTY = 'In der Aufnahme wurden zu diesen Rubriken keine Angaben erkannt.';
+const ALL_EMPTY = 'In der Quelle wurden zu diesen Rubriken keine Angaben genannt.';
 
 function emptyRubric(body) {
     const flat = body.replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim();
@@ -83,7 +83,7 @@ export function displaySummary(text) {
     }
     if (!omitted.length) return text;
     const lead = preamble.join('\n').trim();
-    const sentence = omitted.length === sections.length ? ALL_EMPTY : 'Nicht erwähnt: ' + omitted.join(', ');
+    const sentence = omitted.length === sections.length ? ALL_EMPTY : 'In der Quelle nicht genannt: ' + omitted.join(', ');
     return [lead, kept.join('\n\n'), sentence].filter(Boolean).join('\n\n');
 }
 
@@ -179,7 +179,7 @@ const SummaryBody = {
     <p class="hint">${SUMMARY_NOTE}</p>
     <p v-if="error" role="alert">{{ error }}</p>
     <p role="status" class="hint">{{ submitting ? 'Erstellung wird angefordert …' : (data ? messages[data.status] : (busy ? 'Stand wird geladen …' : '')) }}</p>
-    <SummaryText v-if="data?.text" :text="shown" />
+    <div v-if="data?.text" style="max-inline-size: var(--ui-read-max); font-size: var(--ui-font-body)"><SummaryText :text="shown" /></div>
     <p v-if="dirty" class="hint">Die Zusammenfassung verwendet die zuletzt gespeicherte Textfassung.</p>
     <button v-if="error" type="button" class="button" :disabled="busy" @click="refresh()">Stand erneut laden</button>
     <button v-else-if="!readOnly && data?.may_generate && !isPending(data.status)"

@@ -405,3 +405,24 @@ describe('review fixes', () => {
         expect(source).toContain('clinic-dictation-back');
     });
 });
+
+describe('design package CC-05d', () => {
+    const tpl = DetailView.components.DetailBody.template;
+
+    it('names the targets in the action labels and keeps one primary action', () => {
+        expect(TEXT.openEditor).toBe('Dokument bearbeiten');
+        expect(TEXT.detailsLink).toBe('Diktatdetails');
+        expect(TEXT.downloadReportText).toBe('Text herunterladen (TXT-Datei)');
+        expect(TEXT.downloadOriginal).toBe('Originalaufnahme herunterladen');
+        expect(tpl.match(/class="[^"]*\bprimary\b[^"]*"/g).filter((m) => !m.includes('cl-alert'))).toHaveLength(2);
+        expect(tpl).toMatch(/class="primary" data-testid="open-editor"/);
+        expect(tpl).toMatch(/class="button secondary !min-h-12" data-testid="download-report-text"/);
+    });
+
+    it('shows load errors in the one danger banner with a visible retry button', () => {
+        expect(tpl).toMatch(/class="cl-alert" data-testid="load-error"/);
+        expect(tpl).toMatch(/class="cl-alert" data-testid="denied-state"/);
+        expect(tpl).not.toMatch(/:style="box\(/);
+        expect(tpl).not.toMatch(/font-weight/);
+    });
+});

@@ -7,7 +7,7 @@
  * Layout shape and limits mirror src/clinic/list_layout.py.
  */
 
-import { FOCUS_INDICATOR, surfaceFor } from './tokens.js';
+import { FOCUS_INDICATOR } from './tokens.js';
 
 export const LAYOUT_PATH = '/worklist/layout';
 export const MIN_WIDTH = 40;
@@ -424,12 +424,11 @@ export function useWorklistLayout(options) {
         return handled;
     }
 
-    /** Status banner styling from the token contract; no hard-coded colours. */
+    /** Status banner: error uses the shared danger banner class, other states the plain note. No inline colours. */
     function banner() {
         if (!state.message) return null;
-        const kind = state.status === 'ready' ? 'success' : state.status === 'stale' ? 'warning' : 'error';
-        const s = surfaceFor(kind);
-        return { text: state.message, role: kind === 'error' ? 'alert' : 'status', style: { background: s.background, color: s.color, border: `1px solid ${s.border}` } };
+        const error = state.status !== 'ready' && state.status !== 'stale';
+        return { text: state.message, role: error ? 'alert' : 'status', className: error ? 'cl-alert' : 'cl-note' };
     }
 
     return {
@@ -479,10 +478,9 @@ export function WorklistLayoutControls(Vue) {
     <span v-if="L.state.message && L.state.status !== 'ready'" class="cl-dot" aria-hidden="true"></span>
   </button>
   <div v-show="open" id="wl-view-panel" class="cl-popover" role="group" :aria-label="LABELS.view" data-testid="view-panel"
-       :style="panelStyle"
-       style="background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); color: var(--v8-text)">
+       :style="panelStyle">
     <div class="cl-panel__head">
-      <h3 class="cl-panel__title" style="margin: 0">{{ LABELS.view }}</h3>
+      <h3 class="cl-panel__title">{{ LABELS.view }}</h3>
       <button type="button" class="icon-button closebtn" :aria-label="LABELS.close" @click="open = false"><svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </div>
     <p class="cl-sr-only">{{ LABELS.keys }}</p>
@@ -517,8 +515,7 @@ export function WorklistLayoutControls(Vue) {
       </select>
     </div>
     <div class="cl-panel__foot cl-layout-actions">
-      <p v-if="L.banner()" :role="L.banner().role" class="cl-note" style="flex-basis: 100%; margin: 0"
-         :style="L.banner().style">{{ L.banner().text }}</p>
+      <p v-if="L.banner()" :role="L.banner().role" :class="L.banner().className" style="flex-basis: 100%">{{ L.banner().text }}</p>
       <button type="button" class="primary" style="flex: none; white-space: nowrap"
               :disabled="!L.canSave() || !L.state.dirty" @click="L.save()">{{ LABELS.save }}</button>
       <button type="button" class="secondary" style="flex: none; white-space: nowrap"

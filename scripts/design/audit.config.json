@@ -1,0 +1,528 @@
+{
+  "version": 1,
+  "readyForExecution": true,
+  "dataMode": "synthetic",
+  "environment": "local",
+  "inventoryEvidence": "Inventar aus den gerenderten Ansichten des Browser-Test-Servers (tests/clinic/browser/v8_browser_support.py, synthetische Seed-Daten) und den Templates templates/components/clinic-header.html, templates/index.html. Rollen nach Owner-Korrektur (Manifest 1.1): Hauptnavigation, Konto, Logo und Aufnahmetitel flach; operative Aktionen als Buttons. Prüfbereich je Ansicht: gesamte Seite (scope body), jedes sichtbare interaktive Element muss klassifiziert sein. Zustandsansichten (Tabellenansicht, Suche ohne Treffer, Ladefehler, Diktat-Reiter, Verarbeitungsreiter) entstehen mit echten Bedienschritten (steps) auf denselben Seed-Daten. Nicht inventarisiert, weil der Seed sie nicht liefert: laufende oder fehlgeschlagene Verarbeitungsaufträge (Der Test-Server legt keine ProcessingJob-Zeilen an) und mehrere Aufnahmezeilen.",
+  "viewports": {
+    "desktop-1440": {
+      "width": 1440,
+      "height": 900,
+      "touch": false
+    },
+    "phone-390": {
+      "width": 390,
+      "height": 844,
+      "touch": true
+    }
+  },
+  "themes": [
+    "light",
+    "dark"
+  ],
+  "views": {
+    "login": {
+      "type": "app",
+      "page": "P20",
+      "role": "anonymous",
+      "scope": "body",
+      "readySelector": "#email",
+      "viewports": [
+        "desktop-1440",
+        "phone-390"
+      ],
+      "inventory": [
+        {
+          "selector": "a.brand-link",
+          "kind": "brand",
+          "appearance": "brand",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Login-Logo"
+        },
+        {
+          "selector": "#email,#password",
+          "kind": "field",
+          "appearance": "field",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Anmeldefelder"
+        },
+        {
+          "selector": "button.login-toggle,#submit,button.button",
+          "kind": "operation",
+          "appearance": "button",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Anmelden / Passwort anzeigen / Konto aktivieren"
+        }
+      ]
+    },
+    "aufnahmen": {
+      "type": "app",
+      "page": "P01",
+      "role": "author",
+      "scope": "body",
+      "readySelector": "[data-testid=clinic-recordings-view]",
+      "viewports": [
+        "desktop-1440"
+      ],
+      "inventory": [
+        {
+          "selector": "a.brand-link",
+          "kind": "brand",
+          "appearance": "brand",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); templates/components/clinic-header.html brand-link"
+        },
+        {
+          "selector": "[data-testid=nav-recordings],[data-testid=nav-clinic-worklist]",
+          "kind": "navigation",
+          "appearance": "tab",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Hauptnavigation, Owner-Korrektur 1.1: flach mit Unterlinie"
+        },
+        {
+          "selector": "button.topavatar",
+          "kind": "account",
+          "appearance": "avatar",
+          "avatarSelector": ".topavatar",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Konto-Avatar, keine zweite Box"
+        },
+        {
+          "selector": "[data-testid=start-recording],button.record-refresh,[data-testid=trash-toggle]",
+          "kind": "operation",
+          "appearance": "button",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Aktionen der Aufnahmen-Ansicht"
+        },
+        {
+          "selector": "[data-testid=filter-search],[data-testid=filter-status],[data-testid=filter-period],[data-testid=filter-pool],[data-testid=filter-author],[data-testid=filter-type]",
+          "kind": "field",
+          "appearance": "field",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Filterfelder"
+        },
+        {
+          "selector": "[data-testid=open-link]",
+          "kind": "navigation",
+          "appearance": "record-link",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Aufnahmetitel/Zeile: flach, kein Kasten (Owner-Korrektur 1.1)"
+        }
+      ],
+      "excluded": [
+        {
+          "selector": ".v8-quick > button",
+          "reason": "Unsichtbare 6-px-Testhaken am Seitenrand (.v8-quick in static/css/clinic-v8.css); der bestehende Phone-Control-Floor in v8_browser_support.py nimmt sie ebenfalls aus. Designschuld: Haken entfernen oder ausblenden."
+        }
+      ]
+    },
+    "arbeitsliste": {
+      "type": "app",
+      "page": "P02",
+      "role": "typist",
+      "scope": "body",
+      "readySelector": "[data-testid=clinic-worklist-view]",
+      "viewports": [
+        "desktop-1440"
+      ],
+      "inventory": [
+        {
+          "selector": "a.brand-link",
+          "kind": "brand",
+          "appearance": "brand",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); templates/components/clinic-header.html brand-link"
+        },
+        {
+          "selector": "[data-testid=nav-recordings],[data-testid=nav-clinic-worklist]",
+          "kind": "navigation",
+          "appearance": "tab",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Hauptnavigation, Owner-Korrektur 1.1: flach mit Unterlinie"
+        },
+        {
+          "selector": "button.topavatar",
+          "kind": "account",
+          "appearance": "avatar",
+          "avatarSelector": ".topavatar",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Konto-Avatar, keine zweite Box"
+        },
+        {
+          "selector": "[data-testid=filter-toggle],[data-testid=worklist-table-toggle],[data-testid=refresh-button],button.icon-button",
+          "kind": "operation",
+          "appearance": "button",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Aktionen der Arbeitsliste"
+        },
+        {
+          "selector": "#wf-search,[data-testid=worklist-status-filter],#wf-select,[data-testid=worklist-sort]",
+          "kind": "field",
+          "appearance": "field",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Filter und Sortierung"
+        },
+        {
+          "selector": "button.recording-row",
+          "kind": "navigation",
+          "appearance": "record-link",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Listenzeile öffnet das Diktat: flach"
+        }
+      ],
+      "excluded": [
+        {
+          "selector": ".v8-quick > button",
+          "reason": "Unsichtbare 6-px-Testhaken am Seitenrand (.v8-quick in static/css/clinic-v8.css); der bestehende Phone-Control-Floor in v8_browser_support.py nimmt sie ebenfalls aus. Designschuld: Haken entfernen oder ausblenden."
+        }
+      ]
+    },
+    "aufnahmen-nulltreffer": {
+      "type": "app",
+      "page": "P01",
+      "role": "author",
+      "scope": "body",
+      "readySelector": "[data-testid=clinic-recordings-view]",
+      "viewports": [
+        "desktop-1440"
+      ],
+      "inventory": [
+        {
+          "selector": "a.brand-link",
+          "kind": "brand",
+          "appearance": "brand",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); templates/components/clinic-header.html brand-link"
+        },
+        {
+          "selector": "[data-testid=nav-recordings],[data-testid=nav-clinic-worklist]",
+          "kind": "navigation",
+          "appearance": "tab",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Hauptnavigation, Owner-Korrektur 1.1: flach mit Unterlinie"
+        },
+        {
+          "selector": "button.topavatar",
+          "kind": "account",
+          "appearance": "avatar",
+          "avatarSelector": ".topavatar",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Konto-Avatar, keine zweite Box"
+        },
+        {
+          "selector": "[data-testid=start-recording],button.record-refresh,[data-testid=trash-toggle]",
+          "kind": "operation",
+          "appearance": "button",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Aktionen der Aufnahmen-Ansicht"
+        },
+        {
+          "selector": "[data-testid=filter-search],[data-testid=filter-status],[data-testid=filter-period],[data-testid=filter-pool],[data-testid=filter-author],[data-testid=filter-type]",
+          "kind": "field",
+          "appearance": "field",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Filterfelder"
+        },
+        {
+          "selector": "[data-testid=open-link]",
+          "kind": "navigation",
+          "appearance": "record-link",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Aufnahmetitel/Zeile: flach, kein Kasten (Owner-Korrektur 1.1)",
+          "optional": true
+        },
+        {
+          "selector": "[data-testid=reset]",
+          "kind": "operation",
+          "appearance": "button",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); «Filter zurücksetzen» im Leerzustand ohne Treffer"
+        },
+        {
+          "selector": "[data-testid=remove-filter]",
+          "kind": "operation",
+          "appearance": "button",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Chip «Suche: …» entfernt das aktive Kriterium, sichtbarer Knopf mit Entfernen-Beschriftung (static/js/clinic/compose-recordings.js)"
+        }
+      ],
+      "excluded": [
+        {
+          "selector": ".v8-quick > button",
+          "reason": "Unsichtbare 6-px-Testhaken am Seitenrand (.v8-quick in static/css/clinic-v8.css); der bestehende Phone-Control-Floor in v8_browser_support.py nimmt sie ebenfalls aus. Designschuld: Haken entfernen oder ausblenden."
+        }
+      ],
+      "steps": [
+        {
+          "fill": "[data-testid=filter-search]",
+          "value": "zzz-kein-treffer"
+        },
+        {
+          "wait": "[data-testid=empty-state]"
+        }
+      ]
+    },
+    "aufnahmen-fehler": {
+      "type": "app",
+      "page": "P01",
+      "role": "author",
+      "scope": "body",
+      "readySelector": "[data-testid=clinic-recordings-view]",
+      "viewports": [
+        "desktop-1440"
+      ],
+      "inventory": [
+        {
+          "selector": "a.brand-link",
+          "kind": "brand",
+          "appearance": "brand",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); templates/components/clinic-header.html brand-link"
+        },
+        {
+          "selector": "[data-testid=nav-recordings],[data-testid=nav-clinic-worklist]",
+          "kind": "navigation",
+          "appearance": "tab",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Hauptnavigation, Owner-Korrektur 1.1: flach mit Unterlinie"
+        },
+        {
+          "selector": "button.topavatar",
+          "kind": "account",
+          "appearance": "avatar",
+          "avatarSelector": ".topavatar",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Konto-Avatar, keine zweite Box"
+        },
+        {
+          "selector": "[data-testid=start-recording],button.record-refresh,[data-testid=trash-toggle]",
+          "kind": "operation",
+          "appearance": "button",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Aktionen der Aufnahmen-Ansicht"
+        },
+        {
+          "selector": "[data-testid=filter-search],[data-testid=filter-status],[data-testid=filter-period],[data-testid=filter-pool],[data-testid=filter-author],[data-testid=filter-type]",
+          "kind": "field",
+          "appearance": "field",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Filterfelder"
+        },
+        {
+          "selector": "[data-testid=open-link]",
+          "kind": "navigation",
+          "appearance": "record-link",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Aufnahmetitel/Zeile: flach, kein Kasten (Owner-Korrektur 1.1)"
+        },
+        {
+          "selector": "[data-testid=load-error] button",
+          "kind": "operation",
+          "appearance": "button",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Wiederholen-Knopf im Ladefehler-Banner (Aufnahmen)"
+        }
+      ],
+      "excluded": [
+        {
+          "selector": ".v8-quick > button",
+          "reason": "Unsichtbare 6-px-Testhaken am Seitenrand (.v8-quick in static/css/clinic-v8.css); der bestehende Phone-Control-Floor in v8_browser_support.py nimmt sie ebenfalls aus. Designschuld: Haken entfernen oder ausblenden."
+        }
+      ],
+      "steps": [
+        {
+          "abort": "**/api/clinic/v1/recordings*"
+        },
+        {
+          "click": "button.record-refresh"
+        },
+        {
+          "wait": "[data-testid=load-error]"
+        }
+      ]
+    },
+    "arbeitsliste-tabelle": {
+      "type": "app",
+      "page": "P02",
+      "role": "typist",
+      "scope": "body",
+      "readySelector": "[data-testid=clinic-worklist-view]",
+      "viewports": [
+        "desktop-1440"
+      ],
+      "inventory": [
+        {
+          "selector": "a.brand-link",
+          "kind": "brand",
+          "appearance": "brand",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); templates/components/clinic-header.html brand-link"
+        },
+        {
+          "selector": "[data-testid=nav-recordings],[data-testid=nav-clinic-worklist]",
+          "kind": "navigation",
+          "appearance": "tab",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Hauptnavigation, Owner-Korrektur 1.1: flach mit Unterlinie"
+        },
+        {
+          "selector": "button.topavatar",
+          "kind": "account",
+          "appearance": "avatar",
+          "avatarSelector": ".topavatar",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Konto-Avatar, keine zweite Box"
+        },
+        {
+          "selector": "[data-testid=filter-toggle],[data-testid=worklist-table-toggle],[data-testid=refresh-button],button.icon-button",
+          "kind": "operation",
+          "appearance": "button",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Aktionen der Arbeitsliste"
+        },
+        {
+          "selector": "#wf-search,[data-testid=worklist-status-filter],#wf-select,[data-testid=worklist-sort]",
+          "kind": "field",
+          "appearance": "field",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Filter und Sortierung"
+        },
+        {
+          "selector": "[data-testid=view-toggle],[data-testid=preview-row],summary",
+          "kind": "operation",
+          "appearance": "button",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Ansicht-Umschalter, Vorschau und Kennung der Tabellenzeile"
+        },
+        {
+          "selector": "[data-testid=open-row-title]",
+          "kind": "navigation",
+          "appearance": "record-link",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Zeilentitel cl-open-title der Tabellenansicht: flach, kein Kasten (Owner-Korrektur 1.1)"
+        },
+        {
+          "selector": "input.rowcheck,thead input",
+          "kind": "field",
+          "appearance": "field",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Zeilen- und Sammelauswahl"
+        }
+      ],
+      "excluded": [
+        {
+          "selector": ".v8-quick > button",
+          "reason": "Unsichtbare 6-px-Testhaken am Seitenrand (.v8-quick in static/css/clinic-v8.css); der bestehende Phone-Control-Floor in v8_browser_support.py nimmt sie ebenfalls aus. Designschuld: Haken entfernen oder ausblenden."
+        },
+        {
+          "selector": "tbody tr[tabindex]",
+          "reason": "Zeilen-Container mit Tastaturfokus (onRowKey, Zeilenpfeile); Öffnen-Ziel ist der Zeilentitel cl-open-title (klassifiziert). Zeile selbst trägt keine eigene Aktion."
+        },
+        {
+          "selector": "thead th",
+          "reason": "Sortierbare Spaltenköpfe liegen auf der Tabellenkopf-Fläche und haben im Inventar noch keine Rolle (Sortier-Steuerung). Schrift 11 px und Breite sind Designschuld DD-14 (CC-05b); hier nicht gemessen, bis die Rolle entschieden ist."
+        }
+      ],
+      "steps": [
+        {
+          "click": "[data-testid=worklist-table-toggle]"
+        },
+        {
+          "wait": ".cl-open-title"
+        }
+      ]
+    },
+    "diktat-detail": {
+      "type": "app",
+      "page": "P03",
+      "role": "author",
+      "scope": "body",
+      "readySelector": "[data-testid=clinic-detail-view]",
+      "viewports": [
+        "desktop-1440"
+      ],
+      "inventory": [
+        {
+          "selector": "a.brand-link",
+          "kind": "brand",
+          "appearance": "brand",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); templates/components/clinic-header.html brand-link"
+        },
+        {
+          "selector": "[data-testid=nav-recordings],[data-testid=nav-clinic-worklist]",
+          "kind": "navigation",
+          "appearance": "tab",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Hauptnavigation, Owner-Korrektur 1.1: flach mit Unterlinie"
+        },
+        {
+          "selector": "button.topavatar",
+          "kind": "account",
+          "appearance": "avatar",
+          "avatarSelector": ".topavatar",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Konto-Avatar, keine zweite Box"
+        },
+        {
+          "selector": "[data-testid^=clinic-dictation-link-]",
+          "kind": "navigation",
+          "appearance": "tab",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Reiter des Diktats (P03 record-tabs): Details, Prüfen und Freigeben, Ausgabe, Verarbeitung, Verlauf; Owner-Korrektur 1.1: flach, aktiver Reiter mit Akzentunterlinie"
+        },
+        {
+          "selector": "[data-testid=nav-clinic-new],button.button:not([data-testid=clinic-dictation-back]),summary.button",
+          "kind": "operation",
+          "appearance": "button",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Aktionen der Diktatansicht: Neue Aufnahme, Übernehmen und bearbeiten, Zusammenfassung/Verlauf aufklappen"
+        },
+        {
+          "selector": "[data-testid=clinic-dictation-back],[data-testid=clinic-dictation-worklist-link]",
+          "kind": "navigation",
+          "appearance": "plain",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Seitennavigation «Zurück zum Editor» und «In Arbeitsliste anzeigen»"
+        }
+      ],
+      "excluded": [
+        {
+          "selector": ".v8-quick > button",
+          "reason": "Unsichtbare 6-px-Testhaken am Seitenrand (.v8-quick in static/css/clinic-v8.css); der bestehende Phone-Control-Floor in v8_browser_support.py nimmt sie ebenfalls aus. Designschuld: Haken entfernen oder ausblenden."
+        }
+      ]
+    },
+    "diktat-verarbeitung": {
+      "type": "app",
+      "page": "P03",
+      "role": "author",
+      "scope": "body",
+      "readySelector": "[data-testid=clinic-detail-view]",
+      "viewports": [
+        "desktop-1440"
+      ],
+      "inventory": [
+        {
+          "selector": "a.brand-link",
+          "kind": "brand",
+          "appearance": "brand",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); templates/components/clinic-header.html brand-link"
+        },
+        {
+          "selector": "[data-testid=nav-recordings],[data-testid=nav-clinic-worklist]",
+          "kind": "navigation",
+          "appearance": "tab",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Hauptnavigation, Owner-Korrektur 1.1: flach mit Unterlinie"
+        },
+        {
+          "selector": "button.topavatar",
+          "kind": "account",
+          "appearance": "avatar",
+          "avatarSelector": ".topavatar",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Konto-Avatar, keine zweite Box"
+        },
+        {
+          "selector": "[data-testid^=clinic-dictation-link-]",
+          "kind": "navigation",
+          "appearance": "tab",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Reiter des Diktats (P03 record-tabs): Details, Prüfen und Freigeben, Ausgabe, Verarbeitung, Verlauf; Owner-Korrektur 1.1: flach, aktiver Reiter mit Akzentunterlinie"
+        },
+        {
+          "selector": "[data-testid=nav-clinic-new],button.button:not([data-testid=clinic-dictation-back]),summary.button",
+          "kind": "operation",
+          "appearance": "button",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Aktionen der Diktatansicht: Neue Aufnahme, Übernehmen und bearbeiten, Zusammenfassung/Verlauf aufklappen"
+        },
+        {
+          "selector": "[data-testid=clinic-dictation-back],[data-testid=clinic-dictation-worklist-link]",
+          "kind": "navigation",
+          "appearance": "plain",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Seitennavigation «Zurück zum Editor» und «In Arbeitsliste anzeigen»"
+        },
+        {
+          "selector": "[data-testid=reload]",
+          "kind": "operation",
+          "appearance": "button",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); «Aktualisieren» der Verarbeitungsansicht"
+        },
+        {
+          "selector": "#cjv-filter",
+          "kind": "field",
+          "appearance": "field",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Statusfilter der Verarbeitungsansicht"
+        }
+      ],
+      "excluded": [
+        {
+          "selector": ".v8-quick > button",
+          "reason": "Unsichtbare 6-px-Testhaken am Seitenrand (.v8-quick in static/css/clinic-v8.css); der bestehende Phone-Control-Floor in v8_browser_support.py nimmt sie ebenfalls aus. Designschuld: Haken entfernen oder ausblenden."
+        }
+      ],
+      "steps": [
+        {
+          "click": "[data-testid=clinic-dictation-link-jobs]"
+        },
+        {
+          "wait": "[data-testid=clinic-jobs-view]"
+        }
+      ]
+    }
+  }
+}

@@ -5,7 +5,7 @@ const RUBRICS = [
     'Teilnehmende', 'Themen', 'Besprochenes', 'Beschlüsse',
     'Aufgaben (wer, was, bis wann)', 'Offene Punkte', 'Nächster Termin',
 ];
-const ALL_EMPTY = 'In der Aufnahme wurden zu diesen Rubriken keine Angaben erkannt.';
+const ALL_EMPTY = 'In der Quelle wurden zu diesen Rubriken keine Angaben genannt.';
 
 function session(bodies) {
     return RUBRICS.map((title, index) => `### ${title}\n${bodies[index]}`).join('\n\n');
@@ -36,7 +36,7 @@ describe('displaySummary', () => {
         expect(shown).toContain('### Themen\nAlkoholentzug und letzter Konsum gestern.');
         expect(shown).toContain('### Beschlüsse\nDer Beschluss steht.');
         expect(shown).toContain('### Offene Punkte\nOffen bis Freitag.');
-        expect(shown).toContain('Nicht erwähnt: Teilnehmende, Besprochenes, Aufgaben (wer, was, bis wann), Nächster Termin');
+        expect(shown).toContain('In der Quelle nicht genannt: Teilnehmende, Besprochenes, Aufgaben (wer, was, bis wann), Nächster Termin');
         expect(shown).not.toContain(ALL_EMPTY);
         expect(shown).not.toContain('### Teilnehmende');
         expect(stored).toContain('### Teilnehmende');
@@ -49,7 +49,7 @@ describe('displaySummary', () => {
         expect(shown.startsWith(`### Teilnehmende\n${longBody}`)).toBe(true);
         expect(shown).toContain(longBody);
         expect(shown).toContain(
-            'Nicht erwähnt: Themen, Besprochenes, Beschlüsse, Aufgaben (wer, was, bis wann), Offene Punkte, Nächster Termin',
+            'In der Quelle nicht genannt: Themen, Besprochenes, Beschlüsse, Aufgaben (wer, was, bis wann), Offene Punkte, Nächster Termin',
         );
         expect(shown).not.toContain('### Themen');
     });
@@ -68,7 +68,7 @@ describe('displaySummary', () => {
         const shown = displaySummary(stored);
         expect(shown).toContain('### Risiko\nkeine Suizidgedanken');
         expect(shown).toContain('### Verlauf\nverneint');
-        expect(shown).toContain('Nicht erwähnt: Medikation');
+        expect(shown).toContain('In der Quelle nicht genannt: Medikation');
         expect(shown).not.toContain(ALL_EMPTY);
         const mixed = '### Risiko\nKeine Angaben, der Patient verneint Suizidgedanken.';
         expect(displaySummary(mixed)).toBe(mixed);
@@ -88,7 +88,7 @@ describe('displaySummary', () => {
         const shown = displaySummary(stored);
         expect(shown).toContain('### Offene Punkte\nunklar');
         expect(shown).toContain('### Nächster Termin\nfraglich');
-        expect(shown).toContain('Nicht erwähnt: Themen');
+        expect(shown).toContain('In der Quelle nicht genannt: Themen');
         const phrase = '### Offene Punkte\nunklar, ob der Termin bleibt; fraglich';
         expect(displaySummary(phrase)).toBe(phrase);
     });

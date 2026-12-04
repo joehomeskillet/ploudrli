@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
-    FILTER_ALL, JobsView, TEXT, createJobsViewController, errorText, failureCause, filterOptions, registerJobsView,
+    FILTER_ALL, JobsView, TEXT, createJobsViewController, errorText, failureCause, filterOptions, registerJobsView, stateTagClass,
 } from '../../../static/js/clinic/compose-jobs.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -134,6 +134,40 @@ describe('compose-jobs', () => {
         c.dispose();
         expect(await c.load()).toBeNull();
         expect(client.request).toHaveBeenCalledTimes(1);
+    });
+
+    it('ignores a second load while one runs and offers a clear reload retry after an error', async () => {
+        let release;
+        const pending = new Promise((resolve) => { release = resolve; });
+        const client = { request: vi.fn().mockReturnValueOnce(pending) };
+        const c = createJobsViewController({ client });
+        const first = c.load();
+        expect(await c.load()).toBeNull();
+        release(health([]));
+        await first;
+        expect(client.request).toHaveBeenCalledTimes(1);
+        expect(JobsView.template).toContain('c.text.reloadRetry');
+        expect(JobsView.template).toContain('data-testid="reload"');
+    });
+
+    it('marks running jobs with the info token, never a success tone, and sets no notice without an event', async () => {
+        expect(stateTagClass({ state: 'running' })).toBe('info');
+        expect(stateTagClass({ state: 'queued' })).toBe('info');
+        expect(stateTagClass({ state: 'completed' })).toBe('');
+        expect(stateTagClass({ state: 'failed' })).toBe('');
+        expect(JobsView.template).not.toMatch(/ui-success/);
+        const client = { request: vi.fn().mockResolvedValue(health([row(4)])) };
+        const c = createJobsViewController({ client, canRetry: true });
+        await c.load();
+        expect(c.state.value.notice).toBe('');
+    });
+
+    it('keeps retry buttons on the .small class (44 px in V8 CSS) and separates processing from work status', () => {
+        expect(JobsView.template).toContain('class="small"');
+        expect(JobsView.template).not.toMatch(/style="/);
+        expect(JobsView.template).toContain('data-testid="processing-scope"');
+        expect(JobsView.template).toContain(':aria-busy="c.state.value.loading');
+        expect(TEXT.runningNote).toContain('Arbeitsstand');
     });
 
     it('registers the component, needs a client and uses no storage or raw colours', () => {

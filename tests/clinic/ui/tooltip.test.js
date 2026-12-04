@@ -115,7 +115,8 @@ describe('primitives.css contract', () => {
         const m = css.match(/\.field:focus-visible,\s*\.btn:focus-visible,[^{]*\{([^}]*)\}/);
         expect(m).not.toBe(null);
         expect(m[1]).not.toMatch(/outline:\s*none/);
-        expect(m[1]).toMatch(/outline:\s*2px solid var\(--border-focus\)/);
+        // Owner design manifest 1.1 (DM-16): 3px focus ring through the --ui-focus-width token.
+        expect(m[1]).toMatch(/outline:\s*var\(--ui-focus-width, 3px\) solid var\(--border-focus\)/);
     });
 
     it('defines the tooltip style', () => {

@@ -64,13 +64,22 @@ describe('worklist list visuals', () => {
         expect(summary[0]).toContain('border: 1px solid var(--line)');
         expect(summary[0]).toContain('min-height: var(--ui-touch-min)');
         expect(summary[0]).not.toContain('underline');
-        const actions = HOSTED_CSS.split('\n').filter((line) => /\.cl-(open-title|preview|id-disclosure)/.test(line)).join('\n');
-        expect(actions).toContain('border:1px solid var(--line)');
-        expect(actions).toContain('background:var(--surface)');
-        expect(actions).toContain('text-decoration:none');
-        expect(actions).toContain('min-height:48px');
-        expect(actions).not.toContain('text-decoration:underline');
-        expect(actions).not.toContain('border:0');
+        const hosted = HOSTED_CSS.split('\n');
+        const buttons = hosted.filter((line) => /:is\(\.cl-preview,\.cl-id-disclosure>summary\)\{box-sizing/.test(line)).join('\n');
+        expect(buttons).toContain('border:1px solid var(--line)');
+        expect(buttons).toContain('background:var(--surface)');
+        expect(buttons).toContain('text-decoration:none');
+        expect(buttons).toContain('min-height:48px');
+        expect(buttons).not.toContain('text-decoration:underline');
+        expect(buttons).not.toContain('border:0');
+        // V1: the row title is flat text (DM-06); preview and identifier stay labelled buttons.
+        const title = hosted.filter((line) => /\.cl-open-title\{box-sizing/.test(line)).join('\n');
+        expect(title).toContain('border:0');
+        expect(title).toContain('background:transparent');
+        expect(title).toContain('min-height:48px');
+        expect(title).not.toContain('text-decoration:underline');
+        expect(HOSTED_CSS).toMatch(/\.cl-open-title:hover\{background:var\(--ui-hover\)\}/);
+        expect(HOSTED_CSS).toMatch(/\.worktable :is\(\[data-row\],\.cl-open-title,\.cl-preview,\.cl-id-disclosure>summary\):focus-visible/);
     });
 
     it('uses tokens only in the list stylesheet and the templates', () => {

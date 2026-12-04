@@ -81,7 +81,9 @@ export const TEXT = Object.freeze({
     axisAcceptance: 'Abnahme',
     axisOutput: 'Ausgabe',
     actions: 'Aktionen',
-    openEditor: 'Im Schreibplatz öffnen',
+    openEditor: 'Dokument bearbeiten',
+    detailsLink: 'Diktatdetails',
+    downloadReportText: 'Text herunterladen (TXT-Datei)',
     downloadOriginal: 'Originalaufnahme herunterladen',
     originalReady: 'Die Originalaufnahme wurde als Datei bereitgestellt.',
     originalFailed: 'Die Originalaufnahme konnte nicht heruntergeladen werden.',
@@ -603,17 +605,13 @@ const DetailBody = {
             if (typeof V.onBeforeUnmount === 'function') V.onBeforeUnmount(() => doc.removeEventListener('keydown', onDocKey));
         }
         if (typeof V.onBeforeUnmount === 'function') V.onBeforeUnmount(() => c.dispose());
-        const box = (name) => {
-            const s = surfaceOrNormal(name);
-            return { background: s.background, color: s.color, border: '1px solid ' + s.border };
-        };
         const workflowAxis = (axes) => (axes || []).find((a) => a.key === 'workflow') || {};
         // Header pill: the workflow status axis in the colour of the V8 status pills.
         const tone = (axes) => statusTone(workflowAxis(axes).value);
         const axisText = (axes) => workflowAxis(axes).text || TEXT.notAvailable;
         // Owner Q-UX-PANEL B4: the author's header line says where the dictation goes.
         const authorView = props.currentUser?.role === 'author';
-        return { c, parts, TEXT, box, tone, axisText, root, authorView, shellBack, historySummary, documentCard, goBack, assignmentVersion, metadataDone,
+        return { c, parts, TEXT, tone, axisText, root, authorView, shellBack, historySummary, documentCard, goBack, assignmentVersion, metadataDone,
             metadataHeading, showMetadata,
             status: c.status, message: c.message, leaseState: c.leaseState, onHistoryKey: c.onHistoryKey,
             leaseRun, beforeMetadataOpen, leaseActionError, leaseActionBusy };
@@ -626,24 +624,24 @@ const DetailBody = {
   </div>
 
   <p v-if="status === 'loading' && !c.data.value" role="status" aria-live="polite" class="note" data-testid="loading-state">{{ TEXT.loading }}</p>
-  <div v-if="status === 'denied'" role="alert" class="note" :style="box('error')" data-testid="denied-state">{{ message }}</div>
-  <div v-else-if="status === 'error'" role="alert" class="note" :style="box('error')" data-testid="load-error" style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
-    {{ message }}
-    <button type="button" class="secondary" @click="c.load()">{{ TEXT.retry }}</button>
+  <div v-if="status === 'denied'" role="alert" class="cl-alert" data-testid="denied-state">{{ message }}</div>
+  <div v-else-if="status === 'error'" role="alert" class="cl-alert" data-testid="load-error">
+    <span>{{ message }}</span>
+    <button type="button" class="button primary" @click="c.load()">{{ TEXT.retry }}</button>
   </div>
-  <div v-else-if="status === 'offline'" role="status" class="note warning" data-testid="offline-state" style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
-    {{ message }}
-    <button type="button" class="secondary" @click="c.load()">{{ TEXT.retry }}</button>
+  <div v-else-if="status === 'offline'" role="status" class="note warning flex flex-wrap items-center gap-2" data-testid="offline-state">
+    <span>{{ message }}</span>
+    <button type="button" class="button secondary" @click="c.load()">{{ TEXT.retry }}</button>
   </div>
 
-  <div v-if="status === 'protected'" style="max-width: 28rem">
+  <div v-if="status === 'protected'" class="max-w-md">
     <component :is="parts.Protection" :client="client"
                :dictation-id="dictationId" unlock-only @unlocked="c.load()" />
   </div>
   <template v-if="c.header()">
     <header class="record-detail-heading" data-testid="detail-header">
       <div>
-        <h1 id="cdv-title" tabindex="-1" style="font-weight: 700">{{ TEXT.title }}</h1>
+        <h1 id="cdv-title" tabindex="-1">{{ TEXT.title }}</h1>
         <p>{{ c.header().recordingTime }}</p>
         <p v-if="authorView || c.sentReport()" data-testid="detail-goes-to"><strong>{{ TEXT.goesTo }}:</strong> {{ c.header().goesTo }}</p>
         <p v-else>{{ TEXT.author }}: {{ c.header().author }} · {{ TEXT.pool }}: {{ c.header().pool }}</p>
@@ -658,7 +656,7 @@ const DetailBody = {
         </div>
         <div v-else-if="status === 'ready'" class="head-actions flex flex-wrap gap-2">
           <button type="button" class="button !min-h-12" data-testid="clinic-dictation-link-detail"
-                  @click="showMetadata()">Details</button>
+                  @click="showMetadata()">{{ TEXT.detailsLink }}</button>
           <button v-if="c.canDownloadOriginal()" type="button" class="button !min-h-12" :disabled="c.originalBusy.value"
                   data-testid="download-original" @click="c.downloadOriginal()">{{ TEXT.downloadOriginal }}</button>
           <slot v-if="c.data.value?.status_axes?.output === 'RELEASED'" name="report-output" />
@@ -678,7 +676,7 @@ const DetailBody = {
     </section>
 
     <div class="record-detail-grid">
-      <div style="display: grid; gap: 22px; align-content: start; min-width: 0">
+      <div class="flex flex-col gap-5 min-w-0">
         <section v-if="c.sentReport() && status === 'ready'" class="panel space-y-3" aria-labelledby="cdv-report-text" data-testid="detail-report-text">
           <h2 id="cdv-report-text" class="font-semibold">Text</h2>
           <p v-if="!c.reportText.value" role="status">Text wird geladen …</p>
@@ -688,7 +686,7 @@ const DetailBody = {
           </template>
           <template v-else-if="c.reportText.value.text.trim()">
             <p class="whitespace-pre-wrap break-words">{{ c.reportText.value.text }}</p>
-            <button type="button" class="button primary !min-h-12 whitespace-nowrap" @click="c.downloadReportText()">Text herunterladen</button>
+            <button type="button" class="button secondary !min-h-12" data-testid="download-report-text" @click="c.downloadReportText()">{{ TEXT.downloadReportText }}</button>
             <p v-if="c.downloadNotice.value" class="hint" role="status">{{ c.downloadNotice.value }}</p>
           </template>
           <p v-else-if="c.data.value?.asr_no_speech" role="status">Keine Sprache erkannt</p>
@@ -699,8 +697,8 @@ const DetailBody = {
         <DictationDocument ref="documentCard" :client="client" :dictation-id="dictationId"
                            :read-only="c.sentReport()" :recording-type="c.data.value?.recording_type || ''" :recording-time="c.data.value?.recording_time || null" />
         <section class="panel" :aria-label="TEXT.axes" data-testid="status-axes">
-          <h2 style="font-weight: 700">{{ TEXT.axes }}</h2>
-          <ul class="chiprow" style="list-style: none; margin: 0; padding: 0">
+          <h2 class="font-semibold">{{ TEXT.axes }}</h2>
+          <ul class="chiprow list-none m-0 p-0">
             <li v-for="axis in c.header().axes" :key="axis.key" :data-axis="axis.key" :data-value="axis.value" class="tag" :style="axis.style">
               <span>{{ axis.label }}:</span> {{ axis.text }}
             </li>
@@ -709,7 +707,7 @@ const DetailBody = {
 
         <section v-if="!c.sentReport()" class="panel v8-hosted" :aria-label="TEXT.actions" data-testid="actions">
           <h2 class="cl-sr-only">{{ TEXT.actions }}</h2>
-          <p v-if="c.leaseBlocksOpen()" role="note" class="hint" style="margin: 0">{{ TEXT.openBlocked }}</p>
+          <p v-if="c.leaseBlocksOpen()" role="note" class="hint m-0">{{ TEXT.openBlocked }}</p>
           <component :is="parts.Lease" v-if="leaseState" :state="leaseState" :run="leaseRun" :inert="leaseActionBusy" />
           <p v-if="leaseActionError" role="alert">{{ leaseActionError }}</p>
           <component :is="parts.Workflow"
@@ -738,7 +736,7 @@ const DetailBody = {
           <div class="metadata-pair"><dt>{{ TEXT.target }}</dt><dd data-testid="routing-target">{{ c.header().target }}</dd></div>
           <div class="metadata-pair">
             <dt>{{ TEXT.recordingTime }}</dt>
-            <dd data-testid="recording-time" style="min-width: 0; max-width: 100%">{{ c.header().recordingTime }}
+            <dd data-testid="recording-time" class="min-w-0 max-w-full">{{ c.header().recordingTime }}
               <span v-if="c.header().recordingFallback" class="tag wait" data-testid="fallback-mark"
                     style="display: block; white-space: normal; max-width: 100%; width: fit-content; margin: 6px 0 0 auto; text-align: left">{{ TEXT.fallbackMark }}</span>
             </dd>

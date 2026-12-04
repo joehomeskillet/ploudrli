@@ -83,8 +83,11 @@ def test_header_menus(browser, app_base, role_states, commit, path, role, size, 
         nav = header.get_by_test_id("clinic-primary-nav")
         expect(nav).to_be_visible()
         _contrast(nav.get_by_test_id("nav-recordings"), header)
-        assert header.evaluate(
-            "el => getComputedStyle(el).backgroundColor === getComputedStyle(el.querySelector('.brand-link')).backgroundColor")
+        # Freigabe V1 (owner correction 2026-12-04): the logo is free standing, no fill, border or shadow.
+        assert header.locator(".brand-link").evaluate(
+            "el => { const s = getComputedStyle(el); return s.backgroundColor === 'rgba(0, 0, 0, 0)' && s.borderTopWidth === '0px' && s.boxShadow === 'none'; }")
+        assert header.locator("[data-user-menu-toggle]").evaluate(
+            "el => { const s = getComputedStyle(el); return s.borderTopWidth === '0px' && s.borderRadius === '50%' || parseFloat(s.borderTopLeftRadius) >= 22; }")
         if path != "/":
             expect(nav.locator("[aria-current]")).to_have_count(0)
             expect(nav.get_by_role("link", name="Aufnahmen")).to_have_attribute("href", "/#/aufnahmen")

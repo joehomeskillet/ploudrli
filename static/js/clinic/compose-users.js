@@ -195,7 +195,7 @@ export const USERS_TEMPLATE = `
   <p v-else-if="state.forbidden" role="alert" class="note burgundy">{{ labels.denied }}</p>
   <template v-else>
     <nav class="tabs" :aria-label="labels.sections">
-      <button v-for="s in sections" :key="s.id" type="button" :id="'usr-sec-' + s.id" class="btn btn--ghost"
+      <button v-for="s in sections" :key="s.id" type="button" :id="'usr-sec-' + s.id" class="cadm-tab"
         :aria-current="state.active === s.id ? 'true' : 'false'"
         @click="select(s.id)">{{ s.label }}</button>
     </nav>

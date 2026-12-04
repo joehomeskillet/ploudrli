@@ -116,11 +116,11 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
     font-size: var(--fs-body);
 }
 /* Doubled .v8-ui beats the earlier clinic-v8.css button reset (specificity 0,4,1). */
-.v8-ui.v8-ui .clinic-list-page :is(button.record-list-link, button.record-refresh, .record-filter-actions button.quiet) {
+.v8-ui.v8-ui .clinic-list-page :is(button.record-list-link, button.record-refresh, .record-filter-actions button.quiet, .record-empty button.quiet, button.record-filter-chip) {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
+    gap: var(--ui-space-2);
     box-sizing: border-box;
     min-height: var(--ui-touch-min);
     max-width: 100%;
@@ -141,10 +141,32 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
     min-width: var(--ui-touch-min);
     padding: 0;
 }
-.v8-ui.v8-ui .clinic-list-page :is(button.record-list-link, button.record-refresh, .record-filter-actions button.quiet):hover:not(:disabled) {
+.v8-ui.v8-ui .clinic-list-page :is(button.record-list-link, button.record-refresh, .record-filter-actions button.quiet, .record-empty button.quiet, button.record-filter-chip):hover:not(:disabled) {
     background: var(--v8-s1);
     text-decoration: none;
 }
+.v8-ui.v8-ui .clinic-list-page :is(button.record-list-link, button.record-refresh, .record-empty button.quiet, button.record-filter-chip, .record-pending-shortcut, .cl-alert .btn, .cl-more .btn):focus-visible {
+    outline: var(--ui-focus-width) solid var(--ui-focus);
+    outline-offset: var(--ui-focus-offset);
+}
+/* Active criteria stay visible and removable one by one (DM-11); shared with the worklist filters. */
+.v8-ui .clinic-list-page .record-active-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ui-space-2);
+    margin: var(--ui-space-3) 0 0;
+    padding: 0;
+    list-style: none;
+}
+.v8-ui .clinic-list-page .record-active-filters > li { display: flex; min-width: 0; }
+.v8-ui.v8-ui .clinic-list-page button.record-filter-chip { font-size: var(--ui-font-control); }
+.v8-ui .clinic-list-page .record-filter-chip > span { min-width: 0; overflow-wrap: anywhere; text-align: start; }
+.v8-ui .clinic-list-page .record-pending-shortcut {
+    min-height: var(--ui-touch-min);
+    margin-block-end: var(--ui-space-4);
+    white-space: normal;
+}
+.v8-ui .clinic-list-page .cl-more .btn { min-height: var(--ui-touch-min); }
 .v8-ui .clinic-list-page .record-sort select { width: auto; appearance: auto; padding-inline: var(--ui-space-1); }
 .v8-ui .clinic-list-page .record-refresh:is(:disabled, [aria-disabled=true]) { opacity: .55; }
 .v8-ui .clinic-list-page .record-empty {
@@ -157,6 +179,8 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
 }
 .v8-ui .clinic-list-page .record-empty-icon { color: var(--v8-text-2); font-size: 1.4rem; }
 .v8-ui .clinic-list-page .record-empty :is(h2, p) { margin-block: 0; }
+.v8-ui .clinic-list-page .record-empty h2 { font-size: var(--ui-font-h2); font-weight: var(--ui-weight-semibold); }
+.v8-ui .clinic-list-page .record-empty p { font-size: var(--ui-font-control); max-width: var(--ui-read-max); }
 .v8-ui #crv-pending-title { scroll-margin-block-start: var(--ui-space-2); }
 .v8-ui #crv-pending-title:focus { outline: 2px solid var(--v8-text); outline-offset: 2px; }
 
@@ -172,7 +196,8 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
     padding-block: var(--ui-space-2);
     border-block-end: 1px solid var(--v8-line-2);
     color: var(--v8-text-2);
-    font-weight: 650;
+    font-size: var(--ui-font-control);
+    font-weight: var(--ui-weight-semibold);
 }
 .v8-ui .clinic-list-page .date-group { margin: 0; }
 .v8-ui .clinic-list-page .date-heading {
@@ -184,7 +209,7 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
 .v8-ui .clinic-list-page .date-heading :is(h2, .date-caption, .group-count) { font-size: var(--fs-body); }
 .v8-ui .clinic-list-page .record-group-list { border: 0; border-radius: 0; box-shadow: none; overflow: visible; }
 .v8-ui .clinic-list-page .recording-row {
-    min-height: 79px;
+    min-height: var(--ui-row-min);
     padding-block: var(--ui-space-3);
     border: 0;
     border-block-end: 1px solid var(--v8-line-2);
@@ -210,15 +235,20 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
 .v8-ui .clinic-list-page .record-duration { grid-area: duration; text-align: end; }
 .v8-ui .clinic-list-page .record-row-grid > :is(.record-time, .record-duration) {
     font-size: inherit;
+    font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
-.v8-ui .clinic-list-page .record-title { font-size: 1rem; font-weight: 700; }
+.v8-ui .clinic-list-page .record-title { font-size: var(--ui-font-body); font-weight: var(--ui-weight-semibold); }
 .v8-ui .clinic-list-page :is(.record-title, .record-subtitle) {
     white-space: normal;
     overflow: visible;
 }
 .v8-ui .clinic-list-page .record-subtitle { color: var(--v8-text-2); font-size: var(--fs-body); }
-.v8-ui .clinic-list-page .record-subtitle > i { margin-inline-end: var(--ui-space-1); }
+.v8-ui .clinic-list-page .record-subtitle > i,
+.v8-ui .clinic-list-page .record-processing > i { margin-inline-end: var(--ui-space-1); }
+/* Processing is its own statement in the subtitle line: icon + text, informational tone while running. */
+.v8-ui .clinic-list-page .record-processing { display: inline-block; max-width: 100%; }
+.v8-ui .clinic-list-page .record-processing.is-active { color: var(--ui-info); }
 .v8-ui .clinic-list-page .record-subtitle-item {
     display: inline-block;
     max-width: 100%;
@@ -242,6 +272,8 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
     overflow-wrap: anywhere;
 }
 .v8-ui .clinic-list-page .record-status::before { content: none; }
+/* The status dot is a flex item; a squeezed table cell otherwise renders the empty ::before as a stray comma. */
+.v8-ui .clinic-worklist-view .worktable .status::before { flex: none; }
 
 @media (min-width: 1200px) {
     .v8-ui .content:has(> .clinic-list-page) { --list-inset: var(--ui-space-8); }
@@ -305,9 +337,9 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
     width: fit-content;
     min-height: var(--ui-touch-min);
     min-width: var(--ui-touch-min);
-    padding: 0 12px;
+    padding: 0 var(--ui-space-3);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--ui-radius-sm);
     background: var(--surface);
     color: var(--text-secondary);
     font-size: var(--fs-meta);
@@ -726,15 +758,22 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
 }
 .cl-state__title { font-size: var(--fs-subhead); font-weight: 600; color: var(--text-primary); margin: 0; }
 .cl-state__body { margin: 0; font-size: var(--fs-meta); max-width: 40ch; }
+/* The one error banner: danger tokens, the retry action stays a visible button. */
 .cl-alert {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--sp-2) var(--sp-3);
-    padding: var(--sp-3) var(--sp-4);
-    border-radius: var(--radius-md);
-    font-size: var(--fs-meta);
+    gap: var(--ui-space-2) var(--ui-space-3);
+    padding: var(--ui-space-3) var(--ui-space-4);
+    border: 1px solid var(--ui-danger);
+    border-radius: var(--ui-radius-sm);
+    background: var(--ui-danger-bg);
+    margin-block-end: var(--ui-space-3);
+    color: var(--ui-danger);
+    font-size: var(--ui-font-control);
+    font-weight: var(--ui-weight-body);
 }
+.cl-alert .btn { min-height: var(--ui-touch-min); }
 
 /* ---- Detail preview ---------------------------------------------------------------------- */
 

@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "readyForExecution": true,
+  "inventoryEvidence": "UI-Pfade aus dem Repository: templates/ (Jinja/Vue-Markup), static/css/ (Handgeschriebenes CSS; tailwind.css ist gebauter Output und ausgenommen), static/js/ (Browser-Module, Vue-Templates in JS). static/vendor ist ein Symlink auf fremden Code und ausgenommen.",
+  "tokenFiles": [
+    "static/css/tokens.css"
+  ],
+  "uiRoots": [
+    "templates",
+    "static/css",
+    "static/js"
+  ],
+  "extensions": [
+    ".html",
+    ".css",
+    ".js"
+  ],
+  "excludes": [
+    "static/css/tailwind.css",
+    "static/vendor/",
+    ".test.js"
+  ],
+  "exceptionsFile": "scripts/design/design-exceptions.json",
+  "outFile": "scripts/design/out/design-lint-report.json"
+}

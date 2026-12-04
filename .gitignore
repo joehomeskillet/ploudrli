@@ -18,6 +18,9 @@ docker-compose.yml
 changes.txt
 
 !README.md
+!/CLAUDE.md
+!/GEMINI.md
+!/DESIGN.md
 !CLA.md
 !CONTRIBUTING.md
 !.github/CLA-SETUP.md
