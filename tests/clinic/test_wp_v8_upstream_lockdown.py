@@ -150,13 +150,14 @@ def test_account_has_no_speakr_organize_or_template_tabs(clinic_pages, upstream_
 def test_account_offers_the_ploudrli_source_and_keeps_the_speakr_attribution(clinic_pages, upstream_pages):
     # ACC-01: AGPL-3.0 §13 source offer, Speakr attribution, no Speakr branding or upstream
     # placeholders, no AI-token usage row.
+    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     for pages in (clinic_pages, upstream_pages):
         body = pages["/account"]
         for absent in ("Speakr v", "Speakr ${data.version}", "Acme", "Software Engineer", "KI-Tokens",
                        "account.aiTokensMonth", "account.companyPlaceholder",
                        "account.jobTitlePlaceholder", "hub.docker.com", "murtaza-nasir.github.io"):
             assert absent not in body, absent
-        for present in ('id="about-source-link" href="https://github.com/joehomeskillet/ploudrli"',
+        for present in (f'id="about-source-link" href="https://github.com/joehomeskillet/ploudrli/tree/{commit}"',
                         'id="about-handbook-link" href="https://joehomeskillet.github.io/ploudrli/de/"',
                         'href="https://github.com/murtaza-nasir/speakr"', "Version 0.11.1", "AGPL-3.0",
                         "Ploudrli ${data.version}"):

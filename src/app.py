@@ -409,7 +409,7 @@ from src.tasks.processing import (
 # Import configuration helpers
 from src.clinic.asset_version import clinic_asset_version
 from src.clinic import error_pages as _clinic_errors
-from src.config.version import get_version
+from src.config.version import get_source_url, get_version
 
 # Initialize Flask-Login and other extensions
 login_manager = LoginManager()
@@ -632,10 +632,12 @@ def inject_now():
 # Templates use this value for static URLs and the service worker cache. Clinic images
 # can change those assets between upstream releases. The visible product version stays in get_version().
 _app_version = get_version()
+_source_url = get_source_url()
 
 @app.context_processor
 def inject_app_version():
-    return {'app_version': clinic_asset_version(_app_version, app.static_folder)}
+    return {'app_version': clinic_asset_version(_app_version, app.static_folder),
+            'source_url': _source_url}
 
 from src.utils.i18n_bootstrap import i18n_bootstrap as _i18n_bootstrap
 

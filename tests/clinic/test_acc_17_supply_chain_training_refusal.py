@@ -276,8 +276,6 @@ def test_t_057_licenses_hashes_dependency_scan_and_unresolved_pin(sealed_model_b
     assert "pip-audit --disable-pip --require-hashes" in audit
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="templates/account.html links the repository root without the running fork commit")
 def test_t_057_source_offer_identifies_this_fork_commit(local_user):
     client, _ = local_user
     page = client.get("/account")
