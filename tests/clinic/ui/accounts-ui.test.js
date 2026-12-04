@@ -65,6 +65,19 @@ describe('accounts admin', () => {
         expect(c.state.draft.id).toBe(7);
     });
 
+    it('submitting a new account closes the form and names the next step', async () => {
+        const { c } = await loaded([row(7)], () => ok({ id: 7 }));
+        c.startCreate();
+        Object.assign(c.state.draft, { username: ' neu ', email: 'neu@example.invalid' });
+        expect(await c.confirm()).toBe(true);
+        expect(c.state.draft).toBeNull();
+        expect(c.state.notice).toBe(LABELS.created('neu'));
+        c.startEdit(7);
+        expect(c.state.notice).toBe('');
+        expect(await c.confirm()).toBe(true);
+        expect(c.state.notice).toBe('');
+    });
+
     it('Apply keeps the editor open, OK closes it, Cancel discards edits', async () => {
         const { c, client } = await loaded([row(1)]);
         c.startEdit(1);

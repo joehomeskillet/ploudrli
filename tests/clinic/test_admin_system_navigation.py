@@ -112,8 +112,10 @@ def test_account_form_has_one_primary_action(live_server, browser):
     expect(primary).to_have_text(["Konto anlegen"])
 
     create.click()
-    expect(primary).to_have_text(["Speichern und schliessen"])
-    expect(create).to_be_visible()
+    expect(primary).to_have_text(["Konto anlegen"])
+    form = users.get_by_role("form", name="Neues Konto")
+    expect(form.locator(".cadm-form__actions button")).to_have_text(["Konto anlegen", "Abbrechen"])
+    expect(create).to_have_count(1)
 
     users.get_by_role("button", name="Abbrechen", exact=True).click()
     expect(primary).to_have_text(["Konto anlegen"])

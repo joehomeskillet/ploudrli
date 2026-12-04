@@ -186,7 +186,7 @@ export const USERS_TEMPLATE = `
 <div class="clinic-users-view v8-page v8-admin-page" data-testid="clinic-users-view">
   <div class="pagehead">
     <h1>{{ labels.title }}</h1>
-    <div v-if="accounts.loaded && !state.denied && !state.forbidden && state.active !== 'statistics'" class="head-actions">
+    <div v-if="accounts.loaded && !state.denied && !state.forbidden && state.active !== 'statistics' && !(state.active === 'accounts' && accounts.draft?.mode === 'create')" class="head-actions">
       <button type="button" :class="state.active === 'accounts' && accounts.draft ? 'btn btn--ghost' : 'primary'"
         :disabled="accounts.busy" @click="startCreate">Konto anlegen</button>
     </div>

@@ -339,7 +339,7 @@ def test_t_009_activate_log_in_send_sign_out_and_disable(local_app, offline_brow
         login(admin, base, ADMIN)
         row = account_row(admin, base, NEW_AUTHOR)
         expect(row.get_by_role("cell", name="Aktivierung ausstehend", exact=True)).to_be_visible()
-        row.get_by_role("button", name=f"Einmalcode ausstellen: {NEW_AUTHOR}").click()
+        row.get_by_role("button", name=f"Passwort: {NEW_AUTHOR}").click()
         code = admin.locator(".cadm-code output").inner_text(timeout=5000)
         assert code.strip()
 
