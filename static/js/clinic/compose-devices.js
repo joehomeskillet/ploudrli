@@ -9,6 +9,7 @@
  *   registerDevicesView(app)  app.component('clinic-devices-view', DevicesView)
  */
 
+import { readDirectory } from './account-pages.js';
 import { formatMoment } from './compose-archive.js';
 import {
     assignmentError, authorMismatchText, filterDevices, firmwareText, jobPhrase, personLabel, profileDraft,
@@ -25,6 +26,8 @@ function message(res) {
     return (res && res.message) || 'Das hat nicht geklappt.';
 }
 
+const UNNAMED_PERSON = 'Person ohne Anzeigenamen';
+
 /**
  * @param {{client: object, adminClient?: object, reactive?: Function}} deps
  */
@@ -35,6 +38,7 @@ export function createDevicesController(deps) {
         phase: 'loading', error: '', items: [], readOnly: false, query: '', deviations: false,
         selectedId: null, detail: null, detailPhase: '', detailError: '', tab: 'assign',
         kind: 'personal', userIds: [], users: [], usersError: '', usersLoading: false, labelDraft: '',
+        userQuery: '', userChoice: null,
         draft: profileDraft(null), dialog: null, formError: '', notice: '', busy: false,
     });
 
@@ -63,19 +67,24 @@ export function createDevicesController(deps) {
             return;
         }
         state.usersLoading = true;
-        const res = await deps.adminClient.request('/admin/users?per_page=1000');
+        const res = await readDirectory(deps.adminClient);
         state.usersLoading = false;
         if (res.outcome !== 'ok') {
             state.usersError = 'Die Personenliste konnte nicht geladen werden.';
             return;
         }
-        state.users = (((res.data && res.data.users) || [])).filter((user) => user && user.status !== 'disabled' && user.status !== 'locked');
+        state.users = res.data.users
+            .filter((user) => user && user.status !== 'disabled' && user.status !== 'locked')
+            .map((user) => ({ id: user.id, name: user.name?.trim() || UNNAMED_PERSON }))
+            .sort((a, b) => a.name.localeCompare(b.name, 'de-CH'));
     }
 
     function fill(detail) {
         const ids = (detail.assignments || []).map((row) => row.user_id);
         state.kind = detail.assignment_kind || (ids.length > 1 ? 'shared' : 'personal');
         state.userIds = ids;
+        state.userQuery = '';
+        state.userChoice = null;
         state.labelDraft = detail.label || '';
         state.draft = profileDraft(detail);
     }
@@ -100,7 +109,7 @@ export function createDevicesController(deps) {
         state.detailPhase = 'ready';
         state.tab = 'assign';
         fill(res.data);
-        if (!state.readOnly && !state.users.length && !state.usersError) await loadUsers();
+        if (!state.readOnly && !state.users.length && !state.usersError && !state.usersLoading) await loadUsers();
     }
 
     function closeDevice() {
@@ -114,26 +123,43 @@ export function createDevicesController(deps) {
     function setKind(kind) {
         state.kind = kind;
         if (kind === 'personal' && state.userIds.length > 1) state.userIds = state.userIds.slice(0, 1);
+        state.formError = '';
     }
 
-    function toggleUser(id) {
-        if (state.kind === 'personal') {
-            state.userIds = state.userIds.length === 1 && state.userIds[0] === id ? [] : [id];
-            return;
-        }
-        const next = new Set(state.userIds);
-        if (next.has(id)) next.delete(id);
-        else next.add(id);
-        state.userIds = [...next];
+    function userChoices() {
+        const query = state.userQuery.trim().toLocaleLowerCase('de-CH');
+        return state.users.filter(({ id, name }) => !state.userIds.includes(id)
+            && name.toLocaleLowerCase('de-CH').includes(query));
+    }
+
+    function selectedUsers() {
+        return state.userIds.map((id) => {
+            const entry = state.users.find((user) => user.id === id);
+            const assigned = state.detail?.assignments?.find((row) => row.user_id === id);
+            return { id, name: entry?.name || assigned?.display_name || UNNAMED_PERSON };
+        });
+    }
+
+    function chooseUser() {
+        const id = state.userChoice;
+        if (!userChoices().some((user) => user.id === id)) return;
+        state.userIds = state.kind === 'personal' ? [id] : [...state.userIds, id];
+        state.userChoice = null;
+        state.userQuery = '';
+        state.formError = '';
+    }
+
+    function removeUser(id) {
+        state.userIds = state.userIds.filter((userId) => userId !== id);
+        state.formError = '';
     }
 
     function askAssign() {
         const error = assignmentError(state.kind, state.userIds);
         state.formError = error;
         if (error || state.readOnly) return;
-        const names = state.users.filter((user) => state.userIds.includes(user.id)).map((user) => user.username);
         const who = state.kind === 'personal'
-            ? (names[0] || 'die gewählte Person')
+            ? selectedUsers()[0].name
             : (state.userIds.length ? `diese ${state.userIds.length} Personen` : 'niemanden');
         state.dialog = {
             type: 'assign',
@@ -269,7 +295,8 @@ export function createDevicesController(deps) {
         const saved = profileDraft(state.detail);
         const draft = state.draft;
         return saved.name !== draft.name || saved.authors !== draft.authors || saved.defaultAuthor !== draft.defaultAuthor
-            || saved.encryption !== draft.encryption || Number(saved.minutes) !== Number(draft.minutes);
+            || state.detail.desired.settings?.recording_encryption?.enabled === true
+            || Number(saved.minutes) !== Number(draft.minutes);
     };
 
     return {
@@ -279,7 +306,8 @@ export function createDevicesController(deps) {
         openDevice,
         closeDevice,
         setKind,
-        toggleUser,
+        chooseUser,
+        removeUser,
         askAssign,
         askLabel,
         askProfile,
@@ -290,6 +318,8 @@ export function createDevicesController(deps) {
             state.deviations = false;
         },
         get visible() { return filterDevices(state.items, state.query, state.deviations); },
+        get userChoices() { return userChoices(); },
+        get selectedUsers() { return selectedUsers(); },
         get rows() { return state.detail ? settingRows(state.detail) : []; },
         get firmware() { return firmwareText(state.detail); },
         get assignDirty() { return assignDirty(); },
@@ -301,7 +331,6 @@ export function createDevicesController(deps) {
         jobPhrase,
         when: (value) => formatMoment(value) || '—',
         title: (device) => (device && (device.label || device.serial || device.device_type)) || 'Gerät',
-        pressed: (id) => state.userIds.includes(id),
     };
 }
 

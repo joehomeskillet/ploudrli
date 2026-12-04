@@ -119,7 +119,6 @@ export function profileDraft(device) {
         name: (device && device.desired && device.desired.name) || '',
         authors: authors.join(', '),
         defaultAuthor: (settings.author_list && settings.author_list.default) || '',
-        encryption: !!(settings.recording_encryption && settings.recording_encryption.enabled),
         minutes: (settings.power_saving && settings.power_saving.standby_after_minutes) || 15,
     };
 }
@@ -142,7 +141,7 @@ export function settingsFromDraft(draft) {
         name,
         settings: {
             author_list: { authors, default: authors.length ? standard : null },
-            recording_encryption: { enabled: !!source.encryption },
+            recording_encryption: { enabled: false },
             power_saving: { standby_after_minutes: minutes },
         },
     };
@@ -273,38 +272,66 @@ export const DEVICES_TEMPLATE = `
         <button type="button" class="cadm-tab" data-testid="device-tab-history" :aria-current="c.state.tab === 'history' ? 'true' : null" @click="c.state.tab = 'history'">Verlauf</button>
       </nav>
       <p v-if="c.state.formError && !c.state.dialog" class="note warning" role="alert">{{ c.state.formError }}</p>
-      <section v-if="c.state.tab === 'assign'" aria-label="Zuordnung">
-        <p class="hint">Aufnahmen von diesem Gerät gehen an diese Person. Die Zuordnung gibt keine zusätzlichen Rechte.</p>
+      <section v-if="c.state.tab === 'assign'" class="max-w-xl" aria-label="Zuordnung">
+        <p class="hint">Aufnahmen von diesem Gerät gehen an die zugeordneten Personen. Die Zuordnung gibt keine zusätzlichen Rechte.</p>
         <p v-if="c.state.detail.author_mismatch" class="hint" data-testid="device-author-mismatch">{{ c.authorMismatchText(c.state.detail) }}</p>
-        <label class="field">Art
-          <select :value="c.state.kind" data-testid="device-kind" @change="c.setKind($event.target.value)" :disabled="c.state.readOnly">
+        <label class="field"><span>Art</span>
+          <select ref="deviceKind" :value="c.state.kind" data-testid="device-kind" @change="c.setKind($event.target.value)" :disabled="c.state.readOnly">
             <option value="personal">Eine Person</option>
-            <option value="shared">Mehrere Personen</option>
+            <option value="shared">Geteilt (mehrere Personen)</option>
           </select>
         </label>
-        <p v-if="c.state.usersLoading" role="status">Personen werden geladen …</p>
-        <p v-else-if="c.state.usersError" class="note warning" role="status">{{ c.state.usersError }}</p>
-        <p v-else-if="!c.state.users.length" class="hint">Keine Personen vorhanden.</p>
-        <ul v-else class="stack">
-          <li v-for="user in c.state.users" :key="user.id">
-            <button type="button" class="button" :aria-pressed="c.pressed(user.id) ? 'true' : 'false'" :disabled="c.state.readOnly" @click="c.toggleUser(user.id)">{{ user.username }} {{ c.pressed(user.id) ? 'ausgewählt' : 'auswählen' }}</button>
+        <h2 id="device-selected-title">Ausgewählt</h2>
+        <ul v-if="c.selectedUsers.length" class="list-none space-y-2 mb-4" aria-labelledby="device-selected-title">
+          <li v-for="person in c.selectedUsers" :key="person.id" class="actions">
+            <strong class="min-w-0 break-words">{{ person.name }}</strong>
+            <button v-if="!c.state.readOnly" type="button" class="button" :aria-label="person.name + ' entfernen'"
+              @click="c.removeUser(person.id); ($refs.devicePersonSearch || $refs.deviceKind).focus()">Entfernen</button>
           </li>
         </ul>
-        <button v-if="!c.state.readOnly && c.assignDirty && !c.state.usersError" type="button" class="button primary" data-testid="device-assign-save" @click="c.askAssign()">Zuordnung speichern</button>
+        <p v-else class="hint">Noch niemand ausgewählt.</p>
+        <template v-if="!c.state.readOnly">
+          <p v-if="c.state.usersLoading" role="status">Personen werden geladen …</p>
+          <p v-else-if="c.state.usersError" class="note warning" role="status">{{ c.state.usersError }}</p>
+          <p v-else-if="!c.state.users.length" class="hint">Keine Personen vorhanden.</p>
+          <template v-else>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4">
+              <label class="field min-w-0 mb-0"><span>Person suchen</span>
+                <input ref="devicePersonSearch" v-model="c.state.userQuery" type="search" autocomplete="off" @input="c.state.userChoice = null">
+              </label>
+              <label class="field min-w-0 mb-0"><span>Person</span>
+                <select v-model="c.state.userChoice" class="min-w-0" :disabled="!c.userChoices.length">
+                  <option :value="null" disabled>Bitte auswählen</option>
+                  <option v-for="person in c.userChoices" :key="person.id" :value="person.id">{{ person.name }}</option>
+                </select>
+              </label>
+            </div>
+            <p v-if="!c.userChoices.length" class="hint" role="status">{{ c.state.userQuery.trim() ? 'Keine passende Person gefunden.' : 'Keine weiteren Personen vorhanden.' }}</p>
+          </template>
+        </template>
+        <div v-if="!c.state.readOnly" class="actions">
+          <button v-if="c.state.users.length" type="button" class="button" :disabled="c.state.userChoice === null"
+            @click="c.chooseUser(); $refs.devicePersonSearch.focus()">{{ c.state.kind === 'shared' ? 'Hinzufügen' : 'Auswählen' }}</button>
+          <button v-if="c.assignDirty && !c.state.usersError" type="button" class="button primary" data-testid="device-assign-save" @click="c.askAssign()">Zuordnung speichern</button>
+        </div>
       </section>
       <section v-else-if="c.state.tab === 'settings'" aria-label="Einstellungen">
-        <div class="keyvalues">
-          <div v-for="row in c.rows" :key="row.key"><dt>{{ row.label }}</dt><dd>Vorgabe {{ row.desired }} · Gerät {{ row.actual }} · {{ row.match }}</dd></div>
+        <dl class="keyvalues">
+          <div v-for="row in c.rows" :key="row.key">
+            <dt>{{ row.key === 'recording_encryption' ? 'Verschlüsselung: aus' : row.label }}</dt>
+            <dd v-if="row.key === 'recording_encryption'">
+              <span>Gerät: {{ row.match === 'Kann dieses Gerät nicht' ? row.match : row.actual }}</span>
+              <span v-if="row.desired === 'Ein'" class="block">Gespeicherte Vorgabe: Ein</span>
+            </dd>
+            <dd v-else>Vorgabe {{ row.desired }} · Gerät {{ row.actual }} · {{ row.match }}</dd>
+          </div>
           <div><dt>Gerätesoftware</dt><dd>Vorgabe {{ c.firmware.want }} · Gerät {{ c.firmware.have }} · {{ c.firmware.status }}</dd></div>
-        </div>
-        <p v-if="c.state.draft.encryption && c.state.detail.secret_set === false" class="hint">Noch kein Kennwort hinterlegt. Der Wert wird hier nicht angezeigt.</p>
-        <p class="hint">Die Verschlüsselung wird nur angezeigt. Ob sie das Gerät erreicht, entscheidet der Anschluss am Südhang-Computer.</p>
+        </dl>
         <template v-if="!c.state.readOnly">
           <label class="field">Name der Vorgabe<input v-model="c.state.draft.name" type="text" data-testid="device-profile-name" autocomplete="off"></label>
           <label class="field">Autorenkürzel<input v-model="c.state.draft.authors" type="text" data-testid="device-authors" autocomplete="off" placeholder="Zum Beispiel AB, CD"></label>
           <label class="field">Standardkürzel<input v-model="c.state.draft.defaultAuthor" type="text" autocomplete="off"></label>
           <p class="hint">Bei einem persönlichen Gerät das Kürzel der zugeordneten Person eintragen.</p>
-          <button type="button" class="button" data-testid="device-encryption" :aria-pressed="c.state.draft.encryption ? 'true' : 'false'" @click="c.state.draft.encryption = !c.state.draft.encryption">{{ c.state.draft.encryption ? 'Verschlüsselung ausschalten' : 'Verschlüsselung einschalten' }}</button>
           <label class="field">Energiesparen
             <select v-model="c.state.draft.minutes" data-testid="device-minutes">
               <option :value="5">5 Minuten</option>
@@ -324,17 +351,27 @@ export const DEVICES_TEMPLATE = `
       </section>
     </template>
   </template>
-  <dialog ref="dlg" class="panel oc-save-dialog" data-testid="device-dialog" @cancel.prevent="c.closeDialog">
-    <h2>{{ c.state.dialog && c.state.dialog.title }}</h2>
-    <p>{{ c.state.dialog && c.state.dialog.text }}</p>
-    <label v-if="c.state.dialog && c.state.dialog.type === 'label'" class="field">Bezeichnung
-      <input v-model="c.state.labelDraft" type="text" data-testid="device-label" autocomplete="off">
-    </label>
-    <p v-if="c.state.formError && c.state.dialog" class="note warning" role="alert">{{ c.state.formError }}</p>
-    <div class="actions">
-      <button type="button" class="button primary" data-testid="device-dialog-confirm" :disabled="c.state.busy" @click="c.confirmDialog()">{{ c.state.dialog && c.state.dialog.confirm }}</button>
-      <button type="button" class="button" data-testid="device-dialog-cancel" @click="c.closeDialog()">Abbrechen</button>
-    </div>
+  <dialog ref="dlg" class="clinic-dialog" data-testid="device-dialog" aria-labelledby="device-dialog-title" @cancel.prevent="c.closeDialog">
+    <header class="clinic-dialog__head">
+      <div class="clinic-dialog__titles"><h2 id="device-dialog-title" class="clinic-dialog__title">{{ c.state.dialog && c.state.dialog.title }}</h2></div>
+      <button type="button" class="button clinic-dialog__close" aria-label="Dialog schliessen" @click="c.closeDialog()"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+    </header>
+    <form :aria-busy="c.state.busy" @submit.prevent="c.confirmDialog()">
+      <div class="clinic-dialog__body">
+        <p>{{ c.state.dialog && c.state.dialog.text }}</p>
+        <div v-if="c.state.dialog && c.state.dialog.type === 'label'" class="clinic-dialog__field">
+          <label for="device-dialog-label">Bezeichnung</label>
+          <input id="device-dialog-label" class="input" v-model="c.state.labelDraft" type="text" data-testid="device-label" autofocus autocomplete="off">
+        </div>
+        <p v-if="c.state.formError && c.state.dialog" class="clinic-dialog__error" role="alert">{{ c.state.formError }}</p>
+      </div>
+      <footer class="clinic-dialog__foot">
+        <div class="clinic-dialog__actions">
+          <button type="button" class="button" data-testid="device-dialog-cancel" @click="c.closeDialog()">Abbrechen</button>
+          <button type="submit" class="button accent" data-testid="device-dialog-confirm" :autofocus="!!c.state.dialog && c.state.dialog.type !== 'label'" :disabled="c.state.busy">{{ c.state.dialog && c.state.dialog.confirm }}</button>
+        </div>
+      </footer>
+    </form>
   </dialog>
 </section>
 `;

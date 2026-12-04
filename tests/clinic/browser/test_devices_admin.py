@@ -21,6 +21,7 @@ KNOWN = "22222222-2222-4222-8222-222222222222"
 FRESH = "11111111-1111-4111-8111-111111111111"
 SHARED = "33333333-3333-4333-8333-333333333333"
 SOUTH = "44444444-4444-4444-8444-444444444444"
+LONG_NAME = "Denise-Maria von der Beispielstrasse"
 
 
 def _item(**extra) -> dict:
@@ -97,30 +98,47 @@ def _detail(device_id: str) -> dict:
 
 
 def _install(page, captured: list) -> None:
+    accounts = [
+        {"id": 7, "username": "anna", "name": "Anna Beispiel", "status": "active"},
+        {"id": 8, "username": "bn", "name": "Benno Beispiel", "status": "active"},
+        {"id": 10, "username": "weg", "name": "Gesperrt Beispiel", "status": "disabled"},
+        {"id": 11, "username": "dm", "name": LONG_NAME, "status": "active"},
+    ]
+    changes = {}
+
     def users(route):
-        route.fulfill(status=200, content_type="application/json", body=json.dumps({"users": [
-            {"id": 7, "username": "anna", "status": "active"},
-            {"id": 8, "username": "benno", "status": "active"},
-            {"id": 10, "username": "weg", "status": "disabled"},
-        ], "pagination": {"page": 1, "per_page": 1000, "total": 3}}))
+        route.fulfill(status=200, content_type="application/json", body=json.dumps({
+            "users": accounts, "pagination": {"page": 1, "per_page": 15, "total": len(accounts), "total_pages": 1},
+        }))
 
     def devices(route):
         path = route.request.url.split("?", 1)[0]
         method = route.request.method
         if path.endswith("/admin/clinic/devices"):
             route.fulfill(status=200, content_type="application/json", body=json.dumps({
-                "items": _devices(), "count": 4, "read_only": False,
+                "items": [item | changes.get(item["device_id"], {}) for item in _devices()],
+                "count": 4, "read_only": False,
             }))
             return
         if path.endswith("/assignments") and method == "PUT":
-            captured.append(json.loads(route.request.post_data or "{}"))
+            device_id = path.split("/")[-2]
+            payload = json.loads(route.request.post_data or "{}")
+            captured.append(payload)
+            rows = [
+                {"user_id": user_id, "display_name": next(row["name"] for row in accounts if row["id"] == user_id),
+                 "kind": payload["kind"], "valid_from": "2026-12-04T09:45:00Z"}
+                for user_id in payload["user_ids"]
+            ]
+            changes[device_id] = {"assignment_kind": payload["kind"], "assignments": rows}
             route.fulfill(status=200, content_type="application/json", body=json.dumps({
-                "device_id": KNOWN, "kind": "personal", "assignments": _devices()[1]["assignments"],
+                "device_id": device_id, "kind": payload["kind"], "assignments": rows,
             }))
             return
         if "/admin/clinic/devices/" in path and method == "GET":
             device_id = path.rstrip("/").rsplit("/", 1)[-1]
-            route.fulfill(status=200, content_type="application/json", body=json.dumps(_detail(device_id)))
+            route.fulfill(status=200, content_type="application/json", body=json.dumps(
+                _detail(device_id) | changes.get(device_id, {}),
+            ))
             return
         route.fulfill(status=404, content_type="application/json", body=json.dumps({"error": "not_found", "code": "not_found"}))
 
@@ -131,6 +149,50 @@ def _install(page, captured: list) -> None:
 def _shot(page, name: str) -> None:
     SHOTS.mkdir(parents=True, exist_ok=True)
     page.screenshot(path=str(SHOTS / name), full_page=True, animations="disabled")
+
+
+def _detail_shots(browser, storage, app_base):
+    context = browser.new_context(
+        storage_state=storage, viewport={"width": 390, "height": 844}, has_touch=True, locale="de-CH",
+    )
+    # Keep the desktop form mounted in this layout fixture. CSS still sees the real viewport and touch.
+    context.add_init_script("""(() => {
+        localStorage.setItem('darkMode', 'false');
+        const matchMedia = window.matchMedia.bind(window);
+        window.matchMedia = (query) => matchMedia(
+            ['(width < 768px)', '(pointer: coarse)'].includes(query) ? '(width: 0px)' : query
+        );
+    })();""")
+    try:
+        page = context.new_page()
+        _install(page, [])
+        page.goto(app_base + "/admin#/diktiergeraete")
+        page.get_by_role("button", name="Sprechzimmer Nord").click()
+        page.get_by_test_id("device-kind").select_option("shared")
+        page.get_by_role("searchbox", name="Person suchen").fill("denise")
+        page.get_by_role("combobox", name="Person", exact=True).select_option(label=LONG_NAME)
+        add = page.get_by_role("button", name="Hinzufügen", exact=True)
+        assert add.bounding_box()["height"] >= 48
+        add.click()
+        for width, height, font in [(390, 844, 100), (390, 844, 200), (320, 640, 100)]:
+            page.set_viewport_size({"width": width, "height": height})
+            page.evaluate("(font) => { document.documentElement.style.fontSize = font + '%'; }", font)
+            suffix = f"{width}x{height}-font{font}"
+            for tab, label in [("assign", "zuordnung"), ("settings", "einstellungen")]:
+                page.get_by_test_id(f"device-tab-{tab}").click()
+                page.get_by_role("region", name=label.capitalize(), exact=True).evaluate(
+                    "(el) => el.scrollIntoView({block: 'start'})",
+                )
+                overflow = support.horizontal_overflow(page)
+                assert not (overflow["document"] or overflow["body"]), overflow
+                _shot(page, f"devices-{label}-{suffix}.png")
+                if width == 320:
+                    save = page.get_by_test_id("device-assign-save" if tab == "assign" else "device-profile-save")
+                    save.scroll_into_view_if_needed()
+                    assert save.bounding_box()["height"] >= 48
+                    _shot(page, f"devices-{label}-{suffix}-speichern.png")
+    finally:
+        context.close()
 
 
 def test_devices_admin_lists_filters_and_confirms_assignment(app_base):
@@ -171,24 +233,78 @@ def test_devices_admin_lists_filters_and_confirms_assignment(app_base):
             page.get_by_test_id("device-back").click()
             page.get_by_role("button", name="Sprechzimmer Nord").click()
             expect(page.get_by_text("Die Zuordnung gibt keine zusätzlichen Rechte.")).to_be_visible()
-            page.get_by_role("button", name="benno auswählen").click()
+            selected = page.get_by_role("list", name="Ausgewählt")
+            expect(selected.get_by_text("Anna Beispiel")).to_be_visible()
+            search = page.get_by_role("searchbox", name="Person suchen")
+            choice = page.get_by_role("combobox", name="Person", exact=True)
+            search.fill("bn")
+            expect(page.get_by_text("Keine passende Person gefunden.")).to_be_visible()
+            expect(selected.get_by_text("Anna Beispiel")).to_be_visible()
+            search.fill("  BENNO ")
+            expect(choice.get_by_role("option", name="Benno Beispiel")).to_have_count(1)
+            expect(choice.get_by_role("option", name="Gesperrt Beispiel")).to_have_count(0)
+            choice.select_option(label="Benno Beispiel")
+            select_button = page.get_by_role("button", name="Auswählen", exact=True)
+            assert select_button.bounding_box()["height"] >= 44
+            select_button.press("Enter")
+            expect(search).to_be_focused()
+            expect(selected.get_by_text("Benno Beispiel")).to_be_visible()
+            expect(selected.get_by_text("Anna Beispiel")).to_have_count(0)
+            _shot(page, "devices-personenwahl-1440-hell.png")
             page.get_by_test_id("device-assign-save").click()
             dialog = page.get_by_test_id("device-dialog")
             expect(dialog).to_be_visible()
             expect(dialog).to_contain_text("keine zusätzlichen Rechte")
+            expect(dialog).to_contain_text("Benno Beispiel")
+            # No field in this harmless save dialog: the focus starts on its main action
+            expect(dialog.get_by_test_id("device-dialog-confirm")).to_be_focused()
+            _shot(page, "devices-zuordnung-dialog-1440.png")
             dialog.get_by_test_id("device-dialog-cancel").click()
             expect(dialog).to_be_hidden()
             assert captured == []
+            page.get_by_test_id("device-rename").click()
+            expect(dialog.get_by_test_id("device-label")).to_be_focused()
+            _shot(page, "devices-bezeichnung-dialog-1440.png")
+            page.keyboard.press("Escape")
+            expect(dialog).to_be_hidden()
             page.get_by_test_id("device-tab-history").click()
             expect(page.get_by_test_id("device-job")).to_contain_text("übertragen")
             page.get_by_test_id("device-tab-settings").click()
             expect(page.get_by_text("Gerätesoftware")).to_be_visible()
             expect(page.get_by_role("button", name="Einstellungen übertragen")).to_have_count(0)
             _shot(page, "devices-detail-1440.png")
-            page.get_by_test_id("device-encryption").scroll_into_view_if_needed()
-            expect(page.get_by_test_id("device-encryption")).to_be_visible()
+            expect(page.get_by_text("Verschlüsselung: aus", exact=True)).to_be_visible()
+            expect(page.get_by_text("Gerät: Ein", exact=True)).to_be_visible()
+            expect(page.get_by_text("Gespeicherte Vorgabe: Ein", exact=True)).to_be_visible()
+            expect(page.get_by_role("button", name="Verschlüsselung", exact=False)).to_have_count(0)
+            expect(page.get_by_text("Noch kein Kennwort hinterlegt.", exact=False)).to_have_count(0)
             expect(page.get_by_test_id("device-minutes")).to_be_visible()
+            page.get_by_test_id("device-profile-save").scroll_into_view_if_needed()
             _shot(page, "devices-detail-settings-1440.png")
+
+            page.get_by_test_id("device-tab-assign").click()
+            page.get_by_test_id("device-kind").select_option("shared")
+            search.fill("denise")
+            choice.select_option(label=LONG_NAME)
+            page.get_by_role("button", name="Hinzufügen", exact=True).click()
+            expect(selected.get_by_text("Benno Beispiel")).to_be_visible()
+            expect(selected.get_by_text(LONG_NAME)).to_be_visible()
+            selected.get_by_role("button", name="Benno Beispiel entfernen").click()
+            expect(search).to_be_focused()
+            expect(selected.get_by_text("Benno Beispiel")).to_have_count(0)
+            search.fill("anna")
+            choice.select_option(label="Anna Beispiel")
+            page.get_by_role("button", name="Hinzufügen", exact=True).click()
+            expect(selected.get_by_text(LONG_NAME)).to_be_visible()
+            expect(selected.get_by_text("Anna Beispiel")).to_be_visible()
+            page.get_by_test_id("device-assign-save").click()
+            expect(dialog).to_contain_text("diese 2 Personen")
+            dialog.get_by_test_id("device-dialog-confirm").click()
+            expect(page.get_by_text("Die Zuordnung ist gespeichert.")).to_be_visible()
+            expect(selected.get_by_text(LONG_NAME)).to_be_visible()
+            expect(selected.get_by_text("Anna Beispiel")).to_be_visible()
+            assert captured == [{"kind": "shared", "user_ids": [11, 7]}]
+
             page.get_by_test_id("device-back").click()
             expect(page.get_by_test_id("device-search")).to_have_value("")
             overflow = support.horizontal_overflow(page)
@@ -196,6 +312,7 @@ def test_devices_admin_lists_filters_and_confirms_assignment(app_base):
             _shot(page, "devices-1440.png")
 
             page.set_viewport_size({"width": 320, "height": 640})
+            expect(page.get_by_text("Diese Seite ist nur am Computer verfügbar.")).to_be_visible()
             overflow = support.horizontal_overflow(page)
             assert not (overflow["document"] or overflow["body"]), overflow
             _shot(page, "devices-320.png")
@@ -237,10 +354,19 @@ def test_devices_admin_lists_filters_and_confirms_assignment(app_base):
             _shot(night, "devices-1440-dark.png")
             night.get_by_role("button", name="Sprechzimmer Süd").click()
             expect(night.get_by_test_id("device-author-mismatch")).to_be_visible()
+            night.get_by_role("searchbox", name="Person suchen").fill("benno")
+            night.get_by_role("combobox", name="Person", exact=True).select_option(label="Benno Beispiel")
+            night.get_by_role("button", name="Auswählen", exact=True).click()
+            expect(night.get_by_role("list", name="Ausgewählt").get_by_text("Benno Beispiel")).to_be_visible()
             _shot(night, "devices-assign-1440-dark.png")
+            night.get_by_test_id("device-back").click()
+            night.get_by_role("button", name="Sprechzimmer Nord").click()
             night.get_by_test_id("device-tab-settings").click()
             expect(night.get_by_text("Gerätesoftware")).to_be_visible()
+            expect(night.get_by_text("Verschlüsselung: aus", exact=True)).to_be_visible()
             _shot(night, "devices-detail-1440-dark.png")
             dark.close()
+
+            _detail_shots(browser, storage, app_base)
         finally:
             browser.close()
