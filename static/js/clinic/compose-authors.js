@@ -426,7 +426,7 @@ export const AUTHORS_TEMPLATE = `
     <p v-if="state.assignMessage" data-testid="author-pool-assign-message" :role="state.assignFailed ? 'alert' : 'status'" aria-live="polite" :class="state.assignFailed ? 'note burgundy' : 'hint'">{{ state.assignMessage }}</p>
     <p v-if="state.linkMessage" data-testid="author-pool-link-message" :role="state.linkFailed ? 'alert' : 'status'" aria-live="polite" :class="state.linkFailed ? 'note burgundy' : 'hint'">{{ state.linkMessage }}</p>
     <details class="mt-4" aria-labelledby="authors-pools">
-      <summary id="authors-pools">Weitere Einstellungen</summary>
+      <summary id="authors-pools" class="button !min-h-12">Weitere Einstellungen</summary>
       <p class="hint">{{ labels.ruleMultiPool }}</p>
       <component :is="poolsComponent" :key="state.epoch"></component>
     </details>

@@ -252,7 +252,7 @@ export const JobsView = {
       <div><dt>{{ c.text.stuckIds }}</dt><dd>{{ c.state.value.stuckIds.length }}</dd></div>
     </dl>
     <details v-if="!c.scoped() && (c.state.value.stuckIds.length || c.oldestQueuedAge.value)" class="mb-4">
-      <summary class="cursor-pointer py-3 font-semibold">Details zur Verarbeitung</summary>
+      <summary class="button !min-h-12">Details zur Verarbeitung</summary>
       <p v-if="c.state.value.stuckIds.length" data-testid="stuck-ids">{{ c.text.stuckIds }}: {{ c.state.value.stuckIds.join(', ') }}</p>
       <p v-if="c.oldestQueuedAge.value" data-testid="oldest-queued-age">{{ c.text.oldestQueued }}: {{ c.oldestQueuedAge.value }}&nbsp;s</p>
     </details>
@@ -299,7 +299,7 @@ export const JobsView = {
       </div>
     </section>
     <details v-if="!c.scoped()" class="mt-4">
-      <summary class="cursor-pointer py-3 font-semibold">{{ c.text.rulesTitle }}</summary>
+      <summary class="button !min-h-12">{{ c.text.rulesTitle }}</summary>
       <p class="hint">{{ c.text.rulesCorrected }}</p>
       <p class="hint">{{ c.text.rulesUnknown }}</p>
     </details>

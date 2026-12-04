@@ -39,7 +39,7 @@ export const COMPOSE_OUTPUT_VERSION = 1;
 
 export const TEXT = Object.freeze({
     title: 'Ausgabe',
-    eyebrow: 'Arbeitsliste',
+    eyebrow: 'Diktat',
     subline: 'Text kopieren oder Dateiformat und Ablageort für die freigegebene Version wählen.',
     colTarget: 'Dateiformat',
     colStatus: 'Status',

@@ -202,7 +202,7 @@ export const COMMANDS_TEMPLATES_TEMPLATE = `
       </section>
       <component v-if="showChild" :is="state.kind === 'commands' ? 'details' : 'div'" :key="state.kind"
         :class="{ 'command-editor': state.kind === 'commands' }">
-        <summary v-if="state.kind === 'commands'" class="cursor-pointer font-semibold">Befehl anlegen</summary>
+        <summary v-if="state.kind === 'commands'" class="button !min-h-12">Befehl anlegen</summary>
         <div class="panel" style="overflow-x:auto">
           <component :is="childComponent" v-bind="childProps" :key="state.epoch + ':' + state.kind" @saved="reload"></component>
         </div>

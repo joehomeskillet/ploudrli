@@ -722,7 +722,7 @@ const ReviewBody = {
 
         <p v-if="!review.context_trusted" class="note warning">{{ TEXT.contextMissing }}</p>
         <details class="panel">
-          <summary class="cursor-pointer font-semibold">{{ TEXT.evidence }}</summary>
+          <summary class="button !min-h-12">{{ TEXT.evidence }}</summary>
           <dl class="keyvalues" data-testid="revisions">
             <div><dt>{{ TEXT.dictation }}</dt><dd data-testid="dictation-id">{{ c.dictationId }}</dd></div>
             <div><dt>{{ TEXT.textRevision }}</dt><dd>{{ c.revisionSummary().text || TEXT.noValue }}</dd></div>

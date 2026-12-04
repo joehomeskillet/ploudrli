@@ -400,8 +400,8 @@ export function columnsComponent(vue, options) {
           </select>
         </label>
       </div>
-      <details>
-        <summary class="cursor-pointer">Weitere Einstellungen</summary>
+      <details class="v8-ui">
+        <summary class="button !min-h-12">Weitere Einstellungen</summary>
         <div class="mt-2 grid gap-3 sm:grid-cols-2">
           <label>
             <span class="mb-1 block text-sm font-medium text-ui-text">${LABELS.xmlPath}</span>
@@ -430,8 +430,8 @@ export function columnsComponent(vue, options) {
             </select>
           </label>
         </div>
-        <details>
-          <summary class="cursor-pointer" @keydown.enter.stop>Weitere Einstellungen</summary>
+        <details class="v8-ui">
+          <summary class="button !min-h-12" @keydown.enter.stop>Weitere Einstellungen</summary>
           <p class="mt-2 text-sm text-ui-text-muted">${LABELS.name} {{ row.name }}</p>
           <div class="mt-2 grid gap-3 sm:grid-cols-2">
             <label>

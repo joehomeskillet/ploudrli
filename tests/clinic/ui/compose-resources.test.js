@@ -41,7 +41,7 @@ describe('resources view composition', () => {
     });
 
     it('has german tabs with tab semantics', () => {
-        expect(TABS.map((t) => t.label)).toEqual(['Vokabular', 'Vokabelprüfung', 'Sprachbefehle', 'ASR-Profile']);
+        expect(TABS.map((t) => t.label)).toEqual(['Vokabular', 'Vokabelprüfung', 'Sprachbefehle', 'Sprachprofile']);
         expect(RESOURCES_TEMPLATE).toContain('role="tablist"');
         expect(RESOURCES_TEMPLATE).toContain('role="tab"');
         expect(RESOURCES_TEMPLATE).toContain('role="tabpanel"');
