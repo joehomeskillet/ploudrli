@@ -1,0 +1,101 @@
+{
+  "base_path": "/api/clinic/v1/device-service",
+  "signature_label": "ploudrli-device-job-v1",
+  "pin_in_contract": false,
+  "automatic_on_connect": true,
+  "adapter": "simulator",
+  "notes": [
+    "Der Client meldet den Ist-Zustand, sobald ein freigegebenes Gerät sichtbar wird, und überträgt danach einen offenen Auftrag. Sicherung vorher, Vergleich nachher, Abbruch bei Fehler.",
+    "PIN-Felder gibt es nicht. Ein Auftrag mit pin oder pin_lock wird abgelehnt und nichts wird geschrieben.",
+    "payload_sha256 ist SHA-256 der kanonischen JSON-Form: Schlüssel sortiert, ohne Leerzeichen, UTF-8.",
+    "capabilities ist ein Objekt aus Wahrheitswerten, nicht eine Liste. pin_lock wird nicht gemeldet."
+  ],
+  "endpoints": [
+    {
+      "method": "PUT",
+      "path": "/states",
+      "request": {
+        "devices": [
+          {
+            "adapter": "simulator",
+            "capabilities": { "author_list": true, "power_saving": true, "recording_encryption": true },
+            "device_type": "DPM8000",
+            "firmware_version": "1.0.0",
+            "pnp_instance_id_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "serial": "SYNTH-07",
+            "settings": { "power_saving": { "standby_after_minutes": 5 } }
+          }
+        ]
+      },
+      "response": { "accepted": 1 }
+    },
+    {
+      "method": "GET",
+      "path": "/jobs",
+      "response": {
+        "jobs": [
+          {
+            "job_id": "job-1",
+            "kind": "apply_settings",
+            "station_id": "station-1",
+            "device_type": "DPM8000",
+            "serial": "SYNTH-07",
+            "payload_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "expires_at": "2026-12-04T12:01:00Z",
+            "signature": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/jobs/job-1/claim",
+      "headers": { "Idempotency-Key": "00000000-0000-0000-0000-000000000001" },
+      "request": {
+        "serial": "SYNTH-07",
+        "observed_state_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+      },
+      "response": {
+        "job_id": "job-1",
+        "kind": "apply_settings",
+        "station_id": "station-1",
+        "device_type": "DPM8000",
+        "serial": "SYNTH-07",
+        "payload_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "expires_at": "2026-12-04T12:01:00Z",
+        "signature": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "lease_until": "2026-12-04T12:06:00Z",
+        "payload": {
+          "desired_revision": 1,
+          "settings": { "power_saving": { "standby_after_minutes": 5 } }
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/jobs/job-1/result",
+      "headers": { "Idempotency-Key": "00000000-0000-0000-0000-000000000002" },
+      "request": {
+        "outcome": "applied",
+        "results": [{ "key": "power_saving", "status": "applied" }],
+        "before_state_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "after_state_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "firmware_version_after": "1.0.0",
+        "detail": "Übertragen."
+      },
+      "response": { "status": "DONE" }
+    },
+    {
+      "method": "GET",
+      "path": "/firmware/pkg-1",
+      "headers": { "Range": "bytes=0-" },
+      "response_headers": { "X-Content-SHA256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff" }
+    }
+  ],
+  "settings_schema": {
+    "author_list": { "authors": ["SYNTH-A"], "default": "SYNTH-A" },
+    "recording_encryption": { "enabled": false },
+    "power_saving": { "standby_after_minutes": 5 }
+  },
+  "outcomes": ["applied", "unchanged", "partially_applied", "refused", "failed", "unknown"]
+}
