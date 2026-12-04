@@ -620,11 +620,23 @@
 .cadm .v8-admin-page .head-actions .primary:hover,
 .cadm .cadm-list .cadm-pagehead .btn--primary:hover,
 .cadm .v8-admin-page .cadm-form__actions .btn--primary:hover { background: var(--brand2); }
-.cadm .clinic-users-view :is(.head-actions .btn--primary, .cadm-form__actions .btn--primary) {
+/* DM-06, DM-08, ADM-04 (AWP-07 H-04): every admin main action is the brand accent, never the petrol ink.
+   The ink is overridden on the action itself, so toasts, checkboxes and tooltips keep their colour. */
+.cadm :is(button, a, summary, input[type="submit"]):is(.primary, .btn--primary) {
     --ink: var(--brand-accent);
+    --ink2: var(--v8-accent-hover);
     --v8-on-ink: var(--ui-on-accent);
     --brand2: var(--v8-accent-hover);
 }
+.cadm .asr-admin-layout .asr-save-actions .primary:hover:not(:disabled) { color: var(--ui-on-accent); }
+/* AWP-07 M-06: a chosen range is a selection state (flat underline like the tabs), not a main action. */
+.cadm .cadm-range[aria-pressed="true"] {
+    border-color: var(--text-primary);
+    color: var(--text-primary);
+    box-shadow: inset 0 calc(-1 * var(--ui-focus-width, 3px)) 0 var(--brand-accent);
+}
+/* AWP-07 M-03 (DM-17): audit filters are at least 44 px high like every other field. */
+.cadm [data-audit-filters] :is(input, select) { height: auto; min-height: var(--ui-target-min, 44px); }
 /* Owner design «flach» (2026-12-04): tabs are page navigation, flat text with an underline. */
 .cadm .clinic-users-view .tabs {
     display: flex;
@@ -717,12 +729,8 @@
     .cadm .clinic-users-view .cadm-account-table thead th { overflow-wrap: anywhere; hyphens: auto; }
     .cadm .clinic-users-view .cadm-account-table .pill-status { white-space: normal; overflow-wrap: normal; }
 }
-/* A new account is its own view: only the form and its messages remain.
-   The edit form is told apart by its note field, which the create form does not have. */
-.cadm .clinic-users-view .cadm-panel:has([id="acc-username"]):not(:has([id="acc-account-note"])) > :not(.cadm-editor, .banner, .sr-only),
-.cadm .clinic-users-view:has([id="acc-username"]):not(:has([id="acc-account-note"])) :is(.cadm-login-shortcut, .cadm-account-summary.stats) {
-    display: none;
-}
+/* AWP-07 Personen & Zugriff: the account editor is a dialog; list, filters and key figures stay in place (the
+   former rule that hid them while a new account was typed is removed). */
 /* Flat section tabs: text with underline, aria-current carries the state. */
 .cadm .clinic-users-view .tabs .cadm-tab {
     appearance: none;
@@ -1165,3 +1173,9 @@
 .cadm .cadm-availability__state[data-kind="danger"] { color: var(--text-danger-strong); }
 .cadm .cadm-availability__state[data-kind="warn"] { color: var(--text-warn-strong); }
 .cadm .cadm-integration__limit { max-width: 80ch; }
+
+/* AWP-07 Sprache und Integrationen: the dialog title already names the command form. */
+.command-editor .clinic-dialog__body #vc-title { display: none; }
+
+/* AWP-07 Diktat und Workflow: dialog fields that wrap their control in the label stack like the standard fields. */
+dialog.clinic-dialog .clinic-dialog__field > label { display: grid; gap: var(--sp-2); }

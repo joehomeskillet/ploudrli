@@ -12,7 +12,7 @@
  * storage. Status colours come from tokens.js only.
  */
 
-import { useAdminListSearch } from './admin-list.js';
+import { useAdminFormDialog, useAdminListSearch } from './admin-list.js';
 
 import { createClinicApiClient } from './api-client.js';
 import { surfaceFor } from './tokens.js';
@@ -372,13 +372,23 @@ export function templatesComponent(vue, options) {
         setup() {
             const manager = useTemplatesManager(vue, options);
             const management = options?.listQuery === '?scope=management';
-            const uploadDetails = vue.ref(null);
+            const uploadOpen = vue.ref(false);
+            const assignOpen = vue.ref(false);
             const { query, matches } = useAdminListSearch(vue);
             const visible = vue.computed(() => manager.state.items.filter((row) => matches(row.name, row.notes, SCOPE_LABELS[row.scope])));
+            const { dialog: uploadDialog, cancel: cancelUpload } = useAdminFormDialog(vue, () => uploadOpen.value, () => closeUpload());
+            const { dialog: assignDialog, cancel: cancelAssign } = useAdminFormDialog(vue, () => assignOpen.value, () => closeAssign());
+            // A fresh draft on every open; the dialog content is rendered anew, so the file input starts empty too.
             function openUpload() {
-                uploadDetails.value.open = true;
-                vue.nextTick(() => uploadDetails.value?.querySelector('input')?.focus());
+                Object.assign(form, { name: '', notes: '', marker: '', scope: 'user', scopeId: '', file: null, message: '' });
+                uploadOpen.value = true;
             }
+            const closeUpload = () => { uploadOpen.value = false; };
+            function openAssign() {
+                Object.assign(form, { target: 'user', targetId: '', message: '' });
+                assignOpen.value = true;
+            }
+            const closeAssign = () => { assignOpen.value = false; };
             const form = vue.reactive({ name: '', notes: '', marker: '', scope: 'user', scopeId: '', file: null,
                 target: 'user', targetId: '', sample: '', text: '', author: '', title: '', message: '', error: false, busy: false, ready: false });
             const selected = () => manager.state.items.find((row) => row.id === manager.state.selectedId);
@@ -416,7 +426,7 @@ export function templatesComponent(vue, options) {
                     const refreshed = await manager.refresh();
                     form.ready = refreshed.ok;
                     return refreshed;
-                }, 'Vorlage gespeichert.');
+                }, 'Vorlage gespeichert.').then((result) => { if (result?.ok) closeUpload(); return result; });
             }
             function assign() {
                 return run(async () => {
@@ -427,12 +437,12 @@ export function templatesComponent(vue, options) {
                     const refreshed = await manager.refresh();
                     form.ready = refreshed.ok;
                     return refreshed;
-                }, 'Vorlage zugewiesen.');
+                }, 'Vorlage zugewiesen.').then((result) => { if (result?.ok) closeAssign(); return result; });
             }
             const preview = () => manager.previewInsertion(manager.state.selectedId, form.sample, form.text, { author: form.author, title: form.title });
             reload();
             return { manager, form, selected, reload, upload, assign, preview, management, query, visible,
-                uploadDetails, openUpload, reasons: REASONS, scopeLabels: SCOPE_LABELS,
+                uploadOpen, assignOpen, uploadDialog, assignDialog, cancelUpload, cancelAssign, openUpload, openAssign, reasons: REASONS, scopeLabels: SCOPE_LABELS,
                 onKey: (event) => { if (manager.onKey(event).ok) event.preventDefault(); },
                 contentUrl: (id) => '/api/clinic/v1' + templateItemPath(id, options?.listQuery || '', '/content'),
                 deactivate: () => run(() => manager.deactivate(manager.state.selectedId), 'Vorlage deaktiviert.') };
@@ -441,25 +451,32 @@ export function templatesComponent(vue, options) {
 <section role="region" aria-label="${LABELS.title}" :aria-busy="manager.state.status === 'processing'" class="space-y-4">
   <div class="cadm-inline">
     <button type="button" class="btn btn--ghost" :disabled="form.busy" @click="reload">Vorlagen neu laden</button>
-    <p v-if="form.message" :role="form.error ? 'alert' : 'status'">{{ form.message }}</p>
+    <p v-if="form.message && !uploadOpen && !assignOpen" :role="form.error ? 'alert' : 'status'">{{ form.message }}</p>
   </div>
-  <details ref="uploadDetails" class="v8-ui border-b border-ui-border pb-3">
-    <summary class="btn btn--ghost">{{ management ? 'Formular für neue Vorlage' : 'Vorlage hochladen' }}</summary>
-    <form class="mt-3" aria-label="Vorlage hochladen" @submit.prevent="upload">
-      <fieldset class="cadm-form" :disabled="form.busy || !form.ready">
-        <label class="cadm-field">Name<input class="field" v-model="form.name" required maxlength="128"></label>
-        <label class="cadm-field">Datei (DOCX oder ODT, bis 2 MiB)<input class="field" type="file" accept=".docx,.odt" required @change="form.file = $event.target.files[0] || null"></label>
-        <div class="cadm-field"><label for="tpl-scope">${LABELS.scope}</label><select id="tpl-scope" class="field" v-model="form.scope" @change="form.scopeId = ''"><option v-for="(label, value) in scopeLabels" :key="value" :value="value">{{ label }}</option></select></div>
-        <label v-if="form.scope !== 'system'" class="cadm-field">{{ form.scope === 'pool' ? 'Kennung des Autorenpools' : 'Kontokennung (leer für Ihr eigenes Konto)' }}<input class="field" v-model="form.scopeId" :required="form.scope === 'pool'"></label>
-        <details class="v8-ui cadm-field">
+  <div v-if="!management" class="border-b border-ui-border pb-3">
+    <button type="button" class="btn btn--primary" aria-haspopup="dialog" @click="openUpload">Vorlage hochladen</button>
+  </div>
+  <dialog ref="uploadDialog" class="clinic-dialog" aria-labelledby="tpl-upload-title" @cancel.prevent="cancelUpload()">
+    <form v-if="uploadOpen" aria-label="Vorlage hochladen" @submit.prevent="upload">
+      <header class="clinic-dialog__head"><div class="clinic-dialog__titles"><h2 id="tpl-upload-title" class="clinic-dialog__title">Vorlage hochladen</h2></div></header>
+      <div class="clinic-dialog__body">
+        <p v-if="form.message && form.error" role="alert" class="clinic-dialog__error">{{ form.message }}</p>
+        <div class="clinic-dialog__field"><label for="tpl-upload-name">Name</label><input id="tpl-upload-name" class="field" v-model="form.name" required maxlength="128" :disabled="form.busy || !form.ready"></div>
+        <div class="clinic-dialog__field"><label for="tpl-upload-file">Datei (DOCX oder ODT, bis 2 MiB)</label><input id="tpl-upload-file" class="field" type="file" accept=".docx,.odt" required :disabled="form.busy || !form.ready" @change="form.file = $event.target.files[0] || null"></div>
+        <div class="clinic-dialog__field"><label for="tpl-scope">${LABELS.scope}</label><select id="tpl-scope" class="field" v-model="form.scope" :disabled="form.busy || !form.ready" @change="form.scopeId = ''"><option v-for="(label, value) in scopeLabels" :key="value" :value="value">{{ label }}</option></select></div>
+        <div v-if="form.scope !== 'system'" class="clinic-dialog__field"><label for="tpl-upload-scope-id">{{ form.scope === 'pool' ? 'Kennung des Autorenpools' : 'Kontokennung (leer für Ihr eigenes Konto)' }}</label><input id="tpl-upload-scope-id" class="field" v-model="form.scopeId" :required="form.scope === 'pool'" :disabled="form.busy || !form.ready"></div>
+        <details class="v8-ui">
           <summary class="button !min-h-12">Weitere Einstellungen</summary>
-          <label class="cadm-field">Anmerkung<textarea class="field" v-model="form.notes" maxlength="4000" rows="2"></textarea></label>
-          <label class="cadm-field">Einfügemarke<input class="field" v-model="form.marker" maxlength="128" placeholder="[[TEXT]]"></label>
+          <div class="clinic-dialog__field"><label for="tpl-upload-notes">Anmerkung</label><textarea id="tpl-upload-notes" class="field" v-model="form.notes" maxlength="4000" rows="2" :disabled="form.busy || !form.ready"></textarea></div>
+          <div class="clinic-dialog__field"><label for="tpl-upload-marker">Einfügemarke</label><input id="tpl-upload-marker" class="field" v-model="form.marker" maxlength="128" placeholder="[[TEXT]]" :disabled="form.busy || !form.ready"></div>
         </details>
-        <div class="cadm-form__actions"><button class="btn btn--primary" type="submit">${LABELS.save}</button></div>
-      </fieldset>
+      </div>
+      <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+        <button type="button" class="button" :disabled="form.busy" @click="cancelUpload()">Abbrechen</button>
+        <button type="submit" class="button accent" :disabled="form.busy || !form.ready">${LABELS.save}</button>
+      </div></footer>
     </form>
-  </details>
+  </dialog>
   <p v-if="manager.state.status === 'processing'" role="status" class="text-sm text-ui-text-muted">{{ manager.state.loaded ? 'Bitte warten …' : 'Vorlagen werden geladen.' }}</p>
   <p v-else-if="manager.state.loaded && !manager.state.items.length" role="status" class="text-sm text-ui-text-muted">Keine Vorlagen vorhanden.</p>
   <div v-if="management && form.ready" class="cadm-list-filters">
@@ -491,14 +508,7 @@ export function templatesComponent(vue, options) {
       <a v-if="selected().active" class="btn btn--ghost" :href="contentUrl(manager.state.selectedId)" download>Vorlage herunterladen</a>
       <button type="button" class="btn btn--ghost" :disabled="form.busy || !form.ready || !selected().active" @click="deactivate">Deaktivieren</button>
     </div>
-    <details class="v8-ui">
-      <summary class="button !min-h-12">Vorlage zuweisen</summary>
-      <form class="cadm-inline mt-2" aria-label="Vorlage zuweisen" @submit.prevent="assign">
-        <div class="cadm-field"><label for="tpl-target">Zuweisen an</label><select id="tpl-target" class="field" v-model="form.target" :disabled="form.busy" @change="form.targetId = ''"><option value="user">{{ scopeLabels.user }}</option><option value="pool">{{ scopeLabels.pool }}</option></select></div>
-        <label class="cadm-field">{{ form.target === 'pool' ? 'Kennung des Autorenpools' : 'Kontokennung (leer für Ihr eigenes Konto)' }}<input class="field" v-model="form.targetId" :required="form.target === 'pool'" :disabled="form.busy"></label>
-        <button type="submit" class="btn" :disabled="form.busy || !form.ready || !selected().active">${LABELS.assign}</button>
-      </form>
-    </details>
+    <button type="button" class="btn btn--ghost" aria-haspopup="dialog" :disabled="form.busy || !form.ready || !selected().active" @click="openAssign">Vorlage zuweisen</button>
     <details class="v8-ui">
       <summary class="button !min-h-12">${LABELS.preview}</summary>
       <div class="cadm-form mt-2">
@@ -521,6 +531,20 @@ export function templatesComponent(vue, options) {
       <li v-for="issue in manager.issues(manager.state.selectedId)" :key="issue.code" class="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-tertiary)] p-3 text-sm text-[var(--text-secondary)]">{{ issue.message }}</li>
     </ul>
   </div>
+  <dialog ref="assignDialog" class="clinic-dialog" aria-labelledby="tpl-assign-title" @cancel.prevent="cancelAssign()">
+    <form v-if="assignOpen && manager.state.selectedId" aria-label="Vorlage zuweisen" @submit.prevent="assign">
+      <header class="clinic-dialog__head"><div class="clinic-dialog__titles"><h2 id="tpl-assign-title" class="clinic-dialog__title">Vorlage zuweisen</h2><p class="clinic-dialog__subtitle">{{ selected().name }}</p></div></header>
+      <div class="clinic-dialog__body">
+        <p v-if="form.message && form.error" role="alert" class="clinic-dialog__error">{{ form.message }}</p>
+        <div class="clinic-dialog__field"><label for="tpl-target">Zuweisen an</label><select id="tpl-target" class="field" v-model="form.target" :disabled="form.busy" @change="form.targetId = ''"><option value="user">{{ scopeLabels.user }}</option><option value="pool">{{ scopeLabels.pool }}</option></select></div>
+        <div class="clinic-dialog__field"><label for="tpl-target-id">{{ form.target === 'pool' ? 'Kennung des Autorenpools' : 'Kontokennung (leer für Ihr eigenes Konto)' }}</label><input id="tpl-target-id" class="field" v-model="form.targetId" :required="form.target === 'pool'" :disabled="form.busy"></div>
+      </div>
+      <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+        <button type="button" class="button" :disabled="form.busy" @click="cancelAssign()">Abbrechen</button>
+        <button type="submit" class="button accent" :disabled="form.busy || !form.ready || !selected().active">${LABELS.assign}</button>
+      </div></footer>
+    </form>
+  </dialog>
 </section>`,
     };
 }

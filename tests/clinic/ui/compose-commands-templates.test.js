@@ -52,7 +52,8 @@ describe('commands and templates view', () => {
         for (const part of ['role="tablist"', 'role="tab"', 'role="tabpanel"', ':aria-selected=', ':tabindex=']) {
             expect(COMMANDS_TEMPLATES_TEMPLATE).toContain(part);
         }
-        expect(COMMANDS_TEMPLATES_TEMPLATE).toContain('aria-label="Neu laden"');
+        expect(TEXT.reload).toBe('Aktualisieren');
+        expect(COMMANDS_TEMPLATES_TEMPLATE).toMatch(/data-testid="reload"[^>]*>[\s\S]*Aktualisieren/);
         expect(COMMANDS_TEMPLATES_TEMPLATE).toContain('aria-hidden="true"');
     });
 
@@ -177,5 +178,20 @@ describe('commands and templates view', () => {
         expect(src).not.toMatch(/localStorage|sessionStorage|indexedDB|document\.cookie/);
         expect(src).not.toMatch(/function (validateMarker|previewMacro|validateDefinition|expandPlaceholders)/);
         expect(src).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    });
+    it('opens the command form as one dialog from one trigger and cancels it with Escape', () => {
+        const T = COMMANDS_TEMPLATES_TEMPLATE;
+        expect(T).not.toContain('Formular für neuen Befehl');
+        expect(T).not.toContain('<details');
+        expect(T.match(/<button[^>]*>Befehl anlegen<\/button>/g)).toHaveLength(1);
+        expect(T).toMatch(/<dialog id="cct-command-editor"[^>]*class="clinic-dialog[^"]*"[^>]*@cancel\.prevent="cancelCommand\(\)"/);
+        expect(T).toMatch(/<dialog[\s\S]*<component[^>]*:is="components\.commands"[\s\S]*<\/dialog>/);
+        expect(T).toMatch(/class="btn btn--primary"[^>]*>Befehl anlegen/);
+        expect(T).toMatch(/class="btn btn--primary"[^>]*>Vorlage hochladen/);
+        const view = CommandsTemplatesView.setup({ client: fakeClient(() => okRes([])), currentUser: { id: 7 }, vue: fakeVue() });
+        view.openCommandEditor();
+        expect(view.commandOpen.value).toBe(true);
+        view.cancelCommand();
+        expect(view.commandOpen.value).toBe(false);
     });
 });

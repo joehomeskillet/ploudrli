@@ -21,7 +21,7 @@
  *   registerCommandsTemplatesView(app)  app.component('clinic-commands-templates-view', ...)
  */
 
-import { adminListComponents, useAdminListSearch } from './admin-list.js';
+import { adminListComponents, useAdminFormDialog, useAdminListSearch } from './admin-list.js';
 import { createVoiceCommandsComponent } from './voice-commands-ui.js';
 import { templatesComponent } from './templates-ui.js';
 
@@ -36,7 +36,7 @@ export const KINDS = Object.freeze([
 export const TEXT = Object.freeze({
     title: 'Befehle und Vorlagen',
     kinds: 'Befehle und Vorlagen',
-    reload: 'Neu laden',
+    reload: 'Aktualisieren',
     retry: 'Erneut versuchen',
     loading: 'Wird geladen.',
     denied: 'Kein Zugriff. Bitte anmelden.',
@@ -166,11 +166,12 @@ export const COMMANDS_TEMPLATES_TEMPLATE = `
       <p v-if="state.status === 'loading'" class="subline" role="status" data-testid="state-message">{{ state.message }}</p>
     </template>
     <template #actions>
-      <button type="button" v-if="!state.denied" class="icon-button" data-testid="reload" aria-label="${TEXT.reload}" title="${TEXT.reload}" @click="reload">
+      <button type="button" v-if="!state.denied" class="btn btn--ghost" data-testid="reload" @click="reload">
         <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.5M13 2v3h-3" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+        ${TEXT.reload}
       </button>
-      <button v-if="showChild && state.kind === 'commands'" type="button" class="btn btn--ghost" aria-controls="cct-command-editor" @click="openCommandEditor">Befehl anlegen</button>
-      <button v-if="showChild && state.kind === 'templates' && child?.form.ready" type="button" class="btn btn--ghost" @click="child.openUpload()">Vorlage hochladen</button>
+      <button v-if="showChild && state.kind === 'commands'" type="button" class="btn btn--primary" aria-haspopup="dialog" aria-controls="cct-command-editor" @click="openCommandEditor">Befehl anlegen</button>
+      <button v-if="showChild && state.kind === 'templates' && child?.form.ready" type="button" class="btn btn--primary" aria-haspopup="dialog" @click="child.openUpload()">Vorlage hochladen</button>
     </template>
   </admin-page-header>
   <p v-if="state.denied" role="alert" class="note burgundy">${TEXT.denied}</p>
@@ -212,12 +213,15 @@ export const COMMANDS_TEMPLATES_TEMPLATE = `
           </table>
         </div>
       </section>
-      <details v-show="showChild && state.kind === 'commands'" id="cct-command-editor" ref="commandEditor" class="command-editor">
-        <summary class="btn btn--ghost">Formular für neuen Befehl</summary>
-        <div class="panel cadm-list-panel">
-          <component v-if="visited.commands" :is="components.commands" :client="client" :scope="scope" @saved="reload"></component>
+      <dialog id="cct-command-editor" ref="commandDialog" class="clinic-dialog clinic-dialog--wide command-editor" aria-labelledby="cct-command-title" @cancel.prevent="cancelCommand()">
+        <header class="clinic-dialog__head"><div class="clinic-dialog__titles"><h2 id="cct-command-title" class="clinic-dialog__title">Befehl anlegen</h2></div></header>
+        <div class="clinic-dialog__body">
+          <component v-if="commandOpen && visited.commands" :is="components.commands" :client="client" :scope="scope" @saved="onCommandSaved"></component>
         </div>
-      </details>
+        <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+          <button type="button" class="button" @click="cancelCommand()">Abbrechen</button>
+        </div></footer>
+      </dialog>
       <div v-if="visited.templates" v-show="showChild && state.kind === 'templates'" class="panel cadm-list-panel">
         <component :is="components.templates" ref="child"></component>
       </div>
@@ -247,7 +251,7 @@ export const CommandsTemplatesView = {
             templates: Vue.markRaw(templatesComponent(Vue, { client: props.client, listQuery: '?scope=management' })),
         };
         const visited = Vue.reactive({ commands: false, templates: false });
-        const commandEditor = Vue.ref(null);
+        const commandOpen = Vue.ref(false);
         const child = Vue.ref(null);
         const { query, matches } = useAdminListSearch(Vue);
         const commands = Vue.computed(() => ctrl.state.commands.filter((item) => matches(item.trigger_phrase, item.description)));
@@ -257,9 +261,11 @@ export const CommandsTemplatesView = {
             if (ready) visited[ctrl.state.kind] = true;
             else if (ctrl.state.status === 'forbidden') visited[ctrl.state.kind] = false;
         });
-        function openCommandEditor() {
-            commandEditor.value.open = true;
-            Vue.nextTick(() => commandEditor.value?.querySelector('input')?.focus());
+        const { dialog: commandDialog, cancel: cancelCommand } = useAdminFormDialog(Vue, () => commandOpen.value, () => { commandOpen.value = false; });
+        function openCommandEditor() { commandOpen.value = true; }
+        function onCommandSaved() {
+            commandOpen.value = false;
+            return reload();
         }
         const actionLabels = { app_command: 'Programm bedienen', insert_text: 'Text einfügen', macro: 'Aktionsfolge' };
         const actionLabel = (type) => actionLabels[type] || 'Weitere Aktion';
@@ -288,7 +294,8 @@ export const CommandsTemplatesView = {
         }
         return {
             state: ctrl.state, kinds: KINDS, choose, reload, onKey, actionLabel, showChild,
-            commands, query, visited, components, commandEditor, child, scope, openCommandEditor,
+            commands, query, visited, components, commandOpen, commandDialog, cancelCommand, child, scope,
+            openCommandEditor, onCommandSaved,
         };
     },
 };

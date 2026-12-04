@@ -871,3 +871,15 @@ describe('import findings of WP-ACC-11', () => {
         expect(IMPORT_TEMPLATE).toContain("'#/diktat/' + encodeURIComponent(item.predecessor_dictation_id)");
     });
 });
+
+describe('import registration and assignment dialogs', () => {
+    it('keeps the station form and the assignment picker in dialog.clinic-dialog with one trigger each', () => {
+        const T = IMPORT_TEMPLATE;
+        expect(T).toMatch(/<dialog id="civ-enroll" ref="enrollDialog" class="clinic-dialog"[^>]*@cancel\.prevent="cancelEnroll\(\)">\s*<form[^>]*name="display_name"|<dialog id="civ-enroll"[\s\S]*?name="display_name"/);
+        expect(T.match(/<button[^>]*>Importstation registrieren<\/button>/g)).toHaveLength(1);
+        expect(T).not.toMatch(/<form v-if="c\.state\.enrollmentOpen" id="civ-enroll"/);
+        expect(T).toMatch(/<dialog id="civ-assign" ref="assignDialog" class="clinic-dialog"[^>]*@cancel\.prevent="cancelAssignDialog\(\)">[\s\S]*data-testid="confirm-assign"/);
+        expect(T).not.toContain('<tr v-if="c.state.pending === item.id">');
+        expect(T).toMatch(/data-testid="reload" class="btn btn--ghost"/);
+    });
+});

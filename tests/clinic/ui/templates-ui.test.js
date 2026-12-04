@@ -13,6 +13,7 @@ const vue = {
     reactive: (value) => value,
     ref: (value) => ({ value }),
     computed: (evaluate) => ({ get value() { return evaluate(); } }),
+    watch: () => {},
 };
 
 const ITEMS = [
@@ -390,5 +391,31 @@ describe('template editor actions', () => {
         ui.form.busy = true;
         await ui.upload();
         expect(client.request).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('upload and assign dialogs', () => {
+    const component = () => templatesComponent(vue, { client: fakeClient() });
+    it('keeps the upload and assign forms in dialog.clinic-dialog with one trigger each', () => {
+        const T = component().template;
+        expect(T).not.toContain('Formular für neue Vorlage');
+        expect(T).toMatch(/<dialog ref="uploadDialog" class="clinic-dialog"[^>]*@cancel\.prevent="cancelUpload\(\)">\s*<form[^>]*aria-label="Vorlage hochladen"/);
+        expect(T).toMatch(/<dialog ref="assignDialog" class="clinic-dialog"[^>]*@cancel\.prevent="cancelAssign\(\)">\s*<form[^>]*aria-label="Vorlage zuweisen"/);
+        expect(T.match(/<button[^>]*>Vorlage hochladen<\/button>/g)).toHaveLength(1);
+        expect(T).toContain('<button type="button" class="btn btn--primary" aria-haspopup="dialog" @click="openUpload">Vorlage hochladen</button>');
+        expect(T.match(/<button[^>]*>Vorlage zuweisen<\/button>/g)).toHaveLength(1);
+    });
+    it('opens, resets the draft and closes through the cancel logic', () => {
+        const ui = component().setup();
+        ui.form.name = 'Rest';
+        ui.openUpload();
+        expect(ui.uploadOpen.value).toBe(true);
+        expect(ui.form.name).toBe('');
+        ui.cancelUpload();
+        expect(ui.uploadOpen.value).toBe(false);
+        ui.openAssign();
+        expect(ui.assignOpen.value).toBe(true);
+        ui.cancelAssign();
+        expect(ui.assignOpen.value).toBe(false);
     });
 });
