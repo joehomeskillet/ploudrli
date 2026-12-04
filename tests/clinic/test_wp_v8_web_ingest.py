@@ -99,8 +99,12 @@ def test_recorder_upload_checks_manifest_before_issuing_or_replaying_receipt(cli
     assert saved.status_code == 202, saved.json
     original = ClinicOriginal.query.filter_by(dictation_id=saved.json['dictation_id']).one()
     assert (original.size_bytes, original.content_hash) == (len(data), digest)
+    assert upload(total_bytes=len(data) + 1, sha256=digest).status_code == 409
     assert upload(total_bytes=len(data), sha256='0' * 64).status_code == 409
-    assert upload(total_bytes=len(data), sha256=digest).json == saved.json
+    replayed = upload(total_bytes=len(data), sha256=digest)
+    assert replayed.status_code == 200, replayed.json
+    assert replayed.json == saved.json
+    assert (originals / original.storage_key).read_bytes() == data
 
     fields['clinic_take_id'] = str(uuid.uuid4())
     legacy = upload()

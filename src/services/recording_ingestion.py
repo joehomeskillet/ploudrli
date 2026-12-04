@@ -1320,8 +1320,11 @@ def ingest(
             existing = web_ingest.find_take(owner.id, take_id, include_trashed=True)
             if existing is not None:
                 _discard_staging(filepath)
-                return jsonify(web_ingest.take_receipt(
-                    existing, take_id, file_hash=file_hash, requested_type=requested_type)), 200
+                receipt = web_ingest.take_receipt(
+                    existing, take_id, file_hash=file_hash, requested_type=requested_type)
+                # Release the receipt lock before Flask saves the browser session.
+                db.session.rollback()
+                return jsonify(receipt), 200
         elif processing_source == web_ingest.WEB_SOURCE and not reuse_duplicate:
             replay = web_ingest.file_upload_replay(
                 owner.id, client_upload_id, filepath, file_hash=file_hash, filename=original_filename,
