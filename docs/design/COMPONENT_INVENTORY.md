@@ -1,6 +1,6 @@
 # Komponenten-Inventar Ploudrli (Ist-Stand für Design-Manifest 1.1)
 
-**Paket:** CC-01 (Bestand und Konflikte aufnehmen) · **Manifest:** `docs/design/DESIGN_MANIFEST.md` 1.1 (Designpaket v2.1) · **Entscheidung:** `DESIGN_KORREKTUR.md` (flach wie die erste Polish-Runde; B1 Ziel, B2 verworfen)
+**Paket:** CC-01 (Bestand und Konflikte aufnehmen) · **Manifest:** `docs/design/DESIGN_MANIFEST.md` 1.1 (Designpaket v2.1) · **Entscheidung:** `docs/design/DESIGN_KORREKTUR.md` (flach wie die erste Polish-Runde; B1 Ziel, B2 verworfen)
 **Stand des Checkouts:** Worktree `.claude/worktrees/design-v2`, Branch `feat/design-manifest-v1`, HEAD `15a1f75df` (Basis `integrate/batch-20261204c` = dev + Batch 2/3).
 **Methode:** reine Quellcode-Inventur (grep, Lesen der Dateien). Es wurde nichts gerendert und kein Browser gestartet. Zeilennummern gelten für diesen HEAD. Alle Angaben sind Befunde im Code; nicht Vorhandenes ist in Abschnitt 8 ausdrücklich als nicht vorhanden benannt. Dieses Dokument ist ein Ist-Abgleich, kein Rendering-, Interaktions- oder Produktnachweis (DM-22).
 
@@ -11,7 +11,7 @@ Verwandte Datei: `docs/design/DESIGN_DEBT.md` (Designschuld, Testbindungen, Umse
 | Datei | Einordnung | Verwendung |
 |---|---|---|
 | `docs/design/references/B1_Ziel_Flach.webp` | **POSITIVE Zielreferenz.** Flache Aufnahmenansicht: Logo freistehend, Reiter «Aufnahmen»/«Arbeitsliste» als Text mit Bordeaux-Unterlinie am aktiven Reiter, Konto als runder Avatar ohne Rechteckkasten, Aufnahmetitel als Text in der Tabellenzeile, «Aufnahme starten» als einzige gefüllte Bordeaux-Aktion. | Richtung für Header, Reiter, Zeilen. Kein Rendering-Test und keine Pixelvorgabe. |
-| `docs/design/references/B2_Verworfen_Kastenheader.webp` | **VERWORFEN (Negativbeispiel).** Gerahmtes Logo, kachelförmige Hauptreiter mit Rahmen/Schatten, Konto im Rechteckkasten. Vom Auftraggeber abgelehnt (DESIGN_KORREKTUR.md). | Nur als Gegenbeispiel. Nie als Stilvorlage verwenden. |
+| `docs/design/references/B2_Verworfen_Kastenheader.webp` | **VERWORFEN (Negativbeispiel).** Gerahmtes Logo, kachelförmige Hauptreiter mit Rahmen/Schatten, Konto im Rechteckkasten. Vom Auftraggeber abgelehnt (`docs/design/DESIGN_KORREKTUR.md`). | Nur als Gegenbeispiel. Nie als Stilvorlage verwenden. |
 
 Die Bilder sind bitgleich aus dem Designpaket übernommen (SHA-256 B1 `d0408b4d…ba36f`, B2 `4f6763b2…aae4b`). Sie belegen die gestalterische Richtung, keine Produktfunktion (DM-22).
 
@@ -37,7 +37,7 @@ Die Bilder sind bitgleich aus dem Designpaket übernommen (SHA-256 B1 `d0408b4d�
 
 ## 3. Komponentenrollen (für die gerenderte Prüfung nach Rolle statt HTML-Tag)
 
-Die Klassifizierung folgt DESIGN_KORREKTUR.md: Das HTML-Tag bestimmt nicht die Optik. Die Gate-Vorlage (CC-04) muss nach dieser Tabelle klassifizieren.
+Die Klassifizierung folgt `docs/design/DESIGN_KORREKTUR.md`: Das HTML-Tag bestimmt nicht die Optik. Die Gate-Vorlage (CC-04) muss nach dieser Tabelle klassifizieren.
 
 | Rolle | Reale Komponenten (Selektor / Fundort) | Soll-Darstellung | Mindestziel |
 |---|---|---|---|

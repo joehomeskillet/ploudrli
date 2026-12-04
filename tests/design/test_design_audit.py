@@ -31,6 +31,10 @@ EXPECTED = {
     "bad-unclassified": {"desktop": {"UNCLASSIFIED_TARGET"}, "touch": {"UNCLASSIFIED_TARGET"}},
     "bad-brand-box": {"desktop": {"BRAND_WITH_BOX"}, "touch": {"BRAND_WITH_BOX"}},
     "bad-account-box": {"desktop": {"ACCOUNT_WITH_EXTRA_BOX"}, "touch": {"ACCOUNT_WITH_EXTRA_BOX"}},
+    "record-link-row": {"desktop": None, "touch": None},
+    "bad-record-link-minibutton": {"desktop": {"NAVIGATION_WITH_BUTTON_CHROME"}, "touch": {"NAVIGATION_WITH_BUTTON_CHROME"}},
+    "bad-tab-grey-underline": {"desktop": {"ACTIVE_TAB_WITHOUT_ACCENT_UNDERLINE", "INACTIVE_TAB_WITH_UNDERLINE"},
+                               "touch": {"ACTIVE_TAB_WITHOUT_ACCENT_UNDERLINE", "INACTIVE_TAB_WITH_UNDERLINE"}},
 }
 
 
@@ -97,6 +101,34 @@ def test_flat_tab_with_underline_passes_and_boxed_tab_fails(full_run):
     clean_tabs = [t for t in by_id["clean@desktop/light"]["targets"] if t["appearance"] == "tab"]
     assert len(clean_tabs) == 2
     assert all(t["kind"] == "navigation" for t in clean_tabs)
+
+
+def test_row_surface_without_contrast_and_separator_pass_but_minibutton_title_fails(full_run):
+    _, report = full_run
+    by_id = results_by_id(report)
+    row_links = [t for t in by_id["record-link-row@desktop/light"]["targets"] if t["appearance"] == "record-link"]
+    assert len(row_links) == 2
+    assert by_id["record-link-row@desktop/light"]["status"] == "passed"
+    assert by_id["bad-record-link-minibutton@desktop/light"]["status"] == "failed"
+
+
+def test_only_active_tab_carries_the_accent_underline(full_run):
+    _, report = full_run
+    by_id = results_by_id(report)
+    tabs = [t for t in by_id["clean@desktop/light"]["targets"] if t["appearance"] == "tab"]
+    assert sorted(t["active"] for t in tabs) == [False, True]
+    grey = {i["type"] for i in by_id["bad-tab-grey-underline@desktop/light"]["issues"]}
+    assert {"ACTIVE_TAB_WITHOUT_ACCENT_UNDERLINE", "INACTIVE_TAB_WITH_UNDERLINE"} <= grey
+
+
+def test_menu_item_is_an_operation_not_navigation(tmp_path):
+    cfg = json.loads(FIXTURE_CONFIG.read_text(encoding="utf-8"))
+    cfg["views"]["clean"]["inventory"][1]["appearance"] = "menu-item"  # Navigation als menu-item ist widersprüchlich
+    path = tmp_path / "cfg.json"
+    path.write_text(json.dumps(cfg), encoding="utf-8")
+    proc = audit("--views=clean", config=path)
+    assert proc.returncode == 2
+    assert "widerspricht" in blocked_detail(proc)
 
 
 def test_44_px_passes_desktop_but_not_touch(full_run):

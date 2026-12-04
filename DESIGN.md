@@ -8,4 +8,4 @@ Die gemeinsame Gestaltungsreferenz ist [docs/design/DESIGN_MANIFEST.md](docs/des
 
 Diese Datei ist ein Einstieg, keine zweite Regelkopie. Der fachliche Vorrang von `clinic-spec/CLAUDE.md`, die bestehenden Owner-Regeln in `AGENTS.md` und aktuelle ausdrückliche Nutzeranweisungen bleiben bestehen.
 
-Die aktuelle Richtung ist flach wie in der ersten Polish-Runde: freies Logo, Textreiter mit aktiver Unterlinie und ruhige Tabellen. Der gerahmte Zwischenentwurf wurde verworfen. DM-06 unterscheidet operative Aktionen von Navigation, Marke und Konto.
+Die aktuelle Designentscheidung steht in [docs/design/DESIGN_KORREKTUR.md](docs/design/DESIGN_KORREKTUR.md).

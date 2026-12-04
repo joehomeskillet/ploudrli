@@ -3,9 +3,15 @@
 
 Geprüft werden nur inventarisierte Ansichten aus der Konfiguration (--config). Jedes Prüfziel gehört zu
 einer Rolle: operation (operative Aktion), navigation, brand (Marke), account (Konto) oder field (Feld).
-Füllung oder Rahmen wird nur für operative Aktionen verlangt; Navigation, Marke und Konto müssen flach
-sein (Reiter dürfen eine Unterlinie tragen). Jedes sichtbare interaktive Element im Prüfbereich muss
+Füllung oder Rahmen wird nur für operative Aktionen (Darstellung button oder menu-item) verlangt; Navigation,
+Marke und Konto müssen flach sein. Reiter: nur der aktive Reiter trägt eine Unterlinie, und zwar in
+--brand-accent; graue oder sonstige Unterlinien (aktiv wie inaktiv) scheitern. Zeilentitel (record-link):
+Zeilenfläche nur ohne erkennbaren Kontrast zur Elternfläche (<= 1,05) und ein Zeilentrenner unten sind erlaubt;
+Rahmen an den übrigen Seiten, Schatten oder Radius mit Fläche/Trenner (Minibutton) scheitern. Jedes sichtbare interaktive Element im Prüfbereich muss
 klassifiziert sein, sonst scheitert die Ansicht.
+
+Zustandsansichten: "steps" (click, fill+value, abort, wait) führen nach dem Öffnen echte Bedienschritte aus
+(z. B. Tabellenansicht, Suche ohne Treffer, abgebrochene Abfrage für den Ladefehler).
 
 Ausschlüsse ("excluded": Selektor plus Begründung) stehen nur in der geprüften Konfiguration, nie im Quellcode,
 und erscheinen im Bericht. Ansichten vom Typ "app" laufen über den vorhandenen Browser-Test-Server
@@ -34,7 +40,8 @@ DEFAULT_CONFIG = ROOT / "scripts" / "design" / "audit.config.json"
 DESKTOP_TARGET = 44
 TOUCH_TARGET = 48
 MIN_TEXT = 14
-KINDS = {"operation": ("button",), "navigation": ("tab", "plain", "record-link", "menu-item"),
+# menu-item (Eintrag eines Menüs) ist eine operative Aktion und wird wie ein Button geprüft.
+KINDS = {"operation": ("button", "menu-item"), "navigation": ("tab", "plain", "record-link"),
          "brand": ("brand",), "account": ("avatar", "plain"), "field": ("field",)}
 INTERACTIVE = ("a[href], button, input:not([type=hidden]), select, textarea, summary, "
                "[role=tab], [role=button], [role=menuitem], [role=link], [tabindex]:not([tabindex='-1'])")
@@ -92,6 +99,9 @@ def load_config(path: Path) -> dict:
     need(isinstance(cfg.get("viewports"), dict) and cfg["viewports"], "Viewport-Inventar fehlt.")
     for name, vp in cfg["viewports"].items():
         need(vp.get("width", 0) > 0 and vp.get("height", 0) > 0 and isinstance(vp.get("touch"), bool), f"Viewport unvollständig: {name}")
+    fallback = cfg.get("accentFallback", {})
+    need(isinstance(fallback, dict) and all(k in ("light", "dark") and isinstance(v, str) for k, v in fallback.items()),
+         "accentFallback ungültig (nur light/dark mit Farbwert).")
     need(isinstance(cfg.get("themes"), list) and cfg["themes"] and set(cfg["themes"]) <= {"light", "dark"}, "themes ungültig.")
     need(isinstance(cfg.get("views"), dict) and cfg["views"], "Keine inventarisierten Ansichten.")
     for vid, view in cfg["views"].items():
@@ -104,6 +114,10 @@ def load_config(path: Path) -> dict:
         need(set(view.get("viewports", cfg["viewports"])) <= set(cfg["viewports"]), f"Unbekannter Viewport in {vid}")
         for ex in view.get("excluded", []):
             need(bool(ex.get("selector")) and bool(str(ex.get("reason", "")).strip()), f"Ausschluss ohne Selektor oder Begründung: {vid}")
+        for step in view.get("steps", []):
+            need(isinstance(step, dict) and len(set(step) - {"value"}) == 1 and set(step) - {"value"} <= {"click", "fill", "abort", "wait"}
+                 and (("fill" in step) == ("value" in step)) and all(isinstance(v, str) and v for v in step.values()),
+                 f"Schritt ungültig (genau eines von click, fill+value, abort, wait): {vid}")
         inventory = view.get("inventory")
         need(isinstance(inventory, list) and bool(inventory), f"Rolleninventar fehlt: {vid}")
         for entry in inventory:
@@ -140,7 +154,7 @@ def select(cfg: dict, args: dict[str, str]) -> list[tuple[str, str, str]]:
 # --- Messung im Browser -----------------------------------------------------------------------------
 
 MEASURE_JS = r"""
-({scope, inventory, excluded, touch, minText, interactive, minTarget}) => {
+({scope, inventory, excluded, touch, minText, interactive, minTarget, accentFallback}) => {
   const issues = [];
   const add = (type, extra = {}) => issues.push({level: 'error', type, ...extra});
   const roots = document.querySelectorAll(scope);
@@ -230,7 +244,33 @@ MEASURE_JS = r"""
       const fill = painted(s.backgroundColor) && (!parentBg || ratio(mix(parse(s.backgroundColor), parentBg), parentBg) > 1.05);
       const border = ['Top', 'Right', 'Bottom', 'Left'].some(w => side(s, w));
       if (!fill && !border) add('ACTION_WITHOUT_VISIBLE_BUTTON', {selector: nm});
-    } else if (entry.kind === 'navigation') flat(entry.appearance === 'tab', 'NAVIGATION_WITH_BUTTON_CHROME');
+    } else if (entry.kind === 'navigation' && entry.appearance === 'tab') {
+      flat(true, 'NAVIGATION_WITH_BUTTON_CHROME');
+      const token = s.getPropertyValue('--brand-accent').trim() || accentFallback || '';
+      const accent = token ? parse(token) : null;
+      const cur = el.getAttribute('aria-current');
+      const active = (cur !== null && cur !== 'false') || el.getAttribute('aria-selected') === 'true'
+        || (typeof el.className === 'string' && /(^|\s)(active|is-active|selected)(\s|$)/.test(el.className));
+      const lines = [];
+      if (side(s, 'Bottom')) lines.push(parse(s.borderBottomColor));
+      for (const sh of parseShadows(s.boxShadow)) if (/\binset\b/.test(sh)) { const m = sh.match(/rgba?\([^)]*\)|#[0-9a-f]{3,8}/i); if (m && painted(m[0])) lines.push(parse(m[0])); }
+      for (const ps of ['::after', '::before']) { const q = getComputedStyle(el, ps);
+        if (q.content !== 'none' && q.content !== 'normal' && parseFloat(q.height) > 0 && parseFloat(q.height) <= 6
+            && parseFloat(q.width) >= r.width / 2 && painted(q.backgroundColor)) lines.push(parse(q.backgroundColor)); }
+      rec.active = active;
+      if (!accent) add('ACCENT_UNDETERMINED', {selector: nm, detail: '--brand-accent nicht auflösbar'});
+      else if (active && !lines.some(c => [0, 1, 2].every(i => Math.abs(c[i] - accent[i]) <= 1)))
+        add('ACTIVE_TAB_WITHOUT_ACCENT_UNDERLINE', {selector: nm, underlines: lines.length});
+      else if (!active && lines.length) add('INACTIVE_TAB_WITH_UNDERLINE', {selector: nm, underlines: lines.length});
+    } else if (entry.kind === 'navigation' && entry.appearance === 'record-link') {
+      // Zeilentitel: Zeilenfläche ohne Kontrast (<= 1,05) und Trenner unten erlaubt; Minibutton (Rahmen/Radius) nicht.
+      const bg = painted(s.backgroundColor);
+      const fill = bg && (!parentBg || ratio(mix(parse(s.backgroundColor), parentBg), parentBg) > 1.05);
+      const radius = ['TopLeft', 'TopRight', 'BottomLeft', 'BottomRight'].some(c => parseFloat(s['border' + c + 'Radius']) > 0);
+      if (fill || s.backgroundImage !== 'none' || s.boxShadow !== 'none' || ['Top', 'Right', 'Left'].some(w => side(s, w))
+          || (radius && (bg || side(s, 'Bottom'))))
+        add('NAVIGATION_WITH_BUTTON_CHROME', {selector: nm, background: s.backgroundColor, boxShadow: s.boxShadow});
+    } else if (entry.kind === 'navigation') flat(false, 'NAVIGATION_WITH_BUTTON_CHROME');
     else if (entry.kind === 'brand') flat(false, 'BRAND_WITH_BOX');
     else if (entry.kind === 'account') {
       const av = entry.avatarSelector ? [...el.querySelectorAll(entry.avatarSelector), ...(el.matches(entry.avatarSelector) ? [el] : [])].filter(visible) : [];
@@ -250,6 +290,19 @@ SNAPSHOT_JS = r"""el => { const s = getComputedStyle(el);
   return {outlineStyle: s.outlineStyle, outlineWidth: parseFloat(s.outlineWidth), outlineColor: s.outlineColor,
     boxShadow: s.boxShadow, borderColor: [s.borderTopColor, s.borderRightColor, s.borderBottomColor, s.borderLeftColor].join('|'),
     textDecoration: s.textDecorationLine, focusVisible: el.matches(':focus-visible')}; }"""
+
+
+def run_steps(page, steps: list[dict]) -> None:
+    """Bringt die Ansicht in den inventarisierten Zustand (Tabellenansicht, Nulltreffer, Ladefehler) mit echten Bedienschritten."""
+    for step in steps:
+        if "abort" in step:
+            page.route(step["abort"], lambda route: route.abort())
+        elif "click" in step:
+            page.locator(step["click"]).first.click(timeout=10000)
+        elif "fill" in step:
+            page.locator(step["fill"]).first.fill(step["value"], timeout=10000)
+        else:
+            page.locator(step["wait"]).first.wait_for(state="visible", timeout=10000)
 
 
 def focus_issues(page, target: dict) -> list[dict]:
@@ -301,12 +354,14 @@ def audit_combo(browser, cfg, view_id, vp_name, theme, base_url, states, support
             else:
                 page.goto((ROOT / view["file"]).as_uri())
             page.locator(view["readySelector"]).first.wait_for(state="visible", timeout=30000)
+            run_steps(page, view.get("steps", []))
             page.evaluate("() => document.fonts.ready")
         except Exception as exc:
             result["issues"].append({"level": "error", "type": "NAVIGATION_FAILED", "detail": str(exc).splitlines()[0][:200]})
             return result
         measured = page.evaluate(MEASURE_JS, {"scope": view["scope"], "inventory": view["inventory"], "excluded": view.get("excluded", []), "touch": vp["touch"],
                                               "minText": MIN_TEXT, "interactive": INTERACTIVE,
+                                              "accentFallback": cfg.get("accentFallback", {}).get(theme),
                                               "minTarget": TOUCH_TARGET if vp["touch"] else DESKTOP_TARGET})
         result["issues"] += measured["issues"]
         result["targets"] = measured["targets"]

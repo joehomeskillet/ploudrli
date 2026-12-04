@@ -14,7 +14,7 @@ Dieses Dokument regelt, wie Coding-Agenten das vorhandene Ploudrli-Design umsetz
 
 `clinic-spec/CLAUDE.md` bleibt fachlich übergeordnet. Root-`AGENTS.md`, der Worker-Vertrag und die bestehenden Release-Gates bleiben wirksam. Das Dokument ersetzt weder Architektur noch fachliche Zustände, Berechtigungen oder Release-Prozesse. Die aktuellen ausdrücklichen Nutzeranweisungen gelten innerhalb dieses Auftrags.
 
-**Aktuelle Designentscheidung:** Der Nutzer wünscht die flache Gestaltung der ersten Polish-Runde mit durchdachterer Hierarchie. `DESIGN_KORREKTUR.md` hält die Entscheidung fest. `REFERENZEN/B1_Ziel_Flach.webp` ist die positive Referenz. `REFERENZEN/B2_Verworfen_Kastenheader.webp` zeigt den verworfenen Entwurf und darf nicht als Ziel interpretiert werden. Die Marke steht frei; Hauptreiter sind flache Textnavigation mit aktiver Bordeaux-Unterlinie; Kontozugang erfolgt über den Avatar ohne zusätzliches Rechteck; Aufnahmetitel öffnen Datensätze ohne gerahmte Buttonfläche. Operative Aktionen behalten ihre sichtbare Buttonform. Alle bedienbaren Ziele behalten 44/48 px und sichtbaren Fokus. Eine native Buttonsemantik erzwingt keine rechteckige Buttonoptik.
+**Aktuelle Designentscheidung:** Der Nutzer wünscht die flache Gestaltung der ersten Polish-Runde mit durchdachterer Hierarchie. `docs/design/DESIGN_KORREKTUR.md` hält die Entscheidung fest. `docs/design/references/B1_Ziel_Flach.webp` ist die positive Referenz. `docs/design/references/B2_Verworfen_Kastenheader.webp` zeigt den verworfenen Entwurf und darf nicht als Ziel interpretiert werden. Die Marke steht frei; Hauptreiter sind flache Textnavigation mit aktiver Bordeaux-Unterlinie; Kontozugang erfolgt über den Avatar ohne zusätzliches Rechteck; Aufnahmetitel öffnen Datensätze ohne gerahmte Buttonfläche. Operative Aktionen behalten ihre sichtbare Buttonform. Alle bedienbaren Ziele behalten 44/48 px und sichtbaren Fokus. Eine native Buttonsemantik erzwingt keine rechteckige Buttonoptik.
 
 ### 0.1 Bereits beauftragte Einrichtung
 
@@ -84,13 +84,13 @@ Die reale Ausführungsdauer eines Reviews ist kein Qualitätsmass. Ein determini
 | `static/css/tokens.css` | Vorhandene kanonische Tokenquelle; helle und dunkle Palette sind belegt. Geometrie-/Typografiepräzisierungen gehören zum aktuellen Integrationsauftrag. |
 | `docs/design/DESIGN_GOVERNANCE.md` | Dieses Prozessdokument; neu zu integrieren. |
 | `docs/design/AGENT_DESIGN_CHECKLIST.md` | Gemeinsame operative Übergabecheckliste des Integrationspakets. |
-| `DESIGN_KORREKTUR.md`, `REFERENZEN/B1_Ziel_Flach.webp`, `REFERENZEN/B2_Verworfen_Kastenheader.webp` | Aktuelle Nutzerentscheidung sowie ausdrücklich positive und negative Referenz im Übergabepaket; in den konkreten Arbeitskontext übernehmen und eindeutig kennzeichnen. |
+| `docs/design/DESIGN_KORREKTUR.md`, `docs/design/references/B1_Ziel_Flach.webp`, `docs/design/references/B2_Verworfen_Kastenheader.webp` | Aktuelle Nutzerentscheidung sowie ausdrücklich positive und negative Referenz; im Repository vorhanden (Herkunft: Übergabepaket `REFERENZEN/`), in den konkreten Arbeitskontext übernehmen und eindeutig kennzeichnen. |
 | `docs/design/COMPONENT_INVENTORY.md` | Vorgesehener neuer Inventarnachweis; konkrete Komponentenpfade aus dem Repository ermitteln. |
 | `docs/design/DESIGN_DEBT.md` | Vorgesehene Liste bestehender Abweichungen, mit Fundstelle und Umfang. |
 | `docs/design/design-exceptions.json` | Vorgesehenes nachvollziehbares Register enger technischer Ausnahmen; keine pauschale Umgehung. |
 | `design/baseline/<screen>__<fixture>__<viewport>__<theme>.png` | Vorgesehene eigene Vergleichsbilder. Existenz und Freigabestand werden beim Setup ermittelt. |
 | `design/counterexamples/` | Vorgesehene erläuterte Gegenbeispiele, wenn sie ein wiederkehrendes Problem verständlich machen. |
-| `scripts/design/design-audit.mjs` und `scripts/design/design-lint.mjs` | Vorgesehene Zielpfade für die anzupassenden Vorlagen C/D. Es wird keine vorhandene Implementierung behauptet. |
+| `scripts/design/design_audit.py` und `scripts/design/design-lint.mjs` | Umsetzung der Vorlagen C (Browser-Audit, Python mit Playwright, Konfiguration `scripts/design/audit.config.json`) und D (Diff-Lint). Die JavaScript-Grundgerüste weiter unten sind die ursprünglichen Vorlagen und werden nicht ausgeführt. |
 | `artifacts/design-audit/` | Vorgesehener Ausgabebereich für Berichte und Bilder; keine Baseline und kein Produktcode. |
 
 Die Root-Einstiege für andere Agenten, etwa `CLAUDE.md`, `GEMINI.md` oder ein kompatibler `DESIGN.md`-Verweis, dürfen kurze Weiterleitungen enthalten. Sie kopieren nicht das Manifest und eröffnen keine neue Quelle. Ein neu angelegter Forwarder ersetzt keinen bereits vorhandenen fachlichen Vertrag.
@@ -351,7 +351,7 @@ Die folgenden vier Dateien werden separat mitgeliefert. Die hier eingebetteten I
 |---|---|---|
 | A | `VORLAGEN/design-builder.prompt.md` | Auftragstext für den Builder; mit konkretem Umfang und Inventar füllen. |
 | B | `VORLAGEN/design-reviewer.prompt.md` | Frischer Checker-Kontext, getrennt von der Selbstbegründung des Builders. |
-| C | `VORLAGEN/design-audit.mjs` | Grundgerüst für den deterministischen Browser-Audit und Screenshotexport. **ANZUPASSEN · NICHT AUSGEFÜHRT.** |
+| C | `VORLAGEN/design-audit.mjs` (umgesetzt als `scripts/design/design_audit.py`) | Grundgerüst für den deterministischen Browser-Audit und Screenshotexport. Das JavaScript-Grundgerüst ist **NICHT AUSGEFÜHRT**; ausgeführt wird `scripts/design/design_audit.py`. |
 | D | `VORLAGEN/design-lint.mjs` | Grundgerüst für Diff-Lint, Basisnachweis und Unterdrückungsprotokoll. **ANZUPASSEN · NICHT AUSGEFÜHRT.** |
 
 Für C/D wurden weder vorhandene Bibliotheksversionen noch konkrete Routen/Selektoren angenommen. Die Dateien verlangen eine explizite Konfiguration. Ohne sie enden sie mit Exit 2. Selbst mit passenden Angaben liefern noch unvollständige Vorprüfungen `partial`, bis die im Code und in Abschnitt 6 benannten Lücken tatsächlich implementiert und geprüft sind. Eine Syntaxprüfung allein macht daraus keinen ausgeführten Audit.
@@ -369,7 +369,7 @@ Voraussetzungen werden aus Lockfiles, Teststruktur und Bestandscode ermittelt. E
 
 Lies zuerst die Root-`AGENTS.md`, `clinic-spec/CLAUDE.md` und den zum Auftrag gehörenden Einstieg unter `clinic-spec`. `clinic-spec/CLAUDE.md` behält seinen fachlichen Vorrang. Für Gestaltung sind `docs/design/DESIGN_MANIFEST.md` mit DM-01 bis DM-22 und `static/css/tokens.css` die einzige gemeinsame Grundlage. Lies zusätzlich `docs/design/DESIGN_GOVERNANCE.md` und `docs/design/AGENT_DESIGN_CHECKLIST.md` für den Prüfablauf. Bestehende Komponenten, Original-Logos und der tatsächlich inventarisierte Bestand werden wiederverwendet.
 
-Lies die aktuelle Entscheidung in `DESIGN_KORREKTUR.md`. Die positive Referenz ist `REFERENZEN/B1_Ziel_Flach.webp`; `REFERENZEN/B2_Verworfen_Kastenheader.webp` zeigt den ausdrücklich verworfenen Kastenheader. Ziel ist die flache erste Polish-Runde mit durchdachter Hierarchie, freien Markenflächen und flacher Navigation. Der negative Entwurf wird nicht als neue Designsprache übernommen.
+Lies die aktuelle Entscheidung in `docs/design/DESIGN_KORREKTUR.md`. Die positive Referenz ist `docs/design/references/B1_Ziel_Flach.webp`; `docs/design/references/B2_Verworfen_Kastenheader.webp` zeigt den ausdrücklich verworfenen Kastenheader. Ziel ist die flache erste Polish-Runde mit durchdachter Hierarchie, freien Markenflächen und flacher Navigation. Der negative Entwurf wird nicht als neue Designsprache übernommen.
 
 ## Regeln
 
@@ -426,7 +426,7 @@ Der Checker erhält einen frischen Kontext ohne Implementierungsdialog und Selbs
 
 Du prüfst den vorgelegten Änderungsumfang gegen `docs/design/DESIGN_MANIFEST.md` mit DM-01 bis DM-22 und die kanonische Tokenliste aus `static/css/tokens.css`. `clinic-spec/CLAUDE.md` bleibt fachlich übergeordnet. Der Auftrag erklärt, welche Änderungen beabsichtigt sind. Du schreibst keinen Produktcode und änderst weder Regeln noch Baselines.
 
-Für diesen Korrekturstand gilt `DESIGN_KORREKTUR.md`: `REFERENZEN/B1_Ziel_Flach.webp` ist die positive flache Referenz. `REFERENZEN/B2_Verworfen_Kastenheader.webp` ist ein verworfener Entwurf. Die erste Polish-Runde mit verbesserter Hierarchie ist das Ziel; der Kastenheader darf nicht als neue Designsprache gefordert werden.
+Für diesen Korrekturstand gilt `docs/design/DESIGN_KORREKTUR.md`: `docs/design/references/B1_Ziel_Flach.webp` ist die positive flache Referenz. `docs/design/references/B2_Verworfen_Kastenheader.webp` ist ein verworfener Entwurf. Die erste Polish-Runde mit verbesserter Hierarchie ist das Ziel; der Kastenheader darf nicht als neue Designsprache gefordert werden.
 
 ## Eingangspaket
 
@@ -516,7 +516,7 @@ Der Orchestrator validiert Struktur und Semantik: `verdict` ist PASS, FAIL oder 
 
 ### Vorlage C – Browser-Audit
 
-**ANZUPASSEN · NICHT AUSGEFÜHRT.** Zielpfad nach Integration: `scripts/design/design-audit.mjs`.
+**Umgesetzt als `scripts/design/design_audit.py`** (Konfiguration `scripts/design/audit.config.json`, Aufruf `rtk npm run design:audit -- --views=<Ansichten>`). Das JavaScript-Grundgerüst unten ist die ursprüngliche Vorlage, **NICHT AUSGEFÜHRT** und nicht verbindlich; verbindlich sind die Prüfregeln in `design_audit.py`: operative Aktionen (`button`, `menu-item`) als sichtbarer Button; Navigation, Marke und Konto flach; Reiter nur am aktiven Reiter mit Unterlinie in `--brand-accent` (graue oder inaktive Unterlinien scheitern); Zeilentitel (`record-link`) mit Zeilenfläche ohne Kontrast zur Elternfläche (<= 1,05) und Zeilentrenner, Minibutton-Titel scheitern; Ziele 44/48 px, Fokus, Text >= 14 px. Zustandsansichten entstehen über `steps` in der Konfiguration.
 
 Die Konfiguration nennt die tatsächliche Basis-URL, Umgebung, synthetische Datenart, Inventarnachweis, reale Theme-Steuerung, vorhandene Viewports und explizite Prüffälle. Jeder Fall braucht beobachtete Root-/Bereitschafts-/Annotationsselektoren sowie getrennte `targetSelector`, `actionSelector` und `navigationSelector`, einen prüfbaren Fixture-Nachweis und relevante Tokenassertionen. `targetInventory` ordnet beobachtete Selektoren den Rollen `operation`, `navigation`, `account` oder `field` zu und nennt jeweils `appearance` und `evidence`. Navigationsdarstellungen sind `brand`, `tab`, `record-link` oder `plain`; operative Aktionen verwenden `button`, Kontosteuerung `avatar` mit tatsächlichem `visualSelector`, Felder `field`. Unbekannte oder widersprüchliche Zuordnung wird abgewiesen. Die Konfiguration wird nicht aus generischen Beispielen blind erzeugt. `storageState` ist optional und darf keine produktiven Geheimnisse in Berichte oder das öffentliche Paket bringen.
 
@@ -916,7 +916,7 @@ main().catch(error => {
 });
 ```
 
-Ein späterer Aufruf verwendet eine **tatsächlich erstellte** Konfiguration, beispielsweise `rtk node scripts/design/design-audit.mjs --config=docs/design/audit-inventory.json --screens=recordings --fixtures=default,stress`. Dieser Befehl ist ein vorgesehener Aufrufvertrag, kein ausgeführter oder bereits verfügbarer Projektbefehl. Das konkrete Inventar bestimmt erlaubte IDs und Pfade.
+Der verbindliche Aufruf lautet `rtk npm run design:audit -- --views=<Ansichten>` (entspricht `venv/bin/python scripts/design/design_audit.py --config=scripts/design/audit.config.json --views=<Ansichten>`; `--views=all` prüft jede inventarisierte Ansicht). Das Inventar in `audit.config.json` bestimmt erlaubte Ansichten, IDs und Selektoren.
 
 ### Vorlage D – Diff-Linter
 

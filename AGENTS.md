@@ -69,7 +69,12 @@ venv/bin/python -m pytest tests/ -q -n 4 --dist loadfile -p no:cacheprovider --t
 venv/bin/python -m pytest tests/clinic -q -p no:cacheprovider
 venv/bin/python -I clinic-spec/scripts/Verify-SuedhangPackage.py --root clinic-spec
 npm test
+npm run test:design
+npm run design:tokens
+npm run design:lint -- --base=fork/dev
 ```
+
+For every UI change, additionally run `npm run design:audit -- --views=<affected views>` (views from `scripts/design/audit.config.json`) and put its result in the report.
 
 For a committed release candidate, run `rtk python3 scripts/run_release_gates.py --expected <full-commit-sha> --inputs <prepared-checkout> <new-run-directory>`.
 Use an output directory outside both checkouts. The prepared checkout supplies the Python interpreter, project Node dependencies and downloaded browser assets.
