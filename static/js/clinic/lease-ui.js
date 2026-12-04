@@ -343,7 +343,7 @@ export function createLeaseStatusComponent(vue) {
                 <p v-if="state.conflict" role="alert">
                     Nicht gespeicherte Änderungen sind noch vorhanden. Bitte entscheiden.
                 </p>
-                <button v-for="a in actions" :key="a.id" type="button" class="button !min-h-12" :disabled="a.disabled"
+                <button v-for="a in actions" :key="a.id" type="button" class="button !min-h-12" :class="{ primary: a.id === 'acquire' }" :disabled="a.disabled"
                     @click="run[a.id]()">{{ a.label }}</button>
             </section>`,
     };
