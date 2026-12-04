@@ -50,12 +50,19 @@ public sealed class ResumableUploader
         var begin = BuildBegin(item, intent);
         var receipt = await _server.BeginAsync(begin, beginKey, cancellationToken);
         var ingestId = receipt.IngestId;
+        if (receipt.State == "UNKNOWN")
+        {
+            receipt = await _server.GetAsync(ingestId, cancellationToken);
+            ReceiptBinder.RequireSession(ingestId, receipt);
+        }
         RequireProgressable(receipt);
         if (string.Equals(receipt.State, "STORED", StringComparison.Ordinal))
             return ReceiptBinder.Bind(item, intent, ingestId, receipt);
         // The server may only report state that fits the local snapshot.
         if (receipt.ReceivedBytes > item.Size || receipt.ReceivedChunks.Any(s => s < 0 || s >= chunkCount))
             throw new ImportConflictException("Server reports upload state beyond the local snapshot.");
+        // UNKNOWN can only replay finalize. Recovery may succeed even after the server purged its chunks.
+        var canSendChunks = receipt.State == "RECEIVING";
         var received = new HashSet<int>(receipt.ReceivedChunks);
         var digests = new List<ChunkDigest>();
         var sequence = 0;
@@ -65,7 +72,7 @@ public sealed class ResumableUploader
             var chunk = bytes.AsMemory(offset, length);
             var chunkHash = Hashing.Sha256Hex(chunk.Span);
             digests.Add(new ChunkDigest { Sequence = sequence, Bytes = length, Sha256 = chunkHash });
-            if (!received.Contains(sequence))
+            if (canSendChunks && !received.Contains(sequence))
             {
                 receipt = await _server.PutChunkAsync(ingestId, sequence, offset, chunk, chunkHash, cancellationToken);
                 ReceiptBinder.RequireSession(ingestId, receipt);
@@ -96,7 +103,7 @@ public sealed class ResumableUploader
 
     private static void RequireProgressable(IngestReceipt receipt)
     {
-        if (receipt.State is "RECEIVING" or "STORED")
+        if (receipt.State is "RECEIVING" or "UNKNOWN" or "STORED")
             return;
         throw new ReceiptRejectedException("Server marked the ingest " + receipt.State + ".");
     }
