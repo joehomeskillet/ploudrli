@@ -92,6 +92,28 @@ os.environ.setdefault("RATELIMIT_ENABLED", "false")
 import pytest  # noqa: E402
 
 
+def _lift_audit_triggers():
+    """App start protects audit_event with triggers. Many tests clear that table
+    between cases, so the throwaway test database runs without them; the trigger
+    tests install them themselves. The PostgreSQL role proof keeps them."""
+    if os.environ.get("CLINIC_AUDIT_DB_PROOF") == "1":
+        return
+    from src.clinic.append_only_guards import APPEND_ONLY_TABLES
+    from src.clinic.audit_db_guards import AUDIT_TABLE, remove_audit_db_guards
+
+    if AUDIT_TABLE in APPEND_ONLY_TABLES:
+        from src.app import app, db
+
+        with app.app_context():
+            remove_audit_db_guards(db.engine)
+
+
+@pytest.fixture(autouse=True)
+def _audit_rows_removable():
+    # A module fixture may have run initialize_database() again.
+    _lift_audit_triggers()
+
+
 @pytest.fixture(scope="module", autouse=True)
 def _reset_audit_settings_after_module(request):
     """Upstream audit fixtures reset settings on entry. The last test can leave logging off."""
@@ -146,6 +168,8 @@ def _initialize_test_database():
                 dbapi_connection.execute('PRAGMA synchronous=OFF')
 
             db.engine.dispose()
+
+    _lift_audit_triggers()
 
     yield
 

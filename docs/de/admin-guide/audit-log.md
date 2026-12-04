@@ -85,11 +85,40 @@ Setzen Sie diese Werte in **Systemeinstellungen**. Gespeicherte Einstellungen ha
 | `audit_log_store_ip` | `AUDIT_LOG_STORE_IP` | `full`; `truncated` behält das IPv4-/24- oder IPv6-/48-Präfix, `off` lässt die Adresse weg. |
 | `audit_log_record_views` | `AUDIT_LOG_RECORD_VIEWS` | `true`; ausgeschaltet entfallen gewöhnliche Aufnahmeansichts- und Wiedergabeereignisse, nicht Downloads oder Inhaltsleseereignisse. |
 
-## Aufbewahrung, Schutz und Fehler
+## Schutz, Aufbewahrung und Fehler
+
+ORM-Listener verweigern Änderungen und Löschung von Auditzeilen. Zusätzlich richtet die Anwendung bei jedem Start Datenbanktrigger auf `audit_event` ein, die `UPDATE`, `DELETE` und unter PostgreSQL `TRUNCATE` ablehnen. Ein Trigger allein bindet den Tabelleneigentümer nicht, denn dieser darf ihn entfernen. Trennen Sie unter PostgreSQL den Eigentümer wie unten beschrieben. Die Seite des Auditprotokolls nennt den aktuellen Stand: **Vollständig** (getrennter Eigentümer), **Nur teilweise** (nur Trigger; beim Start zusätzlich als Warnung protokolliert) oder **Fehlt**. Lücken bei Ereignis-IDs allein beweisen keine Löschung, da auch Rollbacks und Deduplizierung Lücken hinterlassen können.
+
+### Getrennter Audit-Eigentümer (PostgreSQL)
+
+`scripts/clinic_audit_owner.py` überträgt `audit_event`, die ID-Sequenz, die Triggerfunktion und das Schema an die Rolle `audit_owner`, die sich nicht anmelden kann. Der Datenbankzugang der Anwendung behält auf der Tabelle nur `SELECT` und `INSERT`. Gehört ihm die Datenbank, geht auch deren Eigentum an `audit_owner`.
+
+1. Datenbank sichern und die Sicherung prüfen. Anwendung stoppen.
+2. `AUDIT_ADMIN_DATABASE_URL` auf eine Superuser-Verbindung zur Anwendungsdatenbank setzen. Nicht in die Anwendungskonfiguration übernehmen.
+3. Trockenlauf: `python scripts/clinic_audit_owner.py --app-role <Zugang der Anwendung>`. Jede Anweisung wird ausgegeben und danach zurückgerollt.
+4. Anwenden: denselben Befehl mit `--apply` wiederholen. Er bricht ohne Änderung ab, wenn der Zugang Auditzeilen weiterhin verändern könnte.
+5. Anwendung starten und prüfen, dass die Auditseite **Vollständig** meldet.
+
+Der Zugang der Anwendung muss eine einfache Rolle sein. Meldet sich die Anwendung noch als Superuser an (`POSTGRES_USER` des offiziellen Images), geben Sie bei `--app-role` einen neuen Rollennamen an und dessen Passwort in `AUDIT_APP_PASSWORD`. Das Skript legt die Rolle an und überträgt ihr die Objekte der Anwendung im Schema. Stellen Sie vor dem Start `SQLALCHEMY_DATABASE_URI` auf diesen Zugang um.
+
+Rückbau: Anwendung stoppen, Befehl mit `--rollback` (Trockenlauf) und dann mit `--rollback --apply` ausführen. Beide Richtungen lassen sich wiederholen. Die Rollen bleiben bestehen; nach dem Wechsel auf einen neuen Zugang stellen Sie die bisherige Datenbank-URL wieder her.
+
+Muss ein späteres Update den Aufbau von `audit_event` ändern, braucht es diesen Rückbau, einen Start der Anwendung und erneutes Anwenden.
+
+### Privilegierte Eingriffe und Restrisiko
+
+| Wer | Kann weiterhin | Verlangter Umgang |
+|---|---|---|
+| PostgreSQL-Superuser | Trigger abschalten, Zeilen ändern oder löschen, Eigentum ändern | Nur namentlich benannte Personen, nie in der Anwendungskonfiguration; jeder Eingriff zu zweit; Datum, Grund, Anweisungen und Personen ausserhalb dieser Datenbank festhalten |
+| Administration von Host oder Container | Datenbankdateien erreichen, Superuser werden, das Volume ersetzen | Hostzugang beschränken; unabhängige Kopien aufbewahren |
+| Zuständige für Sicherung und Wiederherstellung | Den Verlauf durch eine ältere oder bearbeitete Kopie ersetzen | Sicherungen und Exporte getrennt schützen; jede Wiederherstellung festhalten |
+| Eine übernommene Anwendung | Falsche Zeilen hinzufügen oder keine neuen mehr schreiben; gespeicherte Zeilen kann sie nach der Trennung weder ändern noch entfernen | `AUDIT-FALLBACK`-Zeilen und unerwartetes Ausbleiben prüfen |
+
+Ohne die Trennung kann der Zugang der Anwendung die Trigger selbst entfernen. Gegen die genannten Rollen ist der Schutz kein Nachweis, und es gibt keine externe manipulationssichere Kopie.
+
+### Aufbewahrung
 
 Die tägliche Klinikbereinigung löscht keine Auditzeilen. Sie protokolliert `Audit pruning withheld (separate_privileged_retention)` und die Anzahl jenseits der Altersgrenze. Der Helfer für privilegierte Aufbewahrung prüft nur eine Richtlinie und zählt geeignete Zeilen; er ist kein Löschdienst. Archivierungs- und Wiederherstellungsereignisse sind auch ausserhalb des Klinikmodus vor gewöhnlicher Bereinigung geschützt.
-
-ORM-Listener verweigern Änderungen und Löschung von Auditzeilen. Ein Datenbanktrigger-Installer liegt in `src/clinic/audit_db_guards.py`, wird beim Start aber nicht aufgerufen. Seine Existenz belegt daher keinen Schutz gegen direktes SQL. Beschränken Sie Datenbankrollen und schützen Sie unabhängige Exporte; Datenbankeigentümer oder Superuser bleiben ein betriebliches Risiko. Lücken bei Ereignis-IDs allein beweisen keine Löschung, da auch Rollbacks und Deduplizierung Lücken hinterlassen können.
 
 Fehlt ein erwartetes Ereignis auch nach Aktualisierung, prüfen Sie geschützte Dienstprotokolle auf `AUDIT-FALLBACK` und nachfolgende `audit.write_failed`-Zeilen. Bewahren Sie die Fallback-Nachweise bei der Untersuchung auf. Diese Einträge melden fehlgeschlagene Schreibvorgänge; sie rekonstruieren die fehlenden Datenbankereignisse nicht automatisch.
 

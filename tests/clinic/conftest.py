@@ -20,6 +20,7 @@ from src.clinic import policy
 from src.clinic.models import install_clinic_guards
 from src.services import audit
 from src.clinic import registry as _clinic_registry  # noqa: F401  (all clinic tables on the metadata)
+from src.clinic.audit_db_guards import remove_audit_db_guards
 from src.clinic.append_only_guards import (
     APPEND_ONLY_TABLES,
     install_append_only_guards,
@@ -241,6 +242,7 @@ def _purge_audit_rows():
     process arrives after the purge; reset the in-memory dedup map as well."""
     audit.flush()
     db.session.rollback()
+    remove_audit_db_guards(db.engine)  # the test may have re-run initialize_database()
     AuditEvent.query.delete(synchronize_session=False)
     db.session.commit()
     audit.reset_memory()
