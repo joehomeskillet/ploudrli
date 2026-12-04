@@ -68,7 +68,7 @@ _NONE = frozenset()
 HISTORICAL_EVENTS = {
     'admin.inquire.processed': ('admin', frozenset({'processed', 'failed', 'total', 'force'})),
     'audit.pruned': ('audit', frozenset({'count', 'cutoff'})),
-    'recording.exported': ('access', frozenset({'count'})),
+    'recording.exported': ('access', frozenset({'count', 'released'})),
     'auth.sso.unlinked': ('auth', _NONE),
     'auth.sso.linked': ('auth', _NONE),
     'group.created': ('admin', _NONE),

@@ -17,6 +17,8 @@ export const OpenCloudSaveDialog = {
         client: { type: Object, required: true }, dictationId: { type: String, required: true },
         version: { type: String, required: true }, suggestedName: { type: String, required: true },
         basis: String, dirty: Boolean, sourceTitle: { type: String, default: '' },
+        // Release state of this exact version from the server; null for a recording type without release.
+        released: { type: Boolean, default: null },
     },
     emits: ['edit', 'refresh'],
     setup(props, { emit, expose }) {
@@ -29,7 +31,8 @@ export const OpenCloudSaveDialog = {
         const uid = globalThis.Vue.useId();
         let trigger = null;
         const c = openCloudSave({ state: s, request: (path, options) => props.client.request(path, { timeoutMs: 60000, ...options }),
-            source: () => ({ id: props.version, dictationId: props.dictationId, dirty: props.dirty, filename: props.suggestedName }),
+            source: () => ({ id: props.version, dictationId: props.dictationId, dirty: props.dirty, filename: props.suggestedName,
+                released: props.released }),
             openWindow: () => window.open('about:blank', '_blank', 'popup') });
         const currentPath = computed(() => s.trail.map(p => p.label).join(' / '));
         const conflict = computed(() => s.page === 'browse' && c.hasNameConflict?.());
@@ -55,7 +58,8 @@ export const OpenCloudSaveDialog = {
             if (s.here.canWrite === false) return c.readOnlyText;
             return 'Schreibrechte für diesen Ordner sind nicht angegeben.';
         });
-        const targetDescribedBy = computed(() => (targetHint.value ? uid + '-target ' + uid + '-rights' : uid + '-target'));
+        const targetDescribedBy = computed(() => [uid + '-target', targetHint.value ? uid + '-rights' : '',
+            s.unreleased ? uid + '-unreleased' : ''].filter(Boolean).join(' '));
         const headingText = computed(() => {
             if (s.page === 'saved') return 'Kopie gespeichert';
             if (s.page === 'sending') return 'Kopie wird gespeichert …';
@@ -122,6 +126,7 @@ export const OpenCloudSaveDialog = {
   </header>
   <div class="oc-save-body">
     <template v-if="s.page === 'browse'">
+      <p v-if="s.unreleased" :id="uid + '-unreleased'" class="oc-banner" data-testid="opencloud-unreleased">Diese Fassung ist noch nicht freigegeben. Sie können die Kopie trotzdem speichern.</p>
       <section class="oc-place" ref="listing" tabindex="-1" :aria-busy="s.busy ? 'true' : 'false'" :aria-label="listLabel">
         <div class="oc-nav">
           <button v-if="s.here" type="button" class="button" :disabled="s.busy" @click="move(c.up)">Zurück</button>
