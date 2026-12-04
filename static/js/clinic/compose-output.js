@@ -4,7 +4,9 @@
  * Lists the output targets of one dictation, requests the export of the
  * released transcript revision and shows the result per target. Clipboard
  * copy is the existing clipboard-ui module; nothing of it is re-implemented.
- * The view only offers file exports and clipboard copy.
+ * The view only offers file exports and clipboard copy. Beside the copy
+ * buttons it tells the user to click in the open document and press Ctrl+V.
+ * That sentence does not insert into Word or Writer and is not a success state.
  *
  * Contract (package v8-14, P-063, P-071, P-190, src/clinic/routes_output.py, src/clinic/routes_templates.py):
  *   GET  /dictations/{id}/output-targets?file_formats=all  -> { released_revision_id, targets: [{ id, channel, available, reason, status?, job_id? }] }
@@ -48,6 +50,7 @@ export const TEXT = Object.freeze({
     withoutRelease: 'Ohne Freigabe',
     workingCopyHint: 'Kopieren gibt den Text nicht frei.',
     releasedCopy: 'Freigegebene Version',
+    pasteHint: 'Danach im geöffneten Dokument an die gewünschte Stelle klicken und Strg+V drücken.',
     loading: 'Laden …',
     loadFailed: 'Die Ausgabeziele konnten nicht geladen werden.',
     reload: 'Erneut laden',
@@ -163,6 +166,7 @@ const LOCAL_CSS = `
 .v8-ui .clinic-output-view :is(button,.button){max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.25}
 .v8-ui .clinic-output-view [data-target] strong{line-height:1.25}
 .v8-ui .clinic-output-view [data-testid=unavailable]{white-space:normal}
+.v8-ui .clinic-output-view .out-paste-hint{margin:var(--sp-2) 0 0;max-width:65ch;overflow-wrap:anywhere;font-size:var(--ui-font-body);font-weight:400}
 .v8-ui .clinic-output-view .out-template-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:8px;margin-top:8px;min-width:0}
 .v8-ui .clinic-output-view .out-template-fields .field{margin:0;min-width:0}
 .v8-ui .clinic-output-view .out-template-fields select{padding-inline:.5rem 1.5rem;background-size:1rem 1rem;text-overflow:ellipsis}
@@ -761,6 +765,7 @@ export const OutputView = {
         c.load();
         const tagClass = (r) => TAG_CLASS[r && r.tone] || '';
         const primaryTemplateFormat = () => {
+            if (c.selected.value.length) return null;
             const chosen = c.targets.value.filter((t) => t.available && c.selectedTemplates.value[t.id]);
             return chosen.length === 1 ? chosen[0].id : null;
         };
@@ -799,14 +804,12 @@ export const OutputView = {
           <p>{{ TEXT.workingCopyHint }}</p>
         </div>
         <p v-else class="text-status">{{ c.clipboardTarget.value.label || TEXT.releasedCopy }}</p>
-        <ClipboardCopy class="actions [&>button]:min-h-12 [&>button]:min-w-12
-                              [&>button:first-child]:!bg-brand-primary [&>button:first-child]:!text-brand-canvas
-                              dark:[&>button:first-child]:!bg-brand-accent-darkmode
-                              [&>button:first-child:hover:not(:disabled)]:brightness-110
-                              [&>button:first-child:active:not(:disabled)]:brightness-90"
+        <ClipboardCopy class="actions [&>button]:min-h-12 [&>button]:min-w-12"
+                       :class="{ 'out-clipboard-primary': !c.selected.value.length && !primaryTemplateFormat() }"
                        :key="JSON.stringify([c.clipboardTarget.value.revisionId, c.clipboardTarget.value.binding])"
                        :client="client" :dictation-id="dictationId"
                        :revision-id="c.clipboardTarget.value.revisionId" :binding="c.clipboardTarget.value.binding" />
+        <p class="out-paste-hint" data-testid="paste-hint">{{ TEXT.pasteHint }}</p>
       </section>
       <section class="panel" aria-labelledby="out-targets" style="min-width: 0">
         <h2 id="out-targets">{{ TEXT.targets }}</h2>
@@ -846,7 +849,7 @@ export const OutputView = {
           </label>
         </div>
         <div v-if="c.releasedRevisionId.value && c.targets.value.some((t) => t.channel === 'file')" class="actions" style="margin-top: var(--sp-3)">
-          <button type="button" :class="primaryTemplateFormat() ? 'secondary' : 'primary'" style="min-height: 48px; padding-inline: var(--sp-3)" :disabled="!c.selected.value.length || c.exportingSelected.value" @click="c.exportSelected()">{{ TEXT.exportSelected }}</button>
+          <button type="button" class="out-batch-action" :class="c.selected.value.length ? 'primary' : 'secondary'" :disabled="!c.selected.value.length || c.exportingSelected.value" @click="c.exportSelected()">{{ TEXT.exportSelected }}</button>
           <button type="button" class="secondary" style="min-height: 48px; padding-inline: var(--sp-3)" :disabled="!c.preferences.value || c.savingDefaults.value" @click="c.saveDefaults()">{{ TEXT.saveDefaults }}</button>
         </div>
         <p v-if="c.releasedRevisionId.value && c.preferenceNotice.value" class="text-status" role="status">{{ c.preferenceNotice.value }}</p>

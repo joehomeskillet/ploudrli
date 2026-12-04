@@ -10,10 +10,10 @@
       "tests": [],
       "implementation_inputs": "Ohne WebHID zeigt Chromium im Touch-Rekorder wie auf dem Originalbild «Verwenden Sie die Tastatur». Zuständig sind static/js/clinic/handmic-webhid.js und static/js/clinic/compose-recording.js. Prüfgrundlage: tests/clinic/browser/test_mobile_recorder_only.py::test_pause_leave_resume_and_send.",
       "deliverable": "Bei Touch ohne Handmikrofon sind Start, Pause, Fortsetzen und Beenden verständlich. Desktop-Tastatur und unterstützte Handmikrofone separat prüfen. Auf echtem iPhone offen: M1 zwei Sätze sprechen, beenden, dieselbe Aufnahme wiederfinden und abhören; M2 Satz A, Pause, Satz B, beide hörbar und Pausenzeit aus der Aufnahmedauer ausgeschlossen. Nachrangig B1: Dauer ausdrücklich als Aufnahmedauer benennen, tatsächliches Versandziel und Versandstatus trennen, «Beenden und speichern» nur bei unmittelbarer Speicherung. Beschriftungen in Schweizer Hochdeutsch. Offen bei B1: «Senden» in «Meine offenen Aufnahmen» neben «Weiter aufnehmen» öffnete ohne hinterlegtes Sekretariat die beendete Aufnahme. Die synthetische Browserprobe zeigte fünf GET-Anfragen und keinen POST auf /send. Beide nachbefragten Personas verstanden die vier neuen Symbole. Mit M1/M5 prüfen, ob Beschriftung, tatsächliches Ziel und Speicherbestätigung verständlich sind. Beleg: clinic-spec/evidence/mobile-aufnahme-symbole/nachpruefung/.",
-      "status": "not_started",
+      "status": "deployed_to_staging",
       "needs_production_access": false,
       "real_lab_evidence_required": true,
-      "evidence": "Handyaufnahme-Review vom 03.12.2026, Kandidat d55ae0c50: sieben Originalbilder, zwölf vom Auftraggeber zitierte KI-Perspektiven und gesonderte synthetische Chromium-Proben. Physischer iPhone-Betrieb offen. Download Ploudrli-Handyaufnahme-Review.md, SHA-256 5e8cbe15d55c3276c945dc8735c8380faabf52ed081ae7eeb1eecaef33a9ad55."
+      "evidence": "Handyaufnahme-Review vom 03.12.2026, Kandidat d55ae0c50: sieben Originalbilder, zwölf vom Auftraggeber zitierte KI-Perspektiven und gesonderte synthetische Chromium-Proben. Physischer iPhone-Betrieb offen. Download Ploudrli-Handyaufnahme-Review.md, SHA-256 5e8cbe15d55c3276c945dc8735c8380faabf52ed081ae7eeb1eecaef33a9ad55. Nachtrag 04.12.2026: Softwareteil umgesetzt: 787c181b6 (Tastaturhinweis bei Touch), 524fcfb9f (Entwürfe, Versandstatus, Listenknopf «Aufnahme öffnen»), 517a8f9c3 (nächster Schritt am Rekorder), 1a1a7ab06 (kein Tastaturhinweis in der schmalen Ansicht, «Senden» nur wenn der Stopp sendet). Staging (Stand 04.12.2026): App-Image main-83c11132c enthält die genannten Commits; keine Rollen- oder Geräteabnahme auf diesem Stand. Offen: M1 und M2 auf echtem iPhone, Verständlichkeit von Beschriftung, Versandziel und Speicherbestätigung (M1/M5), Prüfung unterstützter Handmikrofone am echten Gerät."
     },
     {
       "id": "UX-HANDY-A2",
@@ -23,9 +23,10 @@
       "tests": [],
       "implementation_inputs": "Die Warnung blieb im Original neben «Aufnahme gespeichert» sichtbar. In Chromium löste ein simuliertes spätes Scheitern der iOS-Stummwiedergabe nach bestätigtem Upload den Hinweis aus. Zuständig: static/js/modules/composables/audio.js. Netzprobe: tests/clinic/browser/test_v8_recorder_adapter.py::test_only_attested_managed_browser_retains_take_when_network_drops.",
       "deliverable": "Priorität 1. Nach dem Speichern verschwindet der alte Hinweis, auch wenn die Rückmeldung verspätet eintrifft. Berechtigte Warnungen für die nächste Aufnahme bleiben möglich. Auf echtem iPhone offen: M3 Benachrichtigung, Appwechsel und Sperre einzeln auslösen und Ton vor/nach dem Ereignis abhören. M4 bei langsamem oder fehlendem Netz beenden, lokale Sicherung, Serverquittung und Übergabe unterscheiden, kontrolliert wiederholen und genau eine Aufnahme belegen. M5 nach Quittung verlassen und wiederkehren, keine alte Warnung, korrekter Verarbeitungsstatus.",
-      "status": "not_started",
+      "status": "deployed_to_staging",
       "needs_production_access": false,
-      "real_lab_evidence_required": true
+      "real_lab_evidence_required": true,
+      "evidence": "Softwareteil umgesetzt: e8d2f1571 und bda345a66 (iOS-Bildschirmwarnung an die aktive Aufnahme gebunden; Tests tests/clinic/ui/ios-wake-lock-warning.test.js, tests/clinic/browser/test_v8_recorder_adapter.py). Staging (Stand 04.12.2026): App-Image main-83c11132c enthält die genannten Commits; keine Rollen- oder Geräteabnahme auf diesem Stand. Offen: M3, M4 und M5 auf echtem iPhone."
     },
     {
       "id": "UX-HANDY-A3",
@@ -35,9 +36,10 @@
       "tests": [],
       "implementation_inputs": "Das Original zeigt alle sieben Sitzungsrubriken mit «Nicht genannt». Audio und Transkript der Bildfolge fehlen. Die Standardvorlage lässt unbelegte Abschnitte weg; persönliche oder zentrale Vorgaben können abweichen. Quellen: src/clinic/prompts.py, src/clinic/dictation_summary.py, static/js/clinic/dictation-summary-ui.js. Prüfgrundlagen: tests/clinic/test_summary_de_prompts.py und tests/clinic/test_summary_everywhere.py.",
       "deliverable": "Mit synthetischen Diktaten wirksame Vorlage, gespeicherte Transkriptrevision und Zusammenfassung vergleichen. Eine kurze Leeranzeige fachlich entscheiden. Teilweise belegte Angaben, Verneinungen und Unsicherheit sichtbar erhalten. Auf Anzeigeänderungen dürfen weder ungesagte Inhalte noch Änderungen an Audio, gespeicherten Texten oder Dokumentdownloads folgen. M6 bei leerem, teilweise gefülltem und langem Ergebnis auf echtem iPhone gemeinsam mit UX-HANDY-A4 abnehmen.",
-      "status": "not_started",
+      "status": "in_progress",
       "needs_production_access": false,
-      "real_lab_evidence_required": true
+      "real_lab_evidence_required": true,
+      "evidence": "Anzeige umgesetzt: 616418927 (leere Sitzungsrubriken zusammengefasst) und 1cf68a3ee (CC-05e, «In der Quelle nicht genannt»; DD-17, Owner-Entscheid 04.12.2026: kein eigener Zustand «kurze Quelle»). Staging (Stand 04.12.2026): App-Image main-83c11132c enthält die genannten Commits; keine Rollen- oder Geräteabnahme auf diesem Stand. Offen: für den Vergleich von wirksamer Vorlage, gespeicherter Transkriptrevision und Zusammenfassung mit synthetischen Diktaten ist kein Beleg abgelegt; M6 auf echtem iPhone."
     },
     {
       "id": "UX-HANDY-A4",
@@ -47,9 +49,10 @@
       "tests": [],
       "implementation_inputs": "Das Original zeigt Text hinter «Weitere Aufnahme starten» beim Scrollen und eine lesbare Schlusszeile danach. Chromium mit 320/390 px und 100/200 % CSS-Schrift bestätigte Zwischenüberdeckung bei grosser Schrift. Am Scrollende war die letzte Zeile in 4/4 Kombinationen erreichbar (38 px Abstand). Quellen: static/css/clinic-v8.css, static/js/clinic/compose-recording.js. Bestehende Probe: tests/clinic/test_summary_everywhere.py::test_phone_saved_screen_waits_for_summary_then_shows_it.",
       "deliverable": "M6 auf echtem iPhone offen: bei Standardschrift, grosser Systemschrift und Safari-Seitenzoom bis 200 % jede Zeile lesen und die Folgeaktion erreichen. Leere, teilweise gefüllte und lange Zusammenfassungen prüfen. Eine Platzierung im normalen Lesefluss erproben. Sichtbarer Fokus und mind. 48 px pro Touchaktion. Nachrangig B2: in der mobilen Liste Titelzeit und zweite Zeitangabe mit einer Aufnahme über den Minutenwechsel prüfen (Bild: 18:37/18:38). Doppelte Angaben zusammenfassen oder verschiedene Zeitpunkte beschriften; Buttons beim Verdichten gross lassen.",
-      "status": "not_started",
+      "status": "deployed_to_staging",
       "needs_production_access": false,
-      "real_lab_evidence_required": true
+      "real_lab_evidence_required": true,
+      "evidence": "Softwareteil umgesetzt: 1a1a7ab06 (Folgeaktion nach langer Zusammenfassung im Lesefluss, zwei Uhrzeiten benannt) und 9d247b605 (Rekorder bei grosser Schrift scrollbar); Test tests/clinic/test_summary_everywhere.py. Staging (Stand 04.12.2026): App-Image main-83c11132c enthält die genannten Commits; keine Rollen- oder Geräteabnahme auf diesem Stand. Offen: M6 auf echtem iPhone (Standardschrift, grosse Systemschrift, Safari-Seitenzoom bis 200 %)."
     },
     {
       "id": "UX-PRIVAT-BREITE",
@@ -79,8 +82,9 @@
       ],
       "implementation_inputs": "Git-/Netzabruf und synthetische Konfiguration; keine Klinikfreigabe nötig.",
       "deliverable": "Lock, tatsächliche Pfade, Buildresultat, route-map und Reuse-inventar.",
-      "status": "not_started",
-      "needs_production_access": false
+      "status": "in_progress",
+      "needs_production_access": false,
+      "evidence": "Laut tests/acceptance.json 1 von 3 zugeordneten Tests passed (T-051). Eine Gesamtabnahme des Pakets ist nicht belegt."
     },
     {
       "id": "S01",
@@ -103,8 +107,9 @@
       ],
       "implementation_inputs": "Synthetische User/Objekte.",
       "deliverable": "Deny-by-default Endpointinventar und negative Zugriffschecks.",
-      "status": "not_started",
-      "needs_production_access": false
+      "status": "in_progress",
+      "needs_production_access": false,
+      "evidence": "Laut tests/acceptance.json 3 von 5 zugeordneten Tests passed (T-011, T-052, T-066). Eine Gesamtabnahme des Pakets ist nicht belegt."
     },
     {
       "id": "S02",
@@ -127,8 +132,9 @@
       ],
       "implementation_inputs": "Ordnerfixture, keine DS2-/Klinikhardware nötig.",
       "deliverable": "Originalschutz, atomare Fachintents, bestehende Queue, fehlertoleranter Eingang.",
-      "status": "not_started",
-      "needs_production_access": false
+      "status": "in_progress",
+      "needs_production_access": false,
+      "evidence": "Laut tests/acceptance.json 1 von 5 zugeordneten Tests passed (T-059). Eine Gesamtabnahme des Pakets ist nicht belegt."
     },
     {
       "id": "S03",
@@ -193,8 +199,9 @@
       ],
       "implementation_inputs": "Vorhandene Speakr-Auth/Adminfunktionen, lokale synthetische Konten und isolierte OIDC-Fixtures; weder Entra noch Keycloak/LDAP/SMTP benötigt.",
       "deliverable": "Lokaler Benutzerlebenszyklus und Fachrechte, stabiles User-ID-Modell, deaktivierter vollständiger Entra-Adapter, sichere Link-/Reset-/Sessionregeln und Tests. Zusätzlich P01 getrennte Autoren-/Staff-Pools und Berechtigungsmatrix.",
-      "status": "not_started",
-      "needs_production_access": false
+      "status": "in_progress",
+      "needs_production_access": false,
+      "evidence": "Laut tests/acceptance.json 13 von 34 zugeordneten Tests passed (T-009, T-011, T-012, T-052, T-066, T-071, T-072, T-073, T-074, T-075, T-076, T-077, T-079). Eine Gesamtabnahme des Pakets ist nicht belegt."
     },
     {
       "id": "S04",
@@ -221,8 +228,9 @@
       ],
       "implementation_inputs": "Synthetische Fälle und Audio.",
       "deliverable": "Vorhandener Editor/Player/Documentservice plus klinische Guards.",
-      "status": "not_started",
-      "needs_production_access": false
+      "status": "in_progress",
+      "needs_production_access": false,
+      "evidence": "Laut tests/acceptance.json 4 von 7 zugeordneten Tests passed (T-020, T-021, T-061, T-062). Eine Gesamtabnahme des Pakets ist nicht belegt."
     },
     {
       "id": "S05",
@@ -253,8 +261,9 @@
       ],
       "implementation_inputs": "Kein Herstellervertrag erforderlich für Mock.",
       "deliverable": "Vollständiger synthetischer End-to-End-Fachablauf mit UNKNOWN-Abgleich.",
-      "status": "not_started",
-      "needs_production_access": false
+      "status": "in_progress",
+      "needs_production_access": false,
+      "evidence": "Laut tests/acceptance.json 2 von 10 zugeordneten Tests passed (T-013, T-056). Eine Gesamtabnahme des Pakets ist nicht belegt."
     },
     {
       "id": "S06",
@@ -280,8 +289,9 @@
       ],
       "implementation_inputs": "WAV/CPU-Smoke; DS2-Realprüfung bleibt Gate.",
       "deliverable": "Gepinnte lokale Pipeline, Parameter/Modellevidenz, manuelle Alternative. Batchfähigkeit nicht als Nachweis für Live/Training/Profilparität verwenden.",
-      "status": "not_started",
-      "needs_production_access": false
+      "status": "in_progress",
+      "needs_production_access": false,
+      "evidence": "Laut tests/acceptance.json 1 von 6 zugeordneten Tests passed (T-039). Eine Gesamtabnahme des Pakets ist nicht belegt."
     },
     {
       "id": "S07",
@@ -460,10 +470,11 @@
         "X4-022"
       ],
       "deliverable": "Quellkatalog, lokale-first Identity, Web-only-Grenze, offene WG und 101 MUST mit Tests validieren; keine Rohanalyseartefakte im Fork.",
-      "status": "not_started",
+      "status": "in_progress",
       "needs_production_access": false,
       "real_lab_evidence_required": false,
-      "no_routine_clarification": true
+      "no_routine_clarification": true,
+      "evidence": "Laut tests/acceptance.json 6 von 6 zugeordneten Tests passed (X4-001, X4-002, X4-003, X4-012, X4-021, X4-022). Eine Gesamtabnahme des Pakets ist nicht belegt."
     },
     {
       "id": "P01",
@@ -594,10 +605,11 @@
         "X4-020"
       ],
       "deliverable": "Browserprofil-Slice mit MediaRecorder, Persistenz, Keyboard/WebHID, Export und vollständiger Agent-Verbotsliste; alle WG als offene Teilverträge. Kein nativer Companion.",
-      "status": "not_started",
+      "status": "in_progress",
       "needs_production_access": false,
       "real_lab_evidence_required": false,
-      "no_routine_clarification": true
+      "no_routine_clarification": true,
+      "evidence": "Laut tests/acceptance.json 6 von 26 zugeordneten Tests passed (WB-003, WB-006, WB-014, WB-017, WB-019, WB-020). Eine Gesamtabnahme des Pakets ist nicht belegt."
     },
     {
       "id": "P04",
@@ -656,10 +668,11 @@
         "X4-024"
       ],
       "deliverable": "Speakr-Webrecorder erweitern: Insert/Overwrite/Trim/16 Undo, Bundle-Roundtrip, optional genehmigtes Managed-Web-Offlineprofil. BYOD bleibt ohne Persistenz.",
-      "status": "not_started",
+      "status": "in_progress",
       "needs_production_access": false,
       "real_lab_evidence_required": false,
-      "no_routine_clarification": true
+      "no_routine_clarification": true,
+      "evidence": "Laut tests/acceptance.json 1 von 10 zugeordneten Tests passed (X4-007). Eine Gesamtabnahme des Pakets ist nicht belegt."
     },
     {
       "id": "P06",
@@ -879,10 +892,11 @@
         "X4-023"
       ],
       "deliverable": "DOCX/ODT/RTF/TXT/Clipboard/Audio-/Webbundle sowie KIS-Adapter. Keine COM/UNO-Clientsteuerung, Fensterautomation oder natives Word-Add-in. Unterschied zum Original BT dokumentieren.",
-      "status": "not_started",
+      "status": "in_progress",
       "needs_production_access": false,
       "real_lab_evidence_required": false,
-      "no_routine_clarification": true
+      "no_routine_clarification": true,
+      "evidence": "Laut tests/acceptance.json 1 von 13 zugeordneten Tests passed (X4-015). Eine Gesamtabnahme des Pakets ist nicht belegt."
     },
     {
       "id": "P12",
@@ -968,10 +982,11 @@
         "X4-019"
       ],
       "deliverable": "Alle 101 Original-BT, 98 V3.2, 9 Grok und 44 V4/Webtests ausführen. Keine 1:1-Freigabe bei offenen WG; kein automatischer Scopeverzicht.",
-      "status": "not_started",
+      "status": "in_progress",
       "needs_production_access": false,
       "real_lab_evidence_required": true,
-      "no_routine_clarification": true
+      "no_routine_clarification": true,
+      "evidence": "Laut tests/acceptance.json 7 von 21 zugeordneten Tests passed (WB-003, WB-006, WB-014, WB-017, WB-019, WB-020, X4-019). Eine Gesamtabnahme des Pakets ist nicht belegt."
     },
     {
       "id": "UX-LOGIN",
@@ -993,7 +1008,8 @@
       "implementation_inputs": "docs/21_OpenCloud_Testumgebung_und_Export.md; planning/opencloud-wps.json",
       "deliverable": "Testumgebung, synthetische Belege und manueller Export mit frei gewähltem Ziel. Die Einzelaufträge und ihre Prüfungen stehen in planning/OpenCloud_Arbeitspakete.md.",
       "status": "in_progress",
-      "needs_production_access": false
+      "needs_production_access": false,
+      "evidence": "Stand laut planning/opencloud-wps.json: Einzelpakete mit Testaufbau, Testdaten und lokalen bzw. Testdienst-Belegen; OC-16c nur teilbelegt (59c69162e, evidence/opencloud/oc-16c/report.md): der aktuelle Rollen-Walkthrough auf Staging 83c11132c ist blockiert. Der Dialogstand b71575de3 ist in 83c11132c enthalten; der Freigabehinweis 06abc88df (Owner-Entscheid 04.12.2026) ist dort noch nicht enthalten. Offen: bestätigter Export und Rücklesen auf aktuellem Staging, Rollenabnahme, echtes iPhone."
     }
   ],
   "execution_policy": "S00 -> P00 + P03 early; independent tasks continue. Web-only and local-first fixed. Open WG blocks full parity, not allowed implementation."
