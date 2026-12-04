@@ -288,8 +288,8 @@ elif _secret_key_action == 'ephemeral':
 
 # Apply ProxyFix to handle headers from a reverse proxy (like Nginx or Caddy)
 # This is crucial for request.is_secure to work correctly behind an SSL-terminating proxy.
-# TRUSTED_PROXY_HOPS is the hop count; TRUSTED_PROXIES, when set, limits the
-# forwarded headers to requests from those peers (#498, #501).
+# TRUSTED_PROXY_HOPS is the hop count. Forwarded headers are accepted only
+# from peers listed in TRUSTED_PROXIES (#498, #501).
 from src.utils.proxy import TrustedProxyMiddleware, log_proxy_trust
 app.wsgi_app = TrustedProxyMiddleware(app.wsgi_app)
 log_proxy_trust()
