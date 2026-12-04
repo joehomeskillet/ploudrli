@@ -117,7 +117,7 @@ body {
 .clinic-error__cue {
   margin: 0 0 var(--ui-space-2);
   color: var(--error-muted);
-  font-size: 0.875rem;
+  font-size: var(--ui-font-control-scalable);
 }
 
 .clinic-error__action {

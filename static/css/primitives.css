@@ -36,19 +36,19 @@
 
 :root {
     /* Spacing scale */
-    --sp-1: 4px;
-    --sp-2: 8px;
-    --sp-3: 12px;
-    --sp-4: 16px;
-    --sp-5: 24px;
-    --sp-6: 32px;
-    --sp-7: 48px;
-    --sp-8: 64px;
+    --sp-1: var(--ui-space-1, 4px);
+    --sp-2: var(--ui-space-2, 8px);
+    --sp-3: var(--ui-space-3, 12px);
+    --sp-4: var(--ui-space-4, 16px);
+    --sp-5: var(--ui-space-6, 24px);
+    --sp-6: var(--ui-space-8, 32px);
+    --sp-7: var(--ui-space-12, 48px);
+    --sp-8: var(--ui-space-16, 64px);
 
     /* Radii */
     --radius-sm: 6px;
-    --radius-md: 8px;
-    --radius-lg: 12px;
+    --radius-md: var(--ui-radius-sm, 8px);
+    --radius-lg: var(--ui-radius-md, 12px);
     --radius-pill: 999px;
 
     /* Elevation (used sparingly; only on floating/dropdown surfaces) */
@@ -59,10 +59,10 @@
     /* Type sizes */
     --fs-label: var(--ui-label-min, 12px);
     --fs-meta: var(--ui-font-meta, 14px);
-    --fs-body: 14px;
-    --fs-subhead: 16px;
+    --fs-body: var(--ui-font-control, 14px);
+    --fs-subhead: var(--ui-font-body, 16px);
     --fs-heading: 20px;
-    --fs-title: 28px;
+    --fs-title: var(--ui-font-h1, 28px);
 
     /* Line heights */
     --lh-tight: 1.25;
@@ -86,21 +86,21 @@
      * is just enough to read on either surface tint. Use the pill-*
      * primitive classes below rather than hardcoding bg-blue-500/15
      * style Tailwind utilities. */
-    --tint-info:        var(--ui-info-bg, rgba(59, 130, 246, 0.12)); /* blue */
+    --tint-info:        var(--ui-info-bg); /* blue */
     --tint-info-border: rgba(59, 130, 246, 0.30);
-    --tint-info-fg:     var(--ui-info, rgb(37, 99, 235));
+    --tint-info-fg:     var(--ui-info);
 
-    --tint-success:        var(--ui-success-bg, rgba(16, 185, 129, 0.12)); /* green */
+    --tint-success:        var(--ui-success-bg); /* green */
     --tint-success-border: rgba(16, 185, 129, 0.30);
-    --tint-success-fg:     var(--ui-success, rgb(5, 150, 105));
+    --tint-success-fg:     var(--ui-success);
 
-    --tint-warn:        var(--ui-warning-bg, rgba(245, 158, 11, 0.12)); /* amber */
+    --tint-warn:        var(--ui-warning-bg); /* amber */
     --tint-warn-border: rgba(245, 158, 11, 0.30);
-    --tint-warn-fg:     var(--ui-warning, rgb(180, 83, 9));
+    --tint-warn-fg:     var(--ui-warning);
 
-    --tint-danger:        var(--ui-danger-bg, rgba(239, 68, 68, 0.12)); /* red */
+    --tint-danger:        var(--ui-danger-bg); /* red */
     --tint-danger-border: rgba(239, 68, 68, 0.30);
-    --tint-danger-fg:     var(--ui-danger, rgb(185, 28, 28));
+    --tint-danger-fg:     var(--ui-danger);
 
     --tint-processing:        rgba(168, 85, 247, 0.12); /* purple */
     --tint-processing-border: rgba(168, 85, 247, 0.30);
@@ -115,14 +115,14 @@
 html.dark {
     /* Slightly more opaque tints + lighter foreground on dark mode so
      * tinted pills stay legible against the darker surface. */
-    --tint-info:           var(--ui-info-bg, rgba(96, 165, 250, 0.18));
-    --tint-info-fg:        var(--ui-info, rgb(147, 197, 253));
-    --tint-success:        var(--ui-success-bg, rgba(52, 211, 153, 0.18));
-    --tint-success-fg:     var(--ui-success, rgb(110, 231, 183));
-    --tint-warn:           var(--ui-warning-bg, rgba(251, 191, 36, 0.18));
-    --tint-warn-fg:        var(--ui-warning, rgb(252, 211, 77));
-    --tint-danger:         var(--ui-danger-bg, rgba(248, 113, 113, 0.18));
-    --tint-danger-fg:      var(--ui-danger, rgb(252, 165, 165));
+    --tint-info:           var(--ui-info-bg);
+    --tint-info-fg:        var(--ui-info);
+    --tint-success:        var(--ui-success-bg);
+    --tint-success-fg:     var(--ui-success);
+    --tint-warn:           var(--ui-warning-bg);
+    --tint-warn-fg:        var(--ui-warning);
+    --tint-danger:         var(--ui-danger-bg);
+    --tint-danger-fg:      var(--ui-danger);
     --tint-processing:        rgba(192, 132, 252, 0.18);
     --tint-processing-fg:     rgb(216, 180, 254);
     --tint-pending:        rgba(250, 204, 21, 0.18);
@@ -329,7 +329,7 @@ html.dark {
 .tab__dot {
     width: 6px;
     height: 6px;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--text-accent);
     animation: pulseDot 1.4s ease-in-out infinite;
 }
@@ -458,7 +458,7 @@ html.dark {
     border: none;
     color: var(--text-secondary);
     cursor: pointer;
-    font-size: 14px;
+    font-size: var(--ui-font-control);
     transition: color var(--t-fast) ease, transform var(--t-fast) ease;
     pointer-events: auto;
 }
@@ -766,7 +766,7 @@ html.dark select.field {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--bg-tertiary);
     color: var(--text-muted);
 }
@@ -939,7 +939,7 @@ html.dark select.field {
     justify-content: center;
     width: 18px;
     height: 18px;
-    border-radius: 9999px;
+    border-radius: var(--radius-pill);
     color: white;
     font-size: 10px;
     line-height: 0;
@@ -1001,7 +1001,7 @@ html.dark select.field {
     flex-shrink: 0;
     width: 32px;
     height: 32px;
-    border-radius: 9999px;
+    border-radius: var(--radius-pill);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1031,7 +1031,7 @@ html.dark select.field {
     padding: var(--sp-3) 56px var(--sp-3) var(--sp-3);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-    font-size: 12px;
+    font-size: var(--ui-label-min);
     color: var(--text-secondary);
     background: var(--bg-tertiary);
     border-radius: var(--radius-sm);
@@ -1140,13 +1140,13 @@ html.dark .modal-overlay {
         transform: translateX(-50%);
         width: 36px;
         height: 4px;
-        border-radius: 999px;
+        border-radius: var(--radius-pill);
         background: var(--border-secondary);
         z-index: 1;
         pointer-events: none;
     }
     .modal-panel--bottom-sheet .modal-header {
-        padding-top: calc(var(--sp-4) + 4px);
+        padding-top: calc(var(--sp-4) + var(--sp-1));
     }
 }
 @keyframes modalSheetUp {
@@ -1276,7 +1276,7 @@ html.dark .modal-overlay {
    shown in the app's message dialog: groups in columns, a row per action. */
 .shortcut-help__groups {
     columns: 2 17rem;
-    column-gap: var(--sp-6, 1.5rem);
+    column-gap: var(--sp-6);
 }
 .shortcut-help__group {
     break-inside: avoid;
@@ -1312,7 +1312,7 @@ html.dark .modal-overlay {
     display: flex;
     align-items: center;
     flex: 0 0 auto;
-    gap: 4px;
+    gap: var(--sp-1);
     white-space: nowrap;
 }
 .shortcut-help__combo { display: inline-flex; align-items: center; gap: 3px; }
@@ -2270,7 +2270,7 @@ html.dark { --folder-mark-pale: initial; --folder-mark-dark: #8a909a; }
     align-items: center;
     margin: -0.25rem -1.125rem -0.25rem -0.375rem;
     padding: 0.25rem 1.125rem 0.25rem 0.375rem;
-    border-radius: 4px;
+    border-radius: var(--ui-radius-xs);
     font: inherit;
     letter-spacing: inherit;
     text-transform: inherit;
