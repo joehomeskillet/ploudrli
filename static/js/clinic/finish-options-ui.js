@@ -151,6 +151,8 @@ export const FinishOptions = {
         workflow: { type: Object, required: true },
         client: { type: Object, required: true },
         disabled: Boolean,
+        primary: { type: Boolean, default: true },
+        describedBy: { type: String, default: null },
         active: { type: Boolean, default: true },
         vue: { type: Object, default: null },
     },
@@ -191,7 +193,7 @@ export const FinishOptions = {
     },
     template: `
 <div class="v8-page" @keydown="onKeydown">
-  <button type="button" :class="{ primary: !c.state.step }" data-action="release" style="min-height: 48px" :disabled="disabled" @click="open">Fertigstellen</button>
+  <button type="button" class="button finish-options-trigger" :class="{ primary: primary && !c.state.step }" data-action="release" :disabled="disabled" :aria-describedby="describedBy" @click="open">Fertigstellen</button>
   <dialog ref="dialog" class="panel" aria-label="Fertigstellen" style="position:fixed;inset:auto;top:16px;left:50%;right:auto;bottom:auto;transform:translateX(-50%);box-sizing:border-box;width:min(560px,calc(100vw - 32px));max-width:min(560px,calc(100vw - 32px));height:fit-content;max-height:calc(100dvh - 32px);margin:0;overflow:auto;overflow-wrap:break-word" @cancel.prevent="close">
     <div class="dialoghead"><h2 ref="title" tabindex="-1">Fertigstellen</h2></div>
     <template v-if="c.state.step === 'release'">

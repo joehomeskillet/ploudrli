@@ -4,6 +4,7 @@ from io import BytesIO
 import os
 from pathlib import Path
 import re
+from urllib.parse import urljoin
 from uuid import UUID, uuid4
 import wave
 
@@ -139,9 +140,85 @@ def _capture(page, focus, dest, state, *, modal=False):
         page.locator('html').evaluate("(node, dark) => node.classList.toggle('dark', dark)", original_dark)
 
 
-def _output_dom(page):
-    return page.evaluate('''() => {
+def _check_review_step(page, review, state, expected, *, focus_step=None):
+    primary = review.locator('button.primary:visible:enabled')
+    if expected:
+        expect(primary).to_have_count(1)
+        expect(primary).to_have_text(expected)
+    else:
+        expect(primary).to_have_count(0)
+    if focus_step:
+        expect(review.locator('[aria-current=step]')).to_contain_text(focus_step)
+
+    dest = os.environ.get('P07_STEPS_OUT')
+    if not dest:
+        return
+    dest = Path(dest)
+    dest.mkdir(parents=True, exist_ok=True)
+    html = page.locator('html')
+    was_dark, old_font = html.evaluate("node => [node.classList.contains('dark'), node.style.fontSize]")
+    old_viewport = page.viewport_size
+    try:
+        page.set_viewport_size({'width': 1440, 'height': 900})
+        page.evaluate("window.scrollTo(0, 0)")
+        for theme in ('light', 'dark'):
+            html.evaluate("(node, dark) => node.classList.toggle('dark', dark)", theme == 'dark')
+            assert html.evaluate('node => node.scrollWidth <= node.clientWidth')
+            if expected:
+                assert primary.evaluate('node => node.getBoundingClientRect().height') >= 44
+                assert primary.evaluate('''node => {
+                    const headerAction = document.querySelector('[data-testid=nav-clinic-new]');
+                    const background = getComputedStyle(node).backgroundColor;
+                    const header = getComputedStyle(headerAction);
+                    return background !== getComputedStyle(node.closest('.panel')).backgroundColor
+                        && background !== header.backgroundColor
+                        && header.color === getComputedStyle(document.querySelector('.review-steps h3')).color;
+                }''')
+            page.screenshot(path=dest / f'{state}-1440x900-100-{theme}.png', animations='disabled')
+    finally:
+        html.evaluate("(node, [dark, font]) => { node.classList.toggle('dark', dark); node.style.fontSize = font; }", [was_dark, old_font])
+        page.set_viewport_size(old_viewport)
+
+    # The phone route intentionally never mounts P07. Reuse its rendered desktop DOM and linked CSS
+    # in a separate page to test narrow reflow without changing the application's route guard.
+    narrow = page.context.new_page()
+    try:
+        markup = _output_dom(page, '[data-testid="clinic-review-view"]').replace(
+            '<head>', f'<head><base href="{urljoin(page.url, "/")}">', 1)
+        assert 'data-testid="clinic-review-view"' in markup
+        narrow.set_content(markup, wait_until='domcontentloaded')
+        root = narrow.get_by_test_id('clinic-review-view')
+        modal = root.locator('dialog[open]')
+        if modal.count():
+            modal.evaluate('dialog => { dialog.close(); dialog.showModal(); }')
+            expect(modal.get_by_role('checkbox', checked=True)).to_have_count(2)
+        capture_target = modal if modal.count() else root.get_by_test_id('actions')
+        for width, height, scale in ((390, 844, 100), (390, 844, 200), (320, 640, 100)):
+            narrow.set_viewport_size({'width': width, 'height': height})
+            narrow.evaluate("scale => { document.documentElement.classList.remove('dark'); document.documentElement.style.fontSize = scale + '%'; }", scale)
+            primary = root.locator('button.primary:visible:enabled')
+            focus = primary if scale == 200 and expected and not modal.count() else capture_target
+            focus.evaluate("node => node.scrollIntoView({block: 'center', behavior: 'instant'})")
+            assert narrow.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth')
+            assert root.evaluate('node => node.scrollWidth <= node.clientWidth')
+            if expected:
+                assert primary.evaluate('node => node.getBoundingClientRect().height') >= 48
+            narrow.screenshot(path=dest / f'{state}-{width}x{height}-{scale}-light.png', animations='disabled')
+    finally:
+        narrow.close()
+
+
+def _output_dom(page, selector=None):
+    return page.evaluate('''selector => {
         const html = document.documentElement.cloneNode(true);
+        if (selector) {
+            const boxes = html.querySelectorAll('input[type=checkbox]');
+            document.querySelectorAll('input[type=checkbox]').forEach((input, i) => boxes[i].toggleAttribute('checked', input.checked));
+            const view = html.querySelector(selector);
+            const mount = view.closest('[data-testid=clinic-dictation-mount]').cloneNode(false);
+            mount.append(view);
+            html.querySelector('#app').replaceChildren(mount);
+        }
         html.querySelectorAll('script').forEach(node => node.remove());
         for (const link of html.querySelectorAll('link[rel=stylesheet]')) {
             const sheet = Array.from(document.styleSheets).find(sheet => sheet.href === link.href);
@@ -154,7 +231,7 @@ def _output_dom(page):
             }
         }
         return '<!doctype html>\\n' + html.outerHTML;
-    }''')
+    }''', selector)
 
 
 def _open_output(page, dictation_id):
@@ -204,7 +281,7 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
     if artifacts is not None:
         artifacts.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as playwright:
-        browser = mount._launch(playwright)
+        browser = playwright.chromium.launch(args=['--no-sandbox'], executable_path=os.environ.get('PLAYWRIGHT_CHROMIUM_EXECUTABLE') or None)
         try:
             page = mount._login(browser, base, mount.TYPIST)
             admin = mount._login(browser, base, "admin213@local.test")
@@ -318,7 +395,13 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
             expect(player).to_be_visible(timeout=30000)
             expect(player).to_have_role("group")
             expect(review.get_by_role("group", name="Wiedergabe")).to_be_visible()
+            details = review.get_by_text('Fassungen und bisherige Entscheidungen', exact=True)
+            reviewed = review.get_by_test_id('reviewed')
+            expect(reviewed).not_to_be_visible()
+            details.click()
+            expect(reviewed).to_have_text(binding['text_revision_id'])
             expect(review.get_by_role("group", name="Abnahme", exact=True)).to_be_visible()
+            details.click()
             expect(review.get_by_role("group", name="Bearbeitungssperre").get_by_role("status")).to_be_attached(
                 timeout=30000
             )
@@ -335,10 +418,17 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
             expect(acceptance).to_be_disabled()
             expect(review.locator("#crv-why-accept")).to_be_visible()
             expect(acceptance).to_have_accessible_description(re.compile("Prüfung beginnen"))
+            steps = review.get_by_role('list', name='Schritte zur Freigabe')
+            expect(steps.get_by_role('listitem')).to_have_count(3)
+            expect(steps.get_by_text('Die Fassung muss zuerst abgenommen werden.')).to_be_visible()
+            _check_review_step(page, review, '01-pruefung', 'Prüfung beginnen', focus_step='Prüfung beginnen')
             with page.expect_response(lambda r: r.url.endswith("/leases") and r.request.method == "POST") as review_lease:
                 review.get_by_test_id("begin-review").click()
             assert review_lease.value.ok, review_lease.value.text()
             expect(acceptance).to_be_enabled()
+            expect(acceptance).to_be_focused()
+            expect(steps.get_by_text('Die Prüfung wurde begonnen.')).to_be_visible()
+            _check_review_step(page, review, '02-abnahme', 'Freigeben', focus_step='Fassung abnehmen')
             # A trusted new case also invalidates the already rendered P07 decision.
             context_update = page.request.post(path + "/context", headers=_headers(page, base),
                                                data={"case_reference": "SYN-0131"})
@@ -353,16 +443,24 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
             assert refreshed_binding["context_revision_id"] != binding["context_revision_id"]
             binding = refreshed_binding
             review.locator("[data-action=accept]").click()
+            expect(review.locator('#crv-confirm')).to_be_focused()
+            _check_review_step(page, review, '02-abnahme-bestaetigen', 'Bestätigen', focus_step='Fassung abnehmen')
+            review.get_by_test_id('cancel').click()
+            expect(acceptance).to_be_focused()
+            acceptance.click()
             with page.expect_response(lambda r: r.url.endswith("/parity/commands") and r.request.method == "POST") as accepted:
                 review.get_by_test_id("confirm").click()
             assert accepted.value.status == 200, accepted.value.text()
             assert _get(page, path + "/review")["status"] == "abgenommen"
+            expect(steps.get_by_text('Diese Fassung wurde abgenommen.')).to_be_visible()
+            _check_review_step(page, review, '03-fertigstellen', 'Fertigstellen', focus_step='Diktat fertigstellen')
             review.locator("[data-action=release]").click()
             expect(review.get_by_role("checkbox")).to_have_count(2)
             for checkbox in review.get_by_role("checkbox").all():
                 checkbox.check()
             dialog = review.get_by_role('dialog', name='Fertigstellen')
             expect(dialog.get_by_text(re.compile(r'\bKIS\b'))).to_have_count(0)
+            _check_review_step(page, review, '03-fertigstellen-bestaetigen', 'Ohne Ausgabe fertigstellen')
             _capture(page, dialog, artifacts, 'p07-confirm', modal=True)
             page.set_viewport_size({"width": 1440, "height": 900})
             if artifacts is not None:
@@ -392,8 +490,10 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
             page.locator(f'[data-testid=open-link][data-id="{did}"]').click()
             page.get_by_test_id("clinic-dictation-link-review").click()
             expect(review).to_be_visible()
-            decision = review.get_by_role('heading', name='Entscheidung', exact=True)
+            decision = review.get_by_role('heading', name='Schritte zur Freigabe', exact=True)
             expect(decision).to_be_visible()
+            expect(steps.get_by_text('Das Diktat ist fertiggestellt.')).to_be_visible()
+            _check_review_step(page, review, '04-abgeschlossen', None)
             expect(page.get_by_test_id("session-vocabulary-review")).to_have_count(0)
             expect(session_review).not_to_be_visible()
             _capture(page, decision, artifacts, 'p07-finished')

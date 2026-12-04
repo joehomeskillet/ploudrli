@@ -10,6 +10,7 @@ import {
     VIEW_ACTIONS,
     createReviewViewController,
     registerReviewView,
+    reviewProgress,
     scopedClient,
     toWorkflowRow,
 } from '../../../static/js/clinic/compose-review.js';
@@ -142,6 +143,42 @@ describe('compose-review contract', () => {
         expect(row.binding.textRevisionId).toBe('r1');
         expect(row.binding.contextRevisionId).toBe('c1');
         expect(toWorkflowRow('d1', null).allowedActions).toEqual([]);
+    });
+});
+
+describe('numbered review progress', () => {
+    const idle = { status: 'idle', mayAcquire: true, writable: false };
+    const held = { status: 'held', mayAcquire: true, writable: true };
+    const accept = { id: 'accept', disabled: false };
+    const release = { id: 'release', disabled: false };
+    const reject = { id: 'reject', disabled: false };
+    const archive = { id: 'archive', disabled: false };
+    const awaiting = { review: { status: 'abzunehmen' }, policy: { loaded: true, required: true } };
+    const afterAcceptance = { ...awaiting, review: { status: 'abgenommen' }, acceptance: { state: 'angenommen' } };
+
+    it('chooses the existing next action once per step, including its confirmation', () => {
+        const steps = [
+            reviewProgress({ ...awaiting, lease: idle, actions: [{ ...accept, disabled: true, why: TEXT.beginAcceptance }, reject, archive] }),
+            reviewProgress({ ...awaiting, lease: held, actions: [accept, reject, archive] }),
+            reviewProgress({ ...awaiting, lease: held, actions: [accept, reject, archive], confirming: 'accept' }),
+            reviewProgress({ ...afterAcceptance, lease: held, actions: [release, archive] }),
+        ];
+        expect(steps.map((step) => step.primary)).toEqual(['begin', 'accept', 'confirm', 'release']);
+        expect(steps[0].acceptanceWhy).toBe(TEXT.beginAcceptance);
+        expect(steps[1].releaseWhy).toBe('Die Fassung muss zuerst abgenommen werden.');
+        expect(steps[3]).toMatchObject({ started: true, accepted: true, finished: false });
+    });
+
+    it('explains skipped and blocked steps without inventing the result of a decision', () => {
+        const noAcceptance = { ...awaiting, review: { status: 'zu_korrigieren' }, policy: { loaded: true, required: false } };
+        const blocked = reviewProgress({ ...noAcceptance, lease: held, actions: [{ ...release, disabled: true, why: TEXT.blockers }] });
+        expect(blocked).toMatchObject({ primary: null, accepted: false, releaseWhy: TEXT.blockersHint });
+        expect(blocked.acceptanceResult).toContain('keine Zusatzabnahme');
+        expect(reviewProgress({ ...noAcceptance, lease: held, actions: [release] }).primary).toBe('release');
+        expect(reviewProgress({ ...afterAcceptance, lease: held, actions: [release], newer: true }).primary).toBe('reload');
+        expect(reviewProgress({ ...afterAcceptance, lease: idle, actions: [archive], review: { status: 'fertiggestellt' } }))
+            .toMatchObject({ primary: null, started: true, accepted: true, finished: true });
+        expect(reviewProgress({ ...awaiting, lease: { ...idle, mayAcquire: false }, actions: [] }).primary).toBeNull();
     });
 });
 

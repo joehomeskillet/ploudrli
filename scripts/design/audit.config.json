@@ -449,6 +449,22 @@
         }
       ]
     },
+    "diktat-pruefen": {
+      "type": "app",
+      "page": "P07",
+      "role": "typist",
+      "scope": "[data-testid=clinic-review-view]",
+      "readySelector": "[data-testid=actions]",
+      "viewports": ["desktop-1440"],
+      "inventory": [
+        {
+          "selector": "button,summary,a.button",
+          "kind": "operation",
+          "appearance": "button",
+          "evidence": "P07: Korrektur, verfügbare Schritte und Fassungsdetails. Das Zweigverhalten prüft der lokale P07-Browsertest."
+        }
+      ]
+    },
     "diktat-verarbeitung": {
       "type": "app",
       "page": "P03",
