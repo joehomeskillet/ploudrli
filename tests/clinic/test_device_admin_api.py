@@ -8,12 +8,13 @@ from uuid import uuid4
 
 import pytest
 from cryptography.fernet import Fernet
-from flask import Flask
+from flask import Flask, request
 from flask_login import LoginManager
 from flask_wtf.csrf import generate_csrf
 
 from src.app import app as speakr_app
 from src.clinic import agent_channel as ch
+from src.clinic import device_admin_view as views
 from src.clinic import device_management as dm
 from src.clinic.author_aliases import ClinicAuthorAlias
 from src.clinic.identity import ClinicAccountPolicy
@@ -445,3 +446,184 @@ def test_missing_secret_key_file_and_audit_rollback(env, monkeypatch):
     with env.app.app_context():
         assert db.session.get(dm.ClinicDevice, dev1).label is None
         assert AuditEvent.query.count() == 0
+
+
+def test_team_lead_view_of_shared_device_hides_other_pools(env):
+    admin_c, h = env.client("admin")
+    lead_c, _ = env.client("lead")
+    dev1, own, foreign = env.ids.dev1_id, env.ids.author1_id, env.ids.author2_id
+
+    # dev2 belongs to the foreign pool only; its history later includes nobody of the lead.
+    assert [row["device_id"] for row in lead_c.get(PREFIX).json["items"]] == [dev1]
+
+    profile = admin_c.post(f"{PREFIX}/profiles", headers=h, json={
+        "name": "Soll", "device_type": "DPM8000", "settings": {"power_saving": {"standby_after_minutes": 5}},
+    }).json["profile_id"]
+    assert admin_c.patch(f"{PREFIX}/{dev1}", json={"profile_id": profile}, headers=h).status_code == 200
+    assert admin_c.put(f"{PREFIX}/{dev1}/secret", headers=h,
+                       json={"kind": "encryption", "password": "SYNTH-pw"}).status_code == 200
+    for kind, users in (("personal", [foreign]), ("shared", [own, foreign])):
+        assert admin_c.put(f"{PREFIX}/{dev1}/assignments", headers=h,
+                           json={"kind": kind, "user_ids": users}).status_code == 200
+    assert admin_c.post(f"{PREFIX}/{dev1}/jobs", json={"kind": "apply_settings"}, headers=h).status_code == 201
+
+    with env.app.app_context():
+        own_name = views.user_names({own})[own]
+        foreign_name = views.user_names({foreign})[foreign]
+
+    listed = lead_c.get(PREFIX)
+    detail = lead_c.get(f"{PREFIX}/{dev1}")
+    states = lead_c.get(f"{PREFIX}/{dev1}/states")
+    item = listed.json["items"][0]
+    expected = {
+        "device_id", "device_type", "serial", "label", "status", "last_seen_at", "last_station_name",
+        "assignment_kind", "assignments", "sync_status", "unsupported_capabilities", "firmware_version",
+        "firmware_status", "firmware_target_version", "read_only",
+    }
+    assert set(item) == expected
+    assert set(detail.json) == expected | {"state_history", "assignment_history"}
+    assert [row["display_name"] for row in item["assignments"]] == [own_name]
+    assert {row["display_name"] for row in detail.json["assignment_history"]} == {own_name}
+    assert all(set(row) <= {"display_name", "kind", "valid_from", "valid_to"}
+               for row in item["assignments"] + detail.json["assignment_history"])
+    assert all(set(row) == {"reported_at", "firmware_version"}
+               for row in states.json["items"] + detail.json["state_history"])
+    for response in (listed, detail, states):
+        text = response.get_data(as_text=True)
+        for hidden in (foreign_name, "SYNTH-A2", "user_id", "secret", "settings", "station_id", profile):
+            assert hidden not in text
+
+    full = admin_c.get(f"{PREFIX}/{dev1}").json
+    assert {row["user_id"] for row in full["assignments"]} == {own, foreign}
+    assert full["secret_set"] is True and full["jobs"]
+
+
+def _begun_write(env, *, claimed_ago=timedelta(0)):
+    """A claimed settings write whose backup the server has accepted."""
+    with env.app.app_context():
+        then = dm.utcnow() - claimed_ago
+        report = dict(device_type="DPM8000", serial="SYNTH-D1", adapter="simulator",
+                      settings={}, capabilities={"power_saving": True})
+        device, _ = dm.record_state(env.ids.station_id, now=then, **report)
+        job = dm.enqueue_job(device.id, "apply_settings", desired_revision=1,
+                             expected_settings={"power_saving": {"standby_after_minutes": 5}}, now=then)
+        dm.claim_job(job.id, env.ids.station_id, "claim-w", now=then)
+        _, before = dm.record_state(env.ids.station_id, now=then, **report)
+        dm.save_job_backup(job.id, env.ids.station_id, "claim-w", before.id, now=then)
+        db.session.commit()
+        return job.id, before.id
+
+
+def _assert_unknown(env, job_id, before_id):
+    with env.app.app_context():
+        job = db.session.get(dm.ClinicDeviceJob, job_id)
+        assert (job.status, job.before_state_id, job.result) == ("UNKNOWN", before_id, {"outcome": "unknown"})
+        recovery = dm.ClinicDeviceJob.query.filter_by(device_id=job.device_id, kind="read_state", status="OPEN").one()
+        details = [row.details for row in AuditEvent.query.order_by(AuditEvent.id)]
+        assert {"fields": ["job_unknown"], "device_id": job.device_id, "job_id": job_id} in details
+        assert any(d.get("job_id") == recovery.id and d.get("trigger") == "auto" for d in details)
+
+
+def _new_write(env, admin_c, headers):
+    return admin_c.post(f"{PREFIX}/{env.ids.dev1_id}/jobs", headers=headers, json={
+        "kind": "apply_settings", "desired_revision": 2, "settings": {"power_saving": {"standby_after_minutes": 10}},
+    })
+
+
+def test_begun_write_cannot_be_cancelled_and_key_rotation_makes_it_unknown(env):
+    admin_c, h = env.client("admin")
+    job_id, before_id = _begun_write(env)
+
+    refused = admin_c.post(f"{PREFIX}/{env.ids.dev1_id}/jobs/{job_id}/cancel", headers=h)
+    assert (refused.status_code, refused.json["code"]) == (409, "write_started")
+    with env.app.app_context():
+        assert db.session.get(dm.ClinicDeviceJob, job_id).status == "CLAIMED"
+
+    assert admin_c.post(f"{PREFIX}/stations/{env.ids.station_id}/rotate-key", headers=h).status_code == 200
+    _assert_unknown(env, job_id, before_id)
+    assert _new_write(env, admin_c, h).status_code == 409
+
+
+@pytest.mark.parametrize("trigger", ["new_write", "cancel"])
+def test_expired_begun_write_stays_unknown_even_if_the_request_is_refused(env, trigger):
+    admin_c, h = env.client("admin")
+    job_id, before_id = _begun_write(env, claimed_ago=timedelta(minutes=3))
+
+    if trigger == "new_write":
+        response = _new_write(env, admin_c, h)
+    else:
+        response = admin_c.post(f"{PREFIX}/{env.ids.dev1_id}/jobs/{job_id}/cancel", headers=h)
+    assert response.status_code == 409
+    _assert_unknown(env, job_id, before_id)
+
+    # Only a fresh actual state allows the next write.
+    with env.app.app_context():
+        recovery = dm.ClinicDeviceJob.query.filter_by(kind="read_state", status="OPEN").one()
+        report = dict(device_type="DPM8000", serial="SYNTH-D1", adapter="simulator", settings={}, capabilities={})
+        dm.record_state(env.ids.station_id, **report)
+        dm.claim_job(recovery.id, env.ids.station_id, "claim-r")
+        _, after = dm.record_state(env.ids.station_id, **report)
+        dm.finish_job(recovery.id, env.ids.station_id, "claim-r", "result-r", "unchanged", after_state_id=after.id)
+        db.session.commit()
+    assert _new_write(env, admin_c, h).status_code == 201
+
+
+def test_audit_rows_name_object_and_trigger_including_replaced_job(env):
+    admin_c, h = env.client("admin")
+    dev1 = env.ids.dev1_id
+    assert admin_c.patch(f"{PREFIX}/{dev1}", json={"label": "G1"}, headers=h).status_code == 200
+    profile = admin_c.post(f"{PREFIX}/profiles", headers=h,
+                           json={"name": "P", "device_type": "DPM8000", "settings": {}}).json["profile_id"]
+    assert admin_c.patch(f"{PREFIX}/stations/{env.ids.station_id}", json={"display_name": "L2"},
+                         headers=h).status_code == 200
+    first = admin_c.post(f"{PREFIX}/{dev1}/jobs", headers=h, json={
+        "kind": "apply_settings", "desired_revision": 1, "settings": {"power_saving": {"standby_after_minutes": 5}},
+    }).json["job_id"]
+    second = _new_write(env, admin_c, h).json["job_id"]
+
+    with env.app.app_context():
+        details = [row.details for row in AuditEvent.query.order_by(AuditEvent.id)]
+    assert {"fields": ["label"], "device_id": dev1} in details
+    assert {"fields": ["profile_created"], "profile_id": profile} in details
+    assert {"fields": ["station_display_name"], "station_id": env.ids.station_id} in details
+    assert {"fields": ["job_cancelled"], "device_id": dev1, "job_id": first} in details
+    assert [(d["job_id"], d["trigger"]) for d in details if "trigger" in d] == [(first, "manual"), (second, "manual")]
+
+
+@pytest.mark.parametrize("path, body", [
+    ("assignments", {"kind": "shared", "user_ids": [1, "2"]}),
+    ("assignments", {"kind": "shared", "user_ids": [{}, {}]}),
+    ("assignments", {"kind": "personal", "user_ids": [True]}),
+    ("jobs", {"kind": "apply_settings", "desired_revision": 1, "settings": [1], "derive_author_list": True}),
+])
+def test_malformed_input_is_refused_before_use(env, path, body):
+    admin_c, h = env.client("admin")
+    method = admin_c.put if path == "assignments" else admin_c.post
+    response = method(f"{PREFIX}/{env.ids.dev1_id}/{path}", json=body, headers=h)
+    assert (response.status_code, response.json["code"]) == (400, "invalid")
+
+
+def test_assignee_without_account_policy_is_refused(env):
+    admin_c, h = env.client("admin")
+    with env.app.app_context():
+        user = _add_user("dm-plain", status=None)
+        db.session.commit()
+        user_id = user.id
+    assert admin_c.put(f"{PREFIX}/{env.ids.dev1_id}/assignments", headers=h,
+                       json={"kind": "personal", "user_ids": [user_id]}).status_code == 400
+
+
+def test_body_cap_applies_before_the_global_csrf_hook_reads_a_form(env):
+    seen = []
+    admin_c, h = env.client("admin")
+
+    # Registered app-wide like CSRFProtect: it runs before the blueprint's own before_request.
+    def read_form():
+        seen.append(request.max_content_length)
+
+    env.app.before_request_funcs.setdefault(None, []).append(read_form)
+
+    response = admin_c.post(f"{PREFIX}/profiles", data="a=" + "x" * 20000,
+                            content_type="application/x-www-form-urlencoded", headers=h)
+    assert response.status_code == 413
+    assert seen[-1] == 16 * 1024

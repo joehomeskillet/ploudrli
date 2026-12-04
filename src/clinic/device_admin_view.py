@@ -103,7 +103,29 @@ def sync_status(profile, latest_state, live_jobs, unreconciled_unknown: bool) ->
     return ("unsupported", sorted(unsupported)) if unsupported else ("in_sync", [])
 
 
-def build_device_items(devices: list[dm.ClinicDevice], *, read_only: bool) -> list[dict]:
+# The team lead sees only these fields: no internal ids, settings, jobs or secret metadata.
+_LEAD_FIELDS = (
+    "device_id", "device_type", "serial", "label", "status", "last_seen_at", "last_station_name",
+    "assignment_kind", "assignments", "sync_status", "unsupported_capabilities",
+    "firmware_status", "firmware_target_version", "read_only",
+)
+_LEAD_ASSIGNMENT_FIELDS = ("display_name", "kind", "valid_from", "valid_to")
+
+
+def _lead_assignments(entries: list[dict]) -> list[dict]:
+    return [{key: entry[key] for key in _LEAD_ASSIGNMENT_FIELDS if key in entry} for entry in entries]
+
+
+def _lead_state(state: dm.ClinicDeviceState) -> dict:
+    return {"reported_at": stamp(state.reported_at), "firmware_version": state.firmware_version}
+
+
+def serialize_states(rows: list[dm.ClinicDeviceState], visible: set[int] | None) -> list[dict]:
+    return [serialize_state(row) if visible is None else _lead_state(row) for row in rows]
+
+
+def build_device_items(devices: list[dm.ClinicDevice], *, visible: set[int] | None = None) -> list[dict]:
+    """`visible` is None for administration, otherwise the authors a team lead may see."""
     if not devices:
         return []
     device_ids = [row.id for row in devices]
@@ -166,21 +188,34 @@ def build_device_items(devices: list[dm.ClinicDevice], *, read_only: bool) -> li
             "secret_set_at": stamp(secret.set_at) if secret else None,
             "sync_status": status_code, "unsupported_capabilities": unsupported,
             "firmware_status": fw["comparison_status"], "firmware_target_version": fw["target_version"],
-            "active_jobs": [serialize_job(job) for job in device_live_jobs], "read_only": read_only,
+            "active_jobs": [serialize_job(job) for job in device_live_jobs], "read_only": visible is not None,
         })
+        if visible is not None:
+            item = {key: items[-1][key] for key in _LEAD_FIELDS}
+            item["assignments"] = _lead_assignments(
+                serialize_assignments([row for row in assigned if row.user_id in visible], names))
+            item["firmware_version"] = latest_state.firmware_version if latest_state else None
+            items[-1] = item
     return items
 
 
-def build_device_detail(device: dm.ClinicDevice, *, read_only: bool) -> dict:
-    item = build_device_items([device], read_only=read_only)[0]
+def build_device_detail(device: dm.ClinicDevice, *, visible: set[int] | None = None) -> dict:
+    item = build_device_items([device], visible=visible)[0]
     states = dm.ClinicDeviceState.query.filter_by(device_id=device.id).order_by(
         dm.ClinicDeviceState.reported_at.desc(), dm.ClinicDeviceState.id.desc()).limit(20).all()
-    assignments = dm.ClinicDeviceAssignment.query.filter_by(device_id=device.id).order_by(
+    query = dm.ClinicDeviceAssignment.query.filter_by(device_id=device.id)
+    if visible is not None:
+        query = query.filter(dm.ClinicDeviceAssignment.user_id.in_(visible))
+    assignments = query.order_by(
         dm.ClinicDeviceAssignment.valid_from.desc(), dm.ClinicDeviceAssignment.id.desc()).all()
     names = user_names({row.user_id for row in assignments})
+    history = serialize_assignments(assignments, names, include_end=True)
+    item["state_history"] = serialize_states(states, visible)
+    if visible is not None:
+        item["assignment_history"] = _lead_assignments(history)
+        return item
     jobs = dm.ClinicDeviceJob.query.filter_by(device_id=device.id).order_by(
         dm.ClinicDeviceJob.created_at.desc(), dm.ClinicDeviceJob.id.desc()).limit(20).all()
-    item["state_history"] = [serialize_state(row) for row in states]
-    item["assignment_history"] = serialize_assignments(assignments, names, include_end=True)
+    item["assignment_history"] = history
     item["jobs"] = [serialize_job(row) for row in jobs]
     return item

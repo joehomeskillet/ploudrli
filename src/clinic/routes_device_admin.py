@@ -82,20 +82,51 @@ def _audit_tx(event_name: str, **details) -> None:
         raise dm.DeviceManagementError("dependency_unavailable", "audit unavailable")
 
 
-def _require_visible_device(device_id: str) -> tuple[dm.ClinicDevice, bool]:
+def _audit_changed(fields: list[str], **ids) -> None:
+    _audit_tx('admin.device.changed', fields=sorted(fields), **ids)
+
+
+def _audit_job_created(job) -> None:
+    _audit_tx('admin.device.job_created', device_id=job.device_id, job_id=job.id, kind=job.kind,
+              desired_revision=job.desired_revision, trigger="manual" if job.created_by else "auto")
+
+
+def _audit_lost_writes(lost: list) -> None:
+    for job, recovery in lost:
+        _audit_changed(["job_unknown"], device_id=job.device_id, job_id=job.id)
+        _audit_job_created(recovery)
+
+
+def _settle_writes(device_id: str) -> bool:
+    """Persist expired begun writes first, so that a later refusal cannot roll them back."""
+    lost = dm.settle_writes(device_id, dm.utcnow())
+    _audit_lost_writes(lost)
+    db.session.commit()
+    return bool(lost)
+
+
+def _require_visible_device(device_id: str) -> tuple[dm.ClinicDevice, set[int] | None]:
+    """The device and, for a team lead, the authors whose data may be shown (None: administration)."""
     device = db.session.get(dm.ClinicDevice, device_id)
     if device is None:
         raise dm.DeviceManagementError("not_found", "device")
     if _is_active_site_admin(db.session, current_user):
-        return device, False
+        return device, None
     visible_authors = views.visible_author_ids(current_user.id)
     if not any(row.user_id in visible_authors for row in dm._assignments(device_id)):
         raise dm.DeviceManagementError("forbidden", "device outside led pools")
-    return device, True
+    return device, visible_authors
 
 
 def create_blueprint(master_secret: bytes) -> Blueprint:
     bp = Blueprint("clinic_device_admin", __name__, url_prefix=PREFIX)
+
+    @bp.url_value_preprocessor
+    def cap_json_body(endpoint, _values):
+        # Runs before every before_request hook, so the cap holds before the global CSRF hook reads a form.
+        if (request.method in {"POST", "PUT", "PATCH", "DELETE"}
+                and not (endpoint or "").endswith(".upload_firmware_package")):
+            request.max_content_length = min(request.max_content_length or MAX_BODY_BYTES, MAX_BODY_BYTES)
 
     def _require_master_secret() -> bytes:
         if not isinstance(master_secret, bytes) or len(master_secret) < 32:
@@ -151,6 +182,7 @@ def create_blueprint(master_secret: bytes) -> Blueprint:
     def list_devices():
         is_admin = _is_active_site_admin(db.session, current_user)
         query = dm.ClinicDevice.query.order_by(dm.ClinicDevice.last_seen_at.desc(), dm.ClinicDevice.id)
+        authors = None
         if is_admin:
             devices = query.all()
         else:
@@ -161,18 +193,18 @@ def create_blueprint(master_secret: bytes) -> Blueprint:
                 ).all()
             } if authors else set()
             devices = query.filter(dm.ClinicDevice.id.in_(visible_ids)).all() if visible_ids else []
-        items = views.build_device_items(devices, read_only=not is_admin)
+        items = views.build_device_items(devices, visible=authors)
         return jsonify(items=items, count=len(items), read_only=not is_admin)
 
     @bp.get("/<uuid:device_id>")
     def get_device(device_id):
-        device, read_only = _require_visible_device(str(device_id))
-        return jsonify(views.build_device_detail(device, read_only=read_only))
+        device, visible = _require_visible_device(str(device_id))
+        return jsonify(views.build_device_detail(device, visible=visible))
 
     @bp.get("/<uuid:device_id>/states")
     def list_device_states(device_id):
         device_id = str(device_id)
-        _require_visible_device(device_id)
+        _, visible = _require_visible_device(device_id)
         try:
             limit = int(request.args.get("limit", 20))
         except ValueError:
@@ -181,7 +213,7 @@ def create_blueprint(master_secret: bytes) -> Blueprint:
             raise dm.DeviceManagementError("invalid", "limit")
         rows = dm.ClinicDeviceState.query.filter_by(device_id=device_id).order_by(
             dm.ClinicDeviceState.reported_at.desc(), dm.ClinicDeviceState.id.desc()).limit(limit).all()
-        items = [views.serialize_state(row) for row in rows]
+        items = views.serialize_states(rows, visible)
         return jsonify(items=items, count=len(items))
 
     @bp.patch("/<uuid:device_id>")
@@ -222,9 +254,9 @@ def create_blueprint(master_secret: bytes) -> Blueprint:
                 device.import_root_id = rid
                 changed.append("import_root_id")
         if changed:
-            _audit_tx('admin.device.changed', fields=sorted(changed))
+            _audit_changed(changed, device_id=device_id)
         db.session.commit()
-        return jsonify(views.build_device_items([device], read_only=False)[0])
+        return jsonify(views.build_device_items([device])[0])
 
     @bp.put("/<uuid:device_id>/assignments")
     def set_assignments(device_id):
@@ -233,10 +265,12 @@ def create_blueprint(master_secret: bytes) -> Blueprint:
         if body.keys() != {"kind", "user_ids"} or not isinstance(body["user_ids"], list):
             return _error(400, "invalid")
         kind, user_ids = body["kind"], body["user_ids"]
-        if user_ids and any(
-            r.status != "active"
-            for r in ClinicAccountPolicy.query.filter(ClinicAccountPolicy.user_id.in_(user_ids)).all()
-        ):
+        if (len(user_ids) > 128 or any(type(uid) is not int or not 0 < uid < 2**31 for uid in user_ids)
+                or len(set(user_ids)) != len(user_ids)):
+            return _error(400, "invalid")
+        if ClinicAccountPolicy.query.filter(
+            ClinicAccountPolicy.user_id.in_(user_ids), ClinicAccountPolicy.status == "active",
+        ).count() != len(user_ids):
             return _error(400, "invalid")
         dm._lock_device(device_id)
         old_ids = sorted(row.user_id for row in dm._assignments(device_id))
@@ -293,7 +327,7 @@ def create_blueprint(master_secret: bytes) -> Blueprint:
         )
         db.session.add(profile)
         db.session.flush()
-        _audit_tx('admin.device.changed', fields=["profile_created"])
+        _audit_changed(["profile_created"], profile_id=profile.id)
         db.session.commit()
         return jsonify(views.serialize_profile(profile)), 201
 
@@ -327,7 +361,7 @@ def create_blueprint(master_secret: bytes) -> Blueprint:
         ) != 1:
             db.session.rollback()
             return _error(409, "revision_conflict")
-        _audit_tx('admin.device.changed', fields=sorted(changed))
+        _audit_changed(changed, profile_id=profile_id)
         db.session.commit()
         return jsonify(views.serialize_profile(db.session.get(dm.ClinicDeviceProfile, profile_id, populate_existing=True)))
 
@@ -340,6 +374,7 @@ def create_blueprint(master_secret: bytes) -> Blueprint:
             return _error(403, "firmware_blocked")
         if kind not in ("read_state", "apply_settings"):
             return _error(400, "invalid")
+        _settle_writes(device_id)
         device = dm._lock_device(device_id)
         existing_live = dm._jobs(device_id).filter_by(kind=kind).filter(dm._LIVE).one_or_none()
         existing_id = existing_live.id if existing_live else None
@@ -359,7 +394,7 @@ def create_blueprint(master_secret: bytes) -> Blueprint:
                     return _error(409, "revision_conflict")
             settings = body["settings"] if "settings" in body else (dict(profile.settings) if profile else None)
             desired = body["desired_revision"] if "desired_revision" in body else (profile.revision if profile else None)
-            if settings is None or type(desired) is not int or desired <= 0:
+            if not isinstance(settings, dict) or type(desired) is not int or desired <= 0:
                 return _error(400, "invalid")
             if body.get("derive_author_list") is True:
                 default_author = body.get("default_author")
@@ -373,8 +408,9 @@ def create_blueprint(master_secret: bytes) -> Blueprint:
                                  expected_settings=settings, created_by=current_user.id)
         created_new = job.id != existing_id
         if created_new:
-            _audit_tx('admin.device.job_created', device_id=device_id, kind=job.kind,
-                      desired_revision=job.desired_revision)
+            if existing_live is not None and existing_live.status == "CANCELLED":
+                _audit_changed(["job_cancelled"], device_id=device_id, job_id=existing_id)
+            _audit_job_created(job)
         db.session.commit()
         return jsonify(views.serialize_job(job)), (201 if created_new else 200)
 
@@ -382,16 +418,21 @@ def create_blueprint(master_secret: bytes) -> Blueprint:
     def cancel_job(device_id, job_id):
         device_id, job_id = str(device_id), str(job_id)
         _body(allow_empty=True)
-        now = dm.utcnow()
         job, _ = dm._locked_job(job_id)
         if job.device_id != device_id:
             return _error(404, "not_found")
+        _settle_writes(device_id)
+        now = dm.utcnow()
+        job, _ = dm._locked_job(job_id)
         dm._refresh_job(job, now)
         if job.status not in ("OPEN", "CLAIMED"):
             db.session.rollback()
             return _error(409, "conflict")
+        if dm.write_begun(job):
+            db.session.rollback()
+            return _error(409, "write_started")
         job.status, job.finished_at = "CANCELLED", now
-        _audit_tx('admin.device.changed', fields=["job_cancelled"])
+        _audit_changed(["job_cancelled"], device_id=device_id, job_id=job_id)
         db.session.commit()
         return jsonify(views.serialize_job(job))
 
@@ -425,7 +466,7 @@ def create_blueprint(master_secret: bytes) -> Blueprint:
             db.session.rollback()
             return _error(409, "credential_already_registered")
         key_hex = dm.derive_station_key(secret, station.id, station.key_version).hex()
-        _audit_tx('admin.device.changed', fields=["station_registered"])
+        _audit_changed(["station_registered"], station_id=station.id)
         db.session.commit()
         return jsonify({**views.serialize_station(station), "signing_key_hex": key_hex}), 201
 
@@ -451,7 +492,7 @@ def create_blueprint(master_secret: bytes) -> Blueprint:
                     setattr(station, field, body[field])
                     changed.append(f"station_{field}")
         if changed:
-            _audit_tx('admin.device.changed', fields=sorted(changed))
+            _audit_changed(changed, station_id=station.id)
         db.session.commit()
         return jsonify(views.serialize_station(station))
 
@@ -464,11 +505,14 @@ def create_blueprint(master_secret: bytes) -> Blueprint:
         if station is None:
             return _error(404, "not_found")
         station.key_version += 1
-        for job in dm.ClinicDeviceJob.query.filter_by(station_id=station_id, status="CLAIMED").all():
-            job.status = "OPEN"
-            job.claimed_at = job.lease_until = job.before_state_id = None
+        claimed = dm.ClinicDeviceJob.query.filter_by(station_id=station_id, status="CLAIMED").all()
+        lost = dm.release_station_claims(station_id, dm.utcnow())
         key_hex = dm.derive_station_key(secret, station.id, station.key_version).hex()
-        _audit_tx('admin.device.changed', fields=["station_signing_key"])
+        _audit_changed(["station_signing_key"], station_id=station.id)
+        for job in claimed:
+            if job.status == "OPEN":
+                _audit_changed(["job_reopened"], station_id=station.id, device_id=job.device_id, job_id=job.id)
+        _audit_lost_writes(lost)
         db.session.commit()
         return jsonify(station_id=station.id, key_version=station.key_version, signing_key_hex=key_hex)
 
