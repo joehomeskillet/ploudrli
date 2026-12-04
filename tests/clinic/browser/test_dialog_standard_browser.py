@@ -140,9 +140,147 @@ const DIALOGS = {
       entryListName: 'Persönliche Wortliste', deleteBusy: false, closeDelete: shut, confirmDelete: main('confirmDelete'),
     }) };
   },
+  async 'categories-create'() {
+    const { categoriesComponent } = await load('categories-ui.js');
+    return { template: pick(categoriesComponent(Vue, {}).template, 0), refs: ['createDialog', 'newName'], scope: () => ({
+      createOpen: true, name: Vue.ref(''), editor: { state: Vue.reactive({ status: 'idle' }) },
+      create: main('create'), closeCreate: shut, cancelCreateDialog: shut,
+    }) };
+  },
+  async 'categories-edit'() {
+    const { categoriesComponent } = await load('categories-ui.js');
+    return { template: pick(categoriesComponent(Vue, {}).template, 1), refs: ['editDialog'], scope: () => ({
+      canManage: true, feedback: '',
+      editRow: Vue.reactive({ id: 1, name: 'Synthetische Gruppe', required: false, stale: false, categories: ['Synthetikum', 'Testbeispiel'] }),
+      editor: { state: Vue.reactive({ status: 'idle' }), removeCategory() {}, onKey() {} },
+      toggle() {}, report() {}, add() {}, closeEdit: shut, cancelEditDialog: shut, save: main('save'),
+    }) };
+  },
+  async 'columns-create'() {
+    const { columnsComponent, DISPLAY_TYPES, TYPE_LABELS } = await load('columns-ui.js');
+    return { template: pick(columnsComponent(Vue, {}).template, 0), refs: ['createDialog', 'newName'], scope: () => ({
+      createOpen: true, feedback: Vue.reactive({ message: '', ok: true }),
+      draft: Vue.reactive({ name: '', label: '', displayType: 'string', xmlPath: '', displayFormat: '' }),
+      editor: { displayTypes: DISPLAY_TYPES, typeLabels: TYPE_LABELS, state: Vue.reactive({ status: 'idle' }) },
+      submit: main('submit'), closeCreate: shut, cancelCreateDialog: shut,
+    }) };
+  },
+  async 'columns-edit'() {
+    const { columnsComponent, DISPLAY_TYPES, TYPE_LABELS } = await load('columns-ui.js');
+    const { adminListComponents } = await load('admin-list.js');
+    return { template: pick(columnsComponent(Vue, {}).template, 1), refs: ['editDialog'], components: adminListComponents(Vue), scope: () => ({
+      feedback: Vue.reactive({ message: '', ok: true }),
+      editRow: Vue.reactive({ name: 'synthetisches_feld', label: 'Synthetisches Feld', displayType: 'string', xmlPath: '/Syn/Feld',
+                              displayFormat: '', available: true, readable: true, active: true, stale: false }),
+      editor: { displayTypes: DISPLAY_TYPES, typeLabels: TYPE_LABELS, state: Vue.reactive({ status: 'idle' }),
+                setLabel() {}, setDisplayType() {}, setXmlPath() {}, setDisplayFormat() {} },
+      closeEdit: shut, cancelEditDialog: shut, save: main('save'),
+    }) };
+  },
+  async 'regex-rule'() {
+    // The rule dialog opens itself from the real component (useAdminFormDialog), so the real component is mounted.
+    const { createRegexRulesComponent } = await load('regex-ui.js');
+    const client = { request: async () => ok({ rules: [] }) };
+    return { template: '<regex-rules ref="rules" :client="client" dictation-id="syn-1" :manage-rules="true"></regex-rules>',
+      refs: [], components: { RegexRules: createRegexRulesComponent(Vue) }, scope: () => ({ client }),
+      open: async (vm) => {
+        const rules = vm.$refs.rules;
+        while (!rules.model.state.rulesLoaded) await new Promise((resolve) => setTimeout(resolve, 10));
+        rules.onAdd();
+        await Vue.nextTick();
+        await Vue.nextTick();
+      } };
+  },
+  async 'command'() {
+    const { COMMANDS_TEMPLATES_TEMPLATE } = await load('compose-commands-templates.js');
+    return { template: pick(COMMANDS_TEMPLATES_TEMPLATE), refs: ['commandDialog'], scope: () => ({
+      commandOpen: false, visited: { commands: false }, components: {}, client: null, scope: null,
+      cancelCommand: shut, onCommandSaved() {},
+    }) };
+  },
+  async 'template-upload'() {
+    const { templatesComponent } = await load('templates-ui.js');
+    return { template: pick(templatesComponent(Vue, {}).template, 0), refs: ['uploadDialog'], scope: () => ({
+      uploadOpen: true, scopeLabels: { user: 'Benutzerkonto', pool: 'Autorenpool', system: 'Für alle' },
+      form: Vue.reactive({ message: '', error: false, name: '', file: null, scope: 'system', scopeId: '', notes: '', marker: '', busy: false, ready: true }),
+      upload: main('upload'), cancelUpload: shut,
+    }) };
+  },
+  async 'template-assign'() {
+    const { templatesComponent } = await load('templates-ui.js');
+    return { template: pick(templatesComponent(Vue, {}).template, 1), refs: ['assignDialog'], scope: () => ({
+      assignOpen: true, manager: { state: Vue.reactive({ selectedId: 't1' }) }, selected: () => ({ name: 'Synthetische Vorlage', active: true }),
+      scopeLabels: { user: 'Benutzerkonto', pool: 'Autorenpool', system: 'Für alle' },
+      form: Vue.reactive({ message: '', error: false, target: 'user', targetId: '', busy: false, ready: true }),
+      assign: main('assign'), cancelAssign: shut,
+    }) };
+  },
+  async 'import-assign'() {
+    const { IMPORT_TEMPLATE, TEXT } = await load('compose-import.js');
+    return { template: pick(IMPORT_TEMPLATE, 0), refs: ['assignDialog'], scope: () => ({
+      pendingItem: { id: 'i1', relative_path: 'DICT/2026/SYN00142.DS2', snapshot_version: 1 },
+      c: { text: TEXT, isAssigning: () => false, loadSuggestion: main('loadSuggestion'), confirmAssign: main('confirmAssign'),
+           state: Vue.reactive({ notice: '', candidatesError: false, target: null, hint: null,
+             candidates: [{ target_author_user_id: 1, target_pool_id: 2, author_name: 'Dr. med. Muster Testperson', pool_name: 'Sekretariat Bern' }] }) },
+      cancelAssignDialog: shut,
+    }) };
+  },
+  async 'import-enroll'() {
+    const { IMPORT_TEMPLATE } = await load('compose-import.js');
+    return { template: pick(IMPORT_TEMPLATE, 1), refs: ['enrollDialog'], scope: () => ({
+      c: { registerAgent: main('registerAgent'), state: Vue.reactive({ enrollmentOpen: true, agentError: '', agentBusy: false, loading: false }) },
+      cancelEnroll: shut,
+    }) };
+  },
+  async 'account-editor'() {
+    const { AccountsAdminPanel, LABELS, LOGIN_POLICIES, SELECTABLE_POLICIES } = await load('accounts-ui.js');
+    return { template: pick(AccountsAdminPanel.template), refs: ['dialog', 'username'], scope: () => ({
+      s: Vue.reactive({ error: '', message: '', busy: false,
+        base: { username: 'test.bern', login_locked: false, login_policy: 'local_only', group_grants_available: false, last_seen_at: null,
+                recordings_count: 0, storage_used: 0, current_token_usage: 0, current_transcription_usage_minutes: 0 },
+        draft: { mode: 'edit', id: 1, username: 'test.bern', email: 'test.bern@example.invalid', name: 'Test Bern', account_note: '',
+                 unlock_login: false, login_policy: 'local_only', is_admin: false, is_identity_admin: false, create_groups_granted: false,
+                 storage_quota_mb: '' } }),
+      controller: { confirm: main('confirm'), apply: main('apply'), cancel: shut },
+      labels: LABELS, policies: LOGIN_POLICIES, selectable: SELECTABLE_POLICIES, embedded: false,
+      limits: [{ key: 'storage_quota_mb', label: 'Speicher (MB)' }],
+      seen: () => 'Noch nie', policyLabel: (policy) => policy, cancelDialog: shut,
+    }) };
+  },
+  async 'pool-create'() {
+    const { ADMIN_POOLS_TEMPLATE, TEXT } = await load('compose-admin-pools.js');
+    return { template: pick(ADMIN_POOLS_TEMPLATE, 0), refs: ['createDialog', 'createName'], scope: () => ({
+      c: { text: TEXT, state: Vue.reactive({ createOpen: true, createName: '', message: '', busy: false }),
+           create: main('create'), closeCreate: shut, load() {} },
+      cancelCreate: shut,
+    }) };
+  },
+  async 'pool-detail'() {
+    const { ADMIN_POOLS_TEMPLATE, TEXT } = await load('compose-admin-pools.js');
+    const pool = { id: 'p1', name: 'Synthetischer Pool', active: true };
+    return { template: pick(ADMIN_POOLS_TEMPLATE, 1), refs: ['detailDialog'], scope: () => ({
+      c: { text: TEXT, selected: () => pool, poolsView: Vue.reactive({ status: 'ready', pendingRemoval: null }),
+           state: Vue.reactive({ detailOpen: true, message: '', busy: false, selectedId: 'p1', renameName: 'Synthetischer Pool', validFrom: '', validTo: '',
+                                 usageFailed: false, usage: { openDictations: 0, members: 2, links: 1 }, confirmDeactivate: false, search: '' }),
+           members: () => [{ id: 1, name: 'test.bern' }, { id: 2, name: 'test.thun' }], canManageRoles: () => true, memberRole: () => 'member',
+           searchAvailable: () => true, results: () => [], pendingRemovalName: () => '', load() {},
+           rename: main('rename'), saveValidity: main('saveValidity'), requestDeactivate: main('requestDeactivate'), reactivate: main('reactivate'),
+           cancelDeactivate: main('cancelDeactivate'), confirmDeactivate: main('confirmDeactivate'), changeLead: main('changeLead'),
+           requestRemoval: main('requestRemoval'), cancelRemoval: main('cancelRemoval'), confirmRemoval: main('confirmRemoval'),
+           addMember: main('addMember'), closeDetail: shut },
+      cancelDetail: shut,
+    }) };
+  },
+  async 'author-pool-create'() {
+    const { AUTHORS_TEMPLATE, LABELS } = await load('compose-authors.js');
+    return { template: pick(AUTHORS_TEMPLATE), refs: ['createDialog', 'createName'], scope: () => ({
+      showCreate: true, labels: LABELS, state: Vue.reactive({ createName: '', createFailed: false, createMessage: '', createBusy: false }),
+      submitCreate: main('submitCreate'), cancelCreate: shut,
+    }) };
+  },
   async 'import-cleanup'() {
     const { IMPORT_TEMPLATE, TEXT } = await load('compose-import.js');
-    return { template: pick(IMPORT_TEMPLATE), refs: ['cleanupDialog'], scope: () => ({
+    return { template: pick(IMPORT_TEMPLATE, 2), refs: ['cleanupDialog'], scope: () => ({
       c: { text: TEXT, state: Vue.reactive({ cleanupTarget: { relative_path: 'DICT/2026/SYN00142.DS2', source_id: 'Testgerät Bern 1' },
                                              busy: { cleanup: false } }) },
       closeCleanup: shut, submitCleanup: main('submitCleanup'),
@@ -246,9 +384,11 @@ window.harness = {
     }
     const spec = await DIALOGS[name]();
     const refs = Object.fromEntries(spec.refs.map((ref) => [ref, Vue.ref(null)]));
-    app = Vue.createApp({ template: spec.template, setup: () => ({ ...refs, ...spec.scope() }) });
+    app = Vue.createApp({ template: spec.template, components: spec.components, setup: () => ({ ...refs, ...spec.scope() }) });
     app.config.warnHandler = (message) => warnings.push(message);
-    app.mount(stage());
+    const vm = app.mount(stage());
+    // A dialog that opens itself from its component (regex-rule) is not opened here
+    if (spec.open) { await spec.open(vm); return; }
     stage().querySelector('dialog').showModal();
   },
   hide() {
@@ -385,7 +525,10 @@ def _side_by_side(page, left: Path, right: Path, name: str) -> None:
 
 
 NAMES = ["opencloud", "assign", "archive", "correction-reload", "vocabulary-entry", "vocabulary-delete", "import-cleanup",
-         "directory", "finish", "live-draft", "metadata", "vocabulary-review", "case-context", "user-switch", "departure"]
+         "directory", "finish", "live-draft", "metadata", "vocabulary-review", "case-context", "user-switch", "departure",
+         "categories-create", "categories-edit", "columns-create", "columns-edit", "regex-rule", "command",
+         "template-upload", "template-assign", "import-assign", "import-enroll",
+         "account-editor", "pool-create", "pool-detail", "author-pool-create"]
 
 
 def test_every_dialog_is_listed(page):
@@ -455,6 +598,12 @@ START_FOCUS = {
     "vocabulary-entry": "field", "vocabulary-delete": "button:Abbrechen", "import-cleanup": "button:Abbrechen",
     "directory": None, "finish": None, "live-draft": "button:Abbrechen", "metadata": "field",
     "vocabulary-review": "title", "case-context": "field", "user-switch": "button:Abbrechen", "departure": "button:Weiter bearbeiten",
+    # Admin form dialogs (AWP-07): none discards or deletes on Enter, so each starts on its first field
+    # (the command dialog has only its Cancel button here, because its editor is a separate component).
+    "categories-create": "field", "categories-edit": "field", "columns-create": "field", "columns-edit": "field",
+    "regex-rule": "field", "command": "button:Abbrechen", "template-upload": "field", "template-assign": "field",
+    "import-assign": "field", "import-enroll": "field",
+    "account-editor": "field", "pool-create": "field", "pool-detail": "field", "author-pool-create": "field",
 }
 DESTRUCTIVE = ["correction-reload", "vocabulary-delete", "import-cleanup", "live-draft", "user-switch", "departure"]
 FOCUSED = """() => { const a = document.activeElement; if (!a || !a.closest('dialog[open]')) return null;
