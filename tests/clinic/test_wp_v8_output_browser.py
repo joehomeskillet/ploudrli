@@ -147,7 +147,8 @@ def _check_downloads(page: Page, output: Locator, revision_id: str, release_id: 
         assert download.suggested_filename.endswith(f'.{fmt}')
         assert BODY in _download_text(download.path(), fmt)
         for prior in FORMATS[:i + 1]:
-            expect(output.locator(f'[data-target={prior}]').get_by_role('status')).to_have_text('Download gestartet')
+            expect(output.locator(f'[data-target={prior}]').get_by_role('status')).to_have_text(
+                'Download gestartet — der Browser bestätigt das Speichern nicht')
         for untouched in FORMATS[i + 1:]:
             untouched_row = output.locator(f'[data-target={untouched}]')
             expect(untouched_row.get_by_role('button', name='Ausgabe starten')).to_be_enabled()
@@ -160,6 +161,7 @@ def test_p16_working_copy_and_released_downloads(output_scene):
         browser = mount._launch(playwright)
         try:
             typist = mount._login(browser, base, mount.TYPIST)
+            typist.evaluate('window.showSaveFilePicker = undefined')
             empty = _open_output(typist, did)
             expect(typist).to_have_url(re.compile(r'#/diktat/ausgabe$'))
             expect(empty.get_by_test_id('not-released')).to_be_visible()
@@ -171,6 +173,7 @@ def test_p16_working_copy_and_released_downloads(output_scene):
             typist.context.close()
 
             page = mount._login(browser, base, AUTHOR)
+            page.evaluate('window.showSaveFilePicker = undefined')
             page.context.grant_permissions(['clipboard-read', 'clipboard-write'], origin=base)
             output = _open_output(page, did)
             expect(page).to_have_url(re.compile(r'#/diktat/ausgabe$'))

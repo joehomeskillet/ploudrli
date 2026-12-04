@@ -204,6 +204,7 @@ def _close_finished(page: Page, dialog: Locator, mount: str) -> None:
 def test_finish_dialog(browser: Browser, staging: str, mount: str, output: bool) -> None:
     with browser.new_context(storage_state=_author_state(browser, staging)) as ctx:
         page = ctx.new_page()
+        page.add_init_script("window.showSaveFilePicker = undefined")
         path = _open(page, staging, mount)
         dialog = _open_dialog(page, mount, path)
         before = ctx.request.get(path + "/detail").json()

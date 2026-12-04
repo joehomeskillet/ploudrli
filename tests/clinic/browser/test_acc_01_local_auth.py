@@ -413,6 +413,7 @@ def test_t_071_local_pool_release_and_txt_export(local_app, offline_browser, tmp
         assert release["payload_sha256"] == sha256(FINAL_TEXT.encode()).hexdigest()
         expect(finish.get_by_role("status").filter(has_text="Das Diktat ist fertiggestellt.")).to_be_visible()
 
+        author.evaluate("window.showSaveFilePicker = undefined")
         author.get_by_test_id("open-link").and_(author.locator(f'[data-id="{did}"]')).click()
         author.get_by_test_id("clinic-dictation-link-output").click()
         txt = author.get_by_test_id("output-view").locator('[data-target="txt"]')

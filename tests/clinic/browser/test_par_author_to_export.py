@@ -262,6 +262,7 @@ def test_par_author_to_export(browser: Browser, tmp_path: Path, monkeypatch: pyt
         assert check(typist.request.get(base + path + "/review"))["status"] == "fertiggestellt"
 
         targets_path = path + "/output-targets"
+        author.evaluate("window.showSaveFilePicker = undefined")
         recording_row.click()
         with response_at(author, targets_path) as targets:
             author.get_by_test_id("clinic-dictation-link-output").click()
