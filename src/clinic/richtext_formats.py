@@ -18,7 +18,7 @@ import re
 import zipfile
 import xml.etree.ElementTree as ET
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from io import BytesIO
 
 from src.clinic import odt_export, output_rtf, rtf_text
@@ -27,7 +27,7 @@ from src.clinic.revisions import normalise_text, text_hash
 from src.clinic.rich_text_doc import (
     Document, Node, RichTextError, from_html, to_html, to_plain_text,
 )
-from src.clinic.richtext import MAX_NODES, MAX_SEGMENTS, SCHEMA_VERSION, CanonicalDocument, Segment
+from src.clinic.richtext import MAX_NODES, MAX_SEGMENTS, MAX_TEXT, SCHEMA_VERSION, CanonicalDocument, Segment
 from src.clinic.rtf_text import text_to_rtf
 from src.clinic.sdict_bundle import FORMAT_VERSION, Bundle, BundleError, build_bundle, read_bundle
 from src.clinic.unicode_anchor_map import map_through_normalisation, to_utf16_offset
@@ -44,6 +44,8 @@ _STAMP = (1980, 1, 1, 0, 0, 0)
 _WAV = b"RIFF\x24\x00\x00\x00WAVEfmt " + b"\x00" * 24
 _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 WEB_CSP = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+_LINK_KEYS = ("start", "end", "audio_start_ms", "audio_end_ms")
+AudioLink = tuple[int, int, int, int]  # text start, text end, audio start ms, audio end ms
 
 
 class FormatError(ValueError):
@@ -282,11 +284,62 @@ def document_from_bundle(bundle: Bundle) -> CanonicalDocument:
         got = tuple((item["id"], item["start"], item["end"]) for item in bundle.manifest.get("anchors", []))
     except (KeyError, TypeError, ValueError) as exc:
         raise FormatError("malformed") from exc
-    if plain != to_plain_text(doc):
+    # Older bundles stored the unnormalised body, so both sides are normalised.
+    if normalise_text(plain) != normalise_text(to_plain_text(doc)):
         raise FormatError("identity_mismatch")
     if got != _anchors(doc) or payload.get("schema_version") != SCHEMA_VERSION:
         raise FormatError("anchor_mismatch")
-    return doc
+    return with_audio_links(doc, _read_audio_links(bundle, normalise_text(plain)))
+
+
+def with_audio_links(doc: CanonicalDocument, links: tuple[AudioLink, ...]) -> CanonicalDocument:
+    """Return a copy of ``doc`` that carries text/audio links through a bundle.
+
+    The links are not part of the canonical document: they do not change its
+    payload or equality. Text offsets are code points of the NFC plain text.
+    """
+    if not links:
+        return doc
+    copy = replace(doc)
+    object.__setattr__(copy, "_audio_links", tuple(links))
+    return copy
+
+
+def audio_links(doc: CanonicalDocument) -> tuple[AudioLink, ...]:
+    """Links attached by ``with_audio_links``; they belong to the bundle's audio."""
+    return getattr(doc, "_audio_links", ())
+
+
+def _utf16_boundaries(text: str) -> list[int]:
+    offsets = [0]
+    for char in text:
+        offsets.append(offsets[-1] + (2 if ord(char) > 0xFFFF else 1))
+    return offsets
+
+
+def _read_audio_links(bundle: Bundle, body: str) -> tuple[AudioLink, ...]:
+    """Links of the manifest. A different audio version yields none."""
+    section = bundle.manifest.get("audio_links")
+    if section is None:
+        return ()
+    points = {offset: index for index, offset in enumerate(_utf16_boundaries(body))}
+    try:
+        if section["audio_sha256"] != hashlib.sha256(bundle.files["audio/a.wav"]).hexdigest():
+            return ()
+        if len(section["links"]) > MAX_TEXT:
+            raise ValueError("too many audio links")
+        rows = []
+        for item in section["links"]:
+            row = tuple(item[key] for key in _LINK_KEYS)
+            if any(type(value) is not int for value in row):
+                raise ValueError("audio link values must be integers")
+            start, end = points[row[0]], points[row[1]]
+            if not (start < end and 0 <= row[2] <= row[3] < 2**31):
+                raise ValueError("audio link range is invalid")
+            rows.append((start, end, row[2], row[3]))
+    except (KeyError, TypeError, ValueError) as exc:
+        raise FormatError("anchor_mismatch") from exc
+    return tuple(rows)
 
 
 def _gate(expected_version: int, allowed: bool) -> None:
@@ -448,7 +501,9 @@ def _bundle(
     doc: CanonicalDocument, plain: str, anchors: tuple[tuple[str, int, int], ...], audio: bytes,
 ) -> bytes:
     payload = json.dumps(doc.to_payload(), ensure_ascii=False, sort_keys=True).encode("utf-8")
-    body = plain.encode("utf-8")
+    # Every manifest offset counts UTF-16 units of this stored NFC text.
+    text = normalise_text(plain)
+    body = text.encode("utf-8")
     files = {"audio/a.wav": audio, "text/body.txt": body, "text/document.json": payload}
     manifest = {
         "format_version": FORMAT_VERSION,
@@ -462,6 +517,13 @@ def _bundle(
         "anchors": [{"id": seg_id, "start": start, "end": end} for seg_id, start, end in anchors],
         "checksums": {path: hashlib.sha256(data).hexdigest() for path, data in files.items()},
     }
+    if audio_links(doc):
+        units = _utf16_boundaries(text)
+        manifest["audio_links"] = {
+            "audio_sha256": hashlib.sha256(audio).hexdigest(),
+            "links": [dict(zip(_LINK_KEYS, (units[start], units[end], first, last)))
+                      for start, end, first, last in audio_links(doc)],
+        }
     try:
         return build_bundle(manifest, files)
     except BundleError as exc:
