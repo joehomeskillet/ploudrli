@@ -148,6 +148,35 @@ describe('applyMarkdownFormat: rule', () => {
     });
 });
 
+describe('applyMarkdownFormat: existing rules and multiple marked parts', () => {
+    it('leaves a rule line as it is, also when everything is selected', () => {
+        const all = '«Eins\n\n---\n\nZwei»';
+        expect(apply(all, 'bullet')).toBe('«- Eins\n\n---\n\n- Zwei»');
+        expect(apply(all, 'h1')).toBe('«# Eins\n\n---\n\n# Zwei»');
+        expect(apply(all, 'quote')).toBe('«> Eins\n\n---\n\n> Zwei»');
+        expect(apply(all, 'number')).toBe('«1. Eins\n\n---\n\n1. Zwei»');
+        expect(apply(all, 'task')).toBe('«- [ ] Eins\n\n---\n\n- [ ] Zwei»');
+        expect(apply(all, 'bold')).toBe('**«Eins**\n\n---\n\n**Zwei»**');
+        expect(apply(all, 'strike')).toBe('~~«Eins~~\n\n---\n\n~~Zwei»~~');
+        expect(apply('Eins\n\n-|--', 'bullet')).toBe('Eins\n\n-|--');
+        expect(apply('Eins\n\n-|--', 'bold')).toBe('Eins\n\n-|--');
+        // A rule right under a paragraph, item or quote would be a heading underline: a blank line keeps it a rule.
+        expect(apply('# Ti|tel\n---', 'h1')).toBe('Ti|tel\n\n---');
+        expect(apply('«# Titel\n---»', 'bullet')).toBe('«- Titel\n\n---»');
+    });
+
+    it('joins marked parts of one kind into one pair and never leaves a mark unpaired', () => {
+        expect(apply('«**a** b **c**»', 'bold')).toBe('**«a b c»**');
+        expect(apply('**«a** b **c»**', 'bold')).toBe('**«a b c»**');
+        expect(apply('**«a b c»**', 'bold')).toBe('«a b c»');
+        expect(apply('«*a* b *c*»', 'italic')).toBe('*«a b c»*');
+        expect(apply('«~~a~~ b ~~c~~»', 'strike')).toBe('~~«a b c»~~');
+        expect(apply('**Puls «ruhig** heute»', 'bold')).toBe('**Puls «ruhig heute»**');
+        expect(apply('«**a** und *b* und **c**»', 'bold')).toBe('**«a und *b* und c»**');
+        expect(apply('«**a** und \\*\\* und **c**»', 'bold')).toBe('**«a und \\*\\* und c»**');
+    });
+});
+
 describe('writeEditorText', () => {
     function area(value, doc) {
         return {

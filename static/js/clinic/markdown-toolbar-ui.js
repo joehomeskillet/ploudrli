@@ -124,6 +124,8 @@ const LINE_KINDS = Object.freeze({
     quote: { mark: () => '> ', is: (mark) => mark.startsWith('>') },
 });
 const RULE = '---';
+const RULE_LINE = /^ {0,3}---[ \t]*$/;
+const HEADING_LINE = /^ {0,3}#{1,6}[ \t]/;
 const NUMBERED = /^ {0,3}(\d{1,9})\.[ \t]+/;
 
 function clampIndex(value, length) {
@@ -158,22 +160,48 @@ function runOf(text, at, step, char, limit) {
     return count;
 }
 
+/** Locate complete pairs of this mark, skipping escapes and leaving other formats in place. */
+function inlinePairs(line, kind) {
+    const spec = INLINE[kind];
+    const width = spec.mark.length;
+    const pairs = [];
+    let open;
+    for (const { 0: run, index } of line.matchAll(/\\[\s\S]|\*+|~+/g)) {
+        if (run.length > 3) continue;
+        if (run[0] !== spec.char || !spec.marked(run.length) || (kind === 'strike' && run.length !== 2)) continue;
+        const at = index + (kind === 'italic' && run.length === 3 ? 2 : 0);
+        const edge = open === undefined ? line[at + width] : line[at - 1];
+        if (!edge || /\s/.test(edge)) continue;
+        if (open === undefined) open = at;
+        else {
+            pairs.push([open, at]);
+            open = undefined;
+        }
+    }
+    return pairs;
+}
+
 function applyInline(text, from, to, kind) {
     const spec = INLINE[kind];
     const width = spec.mark.length;
     const segments = [];
+    let touchesRule = false;
     for (let lineStart = lineStartAt(text, from); ;) {
         const lineEnd = lineEndAt(text, lineStart);
-        const mark = BLOCK_MARK.exec(text.slice(lineStart, lineEnd))[0].length;
+        const line = text.slice(lineStart, lineEnd);
+        const isRule = RULE_LINE.test(line);
+        touchesRule ||= isRule;
+        const mark = BLOCK_MARK.exec(line)[0].length;
         let a = Math.max(from, lineStart + mark);
         let b = Math.min(to, lineEnd);
         while (a < b && /\s/.test(text[a])) a += 1;
         while (b > a && /\s/.test(text[b - 1])) b -= 1;
-        if (a < b) segments.push({ a, b });
+        if (!isRule && a < b) segments.push({ a, b, line, lineStart });
         if (lineEnd >= to || lineEnd >= text.length) break;
         lineStart = lineEnd + 1;
     }
     if (!segments.length) {
+        if (touchesRule) return { text, start: from, end: to };
         return { text: text.slice(0, from) + spec.mark + spec.mark + text.slice(from), start: from + width, end: from + width };
     }
     for (const s of segments) {
@@ -183,11 +211,33 @@ function applyInline(text, from, to, kind) {
         const outside = Math.min(runOf(text, s.a, -1, spec.char, Infinity), runOf(text, s.b, 1, spec.char, Infinity));
         s.state = inner >= 2 * width && spec.marked(lead) && spec.marked(trail) ? 'inside'
             : spec.marked(outside) ? 'outside' : 'plain';
+        const pairs = inlinePairs(s.line, kind)
+            .map(([open, close]) => [s.lineStart + open, s.lineStart + close])
+            .filter(([open, close]) => open < s.b && close + width > s.a);
+        if (pairs.length > 1 || (s.state === 'plain' && pairs.length === 1
+                && (pairs[0][0] >= s.a || pairs[0][1] + width <= s.b))) {
+            s.state = 'merge';
+            s.marks = pairs.flat();
+        }
     }
-    const remove = segments.every((s) => s.state !== 'plain');
+    const remove = segments.every((s) => s.state === 'inside' || s.state === 'outside');
     for (const s of segments) {
         const selected = text.slice(s.a, s.b);
-        if (remove && s.state === 'inside') Object.assign(s, { from: s.a, to: s.b, put: selected.slice(width, -width) });
+        if (s.state === 'merge') {
+            s.from = Math.min(s.a, s.marks[0]);
+            s.to = Math.max(s.b, s.marks.at(-1) + width);
+            let visible = '';
+            let cursor = s.from;
+            for (const at of s.marks) {
+                visible += text.slice(cursor, at);
+                cursor = at + width;
+            }
+            s.put = spec.mark + visible + text.slice(cursor, s.to) + spec.mark;
+            const offset = (position) => position - s.from + width - s.marks.reduce(
+                (removed, at) => removed + Math.min(width, Math.max(0, position - at)), 0);
+            s.selectFrom = offset(s.a);
+            s.selectTo = offset(s.b);
+        } else if (remove && s.state === 'inside') Object.assign(s, { from: s.a, to: s.b, put: selected.slice(width, -width) });
         else if (remove) Object.assign(s, { from: s.a - width, to: s.b + width, put: selected });
         else if (s.state === 'plain') Object.assign(s, { from: s.a, to: s.b, put: spec.mark + selected + spec.mark, lead: width });
         else Object.assign(s, { from: s.a, to: s.b, put: selected });
@@ -198,9 +248,9 @@ function applyInline(text, from, to, kind) {
     let end = 0;
     for (const s of segments) {
         out += text.slice(cursor, s.from);
-        const at = out.length + (s.lead || 0);
+        const at = out.length + (s.selectFrom ?? s.lead ?? 0);
         if (start === null) start = at;
-        end = at + s.put.length - 2 * (s.lead || 0);
+        end = out.length + (s.selectTo ?? s.put.length - (s.lead || 0));
         out += s.put;
         cursor = s.to;
     }
@@ -214,19 +264,33 @@ function applyLines(text, from, to, kind) {
         const match = BLOCK_MARK.exec(line);
         return { line, indent: match[1], mark: match[2] || '', rest: line.slice(match[0].length), next: line };
     });
-    let targets = lines.filter((item) => item.line.trim());
-    if (!targets.length) targets = [lines[0]];
+    let targets = lines.filter((item) => item.line.trim() && !RULE_LINE.test(item.line));
+    if (!targets.length) {
+        if (lines.some((item) => RULE_LINE.test(item.line))) return { text, start: from, end: to };
+        targets = [lines[0]];
+    }
     const remove = targets.every((item) => spec.is(item.mark));
     const above = start > 0 ? NUMBERED.exec(text.slice(lineStartAt(text, start - 1), start - 1)) : null;
     let number = above ? Number(above[1]) + 1 : 1;
-    for (const item of targets) {
+    const chosen = new Set(targets);
+    let previous;
+    for (const item of lines) {
+        if (RULE_LINE.test(item.line)) {
+            number = 1;
+            if (previous && HEADING_LINE.test(previous.line) && !HEADING_LINE.test(previous.next)) previous.next += '\n';
+        }
+        previous = item;
+        if (!chosen.has(item)) continue;
         let mark = '';
         if (!remove) mark = kind === 'task' && spec.is(item.mark) ? item.mark : spec.mark(number++);
         item.next = item.indent + mark + item.rest;
         item.before = item.indent.length + item.mark.length;
         item.after = item.indent.length + mark.length;
     }
-    const chunk = lines.map((item) => item.next).join('\n');
+    const last = lines.at(-1);
+    const ruleBelow = RULE_LINE.test(text.slice(end + 1, lineEndAt(text, end + 1)));
+    const gap = ruleBelow && HEADING_LINE.test(last.line) && !HEADING_LINE.test(last.next) ? '\n' : '';
+    const chunk = lines.map((item) => item.next).join('\n') + gap;
     const delta = chunk.length - (end - start);
     const place = (position, keepLineStart) => {
         if (position < start) return position;

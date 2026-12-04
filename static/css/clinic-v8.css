@@ -781,8 +781,8 @@
 .v8-ui .clinic-document-text ul>li.task{list-style:none}
 .v8-ui .clinic-document-text del{background:transparent;color:inherit;text-decoration-color:currentColor}
 /* Markdown editor of the Word document (owner order 2026-12-04): toolbar and text field share one frame and a quiet
-   line separates them (a 1 px shadow under the toolbar, so the row stays 36 px; styles.css forces round corners on
-   every textarea, so the field itself has no border). One toolbar row is 36 px at most (owner limit instead of
+   line separates them (a 1 px shadow under the toolbar, so the row stays 36 px). The shared frame supplies the
+   border, radius and focus outline. One toolbar row is 36 px at most (owner limit instead of
    DM-17's 44 px): 28 px buttons, 24 px wide without gaps (WCAG 2.5.8) where the field is narrower than the row
    (417 px, 4 px spare for rounding). From lg on the field keeps that row width next to the preview, as long as the
    preview keeps 160 px; only then does the row wrap. */
@@ -795,7 +795,8 @@
 @container (width < 421px){.v8-ui .md-toolbar .toolbar-group{gap:0}.v8-ui .md-toolbar .md-tool{width:var(--ui-space-6)}}
 .v8-ui .md-toolbar .md-tool:hover:not(:disabled){background:var(--v8-s2);border-color:var(--line);color:var(--v8-text)}
 .v8-ui .md-toolbar .md-tool .ui-icon{width:16px;height:16px}
-.v8-ui .md-editor>textarea{display:block;border:0;background:transparent}
+.v8-ui .md-editor>textarea{display:block;border:0;border-radius:0!important;background:transparent} /* design-lint-ignore: LINT-MD-TOOLBAR-FIELD */
+.v8-ui .md-editor>textarea:focus{box-shadow:none}
 .v8-ui .md-editor:has(>textarea:focus-visible){outline:3px solid var(--border-focus);outline-offset:2px}
 .v8-ui .md-editor:has(>textarea:focus-visible)>textarea{outline:none}
 .v8-ui .clinic-correction-view>.clinic-dictation-summary{margin-bottom:var(--ui-space-3)}

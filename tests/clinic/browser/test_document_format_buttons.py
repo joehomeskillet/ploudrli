@@ -427,6 +427,71 @@ def test_editor_screenshots(browser, toolbar_base, author, theme):
         area.fill(DOCUMENT)
         _select_text(area, "ruhig")
         expect(doc.get_by_test_id("document-preview").locator("hr")).to_have_count(1)
+        look = area.evaluate("""el => { const s = getComputedStyle(el);
+            const frame = getComputedStyle(el.parentElement);
+            return [el.matches(':focus-visible'), s.boxShadow, s.borderRadius, s.outlineStyle,
+                frame.outlineStyle, frame.outlineWidth]; }""")
+        assert look == [True, "none", "0px", "none", "solid", "3px"], look
         _shot(doc, f"editor-1440x900-{theme}.png")
         page.screenshot(path=str(SHOTS / f"page-1440x900-{theme}.png"), full_page=True, animations="disabled",
                         caret="hide")
+
+
+@pytest.mark.parametrize("kind,expected", [
+    ("h1", "# Eins\n\n---\n\n# Zwei"),
+    ("h2", "## Eins\n\n---\n\n## Zwei"),
+    ("h3", "### Eins\n\n---\n\n### Zwei"),
+    ("bold", "**Eins**\n\n---\n\n**Zwei**"),
+    ("italic", "*Eins*\n\n---\n\n*Zwei*"),
+    ("strike", "~~Eins~~\n\n---\n\n~~Zwei~~"),
+    ("bullet", "- Eins\n\n---\n\n- Zwei"),
+    ("number", "1. Eins\n\n---\n\n1. Zwei"),
+    ("task", "- [ ] Eins\n\n---\n\n- [ ] Zwei"),
+    ("quote", "> Eins\n\n---\n\n> Zwei"),
+    ("rule", "Eins\n\n---\n\nZwei\n\n---\n"),
+    ("undo", "Eins\n\n---\n\nZwei"),
+    ("redo", "**Eins**\n\n---\n\n**Zwei**"),
+])
+def test_select_all_preserves_the_rule_and_saves(browser, toolbar_base, author, kind, expected):
+    with _context(browser, author) as context:
+        page = context.new_page()
+        doc = _private_document(page, toolbar_base)
+        area = _open_editor(doc)
+        preview = doc.get_by_test_id("document-preview")
+        area.fill("Eins\n\n---\n\nZwei")
+        if kind in {"undo", "redo"}:
+            area.press("Control+a")
+            _tool(doc, "bold").click()
+            expect(preview.locator("strong")).to_have_count(2)
+        if kind == "redo":
+            _tool(doc, "undo").click()
+            expect(preview.locator("strong")).to_have_count(0)
+        area.press("Control+a")
+        _tool(doc, kind).click()
+        expect(area).to_have_value(expected)
+        rules = 2 if kind == "rule" else 1
+        expect(preview.locator("hr")).to_have_count(rules)
+
+        with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/document")) as saved:
+            doc.get_by_role("button", name="Speichern", exact=True).click()
+        assert saved.value.status == 201, saved.value.text()
+        expect(doc.get_by_test_id("document-notice")).to_have_text("Das Dokument wurde gespeichert.")
+        expect(doc.get_by_test_id("document-view").locator("hr")).to_have_count(rules)
+
+
+@pytest.mark.parametrize("kind,mark,tag", [("bold", "**", "strong"), ("italic", "*", "em"), ("strike", "~~", "del")])
+def test_select_all_merges_marked_parts_and_saves(browser, toolbar_base, author, kind, mark, tag):
+    with _context(browser, author) as context:
+        page = context.new_page()
+        doc = _private_document(page, toolbar_base)
+        area = _open_editor(doc)
+        area.fill(f"{mark}a{mark} b {mark}c{mark}")
+        area.press("Control+a")
+        _tool(doc, kind).click()
+        expect(area).to_have_value(f"{mark}a b c{mark}")
+        expect(doc.get_by_test_id("document-preview").locator(tag)).to_have_text("a b c")
+
+        with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/document")) as saved:
+            doc.get_by_role("button", name="Speichern", exact=True).click()
+        assert saved.value.status == 201, saved.value.text()
+        expect(doc.get_by_test_id("document-view").locator(tag)).to_have_text("a b c")
