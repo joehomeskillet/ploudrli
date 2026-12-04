@@ -75,6 +75,56 @@ def test_runs_cover_bold_italic_combined_escapes_and_literal_stars():
     assert item.text == "Dosis: unverändert"
 
 
+def test_toolbar_extensions_strike_check_items_and_rule():
+    # Owner order 2026-12-04 (Markdown toolbar): strikethrough, check items and a rule, as Marked reads them.
+    text = (
+        "Dosis ~~5 mg~~ **~~alt~~** neu\n"
+        "\n"
+        "- [ ] offen\n"
+        "- [x] erledigt\n"
+        "* [X] auch erledigt\n"
+        "1. [ ] nummeriert\n"
+        "- normal\n"
+        "\n"
+        "---\n"
+        "## Titel\n"
+        "---\n"
+    )
+    dm.validate(text, limit=dm.DOCUMENT)
+    assert dm.parse(text) == [
+        Block(
+            "paragraph",
+            0,
+            (
+                Run("Dosis ", False, False),
+                Run("5 mg", False, False, True),
+                Run(" ", False, False),
+                Run("alt", True, False, True),
+                Run(" neu", False, False),
+            ),
+            1,
+        ),
+        Block("bullet", 0, (Run("offen", False, False),), 3, None, False),
+        Block("bullet", 0, (Run("erledigt", False, False),), 4, None, True),
+        Block("bullet", 0, (Run("auch erledigt", False, False),), 5, None, True),
+        Block("number", 0, (Run("nummeriert", False, False),), 6, 1, False),
+        Block("bullet", 0, (Run("normal", False, False),), 7),
+        Block("rule", 0, (), 9),
+        Block("heading", 2, (Run("Titel", False, False),), 10),
+        Block("rule", 0, (), 11),
+    ]
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["ca. ~5 mg bis ~10 mg", "nur ~~ halb", "a ~~b", "a ~~~x~~~", "\\~~x~~", "~~x~~~", "- [ ]", "-  [ ]x"],
+)
+def test_other_tildes_and_boxes_stay_text(text):
+    blocks = dm.parse(text)
+    assert all(not run.strike for block in blocks for run in block.runs)
+    assert all(block.checked is None for block in blocks)
+
+
 def test_headings_returns_level_and_plain_text_in_order():
     text = "# Bericht\n\nText\n## **Anlass**\n### Details *neu*\n## Verlauf\n"
     assert dm.headings(text) == [(1, "Bericht"), (2, "Anlass"), (3, "Details neu"), (2, "Verlauf")]
@@ -120,6 +170,11 @@ def test_default_templates_are_valid():
         ("Text\n---", 2, "unsupported_block"),
         ("Text\n===", 2, "unsupported_block"),
         ("* * *", 1, "unsupported_block"),
+        ("***", 1, "unsupported_block"),
+        ("___", 1, "unsupported_block"),
+        ("- Punkt\n---", 2, "unsupported_block"),
+        ("> Zitat\n---", 2, "unsupported_block"),
+        ("~~~~", 1, "code"),
         ("> > verschachtelt", 1, "unsupported_block"),
         ("> - Liste im Zitat", 1, "unsupported_block"),
         ("+ Plus-Liste", 1, "unsupported_list"),
