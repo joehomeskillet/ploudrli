@@ -437,12 +437,57 @@ def _require_reconciled(device_id):
     ).filter(ClinicDeviceState.reported_at > unknown.finished_at).first():
         raise DeviceManagementError("conflict", "device state requires reconciliation")
 
+def write_begun(job):
+    """The station may write once its backup was accepted; the job can then no longer be withdrawn."""
+    return job.status == "CLAIMED" and job.kind != "read_state" and job.before_state_id is not None
+
+def _enqueue_recovery(device_id, now):
+    """Replace any pending read with a fresh one, so that only a later report reconciles."""
+    pending = _jobs(device_id).filter_by(kind="read_state").filter(_LIVE).one_or_none()
+    if pending:
+        pending.status, pending.finished_at = "CANCELLED", now
+    db.session.flush()
+    return enqueue_job(device_id, "read_state", now=now)
+
+def _mark_unknown(job, now):
+    """Outcome of a begun write is open: keep the backup reference and ask for the actual state."""
+    job.status, job.finished_at, job.result = "UNKNOWN", now, {"outcome": "unknown"}
+    db.session.flush()
+    return _enqueue_recovery(job.device_id, now)
+
+def _reopen(job):
+    job.status = "OPEN"
+    job.claimed_at = job.lease_until = job.before_state_id = None
+
 def _refresh_job(job, now):
+    """Apply expiry. Returns the recovery job if a begun write became UNKNOWN."""
+    if write_begun(job) and now >= min(aware(job.lease_until), aware(job.expires_at)):
+        return _mark_unknown(job, now)
     if job.status in ("OPEN", "CLAIMED") and now >= aware(job.expires_at):
         job.status, job.finished_at = "EXPIRED", now
     elif job.status == "CLAIMED" and now >= aware(job.lease_until):
-        job.status = "OPEN"
-        job.claimed_at = job.lease_until = job.before_state_id = None
+        _reopen(job)
+    return None
+
+def settle_writes(device_id, now):
+    """Apply expiry to claimed writes. Returns (lost job, recovery job) pairs for the caller's audit."""
+    _lock_device(device_id)
+    claimed = _jobs(device_id).filter(ClinicDeviceJob.kind != "read_state", ClinicDeviceJob.status == "CLAIMED")
+    return [(job, recovery) for job in claimed.all() if (recovery := _refresh_job(job, now))]
+
+def release_station_claims(station_id, now):
+    """Withdraw a station's claims (key rotation). Returns (lost job, recovery job) pairs."""
+    lost = []
+    for job in ClinicDeviceJob.query.filter_by(station_id=station_id, status="CLAIMED").all():
+        job, _ = _locked_job(job.id)
+        if job.status != "CLAIMED":
+            continue
+        recovery = _mark_unknown(job, now) if write_begun(job) else _refresh_job(job, now)
+        if recovery:
+            lost.append((job, recovery))
+        elif job.status == "CLAIMED":
+            _reopen(job)
+    return lost
 
 
 def enqueue_job(device_id, kind, *, desired_revision=None, expected_settings=None, firmware_package_id=None,
@@ -462,6 +507,7 @@ def enqueue_job(device_id, kind, *, desired_revision=None, expected_settings=Non
         raise DeviceManagementError("invalid", "firmware package")
     device = _lock_device(device_id)
     if kind != "read_state":
+        settle_writes(device_id, now)
         _require_reconciled(device_id)
         if device.status != "active":
             raise DeviceManagementError("forbidden", "inactive device")
@@ -514,14 +560,13 @@ def claim_job(job_id, station_id, claim_key, *, now=None, lease=timedelta(minute
     if job.status != "OPEN" or claim in job.claim_history:
         raise DeviceManagementError("conflict", "claim lease")
     if job.kind != "read_state":
+        settle_writes(device.id, now)
         _require_reconciled(device.id)
         if device.status != "active":
             raise DeviceManagementError("forbidden", "inactive device")
-        for other in _jobs(device.id).filter(ClinicDeviceJob.kind != "read_state", ClinicDeviceJob.id != job.id,
-                                             ClinicDeviceJob.status == "CLAIMED"):
-            _refresh_job(other, now)
-            if other.status == "CLAIMED":
-                raise DeviceManagementError("conflict", "another write holds the device lease")
+        if _jobs(device.id).filter(ClinicDeviceJob.kind != "read_state", ClinicDeviceJob.id != job.id,
+                                   ClinicDeviceJob.status == "CLAIMED").first():
+            raise DeviceManagementError("conflict", "another write holds the device lease")
     if job.kind == "update_firmware":
         if not station.firmware_allowed:
             raise DeviceManagementError("forbidden", "firmware disabled at this station")
@@ -592,9 +637,5 @@ def finish_job(job_id, station_id, claim_key, result_key, outcome, *, after_stat
     job.after_state_id, job.result = after_state_id, {"outcome": outcome}
     db.session.flush()
     if status == "UNKNOWN" and job.kind != "read_state":
-        recovery = _jobs(device.id).filter_by(kind="read_state").filter(_LIVE).one_or_none()
-        if recovery:
-            recovery.status, recovery.finished_at = "CANCELLED", now
-            db.session.flush()
-        enqueue_job(device.id, "read_state", now=now)
+        _enqueue_recovery(device.id, now)
     return job
