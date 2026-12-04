@@ -543,12 +543,13 @@ export const VOCABULARY_TEMPLATE = `
     <button type="button" class="btn btn--ghost" @click="resetQuery()">Filter zurücksetzen</button>
   </div>
   <admin-list-state v-if="adminLayout && state.status === 'error'" state="error" data-testid="load-error"
-    :text="'Wortliste konnte nicht geladen werden. ' + state.message">
+    text="Wortliste konnte nicht geladen werden.">
     <button type="button" class="btn btn--ghost" @click="store.reload()">Erneut laden</button>
   </admin-list-state>
   <admin-list-state v-if="adminLayout && state.status === 'denied'" state="denied" text="Diese Wortliste ist für Sie nicht freigegeben."></admin-list-state>
   <admin-list-state v-if="adminLayout && canPropose" state="read-only" text="Diese Wortliste ist für Sie nur lesbar. Sie können Änderungen vorschlagen."></admin-list-state>
-  <p v-if="!adminLayout || !['error', 'denied'].includes(state.status)" role="status" aria-live="polite" aria-atomic="true" class="voc-feedback"
+  <!-- The live region stays during a load error (P13): it names the list and the reason; the error state above names the failure once. -->
+  <p v-if="!adminLayout || state.status !== 'denied'" role="status" aria-live="polite" aria-atomic="true" class="voc-feedback"
     :class="!state.message && state.status === 'ready' ? 'voc-result-count' : 'note'"
     :style="!state.message && state.status === 'ready' ? null : surfaceStyle">
     <span class="voc-scope">{{ label('clinic.vocabulary.scope') }}:
@@ -557,7 +558,8 @@ export const VOCABULARY_TEMPLATE = `
     <span v-if="state.status === 'loading'">{{ label('clinic.vocabulary.loading') }}</span>
     <span v-else-if="state.status === 'stale'">{{ label('clinic.vocabulary.stale') }}</span>
     <span v-else-if="state.message">{{ state.message }}</span>
-    <span v-else-if="state.status === 'error' || state.status === 'denied'">Wortschatz konnte nicht geladen werden.</span>
+    <span v-else-if="(state.status === 'error' || state.status === 'denied') && !adminLayout">Wortschatz konnte nicht geladen werden.</span>
+    <span v-else-if="state.status === 'error'">Es wird kein Stand angezeigt.</span>
     <span v-else-if="poolStatus !== 'loading' && state.status === 'ready'">{{ state.entries.length }} {{ state.entries.length === 1 ? 'Eintrag' : 'Einträge' }}</span>
   </p>
   <div v-if="state.canWrite && selectedIds.length" class="actions">

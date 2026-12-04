@@ -497,7 +497,8 @@
 }
 .cadm-dialog p, .cadm-dialog h3 { margin: 0; flex: 1 1 14rem; }
 .clinic-directory-heading { min-width: 0; overflow-wrap: break-word; }
-.clinic-directory-review :is(.btn, .cadm-check) { min-height: 48px; max-width: 100%; white-space: normal; }
+/* The unavailable state of the directory host keeps the same 48 px targets as the review (AWP-07). */
+:is(.clinic-directory-review, .clinic-directory-host) :is(.btn, .cadm-check) { min-height: 48px; max-width: 100%; white-space: normal; }
 .clinic-directory-review .cadm-check input { flex: 0 0 auto; }
 .cadm-errors { list-style: none; margin: 0; flex-direction: column; align-items: flex-start; gap: var(--sp-1); }
 .cadm-subtitle .pill-status { margin-left: var(--sp-2); vertical-align: middle; }
