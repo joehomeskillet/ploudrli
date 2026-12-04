@@ -3,7 +3,7 @@ import { runInNewContext } from 'node:vm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
-    DictationDocument, documentFileName, saveTextFile, templateHeadings,
+    DictationDocument, applyDocumentFormat, documentFileName, saveTextFile, templateHeadings,
 } from '../../../static/js/clinic/document-ui.js';
 
 const read = (path) => readFileSync(new URL('../../../' + path, import.meta.url), 'utf8');
@@ -316,5 +316,54 @@ describe('cards instead of tabs', () => {
         const ui = read('static/js/clinic/document-ui.js');
         expect(ui).not.toMatch(/compose-correction/);
         expect(ui).not.toMatch(/role="tab/);
+    });
+
+    it('shows format buttons and a plain-language hint while editing', async () => {
+        const client = { request: vi.fn(async () => ok(state())) };
+        const { root, app, button } = mountDocument(client);
+        try {
+            await vi.waitFor(() => expect(button('Ausfüllen')).toBeDefined());
+            button('Ausfüllen').props.onClick();
+            await vi.waitFor(() => expect(button('Überschrift')).toBeDefined());
+            expect(button('Aufzählung')).toBeDefined();
+            expect(button('Fett').props['aria-keyshortcuts']).toBe('Control+B');
+            expect(button('Überschrift').props.class).not.toContain('primary');
+            expect(button('Speichern').props.class).toContain('primary');
+            expect(textOf(root)).toContain('Die Knöpfe setzen eine Überschrift, eine Aufzählung oder fetten Text an die gewählte Stelle.');
+            expect(textOf(root)).not.toContain('## Überschrift, - Aufzählung');
+        } finally {
+            app.unmount();
+        }
+    });
+});
+
+describe('applyDocumentFormat', () => {
+    it('prefixes the current line and every selected line without doubling marks', () => {
+        const heading = applyDocumentFormat('Befund heute', 3, 3, 'heading');
+        expect(heading).toEqual({ text: '## Befund heute', start: 6, end: 6 });
+        expect(applyDocumentFormat(heading.text, 0, heading.text.length, 'heading').text).toBe('## Befund heute');
+        expect(applyDocumentFormat('# Alt', 0, 0, 'heading').text).toBe('## Alt');
+
+        const lines = applyDocumentFormat('Schlaf\nAppetit\nRuhe', 0, 'Schlaf\nAppetit\nRuhe'.length, 'list');
+        expect(lines.text).toBe('- Schlaf\n- Appetit\n- Ruhe');
+        expect(lines.text).toContain('Schlaf');
+        expect(applyDocumentFormat('1. Punkt', 0, 0, 'list').text).toBe('1. Punkt');
+        expect(applyDocumentFormat('- schon', 0, 0, 'list').text).toBe('- schon');
+
+        const middle = applyDocumentFormat('abc\ndef\nghi', 4, 7, 'heading');
+        expect(middle.text).toBe('abc\n## def\nghi');
+        const throughBreak = applyDocumentFormat('abc\ndef', 0, 4, 'list');
+        expect(throughBreak.text).toBe('- abc\ndef');
+    });
+
+    it('wraps the selection in bold marks and leaves the characters in the text', () => {
+        expect(applyDocumentFormat('Puls ruhig', 5, 10, 'bold')).toEqual({
+            text: 'Puls **ruhig**', start: 7, end: 12,
+        });
+        expect(applyDocumentFormat('Puls **ruhig**', 7, 12, 'bold').text).toBe('Puls ruhig');
+        expect(applyDocumentFormat('**fertig**', 0, 10, 'bold').text).toBe('fertig');
+        const empty = applyDocumentFormat('Hallo', 5, 5, 'bold');
+        expect(empty).toEqual({ text: 'Hallo****', start: 7, end: 7 });
+        expect(applyDocumentFormat('Zeile', 0, 5, 'bold').text).toBe('**Zeile**');
     });
 });

@@ -60,6 +60,36 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--ui-space-3);
 }
+.v8-ui .clinic-list-page #crv-role-filters.record-filter-grid {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+    align-items: end;
+}
+.v8-ui .clinic-list-page .record-more-filters {
+    margin-block-start: var(--ui-space-3);
+}
+.v8-ui .clinic-list-page .record-more-filters-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.v8-ui .clinic-list-page .record-filter-grid button.record-more-filters-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--ui-space-2);
+    font-weight: var(--ui-weight-semibold);
+    white-space: nowrap;
+    cursor: pointer;
+}
+.v8-ui .clinic-list-page .record-filter-grid button.record-more-filters-btn:hover {
+    background: var(--v8-s1);
+}
+.v8-ui .clinic-list-page .record-filter-grid button.record-more-filters-btn[aria-expanded="true"] {
+    background: var(--v8-s2);
+    border-color: var(--v8-text-2);
+}
+.v8-ui .clinic-list-page .record-more-filters-btn[aria-expanded="true"] .num-circle {
+    background: var(--line);
+    color: var(--v8-text);
+}
 .v8-ui .clinic-list-page .record-filter-grid > :is(label, .record-filter-field) {
     display: grid;
     gap: var(--ui-space-1);
@@ -145,7 +175,7 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
     background: var(--v8-s1);
     text-decoration: none;
 }
-.v8-ui.v8-ui .clinic-list-page :is(button.record-list-link, button.record-refresh, .record-empty button.quiet, button.record-filter-chip, .record-pending-shortcut, .cl-alert .btn, .cl-more .btn):focus-visible {
+.v8-ui.v8-ui .clinic-list-page :is(button.record-list-link, button.record-refresh, .record-empty button.quiet, button.record-filter-chip, button.record-more-filters-btn, .record-pending-shortcut, .cl-alert .btn, .cl-more .btn):focus-visible {
     outline: var(--ui-focus-width) solid var(--ui-focus);
     outline-offset: var(--ui-focus-offset);
 }
@@ -277,7 +307,8 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
 
 @media (min-width: 1200px) {
     .v8-ui .content:has(> .clinic-list-page) { --list-inset: var(--ui-space-8); }
-    .v8-ui .clinic-list-page .record-filter-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .v8-ui .clinic-list-page #crv-role-filters.record-filter-grid { grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr) auto; }
+    .v8-ui .clinic-list-page .record-more-filters-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .v8-ui .clinic-list-page .worklist-filter-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media (min-width: 1800px) {
@@ -299,7 +330,20 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
     .v8-ui .clinic-list-page .recording-row { transition: none; }
 }
 
-.clinic-worklist-view .worktable .statuscol { width: 11rem; }
+.clinic-worklist-view .worktable .statuscol { width: auto; min-width: 12rem; }
+/* Wide table only: 12rem overruns the 1440px worklist container by 2px. */
+@container (min-width: 1201px) {
+    .v8-ui .clinic-worklist-view .table-container .worktable .statuscol { min-width: calc(12rem - 2px); }
+}
+.v8-ui .clinic-worklist-view .worktable .cl-workflow-status {
+    display: inline-block;
+    max-width: 14rem;
+    line-height: 1.35;
+    white-space: normal;
+    overflow-wrap: break-word;
+    word-break: normal;
+    hyphens: manual;
+}
 .v8-ui .clinic-worklist-view .worktable :is(.cl-row-reference, .cl-processing) {
     color: var(--v8-text-2);
     font-size: var(--fs-meta);
@@ -324,6 +368,7 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
     .v8-ui .clinic-worklist-view .worktable tr[data-row] { display: grid; grid-template-columns: var(--ui-control-min) minmax(0, 1fr); gap: var(--sp-2); padding: var(--sp-3); border-bottom: 1px solid var(--line); }
     .v8-ui .clinic-worklist-view .worktable td.check { width: var(--ui-control-min); }
     .v8-ui .clinic-worklist-view .worktable td { display: block; min-width: 0; padding: 0; border: 0; white-space: normal; overflow-wrap: anywhere; }
+    .v8-ui .clinic-worklist-view .worktable .cl-workflow-status { overflow-wrap: break-word; word-break: normal; hyphens: manual; }
     .v8-ui .clinic-worklist-view .worktable td[data-label] { grid-column: 2; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: var(--sp-2); align-items: start; }
     .v8-ui .clinic-worklist-view .worktable td[data-label]::before { content: attr(data-label); color: var(--v8-text-2); }
     .v8-ui .clinic-worklist-view .worktable .status { justify-self: start; }
@@ -352,7 +397,7 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
 .clinic-worklist-view .cl-id-disclosure > summary::-webkit-details-marker { display: none; }
 .clinic-worklist-view .cl-id-disclosure > summary:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; }
 .clinic-worklist-view .cl-id-value { display: grid; gap: var(--sp-1); padding: var(--sp-2); color: var(--text-primary); background: var(--bg-secondary); border: 1px solid var(--border-primary); border-radius: var(--radius-md); font-size: var(--fs-meta); white-space: normal; }
-.clinic-worklist-view .cl-id-value textarea { width: 100%; min-width: 0; resize: none; font-size: 12px; overflow-wrap: anywhere; }
+.clinic-worklist-view .cl-id-value textarea { width: 100%; min-width: 0; resize: none; font-size: var(--ui-label-min); overflow-wrap: anywhere; }
 
 
 /* ---- Heading ------------------------------------------------------------ */
@@ -412,7 +457,7 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
     font-size: var(--fs-meta);
     pointer-events: none;
 }
-.cl-toolbar__search > .field { padding-left: calc(var(--sp-3) + 1.5rem); }
+.cl-toolbar__search > .field { padding-left: calc(var(--sp-3) + var(--ui-space-6-scalable)); }
 .cl-toolbar .field { width: auto; min-height: 40px; }
 .cl-toolbar__search > .field { width: 100%; }
 .cl-toolbar .btn { min-height: 40px; }
@@ -675,8 +720,8 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
 }
 .cl-table thead th[aria-sort="ascending"]::after { border-bottom: 5px solid currentColor; }
 .cl-table thead th[aria-sort="descending"]::after { border-top: 5px solid currentColor; }
-.cl-table thead th:first-child { border-top-left-radius: calc(var(--radius-lg) - 1px); }
-.cl-table thead th:last-child { border-top-right-radius: calc(var(--radius-lg) - 1px); }
+.cl-table thead th:first-child { border-top-left-radius: calc(var(--radius-lg) - var(--ui-border-width)); }
+.cl-table thead th:last-child { border-top-right-radius: calc(var(--radius-lg) - var(--ui-border-width)); }
 
 .cl-table tbody td {
     height: 48px;

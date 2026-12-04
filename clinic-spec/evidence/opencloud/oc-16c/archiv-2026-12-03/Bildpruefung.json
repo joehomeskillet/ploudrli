@@ -1,0 +1,19 @@
+{
+  "capture_json_sha256": "28cbd56516c1ab628353fe4b1a2ff0bc2442a52a416d81b8c215439eb159a35f",
+  "at": "2026-12-03T10:30:47.464604+00:00",
+  "reviewer": "Codex, Sichtpruefung der Staging-Originale in 15 lokalen Kontaktboegen",
+  "roles": {
+    "assistenzaerztin": "approved",
+    "arzt_ambulant": "approved",
+    "chefarzt": "approved",
+    "pflege": "approved",
+    "psychologe": "approved",
+    "psychologe_ambulant": "approved",
+    "sozialarbeit": "approved",
+    "schreibkraft": "approved",
+    "schreibkraft_ambulant": "approved",
+    "leitung_schreibdienst": "approved",
+    "datenschutz": "approved",
+    "klinik_it": "approved"
+  }
+}

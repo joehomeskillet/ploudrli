@@ -9,9 +9,11 @@
  *
  * Exports:
  *   saveTextFile(name, text, type)  saves text as a file on this device (Blob, no server call).
- *   DictationDocument  props client, dictationId, recordingType, recordingTime; emits `dirty` (boolean) and
- *                      `has-document` (boolean, for the parent's primary action). `confirmLeave()` is reachable
- *                      through a template ref for the parent's back control.
+ *   DictationDocument  props client, dictationId, recordingType, recordingTime; emits `dirty` (boolean),
+ *                      `has-document` (boolean, for the parent's primary action) and `exports-shown` (boolean,
+ *                      true while the download group is on screen). `confirmLeave()` is reachable
+ *                      through a template ref for the parent's back control. Slot `more-formats`: further
+ *                      downloads of the parent, shown with «Markdown herunterladen» under «Weitere Formate».
  */
 
 import { confirmDialog } from '../modules/utils/dialogs.js';
@@ -70,6 +72,96 @@ export function templateHeadings(markdown) {
         .map((line) => /^#{1,3}\s+(.+?)\s*$/.exec(line)?.[1]).filter(Boolean);
 }
 
+const HEADING_MARK = '## ';
+const LIST_MARK = '- ';
+
+function clampIndex(value, length) {
+    const index = Number(value);
+    if (!Number.isFinite(index)) return 0;
+    return Math.max(0, Math.min(length, index));
+}
+
+function lineStartAt(text, index) {
+    return text.lastIndexOf('\n', index - 1) + 1;
+}
+
+function lineEndAt(text, index) {
+    const nl = text.indexOf('\n', index);
+    return nl === -1 ? text.length : nl;
+}
+
+/** One line. A heading or list mark that is already there is not doubled. */
+function formatLine(line, kind) {
+    if (kind === 'heading') {
+        const match = /^(#{1,3})([ \t]+)/.exec(line);
+        if (match && match[1] === '##' && match[2].length > 0) {
+            return { line, delta: 0, prefix: match[0].length };
+        }
+        if (match) {
+            const next = HEADING_MARK + line.slice(match[0].length);
+            return { line: next, delta: HEADING_MARK.length - match[0].length, prefix: HEADING_MARK.length };
+        }
+        return { line: HEADING_MARK + line, delta: HEADING_MARK.length, prefix: HEADING_MARK.length };
+    }
+    const match = /^(- |\* |\d+\. )/.exec(line);
+    if (match) return { line, delta: 0, prefix: match[0].length };
+    return { line: LIST_MARK + line, delta: LIST_MARK.length, prefix: LIST_MARK.length };
+}
+
+function applyBold(text, from, to) {
+    if (from !== to) {
+        const selected = text.slice(from, to);
+        if (selected.startsWith('**') && selected.endsWith('**') && selected.length >= 4) {
+            const inner = selected.slice(2, -2);
+            return { text: text.slice(0, from) + inner + text.slice(to), start: from, end: from + inner.length };
+        }
+        if (from >= 2 && text.startsWith('**', from - 2) && text.startsWith('**', to)) {
+            return {
+                text: text.slice(0, from - 2) + selected + text.slice(to + 2),
+                start: from - 2,
+                end: to - 2,
+            };
+        }
+        return {
+            text: text.slice(0, from) + '**' + selected + '**' + text.slice(to),
+            start: from + 2,
+            end: to + 2,
+        };
+    }
+    return { text: text.slice(0, from) + '****' + text.slice(to), start: from + 2, end: from + 2 };
+}
+
+function applyLines(text, from, to, kind) {
+    const blockStart = lineStartAt(text, from);
+    const anchor = to > from && text.charAt(to - 1) === '\n' ? to - 1 : (to > from ? to - 1 : from);
+    const blockEnd = lineEndAt(text, anchor);
+    const formatted = text.slice(blockStart, blockEnd).split('\n').map((line) => formatLine(line, kind));
+    const nextChunk = formatted.map((item) => item.line).join('\n');
+    const next = text.slice(0, blockStart) + nextChunk + text.slice(blockEnd);
+    if (from !== to) return { text: next, start: blockStart, end: blockStart + nextChunk.length };
+    const lineIndex = text.slice(blockStart, from).split('\n').length - 1;
+    const col = from - lineStartAt(text, from);
+    const item = formatted[lineIndex];
+    const colNext = Math.min(item.line.length, Math.max(item.prefix, col + item.delta));
+    let offset = blockStart;
+    for (let i = 0; i < lineIndex; i += 1) offset += formatted[i].line.length + 1;
+    const caret = offset + colNext;
+    return { text: next, start: caret, end: caret };
+}
+
+/**
+ * Put the existing markdown marks at the selection (bold) or the touched lines
+ * (heading, list). The marks stay in the text. Returns the next text and caret.
+ */
+export function applyDocumentFormat(text, start, end, kind) {
+    const value = String(text ?? '');
+    const from = clampIndex(Math.min(start, end), value.length);
+    const to = clampIndex(Math.max(start, end), value.length);
+    if (kind === 'bold') return applyBold(value, from, to);
+    if (kind !== 'heading' && kind !== 'list') return { text: value, start: from, end: to };
+    return applyLines(value, from, to, kind);
+}
+
 export const DictationDocument = {
     name: 'ClinicDictationDocument',
     components: { SummaryText, OpenCloudSaveDialog },
@@ -81,7 +173,7 @@ export const DictationDocument = {
         readOnly: Boolean,
         exportOnly: Boolean,
     },
-    emits: ['dirty', 'has-document'],
+    emits: ['dirty', 'has-document', 'exports-shown'],
     setup(props, { emit }) {
         const { ref, computed, watch, onMounted, onBeforeUnmount } = globalThis.Vue;
         const path = '/dictations/' + encodeURIComponent(props.dictationId) + '/document';
@@ -104,6 +196,7 @@ export const DictationDocument = {
         const doc = computed(() => data.value?.document || null);
         const cloudDialog = ref(null);
         const cloudReady = ref(false);
+        const editor = ref(null);
         async function openCloud(button) {
             if (data.value?.may_export === false) return;
             cloudReady.value = true;
@@ -123,8 +216,11 @@ export const DictationDocument = {
             return parts.join(' ') + ' · Vorlage Version ' + doc.value.template_version;
         });
 
+        // True while «Word herunterladen» and «Weitere Formate» are on screen (not while editing or filling).
+        const exportsShown = computed(() => Boolean(data.value && doc.value && !editing.value && !pending(status.value)));
         watch(dirty, (value) => emit('dirty', value));
         watch(doc, (value) => emit('has-document', Boolean(value)), { immediate: true });
+        watch(exportsShown, (value) => emit('exports-shown', value), { immediate: true });
         const onUnload = (event) => {
             if (!dirty.value) return;
             event.preventDefault();
@@ -230,6 +326,30 @@ export const DictationDocument = {
                 'text/markdown;charset=utf-8');
         }
 
+        function applyFormat(kind) {
+            const area = editor.value;
+            if (!area || typeof area.setRangeText !== 'function') return;
+            const next = applyDocumentFormat(area.value, area.selectionStart, area.selectionEnd, kind);
+            area.focus();
+            if (next.text !== area.value) {
+                // shortcut: Chromium clears the textarea undo stack on setRangeText and does not
+                // record this edit. Keystrokes afterwards can still be undone. Upgrade when
+                // setRangeText writes an undo entry. execCommand is not used.
+                area.setRangeText(next.text, 0, area.value.length, 'end');
+            }
+            area.setSelectionRange(next.start, next.end);
+            if (draft.value !== area.value) draft.value = area.value;
+        }
+
+        function onEditorKeydown(event) {
+            // Recorder bindings are Alt+Shift (key_bindings.DEFAULTS). Ctrl+B is not among them.
+            if (event.defaultPrevented || event.isComposing || event.repeat) return;
+            if (!event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+            if (String(event.key).toLowerCase() !== 'b') return;
+            event.preventDefault();
+            applyFormat('bold');
+        }
+
         onMounted(() => {
             window.addEventListener('beforeunload', onUnload);
             load();
@@ -241,8 +361,8 @@ export const DictationDocument = {
             emit('dirty', false);
         });
         return { data, doc, status, loading, loadError, busy, editing, draft, actionError, conflict, notice, label, title,
-            headings, dirty, wordHref, basis, cloudDialog, cloudReady, cloudFilename, openCloud, load, edit, cancel, save, reload, generate, downloadMarkdown,
-            confirmLeave, pending, NO_PATIENT_DATA, LOCAL_AI, isNote: computed(() => props.recordingType === 'notiz') };
+            headings, dirty, wordHref, basis, cloudDialog, cloudReady, cloudFilename, editor, openCloud, load, edit, cancel, save, reload, generate, downloadMarkdown,
+            applyFormat, onEditorKeydown, confirmLeave, pending, NO_PATIENT_DATA, LOCAL_AI, isNote: computed(() => props.recordingType === 'notiz') };
     },
     template: `
 <section class="panel clinic-document space-y-3" data-testid="dictation-document" aria-labelledby="cdoc-title">
@@ -263,8 +383,13 @@ export const DictationDocument = {
       <div class="grid gap-4 lg:grid-cols-2">
         <div class="space-y-2 min-w-0">
           <label for="cdoc-markdown" class="font-semibold">Text des Dokuments</label>
-          <p id="cdoc-help" class="hint">## Überschrift, - Aufzählung, **fett**</p>
-          <textarea id="cdoc-markdown" :value="draft" @input="draft = $event.target.value" aria-describedby="cdoc-help" rows="14" spellcheck="true"
+          <div class="flex flex-wrap gap-3" role="group" aria-label="Text gestalten">
+            <button type="button" class="button !min-h-12" data-testid="document-format-heading" :disabled="busy" @mousedown.prevent @click="applyFormat('heading')">Überschrift</button>
+            <button type="button" class="button !min-h-12" data-testid="document-format-list" :disabled="busy" @mousedown.prevent @click="applyFormat('list')">Aufzählung</button>
+            <button type="button" class="button !min-h-12" data-testid="document-format-bold" :disabled="busy" aria-keyshortcuts="Control+B" @mousedown.prevent @click="applyFormat('bold')">Fett</button>
+          </div>
+          <p id="cdoc-help" class="hint">Die Knöpfe setzen eine Überschrift, eine Aufzählung oder fetten Text an die gewählte Stelle.</p>
+          <textarea id="cdoc-markdown" ref="editor" :value="draft" @input="draft = $event.target.value" @keydown="onEditorKeydown" aria-describedby="cdoc-help" rows="14" spellcheck="true"
                     class="w-full font-mono" data-testid="document-textarea"></textarea>
         </div>
         <div class="space-y-2 min-w-0" aria-labelledby="cdoc-preview-title" role="region">
@@ -292,14 +417,22 @@ export const DictationDocument = {
         <button type="button" class="button primary !min-h-12" :disabled="busy" @click="edit()">Dokument bearbeiten</button>
       </div>
       <p id="cdoc-export-title" class="hint">Dokument herunterladen oder speichern</p>
-      <div class="flex flex-wrap gap-3" role="group" aria-labelledby="cdoc-export-title">
-        <a class="button !min-h-12" :class="{ primary: !readOnly && !data.may_edit }" :href="wordHref" download data-testid="document-word">Word herunterladen</a>
-        <button v-if="!readOnly" type="button" class="button !min-h-12" @click="downloadMarkdown()">Markdown herunterladen</button>
-        <button v-if="!readOnly || exportOnly || data.may_export != null" type="button" class="button !min-h-12"
-                :disabled="busy || data.may_export === false" data-testid="document-opencloud" :aria-describedby="data.may_export === false ? 'oc-source-rights' : null"
-                @click="openCloud($event.currentTarget)">In OpenCloud speichern…</button>
-        <button v-if="!readOnly && status === 'stale' && data.may_generate" type="button" class="button !min-h-12" :disabled="busy"
-                @click="generate()">Neu ausfüllen</button>
+      <div class="space-y-3" role="group" aria-labelledby="cdoc-export-title">
+        <div class="flex flex-wrap gap-3">
+          <a class="button !min-h-12" :class="{ primary: !readOnly && !data.may_edit }" :href="wordHref" download data-testid="document-word">Word herunterladen</a>
+          <button v-if="!readOnly || exportOnly || data.may_export != null" type="button" class="button !min-h-12"
+                  :disabled="busy || data.may_export === false" data-testid="document-opencloud" :aria-describedby="data.may_export === false ? 'oc-source-rights' : null"
+                  @click="openCloud($event.currentTarget)">In OpenCloud speichern…</button>
+          <button v-if="!readOnly && status === 'stale' && data.may_generate" type="button" class="button !min-h-12" :disabled="busy"
+                  @click="generate()">Neu ausfüllen</button>
+        </div>
+        <details v-if="!readOnly || $slots['more-formats']" class="w-fit max-w-full" data-testid="document-more-formats">
+          <summary class="button !min-h-12">Weitere Formate</summary>
+          <div class="flex flex-wrap gap-3 mt-3">
+            <slot name="more-formats" />
+            <button v-if="!readOnly" type="button" class="button !min-h-12" @click="downloadMarkdown()">Markdown herunterladen</button>
+          </div>
+        </details>
       </div>
     </template>
 
@@ -322,7 +455,7 @@ export const DictationDocument = {
     </template>
     <p v-if="doc && data.may_export === false" id="oc-source-rights" class="hint">Sie dürfen dieses Dokument ansehen. Das Exportieren ist für Ihr Konto nicht freigegeben.</p>
     <OpenCloudSaveDialog v-if="doc && cloudReady && data.may_export !== false" ref="cloudDialog" :client="client" :dictation-id="dictationId"
-      :version="doc.id" :source-title="label" :basis="basis" :suggested-name="cloudFilename" :dirty="dirty"
+      :version="doc.id" :source-title="label" :basis="basis" :suggested-name="cloudFilename" :dirty="dirty" :released="doc.released"
       @edit="$nextTick(() => $el.querySelector('textarea')?.focus())" @refresh="reload()" />
   </template>
 </section>`,

@@ -360,10 +360,46 @@ def test_navigation_preserves_a_proposal_for_explicit_editing_end(live_server):
             acquire.click()
             expect(text).to_be_editable()
             lease_bar.locator("[data-action=release]").click()
+            hint = editor.get_by_test_id("vocab-hint")
+            expect(hint).to_be_visible()
+            expect(hint.get_by_role("status")).to_have_text(re.compile(r"^(1 Wortvorschlag|\d+ Wortvorschläge)$"))
+            expect(review).to_have_count(0)
+            open_review = hint.get_by_test_id("vocab-hint-review")
+            capture = os.environ.get("UX_VOCAB_HINT_VISUAL") == "1"
+            if capture:
+                page.set_viewport_size({"width": 1440, "height": 900})
+                for label in ("vocab-hint-review", "vocab-hint-later"):
+                    button = hint.get_by_test_id(label)
+                    assert button.evaluate("b => b.offsetWidth >= 48 && b.offsetHeight >= 48")
+                    button.click(trial=True)
+                for width, height, scale in ((1440, 900, 1), (1440, 900, 2), (390, 844, 1),
+                                             (390, 844, 2), (320, 640, 1)):
+                    page.set_viewport_size({"width": width, "height": height})
+                    page.evaluate("scale => document.documentElement.style.fontSize = scale * 100 + '%'", scale)
+                    if width >= 768:
+                        expect(hint).to_be_visible()
+                    else:
+                        expect(hint).to_be_hidden()
+                        page.get_by_role("link", name="Zur Aufnahme").click(trial=True)
+                    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+                    page.screenshot(path=f".wp/shots/finish-wortvorschlaege-{width}x{height}-{scale * 100}.png")
+                page.set_viewport_size({"width": 1440, "height": 900})
+                page.evaluate("document.documentElement.style.removeProperty('font-size')")
+            open_review.click()
             expect(proposal).to_be_visible()
+            if capture:
+                page.screenshot(path=".wp/shots/finish-wortvorschlaege-pruefung.png")
             page.keyboard.press("Escape")
             expect(review).to_have_count(0)
+            expect(hint).to_be_visible()
+            expect(open_review).to_be_focused()
+            hint.get_by_test_id("vocab-hint-later").click()
+            expect(hint).to_have_count(0)
             expect(acquire).to_be_focused()
+            page.locator("[data-user-menu-toggle]").click()
+            page.get_by_test_id("nav-clinic-resources").click()
+            page.get_by_role("tab", name="Vokabelprüfung").click()
+            expect(page.get_by_role("tabpanel").get_by_text("Prüfwortnavigation", exact=True)).to_be_visible()
             assert not page.js_errors, page.js_errors
 
 

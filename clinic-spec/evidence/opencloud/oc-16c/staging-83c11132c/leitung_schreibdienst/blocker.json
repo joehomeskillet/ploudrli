@@ -1,0 +1,41 @@
+{
+  "at_utc": "2026-12-04T13:22:22.112145+00:00",
+  "route": "Arbeitsliste",
+  "screens": [
+    {
+      "file": "arbeitsliste-computerhinweis-390x844.png",
+      "sha256": "3abfa4e11c964f01311736eb02ae25adcc38a9e0a12cc37b3df3c4bba83c6513",
+      "width": 390,
+      "height": 844,
+      "viewport_overflow": false,
+      "scope": "Computerhinweis der Arbeitsliste"
+    }
+  ],
+  "read_statuses": {},
+  "blocked_opencloud_mutation_attempts": 0,
+  "phase": "own_view",
+  "visible_candidates": {
+    "1440": {
+      "rows": 0,
+      "synthetic_markers": 0
+    }
+  },
+  "viewport_notes": {
+    "1440": "Kein eindeutig synthetischer Eintrag in der Rollenansicht",
+    "390": "Arbeitsliste im mobilen Layout nicht gerendert"
+  },
+  "mobile_retry_utc": "2026-12-04T13:33:05.959323+00:00",
+  "staging_revision": "83c11132c175d26e2f5b8098be33bc5a28a64d80",
+  "own_view_host": "speakr.joelduss.xyz",
+  "historical_raw": "../../archiv-2026-12-03/leitung_schreibdienst/raw.json",
+  "current_panel": {
+    "status": "blocked",
+    "reason": "Desktop-Arbeitsliste ohne eindeutig synthetischen zugeteilten Auftrag. Mobil wurde die Arbeitsliste nicht gerendert."
+  },
+  "ui_product_wp": [
+    "OC-15a",
+    "OC-16b"
+  ],
+  "blocker_screenshot_retry_utc": "2026-12-04T13:31:54.351922+00:00",
+  "error": "TimeoutError"
+}

@@ -1,0 +1,35 @@
+{
+  "at_utc": "2026-12-04T13:21:56.808486+00:00",
+  "route": "Aufnahmen",
+  "screens": [],
+  "read_statuses": {},
+  "blocked_opencloud_mutation_attempts": 0,
+  "phase": "own_view",
+  "visible_candidates": {
+    "1440": {
+      "rows": 0,
+      "synthetic_markers": 0
+    },
+    "390": {
+      "rows": 2,
+      "synthetic_markers": 0
+    }
+  },
+  "viewport_notes": {
+    "1440": "Kein eindeutig synthetischer Eintrag in der Rollenansicht",
+    "390": "Kein eindeutig synthetischer Eintrag in der Rollenansicht"
+  },
+  "mobile_retry_utc": "2026-12-04T13:33:03.332579+00:00",
+  "staging_revision": "83c11132c175d26e2f5b8098be33bc5a28a64d80",
+  "own_view_host": "speakr.joelduss.xyz",
+  "historical_raw": "../../archiv-2026-12-03/assistenzaerztin/raw.json",
+  "current_panel": {
+    "status": "blocked",
+    "reason": "Keine aktuelle eigene synthetische Aufnahme eines geöffneten Speicherdialogs für diese Rolle."
+  },
+  "ui_product_wp": [
+    "OC-16b"
+  ],
+  "blocker_screenshot_retry_utc": "2026-12-04T13:31:41.366756+00:00",
+  "error": "TimeoutError"
+}

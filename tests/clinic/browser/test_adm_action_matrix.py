@@ -233,7 +233,7 @@ def test_fachrechte_denies_and_allows_each_action_independently(
             review.click()
         response = policy_read.value.response()
         assert response is not None and response.status == 200
-        expect(actor_page.get_by_role("region", name="Entscheidung", exact=True)).to_be_visible()
+        expect(actor_page.get_by_role("region", name="Schritte zur Freigabe", exact=True)).to_be_visible()
         expect(actor_page.get_by_role("button", name=ACTIONS["archive"], exact=True)).to_have_count(0)
         dictation_tab("detail").click()
         expect(actor_page.get_by_test_id("detail-header")).to_be_visible()

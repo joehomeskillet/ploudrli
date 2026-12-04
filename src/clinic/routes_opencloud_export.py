@@ -12,7 +12,7 @@ from src.clinic import opencloud_settings, opencloud_targets, opencloud_upload
 from src.clinic.docx_template import TemplateMarkError
 from src.clinic.opencloud_document import CaseMetadataError, check_case_metadata
 from src.clinic.opencloud_transport import CloudError
-from src.clinic.routes_dictation_documents import BASE, LETTERHEAD_ERROR, _check_csrf, _visible, saved_word
+from src.clinic.routes_dictation_documents import BASE, LETTERHEAD_ERROR, _check_csrf, _visible, document_released, saved_word
 from src.services import audit
 from src.services.document import DOCX_MIMETYPE
 
@@ -135,6 +135,8 @@ def save(dictation_id, doc_id):
     if doc is None:
         return _fail(409, "stale_document", "Das Dokument wurde geändert. Bitte den aktuellen Stand öffnen.")
     mime = DOCX_MIMETYPE if fmt == "docx" else "text/markdown; charset=utf-8"
+    # Saving before the release stays allowed; the audit event only records the state of this exact version.
+    released = document_released(row, doc)
     try:
         check_case_metadata(doc)
         data = saved_word(row, doc)[0] if fmt == "docx" else doc.body_markdown.encode("utf-8")
@@ -173,7 +175,7 @@ def save(dictation_id, doc_id):
         return _fail(exc.status, exc.code, exc.message)
     ops.finish(operation, "saved", open_url=found["open_url"])
     audit.record("recording.exported", recording_id=row.recording_id, actor_kind="session",
-                 actor_user_id=current_user.id, details={"count": 1})
+                 actor_user_id=current_user.id, details={"count": 1, "released": released})
     return _receipt(operation)
 
 

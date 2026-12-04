@@ -1,0 +1,16 @@
+{
+  "results": {
+    "pflege": {
+      "name": "Nadine Roth",
+      "text": "1. WALKTHROUGH: Auf Bild 1 sehe ich die Karte «Word-Dokument «Bericht»», gespeichert am 03.12.2026, 07:17 von TEST p-pflege, Vorlage Version 1, Fall 00050004, mit dem Hinweis «TESTDATEN – KEINE ECHTEN PATIENTENDATEN». Ich diktiere nicht. Ich prüfe den Text über «Bearbeiten» oder lege freiwillig über «In OpenCloud speichern...» ab. Auf Bild 2 wähle ich den Bereich: «Klinik» und «Team Hauptklinik» sind «Gemeinsame Ablage», «Test p-pflege» ist «Persönliche Ablage». Name «Bericht 03.12.2026 07-17.md» und Format «Markdown (.md)» prüfe ich. «Speichern» ist noch grau, «Zielordner» sagt «Bitte wählen Sie einen Arbeitsbereich.» Auf Bild 3 lese ich den Pfad «Klinik / Faelle / 00142 / Verlauf / Berichte», den Namen und den Satz «Für die Kopie gelten die Zugriffsrechte dieses Ordners.» Bei diesem Fehler drücke ich «Abbrechen». Auf Bild 4 prüfe ich denselben Zielort nochmals auf dem Mobilbild, bevor ich irgendetwas tippe.\n2. CONFUSION: Fall 00050004 auf der Karte und Ordner «00142» passen sichtbar nicht zusammen. «Speichern» wird erst nach der Ordnerwahl dunkel. Ein Erfolg, ein Fehler oder ein Überschreiben ist nirgends abgebildet. Auf Bild 4 bricht der Pfad auf zwei Zeilen um.\n3. UNKNOWN WORDS: Bild 1: «OpenCloud», «Markdown». Bild 2: «Arbeitsbereiche», «Dateiformat», «Markdown (.md)», «Zielordner». Bild 3 und 4: «Unterordner», «Faelle», «Zugriffsrechte».\n4. UNSURE MOMENT: Auf Bild 3 weiss ich nicht, ob das dunkle «Speichern» trotz anderer Fallnummer richtig ist. Ich sehe nur den Ordnerpfad und kein Bestätigungsbild.\n5. FEARS: Ich fürchte, die Kopie in die gemeinsame Klinikablage und damit an den falschen Fall zu geben. Der Hinweis sagt, dass die Rechte dieses Ordners gelten. «Abbrechen» nutze ich vor dem Speichern. Löschen sehe ich nicht.\n6. BLOCKERS: Ich stoppe, solange Fallnummer und Zielordner nicht zusammenpassen und mir das Bild für Erfolg, Fehler oder Überschreiben fehlt.\n7. PROPOSALS: Fallnummer und Zielordner vor «Speichern» vergleichen und bei Abweichung warnen. «Persönliche Ablage» und «Gemeinsame Ablage» farblich klar trennen. Nach dem Speichern eine grosse Erfolgsmeldung mit dem ganzen Pfad zeigen.\n8. LAIEN: Screen 1: 8/10. Screen 2: 6/10. Screen 3: 5/10. Screen 4: 6/10.\n9. SCORE: 5/10, weil der Ablauf im Prinzip geht, aber die falsche Fallzuordnung und die fehlende Bestätigung im Schichtstress zu riskant sind."
+    }
+  },
+  "stats": {
+    "input_tokens": 16455,
+    "output_tokens": 4995,
+    "total_tokens": 21450,
+    "model_calls": 1,
+    "cached_calls": 1
+  },
+  "subject": "Eigener Ploudrli-Zugang und freiwillige Dokumentablage"
+}

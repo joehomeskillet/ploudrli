@@ -77,9 +77,30 @@ describe('worklist list visuals', () => {
         expect(title).toContain('border:0');
         expect(title).toContain('background:transparent');
         expect(title).toContain('min-height:48px');
+        expect(title).toContain('padding:0;');
         expect(title).not.toContain('text-decoration:underline');
         expect(HOSTED_CSS).toMatch(/\.cl-open-title:hover\{background:var\(--ui-hover\)\}/);
         expect(HOSTED_CSS).toMatch(/\.worktable :is\(\[data-row\],\.cl-open-title,\.cl-preview,\.cl-id-disclosure>summary\):focus-visible/);
+        expect(HOSTED_CSS).toMatch(/:is\(th\.timecol,td\[data-label="Dauer"\]\)\{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap\}/);
+        expect(HOSTED_CSS).toMatch(/th\.titlecol\{width:auto;min-width:12rem\}/);
+    });
+
+    it('keeps the status column wide enough and wraps only between words', () => {
+        const hosted = HOSTED_CSS.split('\n');
+        const chip = hosted.filter((line) => line.includes('.cl-workflow-status{')).join('\n');
+        expect(chip).toContain('overflow-wrap:break-word');
+        expect(chip).toContain('word-break:normal');
+        expect(chip).not.toContain('break-all');
+        expect(chip).not.toContain('anywhere');
+        expect(hosted.some((line) => line.includes('.statuscol{width:auto;min-width:12rem}'))).toBe(true);
+        const css = readFileSync('static/css/clinic-lists.css', 'utf8');
+        const column = css.match(/\.clinic-worklist-view \.worktable \.cl-workflow-status \{[\s\S]*?\n\}/);
+        expect(column).not.toBeNull();
+        expect(column[0]).toContain('overflow-wrap: break-word');
+        expect(column[0]).toContain('word-break: normal');
+        expect(column[0]).not.toContain('break-all');
+        expect(column[0]).not.toContain('anywhere');
+        expect(css).toMatch(/\.statuscol \{ width: auto; min-width: 12rem; \}/);
     });
 
     it('uses tokens only in the list stylesheet and the templates', () => {

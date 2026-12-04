@@ -66,6 +66,9 @@ def test_save_dialog_from_saved_document_on_desktop_and_mobile(browser, document
         filename = dlg.get_by_label("Dateiname")
         expect(dlg.get_by_label("Dateiformat")).to_have_value("docx")
         expect(filename).to_have_value(re.compile(r"\.docx$"))
+        # The seeded report is not released: hint and suggested addition, saving stays possible.
+        expect(dlg.get_by_test_id("opencloud-unreleased")).to_contain_text("Diese Fassung ist noch nicht freigegeben.")
+        expect(filename).to_have_value(re.compile(r" \(nicht freigegeben\)\.docx$"))
         filename.fill("Sitzung 00142.docx")
         dlg.get_by_label("Dateiformat").select_option("md")
         expect(filename).to_have_value("Sitzung 00142.md")

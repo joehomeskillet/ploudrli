@@ -157,6 +157,10 @@ export const TEXT = Object.freeze({
     ctxAssignment: 'Zuständigkeit und Übernahme',
     ctxMarks: 'Prüfmarken und Hinweise',
     ctxOptions: 'Diktatdetails und Wiedergabeoptionen',
+    // Visible short texts of the context buttons (persona f1-04); each is the start of the full name above.
+    ctxAssignmentShort: 'Zuständigkeit',
+    ctxMarksShort: 'Prüfmarken',
+    ctxOptionsShort: 'Diktatdetails',
     closeContext: 'Kontext schliessen',
     ctxClosed: 'Kontextbereich',
     find: 'Im Text suchen',
@@ -1455,6 +1459,8 @@ const LOCAL_CSS = `
 .v8-ui .editor-page .correction-vocabulary .button{min-height:48px}
 .v8-ui .editor-page :is(.context-tools,.player-controls,.word-sync-controls) .icon-button:not(:hover):not([aria-pressed=true]):not([aria-expanded=true]){background:var(--surface);border-color:var(--line)}
 .v8-ui .editor-page :is(.context-tools,.player-controls,.word-sync-controls) .icon-button:is(:hover,[aria-expanded=true]):not([aria-pressed=true]){background:var(--v8-s2);border-color:var(--line)}
+.v8-ui .editor-page .context-tools{flex-wrap:wrap;justify-content:flex-end;gap:var(--ui-space-2)}
+.v8-ui .editor-page .context-tools .icon-button{width:auto;padding-inline:var(--ui-space-3);gap:var(--ui-space-2);font-size:var(--ui-font-control);font-weight:var(--ui-weight-semibold);color:var(--v8-text);white-space:nowrap}
 .v8-ui .editor-page .compact-player select{appearance:auto}
 .v8-ui .correction-audio-panel {margin:16px 0;border-block:1px solid var(--line);padding-block:12px}
 .v8-ui .audio-edit-fields {display:grid;gap:14px;margin-top:12px}
@@ -1497,6 +1503,9 @@ const LOCAL_CSS = `
 .v8-ui .editor-page .shortcut-list dd{min-width:0}
 .v8-ui .editor-page .shortcut-popover .popover-heading button{min-width:48px;min-height:48px}
 .v8-ui .editor-page .live-inline-status .button{min-height:32px;padding:5px 12px;font-size:12px}
+.v8-ui .editor-page .vocab-hint{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ui-space-2);padding:var(--ui-space-2) var(--ui-space-4);border-bottom:1px solid var(--line);background:var(--surface);color:var(--v8-text);font-size:var(--ui-font-control-scalable)}
+.v8-ui .editor-page .vocab-hint .button{min-height:var(--ui-touch-min);min-width:var(--ui-touch-min);border-color:var(--ui-input-border-strong);font-size:inherit}
+.v8-ui .editor-page .vocab-hint .button:focus-visible{outline:var(--ui-focus-width) solid var(--ui-focus);outline-offset:var(--ui-focus-offset)}
 .v8-ui .editor-page .live-inline-status .button:not(.primary){color:var(--v8-text)}
 .v8-ui .editor-page :is(.live-inline-status .button,.alignment-panel .panel-header>button):disabled{background:var(--v8-s2);border-color:var(--line);color:var(--v8-text);opacity:.55;cursor:not-allowed}
 .v8-ui .editor-page .asr-wait-status{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;font-size:14px;color:var(--v8-text)}
@@ -1540,6 +1549,7 @@ const LOCAL_CSS = `
 const LOCAL_CSS_ID = 'clinic-v8-schreibplatz-local';
 
 const FOCUS = { '--focus-outline': FOCUS_INDICATOR.outline, '--focus-offset': FOCUS_INDICATOR.outlineOffset };
+const dismissedVocabHints = new WeakMap();
 const box = (name) => {
     const s = surfaceFor(name);
     return { background: s.background, color: s.color, border: '1px solid ' + s.border };
@@ -1575,15 +1585,50 @@ export const CorrectionBody = {
             import('./vocabulary-review-ui.js').then((mod) => mod.SessionVocabularyReview));
         const leaseBar = V.ref(null);
         const sessionReviewOpen = V.ref(false);
+        const vocabHint = V.ref(0);
+        const vocabHintReview = V.ref(null);
+        // Keep «Später» across editor remounts in this browser session.
+        const hintKey = JSON.stringify([props.currentUser.id, props.dictationId]);
+        const hiddenHints = dismissedVocabHints.get(props.client) || new Set();
         let finishSessionReview;
-        let stayInEditor = false;
+        let vocabHintLoad = 0;
+        function focusAcquire() {
+            V.nextTick(() => {
+                if (props.active) leaseBar.value?.querySelector('button[data-action="acquire"]:enabled')?.focus();
+            });
+        }
+        async function loadVocabHint() {
+            if (hiddenHints.has(hintKey)) return;
+            const load = ++vocabHintLoad;
+            const review = await import('./vocabulary-review-ui.js').catch(() => null);
+            if (!review || load !== vocabHintLoad) return;
+            const probe = review.createVocabularyReviewController({
+                client: c.client, scope: { type: 'user', id: props.currentUser.id }, status: 'OPEN',
+                active: () => load === vocabHintLoad,
+            });
+            if (!(await probe.load()) || load !== vocabHintLoad) return;
+            const hadFocus = vocabHintReview.value?.matches(':focus');
+            vocabHint.value = probe.state.items.length;
+            if (hadFocus && !vocabHint.value) focusAcquire();
+        }
         function dismissSessionReview() {
             sessionReviewOpen.value = false;
             const finish = finishSessionReview;
             finishSessionReview = null;
-            if (!finish) return;
-            finish();
-            if (stayInEditor) V.nextTick(() => leaseBar.value?.querySelector('button[data-action="acquire"]:enabled')?.focus());
+            if (finish) return finish();
+            V.nextTick(() => { if (props.active) vocabHintReview.value?.focus(); });
+            void loadVocabHint();
+        }
+        function hideVocabHint() {
+            vocabHintLoad += 1;
+            vocabHint.value = 0;
+            hiddenHints.add(hintKey);
+            if (props.client) dismissedVocabHints.set(props.client, hiddenHints);
+            focusAcquire();
+        }
+        function openVocabReview() {
+            if (sessionReviewOpen.value) return;
+            sessionReviewOpen.value = true;
         }
         const registerSwitch = V.inject?.('clinicUserSwitch', null);
         let unregisterSwitch, unregisterDeparture;
@@ -1599,13 +1644,17 @@ export const CorrectionBody = {
             active: props.active,
             openMode: props.openMode,
             onSessionEnd: (navigate) => {
-                // Lease release has already queued the proposals. The host can defer review during navigation.
-                if (!props.active || (navigate && !props.shouldReviewOnClose())) return;
-                return new Promise((resolve) => {
-                    stayInEditor = !navigate;
-                    finishSessionReview = resolve;
-                    sessionReviewOpen.value = true;
-                });
+                if (!props.active) return;
+                if (navigate) {
+                    if (!props.shouldReviewOnClose()) return;
+                    return new Promise((resolve) => {
+                        finishSessionReview = resolve;
+                        sessionReviewOpen.value = true;
+                    });
+                }
+                // The lease is released. Loading the optional hint must not delay the next action.
+                focusAcquire();
+                void loadVocabHint();
             },
             recordingId: props.recordingId || undefined,
             get openMode() { return props.openMode; },
@@ -1627,7 +1676,8 @@ export const CorrectionBody = {
         V.onBeforeUnmount?.(() => {
             unregisterSwitch?.();
             unregisterDeparture?.();
-            dismissSessionReview();
+            vocabHintLoad += 1;
+            finishSessionReview?.();
             return c.dispose();
         });
         if (typeof document !== 'undefined' && document.head && !document.getElementById(LOCAL_CSS_ID)) {
@@ -2388,6 +2438,7 @@ export const CorrectionBody = {
             reloadDialog, requestReload, finishReloadPrompt, reloadBusy: c.reloadBusy, reloadMessage: c.reloadMessage,
             SESSION_FORMATS, fileInput, onSessionFile, fileAction: c.fileAction, fileMessage: c.fileMessage, fileError: c.fileError,
             leaseBar, sessionReviewOpen, dismissSessionReview, SessionVocabularyReview,
+            vocabHint, vocabHintReview, hideVocabHint, openVocabReview,
             tb, tbState, textEl, setTextEl, fontPx, focusMode, shortcutsOpen, highlightOn, inlineWord, editorScroll, followOn, onTextInput, onTextKeydown, onFindKeydown,
             onSectionKeydown, player, audioMarkers, markerMessage, undoKeys, redoKeys, KEY_BINDING_SCOPE,
             ...entryModal, entryListName: 'Eigene Liste', entryCanWrite: canAddPhrase, addSelectedPhrase, canAddPhrase,
@@ -2476,19 +2527,19 @@ export const CorrectionBody = {
       <div class="context-tools">
         <span class="tool-wrap" v-tip="{ label: TEXT.ctxAssignment }">
           <button type="button" class="icon-button" :style="FOCUS" :disabled="!ready" :aria-label="TEXT.ctxAssignment" :aria-expanded="String(drawer === 'assignment')"
-                  aria-haspopup="dialog" aria-controls="ccv-drawer" data-context-toggle="assignment" @click="toggleDrawer('assignment', $event.currentTarget)"><UiIcon name="users" /></button>
+                  aria-haspopup="dialog" aria-controls="ccv-drawer" data-context-toggle="assignment" @click="toggleDrawer('assignment', $event.currentTarget)"><UiIcon name="users" /><span>{{ TEXT.ctxAssignmentShort }}</span></button>
         </span>
         <span class="tool-wrap" v-tip="{ label: TEXT.ctxMarks }">
           <button type="button" class="icon-button" :style="FOCUS" :disabled="!ready" :aria-label="TEXT.ctxMarks" :aria-expanded="String(drawer === 'marks')"
-                  aria-haspopup="dialog" aria-controls="ccv-drawer" data-context-toggle="marks" @click="toggleDrawer('marks', $event.currentTarget)"><UiIcon name="marker" /></button>
+                  aria-haspopup="dialog" aria-controls="ccv-drawer" data-context-toggle="marks" @click="toggleDrawer('marks', $event.currentTarget)"><UiIcon name="marker" /><span>{{ TEXT.ctxMarksShort }}</span></button>
         </span>
         <span class="tool-wrap" v-tip="{ label: TEXT.ctxOptions }">
           <button type="button" class="icon-button" :style="FOCUS" :disabled="!ready" :aria-label="TEXT.ctxOptions" :aria-expanded="String(drawer === 'options')"
-                  aria-haspopup="dialog" aria-controls="ccv-drawer" data-context-toggle="options" @click="toggleDrawer('options', $event.currentTarget)"><UiIcon name="settings" /></button>
+                  aria-haspopup="dialog" aria-controls="ccv-drawer" data-context-toggle="options" @click="toggleDrawer('options', $event.currentTarget)"><UiIcon name="settings" /><span>{{ TEXT.ctxOptionsShort }}</span></button>
         </span>
         <span class="tool-wrap" v-tip="{ label: TEXT.reload }">
           <button type="button" class="icon-button" :style="FOCUS" :disabled="loading || reloadBusy || Boolean(fileAction)" :aria-label="TEXT.reload"
-                  data-testid="reload" @click="requestReload"><UiIcon name="refresh" /></button>
+                  data-testid="reload" @click="requestReload"><UiIcon name="refresh" /><span>{{ TEXT.reload }}</span></button>
         </span>
       </div>
     </div>
@@ -2515,6 +2566,13 @@ export const CorrectionBody = {
               @click="startManualWriting">Manuell schreiben</button>
     </div>
     <p v-if="asrSkipError" role="alert" class="note" :style="box('error')">{{ asrSkipError }}</p>
+    <div v-if="vocabHint && !lease.writable && !sessionReviewOpen" class="vocab-hint" data-testid="vocab-hint">
+      <span role="status">{{ vocabHint === 1 ? '1 Wortvorschlag' : vocabHint + ' Wortvorschläge' }}</span>
+      <button type="button" class="button" ref="vocabHintReview" data-testid="vocab-hint-review"
+              aria-haspopup="dialog" @click="openVocabReview">Jetzt prüfen</button>
+      <button type="button" class="button" data-testid="vocab-hint-later"
+              @click="hideVocabHint">Später</button>
+    </div>
     <div ref="leaseBar" class="live-inline-status" role="group" :aria-label="TEXT.lease" data-testid="lease-bar"
          style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
       <span role="status" aria-live="polite" :style="{ color: lease.surface.color }">{{ ownReportDraft && !lease.writable ? '' : lease.message }}</span>

@@ -3,6 +3,7 @@ const CONNECTION = '/opencloud/connection';
 const REAUTH = 'Verbinden Sie Ihr persönliches OpenCloud-Konto, um Ihre Ablagen zu sehen. Sie melden sich einmal an und kommen hierher zurück.';
 const SOURCE = 'Die gespeicherte Fassung hat sich geändert. Öffnen Sie das Dokument erneut.';
 const READONLY = 'Sie können diesen Ordner ansehen. Wählen Sie zum Speichern einen beschreibbaren Ordner.';
+const UNRELEASED = ' (nicht freigegeben)';
 
 export function nameError(name, format) {
     if (!name || !name.trim()) return 'Geben Sie einen Dateinamen ein.';
@@ -16,6 +17,12 @@ export function nameError(name, format) {
 
 function wordName(name) {
     return typeof name === 'string' && name.toLowerCase().endsWith('.md') ? name.slice(0, -3) + '.docx' : name;
+}
+
+/** Only a suggestion: the person may change or remove the addition. */
+function unreleasedName(name) {
+    const dot = name.lastIndexOf('.');
+    return dot > 0 ? name.slice(0, dot) + UNRELEASED + name.slice(dot) : name + UNRELEASED;
 }
 
 function webLink(value) {
@@ -37,7 +44,7 @@ export function openCloudSave({ state, request, source, uuid = () => crypto.rand
     const rootKinds = new Map();
     const defaults = () => ({ page: 'loading', busy: false, message: '', format: 'docx', filename: '',
         here: null, trail: [], items: [], back: false, location: null, attemptedLocation: null, nameConflicts: new Set(),
-        targetKind: null, targetRejected: false,
+        targetKind: null, targetRejected: false, unreleased: false,
         savedName: '', savedPath: '', savedKind: null, savedFormat: '', openUrl: '', canRepeat: false });
     Object.assign(state, defaults());
 
@@ -183,7 +190,10 @@ export function openCloudSave({ state, request, source, uuid = () => crypto.rand
             show('checking', 'Der Speicherstatus ist offen. Prüfen Sie, ob die Datei in OpenCloud angekommen ist.');
             return;
         }
+        // The server reports the release state of this exact version; null means a type without release.
+        state.unreleased = doc.released === false;
         state.filename = wordName(doc.filename);
+        if (state.unreleased && typeof state.filename === 'string') state.filename = unreleasedName(state.filename);
         if (doc.dirty) return show('dirty', 'Das Dokument enthält ungespeicherte Änderungen. Speichern Sie Ihre Bearbeitung zuerst.');
         if (!version) return show('changed', SOURCE);
         return checkConnection();

@@ -280,6 +280,10 @@ def test_stopped_live_draft_handoff_preserves_human_text_and_audio(handoff_serve
         close = page.get_by_test_id('close')
         if explicit_editing_end:
             page.get_by_test_id('lease-bar').locator('[data-action="release"]').click()
+            hint = page.get_by_test_id('vocab-hint')
+            expect(hint).to_be_visible()
+            expect(review).to_have_count(0)
+            hint.get_by_test_id('vocab-hint-review').click()
         else:
             close.click()
         expect(review.get_by_text('korrigiert', exact=True)).to_be_visible()

@@ -15,6 +15,9 @@ describe('button rule (owner Q-BUTTONS)', () => {
         expect(css).toMatch(/\.record-tabs button\{[^}]*min-height:48px/);
         expect(css).toMatch(/\.clinic-header \.topnav :is\(a,button\)\[aria-current=page\]\{[^}]*inset 0 -3px 0 var\(--burgundy\)/);
         expect(css).toMatch(/button\.topavatar\{[^}]*border:0;border-radius:50%/);
+        expect(css).toMatch(/\.recorder-header \.v6-admin > summary\{[^}]*border:0;[^}]*border-radius:50%/);
+        expect(css).toMatch(/\.recorder-header \.v6-admin > summary\{[^}]*min-width:var\(--ui-touch-min\)/);
+        expect(css).toMatch(/\.recorder-header \.recorder-home-button\{[^}]*border:0;[^}]*background:transparent/);
     });
 
     it('the disclosure toggles of the recording page and the summary look like buttons', () => {
@@ -22,6 +25,16 @@ describe('button rule (owner Q-BUTTONS)', () => {
             const tags = read(path).match(/<summary[\s>][^>]*>/g);
             expect(tags.length).toBeGreaterThan(0);
             for (const tag of tags) expect(tag).toMatch(/class="button\b/);
+        }
+    });
+
+    it('makes header New Recording secondary on dictation views only (DM-06, Befund 1)', () => {
+        const css = read('static/css/clinic-v8.css');
+        const header = read('templates/components/header-controls.html');
+        expect(css).toMatch(/\.top-action\.top-action--secondary\{background:var\(--surface\);border-color:var\(--v8-input-line\);color:var\(--v8-text\)\}/);
+        expect(header).toContain("top-action--secondary");
+        for (const view of ['clinic-correction', 'clinic-detail', 'clinic-private-recording', 'clinic-review', 'clinic-output', 'clinic-jobs', 'clinic-activity']) {
+            expect(header).toContain(`'${view}'`);
         }
     });
 });

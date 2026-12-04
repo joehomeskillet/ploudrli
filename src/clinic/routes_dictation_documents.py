@@ -22,8 +22,9 @@ from src.clinic.dictation_summary import local_model_ready, usable
 from src.clinic.docx_template import TemplateMarkError
 from src.clinic.document_docx import RECORDING_TYPE_LABELS, render_document_docx
 from src.clinic.export import sanitize_export_filename
-from src.clinic.models import ClinicDictation, ClinicRelease
+from src.clinic.models import ClinicDictation
 from src.clinic.presets import ClinicTemplate
+from src.clinic.release import active_release
 from src.database import db
 from src.models import ProcessingJob, Recording, User
 from src.services import audit
@@ -93,7 +94,7 @@ def _state(row, edit):
             'id': doc.id, 'markdown': doc.body_markdown, 'kind': doc.kind,
             'transcript_revision_id': doc.transcript_revision_id,
             'template_version': doc.template_version, 'created_at': _iso(doc.created_at),
-            'author': _person(doc.author_user_id),
+            'author': _person(doc.author_user_id), 'released': document_released(row, doc),
         },
         'template': None if template is None else {
             'recording_type': template.recording_type, 'version': template.version,
@@ -189,18 +190,27 @@ def _letterhead(template):
     return letterhead
 
 
+def document_released(row, doc):
+    """Release state of this saved version; None for the private recording types, which have no release.
+
+    The version counts as released only while the active release of the dictation binds its transcript revision.
+    """
+    if not row.is_report:
+        return None
+    active = active_release(row)
+    return active is not None and active.transcript_revision_id == doc.transcript_revision_id
+
+
 def saved_word(row, doc):
     """Render this immutable document with the same clinical letterhead and release state for both outputs."""
     template = db.session.get(recording_templates.ClinicRecordingTemplate, doc.template_id)
     recording = db.session.get(Recording, row.recording_id)
     moment = recording.created_at if recording is not None else None
     author = db.session.get(User, row.author_user_id)
-    released = db.session.query(ClinicRelease.id).filter_by(
-        dictation_id=row.id, transcript_revision_id=doc.transcript_revision_id).first() is not None
     content = render_document_docx(
         doc.body_markdown, recording_type=row.recording_type, recording_time=moment,
         author_name=(author.name or author.username) if author is not None else None,
-        letterhead=_letterhead(template), draft=not released)
+        letterhead=_letterhead(template), draft=document_released(row, doc) is False)
     label = RECORDING_TYPE_LABELS.get(row.recording_type, 'Dokument')
     date = moment.strftime('%d.%m.%Y') if moment is not None else ''
     name = sanitize_export_filename(f'{label} {date}') or 'Dokument'

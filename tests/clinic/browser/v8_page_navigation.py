@@ -69,8 +69,8 @@ def show_review(page, base):
     expect(view.get_by_test_id("review-text")).to_contain_text("Anamnese Husten seit drei Tagen.")
     revision = data["binding"]["text_revision_id"]
     reviewed = view.get_by_test_id("reviewed")
-    expect(reviewed).to_have_attribute("title", revision)
-    expect(reviewed).to_have_text(f"Text {revision[:8]}…")
+    expect(reviewed).to_have_text(revision)
+    expect(reviewed).not_to_be_visible()
 
 
 def show_output(page, base):

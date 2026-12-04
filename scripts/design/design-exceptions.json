@@ -1,1 +1,30 @@
-[]
+[
+  {
+    "id": "LINT-B8-FILTER-PADDING",
+    "file": "static/css/clinic-v8.css",
+    "ruleIds": ["important"],
+    "reason": "Die allgemeine Eingaberegel mit drei :not()-Filtern hat höhere Spezifität. Ohne Vorrang überschreibt sie das Filter-Padding, sichtbar an den Feldern im Archiv.",
+    "sourceDecision": "LINT-B8, Arbeitsauftrag zur unveränderten Darstellung"
+  },
+  {
+    "id": "LINT-B8-EDITOR-FRAME",
+    "file": "static/css/clinic-v8.css",
+    "ruleIds": ["important"],
+    "reason": "Der Arbeitsbereich zeichnet den Rahmen. Das Editorfeld braucht die geraden Innenkanten des Arbeitsbereichs und muss beim Drucken die wichtige Rahmenregel für einzelne Editorfelder überstimmen.",
+    "sourceDecision": "LINT-B8, Arbeitsauftrag zur unveränderten Darstellung"
+  },
+  {
+    "id": "LINT-B8-FIND-PADDING",
+    "file": "static/css/clinic-v8.css",
+    "ruleIds": ["important"],
+    "reason": "Die allgemeine Eingaberegel mit drei :not()-Filtern würde das kompakte Padding der Suchen- und Ersetzen-Felder überstimmen.",
+    "sourceDecision": "LINT-B8, Arbeitsauftrag zur unveränderten Darstellung"
+  },
+  {
+    "id": "LINT-B8-EDITOR-COMPACT-FOCUS",
+    "file": "static/css/clinic-v8.css",
+    "ruleIds": ["important"],
+    "reason": "Bis 1000 px muss der Editor auch im Fokusmodus dieselben Innenabstände wie die Wortmarkierung im Hintergrund behalten. Diese Deklaration hat Vorrang vor dem ebenfalls wichtigen Fokus-Padding.",
+    "sourceDecision": "LINT-B8, Arbeitsauftrag zur unveränderten Darstellung"
+  }
+]

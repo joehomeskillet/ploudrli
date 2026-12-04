@@ -1,0 +1,40 @@
+{
+  "at_utc": "2026-12-04T13:22:20.418413+00:00",
+  "route": "Konto",
+  "screens": [
+    {
+      "file": "konto-1440x900.png",
+      "sha256": "1e31436eaae4f5cbf6ffb6851cb581bf8f14e8647a26ab6d9f2ba7c856823404",
+      "width": 1440,
+      "height": 900,
+      "viewport_overflow": false,
+      "scope": "Kontoseite oder Computerhinweis"
+    },
+    {
+      "file": "konto-390x844.png",
+      "sha256": "ff66f79c06b0333aa96e179c3e21607297215876cfcb0219ab1dbf0cc377df89",
+      "width": 390,
+      "height": 844,
+      "viewport_overflow": false,
+      "scope": "Kontoseite oder Computerhinweis"
+    }
+  ],
+  "read_statuses": {},
+  "blocked_opencloud_mutation_attempts": 0,
+  "phase": "own_view",
+  "staging_revision": "83c11132c175d26e2f5b8098be33bc5a28a64d80",
+  "own_view_host": "speakr.joelduss.xyz",
+  "historical_raw": "../../archiv-2026-12-03/klinik_it/raw.json",
+  "current_panel": {
+    "status": "blocked",
+    "reason": "Am Desktop ist nur das eigene Konto belegt. Mobil erscheint die Sperransicht «Diese Seite ist nur am Computer verfügbar.» Ein Speicherdialog fehlt."
+  },
+  "ui_product_wp": [
+    "OC-12b",
+    "OC-16b"
+  ],
+  "screens_by_scope": {
+    "1440x900": "masked_own_account",
+    "390x844": "account_desktop_only_notice"
+  }
+}

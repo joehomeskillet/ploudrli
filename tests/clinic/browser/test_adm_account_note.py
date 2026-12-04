@@ -162,3 +162,47 @@ def test_cancel_save_reopen_and_separate_disable_confirmation(browser, tmp_path)
             _shoot(browser, state, base)
         finally:
             context.close()
+
+
+def test_new_password_asks_before_issuing_a_code(browser, tmp_path):
+    with support.serve_app(tmp_path, _server_source()) as base:
+        state = support.login(browser, base, support.ROLES["admin"])
+        context = browser.new_context(storage_state=state, viewport={"width": 1440, "height": 900})
+        try:
+            page = context.new_page()
+            writes = []
+            page.on(
+                "request",
+                lambda request: writes.append(request)
+                if request.method == "PUT" and "/admin/users/" in request.url
+                else None,
+            )
+            view = _open_accounts(page, base)
+            button = view.get_by_role("button", name="Neues Passwort: Alpha", exact=True)
+            expect(button).to_have_text("Neues Passwort")
+            assert button.bounding_box()["height"] >= 44
+            button.click()
+            dialog = page.get_by_role("dialog", name="Neues Passwort", exact=True)
+            expect(dialog).to_contain_text(
+                "Neuen Einmalcode für «Alpha» ausstellen? Die Person wird abgemeldet und muss ein neues Passwort setzen."
+            )
+            if SHOTS:
+                Path(SHOTS).mkdir(parents=True, exist_ok=True)
+                page.screenshot(path=str(Path(SHOTS) / "new-password-dialog-1440x900-light.png"), animations="disabled")
+            dialog.get_by_role("button", name="Abbrechen", exact=True).click()
+            expect(dialog).to_have_count(0)
+            expect(button).to_be_focused()
+            expect(view.locator(".cadm-code")).to_have_count(0)
+            assert writes == []
+
+            button.click()
+            with page.expect_response(
+                lambda response: response.request.method == "PUT" and "/admin/users/" in response.url
+            ) as issued:
+                dialog.get_by_role("button", name="Einmalcode ausstellen", exact=True).click()
+            assert issued.value.ok
+            assert issued.value.request.post_data_json["issue_recovery"] is True
+            expect(view.locator(".cadm-code output")).not_to_be_empty()
+            assert len(writes) == 1
+        finally:
+            context.close()

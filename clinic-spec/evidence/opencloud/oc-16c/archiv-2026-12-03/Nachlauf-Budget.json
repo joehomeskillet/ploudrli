@@ -1,0 +1,71 @@
+{
+  "initial_provider_tokens": 109953,
+  "additional_allowance": 160000,
+  "additional_provider_tokens": 141201,
+  "roles": {
+    "schreibkraft_ambulant": {
+      "new_provider_tokens": 16004,
+      "runner_total": 20697,
+      "cached_calls": 1,
+      "new_calls": 1,
+      "own_vision_cache_reused": true,
+      "original_cache_sha256": "41914fdaa8d442f9410c283f0735dbd81284a730f33b3a523ac5b0f665b1721c"
+    },
+    "schreibkraft": {
+      "new_provider_tokens": 17955,
+      "runner_total": 23461,
+      "cached_calls": 1,
+      "new_calls": 1,
+      "own_vision_cache_reused": true,
+      "original_cache_sha256": "f4a382200d5344b804928b5b0c7c8840a20c0155a2784d5d3ea73b28b5ab77fc"
+    },
+    "sozialarbeit": {
+      "new_provider_tokens": 16388,
+      "runner_total": 23399,
+      "cached_calls": 1,
+      "new_calls": 1,
+      "own_vision_cache_reused": true,
+      "original_cache_sha256": "6df8251bfbc400d7aee336728246fa8e3b97386ca96eaeb2875eacc1942e52a4"
+    },
+    "pflege": {
+      "new_provider_tokens": 15830,
+      "runner_total": 21450,
+      "cached_calls": 1,
+      "new_calls": 1,
+      "own_vision_cache_reused": true,
+      "original_cache_sha256": "6b8a8be5b667f2d59802c6e7664c5ca72a44db29cae8756700388a73102b3ca5"
+    },
+    "chefarzt": {
+      "new_provider_tokens": 20140,
+      "runner_total": 20140,
+      "cached_calls": 0,
+      "new_calls": 2,
+      "own_vision_cache_reused": false,
+      "original_cache_sha256": null
+    },
+    "leitung_schreibdienst": {
+      "new_provider_tokens": 21699,
+      "runner_total": 21699,
+      "cached_calls": 0,
+      "new_calls": 2,
+      "own_vision_cache_reused": false,
+      "original_cache_sha256": null
+    },
+    "datenschutz": {
+      "new_provider_tokens": 16901,
+      "runner_total": 16901,
+      "cached_calls": 0,
+      "new_calls": 2,
+      "own_vision_cache_reused": false,
+      "original_cache_sha256": null
+    },
+    "klinik_it": {
+      "new_provider_tokens": 16284,
+      "runner_total": 16284,
+      "cached_calls": 0,
+      "new_calls": 2,
+      "own_vision_cache_reused": false,
+      "original_cache_sha256": null
+    }
+  }
+}

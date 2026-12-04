@@ -82,7 +82,8 @@ export const TEXT = Object.freeze({
     axisOutput: 'Ausgabe',
     actions: 'Aktionen',
     openEditor: 'Dokument bearbeiten',
-    detailsLink: 'Diktatdetails',
+    sentNote: 'Bereits gesendet: Das Dokument erstellt das Sekretariat.',
+    fullView: 'Selbst bearbeiten',
     downloadReportText: 'Text herunterladen (TXT-Datei)',
     downloadOriginal: 'Originalaufnahme herunterladen',
     originalReady: 'Die Originalaufnahme wurde als Datei bereitgestellt.',
@@ -204,7 +205,9 @@ export function createDetailViewController(options) {
     const reportText = shallowRef(null);
     const downloadNotice = ref('');
     const originalBusy = ref(false);
-    const sentReport = () => !options.returnToEditor && data.value?.recording_type === 'bericht'
+    // FX-DETAIL-VIEW: the author may leave the reading view of a sent report for the full view («nicht künstlich einsperren»).
+    const fullView = ref(false);
+    const sentReport = () => !options.returnToEditor && !fullView.value && data.value?.recording_type === 'bericht'
         && String(data.value.author?.user_id) === String(user.id)
         && Boolean(data.value.routing_target?.mode) && data.value.routing_target.mode !== 'self_correction';
     let lease = null; // { ctrl, unsubscribe }
@@ -435,6 +438,18 @@ export function createDetailViewController(options) {
         }
     }
 
+    /**
+     * Switches a sent report from the reading view to the full view of the same dictation.
+     * Takes no lease; the editor, the document card and the workflow actions keep their server checks.
+     */
+    function showFullView() {
+        if (disposed || status.value !== 'ready' || !sentReport()) return false;
+        fullView.value = true;
+        applyWorkflow(data.value);
+        contextBinding.load();
+        return true;
+    }
+
     /** Returns the caller's own origin object unchanged so the list can restore filter, page, scroll and focus. */
     function back() {
         if (disposed) return false;
@@ -483,7 +498,7 @@ export function createDetailViewController(options) {
     return {
         vue: V, status, message, data, leaseState, confirmedAt, leaseRun, workflow, detailClient,
         header, offline, leaseBlocksOpen, canOpenEditor, contextBinding, audio, mediaFailed,
-        sentReport, reportText, downloadReportText, downloadNotice,
+        sentReport, showFullView, reportText, downloadReportText, downloadNotice,
         canDownloadOriginal, downloadOriginal, originalBusy,
         hasMetadataLease: ctrl.canWrite,
         start, load, openEditor, back, dispose,
@@ -544,10 +559,11 @@ const DetailBody = {
         const shellBack = V.ref(false);
         const historySummary = V.ref(null);
         const documentCard = V.ref(null);
-        const metadataHeading = V.ref(null);
-        function showMetadata() {
-            metadataHeading.value?.focus();
-            metadataHeading.value?.scrollIntoView({ block: 'start' });
+        // The clicked button disappears with the reading view; focus moves to the editor button, else to the title.
+        async function showFullView() {
+            if (!c.showFullView()) return;
+            await V.nextTick();
+            (root.value?.querySelector('[data-testid="open-editor"]:not([disabled])') || root.value?.querySelector('#cdv-title'))?.focus();
         }
         // Leaving the view with unsaved document changes asks first (PLAN-templates section 5).
         async function goBack() {
@@ -612,12 +628,12 @@ const DetailBody = {
         // Owner Q-UX-PANEL B4: the author's header line says where the dictation goes.
         const authorView = props.currentUser?.role === 'author';
         return { c, parts, TEXT, tone, axisText, root, authorView, shellBack, historySummary, documentCard, goBack, assignmentVersion, metadataDone,
-            metadataHeading, showMetadata,
+            showFullView,
             status: c.status, message: c.message, leaseState: c.leaseState, onHistoryKey: c.onHistoryKey,
             leaseRun, beforeMetadataOpen, leaseActionError, leaseActionBusy };
     },
     template: `
-<slot name="chrome" :show-tabs="!c.sentReport() && (returnToEditor || status !== 'loading')" />
+<slot name="chrome" :show-tabs="returnToEditor || status !== 'loading'" />
 <section ref="root" class="v8-page clinic-detail-view" data-testid="clinic-detail-view" aria-labelledby="cdv-title" :aria-busy="status === 'loading' ? 'true' : 'false'" @keydown="onHistoryKey($event)">
   <div v-if="!shellBack" class="record-backbar">
     <button type="button" class="back-link" data-testid="back" @click="goBack()">← {{ TEXT.back }}</button>
@@ -654,13 +670,15 @@ const DetailBody = {
                   data-testid="download-original" @click="c.downloadOriginal()">{{ TEXT.downloadOriginal }}</button>
           <slot v-if="status === 'ready'" name="recording-worklist" />
         </div>
-        <div v-else-if="status === 'ready'" class="head-actions flex flex-wrap gap-2">
-          <button type="button" class="button !min-h-12" data-testid="clinic-dictation-link-detail"
-                  @click="showMetadata()">{{ TEXT.detailsLink }}</button>
-          <button v-if="c.canDownloadOriginal()" type="button" class="button !min-h-12" :disabled="c.originalBusy.value"
-                  data-testid="download-original" @click="c.downloadOriginal()">{{ TEXT.downloadOriginal }}</button>
-          <slot v-if="c.data.value?.status_axes?.output === 'RELEASED'" name="report-output" />
-        </div>
+        <template v-else-if="status === 'ready'">
+          <p id="cdv-sent-note" class="hint" data-testid="sent-report-note">{{ TEXT.sentNote }}</p>
+          <div v-if="leaseState?.mayAcquire !== false || c.canDownloadOriginal()" class="head-actions flex flex-wrap gap-2">
+            <button v-if="leaseState?.mayAcquire !== false" type="button" class="button !min-h-12" aria-describedby="cdv-sent-note"
+                    data-testid="sent-report-full-view" @click="showFullView()">{{ TEXT.fullView }}</button>
+            <button v-if="c.canDownloadOriginal()" type="button" class="button !min-h-12" :disabled="c.originalBusy.value"
+                    data-testid="download-original" @click="c.downloadOriginal()">{{ TEXT.downloadOriginal }}</button>
+          </div>
+        </template>
         <p v-if="c.trashError.value" role="alert">{{ c.trashError.value }}</p>
         <p v-if="c.canDownloadOriginal() && c.downloadNotice.value" class="hint" role="status"
            data-testid="original-download-notice">{{ c.downloadNotice.value }}</p>
@@ -705,7 +723,7 @@ const DetailBody = {
           </ul>
         </section>
 
-        <section v-if="!c.sentReport()" class="panel v8-hosted" :aria-label="TEXT.actions" data-testid="actions">
+        <section v-if="!c.sentReport()" class="v8-hosted" :aria-label="TEXT.actions" data-testid="actions">
           <h2 class="cl-sr-only">{{ TEXT.actions }}</h2>
           <p v-if="c.leaseBlocksOpen()" role="note" class="hint m-0">{{ TEXT.openBlocked }}</p>
           <component :is="parts.Lease" v-if="leaseState" :state="leaseState" :run="leaseRun" :inert="leaseActionBusy" />
@@ -728,7 +746,7 @@ const DetailBody = {
       </div>
 
       <section class="record-metadata" :aria-label="TEXT.metadata" data-testid="metadata">
-        <h2 ref="metadataHeading" tabindex="-1">{{ TEXT.metadata }}</h2>
+        <h2>{{ TEXT.metadata }}</h2>
         <dl>
           <div class="metadata-pair"><dt>{{ TEXT.author }}</dt><dd data-testid="author">{{ c.header().author }}</dd></div>
           <div class="metadata-pair"><dt>{{ TEXT.pool }}</dt><dd data-testid="pool">{{ c.header().pool }}</dd></div>
@@ -769,7 +787,6 @@ export const DetailView = {
         :vue="vue" :origin="origin" :heartbeat-ms="heartbeatMs" :return-to-editor="returnToEditor"
         :before-lease-action="beforeLeaseAction" @back="$emit('back', $event)" @open-editor="$emit('open-editor', $event)">
         <template #chrome="scope"><slot name="chrome" v-bind="scope" /></template>
-        <template #report-output><slot name="report-output" /></template>
         <template #recording-worklist><slot name="recording-worklist" /></template>
         </DetailBody>`,
 };

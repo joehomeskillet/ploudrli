@@ -1,0 +1,16 @@
+{
+  "results": {
+    "psychologe": {
+      "name": "lic. phil. Judith Frei",
+      "text": "1. WALKTHROUGH: Auf Bild 1 erkenne ich mein Konto am Namen «TEST p-psychologin» und am Hinweis «TESTDATEN – KEINE ECHTEN PATIENTENDATEN»; den Einstieg zur freiwilligen Ablage sehe ich bei «In OpenCloud speichern...». Auf Bild 2 lasse ich «Klinik» und «Team Hauptklinik» stehen, beide «Gemeinsame Ablage», und öffne nur «Test p-psychologin · Persönliche Ablage». Auf Bild 3 prüfe ich den Namen «Bericht 03.12.2026 07-17.md», das Format «Markdown (.md)» und den Pfad «Arbeitsbereiche / Test p-psychologin»; bei einem Versehen drücke ich «Abbrechen». Auf Bild 4 steht derselbe Zielort «Test p-psychologin»; erst dann würde ich «Speichern» wählen.\n2. CONFUSION: Auf Bild 2 ist «Test p-psychologin» schon heller hinterlegt, darunter steht aber «Bitte wählen Sie einen Arbeitsbereich.», und «Speichern» wirkt blass. «Für die Kopie gelten die Zugriffsrechte dieses Ordners.» sagt nicht, wer lesen darf.\n3. UNKNOWN WORDS: Bild 1: «OpenCloud», «Markdown». Bild 2 bis 4: «Markdown (.md)». «Arbeitsbereiche» und «Zielordner» sind mir nur halb klar.\n4. UNSURE MOMENT: Auf Bild 2, vor dem Öffnen eines Bereichs: ich weiss nicht, ob die Markierung schon die Auswahl ist.\n5. FEARS: Ich fürchte, den Bericht in eine gemeinsame Ablage zu legen. Ein Bild zu Erfolg, Fehler oder Überschreiben fehlt.\n6. BLOCKERS: Ich höre auf, wenn persönlich und gemeinsam nicht eindeutig getrennt sind oder nach dem Speichern keine Bestätigung kommt.\n7. PROPOSALS: Persönliche und gemeinsame Ablage farblich mit Warnhinweis trennen. Nach «Speichern» Pfad und Ergebnis anzeigen. «Markdown (.md)» als Textdatei erklären.\n8. LAIEN: Screen 1: 8/10. Screen 2: 5/10. Screen 3: 7/10. Screen 4: 7/10.\n9. SCORE: 6/10, weil die freiwillige Ablage und der persönliche Bereich sichtbar sind, die Rechte und der Speichererfolg aber unklar bleiben."
+    }
+  },
+  "stats": {
+    "input_tokens": 16160,
+    "output_tokens": 5130,
+    "total_tokens": 21290,
+    "model_calls": 2,
+    "cached_calls": 0
+  },
+  "subject": "Eigener Ploudrli-Zugang und freiwillige Dokumentablage"
+}

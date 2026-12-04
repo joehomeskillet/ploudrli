@@ -88,6 +88,18 @@ def test_filter_grid_at_desktop_breakpoints(browser, app_base, role_states, colo
             result = measure(page, listing, f"p01-{color_scheme}-step-{step}-{width}")
             assert result["filters_visible"]
             expect(listing.get_by_test_id("filters-toggle")).to_have_count(0)
+            search_box = filters.get_by_test_id("filter-search").bounding_box()
+            status_box = filters.get_by_test_id("filter-status").bounding_box()
+            more_btn = filters.get_by_test_id("more-filters-toggle")
+            expect(more_btn).to_be_visible()
+            more_box = more_btn.bounding_box()
+            assert all(box["height"] >= 48 for box in (search_box, status_box, more_box)), (width, search_box, status_box, more_box)
+            assert search_box["width"] > status_box["width"] * 1.4, (width, search_box, status_box)
+            assert len({round(search_box["y"]), round(status_box["y"])}) == 1, (width, search_box, status_box)
+            for secondary in ("period", "type", "pool", "author"):
+                expect(filters.get_by_test_id("filter-" + secondary)).not_to_be_visible()
+            more_btn.click()
+            expect(more_btn).to_have_attribute("aria-expanded", "true")
             boxes = []
             for name, label in FILTERS.items():
                 control = filters.get_by_test_id("filter-" + name)
@@ -95,8 +107,8 @@ def test_filter_grid_at_desktop_breakpoints(browser, app_base, role_states, colo
                                                         name=label, exact=True))).to_be_visible()
                 boxes.append(control.bounding_box())
             assert all(box["height"] >= 48 for box in boxes), (width, boxes)
-            assert max(box["width"] for box in boxes) - min(box["width"] for box in boxes) < 1, (width, boxes)
-            assert len({box["y"] for box in boxes}) == (1 if width >= 1200 else 2), (width, boxes)
+            more_btn.click()
+            expect(more_btn).to_have_attribute("aria-expanded", "false")
             row = result["first_row"]
             assert 0 <= row["y"] and row["y"] + row["height"] <= height, (width, row)
             assert not result["horizontal_overflow"]
@@ -113,6 +125,8 @@ def test_filters_stay_visible_at_desktop_sizes(browser, app_base, role_states):
         page = context.new_page()
         listing = open_recordings(page, app_base)
         filters = listing.get_by_test_id("filters")
+        more_btn = listing.get_by_test_id("more-filters-toggle")
+        more_btn.click()
         for width, height in ((1440, 900), (1280, 720)):
             page.set_viewport_size({"width": width, "height": height})
             for name in FILTERS:
@@ -122,8 +136,9 @@ def test_filters_stay_visible_at_desktop_sizes(browser, app_base, role_states):
         expect(page.get_by_role("heading", name="Diese Seite ist nur am Computer verfügbar.")).to_be_visible()
         expect(listing).to_have_count(0)
         page.set_viewport_size({"width": 1280, "height": 720})
-        for name in FILTERS:
-            expect(filters.get_by_test_id(f"filter-{name}")).to_be_visible()
+        expect(filters.get_by_test_id("filter-search")).to_be_visible()
+        expect(filters.get_by_test_id("filter-status")).to_be_visible()
+        expect(more_btn).to_be_visible()
         expect(listing.get_by_test_id("filters-toggle")).to_have_count(0)
         expect(listing.locator("[data-row]").first).to_be_visible()
 
@@ -132,6 +147,7 @@ def test_secretariat_label_keeps_the_saved_pool_name(browser, app_base, role_sta
     with browser.new_context(storage_state=role_states["author"], viewport={"width": 1440, "height": 900}) as context:
         page = context.new_page()
         listing = open_recordings(page, app_base)
+        listing.get_by_test_id("more-filters-toggle").click()
         secretariat = listing.get_by_label("Sekretariat", exact=True)
         expect(secretariat).to_have_attribute("placeholder", "Alle Sekretariate")
         expect(listing.get_by_test_id("open-link").first).to_have_accessible_name(
@@ -151,6 +167,8 @@ def test_combined_filters_reset_and_open_template_step(browser, app_base, role_s
         page = context.new_page()
         listing = open_recordings(page, app_base)
         first = page.request.get(app_base + "/api/clinic/v1/recordings").json()["items"][0]
+        more_btn = listing.get_by_test_id("more-filters-toggle")
+        more_btn.click()
         period = listing.get_by_test_id("filter-period")
         period.select_option("custom")
         with page.expect_response(
@@ -181,6 +199,12 @@ def test_combined_filters_reset_and_open_template_step(browser, app_base, role_s
             "pool_id": [str(pool["id"])], "author_id": [str(author["id"])],
             "from": [first["day"]], "to": [first["day"]],
         }
+        expect(listing.get_by_test_id("more-filters-count")).to_have_text("Aktive Kriterien: 3")
+        more_btn.click()
+        expect(more_btn).to_have_attribute("aria-expanded", "false")
+        expect(listing.get_by_test_id("more-filters-count")).to_be_visible()
+        more_btn.click()
+        expect(more_btn).to_have_attribute("aria-expanded", "true")
         count = listing.get_by_test_id("total-count")
         expect(count).to_be_visible()
         expect(count).to_have_text("1")
@@ -237,6 +261,9 @@ def test_filters_keep_keyboard_access_on_a_narrow_desktop(browser, app_base, rol
         filters = listing.locator("#crv-role-filters")
         expect(filters).to_be_visible()
         expect(listing.get_by_test_id("filters-toggle")).to_have_count(0)
+        expect(listing.get_by_test_id("filter-search")).to_be_visible()
+        expect(listing.get_by_test_id("filter-status")).to_be_visible()
+        listing.get_by_test_id("more-filters-toggle").click()
         for name in FILTERS:
             expect(listing.get_by_test_id(f"filter-{name}")).to_be_visible()
         assert not measure(page, listing, "p01-narrow-desktop-filters")["horizontal_overflow"]
@@ -394,6 +421,7 @@ def test_recording_type_filter(browser, rt04_base, rt04_states, scenario, size, 
                 support.save_rendered_dom(page, stem.with_suffix(".html"))
             return
         control = listing.locator('select[data-testid="filter-type"]')
+        listing.get_by_test_id("more-filters-toggle").click()
         expect(control).to_be_visible()
         expect(control).to_have_value("")
         expect(control.locator('option[value=""]')).to_have_text("Alle")

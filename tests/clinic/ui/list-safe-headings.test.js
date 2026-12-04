@@ -40,7 +40,8 @@ describe('safe primary list headings', () => {
         expect(RecordingsView.template).not.toContain('r.reference');
         expect(WorklistView.template).toContain('<strong>{{ c.dictationLabel(item.row) }}</strong>');
         expect(WorklistView.template).toContain('class="cl-row-reference">{{ c.referenceLabel(item.row) }}');
-        expect(WorklistView.template).toContain('Arbeitsstand:');
+        expect(WorklistView.template).toContain('class="cl-sr-only">Arbeitsstand: </span>');
+        expect(WorklistView.template.match(/Arbeitsstand:/g)).toHaveLength(1);
         expect(WorklistView.template).toContain('Spracherkennung:');
         expect(WorklistView.template).toContain('Vollständige Diktatkennung');
         expect(RecordingsView.template).not.toContain('Vollständige Diktatkennung');

@@ -78,6 +78,30 @@ describe('freiwilliger OpenCloud-Export', () => {
         t.c.editFormat('md');
         expect(t.state).toMatchObject({ format: 'md', filename: 'Notiz.md' });
     });
+    it('schlägt für eine nicht freigegebene Fassung einen Namenszusatz vor und speichert trotzdem', async () => {
+        const t = setup();
+        t.doc.released = false;
+        await browse(t);
+        expect(t.state).toMatchObject({ unreleased: true, format: 'docx', filename: 'Bericht (nicht freigegeben).docx' });
+        expect(t.c.canSave()).toBe(true);
+        t.c.editFormat('md');
+        expect(t.state.filename).toBe('Bericht (nicht freigegeben).md');
+        t.state.filename = 'Bericht.md';
+        expect(t.c.canSave()).toBe(true);
+        t.request.mockResolvedValueOnce(ok({ state: 'saved', filename: 'Bericht.md', open_url: 'https://cloud.example/f/1' }));
+        await t.c.save();
+        expect(t.request).toHaveBeenLastCalledWith('/dictations/d1/document/v1/opencloud', { method: 'POST',
+            body: { folder_id: 'a', filename: 'Bericht.md', format: 'md', operation_id: 'op-1' } });
+        expect(t.state.page).toBe('saved');
+    });
+    it('lässt freigegebene Fassungen und Arten ohne Freigabe ohne Zusatz', async () => {
+        for (const released of [true, null, undefined]) {
+            const t = setup();
+            t.doc.released = released;
+            await browse(t);
+            expect(t.state).toMatchObject({ unreleased: false, filename: 'Bericht.docx' });
+        }
+    });
     it('sendet bei Doppelklick genau die bestätigte Version und das gewählte Format einmal', async () => {
         const t = setup();
         await browse(t);

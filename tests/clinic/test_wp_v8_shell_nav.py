@@ -101,6 +101,7 @@ def test_shell_without_sidebar_two_tabs_and_history(live_server, width, height):
             assert page.locator("[data-testid=nav-recordings]").get_attribute("aria-current") == "page"
 
             # Keep a typed filter of Aufnahmen, switch, come back by the tab and by history: state is kept.
+            page.locator("[data-testid=more-filters-toggle]").click()
             page.locator("[data-testid=filter-author]").fill("42")
             page.locator("[data-testid=nav-clinic-worklist]").click()
             worklist.wait_for(state="visible", timeout=30000)
