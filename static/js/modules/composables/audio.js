@@ -318,6 +318,21 @@ export function useAudio(state, utils) {
 
     // Silent audio for iOS wake lock alternative
     let silentAudio = null;
+    let wakeLockGeneration = 0;
+    let dismissIosWakeLockToast = null;
+
+    const clearIosWakeLockToast = () => {
+        if (typeof dismissIosWakeLockToast === 'function') {
+            dismissIosWakeLockToast();
+        }
+        dismissIosWakeLockToast = null;
+    };
+
+    // Bind wake-lock outcomes and the iOS warning toast to the active recording take.
+    const invalidateWakeLock = () => {
+        wakeLockGeneration += 1;
+        clearIosWakeLockToast();
+    };
 
     // Create silent audio using data URL (1 second of silence)
     const createSilentAudio = () => {
@@ -332,15 +347,23 @@ export function useAudio(state, utils) {
     };
 
     // Start iOS wake lock (play silent audio)
-    const startiOSWakeLock = async () => {
+    const startiOSWakeLock = async (token = wakeLockGeneration) => {
         try {
             const audio = createSilentAudio();
             await audio.play();
+            if (token !== wakeLockGeneration || !isRecording.value) {
+                if (!isRecording.value) stopiOSWakeLock();
+                return false;
+            }
+            clearIosWakeLockToast();
             console.log('[iOS Wake Lock] Silent audio playing to prevent sleep');
             return true;
         } catch (error) {
             console.warn('[iOS Wake Lock] Failed to start silent audio:', error);
-            showToast((utils.t && utils.t('toasts.iosWakeLockUnreliable')) || 'The screen may lock on iOS. Keep it on while you record.', 'warning');
+            if (token !== wakeLockGeneration || !isRecording.value) return false;
+            clearIosWakeLockToast();
+            const dismiss = showToast((utils.t && utils.t('toasts.iosWakeLockUnreliable')) || 'The screen may lock on iOS. Keep it on while you record.', 'warning');
+            if (typeof dismiss === 'function') dismissIosWakeLockToast = dismiss;
             return false;
         }
     };
@@ -356,15 +379,21 @@ export function useAudio(state, utils) {
 
     // Acquire wake lock to prevent screen from sleeping during recording
     const acquireWakeLock = async (quiet = false) => {
+        const token = wakeLockGeneration;
         // iOS doesn't support Wake Lock API - use silent audio instead
         if (isiOS()) {
-            return await startiOSWakeLock();
+            return await startiOSWakeLock(token);
         }
 
         // Android/Desktop: use native Wake Lock API
         try {
             if ('wakeLock' in navigator) {
-                wakeLock.value = await navigator.wakeLock.request('screen');
+                const lock = await navigator.wakeLock.request('screen');
+                if (token !== wakeLockGeneration || !isRecording.value) {
+                    try { await lock.release(); } catch (_) {}
+                    return false;
+                }
+                wakeLock.value = lock;
                 console.log('[WakeLock] Acquired - screen will stay awake during recording');
 
                 // Listen for wake lock release
@@ -375,12 +404,14 @@ export function useAudio(state, utils) {
                 return true;
             } else {
                 console.warn('[WakeLock] Wake Lock API not supported');
-                if (!quiet) showToast((utils.t && utils.t('toasts.screenMaySleep')) || 'Screen may sleep during recording', 'info');
+                if (!quiet && token === wakeLockGeneration && isRecording.value) {
+                    showToast((utils.t && utils.t('toasts.screenMaySleep')) || 'Screen may sleep during recording', 'info');
+                }
                 return false;
             }
         } catch (err) {
             console.warn('[WakeLock] Could not acquire:', err.message);
-            if (quiet) return false;
+            if (quiet || token !== wakeLockGeneration || !isRecording.value) return false;
             if (err.name === 'NotAllowedError') {
                 showToast((utils.t && utils.t('toasts.wakeLockPermissionDenied')) || 'Screen lock permission denied', 'warning');
             } else if (err.name === 'NotSupportedError') {
@@ -392,6 +423,7 @@ export function useAudio(state, utils) {
 
     // Release wake lock
     const releaseWakeLock = async () => {
+        invalidateWakeLock();
         // iOS: stop silent audio
         if (isiOS()) {
             stopiOSWakeLock();
@@ -429,9 +461,10 @@ export function useAudio(state, utils) {
     const handleVisibilityChange = async () => {
         if (document.visibilityState === 'visible' && isRecording.value) {
             console.log('[Visibility] Page visible, re-acquiring wake lock');
+            const token = wakeLockGeneration;
             const quiet = isClinicRecordingView();
             const acquired = await acquireWakeLock(quiet);
-            if (acquired && !quiet) {
+            if (acquired && !quiet && token === wakeLockGeneration && isRecording.value) {
                 showToast((utils.t && utils.t('toasts.recordingResumedScreenAwake')) || 'Recording resumed. The screen stays on.', 'success');
             }
         } else if (document.visibilityState === 'hidden' && isRecording.value) {
@@ -1103,6 +1136,7 @@ export function useAudio(state, utils) {
             clinicElapsedMs = recordingTime.value * 1000;
             clinicActiveSince = performance.now();
             isRecording.value = true;
+            invalidateWakeLock();
             // Switch to recording view immediately so pending wake-lock/notification awaits don't block Safari rendering
             if (!clinicTake && !isClinicRecordingView()) currentView.value = 'recording';
             // Dismiss the upload modal while the recording view is on
@@ -1244,6 +1278,7 @@ export function useAudio(state, utils) {
             mediaRecorder.value.stop();
             if (clinicActiveSince !== null) updateClinicElapsed(true);
             isRecording.value = false;
+            invalidateWakeLock();
             if (isPaused) isPaused.value = false;
             _detachVideoPreview();
 
