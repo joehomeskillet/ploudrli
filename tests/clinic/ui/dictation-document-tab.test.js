@@ -312,7 +312,7 @@ describe('cards instead of tabs', () => {
         expect(priv).toMatch(/@has-document="state.hasDocument = \$event"/);
         expect(priv).toMatch(/:class="\{ primary: !state.hasDocument \}"[^>]*>?[\s\S]{0,200}Text herunterladen/);
         expect(priv).toMatch(/doc\.value\.confirmLeave\(\)/);
-        expect(priv).toMatch(/@click="back\(\)">← Zurück zu Aufnahmen/);
+        expect(priv).toMatch(/@click="back\(\)"><i data-clinic-icon="back" aria-hidden="true"><\/i> Zurück zu Aufnahmen/);
         const ui = read('static/js/clinic/document-ui.js');
         expect(ui).not.toMatch(/compose-correction/);
         expect(ui).not.toMatch(/role="tab/);

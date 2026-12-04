@@ -33,6 +33,7 @@
  *   liveViewActions(state)  the buttons for a state.
  */
 
+import { RECORDER_ICON_KEYS } from './recordings-ui.js';
 import { createClinicApiClient } from './api-client.js';
 import { LiveTransfer } from './live-transfer-ui.js';
 import { FOCUS_INDICATOR, surfaceFor } from './tokens.js';
@@ -97,12 +98,12 @@ const NOTES = Object.freeze({
     restored: 'Die gespeicherten Sätze wurden geladen.',
 });
 
-/** Inline SVG paths (24x24) of the live actions shown as icon buttons. The other actions stay text buttons. */
-const ICON_PATHS = Object.freeze({
-    start: 'M12 5a7 7 0 1 0 0 14a7 7 0 0 0 0-14z',
-    pause: 'M7 5h3v14H7z M14 5h3v14h-3z',
-    continueRecording: 'M8 5l11 7-11 7z',
-    stop: 'M6 6h12v12H6z',
+/** Semantische Symbole für die bestehenden Aufnahmeknöpfe. */
+const LIVE_ICON_KEYS = Object.freeze({
+    start: RECORDER_ICON_KEYS.start,
+    pause: RECORDER_ICON_KEYS.pause,
+    continueRecording: RECORDER_ICON_KEYS.resume,
+    stop: RECORDER_ICON_KEYS.stop,
 });
 
 const LIVE = '/api/clinic/v1/live';
@@ -786,12 +787,12 @@ const LiveBody = {
         });
         return { c, state, actions, pending, confirmed, local, controlsPinned, toggleControlsPin, handoffLocked, submitted, openCorrection,
             cleared, restoreButton, workspaceTitle, transferContext, finishTransfer, restoreWorkspace,
-            showHandoff, handoffReady, FOCUS, DISABLED, box, TEXT, ICON_PATHS,
+            showHandoff, handoffReady, FOCUS, DISABLED, box, TEXT, LIVE_ICON_KEYS,
             client, userId, controls, reviewOpen, dismissReview, SessionVocabularyReview, LiveHandoff, LiveFloatControl };
     },
     template: `
 <section class="clinic-live-view v8-page" data-testid="clinic-live-view" aria-labelledby="clv-title" :data-phase="state.phase" style="width: 100%; max-width: 1440px; margin-inline: auto">
-  <nav v-if="!draftTitle" class="breadcrumb" aria-label="Pfad"><span>Ploudrli</span><span aria-hidden="true">›</span><span>{{ TEXT.eyebrow }}</span><span aria-hidden="true">›</span><span aria-current="page">{{ TEXT.title }}</span></nav>
+  <nav v-if="!draftTitle" class="breadcrumb" aria-label="Pfad"><span>Ploudrli</span><i data-clinic-icon="breadcrumb" aria-hidden="true"></i><span>{{ TEXT.eyebrow }}</span><i data-clinic-icon="breadcrumb" aria-hidden="true"></i><span aria-current="page">{{ TEXT.title }}</span></nav>
   <div v-if="!draftTitle" class="pagehead">
     <div>
       <h1 id="clv-title" style="${H1}">{{ TEXT.title }}</h1>
@@ -840,7 +841,7 @@ const LiveBody = {
                   :class="{ primary: (a.id === 'start' && !showHandoff) || a.id === 'continueRecording' || a.id === 'reconnect' }"
                   :style="[FOCUS, (a.disabled || pending || handoffLocked || reviewOpen || draftBusy) ? DISABLED : null]"
                   :disabled="a.disabled || pending || handoffLocked || reviewOpen || draftBusy" :data-action="a.id" @click="c[a.id]()">
-            <svg v-if="ICON_PATHS[a.id]" viewBox="0 0 24 24" width="19" height="19" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true" focusable="false"><path :d="ICON_PATHS[a.id]"></path></svg>
+            <svg v-if="LIVE_ICON_KEYS[a.id]" width="19" height="19" :data-clinic-icon="LIVE_ICON_KEYS[a.id]" aria-hidden="true" focusable="false"></svg>
             {{ a.label }}
           </button>
         </template>

@@ -15,7 +15,7 @@
         <div class="ph-sheet__head">
             <h3 class="ph-sheet__title" dir="auto" v-text="{{ title }}"></h3>
             <button type="button" class="ph-ib" data-phone-sheet-close @click="closePhoneSheet()" :aria-label="t('buttons.close')" :title="t('buttons.close')">
-                <i class="fas fa-times" aria-hidden="true"></i>
+                <i data-clinic-icon="close" aria-hidden="true"></i>
             </button>
         </div>
         {%- endif %}

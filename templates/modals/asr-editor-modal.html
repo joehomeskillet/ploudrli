@@ -9,10 +9,10 @@
         <div class="modal-header">
             <h3 class="modal-title" v-text="t('modal.editAsrTranscription')"></h3>
             <span v-if="asrEditorSaveFlash" class="pill-status pill-status--success">
-                <i class="fas fa-check-circle"></i>
+                <i data-clinic-icon="success" aria-hidden="true"></i>
                 <span v-text="t('asrEditor.saved')"></span>
             </span>
-            <button @click="closeAsrEditorModal()" class="modal-close ml-auto" :title="t('buttons.close')" :aria-label="t('buttons.close')"><i class="fas fa-times"></i></button>
+            <button @click="closeAsrEditorModal()" class="modal-close ml-auto" :title="t('buttons.close')" :aria-label="t('buttons.close')"><i data-clinic-icon="close" aria-hidden="true"></i></button>
         </div>
 
         <!-- Audio Player Section -->
@@ -20,7 +20,7 @@
             <!-- Show message if audio has been deleted -->
             <div v-if="selectedRecording.audio_deleted_at"
                  class="bg-[var(--bg-tertiary)] border border-[var(--border-primary)] text-[var(--text-secondary)] px-4 py-3 rounded-lg flex items-center gap-2 text-sm">
-                <i class="fas fa-info-circle"></i>
+                <i data-clinic-icon="information" aria-hidden="true"></i>
                 <span v-text="t('help.audioDeletedMessage')"></span>
             </div>
             <!-- Custom Audio Player (Independent from main player) -->
@@ -39,7 +39,7 @@
                 <button @click="$refs.asrEditorAudioRef?.paused ? $refs.asrEditorAudioRef.play() : $refs.asrEditorAudioRef.pause()"
                         class="w-10 h-10 flex items-center justify-center rounded-full bg-[var(--bg-accent)] hover:bg-[var(--bg-accent-hover)] text-white transition-all flex-shrink-0 shadow-sm"
                         :title="modalAudioIsPlaying ? t('tooltips.pause') : t('tooltips.play')">
-                    <i :class="modalAudioIsPlaying ? 'fas fa-pause' : 'fas fa-play'" class="text-sm" :style="!modalAudioIsPlaying ? 'margin-left: 2px' : ''"></i>
+                    <i aria-hidden="true" :data-clinic-icon="modalAudioIsPlaying ? 'pause-playback' : 'play'" class="text-sm" ></i>
                 </button>
                 <!-- Time -->
                 <div class="flex flex-col items-end flex-shrink-0 leading-none">
@@ -58,7 +58,7 @@
                     <button @click="$refs.asrEditorAudioRef && ($refs.asrEditorAudioRef.muted = !$refs.asrEditorAudioRef.muted)"
                             class="w-8 h-8 flex items-center justify-center rounded hover:bg-[var(--bg-tertiary)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-all"
                             :title="t('tooltips.mute')" :aria-label="t('tooltips.mute')">
-                        <i :class="playerVolume === 0 ? 'fas fa-volume-mute' : 'fas fa-volume-up'" class="text-sm"></i>
+                        <i aria-hidden="true" :data-clinic-icon="playerVolume === 0 ? 'mute' : 'volume-high'" class="text-sm"></i>
                     </button>
                     <input type="range" min="0" max="1" step="0.05" :value="playerVolume"
                            @input="(e) => { if ($refs.asrEditorAudioRef) $refs.asrEditorAudioRef.volume = parseFloat(e.target.value); }"
@@ -88,11 +88,11 @@
 
         <div class="asr-editor-footer">
             <span v-if="asrEditorDirty" class="asr-editor-footer__status" data-asr-dirty>
-                <i class="fas fa-circle text-[6px]" aria-hidden="true"></i>
+                <i class="text-xs" data-clinic-icon="unsaved" aria-hidden="true"></i>
                 <span v-text="t('asrEditor.unsaved')"></span>
             </span>
             <span v-else class="asr-editor-footer__status asr-editor-footer__status--hint">
-                <i class="fas fa-keyboard text-[10px]" aria-hidden="true"></i>
+                <i class="text-xs" data-clinic-icon="keyboard" aria-hidden="true"></i>
                 <span v-text="t('asrEditor.ctrlSHint')"></span>
             </span>
             <!-- The checkbox of the Identify Speakers dialog, with its server route
@@ -106,7 +106,7 @@
             <div class="asr-editor-footer__actions">
                 <button @click="closeAsrEditorModal()" class="btn btn--ghost" v-text="t('common.cancel')"></button>
                 <button @click="saveAsrTranscription(true)" class="btn btn--ghost" data-asr-action="save" :disabled="asrEditorSaving" :title="t('asrEditor.saveWithoutClosing')">
-                    <i class="fas fa-save text-xs"></i>
+                    <i class="text-xs" data-clinic-icon="save" aria-hidden="true"></i>
                     <span v-text="t('common.save')"></span>
                 </button>
                 <button @click="saveAsrTranscription(false)" class="btn btn--primary" data-asr-action="save-close" :disabled="asrEditorSaving" v-text="t('asrEditor.saveAndClose')"></button>

@@ -105,7 +105,8 @@ def test_header_menus(browser, app_base, role_states, commit, path, role, size, 
         expect(account.locator("[data-notifications-toggle]")).to_be_focused()
         expect(status).to_be_visible()
         expect(status).to_have_attribute("href", "/#/offline")
-        link = pages.get_by_role("menuitem", name="Neue Aufnahme")
+        expect(pages.get_by_role("menuitem", name="Neue Aufnahme")).to_have_count(0)
+        link = pages.get_by_role("menuitem", name="Live-Diktat")
         _contrast(status.locator("span"), account)
         _contrast(account.locator(".v8-group").first, account)
         link.hover()
@@ -142,7 +143,10 @@ def test_header_menus(browser, app_base, role_states, commit, path, role, size, 
 
         support.assert_label_floor(page, stem + "_account")
         if path == "/":
-            link.click()
+            avatar.click()
+            start = page.get_by_test_id("start-recording")
+            expect(start).to_be_visible()
+            start.click()
             expect(page).to_have_url(f"{app_base}/#/neu")
             expect(account).to_be_hidden()
         assert not errors, errors

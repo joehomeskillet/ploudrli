@@ -14,7 +14,7 @@
         button.setAttribute('aria-pressed', show ? 'true' : 'false');
         button.setAttribute('aria-label', show ? LABEL_HIDE : LABEL_SHOW);
         var icon = button.querySelector('i');
-        if (icon) icon.className = show ? 'fas fa-eye-slash' : 'fas fa-eye';
+        if (icon) icon.dataset.clinicIcon = show ? 'hide-password' : 'show-password';
     }
 
     document.addEventListener('click', function (event) {

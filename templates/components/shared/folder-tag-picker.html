@@ -10,13 +10,13 @@
 <div v-if="foldersEnabled" class="mt-4">
     <div class="flex items-center justify-between mb-2">
         <label class="block text-sm font-medium text-[var(--text-secondary)]">
-            <i class="fas fa-folder mr-1"
+            <i class="mr-1" data-clinic-icon="folder" aria-hidden="true"
                :style="{ color: selectedFolderId ? getFolderMarkColor(selectedFolderId) : 'var(--text-muted)' }"></i>
             ${ t('form.folder') }
         </label>
         <button @click="createFolderFromUpload"
                 class="inline-flex items-center gap-1 px-2 py-0.5 text-xs rounded border border-[var(--border-secondary)] text-[var(--text-accent)] hover:border-[var(--border-focus)] hover:bg-[var(--bg-secondary)] transition-colors">
-            <i class="fas fa-plus" style="font-size: 9px;"></i>
+            <i class="text-xs" data-clinic-icon="add" aria-hidden="true"></i>
             <span v-text="t('form.newFolderOption')"></span>
         </button>
     </div>
@@ -28,16 +28,16 @@
                 ${ folderOptionLabel(folder) }
             </option>
         </select>
-        <i class="fas fa-folder absolute left-2.5 top-1/2 transform -translate-y-1/2 pointer-events-none"
+        <i class="absolute left-2.5 top-1/2 transform -translate-y-1/2 pointer-events-none" data-clinic-icon="folder" aria-hidden="true"
            :style="{ color: selectedFolderId ? getFolderMarkColor(selectedFolderId) : 'var(--text-muted)' }"></i>
-        <i class="fas fa-chevron-down absolute right-2.5 top-1/2 transform -translate-y-1/2 text-[var(--text-muted)] pointer-events-none" style="font-size: 10px;"></i>
+        <i class="absolute right-2.5 top-1/2 transform -translate-y-1/2 text-[var(--text-muted)] pointer-events-none text-xs" data-clinic-icon="expand-section" aria-hidden="true"></i>
     </div>
     <p v-if="selectedFolderId && getFolderById(selectedFolderId)?.custom_prompt" class="text-xs text-[var(--text-muted)] mt-1">
-        <i class="fas fa-info-circle mr-1 text-[var(--text-accent)]"></i>
+        <i class="mr-1 text-[var(--text-accent)]" data-clinic-icon="information" aria-hidden="true"></i>
         ${ t('help.folderHasCustomPrompt') }
     </p>
     <p v-if="availableFolders.length === 0" class="text-xs text-[var(--text-muted)] mt-1">
-        <i class="fas fa-info-circle mr-1"></i>
+        <i class="mr-1" data-clinic-icon="information" aria-hidden="true"></i>
         <a href="/account#folders" class="text-[var(--text-accent)] hover:underline">${ t('help.createFolders') }</a> ${ t('help.toOrganizeRecordings') }
     </p>
 </div>
@@ -46,12 +46,12 @@
 <div class="mt-4">
     <div class="flex items-center justify-between mb-2">
         <label class="block text-sm font-medium text-[var(--text-secondary)]">
-            <i class="fas fa-tags mr-1 text-[var(--text-muted)]"></i>
+            <i class="mr-1 text-[var(--text-muted)]" data-clinic-icon="tags" aria-hidden="true"></i>
             ${ t('tags.title') }
         </label>
         <button @click="createTagFromUploadSearch"
                 class="inline-flex items-center gap-1 px-2 py-0.5 text-xs rounded border border-[var(--border-secondary)] text-[var(--text-accent)] hover:border-[var(--border-focus)] hover:bg-[var(--bg-secondary)] transition-colors">
-            <i class="fas fa-plus" style="font-size: 9px;"></i>
+            <i class="text-xs" data-clinic-icon="add" aria-hidden="true"></i>
             <span v-text="t('help.newTag')"></span>
         </button>
     </div>
@@ -78,18 +78,18 @@
                       :style="{ backgroundColor: tag.color, color: getContrastTextColor(tag.color) }"
                       :title="t('tooltips.tagDragToReorder', { name: tag.group_id ? t('tooltips.groupLabel', { name: tag.group_name }) : tag.name })">
                     <span class="opacity-75 mr-0.5 text-[9px]">${index + 1}.</span>
-                    <i v-if="tag.group_id" class="fas fa-users mr-1 text-[9px]"></i>
+                    <i v-if="tag.group_id" class="mr-1 text-xs" data-clinic-icon="people" aria-hidden="true"></i>
                     <span v-if="tag.group_id" class="opacity-75">${tag.group_name}: </span>
                     <span>${tag.name}</span>
                     <button @click.stop="removeTagFromSelection(tag.id)"
                             class="ml-1 hover:opacity-100 opacity-70">
-                        <i class="fas fa-times" style="font-size: 9px;"></i>
+                        <i class="text-xs" data-clinic-icon="remove" aria-hidden="true"></i>
                     </button>
                 </span>
             </div>
         </div>
         <p class="text-[10px] text-[var(--text-muted)] mt-0.5">
-            <i class="fas fa-grip-vertical mr-0.5" style="font-size: 9px;"></i>
+            <i class="mr-0.5 text-xs" data-clinic-icon="move" aria-hidden="true"></i>
             ${ t('help.dragToReorder') } &bull; ${ t('help.firstTagDefaultsApplied') }
         </p>
     </div>
@@ -104,11 +104,11 @@
                        type="text"
                        :placeholder="t('tagsModal.searchTags')"
                        class="w-full px-2 py-1 pl-6 text-xs bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-primary)] rounded focus:outline-none focus:ring-1 focus:ring-[var(--ring-focus)]">
-                <i class="fas fa-search absolute left-2 top-1/2 transform -translate-y-1/2 text-[var(--text-muted)]" style="font-size: 9px;"></i>
+                <i class="absolute left-2 top-1/2 transform -translate-y-1/2 text-[var(--text-muted)] text-xs" data-clinic-icon="search" aria-hidden="true"></i>
                 <button v-if="uploadTagSearchFilter"
                         @click="uploadTagSearchFilter = ''"
                         class="absolute right-2 top-1/2 transform -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)]">
-                    <i class="fas fa-times" style="font-size: 9px;"></i>
+                    <i class="text-xs" data-clinic-icon="close" aria-hidden="true"></i>
                 </button>
             </div>
         </div>
@@ -123,25 +123,25 @@
                         @click="addTagToSelection(tag.id)"
                         class="group flex items-center justify-between px-1.5 py-1 rounded border border-[var(--border-secondary)] hover:border-[var(--border-focus)] bg-[var(--bg-primary)] hover:bg-[var(--bg-secondary)] transition-all">
                     <div class="flex items-center gap-1 min-w-0">
-                        <i v-if="tag.group_id" class="fas fa-users flex-shrink-0" style="font-size: 9px;" :style="{ color: tag.color || '#6B7280' }"></i>
+                        <i v-if="tag.group_id" class="flex-shrink-0 text-xs" data-clinic-icon="people" aria-hidden="true" v-bind="{ style: { color: tag.color || 'var(--ui-text-muted)' } }"></i>
                         <span v-else class="w-2 h-2 rounded-full flex-shrink-0"
                               :style="{ backgroundColor: tag.color || '#6B7280' }"></span>
                         <span class="text-[11px] text-[var(--text-primary)] truncate">
                             <span v-if="tag.group_id" class="opacity-75">${tag.group_name}: </span>${tag.name}
                         </span>
                     </div>
-                    <i class="fas fa-plus text-[var(--text-muted)] group-hover:text-[var(--text-accent)] transition-colors" style="font-size: 9px;"></i>
+                    <i class="text-[var(--text-muted)] group-hover:text-[var(--text-accent)] transition-colors text-xs" data-clinic-icon="add" aria-hidden="true"></i>
                 </button>
             </div>
         </div>
         <div v-else class="py-2 text-center">
             <p class="text-[11px] text-[var(--text-muted)]">
-                <i class="fas fa-search mr-1" style="font-size: 9px;"></i>
+                <i class="mr-1 text-xs" data-clinic-icon="search" aria-hidden="true"></i>
                 ${ t('help.noMatchingTags') }
             </p>
             <button @click="createTagFromUploadSearch"
                     class="mt-1.5 inline-flex items-center gap-1 px-2 py-1 text-[11px] rounded border border-[var(--border-secondary)] hover:border-[var(--border-focus)] bg-[var(--bg-primary)] hover:bg-[var(--bg-secondary)] text-[var(--text-accent)] transition-all">
-                <i class="fas fa-plus" style="font-size: 9px;"></i>
+                <i class="text-xs" data-clinic-icon="add" aria-hidden="true"></i>
                 <span v-text="uploadTagSearchFilter ? t('help.createTagNamed', { name: uploadTagSearchFilter }) : t('help.newTag')"></span>
             </button>
         </div>
@@ -150,24 +150,24 @@
     <div v-else-if="availableTags.length === 0"
          class="p-2 bg-[var(--bg-tertiary)] rounded-md border border-[var(--border-secondary)]">
         <p class="text-xs text-[var(--text-muted)] text-center">
-            <i class="fas fa-info-circle mr-1" style="font-size: 10px;"></i>
+            <i class="mr-1 text-xs" data-clinic-icon="information" aria-hidden="true"></i>
             <span v-text="t('help.noTagsCreated')"></span> <button @click="createTagFromUploadSearch" class="text-[var(--text-accent)] hover:underline" v-text="t('help.createTags')"></button>
         </p>
     </div>
     <div v-else class="p-2 bg-[var(--bg-tertiary)] rounded-md border border-[var(--border-secondary)]">
         <p class="text-xs text-[var(--text-muted)] text-center">
-            <i class="fas fa-check-circle mr-1" style="font-size: 10px;"></i>
+            <i class="mr-1 text-xs" data-clinic-icon="success" aria-hidden="true"></i>
             ${ t('help.allTagsSelected') }
         </p>
     </div>
 
     <p v-if="selectedTags.some(tag => tag.custom_prompt)" class="text-xs text-[var(--text-muted)] mt-1">
-        <i class="fas fa-info-circle mr-1 text-[var(--text-accent)]"></i>
+        <i class="mr-1 text-[var(--text-accent)]" data-clinic-icon="information" aria-hidden="true"></i>
         ${ t('help.selectedTagsCustomPrompts') }
     </p>
     <p v-if="selectedTags.length > 0 && connectorSupportsDiarization && selectedTags.some(tag => tag.default_language || tag.default_min_speakers || tag.default_max_speakers || tag.default_hotwords || tag.default_initial_prompt)"
        class="text-xs text-[var(--text-muted)] mt-1">
-        <i class="fas fa-cog mr-1 text-[var(--text-accent)]"></i>
+        <i class="mr-1 text-[var(--text-accent)]" data-clinic-icon="settings" aria-hidden="true"></i>
         ${ t('help.firstTagAsrSettings') } ${selectedTags[0].name}
     </p>
 </div>

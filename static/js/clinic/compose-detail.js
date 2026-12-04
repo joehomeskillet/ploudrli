@@ -633,7 +633,7 @@ const DetailBody = {
 <slot name="chrome" :show-tabs="returnToEditor || status !== 'loading'" />
 <section ref="root" class="v8-page clinic-detail-view" data-testid="clinic-detail-view" aria-labelledby="cdv-title" :aria-busy="status === 'loading' ? 'true' : 'false'" @keydown="onHistoryKey($event)">
   <div v-if="!shellBack" class="record-backbar">
-    <button type="button" class="back-link" data-testid="back" @click="goBack()">← {{ TEXT.back }}</button>
+    <button type="button" class="back-link" data-testid="back" @click="goBack()"><i data-clinic-icon="back" aria-hidden="true"></i> {{ TEXT.back }}</button>
   </div>
 
   <p v-if="status === 'loading' && !c.data.value" role="status" aria-live="polite" class="note" data-testid="loading-state">{{ TEXT.loading }}</p>

@@ -505,11 +505,6 @@ export function createAdminPoolsController(options) {
 }
 
 // Line icons of the V8 prototype (03_Prototyp/assets/ui.css icon set); decorative, the buttons carry the labels.
-const ICON = (path) => '<svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' + path + '"/></svg>';
-const ICONS = Object.freeze({
-    edit: ICON('m15 4 5 5M4 20l4-1L21 6l-4-4L4 15z'),
-    restart: ICON('M3 11a9 9 0 1 1 2 7M3 4v7h7'),
-});
 
 export const ADMIN_POOLS_TEMPLATE = `
 <section class="clinic-admin-pools-view v8-page v8-admin-page" data-testid="clinic-admin-pools-view" aria-labelledby="cap-title" @keydown="c.onKey($event)">
@@ -549,7 +544,7 @@ export const ADMIN_POOLS_TEMPLATE = `
           <label for="cap-filter">{{ c.text.search }}</label>
           <input id="cap-filter" type="search" autocomplete="off" :placeholder="c.text.searchPlaceholder" v-model="c.state.filter" data-testid="pool-filter">
         </div>
-        <span class="tool-wrap"><button type="button" class="icon-button" :aria-label="c.text.resetFilter" :title="c.text.resetFilter" data-testid="pool-filter-reset" @click="c.state.filter = ''">${ICONS.restart}</button></span>
+        <span class="tool-wrap"><button type="button" class="icon-button" :aria-label="c.text.resetFilter" :title="c.text.resetFilter" data-testid="pool-filter-reset" @click="c.state.filter = ''"><svg class="ui-icon" data-clinic-icon="clear-filter" aria-hidden="true" focusable="false"></svg></button></span>
       </div>
       <p class="result-count" aria-live="polite" data-testid="pool-count">{{ c.countText() }}</p>
       <p v-if="!c.selected() && c.visibleRows().length" class="hint" data-testid="detail-panel">{{ c.text.noSelection }}</p>
@@ -574,7 +569,7 @@ export const ADMIN_POOLS_TEMPLATE = `
                         :aria-label="c.text.edit + ': ' + p.name"
                         :aria-current="c.state.selectedId === p.id ? 'true' : 'false'" :data-id="p.id"
                         @click="c.select(p.id); $nextTick(() => $refs.details?.focus())">
-                   ${ICONS.edit}
+                   <svg class="ui-icon" data-clinic-icon="edit" aria-hidden="true" focusable="false"></svg>
                 </button>
               </td>
             </tr>

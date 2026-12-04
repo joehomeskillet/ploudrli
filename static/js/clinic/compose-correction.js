@@ -1412,44 +1412,10 @@ export function createCorrectionViewController(options) {
     };
 }
 
-/** Icon paths of the V8 symbol set (24x24 grid, stroke icons). Static markup, never built from data. */
-const ICON_PATHS = Object.freeze({
-    snippet: '<path d="M14 3H5v18h14V8zM14 3v5h5M8 12h8M8 16h6"/>',
-    'arrow-left': '<path d="M20 12H4m6-6-6 6 6 6"/>',
-    undo: '<path d="M9 5 4 10l5 5M4 10h9a6 6 0 0 1 0 12" transform="translate(0 -2)"/>',
-    redo: '<path d="m15 5 5 5-5 5m5-5h-9a6 6 0 0 0 0 12" transform="translate(0 -2)"/>',
-    paragraph: '<path d="M13 4v16m5-16v16M20 4H9a5 5 0 0 0 0 10h4"/>',
-    marker: '<path d="M6 21V4m0 0c4-4 8 4 12 0v10c-4 4-8-4-12 0"/>',
-    search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',
-    replace: '<path d="M4 6h13l-3-3m3 3-3 3M20 18H7l3-3m-3 3 3 3M5 11v2m14-2v2"/>',
-    'upper-case': '<path d="m3 19 5-14 5 14M5 14h6m7 3V7m-3 3 3-3 3 3"/>',
-    'lower-case': '<path d="M11 11v8m0-4a4 4 0 1 0-8 0 4 4 0 0 0 8 0m7-8v10m-3-3 3 3 3-3"/>',
-    'font-down': '<path d="m3 19 6-14 6 14M5 14h8m4-2h5"/>',
-    'font-up': '<path d="m2 19 6-14 6 14M4 14h8m4-2h6m-3-3v6"/>',
-    focus: '<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/>',
-    unfocus: '<path d="M3 8h5V3m13 5h-5V3M8 21v-5H3m13 5v-5h5"/>',
-    keyboard: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M5 9h1m3 0h1m3 0h1m3 0h1M5 12h1m3 0h1m3 0h1m3 0h1M7 16h10"/>',
-    save: '<path d="M4 3h13l3 3v15H4zM8 3v6h8V3M8 21v-7h8v7"/>',
-    previous: '<path d="m15 5-7 7 7 7"/>',
-    next: '<path d="m9 5 7 7-7 7"/>',
-    close: '<path d="m6 6 12 12M18 6 6 18"/>',
-    highlight: '<path d="m8 13 7-9 5 4-7 9zM8 13l-3 6h6M3 22h18M13 6l5 4"/>',
-    'follow-word': '<path d="M4 5h9M4 10h7M4 15h9m4-12v16m-4-4 4 4 4-4M4 21h7"/>',
-    refresh: '<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>',
-    users: '<circle cx="9" cy="8" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6m2 4a5 5 0 0 1 3 5"/>',
-    settings: '<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/>',
-    'move-player': '<path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3m12-6 3 3-3 3"/>',
-    target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>'
-});
-
-/** One inline SVG icon of the V8 set; decorative (aria-hidden), the button carries the accessible name. */
-const UiIcon = {
-    name: 'ClinicUiIcon',
+// The surrounding control supplies the accessible name.
+const ClinicUiIcon = {
     props: { name: { type: String, required: true } },
-    setup(props) {
-        return { markup: () => ICON_PATHS[props.name] || '' };
-    },
-    template: '<svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" v-html="markup()"></svg>',
+    template: '<svg class="ui-icon" :data-clinic-icon="name" aria-hidden="true" focusable="false"></svg>',
 };
 
 /**
@@ -1585,7 +1551,7 @@ const BODY_PROPS = {
 /** Inner body: one instance per dictation. The outer view re-keys it, which disposes everything. */
 export const CorrectionBody = {
     name: 'ClinicCorrectionBody',
-    components: { DictationSummary, CorrectionAudioPanel, CorrectionWaveform, AudioMarkers, PlaybackTempo, PlaybackGain, UiIcon, FinishOptions },
+    components: { DictationSummary, CorrectionAudioPanel, CorrectionWaveform, AudioMarkers, PlaybackTempo, PlaybackGain, ClinicUiIcon, FinishOptions },
     directives: { tip: vTip },
     props: BODY_PROPS,
     emits: ['close', 'again'],
@@ -2494,7 +2460,7 @@ export const CorrectionBody = {
     <div class="head-actions">
       <slot name="back-action" :close="c.close">
         <button type="button" class="button" :style="FOCUS" data-testid="close" @click="c.close()">
-          <UiIcon name="arrow-left" /><span>{{ TEXT.toWorklist }}</span>
+          <ClinicUiIcon name="back" /><span>{{ TEXT.toWorklist }}</span>
         </button>
       </slot>
     </div>
@@ -2528,7 +2494,7 @@ export const CorrectionBody = {
   <section class="editor-workspace" :class="{ 'is-focus': focusMode }" :data-dirty="dirty ? 'true' : 'false'" :aria-label="TEXT.workspace">
     <div class="editor-heading">
       <div class="document-title">
-        <UiIcon name="snippet" />
+        <ClinicUiIcon name="document" />
         <h2 style="font-weight: 700; color: var(--v8-text)">{{ TEXT.dictation }}</h2>
         <details v-if="!authorView && (currentUser?.role === 'admin' || currentUser?.is_admin === true)" class="document-id">
           <summary :title="dictationId"><span aria-hidden="true">{{ formatDictationReference(dictationId) }}</span><span class="sr-only">Vollständige Diktatkennung {{ dictationId }}</span></summary>
@@ -2538,19 +2504,19 @@ export const CorrectionBody = {
       <div class="context-tools">
         <span class="tool-wrap" v-tip="{ label: TEXT.ctxAssignment }">
           <button type="button" class="icon-button" :style="FOCUS" :disabled="!ready" :aria-label="TEXT.ctxAssignment" :aria-expanded="String(drawer === 'assignment')"
-                  aria-haspopup="dialog" aria-controls="ccv-drawer" data-context-toggle="assignment" @click="toggleDrawer('assignment', $event.currentTarget)"><UiIcon name="users" /><span>{{ TEXT.ctxAssignmentShort }}</span></button>
+                  aria-haspopup="dialog" aria-controls="ccv-drawer" data-context-toggle="assignment" @click="toggleDrawer('assignment', $event.currentTarget)"><ClinicUiIcon name="assignment" /><span>{{ TEXT.ctxAssignmentShort }}</span></button>
         </span>
         <span class="tool-wrap" v-tip="{ label: TEXT.ctxMarks }">
           <button type="button" class="icon-button" :style="FOCUS" :disabled="!ready" :aria-label="TEXT.ctxMarks" :aria-expanded="String(drawer === 'marks')"
-                  aria-haspopup="dialog" aria-controls="ccv-drawer" data-context-toggle="marks" @click="toggleDrawer('marks', $event.currentTarget)"><UiIcon name="marker" /><span>{{ TEXT.ctxMarksShort }}</span></button>
+                  aria-haspopup="dialog" aria-controls="ccv-drawer" data-context-toggle="marks" @click="toggleDrawer('marks', $event.currentTarget)"><ClinicUiIcon name="marks" /><span>{{ TEXT.ctxMarksShort }}</span></button>
         </span>
         <span class="tool-wrap" v-tip="{ label: TEXT.ctxOptions }">
           <button type="button" class="icon-button" :style="FOCUS" :disabled="!ready" :aria-label="TEXT.ctxOptions" :aria-expanded="String(drawer === 'options')"
-                  aria-haspopup="dialog" aria-controls="ccv-drawer" data-context-toggle="options" @click="toggleDrawer('options', $event.currentTarget)"><UiIcon name="settings" /><span>{{ TEXT.ctxOptionsShort }}</span></button>
+                  aria-haspopup="dialog" aria-controls="ccv-drawer" data-context-toggle="options" @click="toggleDrawer('options', $event.currentTarget)"><ClinicUiIcon name="options" /><span>{{ TEXT.ctxOptionsShort }}</span></button>
         </span>
         <span class="tool-wrap" v-tip="{ label: TEXT.reload }">
           <button type="button" class="icon-button" :style="FOCUS" :disabled="loading || reloadBusy || Boolean(fileAction)" :aria-label="TEXT.reload"
-                  data-testid="reload" @click="requestReload"><UiIcon name="refresh" /><span>{{ TEXT.reload }}</span></button>
+                  data-testid="reload" @click="requestReload"><ClinicUiIcon name="reload" /><span>{{ TEXT.reload }}</span></button>
         </span>
       </div>
     </div>
@@ -2625,11 +2591,11 @@ export const CorrectionBody = {
             <button type="button" class="icon-button player-move" :style="FOCUS" data-testid="player-move"
                     aria-label="Player verschieben" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Home Escape"
                     @pointerdown="startMove" @pointermove="movePlayer" @pointerup="endMove"
-                    @pointercancel="endMove" @lostpointercapture="endMove" @keydown="playerPositionKey"><UiIcon name="move-player" /></button>
+                    @pointercancel="endMove" @lostpointercapture="endMove" @keydown="playerPositionKey"><ClinicUiIcon name="move-player" /></button>
           </span>
           <span class="tool-wrap player-reset" v-tip="{ label: 'Playerposition zurücksetzen' }">
             <button type="button" class="icon-button" :style="FOCUS" data-testid="player-reset"
-                    aria-label="Playerposition zurücksetzen" @click="resetPlayer(); $event.currentTarget.closest('.player-placement').querySelector('.player-move').focus({ preventScroll: true })"><UiIcon name="refresh" /></button>
+                    aria-label="Playerposition zurücksetzen" @click="resetPlayer(); $event.currentTarget.closest('.player-placement').querySelector('.player-move').focus({ preventScroll: true })"><ClinicUiIcon name="reset-player" /></button>
           </span>
         </span>
         <audio preload="metadata" hidden :ref="bindEditorAudio" :src="audio.status === 'ready' ? audio.src : null" :aria-label="TEXT.audio"></audio>
@@ -2637,11 +2603,11 @@ export const CorrectionBody = {
         <span class="word-sync-controls">
           <span class="tool-wrap" v-tip="{ label: highlightOn ? TEXT.highlightOn : TEXT.highlightOff }">
             <button type="button" class="icon-button" :style="FOCUS" :aria-pressed="String(highlightOn)" :aria-label="highlightOn ? TEXT.highlightOn : TEXT.highlightOff"
-                    data-testid="highlight-toggle" @click="highlightOn = !highlightOn"><UiIcon name="highlight" /></button>
+                    data-testid="highlight-toggle" @click="highlightOn = !highlightOn"><ClinicUiIcon name="highlight" /></button>
           </span>
           <span class="tool-wrap" v-tip="{ label: TEXT.follow }">
             <button type="button" class="icon-button" :style="FOCUS" :aria-pressed="String(followOn)" :aria-label="TEXT.follow"
-                    data-testid="follow-toggle" @click="followOn = !followOn"><UiIcon name="follow-word" /></button>
+                    data-testid="follow-toggle" @click="followOn = !followOn"><ClinicUiIcon name="follow-word" /></button>
           </span>
         </span>
       </div>
@@ -2658,29 +2624,29 @@ export const CorrectionBody = {
         <div class="editorbar symbol-toolbar" role="toolbar" :aria-label="TEXT.toolbar" data-testid="toolbar">
           <div class="toolbar-group">
             <span class="tool-wrap" v-tip="{ label: TEXT.undo, keys: undoKeys() }"><button type="button" class="icon-button" :style="FOCUS" :aria-label="TEXT.undo"
-                    :aria-disabled="historyState.canUndo ? null : 'true'" data-tool="undo" @click="historyAction('undo')"><UiIcon name="undo" /><span class="tool-caption">{{ TEXT.undo }}</span></button></span>
+                    :aria-disabled="historyState.canUndo ? null : 'true'" data-tool="undo" @click="historyAction('undo')"><ClinicUiIcon name="undo" /><span class="tool-caption">{{ TEXT.undo }}</span></button></span>
             <span class="tool-wrap" v-tip="{ label: TEXT.redo, keys: redoKeys() }"><button type="button" class="icon-button" :style="FOCUS" :aria-label="TEXT.redo"
-                    :aria-disabled="historyState.canRedo ? null : 'true'" data-tool="redo" @click="historyAction('redo')"><UiIcon name="redo" /></button></span>
+                    :aria-disabled="historyState.canRedo ? null : 'true'" data-tool="redo" @click="historyAction('redo')"><ClinicUiIcon name="redo" /></button></span>
           </div>
           <div class="toolbar-group">
             <span class="tool-wrap" v-tip="{ label: TEXT.paragraph, keys: 'Strg/Cmd+Eingabe' }"><button type="button" class="icon-button" :style="FOCUS" :aria-label="TEXT.paragraph"
-                    :disabled="documentMode && (!canEdit || !currentRun)" data-tool="paragraph" @click="insertParagraph()"><UiIcon name="paragraph" /></button></span>
+                    :disabled="documentMode && (!canEdit || !currentRun)" data-tool="paragraph" @click="insertParagraph()"><ClinicUiIcon name="paragraph" /></button></span>
             <span class="tool-wrap" v-tip="{ label: TEXT.markerTip, keys: 'Strg/Cmd+Umschalt+M' }"><button type="button" class="icon-button" :style="FOCUS" :aria-label="TEXT.marker"
-                    aria-disabled="true" data-tool="marker" @click="tb.insertMarker()"><UiIcon name="marker" /></button></span>
+                    aria-disabled="true" data-tool="marker" @click="tb.insertMarker()"><ClinicUiIcon name="add-marker" /></button></span>
             <span class="tool-wrap" v-tip="{ label: TEXT.templateMenu }"><button type="button" class="icon-button" :style="FOCUS" :aria-label="TEXT.templateMenu"
-                    :aria-expanded="String(templatesOpen)" aria-haspopup="dialog" :aria-controls="templatesOpen ? 'ccv-templates' : null" :disabled="!canEdit" data-tool="template" @click="toggleChoice($event.currentTarget)"><UiIcon name="snippet" /></button></span>
+                    :aria-expanded="String(templatesOpen)" aria-haspopup="dialog" :aria-controls="templatesOpen ? 'ccv-templates' : null" :disabled="!canEdit" data-tool="template" @click="toggleChoice($event.currentTarget)"><ClinicUiIcon name="snippet" /></button></span>
           </div>
           <div class="toolbar-group">
             <span class="tool-wrap" v-tip="{ label: TEXT.find, keys: 'Strg/Cmd+F' }"><button type="button" class="icon-button" :style="FOCUS" :aria-label="TEXT.find"
-                    :aria-expanded="String(tbState.searchOpen)" data-tool="search" @click="tb.toggleSearch()"><UiIcon name="search" /></button></span>
+                    :aria-expanded="String(tbState.searchOpen)" data-tool="search" @click="tb.toggleSearch()"><ClinicUiIcon name="search" /></button></span>
             <span class="tool-wrap" v-tip="{ label: TEXT.replace }"><button type="button" class="icon-button" :style="FOCUS" :aria-label="TEXT.replace"
-                    :aria-expanded="String(tbState.searchOpen)" data-tool="replace" @click="tb.openSearch()"><UiIcon name="replace" /></button></span>
+                    :aria-expanded="String(tbState.searchOpen)" data-tool="replace" @click="tb.openSearch()"><ClinicUiIcon name="replace" /></button></span>
           </div>
           <div class="toolbar-group">
             <span class="tool-wrap" v-tip="{ label: TEXT.upperCase }"><button type="button" class="icon-button" :style="FOCUS" :aria-label="TEXT.upperCase"
-                    :disabled="!canEdit" data-tool="upper-case" @mousedown.left.prevent @click="onSelectionCase('upper')"><UiIcon name="upper-case" /></button></span>
+                    :disabled="!canEdit" data-tool="upper-case" @mousedown.left.prevent @click="onSelectionCase('upper')"><ClinicUiIcon name="upper-case" /></button></span>
             <span class="tool-wrap" v-tip="{ label: TEXT.lowerCase }"><button type="button" class="icon-button" :style="FOCUS" :aria-label="TEXT.lowerCase"
-                    :disabled="!canEdit" data-tool="lower-case" @mousedown.left.prevent @click="onSelectionCase('lower')"><UiIcon name="lower-case" /></button></span>
+                    :disabled="!canEdit" data-tool="lower-case" @mousedown.left.prevent @click="onSelectionCase('lower')"><ClinicUiIcon name="lower-case" /></button></span>
           </div>
           <div v-if="documentMode" class="toolbar-group document-tools">
             <span v-for="format in FORMATS" :key="format" class="tool-wrap" v-tip="{ label: formatName(format) }">
@@ -2693,26 +2659,26 @@ export const CorrectionBody = {
           </div>
           <div v-if="documentMode" class="toolbar-group document-tools">
             <span class="tool-wrap" v-tip="{ label: TEXT.moveUp }"><button type="button" class="icon-button" :style="FOCUS" :aria-label="TEXT.moveUp"
-                    :disabled="!canEdit || selectedNodeIndex < 1" data-tool="move-up" @click="moveParagraph(-1)">↑</button></span>
+                    :disabled="!canEdit || selectedNodeIndex < 1" data-tool="move-up" @click="moveParagraph(-1)"><svg class="ui-icon" data-clinic-icon="move-up" aria-hidden="true" focusable="false"></svg></button></span>
             <span class="tool-wrap" v-tip="{ label: TEXT.moveDown }"><button type="button" class="icon-button" :style="FOCUS" :aria-label="TEXT.moveDown"
-                    :disabled="!canEdit || selectedNodeIndex < 0 || selectedNodeIndex >= doc.doc.value.nodes.length - 1" data-tool="move-down" @click="moveParagraph(1)">↓</button></span>
+                    :disabled="!canEdit || selectedNodeIndex < 0 || selectedNodeIndex >= doc.doc.value.nodes.length - 1" data-tool="move-down" @click="moveParagraph(1)"><svg class="ui-icon" data-clinic-icon="move-down" aria-hidden="true" focusable="false"></svg></button></span>
           </div>
           <div class="toolbar-group font-group">
             <span class="tool-wrap" v-tip="{ label: TEXT.fontDown }"><button type="button" class="icon-button" :style="FOCUS" :aria-label="TEXT.fontDown"
-                    :aria-disabled="tbState.fontMin ? 'true' : null" data-tool="fontDown" @click="tb.fontDown()"><UiIcon name="font-down" /></button></span>
+                    :aria-disabled="tbState.fontMin ? 'true' : null" data-tool="fontDown" @click="tb.fontDown()"><ClinicUiIcon name="font-down" /></button></span>
             <span class="font-size" role="status" data-testid="font-size">{{ fontPx }} px</span>
             <span class="tool-wrap" v-tip="{ label: TEXT.fontUp }"><button type="button" class="icon-button" :style="FOCUS" :aria-label="TEXT.fontUp"
-                    :aria-disabled="tbState.fontMax ? 'true' : null" data-tool="fontUp" @click="tb.fontUp()"><UiIcon name="font-up" /></button></span>
+                    :aria-disabled="tbState.fontMax ? 'true' : null" data-tool="fontUp" @click="tb.fontUp()"><ClinicUiIcon name="font-up" /></button></span>
           </div>
           <span class="toolbar-spacer"></span>
           <div class="toolbar-group">
             <span class="tool-wrap" v-tip="{ label: focusMode ? TEXT.focusOff : TEXT.focusOn }"><button type="button" class="icon-button" :style="FOCUS" :aria-label="focusMode ? TEXT.focusOff : TEXT.focusOn"
-                    :aria-pressed="String(focusMode)" data-tool="focus" @click="tb.toggleFocus()"><UiIcon :name="focusMode ? 'unfocus' : 'focus'" /></button></span>
+                    :aria-pressed="String(focusMode)" data-tool="focus" @click="tb.toggleFocus()"><ClinicUiIcon :name="focusMode ? 'exit-focus' : 'focus'" /></button></span>
             <span class="tool-wrap" v-tip="{ label: TEXT.shortcuts, keys: 'F1' }"><button type="button" class="icon-button" :style="FOCUS" :aria-label="TEXT.shortcuts"
-                    :aria-expanded="String(shortcutsOpen)" data-tool="shortcuts" @click="shortcutsOpen = !shortcutsOpen; closeChoice(undefined, true)"><UiIcon name="keyboard" /></button></span>
+                    :aria-expanded="String(shortcutsOpen)" data-tool="shortcuts" @click="shortcutsOpen = !shortcutsOpen; closeChoice(undefined, true)"><ClinicUiIcon name="keyboard" /></button></span>
             <span class="tool-wrap" v-tip="{ label: TEXT.save, keys: 'Strg/Cmd+S' }"><button type="button" class="icon-button save-button" :class="{ 'has-changes': dirty }" :style="FOCUS"
                     :aria-label="dirty ? TEXT.saveDirty : TEXT.save"
-                    :disabled="saveState === 'saving' || saveState === 'saved' || Boolean(fileAction)" data-testid="save" @click="c.save()"><UiIcon name="save" /><span class="tool-caption">{{ TEXT.save }}</span></button></span>
+                    :disabled="saveState === 'saving' || saveState === 'saved' || Boolean(fileAction)" data-testid="save" @click="c.save()"><ClinicUiIcon name="save" /><span class="tool-caption">{{ TEXT.save }}</span></button></span>
           </div>
         </div>
 
@@ -2721,9 +2687,9 @@ export const CorrectionBody = {
             <input type="text" :aria-label="TEXT.query" :placeholder="TEXT.query" :value="tbState.query" data-testid="search-query" @input="onQuery" @keydown="onFindKeydown">
             <label class="case-option"><input type="checkbox" :checked="tbState.caseSensitive" data-testid="search-case" @change="onCase"> {{ TEXT.caseSensitive }}</label>
             <span class="find-count" role="status" data-testid="search-count">{{ countLabel() }}</span>
-            <span class="tool-wrap" v-tip="{ label: TEXT.prev }"><button type="button" class="icon-button" :style="FOCUS" :aria-label="TEXT.prev" @click="tb.step(-1)"><UiIcon name="previous" /></button></span>
-            <span class="tool-wrap" v-tip="{ label: TEXT.next }"><button type="button" class="icon-button" :style="FOCUS" :aria-label="TEXT.next" @click="tb.step(1)"><UiIcon name="next" /></button></span>
-            <span class="tool-wrap" v-tip="{ label: TEXT.closeSearch }"><button type="button" class="icon-button" :style="FOCUS" :aria-label="TEXT.closeSearch" @click="tb.closeSearch()"><UiIcon name="close" /></button></span>
+            <span class="tool-wrap" v-tip="{ label: TEXT.prev }"><button type="button" class="icon-button" :aria-label="TEXT.prev" @click="tb.step(-1)"><ClinicUiIcon name="previous" /></button></span>
+            <span class="tool-wrap" v-tip="{ label: TEXT.next }"><button type="button" class="icon-button" :aria-label="TEXT.next" @click="tb.step(1)"><ClinicUiIcon name="next" /></button></span>
+            <span class="tool-wrap" v-tip="{ label: TEXT.closeSearch }"><button type="button" class="icon-button" :aria-label="TEXT.closeSearch" @click="tb.closeSearch()"><ClinicUiIcon name="close" /></button></span>
           </div>
           <div class="replace-row">
             <input type="text" :aria-label="TEXT.replacement" :placeholder="TEXT.replacement" :value="tbState.replacement" data-testid="search-replacement" @input="onReplacement">
@@ -2735,7 +2701,7 @@ export const CorrectionBody = {
         <div v-if="shortcutsOpen" class="editor-popover shortcut-popover" role="dialog" :aria-label="TEXT.shortcuts">
           <div class="popover-heading">
             <strong>{{ TEXT.shortcuts }}</strong>
-            <span class="tool-wrap" v-tip="{ label: TEXT.shortcutsClose }"><button type="button" class="icon-button" :style="FOCUS" :aria-label="TEXT.shortcutsClose" @click="shortcutsOpen = false"><UiIcon name="close" /></button></span>
+            <span class="tool-wrap" v-tip="{ label: TEXT.shortcutsClose }"><button type="button" class="icon-button" :aria-label="TEXT.shortcutsClose" @click="shortcutsOpen = false"><ClinicUiIcon name="close" /></button></span>
           </div>
           <dl class="shortcut-list">
             <div v-for="row in SHORTCUTS" :key="row[0]"><dt>{{ row[0] }}</dt><dd><kbd>{{ row[1] }}</kbd></dd></div>
@@ -2931,7 +2897,7 @@ export const CorrectionBody = {
     <div class="dialoghead">
       <h2>{{ drawerTitle() }}</h2>
       <span class="tool-wrap" v-tip="{ label: TEXT.closeContext }">
-        <button type="button" class="icon-button" :style="FOCUS" :aria-label="TEXT.closeContext" ref="drawerClose" data-testid="drawer-close" @click="closeDrawer"><UiIcon name="close" /></button>
+        <button type="button" class="icon-button" :aria-label="TEXT.closeContext" ref="drawerClose" data-testid="drawer-close" @click="closeDrawer"><ClinicUiIcon name="close" /></button>
       </span>
     </div>
     <div v-show="!drawer || drawer === 'assignment'" style="display: grid; gap: 14px; min-width: 0">

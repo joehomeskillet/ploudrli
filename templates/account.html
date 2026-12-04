@@ -323,21 +323,21 @@
                      also maps to horizontal scroll. -->
                 <div class="tabs-scroller flex-shrink-0" data-tabs-scroller>
                     <button type="button" class="tabs-scroller__nav tabs-scroller__nav--left" aria-label="Nach links scrollen" data-i18n-aria-label="account.scrollTabsLeft">
-                        <i class="fas fa-chevron-left"></i>
+                        <i data-clinic-icon="previous" aria-hidden="true"></i>
                     </button>
                 <nav class="tabs px-3 sm:px-4" aria-label="Registerkarten" data-i18n-aria-label="account.tabsLabel" id="tabs-container">
                     <button type="button" id="tab-account" class="tab is-active" aria-controls="content-account" aria-pressed="true">
-                        <i class="fas fa-user-circle" aria-hidden="true"></i><span>Konto</span>
+                        <i data-clinic-icon="account" aria-hidden="true"></i><span>Konto</span>
                     </button>
                     <button type="button" id="tab-preferences" class="tab" aria-controls="content-preferences" aria-pressed="false">
-                        <i class="fas fa-sliders-h" aria-hidden="true"></i><span>Einstellungen</span>
+                        <i data-clinic-icon="settings" aria-hidden="true"></i><span>Einstellungen</span>
                     </button>
                     <button type="button" id="tab-about" class="tab" aria-controls="content-about" aria-pressed="false">
-                        <i class="fas fa-info-circle" aria-hidden="true"></i><span data-i18n="accountTabs.about">Über</span>
+                        <i data-clinic-icon="information" aria-hidden="true"></i><span data-i18n="accountTabs.about">Über</span>
                     </button>
                 </nav>
                     <button type="button" class="tabs-scroller__nav tabs-scroller__nav--right" aria-label="Nach rechts scrollen" data-i18n-aria-label="account.scrollTabsRight">
-                        <i class="fas fa-chevron-right"></i>
+                        <i data-clinic-icon="next" aria-hidden="true"></i>
                     </button>
                 </div>
 
@@ -378,7 +378,7 @@
                         <section id="account-password" class="bg-[var(--bg-tertiary)] p-4 rounded-lg border border-[var(--border-primary)] space-y-3" aria-labelledby="account-password-title">
                             <h3 id="account-password-title" class="text-lg font-medium text-[var(--text-secondary)]">Passwort</h3>
                             <button id="changePasswordBtn" type="button" class="btn btn--ghost w-full sm:w-auto !min-h-12">
-                                <i class="fas fa-key" aria-hidden="true"></i><span>Passwort ändern</span>
+                                <i data-clinic-icon="password" aria-hidden="true"></i><span>Passwort ändern</span>
                             </button>
                         </section>
                         {% endif %}
@@ -405,7 +405,7 @@
                       </div><!-- /.tab-scroll -->
                       <div class="tab-footer">
                         <button type="submit" form="accountInfoForm" class="btn btn--primary !min-h-12">
-                            <i class="fas fa-save" aria-hidden="true"></i> <span>Speichern</span>
+                            <i data-clinic-icon="save" aria-hidden="true"></i> <span>Speichern</span>
                         </button>
                       </div>
                 </div>
@@ -422,11 +422,11 @@
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
                                 <label class="settings-choice">
                                     <input type="radio" name="settings_mode" value="light">
-                                    <i class="fas fa-sun" aria-hidden="true"></i><span>Hell</span>
+                                    <i data-clinic-icon="light" aria-hidden="true"></i><span>Hell</span>
                                 </label>
                                 <label class="settings-choice">
                                     <input type="radio" name="settings_mode" value="dark">
-                                    <i class="fas fa-moon" aria-hidden="true"></i><span>Dunkel</span>
+                                    <i data-clinic-icon="dark" aria-hidden="true"></i><span>Dunkel</span>
                                 </label>
                             </div>
                         </fieldset>
@@ -473,7 +473,7 @@
                             <div class="flex flex-wrap items-center justify-between gap-4">
                                 <h2 class="min-w-0">{{ brand_lockup('full') }}</h2>
                                 <span class="inline-flex items-center px-2.5 py-1 bg-[var(--bg-tertiary)] text-[var(--text-secondary)] rounded-md text-xs font-mono border border-[var(--border-primary)]">
-                                    <i class="fas fa-tag mr-1.5 text-[var(--text-muted)]"></i>
+                                    <i class="mr-1.5 text-[var(--text-muted)]" data-clinic-icon="tag" aria-hidden="true"></i>
                                     <span id="system-version" data-i18n="common.loading">Lädt…</span>
                                 </span>
                             </div>
@@ -521,13 +521,13 @@
                                        class="flex items-center gap-2 px-3 py-2 min-h-12 border border-[var(--border-secondary)] rounded-md hover:bg-[var(--bg-tertiary)] hover:border-[var(--border-accent)] transition-colors text-sm">
                                         <i class="fab fa-github text-base text-[var(--text-secondary)]" aria-hidden="true"></i>
                                         <span class="flex-1 text-[var(--text-primary)]">Quellcode von Ploudrli</span>
-                                        <i class="fas fa-external-link-alt text-xs text-[var(--text-muted)]" aria-hidden="true"></i>
+                                        <i class="text-xs text-[var(--text-muted)]" data-clinic-icon="open-external" aria-hidden="true"></i>
                                     </a>
                                     <a id="about-handbook-link" href="https://joehomeskillet.github.io/ploudrli/de/" target="_blank" rel="noopener noreferrer"
                                        class="flex items-center gap-2 px-3 py-2 min-h-12 border border-[var(--border-secondary)] rounded-md hover:bg-[var(--bg-tertiary)] hover:border-[var(--border-accent)] transition-colors text-sm">
-                                        <i class="fas fa-book text-base text-[var(--text-secondary)]" aria-hidden="true"></i>
+                                        <i class="text-base text-[var(--text-secondary)]" data-clinic-icon="resources" aria-hidden="true"></i>
                                         <span class="flex-1 text-[var(--text-primary)]">Handbuch</span>
-                                        <i class="fas fa-external-link-alt text-xs text-[var(--text-muted)]" aria-hidden="true"></i>
+                                        <i class="text-xs text-[var(--text-muted)]" data-clinic-icon="open-external" aria-hidden="true"></i>
                                     </a>
                                 </div>
                                 <p id="about-attribution" class="mt-4 text-xs text-[var(--text-muted)]">
@@ -562,7 +562,7 @@
             <form id="changePasswordForm" method="POST" action="{{ url_for('auth.change_password') }}" style="display: contents;">
                 <div class="modal-header">
                     <h3 id="change-password-title" class="modal-title" data-i18n="account.changePassword">Passwort ändern</h3>
-                    <button type="button" id="closeModalBtn" class="modal-close !min-h-12 !min-w-12" title="Schliessen" data-i18n-title="common.close" aria-label="Schliessen"><i class="fas fa-times" aria-hidden="true"></i></button>
+                    <button type="button" id="closeModalBtn" class="modal-close !min-h-12 !min-w-12" title="Schliessen" data-i18n-title="common.close" aria-label="Schliessen"><i data-clinic-icon="close" aria-hidden="true"></i></button>
                 </div>
                 <div class="modal-body space-y-4">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
@@ -887,7 +887,7 @@
             toast.style.cursor = 'pointer';
             toast.innerHTML = `
                 <div class="flex items-center">
-                    <i class="fas ${type === 'error' ? 'fa-exclamation-circle' : 'fa-check-circle'} mr-2"></i>
+                    <i class="mr-2" data-clinic-icon="${type === 'error' ? 'error' : 'success'}" aria-hidden="true"></i>
                     <span>${escapeHtml(message)}</span>
                 </div>
             `;

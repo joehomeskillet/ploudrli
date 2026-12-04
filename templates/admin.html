@@ -205,7 +205,7 @@
                                     :aria-pressed="statsDays === d"
                                     v-text="t('adminDashboard.statsPage.lastDays', { count: d })"></button>
                             <button @click="refreshStats" class="btn btn--sm btn--ghost min-h-12 min-w-12" :title="t('buttons.refresh')" :aria-label="t('buttons.refresh')">
-                                <i class="fas fa-sync-alt" :class="{ 'fa-spin': overviewLoading }"></i>
+                                <i data-clinic-icon="reload" aria-hidden="true" :class="{ 'fa-spin': overviewLoading }"></i>
                             </button>
                         </div>
                     </div>
@@ -400,7 +400,7 @@
                                         :aria-sort="statsSort.key === col.key ? (statsSort.dir > 0 ? 'ascending' : 'descending') : 'none'">
                                         <button type="button" @click="sortUsersBy(col.key)" class="btn btn--ghost cadm-stats-sort">
                                             <span v-text="col.label"></span>
-                                            <i class="fas text-[10px]" aria-hidden="true" :class="statsSort.key === col.key ? (statsSort.dir > 0 ? 'fa-sort-up' : 'fa-sort-down') : 'fa-sort opacity-40'"></i>
+                                            <i class="text-xs" aria-hidden="true" :data-clinic-icon="statsSort.key === col.key ? (statsSort.dir > 0 ? 'sort-up' : 'sort-down') : 'sort-idle'" :class="{ 'opacity-40': statsSort.key !== col.key }"></i>
                                         </button>
                                     </th>
                                 </tr>
@@ -409,7 +409,7 @@
                                 <tr v-for="u in sortedStatsUsers" :key="u.id" class="border-t border-[var(--border-primary)] first:border-t-0">
                                     <td class="py-2 px-3 font-medium text-[var(--text-primary)] whitespace-nowrap">
                                         <span v-text="u.username"></span>
-                                        <i v-if="(u.token_pct || 0) >= 80 || (u.minutes_pct || 0) >= 80 || (u.storage_pct || 0) >= 80" class="fas fa-exclamation-triangle ml-1.5"
+                                        <i v-if="(u.token_pct || 0) >= 80 || (u.minutes_pct || 0) >= 80 || (u.storage_pct || 0) >= 80" class="ml-1.5" data-clinic-icon="warning" aria-hidden="true"
                                            :class="(u.token_pct || 0) >= 100 || (u.minutes_pct || 0) >= 100 || (u.storage_pct || 0) >= 100 ? 'text-[var(--text-danger-strong)]' : 'text-[var(--text-warn-strong)]'"
                                            :title="t('adminDashboard.statsPage.nearBudget')"></i>
                                     </td>
@@ -572,7 +572,7 @@
                                         </div>
                                     </div>
                                     <button @click="editSetting(setting)" class="btn btn--quiet min-h-12 min-w-12 shrink-0" :title="t('buttons.editSetting')" :aria-label="t('buttons.editSetting')">
-                                        <i class="fas fa-edit"></i>
+                                        <i data-clinic-icon="edit" aria-hidden="true"></i>
                                     </button>
                                 </div>
                             </div>
@@ -580,7 +580,7 @@
                         
                         <div v-if="settings.length === 0" class="text-center py-8">
                             <div v-if="isLoadingSettings">
-                                <i class="fas fa-spinner fa-spin mr-2"></i> ${ t('adminDashboard.loadingSettings') }
+                                <i class="fa-spin mr-2" data-clinic-icon="loading" aria-hidden="true"></i> ${ t('adminDashboard.loadingSettings') }
                             </div>
                             <div v-else class="text-[var(--text-muted)]">
                                 ${ t('adminDashboard.noSettingsFound') }
@@ -781,7 +781,7 @@
                                 </template>
                                 <tr v-if="auditEvents.length === 0">
                                     <td colspan="6" class="px-4 py-4 text-center text-sm text-[var(--text-muted)]" data-audit-empty>
-                                        <span v-if="isLoadingAudit"><i class="fas fa-spinner fa-spin mr-2"></i>${ t('common.loading') }</span>
+                                        <span v-if="isLoadingAudit"><i class="fa-spin mr-2" data-clinic-icon="loading" aria-hidden="true"></i>${ t('common.loading') }</span>
                                         <span v-else-if="auditError">${ t('auditLog.loadFailed') }</span>
                                         <span v-else>${ t('auditLog.empty') }</span>
                                     </td>
@@ -825,7 +825,7 @@
             <div class="modal-panel modal-panel--md">
                 <div class="modal-header">
                     <h3 class="modal-title"><span v-if="editingSetting" v-text='({{ clinic_setting_labels | tojson }})[editingSetting.key] || getSettingLabel(editingSetting)'></span></h3>
-                    <button @click="showEditSettingModal = false" class="modal-close" title="Schliessen" aria-label="Schliessen"><i class="fas fa-times" aria-hidden="true"></i></button>
+                    <button @click="showEditSettingModal = false" class="modal-close" title="Schliessen" aria-label="Schliessen"><i data-clinic-icon="close" aria-hidden="true"></i></button>
                 </div>
 
                 <div v-if="editingSetting" class="modal-body space-y-4">
@@ -1238,22 +1238,22 @@
                     const o = overview.value && overview.value.overview;
                     if (!o) return [];
                     const cards = [
-                        { key: 'recordings', icon: 'fas fa-file-audio', label: _t('adminDashboard.statsPage.recordings'),
+                        { key: 'recordings', label: _t('adminDashboard.statsPage.recordings'),
                           value: o.recordings.current.toLocaleString(window.i18n?.getIntlLocale?.()), note: _change(o.recordings.current, o.recordings.previous) },
-                        { key: 'audio', icon: 'fas fa-microphone', label: _t('adminDashboard.statsPage.audioTranscribed'),
+                        { key: 'audio', label: _t('adminDashboard.statsPage.audioTranscribed'),
                           value: formatMinutes(o.audio_minutes.current), note: _change(o.audio_minutes.current, o.audio_minutes.previous) },
-                        { key: 'requests', icon: 'fas fa-comments', label: _t('adminDashboard.statsPage.aiRequests'),
+                        { key: 'requests', label: _t('adminDashboard.statsPage.aiRequests'),
                           value: o.ai_requests.current.toLocaleString(window.i18n?.getIntlLocale?.()), note: _change(o.ai_requests.current, o.ai_requests.previous) },
                     ];
                     if (!localModels()) cards.push(
-                        { key: 'cost', icon: 'fas fa-coins', label: _t('adminDashboard.statsPage.aiCost'),
+                        { key: 'cost', label: _t('adminDashboard.statsPage.aiCost'),
                           value: formatCost(o.ai_cost.current),
                           note: _change(o.ai_cost.current, o.ai_cost.previous) },
                     );
                     cards.push(
-                        { key: 'users', icon: 'fas fa-users', label: _t('adminDashboard.statsPage.activeUsers'),
+                        { key: 'users', label: _t('adminDashboard.statsPage.activeUsers'),
                           value: o.active_users.current.toLocaleString(window.i18n?.getIntlLocale?.()), note: _t('adminDashboard.statsPage.ofTotal', { total: o.active_users.total }) },
-                        { key: 'storage', icon: 'fas fa-database', label: _t('adminDashboard.totalStorage'),
+                        { key: 'storage', label: _t('adminDashboard.totalStorage'),
                           value: formatFileSize(o.storage), note: _t('adminDashboard.statsPage.allRecordings', { count: stats.value.total_recordings || 0 }) },
                     );
                     return cards;
@@ -2436,7 +2436,7 @@
         <button ref="navToggle" type="button" class="cadm-nav__item cadm-section-nav__toggle" data-testid="clinic-admin-nav-toggle"
                 :aria-expanded="navExpanded" aria-controls="clinic-admin-section-list" @click="navExpanded = !navExpanded">
           <span v-text="sectionLabel ? 'Bereich: ' + sectionLabel : 'Bereich wählen'"></span>
-          <i class="fas fa-chevron-down" aria-hidden="true"></i>
+          <i data-clinic-icon="expand-section" aria-hidden="true"></i>
         </button>
         <nav id="clinic-admin-section-list" class="cadm-nav" aria-label="Verwaltung" data-testid="clinic-v8-nav"
              @click="$event.target.closest('button.cadm-nav__item, a.cadm-nav__item') && closeNavigation()">

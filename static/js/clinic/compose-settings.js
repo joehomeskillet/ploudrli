@@ -891,7 +891,7 @@ function useSummaryTemplates(Vue, client) {
 export const SETTINGS_TEMPLATE = `
 <div class="clinic-settings-view v8-page ${HEADINGS} [&_button]:!min-h-12 [&_select]:!min-h-12 [&_select]:max-w-full">
   <nav class="breadcrumb" aria-label="Brotkrumennavigation">
-    <a href="#/aufnahmen">Ploudrli</a><span aria-hidden="true">›</span><span>{{ labels.eyebrow }}</span><span aria-hidden="true">›</span><span aria-current="page">{{ labels.title }}</span>
+    <a href="#/aufnahmen">Ploudrli</a><i data-clinic-icon="breadcrumb" aria-hidden="true"></i><span>{{ labels.eyebrow }}</span><i data-clinic-icon="breadcrumb" aria-hidden="true"></i><span aria-current="page">{{ labels.title }}</span>
   </nav>
   <div class="pagehead">
     <div>

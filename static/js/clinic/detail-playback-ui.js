@@ -89,10 +89,7 @@ export const DetailPlayback = {
         <template v-if="hasWave">
           <button ref="playButton" type="button" class="large-play" @click="toggle"
                   :aria-label="playing ? 'Wiedergabe pausieren' : 'Wiedergabe starten'">
-            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="currentColor">
-              <path v-if="playing" d="M6 5h4v14H6zm8 0h4v14h-4z" />
-              <path v-else d="M8 5v14l11-7z" />
-            </svg>
+            <svg width="22" height="22" :data-clinic-icon="playing ? 'pause-playback' : 'play'" aria-hidden="true" focusable="false"></svg>
           </button>
           <div class="player-body">
             <div class="p03-wave">
