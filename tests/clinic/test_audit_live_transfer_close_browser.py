@@ -144,9 +144,8 @@ def _capture(page: Page, support, label: str) -> None:
     page.evaluate("document.documentElement.classList.remove('dark')")
 
 
-def _copy_with_receipt(page: Page, choice: str, clipboard_format: str) -> None:
+def _copy_with_receipt(page: Page, choice: str) -> None:
     page.get_by_label('Nach dem Kopieren').select_option(choice)
-    page.get_by_label('Kopierformat').select_option(clipboard_format)
     with page.expect_event('dialog') as confirmed, page.expect_response(_prepared) as prepare, \
             page.expect_response(_reported) as report:
         page.once('dialog', _accept_confirm)
@@ -154,7 +153,7 @@ def _copy_with_receipt(page: Page, choice: str, clipboard_format: str) -> None:
     assert confirmed.value.type == 'confirm'
     start, done = prepare.value, report.value
     assert start.ok and done.ok
-    assert parse_qs(urlsplit(start.url).query)['format'] == [clipboard_format]
+    assert parse_qs(urlsplit(start.url).query)['format'] == ['plain']
     assert parse_qs(urlsplit(start.url).query)['live'] == ['1']
     assert parse_qs(urlsplit(done.url).query)['live'] == ['1']
     generation = start.json()['generation']
@@ -163,14 +162,7 @@ def _copy_with_receipt(page: Page, choice: str, clipboard_format: str) -> None:
     assert done.request.post_data_json == {'outcome': 'copied', 'generation': generation}
     assert done.json() == {'status': 'succeeded', 'generation': generation}
     assert page.evaluate('navigator.clipboard.readText()') == TEXT
-    if clipboard_format == 'formatted':
-        html = page.evaluate('''async () => {
-            const [item] = await navigator.clipboard.read();
-            return (await item.getType('text/html')).text();
-        }''')
-        assert '<strong>' in html and TEXT in html
-    else:
-        assert 'text/html' not in start.json()
+    assert 'text/html' not in start.json()
 
 
 def _accept_confirm(dialog: Dialog) -> None:
@@ -194,7 +186,6 @@ def test_live_copy_clear_and_close_preserve_saved_originals(live_shell) -> None:
     show = view.get_by_role('button', name='Freigegebene Fassung ausgeben', exact=True)
     copy = view.get_by_role('button', name='Text kopieren', exact=True)
     after = view.get_by_label('Nach dem Kopieren')
-    format_select = view.get_by_label('Kopierformat')
     picker = page.get_by_test_id('clinic-live-picker')
     requests = []
     page.on('request', lambda request: requests.append(request.url) if '/clipboard/' in request.url else None)
@@ -203,8 +194,9 @@ def test_live_copy_clear_and_close_preserve_saved_originals(live_shell) -> None:
     assert baseline.ok and baseline.body() == wav
     show.click()
     expect(copy).to_be_enabled()
-    expect(format_select).to_have_value('plain')
-    expect(format_select.locator('option')).to_have_text(['Nur Text', 'Mit Formatierung'])
+    expect(view.get_by_text('Der Text wird ohne Formatierung kopiert.', exact=True)).to_be_visible()
+    expect(view.get_by_label('Kopierformat')).to_have_count(0)
+    expect(view.get_by_text('Mit Formatierung', exact=True)).to_have_count(0)
     expect(after).to_have_value('none')
     expect(after.locator('option')).to_have_text(['Diktat offen lassen', 'Ansicht leeren', 'Diktat schliessen'])
     _capture(page, support, 'rows')
@@ -236,7 +228,7 @@ def test_live_copy_clear_and_close_preserve_saved_originals(live_shell) -> None:
     expect(copy).to_be_enabled()
     assert page.evaluate('navigator.clipboard.readText()') == 'Unveränderte Zwischenablage'
 
-    _copy_with_receipt(page, 'clear', 'plain')
+    _copy_with_receipt(page, 'clear')
     expect(workspace).to_be_hidden()
     expect(view.get_by_text('Die Ansicht ist leer. Das gespeicherte Diktat bleibt erhalten.', exact=True)).to_be_visible()
     restore = view.get_by_role('button', name='Diktat wieder anzeigen', exact=True)
@@ -253,8 +245,9 @@ def test_live_copy_clear_and_close_preserve_saved_originals(live_shell) -> None:
     show.click()
     expect(copy).to_be_enabled()
     expect(after).to_have_value('none')
-    expect(format_select).to_have_value('plain')
-    _copy_with_receipt(page, 'close', 'formatted')
+    expect(view.get_by_text('Der Text wird ohne Formatierung kopiert.', exact=True)).to_be_visible()
+    expect(view.get_by_label('Kopierformat')).to_have_count(0)
+    _copy_with_receipt(page, 'close')
     expect(picker).to_be_visible()
     expect(view).to_have_count(0)
     expect(picker.get_by_role('status').filter(has_text=CLIPBOARD_ONLY)).to_be_visible()
@@ -305,7 +298,8 @@ def test_unconfirmed_live_copy_does_not_clear_or_close(live_shell, receipt_fault
     expect(row).to_be_visible()
     expect(page.get_by_test_id('clinic-live-picker')).to_have_count(0)
     expect(view.get_by_role('button', name='Diktat wieder anzeigen', exact=True)).to_have_count(0)
-    expect(view.get_by_label('Kopierformat')).to_be_disabled()
+    expect(view.get_by_text('Der Text wird ohne Formatierung kopiert.', exact=True)).to_be_visible()
+    expect(view.get_by_label('Kopierformat')).to_have_count(0)
     expect(view.get_by_label('Nach dem Kopieren')).to_be_disabled()
     if receipt_fault == 'wrong_generation':
         view.get_by_role('button', name='Ausgabemöglichkeiten ausblenden', exact=True).click()

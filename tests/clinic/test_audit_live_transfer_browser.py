@@ -138,8 +138,6 @@ Vue.createApp({
                     _capture(page, 'rows')
                     hide.focus()
                     page.keyboard.press('Tab')
-                    expect(page.get_by_label('Kopierformat')).to_be_focused()
-                    page.keyboard.press('Tab')
                     expect(page.get_by_label('Nach dem Kopieren')).to_be_focused()
                     page.keyboard.press('Tab')
                     expect(copy).to_be_focused()
