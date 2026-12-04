@@ -9,6 +9,7 @@
  */
 
 import { surfaceFor } from './tokens.js';
+import { confirmDialog } from '../modules/utils/dialogs.js';
 
 export const LEASE_STATUSES = Object.freeze(['idle', 'acquiring', 'held', 'releasing', 'foreign', 'lost', 'error']);
 
@@ -242,8 +243,14 @@ export function createLeaseController(options) {
             emit();
             return snapshot();
         }
-        if (typeof globalThis.confirm === 'function'
-            && !globalThis.confirm('Die Bearbeitung von der anderen Person übernehmen?')) return snapshot();
+        // Asked only where a dialog exists, as before with the browser's confirm()
+        const canAsk = typeof globalThis.confirmDialog === 'function' || typeof globalThis.confirm === 'function';
+        if (canAsk && !await confirmDialog({
+            title: 'Bearbeitung übernehmen', message: 'Die Bearbeitung von der anderen Person übernehmen?',
+            confirmLabel: 'Übernehmen', cancelLabel: 'Abbrechen',
+        })) return snapshot();
+        // The lease may have changed while the question was open
+        if (disposed || status !== 'foreign') return snapshot();
         return requestLease('takeover');
     }
 

@@ -194,8 +194,9 @@ export const FinishOptions = {
     template: `
 <div class="v8-page" @keydown="onKeydown">
   <button type="button" class="button finish-options-trigger" :class="{ primary: primary && !c.state.step }" data-action="release" :disabled="disabled" :aria-describedby="describedBy" @click="open">Fertigstellen</button>
-  <dialog ref="dialog" class="panel" aria-label="Fertigstellen" style="position:fixed;inset:auto;top:16px;left:50%;right:auto;bottom:auto;transform:translateX(-50%);box-sizing:border-box;width:min(560px,calc(100vw - 32px));max-width:min(560px,calc(100vw - 32px));height:fit-content;max-height:calc(100dvh - 32px);margin:0;overflow:auto;overflow-wrap:break-word" @cancel.prevent="close">
-    <div class="dialoghead"><h2 ref="title" tabindex="-1">Fertigstellen</h2></div>
+  <dialog ref="dialog" class="clinic-dialog" aria-label="Fertigstellen" @cancel.prevent="close">
+    <header class="clinic-dialog__head"><div class="clinic-dialog__titles"><h2 class="clinic-dialog__title" ref="title" tabindex="-1">Fertigstellen</h2></div></header>
+    <div class="clinic-dialog__body">
     <template v-if="c.state.step === 'release'">
       <p class="hint">Der geprüfte Text und der Fallkontext werden abgeschlossen.</p>
       <fieldset :disabled="c.state.busy">
@@ -203,11 +204,6 @@ export const FinishOptions = {
         <p><label style="display:flex;align-items:flex-start;gap:8px;min-height:48px;max-width:100%"><input v-model="c.state.content" type="checkbox" style="flex:none;margin-top:0.35em"> Inhalt geprüft</label></p>
         <p><label style="display:flex;align-items:flex-start;gap:8px;min-height:48px;max-width:100%"><input v-model="c.state.context" type="checkbox" style="flex:none;margin-top:0.35em"> Fallkontext geprüft</label></p>
       </fieldset>
-      <div class="actions">
-        <button type="button" style="min-height:48px;max-width:100%;white-space:normal;overflow-wrap:break-word" :disabled="c.state.busy" @click="close">Abbrechen</button>
-        <button type="button" style="min-height:48px;max-width:100%;white-space:normal;overflow-wrap:break-word" :disabled="c.state.busy || !c.state.content || !c.state.context" @click="c.release(true)">Fertigstellen und Ausgabe wählen</button>
-        <button type="button" class="primary" style="min-height:48px;max-width:100%;white-space:normal;overflow-wrap:break-word" :disabled="c.state.busy || !c.state.content || !c.state.context" @click="c.release(false)">Ohne Ausgabe fertigstellen</button>
-      </div>
     </template>
     <template v-else-if="c.state.step">
       <p role="status">Das Diktat ist fertiggestellt.</p>
@@ -222,15 +218,22 @@ export const FinishOptions = {
       <p v-for="target in c.state.targets.filter(t => c.state.results[t.id])" :key="target.id" role="status">
         <strong>{{ target.label }}:</strong> {{ c.state.results[target.id].label }}
       </p>
-      <div class="actions">
-        <button type="button" style="min-height:48px;max-width:100%;white-space:normal;overflow-wrap:break-word" :class="{ primary: c.state.step !== 'output' || !c.state.targets.length }" :disabled="c.state.busy" @click="close">Schliessen</button>
-        <button v-if="c.state.step === 'output' && c.state.targets.length" type="button" class="primary"
-                style="min-height:48px;max-width:100%;white-space:normal;overflow-wrap:break-word"
-                :disabled="c.state.busy || !c.selectedTargets().length" @click="c.exportSelected">Bestätigte Ziele ausgeben</button>
-      </div>
     </template>
     <p v-if="c.state.busy" class="hint" role="status">Wird verarbeitet …</p>
     <p v-if="c.state.error" class="text-status error" role="alert">{{ c.state.error }}</p>
+    </div>
+    <footer v-if="c.state.step" class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+      <template v-if="c.state.step === 'release'">
+        <button type="button" class="button" :disabled="c.state.busy" @click="close">Abbrechen</button>
+        <button type="button" class="button" :disabled="c.state.busy || !c.state.content || !c.state.context" @click="c.release(true)">Fertigstellen und Ausgabe wählen</button>
+        <button type="button" class="button accent" :disabled="c.state.busy || !c.state.content || !c.state.context" @click="c.release(false)">Ohne Ausgabe fertigstellen</button>
+      </template>
+      <template v-else>
+        <button type="button" class="button" :class="{ accent: c.state.step !== 'output' || !c.state.targets.length }" :disabled="c.state.busy" @click="close">Schliessen</button>
+        <button v-if="c.state.step === 'output' && c.state.targets.length" type="button" class="button accent"
+                :disabled="c.state.busy || !c.selectedTargets().length" @click="c.exportSelected">Bestätigte Ziele ausgeben</button>
+      </template>
+    </div></footer>
   </dialog>
 </div>`,
 };

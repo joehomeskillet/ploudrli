@@ -116,11 +116,34 @@ Spalten: **Ist-Pfad** (Datei:Zeile) · **Soll laut DM** · **Wiederverwendung** 
 |---|---|---|---|
 | Aufnahmeansicht Desktop | `static/js/clinic/compose-recording.js` (2845 Z.; Fertig-Ansicht 1880-1952, Vorbereitung 1992 ff., Klassen `recorder-*`), `recorder-phases-ui.js` (646), `recorder-only.js`, `record-level-ui.js`; Kopf `index.html:133` (`header.topbar.recorder-header`) | Gemeinsame Basis für Desktop und Handy; Handy-Umfang bleibt Aufnahme (DM-19). Primär: `.recorder-primary` (1901, 1941, 1943). | Inline `style="${TOUCH}"` pro Knopf; Weitere Aufnahme/Beenden nicht über Tokens. Kein CC-05-Paket geplant (ausserhalb der sieben Zustände); nur durch CC-03 mitgezogen. |
 | Handy-Layout | `static/css/phone.css` (827 Z.), `templates/components/phone/*.html`, `composables/phone-layout.js` | Eigene `--ph-*`-Token, 8 Rohhex. Mobile-Test: `tests/clinic/browser/test_mobile_recorder_only.py`, `ui/recorder-only.test.js`. | Nicht anfassen ausser Token-Vererbung (DM-19). |
-| App-Dialog | `static/js/app-dialog.js` (Rollen `dialog`/`alertdialog`, `aria-modal`, Fokusfalle `trapIndex`), Bausteine `.modal-overlay/.modal-panel/.modal-header/.modal-body/.modal-footer/.modal-close` (`primitives.css:1049-1212`) | Einheitlicher Dialog für confirm/message/input. | `primitives-buttons.test.js:60-66` bindet `.modal-close` Rahmen/Fläche. |
-| OpenCloud-Ablage | `static/js/clinic/opencloud-save-dialog.js` (198 Z.; `<dialog class="panel oc-save-dialog">`; Ziel, Dateiname, Format, Rechtehinweis, «Kopie speichern», «In OpenCloud öffnen»), `opencloud-save.js`, CSS `clinic-lists.css:847-866` ff. | Erfüllt viele DM-20-Punkte (Zielpfad, Dateiname, Format, Kopie, Rechte). Primär `.button.accent`. | CSS liegt in `clinic-lists.css`, nicht in einer Dialogdatei; `details.oc-source` Inline. |
-| Metadaten-/Zuordnungsdialoge | `metadata-edit-ui.js`, `assign-ui.js`; Styles in `HOSTED_CSS:106-116` | Gleiches `.v8-ui`-Dialogmuster, `dialog` mit `border-radius 13px` (`clinic-v8.css:340`). | Radius 13 px statt 12 px (DM-07), Schatten Rohfarbe. |
+| Dialogstandard | **Owner 2026-12-04: Dialogstandard = OpenCloud-Speicherdialog.** Baustein `dialog.clinic-dialog` in `static/css/primitives.css` (Abschnitt «Dialog standard»): `clinic-dialog__head` (`__titles`, `__title`, `__subtitle`, optional `__close`), `__body` (Text, `__field`, `__banner`, `__error`), `__foot` mit `__actions`; `clinic-dialog--wide` für breite Inhalte. Geöffnet mit `showModal()` (Top-Layer, Hintergrund abgedunkelt). | Abbrechen zuerst, die eine Hauptaktion zuletzt und gefüllt (`.button.accent`, auf breitem Bildschirm rechts, auf dem Handy unten); jede Aktion `.button` mit Rahmen, mindestens 48 px, Fokusring 3 px; nur Theme-Tokens, also hell und dunkel gleich wie OpenCloud. Verwerfen o. ä. neben der Hauptaktion als `.button.danger`. Gilt für jedes neue Popup; kein eigenes Overlay, kein `confirm()`/`alert()`/`prompt()`. | Geprüft für jeden Dialog in `tests/clinic/browser/test_dialog_standard_browser.py` (Rahmen = OpenCloud, Knöpfe, Fokus, Escape, Handy) und `tests/clinic/ui/dialog-standard.test.js` (jede `<dialog>`-Stelle, kein natives confirm). |
+| App-Dialog | `static/js/app-dialog.js` (`window.confirmDialog/alertDialog/promptDialog`, Module über `static/js/modules/utils/dialogs.js`), seit 2026-12-04 als `<dialog class="clinic-dialog app-dialog">` im Dialogstandard; Rollen `dialog`/`alertdialog`, `aria-modal`, Fokusfalle `trapIndex`, Fokus zurück an den Auslöser | Einheitliche Rückfrage für alle früheren `confirm()`-Stellen (Änderungen verwerfen, Neu laden, Übernahme, Abmelden, Zurücksetzen, Löschen). `danger: true` setzt `role="alertdialog"` und `data-danger`. | Die Speakr-Bausteine `.modal-overlay/.modal-panel/…` (`primitives.css`) bleiben nur für die Upstream-Modale. |
+| OpenCloud-Ablage | `static/js/clinic/opencloud-save-dialog.js` (`<dialog class="clinic-dialog oc-save-dialog">`; Ziel, Dateiname, Format, Rechtehinweis, «Kopie speichern», «In OpenCloud öffnen»), `opencloud-save.js`; nur der eigene Inhalt (Ordnerliste, Felder, Ziel) in `clinic-lists.css` | Referenz des Dialogstandards; erfüllt viele DM-20-Punkte (Zielpfad, Dateiname, Format, Kopie, Rechte). Primär `.button.accent`. | Titel neu 600 statt 700 (DM-05, Baustein in `primitives.css`). |
+| Metadaten-/Zuordnungsdialoge | `metadata-edit-ui.js`, `assign-ui.js` im Dialogstandard | Felder als `clinic-dialog__field`. | `HOSTED_CSS` in `compose-worklist.js` enthält noch Regeln für `.clinic-metadata-dialog`/`.pool-dialog`; der Baustein überstimmt sie, Bereinigung mit dem nächsten Paket an `compose-worklist.js`. |
 | Modale Bibliothek (Upstream) | `templates/modals/*.html`, `templates/includes/organizer_modals.html` | Reste aus Speakr (Tailwind-Utilities, `text-xs`, `tag-modal-tab`). | Nicht Teil der sieben Zustände; Fremdlast, nur beobachten. |
 | Fehlerseiten | `templates/errors/*.html`, `static/css/clinic-errors.css` | Eigene `--error-*`-Tokens aus `--ui-*`. | Nicht Teil der sieben Zustände. |
+
+### 5.1 Dialoge im Klinik-UI (Inventar 2026-12-04, alle im Dialogstandard)
+
+| Dialog | Quelle | Hauptaktion |
+|---|---|---|
+| Kopie in OpenCloud speichern (Referenz) | `opencloud-save-dialog.js` | Kopie speichern |
+| Diktat zuweisen | `assign-ui.js` | Zuweisen |
+| Diktat wiederherstellen (Archiv) | `compose-archive.js` | Wiederherstellen |
+| Text neu laden? | `compose-correction.js` | Weiter bearbeiten (Verwerfen daneben als `danger`) |
+| Wort hinzufügen / bearbeiten | `vocabulary-ui.js` (`VOCABULARY_ENTRY_DIALOG`, auch im Schreibplatz) | Speichern |
+| Einträge löschen? | `vocabulary-ui.js` | Dauerhaft löschen |
+| Löschen von der Quelle bestätigen? | `compose-import.js` | Löschen bestätigen |
+| Änderungen bestätigen / Kontoanlage bestätigen | `directory-ui.js` | Auswahl übernehmen / Anlegen und verknüpfen |
+| Fertigstellen | `finish-options-ui.js` | Ohne Ausgabe fertigstellen bzw. Bestätigte Ziele ausgeben |
+| Ungesicherte Änderungen / Entwurf verwerfen? | `live-drafts-ui.js` | Speichern bzw. Entwurf verwerfen |
+| Diktatangaben bearbeiten | `metadata-edit-ui.js` | Speichern |
+| Wörter und Sprachbefehle prüfen | `vocabulary-review-ui.js` | Schliessen (je Vorschlag «Für mich übernehmen») |
+| Benutzer wechseln | `templates/index.html` | Speichern und abmelden bzw. Abmelden |
+| Schreibplatz verlassen? | `templates/index.html` | Speichern und verlassen |
+| Rückfragen über den App-Dialog | `accounts-ui.js` (Deaktivieren, Neues Passwort), `document-ui.js` und `admin-recording-templates.js` (Änderungen verwerfen?), `lease-ui.js` (Bearbeitung übernehmen), `compose-recording.js` (Datei öffnen, Gespeicherten Stand laden, Neue Aufnahme), `compose-correction.js` (Datei öffnen), `private-recording-view.js` (Papierkorb), `vocabulary-review-ui.js` (Eintrag entfernen?), `compose-settings.js`, `preferences-ui.js`, `regex-ui.js`, `worklist-layout-ui.js`, `live-transfer-ui.js`, `compose-offline.js` | die benannte Aktion |
+
+Nicht im Dialogstandard, weil keine Popups: Rückfragen direkt in der Seite (`role="alertdialog"` mit `aria-modal="false"`) in `workflow-actions-ui.js` (Freigabe), `compose-review.js`, `compose-admin-pools.js` (Deaktivieren, Mitglied entfernen), `pools-ui.js`, `compose-settings.js` (Widerruf) und `compose-asr-profiles.js`; Menüs und Popover (`editor-popover`, Kontextleiste) im Schreibplatz; die Upstream-Modale in `templates/modals/`. Die Warnung beim Verlassen der Seite (`beforeunload`) bleibt die des Browsers.
 
 ## 6. Reiter-Inventar (Designschuld UI-FIX-01/-02/-08)
 

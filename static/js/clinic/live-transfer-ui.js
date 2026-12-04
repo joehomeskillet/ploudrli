@@ -1,5 +1,6 @@
 import { capabilities } from './clipboard-ui.js';
 import { createOutputViewController } from './compose-output.js';
+import { confirmDialog } from '../modules/utils/dialogs.js';
 
 const TOUCH = { minHeight: '48px', minWidth: '48px' };
 const SELECT = { ...TOUCH, borderColor: 'var(--v8-text-2)', width: 'auto', maxWidth: '100%', paddingInlineEnd: '36px' };
@@ -57,7 +58,10 @@ const LiveTransferPanel = {
             const copier = clipboard.value;
             if (!attempt) {
                 const action = afterCopy.value;
-                if (action !== 'none' && !globalThis.confirm(COPY_CONFIRMATION[action])) return;
+                if (action !== 'none' && !await confirmDialog({
+                    title: 'Text kopieren', message: COPY_CONFIRMATION[action],
+                    confirmLabel: 'Kopieren', cancelLabel: 'Abbrechen',
+                })) return;
                 attempt = { action, context: props.transferContext() };
             }
             settle(copier, await copier.copy('plain'));

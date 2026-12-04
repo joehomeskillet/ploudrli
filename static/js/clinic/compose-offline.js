@@ -27,6 +27,7 @@
 import { createClinicApiClient } from './api-client.js';
 import { createOfflineCrypto } from './offline-crypto-ui.js';
 import { NAMESPACE, createOfflineStore } from './offline-store-ui.js';
+import { confirmDialog } from '../modules/utils/dialogs.js';
 
 export const COMPOSE_OFFLINE_VERSION = 1;
 export const MANAGED_PROFILE = 'managed_web_offline';
@@ -414,8 +415,11 @@ export const OfflineView = {
             const getWrapped = props.managed?.getWrapped || props.getWrapped;
             return c.unlock(getWrapped);
         };
-        const confirmLogout = () => {
-            if (window.confirm(TEXT.logoutHelp)) return c.logout();
+        const confirmLogout = async () => {
+            if (await confirmDialog({
+                title: TEXT.logout, message: TEXT.logoutHelp,
+                confirmLabel: TEXT.logout, cancelLabel: 'Abbrechen', danger: true,
+            })) return c.logout();
         };
         return { c, s, TEXT, HEADINGS, CONTROLS, PRIMARY, DANGER, noticeClass, profileLabel, contact, submit, confirmLogout };
     },

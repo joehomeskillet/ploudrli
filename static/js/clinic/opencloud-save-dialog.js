@@ -117,16 +117,16 @@ export const OpenCloudSaveDialog = {
             fileCaption, markTone, markGlyph, shownName, shownPath, rowNote, close, leave, move };
     },
     template: `
-<dialog ref="dialog" class="panel oc-save-dialog" :aria-labelledby="uid + '-title'" @cancel.prevent="close" data-testid="opencloud-dialog">
-  <header class="oc-save-head">
+<dialog ref="dialog" class="clinic-dialog oc-save-dialog" :aria-labelledby="uid + '-title'" @cancel.prevent="close" data-testid="opencloud-dialog">
+  <header class="clinic-dialog__head">
     <span v-if="isResult" class="oc-mark" :data-tone="markTone" aria-hidden="true"><i class="oc-icon fa-solid" :class="markGlyph"></i></span>
-    <div class="oc-save-titles"><h2 :id="uid + '-title'" ref="heading" tabindex="-1">{{ headingText }}</h2>
-      <p v-if="subtitle" class="oc-save-subtitle">{{ subtitle }}</p></div>
-    <button type="button" class="button oc-close" :disabled="dismissLocked" aria-label="Dialog schliessen" @click="close"><i class="oc-icon fa-solid fa-xmark" aria-hidden="true"></i></button>
+    <div class="clinic-dialog__titles"><h2 class="clinic-dialog__title" :id="uid + '-title'" ref="heading" tabindex="-1">{{ headingText }}</h2>
+      <p v-if="subtitle" class="clinic-dialog__subtitle">{{ subtitle }}</p></div>
+    <button type="button" class="button clinic-dialog__close" :disabled="dismissLocked" aria-label="Dialog schliessen" @click="close"><i class="oc-icon fa-solid fa-xmark" aria-hidden="true"></i></button>
   </header>
-  <div class="oc-save-body">
+  <div class="clinic-dialog__body">
     <template v-if="s.page === 'browse'">
-      <p v-if="s.unreleased" :id="uid + '-unreleased'" class="oc-banner" data-testid="opencloud-unreleased">Diese Fassung ist noch nicht freigegeben. Sie können die Kopie trotzdem speichern.</p>
+      <p v-if="s.unreleased" :id="uid + '-unreleased'" class="clinic-dialog__banner" data-testid="opencloud-unreleased">Diese Fassung ist noch nicht freigegeben. Sie können die Kopie trotzdem speichern.</p>
       <section class="oc-place" ref="listing" tabindex="-1" :aria-busy="s.busy ? 'true' : 'false'" :aria-label="listLabel">
         <div class="oc-nav">
           <button v-if="s.here" type="button" class="button" :disabled="s.busy" @click="move(c.up)">Zurück</button>
@@ -166,9 +166,9 @@ export const OpenCloudSaveDialog = {
       <p v-if="failedNavigation">Gewünschter Ort: <strong>{{ s.attemptedLocation }}</strong></p>
       <p v-if="currentPath">{{ s.targetRejected ? 'Abgelehntes Ziel' : 'Zuletzt geöffneter Ordner' }}: <strong>{{ currentPath }}</strong></p>
     </div>
-    <p v-if="s.message" class="oc-banner" role="status">{{ s.message }}</p>
+    <p v-if="s.message" class="clinic-dialog__banner" role="status">{{ s.message }}</p>
   </div>
-  <footer class="oc-save-foot">
+  <footer class="clinic-dialog__foot">
     <p v-if="dismissLocked" class="oc-lock" role="status">Schliessen ist während des Vorgangs nicht möglich und bricht ihn nicht ab.</p>
     <div v-if="s.page === 'browse'" class="oc-target" aria-live="polite">
       <p class="oc-kicker">{{ s.here ? 'Kopie speichern in' : 'Speicherort' }}</p>
@@ -176,7 +176,7 @@ export const OpenCloudSaveDialog = {
       <p v-if="kindLabel(s.targetKind)" class="oc-target-kind"><i class="oc-icon fa-solid" :class="kindIcon(s.targetKind)" aria-hidden="true"></i>{{ kindLabel(s.targetKind) }}</p>
       <p v-if="targetHint" :id="uid + '-rights'" class="oc-rights">{{ targetHint }}</p>
     </div>
-    <div class="oc-actions">
+    <div class="clinic-dialog__actions">
       <button type="button" class="button" :disabled="dismissLocked" @click="close">{{ dismissLabel }}</button>
       <button v-if="s.page === 'browse'" type="button" class="button accent" :disabled="!c.canSave()" @click="c.save()" data-testid="opencloud-save" :aria-describedby="targetDescribedBy">Kopie speichern</button>
       <button v-if="s.page === 'connect'" type="button" class="button accent" :disabled="s.busy" @click="c.connect()">Persönliches Konto verbinden</button>

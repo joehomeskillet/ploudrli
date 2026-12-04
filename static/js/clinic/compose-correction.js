@@ -52,6 +52,7 @@ import { createVocabularyStore, useVocabularyEntryDialog, VOCABULARY_ENTRY_DIALO
 import { FinishOptions } from './finish-options-ui.js';
 import { createWorkflowActions } from './workflow-actions-ui.js';
 import { showToast } from '../modules/utils/toast.js';
+import { confirmDialog } from '../modules/utils/dialogs.js';
 
 export const COMPOSE_CORRECTION_VERSION = 1;
 
@@ -918,7 +919,10 @@ export function createCorrectionViewController(options) {
             if (!format) throw new Error('Wählen Sie eine Datei mit der Endung .sdict, .rtf oder .txt.');
             const replacement = format === 'sdict' ? 'Text und Ton' : 'den Text (der bisherige Ton bleibt)';
             const warning = editor.dirty.value ? ' Nicht gespeicherte Änderungen gehen verloren.' : '';
-            if (!(opts.confirm || globalThis.confirm)('Diese Datei ersetzt ' + replacement + ' im offenen Diktat.' + warning + ' Datei öffnen?')) {
+            const ask = opts.confirm || ((message) => confirmDialog({
+                title: 'Datei öffnen', message, confirmLabel: 'Datei öffnen', cancelLabel: 'Abbrechen', danger: !!warning,
+            }));
+            if (!await ask('Diese Datei ersetzt ' + replacement + ' im offenen Diktat.' + warning + ' Datei öffnen?')) {
                 return 'Öffnen abgebrochen.';
             }
             const version = await sessionVersion();
@@ -2495,14 +2499,14 @@ export const CorrectionBody = {
                       @sent="onReportSent" @again="leaveSentReport(true)" @overview="leaveSentReport(false)" @later="sendLater" />
   <p v-if="closeMessage" role="alert" class="note editor-close-error" :style="box('error')">{{ closeMessage }}</p>
   <p class="sr-only" id="ccv-keys">{{ TEXT.keys }}</p>
-  <dialog ref="reloadDialog" class="v8-page pool-dialog" aria-labelledby="ccv-reload-title"
-          aria-describedby="ccv-reload-message" style="background:var(--surface)" @close="finishReloadPrompt" @keydown.stop>
-    <h2 id="ccv-reload-title" class="mb-2 font-semibold text-lg">Text neu laden?</h2>
-    <p id="ccv-reload-message">Wenn Sie neu laden, wird Ihr Text durch den zuletzt gespeicherten Stand ersetzt.</p>
-    <form method="dialog" class="mt-4 flex flex-wrap gap-2">
-      <button type="submit" value="cancel" class="button primary focus-visible:!outline-ui-text" style="min-height:48px" autofocus>Weiter bearbeiten</button>
-      <button type="submit" value="reload" class="button focus-visible:!outline-ui-text" style="min-height:48px">Änderungen verwerfen und neu laden</button>
-    </form>
+  <dialog ref="reloadDialog" class="clinic-dialog" aria-labelledby="ccv-reload-title"
+          aria-describedby="ccv-reload-message" @close="finishReloadPrompt" @keydown.stop>
+    <header class="clinic-dialog__head"><div class="clinic-dialog__titles"><h2 id="ccv-reload-title" class="clinic-dialog__title">Text neu laden?</h2></div></header>
+    <div class="clinic-dialog__body"><p id="ccv-reload-message">Wenn Sie neu laden, wird Ihr Text durch den zuletzt gespeicherten Stand ersetzt.</p></div>
+    <form method="dialog" class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+      <button type="submit" value="reload" class="button danger">Änderungen verwerfen und neu laden</button>
+      <button type="submit" value="cancel" class="button accent" autofocus>Weiter bearbeiten</button>
+    </div></form>
   </dialog>
   <p v-if="reloadBusy || reloadMessage" role="status" data-testid="reload-status" class="note">{{ reloadBusy ? 'Aktueller Text wird geladen …' : reloadMessage }}</p>
 
