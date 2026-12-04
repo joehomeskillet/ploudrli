@@ -14,8 +14,10 @@ from flask import Blueprint, Response, abort, jsonify, session
 from flask_login import current_user
 from werkzeug.exceptions import HTTPException
 
-from src.clinic import recognition_state, release, revisions, workflow
+from src.clinic import policy, pool_policy, recognition_state, release, revisions, workflow
 from src.clinic.acceptance_policy import AcceptanceLedger, PolicyError, SCOPE_DICTATION
+from src.clinic.config import client_profile
+from src.clinic.original_audio_output import export_allowed
 from src.clinic.models import ClinicDictation, ClinicOriginal
 from src.clinic.pools import ClinicAuthorPool, ClinicPoolRoute, ClinicStaffPool
 from src.clinic.routes_workflow import PERM_SKIP_ASR, recipient_audience
@@ -175,6 +177,11 @@ def create_blueprint(
         recording = db.session.get(Recording, dictation.recording_id)
         may_rename = flow is not None and recording is not None and authorize(current_user, 'rename', dictation) is True
         may_prioritize = flow is not None and recording is not None and authorize(current_user, 'priority', dictation) is True
+        # View hint only. The original-byte route still decides the right and the profile.
+        can_download_original = (
+            authorize(current_user, 'audio_export', dictation) is True
+            or pool_policy.decide(policy.build_subject(current_user.id), 'audio_export', dictation).allowed
+        ) and export_allowed(client_profile())
         can_edit_metadata = may_rename or may_prioritize
         if metadata and not can_edit_metadata:
             abort(404)
@@ -235,6 +242,7 @@ def create_blueprint(
             recording_type=dictation.recording_type,
             etag=snap['etag'],
             can_edit_metadata=can_edit_metadata,
+            can_download_original=can_download_original,
             revision=dictation.version_counter,
             author=_person(dictation.author_user_id),
             author_pool=None if pool is None else dict(id=pool.id, name=pool.name),
