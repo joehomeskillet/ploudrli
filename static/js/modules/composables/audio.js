@@ -320,6 +320,10 @@ export function useAudio(state, utils) {
     let silentAudio = null;
     let wakeLockGeneration = 0;
     let dismissIosWakeLockToast = null;
+    // True only while stopRecording asked the recorder to stop. A browser-ended
+    // take (track ended, device removed) fires onstop without this flag.
+    let userStopRequested = false;
+    const unexpectedStopHandlers = new Set();
 
     const clearIosWakeLockToast = () => {
         if (typeof dismissIosWakeLockToast === 'function') {
@@ -1123,9 +1127,22 @@ export function useAudio(state, utils) {
             };
 
             recorder.onstop = () => {
+                const unexpected = isRecording.value && !userStopRequested;
+                if (audioBlobURL.value) URL.revokeObjectURL(audioBlobURL.value);
                 const blob = new Blob(audioChunks.value, { type: mimeType });
                 audioBlobURL.value = URL.createObjectURL(blob);
                 stopSizeMonitoring();
+                if (!unexpected) return;
+                // The browser ended the take. Keep the chunks and tell the UI once
+                // the same teardown as «Aufnahme beenden» has released the wake lock.
+                void endLiveRecording().then(() => {
+                    const hasAudio = audioChunks.value.some((chunk) => chunk && chunk.size > 0);
+                    for (const handler of unexpectedStopHandlers) {
+                        try { handler({ hasAudio }); } catch (e) {
+                            console.warn('[Recording] unexpected-stop handler failed:', e);
+                        }
+                    }
+                });
             };
 
             mediaRecorder.value = recorder;
@@ -1135,6 +1152,7 @@ export function useAudio(state, utils) {
             recorder.start(_recordingChunkMs());
             clinicElapsedMs = recordingTime.value * 1000;
             clinicActiveSince = performance.now();
+            userStopRequested = false;
             isRecording.value = true;
             invalidateWakeLock();
             // Switch to recording view immediately so pending wake-lock/notification awaits don't block Safari rendering
@@ -1272,44 +1290,65 @@ export function useAudio(state, utils) {
         );
     };
 
+    // Shared teardown after the MediaRecorder is inactive. Does not call stop()
+    // and does not drop chunks or the blob URL.
+    const endLiveRecording = async () => {
+        if (clinicActiveSince !== null) updateClinicElapsed(true);
+        isRecording.value = false;
+        invalidateWakeLock();
+        if (isPaused) isPaused.value = false;
+        _detachVideoPreview();
+
+        // Clear the recording timer
+        if (recordingInterval.value) {
+            clearInterval(recordingInterval.value);
+            recordingInterval.value = null;
+        }
+
+        stopSizeMonitoring();
+        cancelAnimationFrame(animationFrameId.value);
+        animationFrameId.value = null;
+
+        // Stop all active media streams (mic, screen share, etc.)
+        if (activeStreams.value.length > 0) {
+            activeStreams.value.forEach(stream => {
+                stream.getTracks().forEach(track => track.stop());
+            });
+            activeStreams.value = [];
+        }
+
+        // Close the AudioContext so repeated record→stop cycles don't
+        // exhaust the browser's context pool.
+        _releaseAudioContext();
+
+        // Release wake lock. invalidateWakeLock above drops in-flight acquires
+        // for this take; releaseWakeLock bumps the generation again.
+        await releaseWakeLock();
+
+        // Hide recording notification
+        await hideRecordingNotification();
+    };
+
     // Stop recording
     const stopRecording = async () => {
         if (mediaRecorder.value && isRecording.value) {
-            mediaRecorder.value.stop();
-            if (clinicActiveSince !== null) updateClinicElapsed(true);
-            isRecording.value = false;
-            invalidateWakeLock();
-            if (isPaused) isPaused.value = false;
-            _detachVideoPreview();
-
-            // Clear the recording timer
-            if (recordingInterval.value) {
-                clearInterval(recordingInterval.value);
-                recordingInterval.value = null;
+            userStopRequested = true;
+            try {
+                if (mediaRecorder.value.state !== 'inactive') mediaRecorder.value.stop();
+            } catch (e) {
+                console.warn('[Recording] stop() failed:', e);
             }
-
-            stopSizeMonitoring();
-            cancelAnimationFrame(animationFrameId.value);
-            animationFrameId.value = null;
-
-            // Stop all active media streams (mic, screen share, etc.)
-            if (activeStreams.value.length > 0) {
-                activeStreams.value.forEach(stream => {
-                    stream.getTracks().forEach(track => track.stop());
-                });
-                activeStreams.value = [];
+            try {
+                await endLiveRecording();
+            } finally {
+                userStopRequested = false;
             }
-
-            // Close the AudioContext so repeated record→stop cycles don't
-            // exhaust the browser's context pool.
-            _releaseAudioContext();
-
-            // Release wake lock
-            await releaseWakeLock();
-
-            // Hide recording notification
-            await hideRecordingNotification();
         }
+    };
+
+    const onUnexpectedRecordingStop = (handler) => {
+        unexpectedStopHandlers.add(handler);
+        return () => unexpectedStopHandlers.delete(handler);
     };
 
     // Upload recorded audio (inner implementation — call uploadRecordedAudio,
@@ -1803,6 +1842,7 @@ export function useAudio(state, utils) {
         pauseRecording,
         resumeRecording,
         stopRecording,
+        onUnexpectedRecordingStop,
         clearRecording: () => clearRecording(RecordingDB.clearRecordingSessionIfStartedAt),
         discardRecording,
         normalizeLiveMediaDuration,
