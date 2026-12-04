@@ -39,6 +39,7 @@
  */
 
 import { createClinicApiClient } from './api-client.js';
+import { ClinicPlayer } from './clinic-player.js';
 import { FOCUS_INDICATOR, surfaceFor } from './tokens.js';
 import { useCorrectionEditor } from './correction-editor-ui.js';
 import { useCorrectionAlignment } from './correction-alignment-ui.js';
@@ -95,7 +96,6 @@ export const TEXT = Object.freeze({
     contextRevision: 'Fallkontext',
     noValue: '–',
     text: 'Prüftext',
-    player: 'Wiedergabe',
     audio: 'Audio zum Diktat',
     wordAria: 'Wort abspielen',
     unaligned: 'ohne Audio',
@@ -600,7 +600,7 @@ const BODY_PROPS = {
 
 const ReviewBody = {
     name: 'ClinicReviewBody',
-    components: { FinishOptions },
+    components: { ClinicPlayer, FinishOptions },
     props: BODY_PROPS,
     emits: ['close', 'correct'],
     setup(props, ctx) {
@@ -782,6 +782,13 @@ const ReviewBody = {
       </ul>
     </section>
 
+    <div class="mb-4" data-testid="player">
+      <ClinicPlayer v-if="audio.status === 'ready' && audio.src" :key="audio.src" :src="audio.src"
+                    :media-label="TEXT.audio" @media="c.bindAudio" />
+      <p v-else-if="audio.status !== 'ready' && audio.status !== 'idle' && audio.status !== 'loading'"
+         class="hint" role="note">{{ audio.message }}</p>
+    </div>
+
     <div class="grid">
       <section class="panel" :aria-label="TEXT.changes">
         <h2 style="${H2}">{{ TEXT.text }}</h2>
@@ -797,10 +804,6 @@ const ReviewBody = {
                     :title="seg.flagged ? TEXT.unaligned : null" :style="styleFor(seg)">{{ seg.text }}</span>
             </template>
           </p>
-        </div>
-        <div class="player compact-player" role="group" style="flex-wrap: wrap; margin-bottom: 0" :aria-label="TEXT.player" data-testid="player">
-          <audio controls preload="metadata" style="flex: 1 1 260px; min-width: 0; width: 100%" :ref="c.bindAudio" :src="audio.status === 'ready' ? audio.src : null" :aria-label="TEXT.audio"></audio>
-          <p v-if="audio.status !== 'ready' && audio.status !== 'idle' && audio.status !== 'loading'" class="hint" style="flex-basis: 100%; margin: 0" role="note">{{ audio.message }}</p>
         </div>
       </section>
 
