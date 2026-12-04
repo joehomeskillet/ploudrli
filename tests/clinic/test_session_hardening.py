@@ -1,6 +1,7 @@
 """Regression tests for the clinic's browser session policy."""
 
-from time import time
+from threading import Event, Thread
+from time import sleep, time
 from types import SimpleNamespace
 
 import pytest
@@ -8,7 +9,7 @@ from flask import Flask, request
 
 from src.api import auth
 from src.app import app, db
-from src.clinic import identity
+from src.clinic import browser_session, identity
 from src.services import session_policy
 from src.utils.proxy import TrustedProxyMiddleware
 from test_wp_identity_login_wire import NEW_PASSWORD, PASSWORD, login, token, user
@@ -66,6 +67,46 @@ def signed_in(monkeypatch):
     return client, clock, uid
 
 
+@pytest.fixture
+def durable_renewal(monkeypatch):
+    """Renewals wait for another SQLite writer instead of being dropped.
+
+    These tests move the clock by minutes between two requests, so one renewal
+    dropped because a background thread of this process (for example the audit
+    writer) held the database would end the session. In the app the next request
+    follows soon enough; test_sqlite_busy_idle_renewal covers that drop.
+    """
+    write = browser_session._write_transaction
+    monkeypatch.setattr(browser_session, '_write_transaction', lambda activity_only: write(False))
+
+
+def test_clock_jumping_renewal_waits_for_another_writer(signed_in, durable_renewal):
+    client, clock, _ = signed_in
+    headers = {'X-CSRFToken': token(client)}
+    locked = Event()
+
+    def hold_writer_lock(engine):
+        with engine.connect() as writer:
+            writer.exec_driver_sql('BEGIN IMMEDIATE')
+            locked.set()
+            sleep(0.3)
+            writer.rollback()
+
+    with app.app_context():
+        if db.engine.dialect.name != 'sqlite':
+            pytest.skip('Requires SQLite database-wide writer locking')
+        other = Thread(target=hold_writer_lock, args=(db.engine,))
+    other.start()
+    assert locked.wait(5)
+    clock.now += 10 * 60
+    response = client.post('/api/user/media-activity', headers=headers)
+    other.join()
+    assert response.status_code == 204
+    with client.session_transaction() as state:
+        assert state[session_policy.LAST_ACTIVITY_KEY] == clock.now
+
+
+@pytest.mark.usefixtures('durable_renewal')
 def test_recording_activity_renews_only_a_valid_session(signed_in):
     client, clock, _ = signed_in
     headers = {'X-CSRFToken': token(client)}
@@ -101,6 +142,7 @@ def test_sqlite_busy_idle_renewal_preserves_request_and_retries(signed_in):
         assert state[session_policy.LAST_ACTIVITY_KEY] == clock.now
 
 
+@pytest.mark.usefixtures('durable_renewal')
 def test_absolute_session_limit_applies_during_activity(signed_in):
     client, clock, _ = signed_in
     headers = {'X-CSRFToken': token(client)}
