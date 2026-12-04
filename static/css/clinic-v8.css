@@ -807,6 +807,26 @@
 }
 .v8-ui .clinic-correction-view .head-actions:has(.dictation-chrome) { order: -1; display: block; margin: 0; }
 .v8-ui [data-testid="clinic-dictation-mount"] .clinic-review-view .head-actions > [data-testid="close"] { display: none; }
+#app.v8-ui:has(.clinic-review-view) [data-testid="nav-clinic-new"].top-action { background: var(--surface); border-color: var(--v8-input-line); color: var(--v8-text); }
+#app.v8-ui:has(.clinic-review-view) [data-testid="nav-clinic-new"].top-action:hover { background: var(--v8-s1); }
+.v8-ui .clinic-review-view { overflow-wrap: anywhere; }
+.v8-ui .clinic-review-view :is(.button, summary) { max-inline-size: 100%; white-space: normal; }
+.v8-ui .clinic-review-view :is(.button, summary):not(.primary) { border-color: var(--v8-input-line); }
+.v8-ui .clinic-review-view :is(.button, summary, .review-progress),
+.v8-ui .review-progress dialog :is(button, label, legend, p) { font-size: var(--ui-font-control-scalable); }
+.v8-ui .clinic-review-view .review-progress h2 { font-size: max(var(--ui-font-h2), var(--ui-font-control-scalable)); font-weight: var(--ui-weight-heading); margin-block-end: var(--ui-space-3); }
+.v8-ui .review-steps > li { padding-block: var(--ui-space-3); border-top: 1px solid var(--line); }
+.v8-ui .review-steps h3 { font-size: var(--ui-font-control-scalable); font-weight: var(--ui-weight-semibold); }
+.v8-ui .review-steps p { color: var(--v8-text-2); }
+.v8-ui .review-steps .review-step-check { color: var(--ui-success); }
+.v8-ui .review-steps button { margin-block-start: var(--ui-space-2); }
+.v8-ui .review-progress [data-testid="error"]:empty { margin: 0; }
+.v8-ui .review-acceptance-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-space-2); }
+.v8-ui .review-acceptance-status [data-tone="success"] { background: var(--ui-success-bg); color: var(--ui-success); }
+.v8-ui .review-acceptance-status [data-tone="warn"] { background: var(--ui-warning-bg); color: var(--ui-warning); }
+.v8-ui .review-acceptance-status [data-tone="danger"] { background: var(--ui-danger-bg); color: var(--ui-danger); }
+.v8-ui .review-acceptance-status [data-tone="info"] { background: var(--bg-pending-light); color: var(--text-pending-strong); }
+.v8-ui .finish-options-trigger { min-height: var(--ui-touch-min); }
 .v8-ui .record-tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;color:var(--v8-text-2);padding:0 16px;font-weight:600;font-size:var(--ui-font-control);min-height:48px}
 .v8-ui .record-tabs button:hover:not(:disabled,.active,[aria-current=page]){background:var(--v8-s2);color:var(--v8-text)}
 .v8-ui .record-tabs button:is(.active,[aria-current=page]){color:var(--v8-text);background:transparent;border-bottom-color:var(--burgundy)}

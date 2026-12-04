@@ -87,12 +87,11 @@ export const TEXT = Object.freeze({
     notRequired: 'Zusatzabnahme nicht erforderlich',
     decisions: 'Bisherige Entscheidungen',
     noDecisions: 'Noch keine Entscheidung.',
-    contextTrusted: 'Vertrauenswürdiger Kontext vorhanden.',
-    contextMissing: 'Ohne bestätigten Kontext ist keine endgültige Ausgabe möglich.',
-    reviewed: 'Geprüfte Fassung',
+    contextTrusted: 'Der Fallkontext ist bestätigt.',
+    contextMissing: 'Ohne bestätigten Fallkontext ist keine endgültige Ausgabe möglich.',
     textRevision: 'Text',
     audioRevision: 'Audio',
-    contextRevision: 'Kontext',
+    contextRevision: 'Fallkontext',
     noValue: '–',
     text: 'Prüftext',
     player: 'Wiedergabe',
@@ -113,7 +112,6 @@ export const TEXT = Object.freeze({
     foreignAcceptance: 'Eine andere Person bearbeitet das Diktat. Wählen Sie „Prüfung beginnen“, sobald es frei ist.',
     noReviewLease: 'Für dieses Konto ist der Prüfstart gesperrt.',
     readOnly: 'Sie können diese Fassung nur lesen.',
-    actions: 'Entscheidung',
     reason: 'Begründung',
     reasonRequired: 'Bitte eine Begründung angeben.',
     unconfirmed: 'Inhalt und Kontext müssen bestätigt werden.',
@@ -122,7 +120,6 @@ export const TEXT = Object.freeze({
     confirm: 'Bestätigen',
     cancel: 'Abbrechen',
     evidence: 'Fassungen und bisherige Entscheidungen',
-    decisionState: 'Entscheidung',
     changes: 'Text und Quelle',
     keys: 'Die Wiedergabe und der Prüftext sind per Tastatur erreichbar.',
 });
@@ -141,7 +138,7 @@ export const VIEW_ACTIONS = Object.freeze(['accept', 'reject', 'release', 'archi
 const EFFECT = Object.freeze({
     accept: 'Sie geben diese Fassung frei. Der Export erfolgt separat.',
     reject: 'Das Diktat wird mit Ihrer Begründung zur Korrektur zurückgewiesen.',
-    release: 'Sie stellen die geprüfte Fassung mit ihrem Kontext endgültig fertig.',
+    release: 'Sie stellen die geprüfte Fassung mit ihrem Fallkontext endgültig fertig.',
     archive: 'Das Diktat wird archiviert. Es wird nichts gelöscht.',
 });
 
@@ -530,8 +527,46 @@ export function createReviewViewController(options) {
     };
 }
 
+/** Presentation of the available actions. The controller still decides whether each command may run. */
+export function reviewProgress({ actions, lease, review, acceptance, policy, confirming, newer, offline }) {
+    const accept = actions.find((action) => action.id === 'accept');
+    const release = actions.find((action) => action.id === 'release');
+    const needsLease = actions.some((action) => ['accept', 'reject', 'release'].includes(action.id));
+    const canBegin = needsLease && lease.mayAcquire === true && ['idle', 'error', 'lost'].includes(lease.status);
+    const finished = review?.status === 'fertiggestellt';
+    const accepted = !newer && (acceptance?.state === 'angenommen' || (!acceptance && review?.status === 'abgenommen'));
+    const waitingForAcceptance = review?.status === 'abzunehmen' || acceptance?.moved;
+    const skipsAcceptance = !newer && !accepted && !waitingForAcceptance && (release || (policy.loaded && !policy.required));
+    const started = lease.writable || (accepted && !needsLease) || finished;
+    const why = (action) => ({
+        [TEXT.blockers]: TEXT.blockersHint,
+        [TEXT.wiedervorlage]: TEXT.newerRevision,
+        [TEXT.loading]: 'Bitte warten Sie, bis der aktuelle Vorgang abgeschlossen ist.',
+    }[action?.why] || action?.why);
+    const releaseWhy = why(release) || (release && !lease.writable ? 'Beginnen Sie zuerst mit der Prüfung.' : null);
+    const primary = newer ? 'reload'
+        : confirming ? 'confirm'
+        : canBegin && !offline ? 'begin'
+        : accept && !accept.disabled ? 'accept'
+        : release && !releaseWhy ? 'release'
+        : null;
+    return {
+        accept, release, primary, canBegin, started, accepted, finished,
+        startMessage: started ? (finished ? 'Die Prüfung ist abgeschlossen.' : 'Die Prüfung wurde begonnen.')
+            : canBegin && lease.status === 'idle' && !offline ? 'Lesen Sie den Text und hören Sie bei Bedarf das Diktat an.'
+            : offline ? TEXT.offline : lease.mayAcquire === false || !needsLease ? TEXT.noReviewLease : lease.message,
+        acceptanceWhy: (newer ? TEXT.newerRevision : why(accept)) || (waitingForAcceptance
+            ? 'Eine berechtigte Person muss diese Fassung noch abnehmen.'
+            : 'Die Fassung liegt noch nicht zur Abnahme vor.'),
+        acceptanceResult: accepted ? 'Diese Fassung wurde abgenommen.'
+            : skipsAcceptance ? 'Für diese Fassung ist keine Zusatzabnahme nötig.' : null,
+        releaseWhy: releaseWhy || (waitingForAcceptance
+            ? 'Die Fassung muss zuerst abgenommen werden.'
+            : 'Fertigstellen ist für Sie in diesem Arbeitsstand nicht verfügbar.'),
+    };
+}
+
 const FOCUS = { '--focus-outline': FOCUS_INDICATOR.outline, '--focus-offset': FOCUS_INDICATOR.outlineOffset };
-const PRIMARY = 'background: var(--ink); border-color: var(--ink); color: white';
 const box = (name) => {
     const s = surfaceFor(name);
     return { background: s.background, color: s.color, border: '1px solid ' + s.border };
@@ -553,19 +588,63 @@ const ReviewBody = {
         const V = props.vue || globalThis.Vue;
         if (!V) throw new Error('Vue is required to mount the review view');
         const emit = (name) => () => { if (ctx && typeof ctx.emit === 'function') ctx.emit(name); };
+        const online = V.ref(globalThis.navigator?.onLine !== false);
+        const updateOnline = () => { online.value = globalThis.navigator?.onLine !== false; };
         let reasonNode = null;
         const c = createReviewViewController({
             client: props.client || undefined,
             dictationId: props.dictationId,
             currentUser: props.currentUser,
             vue: props.vue || undefined,
+            isOnline: () => online.value,
             onClose: emit('close'),
             onCorrect: emit('correct'),
             focusReason: () => { if (reasonNode && typeof reasonNode.focus === 'function') reasonNode.focus(); },
         });
-        if (typeof V.onMounted === 'function') V.onMounted(() => { c.start(); });
-        if (typeof V.onBeforeUnmount === 'function') V.onBeforeUnmount(() => c.dispose());
+        V.onMounted(() => {
+            globalThis.addEventListener('online', updateOnline);
+            globalThis.addEventListener('offline', updateOnline);
+            c.start();
+        });
+        V.onBeforeUnmount(() => {
+            globalThis.removeEventListener('online', updateOnline);
+            globalThis.removeEventListener('offline', updateOnline);
+            c.dispose();
+        });
         const a = c.alignment;
+        const actions = V.computed(c.actions);
+        const progress = V.computed(() => reviewProgress({
+            actions: actions.value, lease: c.editor.lease.value, review: c.review.value,
+            acceptance: c.acceptanceView(), policy: c.policy.state, confirming: c.confirming.value,
+            newer: c.isNewer(), offline: !online.value,
+        }));
+        const panel = V.ref(null);
+        const reloadButton = V.ref(null);
+        const confirmHeading = V.ref(null);
+        let decisionButton = null;
+        async function beginReview() {
+            const lease = await c.editor.acquire();
+            await V.nextTick();
+            if (lease.writable) panel.value?.querySelector('button.primary:not(:disabled)')?.focus();
+        }
+        async function openDecision(id, event) {
+            decisionButton = event.currentTarget;
+            const result = await c.request(id);
+            await V.nextTick();
+            if (result.ok) confirmHeading.value?.focus();
+            else if (c.isNewer()) reloadButton.value?.focus();
+        }
+        async function closeDecision() {
+            c.cancel();
+            await V.nextTick();
+            decisionButton?.focus();
+        }
+        async function confirmDecision() {
+            const result = await c.confirm();
+            await V.nextTick();
+            if (result.ok) panel.value?.querySelector('button.primary:not(:disabled)')?.focus();
+            else if (c.isNewer()) reloadButton.value?.focus();
+        }
         let finishOptions = null;
         const { state: keyBindings } = useKeyBindings(V, c.client, () => props.currentUser.id);
         const onFinishKeydown = (event) => {
@@ -604,9 +683,9 @@ const ReviewBody = {
             return {};
         };
         return {
-            c, FOCUS, short: (v) => (typeof v === 'string' && v.length > 13 ? v.slice(0, 8) + '…' : v), box, styleFor, TEXT, wf: c.wf, finishWorkflow, onFinishKeydown, onViewKeydown,
+            c, FOCUS, styleFor, TEXT, EFFECT, wf: c.wf, finishWorkflow, onFinishKeydown, onViewKeydown,
+            actions, progress, panel, reloadButton, confirmHeading, beginReview, openDecision, closeDecision, confirmDecision,
             setFinishOptions: (view) => { finishOptions = view; },
-            toneBox: (tone) => box({ success: 'success', warn: 'warning', danger: 'error', info: 'pending' }[tone] || 'normal'),
             status: c.status, review: c.review, newer: c.newer, confirming: c.confirming, reason: c.reason, error: c.error,
             markerBusy: c.markerBusy,
             reasonInvalid: c.reasonInvalid,
@@ -642,14 +721,13 @@ const ReviewBody = {
   <template v-if="status === 'ready'">
     <div v-if="newer" role="alert" class="note warning" style="margin: 0 0 16px" data-testid="wiedervorlage">
       <strong>{{ TEXT.wiedervorlage }}</strong> {{ TEXT.newerRevision }}
-      <button type="button" class="button small" style="margin-left: 8px" :style="FOCUS" data-testid="reload" @click="c.load()">{{ TEXT.reload }}</button>
+      <button ref="reloadButton" type="button" class="button primary" data-testid="reload" @click="c.load()">{{ TEXT.reload }}</button>
     </div>
 
-    <dl class="metadata" :aria-label="TEXT.head" data-testid="head">
+    <dl v-if="review.author_name || review.pool_name || review.corrected_by_name" class="metadata" :aria-label="TEXT.head" data-testid="head">
       <div v-if="review.author_name"><dt>{{ TEXT.author }}</dt><dd>{{ review.author_name }}</dd></div>
       <div v-if="review.pool_name"><dt>{{ TEXT.pool }}</dt><dd>{{ review.pool_name }}</dd></div>
       <div v-if="review.corrected_by_name"><dt>{{ TEXT.correctedBy }}</dt><dd>{{ review.corrected_by_name }}</dd></div>
-      <div><dt>{{ TEXT.reviewed }}</dt><dd data-testid="reviewed" :title="c.revisionSummary().text">{{ TEXT.textRevision }} {{ short(c.revisionSummary().text) || TEXT.noValue }}</dd></div>
     </dl>
 
     <section v-if="c.markers().length" class="note warning" style="margin: 0 0 16px" :aria-label="TEXT.blockers" data-testid="blockers">
@@ -689,63 +767,91 @@ const ReviewBody = {
       </section>
 
       <div class="stack">
-        <section class="panel" :aria-label="TEXT.actions" data-testid="actions">
-          <h2 style="${H2}">{{ TEXT.decisionState }}</h2>
-          <div v-if="c.acceptanceView()" role="group" :aria-label="TEXT.acceptance" data-testid="acceptance">
-            <p class="text-status" style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
-              <span>{{ TEXT.acceptance }}</span>
-              <span class="tag" :style="toneBox(c.acceptanceView().tone)" data-testid="acceptance-state" :data-state="c.acceptanceView().state">{{ c.acceptanceView().label }}</span>
-            </p>
-            <p class="hint" data-testid="acceptance-required">{{ c.acceptanceView().required ? TEXT.required : TEXT.notRequired }}</p>
-            <p v-if="c.acceptanceView().acceptedRevision" class="hint" data-testid="acceptance-revision">{{ TEXT.acceptedRevision }}: {{ TEXT.textRevision }} {{ c.acceptanceView().acceptedRevision }}</p>
-            <p v-if="c.acceptanceView().moved" class="note warning" style="margin-top: 0" data-testid="acceptance-moved">{{ TEXT.movedSince }}</p>
-            <p v-if="c.acceptanceView().reason" class="hint" data-testid="acceptance-reason"><strong>{{ TEXT.rejectReason }}:</strong> {{ c.acceptanceView().reason }}</p>
-          </div>
-          <div v-if="c.actions().some(a => ['accept', 'reject', 'release'].includes(a.id)) && lease.mayAcquire === true"
-               class="actions text-sm" role="group" aria-label="Bearbeitungssperre">
-            <button v-if="['idle', 'error', 'lost'].includes(lease.status)" type="button" class="button secondary"
-                    :style="FOCUS" @click="c.editor.acquire()" data-testid="begin-review">Prüfung beginnen</button>
-            <span role="status" aria-live="polite">{{ lease.message }}</span>
-          </div>
+        <section ref="panel" class="panel review-progress" aria-labelledby="crv-progress" data-testid="actions">
+          <h2 id="crv-progress">Schritte zur Freigabe</h2>
+          <ol class="review-steps" role="list" aria-labelledby="crv-progress">
+            <li :aria-current="progress.primary === 'begin' ? 'step' : null">
+              <h3><span aria-hidden="true">1. </span>Prüfung beginnen</h3>
+              <p v-if="progress.started"><span class="review-step-check" aria-hidden="true">✓ </span>{{ progress.startMessage }}</p>
+              <p v-if="lease.writable && lease.message && !progress.finished" class="hint" role="status">{{ lease.message }}</p>
+              <div v-if="!progress.started" role="group" aria-label="Bearbeitungssperre">
+                <p role="status">{{ progress.startMessage }}</p>
+                <button v-if="progress.canBegin" type="button" class="button" :class="{primary: progress.primary === 'begin'}"
+                        :disabled="progress.primary !== 'begin'"
+                        @click="beginReview" data-testid="begin-review">Prüfung beginnen</button>
+              </div>
+            </li>
+            <li :aria-current="progress.primary === 'accept' || confirming === 'accept' ? 'step' : null">
+              <h3><span aria-hidden="true">2. </span>Fassung abnehmen</h3>
+              <p v-if="progress.acceptanceResult"><span v-if="progress.accepted" class="review-step-check" aria-hidden="true">✓ </span>{{ progress.acceptanceResult }}</p>
+              <p v-else-if="!progress.accept || progress.accept.disabled" id="crv-why-accept">{{ progress.acceptanceWhy }}</p>
+              <p v-else>Wenn der Text stimmt, geben Sie diese Fassung frei.</p>
+              <button v-if="progress.accept" type="button" class="button" data-action="accept"
+                      :class="{primary: progress.primary === 'accept'}" :disabled="progress.accept.disabled || !!confirming"
+                      :aria-describedby="progress.accept.disabled && !progress.acceptanceResult ? 'crv-why-accept' : null"
+                      @click="openDecision('accept', $event)">{{ progress.accept.label }}</button>
+            </li>
+            <li :aria-current="progress.primary === 'release' ? 'step' : null">
+              <h3><span aria-hidden="true">3. </span>Diktat fertigstellen</h3>
+              <p v-if="progress.finished"><span class="review-step-check" aria-hidden="true">✓ </span>Das Diktat ist fertiggestellt.</p>
+              <p v-else-if="!progress.release || progress.release.disabled || !lease.writable" id="crv-why-release">{{ progress.releaseWhy }}</p>
+              <p v-else>Bestätigen Sie im nächsten Fenster den Inhalt und den Fallkontext.</p>
+              <FinishOptions v-if="progress.release" :ref="setFinishOptions" :workflow="finishWorkflow" :client="c.client" :vue="vue"
+                             :primary="progress.primary === 'release'"
+                             :disabled="progress.release.disabled || !lease.writable || !!confirming"
+                             :described-by="progress.release.disabled || !lease.writable ? 'crv-why-release' : null" @finished="c.close()" />
+            </li>
+          </ol>
           <p v-if="c.readOnly()" class="note" role="note" data-testid="read-only">{{ TEXT.readOnly }}</p>
-          <div class="actions text-sm" style="margin-top: 14px">
-            <template v-for="a in c.actions()" :key="a.id">
-              <FinishOptions v-if="a.id === 'release'" :ref="setFinishOptions" :workflow="finishWorkflow" :client="c.client" :vue="vue"
-                             :disabled="a.disabled || !lease.writable || !!confirming" @finished="c.close()" />
-              <button v-else type="button" class="button" style="min-height: 2.75rem"
-                      :style="[FOCUS, a.id === 'accept' ? '${PRIMARY}' : null]" :disabled="a.disabled" :data-action="a.id" :aria-describedby="a.why ? 'crv-why-' + a.id : null"
-                      @click="c.request(a.id)">{{ a.label }}</button>
+          <p v-if="review.context_trusted === false" class="note warning">{{ TEXT.contextMissing }}</p>
+          <div class="actions" v-if="actions.some(a => a.id === 'reject' || a.id === 'archive')">
+            <template v-for="a in actions" :key="a.id">
+              <button v-if="a.id === 'reject' || a.id === 'archive'" type="button" class="button"
+                      :disabled="a.disabled || !!confirming" :data-action="a.id" :aria-describedby="a.why ? 'crv-why-' + a.id : null"
+                      @click="openDecision(a.id, $event)">{{ a.label }}</button>
+              <p v-if="(a.id === 'reject' || a.id === 'archive') && a.why" :id="'crv-why-' + a.id" class="hint">{{ a.why }}</p>
             </template>
           </div>
-          <template v-for="a in c.actions()" :key="'w' + a.id"><span v-if="a.why" :id="'crv-why-' + a.id" :class="a.id === 'accept' ? 'hint' : 'visually-hidden'">{{ a.why }}</span></template>
-
           <form v-if="confirming" role="alertdialog" aria-labelledby="crv-confirm" class="state-box" style="margin-top: 16px"
-                data-testid="confirm-form" @submit.prevent="c.confirm()" @keydown.esc="c.cancel()">
-            <p id="crv-confirm">{{ c.confirmText(confirming) }}</p>
+                data-testid="confirm-form" @submit.prevent="confirmDecision" @keydown.esc.stop="closeDecision">
+            <p ref="confirmHeading" id="crv-confirm" tabindex="-1">
+              <span aria-hidden="true">{{ EFFECT[confirming] }}</span>
+              <span class="sr-only">{{ c.confirmText(confirming) }}</span>
+            </p>
             <div v-if="confirming === 'reject'" style="${FIELD}">
               <label style="${LABEL}" for="crv-reason">{{ TEXT.reason }}</label>
               <textarea style="${TEXTAREA}" id="crv-reason" :ref="setReasonNode" v-model="reason" maxlength="2000"
                         :aria-invalid="reasonInvalid ? 'true' : 'false'" aria-describedby="crv-error" data-testid="reason"></textarea>
             </div>
-            <div class="actions text-sm">
-              <button type="submit" class="button" style="min-height: 2.75rem; ${PRIMARY}" :style="FOCUS" :disabled="wf.state.busy" data-testid="confirm">{{ TEXT.confirm }}</button>
-              <button type="button" class="button" style="min-height: 2.75rem" :style="FOCUS" data-testid="cancel" @click="c.cancel()">{{ TEXT.cancel }}</button>
+            <div class="actions">
+              <button type="submit" class="button" :class="{primary: progress.primary === 'confirm' && !wf.state.busy}"
+                      :disabled="wf.state.busy || !!newer" data-testid="confirm">{{ TEXT.confirm }}</button>
+              <button type="button" class="button" data-testid="cancel" @click="closeDecision">{{ TEXT.cancel }}</button>
             </div>
           </form>
-          <p id="crv-error" role="alert" class="text-status error" style="margin-top: 12px" data-testid="error">{{ error }}</p>
+          <p id="crv-error" role="alert" class="text-status error" data-testid="error">{{ error }}</p>
         </section>
 
-        <p v-if="!review.context_trusted" class="note warning">{{ TEXT.contextMissing }}</p>
         <details class="panel">
-          <summary class="button !min-h-12">{{ TEXT.evidence }}</summary>
+          <summary class="button">{{ TEXT.evidence }}</summary>
           <dl class="keyvalues" data-testid="revisions">
             <div><dt>{{ TEXT.dictation }}</dt><dd data-testid="dictation-id">{{ c.dictationId }}</dd></div>
-            <div><dt>{{ TEXT.textRevision }}</dt><dd>{{ c.revisionSummary().text || TEXT.noValue }}</dd></div>
+            <div><dt>{{ TEXT.textRevision }}</dt><dd data-testid="reviewed">{{ c.revisionSummary().text || TEXT.noValue }}</dd></div>
             <div><dt>{{ TEXT.audioRevision }}</dt><dd>{{ c.revisionSummary().audio || TEXT.noValue }}</dd></div>
             <div><dt>{{ TEXT.contextRevision }}</dt><dd>{{ c.revisionSummary().context || TEXT.noValue }}</dd></div>
             <div><dt>{{ TEXT.acceptance }}</dt><dd data-testid="rule">{{ c.policy.state.required ? TEXT.required : TEXT.notRequired }}</dd></div>
           </dl>
           <p v-if="review.context_trusted" class="hint" style="margin-top: 12px">{{ TEXT.contextTrusted }}</p>
+          <div v-if="c.acceptanceView()" role="group" :aria-label="TEXT.acceptance" data-testid="acceptance">
+            <p class="text-status review-acceptance-status">
+              <span>{{ TEXT.acceptance }}</span>
+              <span class="tag" :data-tone="c.acceptanceView().tone" data-testid="acceptance-state" :data-state="c.acceptanceView().state">{{ c.acceptanceView().label }}</span>
+            </p>
+            <p class="hint" data-testid="acceptance-required">{{ c.acceptanceView().required ? TEXT.required : TEXT.notRequired }}</p>
+            <p v-if="c.acceptanceView().acceptedRevision" class="hint" data-testid="acceptance-revision">{{ TEXT.acceptedRevision }}: {{ TEXT.textRevision }} {{ c.acceptanceView().acceptedRevision }}</p>
+            <p v-if="c.acceptanceView().moved" class="note warning" data-testid="acceptance-moved">{{ TEXT.movedSince }}</p>
+            <p v-if="c.acceptanceView().reason" class="hint" data-testid="acceptance-reason"><strong>{{ TEXT.rejectReason }}:</strong> {{ c.acceptanceView().reason }}</p>
+          </div>
           <h3 style="${H3}; margin-top: 16px">{{ TEXT.decisions }}</h3>
           <ul v-if="c.policy.state.decisions.length" class="timeline" role="list">
             <li v-for="(d, i) in c.policy.state.decisions" :key="i"><strong>{{ d.label }}</strong><p>{{ d.actorName }}<span v-if="d.reason"> · {{ d.reason }}</span></p></li>
