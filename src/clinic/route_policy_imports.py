@@ -1,4 +1,4 @@
-"""Data-only clinic route catalog: import agent machine endpoints, web imports and recordings list."""
+"""Data-only clinic route catalog: import agent, device service, web imports and recordings list."""
 
 # Machine principal endpoints: no browser session exists, so the guard lets them through;
 # every agent route verifies proxy secret plus certificate fingerprint itself (401 otherwise).
@@ -14,6 +14,13 @@ PUBLIC: tuple[str, ...] = (
     'clinic_agent.receipt',
     'clinic_agent.abort',
     'clinic_agent.outcomes',
+    # The device service is a machine principal. Each route checks the proxy secret and the
+    # station certificate itself and answers 401 otherwise. The blueprint is CSRF-exempt.
+    'clinic_device_service.states',
+    'clinic_device_service.jobs',
+    'clinic_device_service.claim',
+    'clinic_device_service.result',
+    'clinic_device_service.firmware',
 )
 
 AUTH: tuple[str, ...] = (

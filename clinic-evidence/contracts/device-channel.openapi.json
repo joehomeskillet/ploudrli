@@ -1,0 +1,343 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Clinic device-service channel",
+    "version": "0.1.0",
+    "description": "Pull channel for the Windows device service. The service calls the server. The server never calls the workstation. Authentication is the import-agent ingress: header X-Clinic-Proxy-Secret plus header X-Clinic-Client-Cert-Sha256. The fingerprint is resolved in clinic_device_station, never in clinic_agent. A missing secret, an unknown fingerprint, an import-agent certificate or a disabled station is 401. No session cookie. Responses use Cache-Control: no-store. A PIN is not a field (pin_in_contract false). automatic_on_connect is true: a state report binds the single preset of that model and opens apply_settings when the reported settings differ. Turning recording encryption on is not part of that automatic job. The encryption password appears only in a claim payload whose stored digest includes it. payload_sha256 is SHA-256 of canonical JSON (sorted keys, no spaces, UTF-8). The signature label is ploudrli-device-job-v1. capabilities is an object of booleans, not a list. The server standby values are 5, 10, 15 and 30."
+  },
+  "paths": {
+    "/api/clinic/v1/device-service/states": {
+      "put": {
+        "operationId": "putDeviceStates",
+        "summary": "Report connected devices and open an apply job when the preset differs",
+        "parameters": [
+          {"$ref": "#/components/parameters/ProxySecret"},
+          {"$ref": "#/components/parameters/CertificateSha256"}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/StateReport"},
+              "example": {
+                "devices": [{
+                  "adapter": "simulator",
+                  "capabilities": {"author_list": true, "power_saving": true, "recording_encryption": true},
+                  "device_type": "DPM8000",
+                  "firmware_version": "1.0.0",
+                  "pnp_instance_id_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "serial": "SYNTH-07",
+                  "settings": {"power_saving": {"standby_after_minutes": 5}}
+                }]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Stored. accepted is the number of devices in the report.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Accepted"}, "example": {"accepted": 1}}}
+          },
+          "400": {"$ref": "#/components/responses/Problem"},
+          "401": {"$ref": "#/components/responses/Problem"}
+        }
+      }
+    },
+    "/api/clinic/v1/device-service/jobs": {
+      "get": {
+        "operationId": "listDeviceJobs",
+        "summary": "Signed open jobs for devices this station reported in the last five minutes",
+        "description": "No payload and no secret. import_transfer_open is present; a client that does not receive it treats it as false.",
+        "parameters": [
+          {"$ref": "#/components/parameters/ProxySecret"},
+          {"$ref": "#/components/parameters/CertificateSha256"}
+        ],
+        "responses": {
+          "200": {
+            "description": "Job heads",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/JobList"}}}
+          },
+          "401": {"$ref": "#/components/responses/Problem"}
+        }
+      }
+    },
+    "/api/clinic/v1/device-service/jobs/{job_id}/claim": {
+      "post": {
+        "operationId": "claimDeviceJob",
+        "summary": "Claim one job. This response is the only one that may contain a secret.",
+        "parameters": [
+          {"$ref": "#/components/parameters/ProxySecret"},
+          {"$ref": "#/components/parameters/CertificateSha256"},
+          {"$ref": "#/components/parameters/JobId"},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/ClaimRequest"},
+              "example": {
+                "serial": "SYNTH-07",
+                "observed_state_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Signed head, lease_until and payload. A replay of the same key returns the same claim while the lease holds.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ClaimResponse"}}}
+          },
+          "400": {"$ref": "#/components/responses/Problem"},
+          "401": {"$ref": "#/components/responses/Problem"},
+          "409": {"$ref": "#/components/responses/Problem"}
+        }
+      }
+    },
+    "/api/clinic/v1/device-service/jobs/{job_id}/result": {
+      "post": {
+        "operationId": "finishDeviceJob",
+        "summary": "Report the outcome. A replay of the same key and outcome returns the same status.",
+        "parameters": [
+          {"$ref": "#/components/parameters/ProxySecret"},
+          {"$ref": "#/components/parameters/CertificateSha256"},
+          {"$ref": "#/components/parameters/JobId"},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/ResultRequest"},
+              "example": {
+                "outcome": "applied",
+                "results": [{"key": "power_saving", "status": "applied"}],
+                "before_state_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+                "after_state_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "firmware_version_after": "1.0.0",
+                "detail": "Uebertragen."
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Terminal status",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ResultResponse"}, "example": {"status": "DONE"}}}
+          },
+          "400": {"$ref": "#/components/responses/Problem"},
+          "401": {"$ref": "#/components/responses/Problem"},
+          "409": {"$ref": "#/components/responses/Problem"}
+        }
+      }
+    },
+    "/api/clinic/v1/device-service/firmware/{package_id}": {
+      "get": {
+        "operationId": "downloadDeviceFirmware",
+        "summary": "Download an approved package for this station's claimed update_firmware job",
+        "parameters": [
+          {"$ref": "#/components/parameters/ProxySecret"},
+          {"$ref": "#/components/parameters/CertificateSha256"},
+          {"$ref": "#/components/parameters/PackageId"},
+          {"name": "Range", "in": "header", "required": false, "schema": {"type": "string"}, "example": "bytes=0-"}
+        ],
+        "responses": {
+          "200": {
+            "description": "Full package. Range bytes=0- is a full response.",
+            "headers": {"X-Content-SHA256": {"schema": {"type": "string", "pattern": "^[a-f0-9]{64}$"}}},
+            "content": {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}}
+          },
+          "206": {"description": "One byte range", "headers": {"X-Content-SHA256": {"schema": {"type": "string", "pattern": "^[a-f0-9]{64}$"}}}},
+          "401": {"$ref": "#/components/responses/Problem"},
+          "403": {"$ref": "#/components/responses/Problem"},
+          "404": {"$ref": "#/components/responses/Problem"},
+          "416": {"$ref": "#/components/responses/Problem"}
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "ProxySecret": {"name": "X-Clinic-Proxy-Secret", "in": "header", "required": true, "schema": {"type": "string", "minLength": 32}},
+      "CertificateSha256": {"name": "X-Clinic-Client-Cert-Sha256", "in": "header", "required": true, "schema": {"type": "string", "pattern": "^[a-fA-F0-9:]{64,}$"}},
+      "IdempotencyKey": {"name": "Idempotency-Key", "in": "header", "required": true, "schema": {"type": "string", "minLength": 8, "maxLength": 128}, "example": "00000000-0000-0000-0000-000000000001"},
+      "JobId": {"name": "job_id", "in": "path", "required": true, "schema": {"type": "string"}},
+      "PackageId": {"name": "package_id", "in": "path", "required": true, "schema": {"type": "string"}}
+    },
+    "responses": {
+      "Problem": {
+        "description": "Refusal. The body is problem+json and carries no request payload.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "type": {"type": "string"},
+                "title": {"type": "string"},
+                "status": {"type": "integer"},
+                "code": {"type": "string"},
+                "correlation_id": {"type": "string"}
+              },
+              "required": ["type", "title", "status", "code", "correlation_id"]
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Accepted": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {"accepted": {"type": "integer", "minimum": 0}},
+        "required": ["accepted"]
+      },
+      "Sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+      "PowerSaving": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {"standby_after_minutes": {"type": "integer", "enum": [5, 10, 15, 30]}},
+        "required": ["standby_after_minutes"]
+      },
+      "RecordingEncryption": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {"type": "boolean"},
+          "password_set": {"type": "boolean", "description": "Reported presence only. Never a password."}
+        },
+        "required": ["enabled"]
+      },
+      "AuthorList": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "authors": {"type": "array", "items": {"type": "string"}},
+          "default": {"type": ["string", "null"]}
+        },
+        "required": ["authors", "default"]
+      },
+      "Settings": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "author_list": {"$ref": "#/components/schemas/AuthorList"},
+          "recording_encryption": {"$ref": "#/components/schemas/RecordingEncryption"},
+          "power_saving": {"$ref": "#/components/schemas/PowerSaving"}
+        }
+      },
+      "Capabilities": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "author_list": {"type": "boolean"},
+          "power_saving": {"type": "boolean"},
+          "recording_encryption": {"type": "boolean"}
+        }
+      },
+      "DeviceState": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "adapter": {"type": "string", "enum": ["simulator", "sdk", "file"]},
+          "capabilities": {"$ref": "#/components/schemas/Capabilities"},
+          "device_type": {"type": "string"},
+          "firmware_version": {"type": "string"},
+          "pnp_instance_id_sha256": {"$ref": "#/components/schemas/Sha256"},
+          "serial": {"type": "string"},
+          "settings": {"$ref": "#/components/schemas/Settings"}
+        },
+        "required": ["adapter", "capabilities", "device_type", "firmware_version", "pnp_instance_id_sha256", "serial", "settings"]
+      },
+      "StateReport": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {"devices": {"type": "array", "maxItems": 32, "items": {"$ref": "#/components/schemas/DeviceState"}}},
+        "required": ["devices"]
+      },
+      "JobSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {"type": "string"},
+          "kind": {"type": "string", "enum": ["read_state", "apply_settings", "update_firmware"]},
+          "station_id": {"type": "string"},
+          "device_type": {"type": "string"},
+          "serial": {"type": "string"},
+          "payload_sha256": {"$ref": "#/components/schemas/Sha256"},
+          "expires_at": {"type": "string", "description": "UTC timestamp yyyy-MM-ddTHH:mm:ssZ"},
+          "signature": {"$ref": "#/components/schemas/Sha256"},
+          "import_transfer_open": {"type": "boolean"}
+        },
+        "required": ["job_id", "kind", "station_id", "device_type", "serial", "payload_sha256", "expires_at", "signature"]
+      },
+      "JobList": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {"jobs": {"type": "array", "items": {"$ref": "#/components/schemas/JobSummary"}}},
+        "required": ["jobs"]
+      },
+      "ClaimRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "serial": {"type": "string"},
+          "observed_state_sha256": {"$ref": "#/components/schemas/Sha256"}
+        },
+        "required": ["serial", "observed_state_sha256"]
+      },
+      "ApplyPayload": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "desired_revision": {"type": "integer"},
+          "settings": {"$ref": "#/components/schemas/Settings"},
+          "encryption_password": {"type": "string", "description": "Present only when the stored payload digest includes it."}
+        },
+        "required": ["desired_revision", "settings"]
+      },
+      "ClaimResponse": {
+        "allOf": [
+          {"$ref": "#/components/schemas/JobSummary"},
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "lease_until": {"type": "string"},
+              "payload": {"$ref": "#/components/schemas/ApplyPayload"}
+            },
+            "required": ["lease_until", "payload"]
+          }
+        ]
+      },
+      "ResultItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "key": {"type": "string", "enum": ["author_list", "recording_encryption", "power_saving", "firmware"]},
+          "status": {"type": "string", "enum": ["applied", "unchanged", "unsupported", "failed"]}
+        },
+        "required": ["key", "status"]
+      },
+      "ResultRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "outcome": {"type": "string", "enum": ["applied", "unchanged", "partially_applied", "refused", "failed", "unknown"]},
+          "results": {"type": "array", "maxItems": 8, "items": {"$ref": "#/components/schemas/ResultItem"}},
+          "before_state_sha256": {"$ref": "#/components/schemas/Sha256"},
+          "after_state_sha256": {"type": "string", "description": "64 hex digits, or empty when the outcome is unknown"},
+          "firmware_version_after": {"type": "string"},
+          "detail": {"type": "string", "maxLength": 240}
+        },
+        "required": ["outcome", "results", "before_state_sha256", "after_state_sha256", "firmware_version_after", "detail"]
+      },
+      "ResultResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {"status": {"type": "string", "enum": ["DONE", "FAILED", "UNKNOWN"]}},
+        "required": ["status"]
+      }
+    }
+  }
+}

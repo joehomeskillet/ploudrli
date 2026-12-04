@@ -1305,11 +1305,14 @@ def register_clinic_operations(flask_app):
     CLINIC_AGENT_PROXY_SECRET and CLINIC_AGENT_MASTER_SECRET need at least 32 bytes each.
     The machine channel uses random per-process values for missing or invalid secrets.
     Browser enrollment and rotation require the configured master secret.
+    The device service is the same kind of machine principal, uses those same secrets,
+    and its blueprint is CSRF-exempt.
     """
     import secrets
 
     from src.clinic import (
-        routes_agent, routes_agent_admin, routes_batch_import, routes_import_sources_web, routes_jobs, routes_recordings,
+        routes_agent, routes_agent_admin, routes_batch_import, routes_device_service,
+        routes_import_sources_web, routes_jobs, routes_recordings,
         routes_statistics, routes_training, startup,
     )
     from src.clinic.agent_channel import ChannelPolicy
@@ -1328,14 +1331,16 @@ def register_clinic_operations(flask_app):
     run_once = flask_app.extensions['clinic_run_once']
     master_secret = secret_from_env('CLINIC_AGENT_MASTER_SECRET')
     proxy_secret = secret_from_env('CLINIC_AGENT_PROXY_SECRET')
+    master = master_secret or secrets.token_bytes(routes_agent.MIN_PROXY_SECRET_BYTES)
+    proxy = proxy_secret or secrets.token_bytes(routes_agent.MIN_PROXY_SECRET_BYTES)
     agent_bp = routes_agent.create_agent_blueprint(
         ChannelPolicy(
-            master_secret=master_secret or secrets.token_bytes(routes_agent.MIN_PROXY_SECRET_BYTES),
+            master_secret=master,
             allow_post_import=routes_import_sources_web.source_cleanup_enabled(),
             may_remove_source=routes_import_sources_web.may_agent_remove_source,
         ),
         IngestService(startup.originals_root(flask_app)),
-        proxy_secret or secrets.token_bytes(routes_agent.MIN_PROXY_SECRET_BYTES),
+        proxy,
         author_lookup=resolve_stored_author)
     flask_app.register_blueprint(routes_recordings.create_blueprint(
         lambda actor: load_entries(actor, include_own_private=True, include_unassigned_pool=False)))
@@ -1344,6 +1349,10 @@ def register_clinic_operations(flask_app):
     flask_app.register_blueprint(routes_training.blueprint)
     flask_app.register_blueprint(agent_bp)
     csrf.exempt(agent_bp)
+    device_bp = routes_device_service.create_blueprint(
+        proxy, master, firmware_root=startup.originals_root(flask_app))
+    flask_app.register_blueprint(device_bp)
+    csrf.exempt(device_bp)
     flask_app.register_blueprint(routes_agent_admin.create_blueprint(master_secret))
     flask_app.register_blueprint(routes_batch_import.create_blueprint(startup.originals_root(flask_app)))
 
