@@ -209,8 +209,10 @@
                             </button>
                         </div>
                     </div>
-                    <p class="text-xs text-[var(--text-muted)] mb-4" v-if="overview"
+                    <p class="text-sm text-[var(--text-muted)] mb-2" v-if="overview" data-stats-range
                        v-text="formatDay(overview.start) + ' – ' + formatDay(overview.end)"></p>
+                    <p v-if="statsFailed || overviewFailed" role="alert" class="banner banner--warn mb-4" data-stats-stale v-text="statsStaleText"></p>
+                    <p v-else-if="overviewLoadedAt" class="text-sm text-[var(--text-muted)] mb-4" data-stats-stand v-text="'Stand: ' + dataStandAt(overviewLoadedAt)"></p>
 
                     <!-- Overview: the range against the range before it -->
                     <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 mb-6">
@@ -230,16 +232,16 @@
                             <div class="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
                                 <div>
                                     <p class="text-xs text-[var(--text-muted)]">${t('adminDashboard.statsPage.created')}</p>
-                                    <p class="font-semibold text-[var(--text-primary)]" v-text="overview ? overview.activity.created.toLocaleString(uiLocale()) : '—'"></p>
+                                    <p class="font-semibold text-[var(--text-primary)]" v-text="overview ? overview.activity.created.toLocaleString(uiLocale()) : (overviewFailed ? 'Nicht geladen' : 'Wird geladen …')"></p>
                                 </div>
                                 <div>
                                     <p class="text-xs text-[var(--text-muted)]">${t('adminDashboard.statsPage.medianProcessing')}</p>
-                                    <p class="font-semibold text-[var(--text-primary)]" v-text="overview && overview.activity.median_processing_seconds != null ? formatSeconds(overview.activity.median_processing_seconds) : '—'"></p>
+                                    <p class="font-semibold text-[var(--text-primary)]" v-text="overview && overview.activity.median_processing_seconds != null ? formatSeconds(overview.activity.median_processing_seconds) : (overview ? 'Nicht erhoben' : (overviewFailed ? 'Nicht geladen' : 'Wird geladen …'))"></p>
                                 </div>
                                 <div>
                                     <p class="text-xs text-[var(--text-muted)]">${t('adminDashboard.statsPage.failureRate')}</p>
                                     <p class="font-semibold" :class="overview && overview.activity.failed ? 'text-[var(--text-danger-strong)]' : 'text-[var(--text-primary)]'"
-                                       v-text="overview && overview.activity.failure_rate != null ? t('adminDashboard.statsPage.failedOf', { failed: overview.activity.failed, total: overview.activity.created, pct: formatNumber(overview.activity.failure_rate, { maximumFractionDigits: 1 }) }) : '—'"></p>
+                                       v-text="overview && overview.activity.failure_rate != null ? t('adminDashboard.statsPage.failedOf', { failed: overview.activity.failed, total: overview.activity.created, pct: formatNumber(overview.activity.failure_rate, { maximumFractionDigits: 1 }) }) : (overview ? 'Nicht erhoben' : (overviewFailed ? 'Nicht geladen' : 'Wird geladen …'))"></p>
                                 </div>
                             </div>
                         </div>
@@ -254,11 +256,11 @@
                                             <dt class="min-w-0 text-[var(--text-secondary)]">
                                                 <span class="min-w-0 break-words" v-text="s.label"></span>
                                             </dt>
-                                            <dd class="font-semibold text-[var(--text-primary)]" v-text="(s.value || 0).toLocaleString(uiLocale())"></dd>
+                                            <dd class="font-semibold text-[var(--text-primary)]" v-text="!statsLoadedAt ? 'Nicht geladen' : (s.value == null ? 'Nicht erhoben' : Number(s.value).toLocaleString(uiLocale()))"></dd>
                                         </div>
                                     </template>
                                 </dl>
-                                <p class="mt-3 text-sm text-[var(--text-secondary)]">
+                                <p v-if="statsLoadedAt" class="mt-3 text-sm text-[var(--text-secondary)]">
                                     <span v-text="t('adminDashboard.jobQueue', { queued: stats.jobs.queued, running: stats.jobs.running })"></span>
                                     <span v-if="stats.jobs.failed_7d" class="ml-2 text-[var(--text-danger-strong)]"
                                           v-text="t('adminDashboard.jobsFailed7d', { count: stats.jobs.failed_7d })"></span>
@@ -661,8 +663,11 @@
 
                     <!-- Shown once per installation, until an admin dismisses it -->
                     <div v-if="auditNotice" class="bg-[var(--bg-info-light)] text-[var(--text-info-strong)] p-3 rounded-lg mb-4 flex flex-wrap items-start justify-between gap-3 text-sm" data-audit-notice>
-                        <p>${ auditNoticeText }</p>
-                        <button type="button" @click="dismissAuditNotice" class="btn btn--sm btn--ghost flex-shrink-0">Schliessen</button>
+                        <p>${ auditNoticeText } <span data-audit-notice-scope>Schliessen blendet den Hinweis für die ganze Installation aus; die Einträge bleiben unverändert.</span></p>
+                        <div class="flex flex-col items-end gap-1 flex-shrink-0">
+                            <button type="button" @click="dismissAuditNotice" :disabled="auditNoticeSave === 'saving'" :aria-busy="auditNoticeSave === 'saving' ? 'true' : null" class="btn btn--sm btn--ghost flex-shrink-0">Schliessen</button>
+                            <span v-if="auditNoticeSave" :role="auditNoticeSave === 'saving' ? 'status' : 'alert'" data-audit-notice-state :data-state="auditNoticeSave" v-text="auditNoticeSaveText"></span>
+                        </div>
                     </div>
                     <div v-if="auditLoaded && !auditEnabled" class="bg-[var(--bg-warn-light)] text-[var(--text-warn-strong)] p-3 rounded-lg mb-4 text-sm" data-audit-off>
                         ${t('auditLog.off')}
@@ -729,6 +734,10 @@
                         </button>
                     </div>
 
+                    <p v-if="auditStale" role="alert" class="banner banner--warn mb-4" data-audit-stale
+                       v-text="'Aktualisierung fehlgeschlagen. Angezeigt ist der Stand vom ' + dataStandAt(auditLoadedAt) + '; er ist möglicherweise veraltet.'"></p>
+                    <p v-else-if="auditLoadedAt && !auditError" class="text-sm text-[var(--text-muted)] mb-2" data-audit-stand
+                       v-text="'Stand: ' + dataStandAt(auditLoadedAt)"></p>
                     <div class="overflow-x-auto">
                         <table class="min-w-full divide-y divide-[var(--border-primary)]" data-audit-table>
                             <thead class="bg-[var(--bg-tertiary)]">
@@ -1036,6 +1045,13 @@
                 const statsDays = ref(30);
                 const overview = ref(null);
                 const overviewLoading = ref(false);
+                // ABP-06 Datenstand: the time of the last confirmed answer. A failed refresh keeps the figures on
+                // screen and says they may be outdated; figures never loaded are shown as not loaded, never as 0.
+                const statsLoadedAt = ref(null);
+                const statsFailed = ref(false);
+                const overviewLoadedAt = ref(null);
+                const overviewFailed = ref(false);
+                const dataStandAt = (at) => at ? at.toLocaleString('de-CH', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
                 const statsSort = ref({ key: 'storage', dir: -1 });
                 // Voice embedding compatibility (#380). Reads the stored verdict;
                 // a probe costs a real transcription so it only runs on the button.
@@ -1116,9 +1132,11 @@
                         
                         const data = await response.json();
                         stats.value = data;
+                        statsLoadedAt.value = new Date();
+                        statsFailed.value = false;
                     } catch (error) {
                         console.error('Error loading statistics:', error);
-                        // Show error notification
+                        statsFailed.value = true;
                     }
                 };
                 
@@ -1178,10 +1196,13 @@
                         const response = await fetch(`/admin/stats/overview?days=${statsDays.value}`);
                         if (!response.ok) throw new Error('Failed to load statistics');
                         overview.value = await response.json();
+                        overviewLoadedAt.value = new Date();
+                        overviewFailed.value = false;
                         await nextTick();
                         renderStatsCharts();
                     } catch (error) {
                         console.error('Error loading statistics:', error);
+                        overviewFailed.value = true;
                     } finally {
                         overviewLoading.value = false;
                     }
@@ -1192,6 +1213,12 @@
                     loadOverview();
                 };
                 const refreshStats = () => { loadStats(); loadOverview(); };
+                const statsStaleText = computed(() => {
+                    const shown = [statsLoadedAt.value, overviewLoadedAt.value].filter(Boolean).sort((a, b) => a - b)[0];
+                    return shown
+                        ? 'Aktualisierung fehlgeschlagen. Angezeigt ist der Stand vom ' + dataStandAt(shown) + '; er ist möglicherweise veraltet.'
+                        : 'Die Systemstatistik konnte nicht geladen werden. Mit «Aktualisieren» erneut versuchen.';
+                });
 
                 const formatCompact = (n) => {
                     n = Number(n) || 0;
@@ -1254,7 +1281,11 @@
                         { key: 'users', icon: 'fas fa-users', label: _t('adminDashboard.statsPage.activeUsers'),
                           value: o.active_users.current.toLocaleString(window.i18n?.getIntlLocale?.()), note: _t('adminDashboard.statsPage.ofTotal', { total: o.active_users.total }) },
                         { key: 'storage', icon: 'fas fa-database', label: _t('adminDashboard.totalStorage'),
-                          value: formatFileSize(o.storage), note: _t('adminDashboard.statsPage.allRecordings', { count: stats.value.total_recordings || 0 }) },
+                          value: formatFileSize(o.storage), note: !statsLoadedAt.value
+                              ? 'Aufnahmen: Nicht geladen'
+                              : (stats.value.total_recordings == null
+                                  ? 'Aufnahmen: Nicht erhoben'
+                                  : _t('adminDashboard.statsPage.allRecordings', { count: stats.value.total_recordings })) },
                     );
                     return cards;
                 });
@@ -1647,6 +1678,11 @@
                 const auditStoreIp = ref('full');
                 const auditProtection = ref('');
                 const isLoadingAudit = ref(false);
+                // ABP-06: time of the rows on screen; a failed refresh or page step keeps them as possibly outdated.
+                const auditLoadedAt = ref(null);
+                const auditStale = ref(false);
+                // Hinweis schliessen: its own installation-wide save, separate from reading the events (ADM-05).
+                const auditNoticeSave = ref('');
                 let auditFilterTimer = null;
                 let auditRequest = 0;
 
@@ -1717,10 +1753,16 @@
                         auditOpenRow.value = direction === 'refresh' && auditEvents.value.some(row => row.id === openRow) ? openRow : null;
                         auditError.value = false;
                         auditLoaded.value = true;
+                        auditLoadedAt.value = new Date();
+                        auditStale.value = false;
                     } catch (error) {
                         console.error('Error loading the audit log:', error);
                         if (request === auditRequest) {
-                            auditEvents.value = [];
+                            // A failed refresh or page step keeps the rows with their time. A changed filter never
+                            // shows the rows of the previous filter as its result.
+                            const keep = ['refresh', 'newer', 'older'].includes(direction) && auditEvents.value.length > 0;
+                            if (!keep) auditEvents.value = [];
+                            auditStale.value = keep;
                             auditError.value = true;
                         }
                     } finally {
@@ -1759,21 +1801,36 @@
                 });
 
                 // The notice is shown once per installation: dismissing it saves a setting.
+                // The notice goes away only after the server confirmed the setting; a refusal keeps it with an
+                // error, a lost answer with an unconfirmed state (no blind repeat).
                 const dismissAuditNotice = async () => {
-                    auditNotice.value = false;
+                    if (auditNoticeSave.value === 'saving') return;
+                    auditNoticeSave.value = 'saving';
                     try {
                         const csrfToken = document.querySelector('meta[name=csrf-token]')?.getAttribute('content');
                         const headers = { 'Content-Type': 'application/json' };
                         if (csrfToken) headers['X-CSRFToken'] = csrfToken;
-                        await fetch('/admin/settings', {
+                        const response = await fetch('/admin/settings', {
                             method: 'POST',
                             headers,
                             body: JSON.stringify({ key: 'audit_log_notice_dismissed', value: 'true', setting_type: 'boolean' })
                         });
+                        if (response.ok) {
+                            auditNotice.value = false;
+                            auditNoticeSave.value = '';
+                        } else {
+                            auditNoticeSave.value = 'error';
+                        }
                     } catch (error) {
                         console.error('Error dismissing the audit log notice:', error);
+                        auditNoticeSave.value = 'unknown';
                     }
                 };
+                const auditNoticeSaveText = computed(() => ({
+                    saving: 'Wird gespeichert …',
+                    error: 'Der Hinweis konnte nicht geschlossen werden. Bitte erneut versuchen.',
+                    unknown: 'Speicherstatus nicht bestätigt. Bitte die Seite neu laden, bevor Sie es erneut versuchen.',
+                })[auditNoticeSave.value] || '');
 
                 watch(activeTab, (newTab) => {
                     if (newTab === 'stats') {
@@ -1792,6 +1849,8 @@
                     uiLocale: () => window.i18n?.getIntlLocale?.(),
                     activeTab,
                     stats, statsDays, overview, overviewLoading, overviewCards, statusRows,
+                    statsLoadedAt, statsFailed, overviewLoadedAt, overviewFailed, statsStaleText, dataStandAt,
+                    auditLoadedAt, auditStale, auditNoticeSave, auditNoticeSaveText,
                     userColumns, statsSort, sortUsersBy, sortedStatsUsers, budgetBarClass,
                     voiceEmbedding, voiceEmbeddingBusy, checkVoiceEmbedding, rebaselineVoiceEmbedding,
                     setStatsDays, refreshStats,
@@ -1963,7 +2022,7 @@
         import { getUploadCsrfToken } from "{{ url_for('static', filename='js/modules/csrf.js', v=app_version) }}";
         import { createAccountsAdmin, AccountsAdminPanel } from "{{ url_for('static', filename='js/clinic/accounts-ui.js', v=app_version) }}";
         import { createPoolsComponent } from "{{ url_for('static', filename='js/clinic/pools-ui.js', v=app_version) }}";
-        import { registerDirectoryReview, WINDOWS_GAP } from "{{ url_for('static', filename='js/clinic/directory-ui.js', v=app_version) }}";
+        import { registerDirectoryReview, WINDOWS_GAP, directoryAvailability } from "{{ url_for('static', filename='js/clinic/directory-ui.js', v=app_version) }}";
         import { templatesComponent } from "{{ url_for('static', filename='js/clinic/templates-ui.js', v=app_version) }}";
         import { categoriesComponent } from "{{ url_for('static', filename='js/clinic/categories-ui.js', v=app_version) }}";
         import { columnsComponent } from "{{ url_for('static', filename='js/clinic/columns-ui.js', v=app_version) }}";
@@ -2038,33 +2097,46 @@
             switchContext: () => { client.switchContext(); adminClient.switchContext(); },
         };
 
+        // ABP-04: one compact availability state. Deaktiviert, kein Zugriff, Fehler und unbekannt are separate states;
+        // a page call confirms neither a connection nor a synchronisation, and no activation control is offered
+        // because this host has no set-up dialog (the provider is configured outside Ploudrli).
+        const DIRECTORY_STATES = Object.freeze({
+            loading: { kind: 'info', label: 'Wird geprüft', text: 'Verzeichniszugriff wird geprüft …' },
+            disabled: { kind: 'info', label: 'Nicht aktiviert', text: 'Der Verzeichnisabgleich ist nicht aktiviert.', next: 'Konten werden bis dahin lokal in Ploudrli verwaltet.' },
+            forbidden: { kind: 'warn', label: 'Kein Zugriff', text: 'Der Verzeichnisabgleich erfordert Rechte zur Identitätsverwaltung.', next: 'Lokale Konten bleiben über «Lokale Konten verwalten» erreichbar.' },
+            error: { kind: 'danger', label: 'Fehler', text: 'Der Verzeichnisstatus konnte nicht geladen werden.', next: 'Ob der Abgleich aktiviert ist, ist damit nicht bekannt. Prüfen Sie den Status erneut.' },
+            unknown: { kind: 'warn', label: 'Status unbekannt', text: 'Der Server hat keinen gültigen Verzeichnisstatus geliefert.', next: 'Ob der Abgleich aktiviert ist, ist nicht bekannt.' },
+        });
         const DirectoryHost = {
             emits: ['open-accounts'],
             setup() {
                 const available = ref(false);
-                const message = ref('Verzeichniszugriff wird geprüft …');
+                const status = ref('loading');
+                const view = computed(() => DIRECTORY_STATES[status.value]);
                 async function checkCapability() {
+                    status.value = 'loading';
                     const result = await client.request('/directory/capability');
-                    available.value = result.outcome === 'ok' && result.data?.directory_available === true;
-                    if (result.outcome === 'permission') {
-                        message.value = 'Der Verzeichnisabgleich erfordert Rechte zur Identitätsverwaltung.';
-                    } else if (result.outcome !== 'ok') {
-                        message.value = 'Der Verzeichnisstatus konnte nicht geladen werden.';
-                    } else {
-                        message.value = 'Der Verzeichnisabgleich ist nicht aktiviert.';
-                    }
+                    const next = directoryAvailability(result);
+                    available.value = next === 'available';
+                    if (!available.value) status.value = next;
                 }
                 onMounted(checkCapability);
-                return { available, client, message };
+                return { available, client, status, view, checkCapability };
             },
             template: `
 <div class="clinic-directory-host">
   <clinic-directory-review v-if="available" :client="client" @open-accounts="$emit('open-accounts')"></clinic-directory-review>
-  <section v-else aria-labelledby="directory-status-title">
-    <admin-page-header title="Verzeichnisabgleich" title-id="directory-status-title"></admin-page-header>
-    <p role="status" v-text="message"></p>
-    <p role="note">${WINDOWS_GAP}</p>
-    <button type="button" class="btn btn--ghost min-h-12" @click="$emit('open-accounts')">Lokale Konten verwalten</button>
+  <section v-else class="cadm-integration" aria-labelledby="directory-status-title" :data-directory-state="status">
+    <admin-page-header title="Verzeichnisabgleich" title-id="directory-status-title" lead="Gleicht Konten aus dem Klinikverzeichnis mit den Konten in Ploudrli ab.">
+      <template #actions>
+        <button type="button" class="btn btn--primary" @click="$emit('open-accounts')">Lokale Konten verwalten</button>
+      </template>
+    </admin-page-header>
+    <p class="cadm-availability" data-testid="directory-availability"><span class="cadm-availability__label">Status</span> <strong class="cadm-availability__state" :data-kind="view.kind" v-text="view.label"></strong></p>
+    <p :role="status === 'error' ? 'alert' : 'status'" v-text="view.text"></p>
+    <p v-if="view.next" class="hint" v-text="view.next"></p>
+    <button v-if="status === 'error' || status === 'unknown'" type="button" class="btn btn--ghost min-h-12" @click="checkCapability">Status erneut prüfen</button>
+    <p class="hint cadm-integration__limit">${WINDOWS_GAP}</p>
   </section>
 </div>`,
         };
@@ -2110,17 +2182,12 @@
             },
             template: `
 <section class="v8-page v8-admin-page clinic-regex-host" aria-labelledby="cadm-rules-title">
-  <header class="pagehead">
-    <div>
-      <h1 id="cadm-rules-title">Regeln</h1>
-    </div>
-  </header>
   <clinic-regex-rules :client="client" :dictation-id="dictationId" :current-fields="currentFields" manage-rules>
     <template #dictation>
       <div class="regex-dictation-picker space-y-2">
         <div class="field">
-          <label for="clinic-regex-dictation">Diktat auswählen</label>
-          <select id="clinic-regex-dictation" v-model="dictationId" :disabled="!choices.length">
+          <label for="clinic-regex-dictation">Diktat für die Vorschau (Pflichtauswahl)</label>
+          <select id="clinic-regex-dictation" v-model="dictationId" required aria-required="true" :disabled="!choices.length">
             <option value="">Kein Diktat ausgewählt</option>
             <option v-for="choice in choices" :key="choice.id" :value="choice.id" v-text="choice.label"></option>
           </select>

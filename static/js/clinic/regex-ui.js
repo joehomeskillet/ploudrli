@@ -13,6 +13,7 @@
  */
 
 import { surfaceFor } from './tokens.js';
+import { createAdminShellComponents } from './admin-shell.js';
 
 const PREVIEW_PATH = '/regex/preview';
 const APPLY_PATH = '/regex/apply';
@@ -23,6 +24,19 @@ const TARGET_LABELS = Object.freeze({
     priority: 'Dringlichkeit', urgency: 'Dringlichkeit (alternatives Feld)', deadline: 'Frist', due_date: 'Fälligkeit',
 });
 const EDIT_TARGETS = ['title', 'notes', 'priority', 'deadline'];
+// Flat sub-views of the admin page (ABP-05): managing rules and testing them are separate tabs.
+const VIEWS = Object.freeze([{ id: 'rules', label: 'Regeln' }, { id: 'test', label: 'Testen' }]);
+export const MANAGE_TEXT = Object.freeze({
+    lead: 'Regeln schlagen aus dem Diktattext Werte für Diktatangaben vor; übernommen wird nur auf Bestätigung.',
+    empty: 'Noch keine Regeln vorhanden. Mit «Regel hinzufügen» legen Sie die erste Regel an.',
+    range: 'Geprüfter Textbereich',
+    testScope: 'Die Vorschau wendet die Regeln auf einen Beispieltext an und braucht ein Diktat, auf das Sie zugreifen dürfen. Zum Ausprobieren ein Testdiktat verwenden.',
+    testEmpty: 'Noch keine Regeln vorhanden. Legen Sie zuerst unter «Regeln» eine Regel an.',
+    preview: 'Vorschau erstellen',
+    previewOnly: 'Nur Vorschau: Am Diktat wurde nichts geändert.',
+    caption: 'Vorgeschlagene Werte',
+    stale: 'Regeln, Text oder Diktat wurden geändert. Die bisherige Vorschau ist veraltet und kann nicht übernommen werden. Erstellen Sie die Vorschau neu.',
+});
 
 export const LABELS = Object.freeze({
     title: 'Regeln für Diktatangaben',
@@ -116,6 +130,7 @@ export function createRegexRulesModel(client, options) {
         text: '',
         phase: 'idle', // idle | previewing | preview | applying | applied | failed
         preview: null, // { snapshot, rows, matches, truncated, ruleVersion, inputDigest }
+        stale: false, // a shown preview was dropped because rules, text or dictation changed (ABP-05)
         failure: null, // { key, message, code, correlationId, retryable }
         lastAction: null,
     });
@@ -132,6 +147,7 @@ export function createRegexRulesModel(client, options) {
 
     function invalidate() {
         if (busy() || state.reloadRequired) return;
+        if (state.preview) state.stale = true;
         state.preview = null;
         state.failure = null;
         state.notice = '';
@@ -237,6 +253,7 @@ export function createRegexRulesModel(client, options) {
             return null;
         }
         const data = res.data;
+        state.stale = false;
         state.preview = {
             snapshot: sent,
             rows: rowsFor(data.resulting_fields || {}),
@@ -285,6 +302,7 @@ export function createRegexRulesModel(client, options) {
 
     function discard() {
         invalidate();
+        state.stale = false;
     }
 
     return {
@@ -360,6 +378,7 @@ export function createRegexRulesComponent(Vue) {
             t: { type: Function, default: null },
         },
         emits: ['applied'],
+        components: { AdminPageHeader: createAdminShellComponents(Vue).AdminPageHeader },
         setup(props, ctx) {
             const model = createRegexRulesModel(props.client, {
                 get dictationId() { return props.dictationId; },
@@ -370,6 +389,23 @@ export function createRegexRulesComponent(Vue) {
             });
             Vue.watch(() => props.dictationId, () => model.setText(''));
             if (props.manageRules) Vue.onMounted(model.loadRules);
+            // ABP-05: two flat sub-views of the same rule set. Switching keeps every draft and the preview.
+            const view = Vue.ref('rules');
+            function selectView(id) {
+                if (VIEWS.some((entry) => entry.id === id)) view.value = id;
+            }
+            function onTabKey(event) {
+                const at = VIEWS.findIndex((entry) => entry.id === view.value);
+                let next = -1;
+                if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (at + 1) % VIEWS.length;
+                else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (at - 1 + VIEWS.length) % VIEWS.length;
+                else if (event.key === 'Home') next = 0;
+                else if (event.key === 'End') next = VIEWS.length - 1;
+                if (next < 0) return;
+                event.preventDefault();
+                selectView(VIEWS[next].id);
+                Vue.nextTick(() => document.getElementById('clinic-regex-tab-' + VIEWS[next].id)?.focus());
+            }
             function discardDraft(index) {
                 const rule = model.state.rules[index];
                 const empty = !rule.name && !rule.pattern && !rule.target_field && !rule.replacement
@@ -383,13 +419,26 @@ export function createRegexRulesComponent(Vue) {
             function onKeydown(event) {
                 if (event.key === 'Escape') model.discard();
             }
-            return { model, style, onApply, onKeydown, discardDraft, TARGET_LABELS, EDIT_TARGETS };
+            return { model, style, onApply, onKeydown, discardDraft, view, views: VIEWS, selectView, onTabKey, MANAGE_TEXT, TARGET_LABELS, EDIT_TARGETS };
         },
         template: `
-<section class="clinic-regex space-y-4" :aria-label="model.label('title')" @keydown="onKeydown">
+<section class="clinic-regex space-y-4" :aria-label="manageRules ? null : model.label('title')" @keydown="onKeydown">
+  <admin-page-header v-if="manageRules" title="Regeln" title-id="cadm-rules-title" :lead="MANAGE_TEXT.lead">
+    <template v-if="view === 'rules'" #actions>
+      <button type="button" class="btn btn--primary" data-testid="regex-add-rule"
+        :disabled="model.busy() || !model.state.rulesLoaded || model.state.rules.length >= 20" @click="model.addRule()">{{ model.label('addRule') }}</button>
+    </template>
+  </admin-page-header>
+  <div v-if="manageRules" class="tabs" role="tablist" aria-label="Ansicht der Regeln" data-testid="regex-views" @keydown="onTabKey">
+    <button v-for="entry in views" :key="entry.id" type="button" class="tab" role="tab" :id="'clinic-regex-tab-' + entry.id"
+      :aria-selected="view === entry.id ? 'true' : 'false'" :aria-controls="'clinic-regex-panel-' + entry.id"
+      :tabindex="view === entry.id ? 0 : -1" @click="selectView(entry.id)">{{ entry.label }}</button>
+  </div>
   <h2 v-if="!manageRules" class="text-lg font-semibold text-ui-text">{{ model.label('title') }}</h2>
-  <button v-if="model.state.rulesLoaded && model.state.rules.length < 20" type="button" class="btn" :class="manageRules && !model.state.preview ? 'btn--primary' : 'btn--ghost'" :disabled="model.busy()" @click="model.addRule()">{{ model.label('addRule') }}</button>
-  <p v-if="manageRules && model.state.rulesLoaded && !model.state.rules.length" class="text-sm text-ui-text-muted">Keine Regeln vorhanden.</p>
+  <button v-if="!manageRules && model.state.rulesLoaded && model.state.rules.length < 20" type="button" class="btn btn--ghost" :disabled="model.busy()" @click="model.addRule()">{{ model.label('addRule') }}</button>
+  <div v-show="!manageRules || view === 'rules'" class="space-y-4" :id="manageRules ? 'clinic-regex-panel-rules' : null"
+    :role="manageRules ? 'tabpanel' : null" :aria-labelledby="manageRules ? 'clinic-regex-tab-rules' : null" data-testid="regex-panel-rules">
+  <p v-if="manageRules && model.state.rulesLoaded && !model.state.rules.length" class="text-sm text-ui-text-muted" data-testid="regex-empty">{{ MANAGE_TEXT.empty }}</p>
   <fieldset v-for="(rule, i) in model.state.rules" :key="rule.key || 0" :disabled="model.busy() || model.state.reloadRequired" class="min-w-0 border-b border-ui-border pb-4">
     <legend class="text-sm font-semibold text-ui-text">{{ rule.name || model.label('rule') + ' ' + (i + 1) }}</legend>
     <div class="regex-rule-fields grid gap-3 sm:grid-cols-2">
@@ -415,7 +464,7 @@ export function createRegexRulesComponent(Vue) {
       </label>
     </div>
     <details v-if="manageRules" class="mt-3">
-      <summary class="cursor-pointer">Weitere Einstellungen</summary>
+      <summary class="cursor-pointer">{{ MANAGE_TEXT.range }}</summary>
       <label class="mt-2">
         <span class="mb-1 block text-sm font-medium text-ui-text">Zeichen ab Textanfang (1 bis 10’000)</span>
         <input type="number" class="field" min="1" max="10000" step="1" required :value="rule.max_input_length || ''" @input="model.setRule(i, 'max_input_length', $event.target.value)">
@@ -432,15 +481,22 @@ export function createRegexRulesComponent(Vue) {
     </button>
   </fieldset>
   <p v-if="manageRules && model.state.rules.length >= 20" class="text-sm text-ui-text-muted">Die Vorschau prüft höchstens 20 Regeln.</p>
-  <fieldset class="regex-test min-w-0 space-y-3" :disabled="model.busy() || model.state.reloadRequired">
+  </div>
+  <div v-show="!manageRules || view === 'test'" class="space-y-4" :id="manageRules ? 'clinic-regex-panel-test' : null"
+    :role="manageRules ? 'tabpanel' : null" :aria-labelledby="manageRules ? 'clinic-regex-tab-test' : null" data-testid="regex-panel-test">
+  <p v-if="manageRules" class="text-sm text-ui-text-muted" data-testid="regex-test-scope">{{ MANAGE_TEXT.testScope }}</p>
+  <p v-if="manageRules && model.state.rulesLoaded && !model.state.rules.length" class="text-sm text-ui-text-muted" data-testid="regex-test-empty">{{ MANAGE_TEXT.testEmpty }}</p>
+  <fieldset v-if="!manageRules || model.state.rules.length" class="regex-test min-w-0 space-y-3" :disabled="model.busy() || model.state.reloadRequired">
     <legend v-if="manageRules" class="text-sm font-semibold text-ui-text">Regeln prüfen</legend>
     <slot name="dictation"></slot>
     <label class="block">
       <span class="mb-1 block text-sm font-medium text-ui-text">{{ manageRules ? 'Beispieltext' : model.label('text') }}</span>
       <textarea rows="4" class="field" maxlength="10000" :value="model.state.text" @input="model.setText($event.target.value)"></textarea>
     </label>
-    <button type="button" class="btn" :class="manageRules ? 'btn--ghost' : 'btn--primary'" :disabled="!model.canPreview()" @click="model.preview()">{{ model.label('preview') }}</button>
+    <button type="button" class="btn" :class="manageRules || !model.state.preview ? 'btn--primary' : 'btn--ghost'" :disabled="!model.canPreview()" @click="model.preview()">{{ manageRules ? MANAGE_TEXT.preview : model.label('preview') }}</button>
   </fieldset>
+  <p v-if="manageRules && model.state.stale && !model.state.preview && model.state.phase !== 'previewing'" role="status" class="text-sm text-ui-text-muted" data-testid="regex-stale">{{ MANAGE_TEXT.stale }}</p>
+  </div>
   <div role="status" aria-live="polite">
     <p v-if="model.state.phase === 'loading'">Gespeicherte Regeln werden geladen …</p>
     <p v-if="model.state.phase === 'saving'">Regel wird gespeichert …</p>
@@ -449,14 +505,17 @@ export function createRegexRulesComponent(Vue) {
     <p v-if="model.state.phase === 'applying'" class="text-sm text-[var(--text-muted)]">{{ model.label('applying') }}</p>
     <p v-if="model.state.phase === 'applied'" :style="style(model.previewSurface())" class="rounded-lg border p-3 text-sm">{{ model.label('applied') }}</p>
   </div>
-     <div v-if="model.state.failure && model.state.lastAction !== 'save'" role="alert" :style="style(model.failureSurface())" class="rounded-lg border p-3 text-sm">
+  <template v-if="!manageRules || model.state.lastAction === 'load' || view === 'test'">
+  <div v-if="model.state.failure && model.state.lastAction !== 'save'" role="alert" class="banner banner--danger">
     <p>{{ model.state.failure.message }}</p>
     <button v-if="model.state.failure.retryable" type="button" class="btn btn--sm btn--ghost mt-2" @click="model.retry()">{{ model.label('retry') }}</button>
   </div>
-  <div v-if="model.state.preview" role="region" :aria-label="model.label('preview')" class="space-y-3">
+  </template>
+  <div v-if="model.state.preview" v-show="!manageRules || view === 'test'" role="region" :aria-label="model.label('preview')" class="space-y-3" data-testid="regex-preview">
+    <p v-if="manageRules && model.state.phase !== 'applied'" class="text-sm text-ui-text-muted" data-testid="regex-preview-only">{{ MANAGE_TEXT.previewOnly }}</p>
     <div class="overflow-x-auto rounded-lg border border-[var(--border-primary)]">
       <table class="min-w-full divide-y divide-[var(--border-primary)] text-sm">
-        <caption class="bg-[var(--bg-tertiary)] px-4 py-2 text-left text-sm font-semibold text-[var(--text-primary)]">{{ model.label('preview') }}</caption>
+        <caption class="bg-[var(--bg-tertiary)] px-4 py-2 text-left text-sm font-semibold text-[var(--text-primary)]">{{ manageRules ? MANAGE_TEXT.caption : model.label('preview') }}</caption>
         <thead class="bg-[var(--bg-tertiary)]"><tr>
           <th scope="col" class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">{{ model.label('field') }}</th>
           <th scope="col" class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">{{ model.label('oldValue') }}</th>
@@ -480,7 +539,7 @@ export function createRegexRulesComponent(Vue) {
     <p v-else-if="manageRules" class="text-sm text-ui-text-muted">Öffnen Sie das Diktat zur Bearbeitung, bevor Sie die angezeigten Werte übernehmen.</p>
     <p v-else class="text-sm text-ui-text-muted">{{ model.label('applyHint') }}</p>
     <div class="flex flex-wrap gap-2">
-      <button type="button" class="btn btn--primary" :disabled="!model.canApply()" @click="onApply">{{ manageRules ? 'Werte im Diktat übernehmen' : model.label('apply') }}</button>
+      <button type="button" class="btn" :class="manageRules ? 'btn--ghost' : 'btn--primary'" :disabled="!model.canApply()" @click="onApply">{{ manageRules ? 'Werte im Diktat übernehmen' : model.label('apply') }}</button>
       <button type="button" class="btn btn--ghost" @click="model.discard()">{{ model.label('discard') }}</button>
     </div>
   </div>

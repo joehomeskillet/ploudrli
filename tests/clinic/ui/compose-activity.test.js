@@ -84,7 +84,7 @@ describe('activity view composition', () => {
     });
 
     it('has german labels and accessible names on every button', () => {
-        expect(LABELS.title).toBe('Aktivität und Audit');
+        expect(LABELS.title).toBe('Diktatverlauf');
         expect(LABELS.historyTitle).toBe('Verlauf eines Diktats');
         expect(LABELS.notCollected).toBe('Nicht erhoben');
         const buttons = ACTIVITY_TEMPLATE.match(/<button[^>]*>/g);
@@ -246,6 +246,19 @@ describe('statistics rendering from the real aggregate shape', () => {
         expect(ctrl.state.status).toBe('denied');
         expect(ctrl.state.message).toBe('Keine Berechtigung für diese Statistik.');
         expect(ctrl.state.view).toBeNull();
+    });
+
+    it('keeps the last report after a lost refresh of the same query', async () => {
+        const answers = [ok(AGGREGATE), { outcome: 'network' }];
+        const client = fakeClient(() => answers.shift());
+        const ctrl = createActivityController({ client, currentUser: { id: 7 } });
+        await ctrl.load();
+        const rows = ctrl.state.view.rows.map((row) => row.count);
+        await ctrl.load();
+        expect(ctrl.state.status).toBe('error');
+        expect(ctrl.state.viewStale).toBe(true);
+        expect(ctrl.state.view.rows.map((row) => row.count)).toEqual(rows);
+        expect(ctrl.state.message).toBe('Die Statistik konnte nicht geladen werden. Angezeigt ist der zuletzt geladene Bericht; er ist möglicherweise veraltet.');
     });
 
     it('maps conflict, network failure and a wrong body to retryable states', async () => {

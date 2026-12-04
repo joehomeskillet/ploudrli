@@ -34,7 +34,7 @@ V8_PAGES = {
     "asr-profiles": ("Sprachprofile", "Sprachprofile"),
     "jobs": ("Verarbeitung", "Verarbeitung"),
     "import": ("Import", "Import"),
-    "activity": ("Diktatverlauf", "Aktivität und Audit"),
+    "activity": ("Diktatverlauf", "Diktatverlauf"),
 }
 
 

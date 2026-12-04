@@ -17,6 +17,15 @@ const BASE = '/directory';
 const GROUP_KIND = { author: 'Diktiergruppe', staff: 'Schreibgruppe' };
 export const WINDOWS_GAP = 'Lokale Windows-Konten sind im Browser nicht verfügbar.';
 
+/** Capability answer → ABP-04 state. Deactivated, refused, failed and unknown stay distinct. */
+export function directoryAvailability(result) {
+    if (!result || result.outcome !== 'ok') return result && result.outcome === 'permission' ? 'forbidden' : 'error';
+    const flag = result.data && result.data.directory_available;
+    if (flag === true) return 'available';
+    if (flag === false) return 'disabled';
+    return 'unknown';
+}
+
 export const LABELS = Object.freeze({
     title: 'Verzeichnisabgleich',
     reload: 'Vorschau laden',
@@ -346,7 +355,19 @@ export const DirectoryReview = {
                 dialog.querySelector('[role="alert"]')?.focus();
             }
         }
-        return { ctrl, state: ctrl.state, labels: LABELS, allowed, key: { a: actionKey, m: memberKey },
+        function availability() {
+            if (!allowed) return { kind: 'warn', label: 'Kein Zugriff' };
+            if (ctrl.state.status === 'processing' && !ctrl.state.preview) return { kind: 'info', label: 'Wird geprüft' };
+            if (ctrl.state.stale) return { kind: 'warn', label: 'Vorschau veraltet' };
+            if (ctrl.state.message && !ctrl.state.success) {
+                if (ctrl.state.message === REASONS.unavailable) return { kind: 'warn', label: 'Nicht verfügbar' };
+                if (ctrl.state.message === REASONS.permission) return { kind: 'warn', label: 'Kein Zugriff' };
+                return { kind: 'danger', label: 'Fehler' };
+            }
+            if (ctrl.state.preview) return { kind: 'info', label: 'Verfügbar' };
+            return { kind: 'warn', label: 'Status unbekannt' };
+        }
+        return { ctrl, state: ctrl.state, labels: LABELS, allowed, availability, key: { a: actionKey, m: memberKey },
             hasChanges, poolOptions, poolChosen, poolKind, actionText, membershipText,
             openConfirmation, closeConfirmation, submitConfirmation };
     },
@@ -359,6 +380,7 @@ export const DirectoryReview = {
       <button type="button" class="btn btn--ghost" @click="$emit('open-accounts')">${LABELS.local}</button>
     </div>
   </header>
+  <p class="cadm-availability" data-testid="directory-review-status"><span class="cadm-availability__label">Status</span> <strong class="cadm-availability__state" :data-kind="availability().kind">{{ availability().label }}</strong></p>
   <p role="note" class="cadm-hint">${LABELS.unresolved}</p>
   <p v-if="state.message && !state.confirming" role="alert" class="banner banner--danger">{{ state.message }}</p>
   <p v-if="state.success" role="status" class="banner banner--info">{{ state.success }}</p>

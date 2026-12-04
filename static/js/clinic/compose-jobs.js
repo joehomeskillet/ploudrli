@@ -16,6 +16,7 @@
 import { surfaceFor } from './tokens.js';
 import { V8_PAGE } from './compose-import.js';
 import { LABELS as JOB_LABELS, TRAY_AUTOSTART_PARITY, jobTypeLabel, useJobs } from './jobs-ui.js';
+import { dataStandText } from './admin-shell.js';
 
 export { TRAY_AUTOSTART_PARITY };
 
@@ -196,10 +197,19 @@ export function createJobsViewController(options) {
         const err = jobs.state.value.error;
         return Boolean(err && err.outcome === 'permission');
     });
+    // ABP-06: a list and its health figures exist only after a confirmed answer. A failed refresh keeps the last
+    // answer with its time and calls it possibly outdated; a first load that fails is an error, never an empty list.
+    const loadedAt = ref(null);
+    const loaded = computed(() => jobs.state.value.health !== null && jobs.state.value.health !== undefined);
+    const dataStand = computed(() => (loaded.value
+        ? dataStandText(loadedAt.value, Boolean(jobs.state.value.error) && !denied.value) : ''));
 
     async function load() {
         if (disposed || jobs.state.value.loading) return null;
-        return jobs.load();
+        const res = await jobs.load();
+        if (res && res.outcome === 'ok') loadedAt.value = new Date();
+        else if (res && res.outcome === 'permission') loadedAt.value = null;
+        return res;
     }
 
     function setFilter(key) {
@@ -215,7 +225,7 @@ export function createJobsViewController(options) {
     function dispose() { disposed = true; }
 
     return {
-        vue: V, jobs, state: jobs.state, filter, filterOptions: options_, rows, denied, scoped: () => Boolean(scope()),
+        vue: V, jobs, state: jobs.state, filter, filterOptions: options_, rows, denied, loaded, loadedAt, dataStand, scoped: () => Boolean(scope()),
         load, retry, setFilter, dispose, canRetry: opts.canRetry === true, canRetryJob: jobs.canRetryJob,
         text: TEXT, surface: rowSurface, stateTagClass, jobTypeLabel, stateKey, filterLabel, failureCause, oldestQueuedAge,
         errorText: () => errorText(jobs.state.value.error),
@@ -260,12 +270,17 @@ export const JobsView = {
   <p v-if="!c.denied.value" class="hint" data-testid="processing-scope">{{ c.text.processing }}</p>
   <div v-if="c.state.value.error" role="alert" class="note burgundy" data-testid="load-error"
        :data-denied="c.denied.value ? 'true' : 'false'">{{ c.errorText() }}</div>
+  <p v-if="c.state.value.error && !c.loaded.value && !c.denied.value" class="hint" data-testid="data-unknown">Datenstand unbekannt. Es wird keine leere Liste angezeigt.</p>
+  <p v-if="c.dataStand.value" class="hint" data-testid="data-stand"
+     :data-stale="c.state.value.error ? 'true' : 'false'">{{ c.dataStand.value }}</p>
   <template v-if="!c.denied.value">
+    <template v-if="c.loaded.value">
     <dl v-if="!c.scoped()" class="metadata mb-4" data-testid="health" :aria-label="c.text.health">
       <div><dt>{{ c.text.statDone }}</dt><dd>{{ c.state.value.progress.completed }} von {{ c.state.value.progress.total }}</dd></div>
       <div><dt>{{ c.text.statFailed }}</dt><dd>{{ c.state.value.progress.failed }}</dd></div>
       <div><dt>{{ c.text.stuckIds }}</dt><dd>{{ c.state.value.stuckIds.length }}</dd></div>
     </dl>
+    </template>
     <details v-if="!c.scoped() && (c.state.value.stuckIds.length || c.oldestQueuedAge.value)" class="mb-4">
       <summary class="button !min-h-12">Details zur Verarbeitung</summary>
       <p v-if="c.state.value.stuckIds.length" data-testid="stuck-ids">{{ c.text.stuckIds }}: {{ c.state.value.stuckIds.join(', ') }}</p>
@@ -283,8 +298,8 @@ export const JobsView = {
         <template v-if="adminLayout">${REFRESH_BUTTON}</template>
       </div>
       <p v-if="c.rows.value.length" class="result-count"><span data-testid="job-count">{{ c.rows.value.length }}</span> {{ c.rows.value.length === 1 ? 'Auftrag' : 'Aufträge' }}</p>
-      <p v-if="!c.rows.value.length" class="empty" data-testid="empty-state">{{ c.scoped() ? c.text.scopedEmpty : (c.state.value.failures.length ? c.text.emptyFiltered : c.text.empty) }}</p>
-      <div v-else class="table-wrap">
+      <p v-if="c.loaded.value && !c.rows.value.length" class="empty" data-testid="empty-state">{{ c.scoped() ? c.text.scopedEmpty : (c.state.value.failures.length ? c.text.emptyFiltered : c.text.empty) }}</p>
+      <div v-else-if="c.rows.value.length" class="table-wrap">
         <table :aria-label="c.scoped() ? 'Aufträge dieses Diktats' : c.text.list" data-testid="job-list">
           <thead>
             <tr>

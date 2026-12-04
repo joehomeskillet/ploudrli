@@ -577,6 +577,30 @@ describe('import view composition', () => {
         expect(admin.state.agentNotice).toBe('Die Importstation wurde aktiviert.');
     });
 
+    it('keeps the last intent and firmware rows after a failed refresh and still clears devices', async () => {
+        let fail = false;
+        const client = fakeClient({
+            [ENDPOINTS.intents]: () => (fail ? { outcome: 'network' } : ok({ items: INTENTS })),
+            [ENDPOINTS.firmware]: () => (fail ? { outcome: 'network' } : ok({ catalog: FIRMWARE_CATALOG, items: FIRMWARE_REPORTS })),
+            [ENDPOINTS.devices]: () => ({ outcome: 'network' }),
+        });
+        const c = createImportController({ client, currentUser: { id: 1, role: 'admin' } });
+        await c.load();
+        expect(c.state.intents).toEqual(INTENTS);
+        expect(c.state.firmware.catalog).toEqual(FIRMWARE_CATALOG);
+        expect(c.state.devices).toEqual([]);
+        expect(c.state.deviceCount).toBeNull();
+        expect(c.importStatus().label).toBe('Eingeschränkt');
+        fail = true;
+        await c.load();
+        expect(c.state.intents).toEqual(INTENTS);
+        expect(c.state.intentsError).toContain('möglicherweise veraltet');
+        expect(c.state.firmware.catalog).toEqual(FIRMWARE_CATALOG);
+        expect(c.state.firmwareError).toContain('möglicherweise veraltet');
+        expect(c.state.devices).toEqual([]);
+        expect(c.importStatus().label).toBe('Eingeschränkt');
+    });
+
     it('does not show stale device or registry data after a failed refresh or a permission refusal', async () => {
         const agent = { agent_id: 'a', enabled: false };
         const client = fakeClient({

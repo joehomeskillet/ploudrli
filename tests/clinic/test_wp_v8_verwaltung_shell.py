@@ -35,7 +35,7 @@ PAGES = {
     "clinic-admin-asr": ("#/verwaltung/sprachprofile", "Sprachprofile", "Sprachprofile"),
     "clinic-admin-import": ("#/verwaltung/import", "Import", "Import"),
     "clinic-admin-jobs": ("#/verwaltung/verarbeitung", "Verarbeitung", "Verarbeitung"),
-    "clinic-admin-activity": ("#/verwaltung/diktatverlauf", "Diktatverlauf", "Aktivität und Audit"),
+    "clinic-admin-activity": ("#/verwaltung/diktatverlauf", "Diktatverlauf", "Diktatverlauf"),
 }
 
 def _grant_statistics(page):

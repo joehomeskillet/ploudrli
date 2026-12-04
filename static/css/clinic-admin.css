@@ -1061,3 +1061,19 @@
     gap: var(--sp-3);
     margin-top: var(--sp-4);
 }
+
+/* AWP-06 (ABP-04): kompakter Verfügbarkeitszustand. Die Bedeutung steht im Text, die Farbe ergänzt nur. */
+.cadm .cadm-integration > * + * { margin-top: var(--sp-3); }
+.cadm .cadm-availability {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--sp-2);
+    margin-bottom: 0;
+    font-size: var(--fs-body);
+}
+.cadm .cadm-availability__label { color: var(--text-muted); }
+.cadm .cadm-availability__state { font-weight: var(--ui-weight-semibold, 600); color: var(--text-primary); }
+.cadm .cadm-availability__state[data-kind="danger"] { color: var(--text-danger-strong); }
+.cadm .cadm-availability__state[data-kind="warn"] { color: var(--text-warn-strong); }
+.cadm .cadm-integration__limit { max-width: 80ch; }
