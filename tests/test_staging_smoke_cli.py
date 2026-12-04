@@ -131,13 +131,11 @@ class FakePage:
         for handler in self.handlers.get(event, []):
             handler(payload)
 
-    def wait_for_function(self, expression="", *args, **kwargs) -> None:
+    def wait_for_function(self, expression="", *, arg=None, **kwargs) -> None:
         # Playwright accepts the predicate argument only as arg=, same as the installed Page.
-        if args:
-            raise TypeError("wait_for_function() takes 2 positional arguments but more were given")
-        watched = str(expression) + " " + str(kwargs.get("arg", ""))
+        watched = str(expression) + " " + str(arg)
         self.wait_calls.append({"watched": watched, "timeout": kwargs.get("timeout")})
-        if self.loading_stuck and "Wird geladen" in watched and "Berechtigung wird geprüft" in watched:
+        if self.loading_stuck and "Aufnahmen werden geladen" in watched and '[aria-busy="true"]' in watched:
             raise TimeoutError("loading")
         if self.fail_login:
             raise smoke.SmokeError("Anmeldung fehlgeschlagen")
@@ -317,9 +315,18 @@ def test_a_loading_hint_that_stays_is_not_ok(tmp_path: Path) -> None:
     for item in summary["checks"]:
         assert item["status"] == "failed"
         assert item["problems"] == ["Ladehinweis bleibt sichtbar"]
-    loading = [call for call in page.wait_calls if "Wird geladen" in call["watched"] and "Berechtigung wird geprüft" in call["watched"]]
+    loading = [call for call in page.wait_calls if "Aufnahmen werden geladen" in call["watched"] and '[aria-busy="true"]' in call["watched"]]
     assert len(loading) == 5
     assert all(call["timeout"] == 20000 for call in loading)
+    watched = loading[0]["watched"]
+    for hint in (
+        "Wird geladen …",
+        "Berechtigung wird geprüft …",
+        "Offene Aufnahmen werden geladen …",
+        "Mikrofon wird geprüft …",
+        "Berechtigungen werden geprüft …",
+    ):
+        assert hint in watched
     assert "geheim" not in json.dumps(summary)
 
 
