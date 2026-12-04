@@ -205,6 +205,36 @@ describe('accounts admin', () => {
         expect(c.state.recoveryCode).toBeNull();
     });
 
+    it('«Neues Passwort» asks first; cancel sends nothing, confirm sends exactly one request', async () => {
+        const { c, client } = await loaded([row(2), row(3, { status: 'pending_activation' })], () => ok({ code: 'ABCD-1234' }));
+        const panel = { rows: c.state.table.users, controller: c };
+        const writes = () => client.calls.filter((x) => x[1].method);
+        const ask = vi.fn(async () => false);
+        vi.stubGlobal('window', { confirmDialog: ask });
+        try {
+            expect(await AccountsAdminPanel.methods.newPassword.call(panel, 2)).toBe(false);
+            expect(ask).toHaveBeenCalledWith({
+                title: 'Neues Passwort',
+                message: 'Neuen Einmalcode für «user2» ausstellen? Die Person wird abgemeldet und muss ein neues Passwort setzen.',
+                confirmLabel: 'Einmalcode ausstellen',
+                cancelLabel: 'Abbrechen',
+            });
+            expect(writes()).toEqual([]);
+
+            await AccountsAdminPanel.methods.newPassword.call(panel, 3);
+            expect(ask.mock.calls[1][0].message).toBe('Neuen Einmalcode für «user3» ausstellen?');
+            expect(writes()).toEqual([]);
+
+            ask.mockResolvedValue(true);
+            expect(await AccountsAdminPanel.methods.newPassword.call(panel, 2)).toBe(true);
+            expect(writes().map((x) => x[1].body)).toEqual([{ expected_version: 3, issue_recovery: true }]);
+            expect(c.state.recoveryCode).toBe('ABCD-1234');
+        } finally {
+            vi.unstubAllGlobals();
+        }
+        expect(AccountsAdminPanel.template).toContain('@click="newPassword(a.id)"');
+    });
+
     it('keeps data out of browser storage and hard-codes no colour', () => {
         const src = readFileSync(new URL('../../../static/js/clinic/accounts-ui.js', import.meta.url), 'utf8');
         expect(src).not.toMatch(/localStorage|sessionStorage|indexedDB/);
