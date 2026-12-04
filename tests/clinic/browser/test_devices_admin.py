@@ -100,7 +100,7 @@ def _install(page, captured: list) -> None:
     def devices(route):
         path = route.request.url.split("?", 1)[0]
         method = route.request.method
-        if path.endswith("/admin/devices"):
+        if path.endswith("/admin/clinic/devices"):
             route.fulfill(status=200, content_type="application/json", body=json.dumps({
                 "items": _devices(), "count": 3, "read_only": False,
             }))
@@ -111,14 +111,14 @@ def _install(page, captured: list) -> None:
                 "device_id": KNOWN, "kind": "personal", "assignments": _devices()[1]["assignments"],
             }))
             return
-        if "/admin/devices/" in path and method == "GET":
+        if "/admin/clinic/devices/" in path and method == "GET":
             device_id = path.rstrip("/").rsplit("/", 1)[-1]
             route.fulfill(status=200, content_type="application/json", body=json.dumps(_detail(device_id)))
             return
         route.fulfill(status=404, content_type="application/json", body=json.dumps({"error": "not_found", "code": "not_found"}))
 
     page.route("**/admin/users**", users)
-    page.route("**/api/clinic/v1/admin/devices**", devices)
+    page.route("**/api/admin/clinic/devices**", devices)
 
 
 def _shot(page, name: str) -> None:

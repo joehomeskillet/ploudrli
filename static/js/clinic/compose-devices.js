@@ -1,7 +1,7 @@
 /**
  * Diktiergeräte in der Verwaltung (DM-05).
  *
- * Liste und Detail gegen /api/clinic/v1/admin/devices (DM-03). Kein Kennwortfeld,
+ * Liste und Detail gegen /api/admin/clinic/devices. Kein Kennwortfeld,
  * kein Auftrag aus dieser Oberfläche: die Übertragung läuft erst, wenn bereits ein
  * Auftrag vorliegt und das Gerät an einem Südhang-Computer angeschlossen wird.
  *
@@ -39,7 +39,7 @@ export function createDevicesController(deps) {
     });
 
     async function reload(quiet) {
-        const res = await client.request('/admin/devices');
+        const res = await client.request('/admin/clinic/devices');
         if (res.outcome === 'permission') {
             state.phase = 'denied';
             return;
@@ -86,7 +86,7 @@ export function createDevicesController(deps) {
         state.detailError = '';
         state.formError = '';
         state.notice = '';
-        const res = await client.request(`/admin/devices/${encodeURIComponent(id)}`);
+        const res = await client.request(`/admin/clinic/devices/${encodeURIComponent(id)}`);
         if (state.selectedId !== id) return;
         if (res.outcome !== 'ok') {
             state.detail = null;
@@ -173,7 +173,7 @@ export function createDevicesController(deps) {
 
     async function saveAssignment() {
         const id = state.detail.device_id;
-        const res = await client.request(`/admin/devices/${encodeURIComponent(id)}/assignments`, {
+        const res = await client.request(`/admin/clinic/devices/${encodeURIComponent(id)}/assignments`, {
             method: 'PUT', body: { kind: state.kind, user_ids: state.userIds.slice() },
         });
         if (res.outcome !== 'ok') {
@@ -189,7 +189,7 @@ export function createDevicesController(deps) {
     async function saveLabel() {
         const id = state.detail.device_id;
         const label = state.labelDraft.trim();
-        const res = await client.request(`/admin/devices/${encodeURIComponent(id)}`, {
+        const res = await client.request(`/admin/clinic/devices/${encodeURIComponent(id)}`, {
             method: 'PATCH', body: { label: label || null },
         });
         if (res.outcome !== 'ok') {
@@ -211,14 +211,14 @@ export function createDevicesController(deps) {
         const detail = state.detail;
         const id = detail.device_id;
         if (!detail.profile_id) {
-            const created = await client.request('/admin/devices/profiles', {
+            const created = await client.request('/admin/clinic/devices/profiles', {
                 method: 'POST', body: { name: built.name, device_type: detail.device_type, settings: built.settings },
             });
             if (created.outcome !== 'ok') {
                 state.formError = message(created);
                 return;
             }
-            const linked = await client.request(`/admin/devices/${encodeURIComponent(id)}`, {
+            const linked = await client.request(`/admin/clinic/devices/${encodeURIComponent(id)}`, {
                 method: 'PATCH', body: { profile_id: created.data.profile_id },
             });
             if (linked.outcome !== 'ok') {
@@ -226,7 +226,7 @@ export function createDevicesController(deps) {
                 return;
             }
         } else {
-            const updated = await client.request(`/admin/devices/profiles/${encodeURIComponent(detail.profile_id)}`, {
+            const updated = await client.request(`/admin/clinic/devices/profiles/${encodeURIComponent(detail.profile_id)}`, {
                 method: 'PUT',
                 body: { expected_revision: detail.desired.revision, name: built.name, settings: built.settings },
             });

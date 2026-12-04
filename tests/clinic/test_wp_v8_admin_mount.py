@@ -91,8 +91,7 @@ def test_users_and_asr_profiles_load_real_data_through_the_admin_client(live_ser
 
     # The admin routes are reached at their real roots, never below the clinic API root.
     assert any(c == 200 and "/admin/users?" in u for c, u in statuses)
-    unexpected = [url for url in requests if "/api/clinic/v1/admin/" in url and "/api/clinic/v1/admin/devices" not in url]
-    assert not unexpected, unexpected
+    assert not any("/api/clinic/v1/admin/" in url for url in requests), requests
     assert not js_errors, js_errors
 
 

@@ -17,7 +17,7 @@ from src.clinic.identity import ClinicAccountPolicy
 from src.database import db
 from src.services import audit
 
-PREFIX = "/api/clinic/v1/admin/devices"
+PREFIX = "/api/admin/clinic/devices"
 MAX_BODY_BYTES = 16 * 1024
 _READ_ENDPOINTS = frozenset({
     "clinic_device_admin.list_devices",

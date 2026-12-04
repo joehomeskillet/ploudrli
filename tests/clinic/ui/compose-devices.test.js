@@ -128,7 +128,7 @@ describe('device admin controller', () => {
         await missing.c.load();
         expect(missing.c.state.phase).toBe('error');
 
-        const ready = harness((path) => (path === '/admin/devices' ? list() : ok({})));
+        const ready = harness((path) => (path === '/admin/clinic/devices' ? list() : ok({})));
         await ready.c.load();
         expect(ready.c.state.items.map((row) => row.device_id)).toEqual(['fresh', 'known']);
         expect(ready.c.visible).toHaveLength(2);
@@ -143,7 +143,7 @@ describe('device admin controller', () => {
             device_id: 'known', label: 'Alt', newly_detected: false, assignments: [], profile_id: null,
         });
         const { c, requests } = harness((path, opts) => {
-            if (path === '/admin/devices') return list();
+            if (path === '/admin/clinic/devices') return list();
             if (opts.method === 'PUT') return ok({ device_id: 'known', kind: 'personal', assignments: [anna] });
             return ok(detail);
         });
@@ -156,7 +156,7 @@ describe('device admin controller', () => {
         expect(requests.some((call) => (call.opts || {}).method === 'PUT')).toBe(false);
         await c.confirmDialog();
         const put = requests.find((call) => (call.opts || {}).method === 'PUT');
-        expect(put.path).toBe('/admin/devices/known/assignments');
+        expect(put.path).toBe('/admin/clinic/devices/known/assignments');
         expect(put.opts.body).toEqual({ kind: 'personal', user_ids: [7] });
         expect(c.state.notice).toMatch(/gespeichert/);
     });
@@ -166,7 +166,7 @@ describe('device admin controller', () => {
             device_id: 'known', label: 'Alt', newly_detected: false, device_type: 'SpeechMike',
         });
         const { c, requests } = harness((path, opts) => {
-            if (path === '/admin/devices') return list();
+            if (path === '/admin/clinic/devices') return list();
             if (opts.method === 'POST') return ok({ profile_id: 'p1', name: 'Station', revision: 1, settings: opts.body.settings });
             if (opts.method === 'PATCH') return ok(detail);
             return ok(detail);
@@ -180,7 +180,7 @@ describe('device admin controller', () => {
         c.askProfile();
         await c.confirmDialog();
         const post = requests.find((call) => (call.opts || {}).method === 'POST');
-        expect(post.path).toBe('/admin/devices/profiles');
+        expect(post.path).toBe('/admin/clinic/devices/profiles');
         expect(post.opts.body.settings.recording_encryption).toEqual({ enabled: false });
         expect(post.opts.body.settings.author_list.default).toBe('AB');
         const patch = requests.find((call) => (call.opts || {}).method === 'PATCH');

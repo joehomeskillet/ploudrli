@@ -1992,7 +1992,7 @@
         const CentralPreferences = markRaw(createCentralPreferencesComponent(window.Vue, client));
 
         // Same-origin client for the admin routes outside /api/clinic/v1 (same call shape as the clinic client):
-        // /admin/users (src/api/admin.py) and /api/admin/clinic/training/* (routes_training.py, written as /admin/clinic/training/*).
+        // /admin/users (src/api/admin.py) and /api/admin/clinic/* (training, devices), written as /admin/clinic/*.
         function createAdminClient() {
             let controllers = new Set();
             const OUTCOME = { 400: 'validation', 422: 'validation', 401: 'permission', 403: 'permission', 409: 'conflict', 412: 'conflict' };
@@ -2298,7 +2298,7 @@
             { id: 'commands-templates', label: 'Befehle und Vorlagen', probe: '/resources/commands', comp: 'clinic-commands-templates-view', props: v8props },
             { id: 'asr-profiles', label: 'Sprachprofile', probe: '/admin/clinic/training/schedule', probeVia: adminClient, comp: 'clinic-asr-profiles-view', props: { ...v8props, adminClient } },
             { id: 'import', label: 'Import', probe: '/imports/intents', comp: 'clinic-import-view', props: v8props },
-            { id: 'devices', label: 'Diktiergeräte', probe: '/admin/devices', comp: 'clinic-devices-view', props: { ...v8props, adminClient } },
+            { id: 'devices', label: 'Diktiergeräte', probe: '/admin/clinic/devices', probeVia: adminClient, comp: 'clinic-devices-view', props: { ...v8props, client: adminClient, adminClient } },
             { id: 'jobs', label: 'Verarbeitung', probe: '/jobs/health', comp: 'clinic-jobs-view', props: { client, canRetry: !team, adminLayout: true } },
             { id: 'activity', label: 'Diktatverlauf und Statistik', probe: '/statistics/aggregates', probeVia: { request: probeActivity }, comp: 'clinic-activity-view', props: v8props },
         ].map((d) => Object.assign(d, { v8: true }));
