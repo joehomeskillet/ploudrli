@@ -491,7 +491,7 @@ export default {
             </div>
             <p v-if="agentError" class="note warning" role="alert" v-text="agentError"></p>
             <div class="actions">
-                <button type="submit" class="primary !min-h-12"
+                <button type="submit" class="!min-h-12"
                     :disabled="busy || agentBusy || !agentDirty || !agentDraft.trim()">Speichern</button>
                 <button type="button" class="!min-h-12" @click="saveAgent(true)"
                     :disabled="busy || agentBusy || (agentCurrent === agentDefault && !agentDirty)">Standard wiederherstellen</button>

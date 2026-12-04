@@ -488,7 +488,7 @@ const LiveDraftPicker = {
                                    :busy="busy || recordingBusy" @release="draftSession.release()" />
             </template>
             <template #draft-actions>
-                <button type="button" class="button primary" :style="minTarget" data-testid="live-draft-save" :disabled="busy" @click="saveNow">Speichern</button>
+                <button type="button" class="button" :style="minTarget" data-testid="live-draft-save" :disabled="busy" @click="saveNow">Speichern</button>
                 <button type="button" class="button" :style="minTarget" data-testid="live-draft-close" :disabled="busy" @click="choose({})">Schliessen</button>
                 <button type="button" class="button" :style="dangerTarget" data-testid="live-draft-discard" :disabled="busy" @click="ask({}, 'discard')">Verwerfen</button>
             </template>
