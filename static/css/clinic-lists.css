@@ -366,7 +366,7 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
 .clinic-worklist-view .cl-id-disclosure > summary::-webkit-details-marker { display: none; }
 .clinic-worklist-view .cl-id-disclosure > summary:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; }
 .clinic-worklist-view .cl-id-value { display: grid; gap: var(--sp-1); padding: var(--sp-2); color: var(--text-primary); background: var(--bg-secondary); border: 1px solid var(--border-primary); border-radius: var(--radius-md); font-size: var(--fs-meta); white-space: normal; }
-.clinic-worklist-view .cl-id-value textarea { width: 100%; min-width: 0; resize: none; font-size: 12px; overflow-wrap: anywhere; }
+.clinic-worklist-view .cl-id-value textarea { width: 100%; min-width: 0; resize: none; font-size: var(--ui-label-min); overflow-wrap: anywhere; }
 
 
 /* ---- Heading ------------------------------------------------------------ */
@@ -426,7 +426,7 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
     font-size: var(--fs-meta);
     pointer-events: none;
 }
-.cl-toolbar__search > .field { padding-left: calc(var(--sp-3) + 1.5rem); }
+.cl-toolbar__search > .field { padding-left: calc(var(--sp-3) + var(--ui-space-6-scalable)); }
 .cl-toolbar .field { width: auto; min-height: 40px; }
 .cl-toolbar__search > .field { width: 100%; }
 .cl-toolbar .btn { min-height: 40px; }
@@ -689,8 +689,8 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
 }
 .cl-table thead th[aria-sort="ascending"]::after { border-bottom: 5px solid currentColor; }
 .cl-table thead th[aria-sort="descending"]::after { border-top: 5px solid currentColor; }
-.cl-table thead th:first-child { border-top-left-radius: calc(var(--radius-lg) - 1px); }
-.cl-table thead th:last-child { border-top-right-radius: calc(var(--radius-lg) - 1px); }
+.cl-table thead th:first-child { border-top-left-radius: calc(var(--radius-lg) - var(--ui-border-width)); }
+.cl-table thead th:last-child { border-top-right-radius: calc(var(--radius-lg) - var(--ui-border-width)); }
 
 .cl-table tbody td {
     height: 48px;

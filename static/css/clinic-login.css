@@ -23,7 +23,7 @@
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 1rem;
+    gap: var(--ui-space-4-scalable);
     padding: clamp(1.5rem, 4vw, 4.5rem);
 }
 .login-brand .clinic-header {
@@ -44,10 +44,10 @@
 .login-brand .brand-link img:last-child { display: block; }
 .login-brand .brand-link:focus-visible { outline: 3px solid var(--brand-cream); outline-offset: 3px; }
 .login-clinic {
-    padding-inline-start: 1rem;
+    padding-inline-start: var(--ui-space-4-scalable);
     border-inline-start: 1px solid color-mix(in srgb, var(--brand-cream) 40%, transparent);
     color: var(--brand-cream);
-    font-size: .875rem;
+    font-size: var(--ui-font-control-scalable);
 }
 .v8-ui .login-shell .login-wrap {
     grid-area: form;
@@ -55,7 +55,7 @@
     width: min(100%, 33rem);
     max-width: none;
     margin: 0;
-    padding: 3rem clamp(1.5rem, 4vw, 3rem);
+    padding: var(--ui-space-12-scalable) clamp(var(--ui-space-6-scalable), 4vw, var(--ui-space-12-scalable));
 }
 .login-shell .panel {
     padding: 0;
@@ -64,7 +64,7 @@
     background: transparent;
     box-shadow: none;
 }
-.login-wrap .pagehead { margin: 0 0 2rem; }
+.login-wrap .pagehead { margin: 0 0 var(--ui-space-8-scalable); }
 .login-wrap h1 {
     margin: 0;
     font: 700 clamp(2.125rem, 3.5vw, 3rem)/1.08 var(--font-sans, system-ui);
@@ -78,7 +78,7 @@
     width: 100%;
     min-height: 3rem;
     padding-inline: .85rem;
-    font-size: 1rem;
+    font-size: var(--ui-font-body-scalable);
     background: var(--ui-surface);
 }
 .login-wrap [aria-invalid="true"] { border-color: var(--ui-danger); }
@@ -94,7 +94,7 @@
 .v8-ui .login-shell .login-wrap .login-submit, .login-wrap .login-secondary {
     width: 100%;
     min-height: 3rem;
-    font-size: 1rem;
+    font-size: var(--ui-font-body-scalable);
     font-weight: 650;
 }
 .v8-ui .login-shell .login-wrap .login-submit { background: var(--brand-accent); color: var(--ui-on-accent); border-color: var(--brand-accent); }
@@ -109,11 +109,11 @@
     align-self: end;
     max-width: 28rem;
     padding: clamp(1.5rem, 4vw, 4.5rem);
-    padding-block-end: 1.5rem;
+    padding-block-end: var(--ui-space-6-scalable);
     color: var(--brand-cream);
 }
-.login-info .footerline { margin: .75rem 0 0; padding: 0; border: 0; color: inherit; }
-#login-access-title { color: inherit; font-size: 1.125rem; margin: 0 0 .5rem; }
+.login-info .footerline { margin: var(--ui-space-3-scalable) 0 0; padding: 0; border: 0; color: inherit; }
+#login-access-title { color: inherit; font-size: var(--ui-font-h2-scalable); margin: 0 0 var(--ui-space-2-scalable); }
 .login-info p { margin: 0; font-size: .9375rem; line-height: 1.55; }
 @media (max-width: 760px) {
     .login-shell { grid-template: "brand" auto "form" auto "info" 1fr / 1fr; }
@@ -121,13 +121,13 @@
     .login-brand { gap: .65rem; padding: .85rem 1.25rem; }
     .login-brand .brand-link img { width: 7.5rem; }
     .login-clinic { padding-inline-start: .65rem; }
-    .v8-ui .login-shell .login-wrap { padding: 2rem 1.5rem; }
-    .login-wrap .pagehead { margin-block-end: 1.5rem; }
+    .v8-ui .login-shell .login-wrap { padding: var(--ui-space-8-scalable) var(--ui-space-6-scalable); }
+    .login-wrap .pagehead { margin-block-end: var(--ui-space-6-scalable); }
     .login-shell .login-info {
         width: min(100%, 33rem);
         max-width: none;
         margin-inline: auto;
-        padding: 0 1.5rem 1rem;
+        padding: 0 var(--ui-space-6-scalable) var(--ui-space-4-scalable);
         color: var(--ui-text-muted);
     }
 }
