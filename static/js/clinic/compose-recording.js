@@ -43,6 +43,7 @@ import { CorrectionView } from './compose-correction.js';
 import { SavedSummary } from './dictation-summary-ui.js';
 import { readAudioRevision } from './correction-editor-ui.js';
 import { continueSavedRecording, watchRecorderOnly } from './recorder-only.js';
+import { BatchImportPanel } from './batch-import-ui.js';
 import { usePlaybackOutput } from './playback-gain-ui.js';
 
 function microphoneChoices(microphone) {
@@ -2169,6 +2170,7 @@ export const RECORDING_TEMPLATE = `
           <button type="button" class="button quiet" style="${TOUCH}" data-testid="file-cancel"
                   :disabled="!m.canCancelFile" @click="cancelSelection">Abbrechen</button>
         </div>
+        <batch-import-panel v-if="!m.file" :client="client" />
         <div v-else class="actions">
           <button ref="fileChooseButton" type="button" class="button primary" style="${TOUCH}"
                   :disabled="!selectedType || !m.canSelectFile" @click="filePicker?.click()">Datei auswählen</button>
@@ -2255,7 +2257,7 @@ export const RECORDING_TEMPLATE = `
 
 export const RecordingView = {
     name: 'ClinicRecordingView',
-    components: { CorrectionView, DraftSendFields, RequiredCategories, SavedSummary },
+    components: { BatchImportPanel, CorrectionView, DraftSendFields, RequiredCategories, SavedSummary },
     emits: ['open', 'worklist', 'overview', 'take'],
     props: {
         client: { type: Object, default: null },
