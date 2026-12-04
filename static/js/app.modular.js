@@ -1123,6 +1123,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             // --- Audio Recording State ---
             const isRecording = ref(false);
             const isPaused = ref(false);
+            const iosWakeLockWarning = ref('');
             const mediaRecorder = ref(null);
             const audioChunks = ref([]);
             const audioBlobURL = ref(null);
@@ -2058,7 +2059,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 availableFolders, selectedFolderId, foldersEnabled, filterFolder, includeChildFolders,
 
                 // Audio Recording
-                isRecording, isPaused, mediaRecorder, audioChunks, audioBlobURL, recordingTime, recordingInterval,
+                isRecording, isPaused, iosWakeLockWarning, mediaRecorder, audioChunks, audioBlobURL, recordingTime, recordingInterval,
                 canRecordAudio, canRecordSystemAudio, systemAudioSupported, systemAudioError,
                 recordingNotes, showSystemAudioHelp, showSystemAudioHelpModal, disableAudioProcessing,
                 recordSystemVideo, recordingVideoActive,

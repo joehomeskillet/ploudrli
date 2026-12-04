@@ -600,6 +600,77 @@ def test_ploudrli_recorder_states(browser, app_base, recorder_author, size, them
         context.close()
 
 
+def test_ios_wake_lock_warning_belongs_to_the_active_take(browser, recorder_retry_base):
+    base = recorder_retry_base
+    with browser.new_context(
+        storage_state=support.login(browser, base, support.ROLES['author']),
+        **support.recorder_context_options('390x844'),
+    ) as context:
+        context.add_init_script("""(() => {
+            Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (iPhone)' });
+            window.wakeLockPlays = [];
+            const play = HTMLMediaElement.prototype.play;
+            HTMLMediaElement.prototype.play = function () {
+                if (!this.src.startsWith('data:audio/mp3')) return play.call(this);
+                return new Promise((resolve, reject) => window.wakeLockPlays.push({ resolve, reject }));
+            };
+        })();""")
+        page = context.new_page()
+        support._open_shell_view(page, base, '#/neu')
+        view = page.get_by_test_id('clinic-recording-view')
+        warning_text = 'Unter iOS kann sich der Bildschirm sperren.'
+        warning = view.get_by_test_id('ios-wake-lock-warning')
+        page.evaluate("""text => {
+            const selector = '[data-testid="ios-wake-lock-warning"], #toastContainer .toast--warning';
+            window.wakeLockWarnings = 0;
+            new MutationObserver(records => {
+                for (const record of records) {
+                    for (const node of record.addedNodes) {
+                        if (node.matches?.(selector) && node.textContent.includes(text)) window.wakeLockWarnings++;
+                    }
+                }
+            }).observe(document.body, { childList: true, subtree: true });
+        }""", warning_text)
+
+        view.get_by_test_id('rec-begin').click()
+        page.wait_for_function('window.wakeLockPlays.length === 1')
+        page.wait_for_function("document.querySelector('[data-testid=elapsed]').textContent !== '00:00'")
+        with page.expect_response(base + '/upload') as upload:
+            view.get_by_test_id('rec-stop').click()
+        assert upload.value.status == 202, upload.value.text()
+        expect(view.get_by_test_id('send-receipt')).to_have_text('Aufnahme gespeichert')
+        page.evaluate("window.wakeLockPlays[0].reject(new DOMException('late failure', 'AbortError'))")
+        expect(warning).to_have_count(0)
+        assert page.evaluate('window.wakeLockWarnings') == 0
+
+        view.get_by_test_id('another').click()
+        view.get_by_test_id('rec-begin').click()
+        page.wait_for_function('window.wakeLockPlays.length === 2')
+        page.evaluate("window.wakeLockPlays[1].reject(new DOMException('play blocked', 'NotAllowedError'))")
+        expect(warning).to_contain_text(warning_text)
+        assert page.evaluate('window.wakeLockWarnings') == 1
+        page.evaluate("""() => {
+            const app = document.querySelector('#app').__vue_app__._instance.proxy;
+            void app.acquireWakeLock(true);
+            window.wakeLockPlays[2].resolve();
+        }""")
+        expect(warning).to_have_count(0)
+
+        # The browser updates MediaRecorder.state before dispatching its queued stop event.
+        page.evaluate("""() => {
+            const app = document.querySelector('#app').__vue_app__._instance.proxy;
+            void app.acquireWakeLock(true);
+            app.mediaRecorder.stop();
+            if (!app.isRecording || app.mediaRecorder.state !== 'inactive') {
+                throw new Error('Expected inactive recorder before the stop event');
+            }
+            window.wakeLockPlays[3].reject(new DOMException('capture ended', 'AbortError'));
+        }""")
+        expect(view.get_by_test_id('rec-pause')).to_have_count(0)
+        expect(warning).to_have_count(0)
+        assert page.evaluate('window.wakeLockWarnings') == 1
+
+
 def test_only_attested_managed_browser_retains_take_when_network_drops(browser, tmp_path):
     # Reuse the module's sync Playwright instance; a second sync_playwright() in the same process fails.
     source = support.SERVER.replace('server = make_server(', _STAGING_GRANT + '\nserver = make_server(')
