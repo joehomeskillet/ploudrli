@@ -108,21 +108,42 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
 .v8-ui .clinic-list-page .record-filter-actions { margin-inline-end: auto; }
 .v8-ui .clinic-list-page .record-list-actions .sort-label { font-size: var(--fs-body); }
 .v8-ui .clinic-list-page .record-sort { display: inline-flex; align-items: center; gap: var(--ui-space-1); }
-.v8-ui .clinic-list-page .record-sort select,
-.v8-ui .clinic-list-page :is(.record-list-link, .record-refresh, .record-filter-actions .quiet) {
+.v8-ui .clinic-list-page .record-sort select {
     min-height: var(--ui-touch-min);
     border: 0;
     background: transparent;
     color: inherit;
     font-size: var(--fs-body);
 }
-.v8-ui .clinic-list-page .record-refresh { min-width: var(--ui-touch-min); padding: 0; }
-.v8-ui .clinic-list-page .record-refresh:enabled:hover,
-.v8-ui .clinic-list-page .record-list-link:hover { background: var(--v8-s1); }
-.v8-ui .clinic-list-page :is(.record-list-link, .record-filter-actions .quiet) {
-    padding-inline: var(--ui-space-1);
-    text-decoration: underline;
-    text-underline-offset: .15em;
+/* Doubled .v8-ui beats the earlier clinic-v8.css button reset (specificity 0,4,1). */
+.v8-ui.v8-ui .clinic-list-page :is(button.record-list-link, button.record-refresh, .record-filter-actions button.quiet) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    box-sizing: border-box;
+    min-height: var(--ui-touch-min);
+    max-width: 100%;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    border-radius: 8px;
+    padding: 0 12px;
+    color: inherit;
+    font: inherit;
+    font-size: var(--fs-body);
+    font-weight: 600;
+    text-decoration: none;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+.v8-ui.v8-ui .clinic-list-page.clinic-list-page button.record-refresh {
+    min-width: var(--ui-touch-min);
+    padding: 0;
+}
+.v8-ui.v8-ui .clinic-list-page :is(button.record-list-link, button.record-refresh, .record-filter-actions button.quiet):hover:not(:disabled) {
+    background: var(--v8-s1);
+    text-decoration: none;
 }
 .v8-ui .clinic-list-page .record-sort select { width: auto; appearance: auto; padding-inline: var(--ui-space-1); }
 .v8-ui .clinic-list-page .record-refresh:is(:disabled, [aria-disabled=true]) { opacity: .55; }
@@ -275,11 +296,28 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
     .v8-ui .clinic-worklist-view .worktable .group-row, .v8-ui .clinic-worklist-view .worktable .group-row th { display: block; white-space: normal; overflow-wrap: anywhere; }
 }
 
-/* Worklist identifier disclosure. */
-.clinic-worklist-view .cl-id-disclosure > summary { cursor: pointer; color: var(--text-secondary); font-size: var(--fs-meta); }
-.clinic-worklist-view .cl-id-disclosure > summary:focus-visible { outline: 2px solid var(--border-focus); outline-offset: -2px; }
+/* Worklist identifier disclosure. Secondary action: frame, not a filled primary. */
+.clinic-worklist-view .cl-id-disclosure > summary {
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    box-sizing: border-box;
+    width: fit-content;
+    min-height: var(--ui-touch-min);
+    min-width: var(--ui-touch-min);
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text-secondary);
+    font-size: var(--fs-meta);
+    font-weight: 600;
+    text-decoration: none;
+    list-style: none;
+}
+.clinic-worklist-view .cl-id-disclosure > summary::-webkit-details-marker { display: none; }
+.clinic-worklist-view .cl-id-disclosure > summary:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; }
 .clinic-worklist-view .cl-id-value { display: grid; gap: var(--sp-1); padding: var(--sp-2); color: var(--text-primary); background: var(--bg-secondary); border: 1px solid var(--border-primary); border-radius: var(--radius-md); font-size: var(--fs-meta); white-space: normal; }
-.clinic-worklist-view .cl-id-disclosure > summary { min-height: 24px; width: fit-content; }
 .clinic-worklist-view .cl-id-value textarea { width: 100%; min-width: 0; resize: none; font-size: 12px; overflow-wrap: anywhere; }
 
 
