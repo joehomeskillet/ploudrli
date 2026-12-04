@@ -48,7 +48,7 @@
 .v8-ui :where(:is(.v8-page,.v8-chrome) :is(button,a,summary)){-webkit-tap-highlight-color:transparent}
 .v8-ui :where(:is(.v8-page,.v8-chrome) button){cursor:pointer}
 .v8-ui :where(:is(.v8-page,.v8-chrome) button:disabled){cursor:default;opacity:.5}
-.v8-ui :where(:is(.v8-page,.v8-chrome) button),.v8-ui .button{border:1px solid var(--line);border-radius:var(--ui-radius-sm);background-color:var(--surface);padding:9px 13px;font-weight:600;color:var(--v8-text);text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:var(--ui-v8-space-6);min-height:var(--v8-action-min,44px)}
+.v8-ui :where(:is(.v8-page,.v8-chrome) button),.v8-ui .button{border:1px solid var(--line);border-radius:var(--ui-radius-sm);background-color:var(--surface);padding:9px 13px;font-weight:600;color:var(--v8-text);text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:var(--v8-action-min,44px)}
 .v8-ui .button:hover,.v8-ui :where(:is(.v8-page,.v8-chrome) button:hover:not(:disabled)){background:var(--v8-s1);border-color:var(--line)}
 .v8-ui .primary{background:var(--ink);border-color:var(--ink);color:var(--v8-on-ink)}
 .v8-ui .primary:hover:not(:disabled){background:var(--v8-accent-hover);color:var(--ui-on-accent)}
