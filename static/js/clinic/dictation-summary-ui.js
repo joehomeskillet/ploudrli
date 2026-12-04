@@ -174,7 +174,7 @@ const SummaryBody = {
     },
     template: `
 <details class="panel clinic-dictation-summary" :open="expanded" @toggle="toggle">
-  <summary>Zusammenfassung</summary>
+  <summary class="button">Zusammenfassung</summary>
   <div class="clinic-summary-body">
     <p class="hint">${SUMMARY_NOTE}</p>
     <p v-if="error" role="alert">{{ error }}</p>

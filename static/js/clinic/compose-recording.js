@@ -1840,7 +1840,7 @@ const DraftSendFields = {
 const AUDIENCE_DETAILS = `
   <details v-if="!recorderOnly" data-testid="recipient-audience"
            style="text-align: left; width: 100%; margin-bottom: var(--ui-space-3); overflow-wrap: anywhere">
-    <summary class="focus-visible:outline focus-visible:outline-2 focus-visible:outline-ui-text"
+    <summary class="button focus-visible:outline focus-visible:outline-2 focus-visible:outline-ui-text"
              style="${TOUCH}; cursor: pointer; align-content: center">Wer sieht Ton und Text?</summary>
     <div style="margin-top: var(--ui-space-3)">
       <p v-if="m.draftVisibility && m.sendPreview" style="margin: 0 0 var(--ui-space-2)">{{ m.draftVisibility }}</p>
@@ -2191,7 +2191,7 @@ export const RECORDING_TEMPLATE = `
         <required-categories v-if="!m.sendPreview && m.categories.length && (m.canSubmit || m.phase === 'checkingTarget')"
                              :items="m.categories" :disabled="!m.canSelectCategory" @select="c.selectCategory" />
         <details v-if="m.canSubmit && !m.sendPreview" class="draft-protection" style="margin-bottom: var(--ui-space-3); text-align: left">
-          <summary style="${TOUCH}; cursor: pointer; align-content: center">Diktat-Schutz (optional)</summary>
+          <summary class="button" style="${TOUCH}; cursor: pointer; align-content: center">Diktat-Schutz (optional)</summary>
           <component :is="Protection" ref="protection" :key="m.created.dictationId"
                      :client="client" :dictation-id="m.created.dictationId" />
         </details>
@@ -2813,7 +2813,7 @@ export const ReportSend = {
   </section>
   <required-categories v-if="m.categories.length" :items="m.categories" :disabled="!m.canSelectCategory" @select="c.selectCategory" />
   <details v-if="m.draft && m.phase !== 'notDraft'" class="recorder-settings recorder-review-details">
-    <summary>Details (optional)</summary>
+    <summary class="button">Details (optional)</summary>
     <draft-send-fields :m="m" :c="c" :inline="true" @reload="reloadDraft" />
     <p v-if="m.draft.dirty">Speichern Sie Ihre Änderungen vor dem Senden.</p>
     <div v-if="m.authorized" v-show="m.canSubmit && !m.retrySend" class="draft-protection">
