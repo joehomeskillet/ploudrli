@@ -211,10 +211,7 @@ def _process(job_id):
 
 @pytest.mark.parametrize("compress_uploads", [
     pytest.param(False, id="pcm-upload"),
-    pytest.param(True, id="default-compression", marks=pytest.mark.xfail(
-        strict=True, raises=AssertionError,
-        reason="recording_ingestion.py transcodes the WAV to MP3 by default; clinic_stub accepts only PCM WAV",
-    )),
+    pytest.param(True, id="default-compression"),
 ])
 def test_t_056_dev_mock_upload_runs_through_the_real_queue(
     local_user, wav_bytes, monkeypatch, compress_uploads,
