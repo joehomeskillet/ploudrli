@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ user_language or 'en' }}" class="h-full">
+<html lang="{{ user_language or 'de-CH' }}" class="h-full">
 <head>
     <meta charset="UTF-8">
     {% include 'includes/theme_account.html' %}
@@ -195,7 +195,7 @@
                      before it; recording states and the job queue come from
                      /admin/stats. -->
                 <div class="tab-content" :class="{ hidden: activeTab !== 'stats' }">
-                  <div class="tab-scroll">
+                  <div class="tab-scroll break-words">
                     <div class="flex flex-wrap items-center justify-between gap-3 mb-1">
                         <header class="pagehead"><h1>Systemstatistik</h1></header>
 
@@ -264,7 +264,7 @@
                                           v-text="t('adminDashboard.jobsFailed7d', { count: stats.jobs.failed_7d })"></span>
                                 </p>
                                 <details v-if="overview && overview.failed_recent.length" class="mt-3 border-t border-[var(--border-primary)] pt-3">
-                                    <summary class="cursor-pointer text-sm">${t('adminDashboard.statsPage.latestFailures')}</summary>
+                                    <summary class="btn btn--ghost cadm-disclosure text-sm">${t('adminDashboard.statsPage.latestFailures')}</summary>
                                     <ul class="space-y-1.5 mt-2">
                                         <li v-for="f in overview.failed_recent" :key="f.id" class="text-xs min-w-0">
                                             <p class="flex flex-wrap gap-x-2 text-[var(--text-muted)]">
@@ -294,7 +294,7 @@
                                 <!-- Diagnostic string and voice spaces, one per embedding model
                                      seen. Profiles are only compared within their space. -->
                                 <details v-if="voiceEmbedding.dimension || voiceEmbedding.detail || (voiceEmbedding.spaces && voiceEmbedding.spaces.length)" class="mb-3 text-xs">
-                                    <summary class="cursor-pointer text-[var(--text-secondary)]">Technische Details</summary>
+                                    <summary class="btn btn--ghost cadm-disclosure text-sm">Technische Details</summary>
                                     <p v-if="voiceEmbedding.dimension" class="mt-2">${t('adminDashboard.voiceEmbedding.dimension')}: <span class="font-medium" v-text="voiceEmbedding.dimension"></span></p>
                                     <p v-if="voiceEmbedding.detail" class="mt-2 text-[var(--text-muted)] font-mono break-words" v-text="voiceEmbedding.detail"></p>
                                     <div class="overflow-x-auto">
@@ -337,7 +337,7 @@
 
                     <!-- Usage and cost -->
                     <details class="border-t border-[var(--border-primary)] pt-4 mb-6">
-                    <summary class="cursor-pointer text-base font-semibold">${t('adminDashboard.statsPage.usageAndCost')}</summary>
+                    <summary class="btn btn--ghost cadm-disclosure text-base font-semibold">${t('adminDashboard.statsPage.usageAndCost')}</summary>
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-4">
                         <div class="lg:col-span-2 bg-[var(--bg-tertiary)] p-4 rounded-lg border border-[var(--border-primary)] shadow-sm min-w-0">
                             <h5 class="text-md font-medium text-[var(--text-secondary)] mb-3">Sprachmodell: Tokens pro Tag</h5>
@@ -398,9 +398,9 @@
                                 <tr class="text-left text-xs text-[var(--text-muted)] border-b border-[var(--border-primary)]">
                                     <th v-for="col in userColumns" :key="col.key" class="py-2 px-3 font-medium whitespace-nowrap" :class="col.align === 'right' ? 'text-right' : ''"
                                         :aria-sort="statsSort.key === col.key ? (statsSort.dir > 0 ? 'ascending' : 'descending') : 'none'">
-                                        <button type="button" @click="sortUsersBy(col.key)" class="inline-flex items-center gap-1 hover:text-[var(--text-primary)]">
+                                        <button type="button" @click="sortUsersBy(col.key)" class="btn btn--ghost cadm-stats-sort">
                                             <span v-text="col.label"></span>
-                                            <i class="fas text-[10px]" :class="statsSort.key === col.key ? (statsSort.dir > 0 ? 'fa-sort-up' : 'fa-sort-down') : 'fa-sort opacity-40'"></i>
+                                            <i class="fas text-[10px]" aria-hidden="true" :class="statsSort.key === col.key ? (statsSort.dir > 0 ? 'fa-sort-up' : 'fa-sort-down') : 'fa-sort opacity-40'"></i>
                                         </button>
                                     </th>
                                 </tr>
@@ -433,7 +433,7 @@
                                             <div class="h-1 rounded-full" :class="budgetBarClass(u.minutes_pct)" :style="{ width: Math.min(u.minutes_pct || 0, 100) + '%' }"></div>
                                         </div>
                                     </td>
-                                    <td class="py-2 px-3 text-right tabular-nums whitespace-nowrap" v-text="formatCost(u.cost_month)"></td>
+                                    <td class="py-2 px-3 text-right tabular-nums whitespace-nowrap" v-text="formatUsageCost(u.cost_month)"></td>
                                 </tr>
                             </tbody>
                         </table>
@@ -491,8 +491,8 @@
                 ] %}
                 <div class="tab-content" :class="{ hidden: activeTab !== 'settings' }">
                   <div class="tab-scroll">
-                    <div class="flex justify-between items-center mb-4">
-                        <header class="pagehead"><h1>Systemeinstellungen</h1></header>
+                    <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
+                        <header class="pagehead min-w-0"><h1>System<wbr>einstellungen</h1></header>
 
                         <button @click="refreshSettings" class="btn btn--ghost">${t('buttons.refresh')}</button>
                     </div>
@@ -527,7 +527,7 @@
 
                     <!-- Model catalogue settings stay read-only here and in the API. -->
                     <details class="border-t border-[var(--border-primary)] pt-4">
-                        <summary class="cursor-pointer text-base font-semibold">Weitere Einstellungen</summary>
+                        <summary class="btn btn--ghost cadm-disclosure text-base font-semibold">Weitere Einstellungen</summary>
                         <div v-for='setting in displayedSettings.filter(s => !{{ clinic_hidden_settings | tojson }}.includes(s.key))'
                              :key="setting.id" class="py-3 border-b border-[var(--border-primary)]">
                             <div class="flex justify-between items-start gap-2">
@@ -537,7 +537,7 @@
 
                                     <p v-if="setting.source === 'env'" class="text-xs text-[var(--text-muted)]">Systemvorgabe</p>
                                 </div>
-                                <div class="ml-4 flex basis-1/3 items-center justify-end gap-2 shrink-0">
+                                <div class="ml-4 flex basis-1/3 min-w-0 items-center justify-end gap-2 shrink-0">
                                     <div class="text-right min-w-0 break-words">
                                         <div class="text-sm font-medium text-[var(--text-primary)]">
                                             <span v-if="setting.setting_type === 'boolean'">
@@ -660,7 +660,7 @@
                     </div>
 
                     <!-- Shown once per installation, until an admin dismisses it -->
-                    <div v-if="auditNotice" class="bg-[var(--bg-info-light)] text-[var(--text-info-strong)] p-3 rounded-lg mb-4 flex items-start justify-between gap-3 text-sm" data-audit-notice>
+                    <div v-if="auditNotice" class="bg-[var(--bg-info-light)] text-[var(--text-info-strong)] p-3 rounded-lg mb-4 flex flex-wrap items-start justify-between gap-3 text-sm" data-audit-notice>
                         <p>${ auditNoticeText }</p>
                         <button type="button" @click="dismissAuditNotice" class="btn btn--sm btn--ghost flex-shrink-0">Schliessen</button>
                     </div>
@@ -691,7 +691,7 @@
                         </label>
 
                         <details class="w-full">
-                            <summary class="cursor-pointer text-sm">Weitere Filter</summary>
+                            <summary class="btn btn--ghost cadm-disclosure text-sm">Weitere Filter</summary>
                             <div class="flex flex-wrap items-end gap-3 mt-2">
 
                         <label class="flex flex-col text-xs text-[var(--text-muted)]">
@@ -1192,14 +1192,12 @@
                 };
                 const formatCost = (v) => {
                     v = Number(v) || 0;
-                    if (v === 0) return '$0';
-                    return '$' + (v < 1 ? v.toFixed(v < 0.01 ? 4 : 3) : v.toFixed(2));
+                    const digits = v === 0 ? 0 : v < 0.01 ? 4 : v < 1 ? 3 : 2;
+                    return 'USD ' + v.toFixed(digits);
                 };
-                // A model that costs nothing and runs locally reads "Local", not $0.
-                const formatModelCost = (m) => {
-                    const local = overview.value && m.kind !== 'embedding' && overview.value.usage.models_local;
-                    return m.cost === 0 && local ? _t('adminDashboard.tokenUsage.local') : formatCost(m.cost);
-                };
+                const formatUsageCost = (cost) => cost === 0 && overview.value?.usage.models_local
+                    ? _t('adminDashboard.tokenUsage.local') : formatCost(cost);
+                const formatModelCost = (m) => m.kind === 'embedding' ? formatCost(m.cost) : formatUsageCost(m.cost);
                 const formatSeconds = (s) => {
                     s = Math.round(Number(s) || 0);
                     if (s < 60) return _t('adminDashboard.statsPage.seconds', { count: s });
@@ -1238,8 +1236,8 @@
                           value: formatMinutes(o.audio_minutes.current), note: _change(o.audio_minutes.current, o.audio_minutes.previous) },
                         { key: 'requests', icon: 'fas fa-comments', label: _t('adminDashboard.statsPage.aiRequests'),
                           value: o.ai_requests.current.toLocaleString(window.i18n?.getIntlLocale?.()), note: _change(o.ai_requests.current, o.ai_requests.previous) },
-                        { key: 'cost', icon: 'fas fa-dollar-sign', label: _t('adminDashboard.statsPage.aiCost'),
-                          value: costLocal ? _t('adminDashboard.tokenUsage.local') : formatCost(o.ai_cost.current),
+                        { key: 'cost', icon: 'fas fa-coins', label: _t('adminDashboard.statsPage.aiCost'),
+                          value: formatUsageCost(o.ai_cost.current),
                           note: costLocal ? '' : _change(o.ai_cost.current, o.ai_cost.previous) },
                         { key: 'users', icon: 'fas fa-users', label: _t('adminDashboard.statsPage.activeUsers'),
                           value: o.active_users.current.toLocaleString(window.i18n?.getIntlLocale?.()), note: _t('adminDashboard.statsPage.ofTotal', { total: o.active_users.total }) },
@@ -1782,7 +1780,7 @@
                     userColumns, statsSort, sortUsersBy, sortedStatsUsers, budgetBarClass,
                     voiceEmbedding, voiceEmbeddingBusy, checkVoiceEmbedding, rebaselineVoiceEmbedding,
                     setStatsDays, refreshStats,
-                    formatCompact, formatCost, formatModelCost, formatSeconds, formatDay,
+                    formatCompact, formatUsageCost, formatModelCost, formatSeconds, formatDay,
                     formatDate, formatRelativeTime, formatFileSize, formatNumber,
                     settings, displayedSettings, isLoadingSettings, refreshSettings,
                     visibleTranscriptionModels, transcriptionDefaultModel,
@@ -1811,7 +1809,6 @@
     <!-- Clinic administration panels: a separate Vue app with one shared clinic API client.
          No interpolation braces here: Jinja would evaluate them, so the template uses v-text. -->
     <style>
-        .cadm-nav .cadm-nav__summary { display: list-item; padding-inline-start: var(--sp-6); }
         .cadm-nav__subitems { padding-inline-start: var(--sp-3); }
         .clinic-regex-host .clinic-regex { min-width: 0; overflow-wrap: anywhere; }
         .clinic-regex-host .clinic-regex > * + * { margin-block-start: var(--sp-3); }
