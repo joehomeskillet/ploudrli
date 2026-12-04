@@ -138,6 +138,8 @@ export const TEXT = Object.freeze({
     open: 'Diktat öffnen',
     another: 'Weitere Aufnahme',
     discardFailed: 'Die Aufnahme konnte nicht verworfen werden.',
+    interrupted: 'Die Aufnahme wurde unterbrochen. Der bisherige Ton ist noch da. Speichern Sie ihn, damit er nicht verloren geht.',
+    interruptedEmpty: 'Die Aufnahme wurde unterbrochen, bevor Ton ankam. Starten Sie die Aufnahme erneut.',
     denied: 'Keine Berechtigung für diese Aktion.',
     eyebrow: 'Aufnahmen',
     subline: 'Titel festlegen, anschliessend die Aufnahme im Browser starten oder eine Audiodatei hochladen.',
@@ -340,6 +342,11 @@ export function createRecordingViewController(options) {
         if (!['title', 'ready', 'recording'].includes(phase)) releasePedalCapture = null;
         if (phase !== 'review' || !machine.isPlaying()) pedalPlayback = false;
         notify();
+    });
+    const unsubscribeUnexpectedStop = recorder.onUnexpectedRecordingStop?.((detail) => {
+        if (state.disposed || !['recording', 'paused'].includes(machine.getState().phase)) return;
+        takeDuration = opts.recorder.elapsedSeconds;
+        machine.noteInterrupted(detail);
     });
 
     // Upload progress of the running attempt: real bytes sent, and a calm note after 10 s without progress.
@@ -1410,6 +1417,8 @@ export function createRecordingViewController(options) {
         if (s.error === 'microphone_denied') return TEXT.microphoneDenied;
         if (s.error === 'start_failed' || s.error === 'microphone_unavailable') return TEXT.startFailed;
         if (s.error === 'discard_failed') return TEXT.discardFailed;
+        if (s.error === 'recording_interrupted') return TEXT.interrupted;
+        if (s.error === 'recording_interrupted_empty') return TEXT.interruptedEmpty;
         if (routing && !created() && !recorderBusy()) return TEXT[routing];
         if (privateTake() && s.phase === 'sent') return 'Aufnahme gespeichert.';
         if (s.phase === 'sent') return TEXT.sent;
@@ -1531,6 +1540,7 @@ export function createRecordingViewController(options) {
             mobileSendDefault: Boolean(phone() && resumedDraftId && canConfirm() && sendPreview.default_version > 0),
             canStartAnother: saveConfirmed && !mobileBusy() && (!pendingSend || mobileDelivery !== null),
             capturePhase: phase(),
+            interrupted: s.phase === 'review' && s.error === 'recording_interrupted',
             canLeaveReview: Boolean(created() && allowed() && !draft?.dirty && !switchBusy()),
             selectedTarget,
             retrySend: !!pendingSend,
@@ -1716,6 +1726,7 @@ export function createRecordingViewController(options) {
             opts.onDraft?.(null);
             machine.clearForSwitch();
         }
+        unsubscribeUnexpectedStop?.();
         unsubscribeMachine();
         listeners.clear();
         const releasingHandmic = handmic.dispose();
@@ -1894,7 +1905,7 @@ const RECORDER_REVIEW = `
   </div>
   <template v-else>
     <div class="recorder-review-content" :data-testid="m.created ? 'created' : undefined">
-      <h1 id="crv-title" ref="reviewHeading" tabindex="-1">Aufnahme beendet</h1>
+      <h1 id="crv-title" ref="reviewHeading" tabindex="-1">{{ m.interrupted ? 'Aufnahme unterbrochen' : 'Aufnahme beendet' }}</h1>
       <p v-if="reviewDuration" class="recorder-review-duration" data-testid="receipt-duration">Aufnahmedauer {{ reviewDuration }}</p>
       <audio v-if="reviewAudio && m.authorized" :key="reviewAudio" :ref="bindReview" controls controlslist="nodownload" preload="metadata"
              :src="reviewAudio" aria-label="Aufnahme anhören" @contextmenu.prevent @loadedmetadata="loadReview"
