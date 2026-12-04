@@ -104,6 +104,14 @@ def test_team_page_keeps_the_target_in_the_hash(live_server, browser):
     page.wait_for_function("window.location.hash === '#/spalten'")
     page.go_back()
     expect(heading).to_have_text("Vorlagen")
+    expect(page.get_by_test_id("clinic-view-templates").get_by_role("button", name="Vorlage hochladen")).to_be_visible()
+    # B-01 follow-up: after Vorlagen the Vorgaben page renders (no «instance.update is not a function»).
+    nav.get_by_text("System & Verarbeitung", exact=True).click()
+    nav.get_by_role("button", name="Vorgaben", exact=True).click()
+    expect(heading).to_have_text("Vorgaben")
+    # Same content as a direct call of #/vorgaben (the fixture has no workstation fields).
+    expect(page.get_by_test_id("clinic-view-preferences").get_by_role("region", name="Arbeitsplatz")).to_have_count(1)
+    assert not errors, errors
     page.goto(base + "/group-management#/konten")
     expect(nav.locator('[aria-current="page"]')).to_have_count(1)
     assert page.evaluate("window.location.hash") != "#/konten"
