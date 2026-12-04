@@ -32,7 +32,7 @@ NAV_LABELS = [
     "Benutzer", "Sekretariate", "Diktierende", "Verzeichnis",
     "Kategorien", "Regeln", "Spalten", "Wortschatz", "Befehle und Vorlagen",
     "Abnahme",
-    "Vorgaben", "Sprachprofile", "Import", "Verarbeitung", "Diktatverlauf und Statistik",
+    "Vorgaben", "Sprachprofile", "Import", "Diktiergeräte", "Verarbeitung", "Diktatverlauf und Statistik",
 ]
 MERGED = {"Konten", "Pools", "Fachrechte", "Vorlagen"}
 

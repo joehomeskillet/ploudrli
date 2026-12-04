@@ -782,11 +782,11 @@ const ReviewBody = {
       </ul>
     </section>
 
-    <div class="mb-4" data-testid="player">
+    <div class="mb-4">
       <ClinicPlayer v-if="audio.status === 'ready' && audio.src" :key="audio.src" :src="audio.src"
-                    :media-label="TEXT.audio" @media="c.bindAudio" />
+                    :media-label="TEXT.audio" @media="c.bindAudio" data-testid="player" />
       <p v-else-if="audio.status !== 'ready' && audio.status !== 'idle' && audio.status !== 'loading'"
-         class="hint" role="note">{{ audio.message }}</p>
+         class="hint" role="note" data-testid="player">{{ audio.message }}</p>
     </div>
 
     <div class="grid">
