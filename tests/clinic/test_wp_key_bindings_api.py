@@ -104,6 +104,39 @@ def test_reserved_chord_and_conflict_do_not_change_the_row(world):
     assert (stale.status_code, stale.json["code"], stale.json["current_version"]) == (409, "stale_version", 1)
 
 
+@pytest.mark.parametrize("taken_by", [None, "finish"])
+def test_release_binding_joins_old_account_settings_without_overwriting(world, taken_by):
+    chord = DEFAULTS["release_binding"]
+    assert list(DEFAULTS.values()).count(chord) == 1
+    old = {action: key for action, key in DEFAULTS.items() if action != "release_binding"}
+    old["stop"] = "F2"
+    if taken_by:
+        old[taken_by] = chord
+    with world["flask"].app_context():
+        db.session.add(key_bindings.ClinicKeyBindings(
+            user_id=world["one"].id, version=3, bindings_json=key_bindings.to_json(old)))
+        db.session.commit()
+    c, h = world["client"](world["one"])
+    got = c.get(URL).json
+    assert got["version"] == 3
+    assert got["bindings"] == (old if taken_by else {**old, "release_binding": chord})
+    if taken_by:
+        blocked = c.delete(URL + "?action=release_binding&expected_version=3", headers=h)
+        assert (blocked.status_code, blocked.json["code"]) == (409, "binding_conflict")
+        assert c.get(URL).json == got
+    reserved = c.put(URL, headers=h, json={"action": "release_binding", "chord": "Ctrl+W", "expected_version": 3})
+    assert (reserved.status_code, reserved.json["code"]) == (422, "reserved_chord")
+    clash = c.put(URL, headers=h, json={"action": "release_binding", "chord": "F2", "expected_version": 3})
+    assert (clash.status_code, clash.json["code"]) == (409, "binding_conflict")
+    put = c.put(URL, headers=h, json={"action": "release_binding", "chord": "F8", "expected_version": 3})
+    assert put.status_code == 200
+    reloaded, _ = world["client"](world["one"])
+    assert reloaded.get(URL).json["bindings"] == {**old, "release_binding": "F8"}
+    if not taken_by:
+        one = c.delete(URL + "?action=release_binding&expected_version=4", headers=h)
+        assert one.json["bindings"] == {**old, "release_binding": chord}
+
+
 def test_delete_resets_one_command_or_every_default(world):
     c, h = world["client"](world["one"])
     c.put(URL, headers=h, json={"action": "stop", "chord": "F1", "expected_version": 0})

@@ -1,4 +1,5 @@
 import { createDictationChoices } from './dictation-choices.js';
+import { dispatchBinding, useKeyBindings } from './key-bindings-ui.js';
 import { liveDraftFence, LiveBindingRule, LiveBindingStatus } from './live-binding-ui.js';
 import { releaseLiveHolder } from './live-capture-ui.js';
 
@@ -33,6 +34,9 @@ const LiveDraftPicker = {
         const cancelButton = ref(null);
         const mode = ref('');
         const choices = createDictationChoices({ client: props.client, makeState: reactive, authorId: props.authorId });
+        const { state: keyBindings } = useKeyBindings(globalThis.Vue, props.client, () => props.currentUser?.id);
+        const root = ref(null);
+        let keyDocument = null;
         const available = computed(() => choices.state.rows.filter(row => !rows.value.some(draft => draft.draft_id === row.id)));
 
         const entry = history.state?.liveDraft;
@@ -206,11 +210,26 @@ const LiveDraftPicker = {
             return false;
         }
 
+        // After a chord with Alt the browser draws no focus ring on its own.
+        function showFocus(element) {
+            if (!element) return;
+            element.focus();
+            Object.assign(element.style, { outline: '3px solid var(--border-focus)', outlineOffset: '2px' });
+            element.addEventListener('blur', () => Object.assign(element.style, { outline: '', outlineOffset: '' }), { once: true });
+        }
+
         async function releaseFromEditor() {
             automaticRule.value = null;
             if (await run(async () => await readyToLeave({ allowUnconfirmed: automaticManaged.value }) && release())) {
-                await nextTick(() => document.getElementById('clv-title')?.focus());
+                await nextTick(() => showFocus(document.getElementById('clv-title')));
             }
+        }
+
+        // The shortcut stands for the visible «Bindung lösen» button and applies only while that button is usable.
+        function onKeydown(event) {
+            if (!active.value || !holder.value || busy.value || mode.value || controller?.getState().busy
+                    || event.target?.closest?.('dialog')) return;
+            dispatchBinding(event, root.value, keyBindings.bindings, { release_binding: releaseFromEditor });
         }
 
         async function release() {
@@ -409,9 +428,13 @@ const LiveDraftPicker = {
             void choices.load();
             globalThis.addEventListener('pagehide', pageHide);
             globalThis.addEventListener('pageshow', pageShow);
+            // On the document: a disabled button drops the focus to the page body.
+            keyDocument = root.value?.ownerDocument;
+            keyDocument?.addEventListener('keydown', onKeydown);
         });
         onBeforeUnmount(() => {
             disposed = true;
+            keyDocument?.removeEventListener('keydown', onKeydown);
             if (automaticManaged.value && holder.value && !hidden) releaseOnExit(holder.value);
             choices.clear();
             globalThis.removeEventListener('pagehide', pageHide);
@@ -423,7 +446,7 @@ const LiveDraftPicker = {
             needsLeave: () => !!active.value || (busy.value && (loaded.value || !!restored)),
             leave: after => choose({ after }),
         });
-        return { rows, active, direct, text, title, dictation, busy, loaded, message, error, heading, dialog, cancelButton, mode, choices,
+        return { root, rows, active, direct, text, title, dictation, busy, loaded, message, error, heading, dialog, cancelButton, mode, choices,
             available, readyToCreate, draftSession, automaticRule, automaticStopping, automaticClaiming, setAutomatic, bindOnFocus,
             showSwitchHint: computed(() => !!holder.value && rows.value.length > 1 && !automaticManaged.value),
             minTarget: MIN_TARGET, dangerTarget: DANGER, choose, create, load, ask, closeAfterCopy,
@@ -433,7 +456,7 @@ const LiveDraftPicker = {
     template: `
     <clinic-live-view v-if="direct" :client="client" :dictation-id="direct" :current-user="currentUser"
                       @correct="$emit('correct', $event)" @close="closeAfterCopy"></clinic-live-view>
-    <div v-else class="v8-page" data-testid="clinic-live-picker">
+    <div v-else ref="root" class="v8-page" data-testid="clinic-live-picker">
         <div class="pagehead">
             <h1 ref="heading" tabindex="-1">Live-Diktat</h1>
         </div>

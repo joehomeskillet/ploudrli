@@ -23,7 +23,7 @@ from src.database import db
 ACTIONS = (
     "record_toggle", "play_pause", "stop", "rewind", "forward", "speed_up",
     "speed_down", "undo", "redo", "insert_marker", "next_marker",
-    "previous_marker", "finish",
+    "previous_marker", "finish", "release_binding",
 )
 
 DEFAULTS: Mapping[str, str] = MappingProxyType({
@@ -40,6 +40,7 @@ DEFAULTS: Mapping[str, str] = MappingProxyType({
     "next_marker": "Alt+Shift+PageDown",
     "previous_marker": "Alt+Shift+PageUp",
     "finish": "Alt+Shift+Enter",
+    "release_binding": "Alt+Shift+L",
 })
 
 _MODIFIERS = {name.lower(): name for name in ("Ctrl", "Alt", "Shift", "Meta")}
