@@ -28,15 +28,19 @@
  *     currentUser, vue (optional).
  *   registerCorrectionEditor(app): app.component('clinic-correction-editor', ...).
  *
- * Keyboard: every control is native (Tab, Enter, Space). The audio element is
- * operated with its native keys; the text area is read-only without a lease.
+ * Keyboard: every control is native (Tab, Enter, Space, arrow keys on the
+ * position slider). The text area is read-only without a lease.
  */
 
 import { createClinicApiClient } from './api-client.js';
 import { createLeaseController, leaseActions } from './lease-ui.js';
+import { PlaybackTempo } from './playback-tempo-ui.js';
 import { createTemplatesManager } from './templates-ui.js';
 import { sanitizePaste } from './richtext-editor-ui.js';
 import { FOCUS_INDICATOR, surfaceFor } from './tokens.js';
+
+/** Same skip as the V8 Schreibplatz bar (compose-correction STEP_SECONDS_V8). */
+const PLAYER_STEP_SECONDS = 5;
 
 export function insertDocumentChoiceRun(documentEditor, draft, text, caret) {
     if (sanitizePaste(text).text !== text) return false;
@@ -51,6 +55,7 @@ export const LABELS = Object.freeze({
     title: 'Korrektur',
     text: 'Transkript',
     audio: 'Audio zum Diktat',
+    playerKind: 'Diktat',
     template: 'Vorlage',
     noTemplate: 'Keine Vorlage gewählt',
     retry: 'Erneut versuchen',
@@ -284,6 +289,7 @@ export { createRepeatTranscription, REPEAT_TEXT } from './repeat-transcription-u
 
 export const CorrectionEditor = {
     name: 'ClinicCorrectionEditor',
+    components: { PlaybackTempo },
     props: {
         client: { type: Object, default: null },
         dictationId: { type: String, required: true },
@@ -303,6 +309,8 @@ export const CorrectionEditor = {
             ? V.computed(() => surfaceFor(editor.error.value ? 'error' : (editor.loading.value ? 'processing' : 'normal')))
             : { value: surfaceFor('normal') };
         const focusStyle = { '--focus-outline': FOCUS_INDICATOR.outline, '--focus-offset': FOCUS_INDICATOR.outlineOffset };
+        const mediaEl = V && V.shallowRef ? V.shallowRef(null) : { value: null };
+        function bindMedia(el) { mediaEl.value = el || null; }
         const leaseRun = {
             acquire: editor.acquire, release: editor.release, takeOver: editor.takeOver,
         };
@@ -312,7 +320,10 @@ export const CorrectionEditor = {
         function onTemplate(event) {
             if (event.target.value) editor.applyTemplate(event.target.value);
         }
-        return { ...editor, LABELS, actions, surface, focusStyle, leaseRun, onText, onTemplate };
+        return {
+            ...editor, LABELS, actions, surface, focusStyle, leaseRun, onText, onTemplate,
+            mediaEl, bindMedia, playerStepSeconds: PLAYER_STEP_SECONDS,
+        };
     },
     template: `
 <section class="clinic-correction panel" :aria-label="LABELS.title" :aria-busy="loading" :data-manual="manual">
@@ -331,7 +342,11 @@ export const CorrectionEditor = {
       @click="leaseRun[a.id] && leaseRun[a.id]()">{{ a.label }}</button>
   </div>
   <div class="clinic-correction-audio">
-    <audio v-if="audio.status === 'ready'" controls preload="metadata" :src="audio.src" :aria-label="LABELS.audio"></audio>
+    <div v-if="audio.status === 'ready'" class="player compact-player schreibplatz-player" data-testid="correction-player">
+      <audio hidden preload="metadata" :ref="bindMedia" :src="audio.src" :aria-label="LABELS.audio"></audio>
+      <PlaybackTempo v-if="mediaEl" :audio="mediaEl" :step-seconds="playerStepSeconds" />
+      <span class="schreibplatz-player-kind">{{ LABELS.playerKind }}</span>
+    </div>
     <p v-else-if="audio.status !== 'idle' && audio.status !== 'loading'" role="note">{{ audio.message }}</p>
   </div>
   <label>
