@@ -183,6 +183,11 @@ ENV UPLOAD_FOLDER=/data/uploads
 ENV PYTHONPATH=/app
 ENV HF_HOME=/data/instance/huggingface
 ENV CLINIC_DSS_CODEC_BIN=/usr/local/bin/dss-decode
+# Source offer (AGPL §13): the account page links this commit. A `git archive`
+# build context already carries it in REVISION; a build from a checkout passes
+# --build-arg PLOUDRLI_REVISION=<full commit>.
+ARG PLOUDRLI_REVISION=
+ENV PLOUDRLI_REVISION=${PLOUDRLI_REVISION}
 
 # Add entrypoint script
 COPY scripts/docker-entrypoint.sh /usr/local/bin/

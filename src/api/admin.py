@@ -406,6 +406,8 @@ _CLINIC_ADMIN_OPTIONS = ('status', 'login_policy', 'is_admin', 'is_identity_admi
 
 
 def _clinic_user_command(user_id=None, *, toggle=False):
+    from src.api.auth import clinic_recent_auth
+
     csrf.protect()
     try:
         actor = _clinic_admin_actor()
@@ -430,6 +432,11 @@ def _clinic_user_command(user_id=None, *, toggle=False):
             # A plain administrator never changes an identity administrator's account.
             return _clinic_identity_error('identity_admin_required',
                                           'Dieses Konto kann nur eine Identitätsadministration ändern.', 403)
+    if user_id is not None and (toggle or set(data).intersection(_CLINIC_ADMIN_OPTIONS)
+                                or data.get('adopt_existing_local') is True or data.get('issue_recovery') is True):
+        if not clinic_recent_auth(actor):
+            return _clinic_identity_error('recent_auth_required',
+                                          'Bitte melden Sie sich erneut an und wiederholen Sie die Aktion.', 403)
     try:
         profile = _clinic_profile(data)
         if 'adopt_existing_local' in data:

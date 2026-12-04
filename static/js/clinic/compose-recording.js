@@ -535,15 +535,16 @@ export function createRecordingViewController(options) {
         Object.assign(state, { filePhase: 'sending', fileError: null });
         notify();
         let receipt = null;
+        let fileError = null;
         try {
             const file = state.file;
             receipt = await trackUpload(() => opts.uploadFile(file, undefined, { ...uploadOptions(), recordingType }));
         } catch (e) {
-            receipt = null;
+            if (e?.code === 'audio_decode_failed') fileError = e.message;
         }
         if (mine !== fileGeneration || state.disposed) return denied('stale');
         if (!hasUploadReceipt(receipt, recordingType)) {
-            Object.assign(state, { filePhase: 'failed', fileError: 'no_receipt' });
+            Object.assign(state, { filePhase: 'failed', fileError });
             notify();
             return denied('no_receipt');
         }
@@ -1390,7 +1391,7 @@ export function createRecordingViewController(options) {
         if (state.mode === 'file') {
             if (state.filePhase === 'sending') return TEXT.uploading;
             if (state.filePhase === 'sent') return TEXT.sent;
-            if (state.filePhase === 'failed') return TEXT.fileFailed;
+            if (state.filePhase === 'failed') return state.fileError ? `${TEXT.fileFailed} ${state.fileError}` : TEXT.fileFailed;
             if (state.fileError === 'selection_cancelled') return 'Dateiauswahl abgebrochen.';
             return state.fileError === 'invalid_file' ? TEXT.fileInvalid : '';
         }

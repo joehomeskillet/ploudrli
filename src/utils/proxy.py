@@ -4,8 +4,8 @@ ProxyFix trusts TRUSTED_PROXY_HOPS forwarded headers from whoever connects.
 With no reverse proxy in front of Speakr, that is the client itself, which can
 then choose its own address for rate limits and the scheme and host the app
 sees. TRUSTED_PROXIES (comma-separated addresses or CIDR ranges) restricts
-the headers to requests whose TCP peer is one of those proxies. When it is
-unset, behaviour is unchanged: the headers are trusted from any peer.
+the headers to requests whose TCP peer is one of those proxies. With no
+trusted proxies configured, forwarded headers are ignored.
 """
 
 import ipaddress
@@ -42,7 +42,7 @@ def _peer_is_trusted(peer, networks):
 
 
 class TrustedProxyMiddleware:
-    """ProxyFix for listed peers only; plain ProxyFix when no list is set.
+    """Apply ProxyFix only for listed peers.
 
     The environment is read on each request so that tests can change it.
     """
@@ -72,7 +72,7 @@ class TrustedProxyMiddleware:
         if hops <= 0:
             return self.app(environ, start_response)
         raw = os.environ.get('TRUSTED_PROXIES', '').strip()
-        if raw and not _peer_is_trusted(environ.get('REMOTE_ADDR'), self._networks(raw)):
+        if not _peer_is_trusted(environ.get('REMOTE_ADDR'), self._networks(raw)):
             return self.app(environ, start_response)
         return self._proxy_fix(hops)(environ, start_response)
 
@@ -86,6 +86,5 @@ def log_proxy_trust():
         hops = 1
     if hops > 0 and not os.environ.get('TRUSTED_PROXIES', '').strip():
         logger.warning(
-            "X-Forwarded-For/-Proto/-Host are trusted from any client (TRUSTED_PROXY_HOPS=%d, "
-            "TRUSTED_PROXIES unset). Behind a reverse proxy, set TRUSTED_PROXIES to its address "
-            "or network; with no proxy in front of Speakr, set TRUSTED_PROXY_HOPS=0.", hops)
+            "Forwarded headers are ignored (TRUSTED_PROXY_HOPS=%d, TRUSTED_PROXIES unset). "
+            "Behind a reverse proxy, set TRUSTED_PROXIES to its peer address or network.", hops)

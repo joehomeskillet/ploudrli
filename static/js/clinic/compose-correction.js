@@ -47,7 +47,7 @@ import { applyReplacements, findMatches, transformSelectionCase } from './correc
 import { FORMATS, label as richTextLabel, sanitizePaste } from './richtext-editor-ui.js';
 import { AudioMarkers } from './audio-markers-ui.js';
 import { PlaybackGain, usePlaybackGain, usePlaybackOutput } from './playback-gain-ui.js';
-import { dispatchBinding, KEY_BINDING_LABELS, KEY_BINDING_SCOPE, useKeyBindings } from './key-bindings-ui.js';
+import { dispatchBinding, displayChord, KEY_BINDING_LABELS, KEY_BINDING_SCOPE, useKeyBindings } from './key-bindings-ui.js';
 import { createVocabularyStore, useVocabularyEntryDialog, VOCABULARY_ENTRY_DIALOG } from './vocabulary-ui.js';
 import { FinishOptions } from './finish-options-ui.js';
 import { createWorkflowActions } from './workflow-actions-ui.js';
@@ -2119,17 +2119,17 @@ export const CorrectionBody = {
             const chord = keyBindings.bindings[id];
             return chord?.startsWith('Pedal:') ? null : chord;
         };
-        const undoKeys = () => [bindingKeys('undo'), 'Strg/Cmd+Z'].filter(Boolean).join(' / ');
-        const redoKeys = () => [bindingKeys('redo'), 'Strg/Cmd+Umschalt+Z'].filter(Boolean).join(' / ');
+        const undoKeys = () => displayChord([bindingKeys('undo'), 'Strg/Cmd+Z'].filter(Boolean).join(' / '));
+        const redoKeys = () => displayChord([bindingKeys('redo'), 'Strg/Cmd+Umschalt+Z'].filter(Boolean).join(' / '));
         const playerBindings = ['play_pause', 'stop', 'rewind', 'forward', 'speed_up', 'speed_down', 'insert_marker', 'next_marker', 'previous_marker'];
         const SHORTCUTS = V.computed(() => [
-            [TEXT.save, 'Strg/Cmd+S'], [TEXT.undo, undoKeys()], [TEXT.redo, redoKeys()],
-            [TEXT.paragraph, 'Strg/Cmd+Enter'], [TEXT.marker, 'Strg/Cmd+Umschalt+M'], [TEXT.find, 'Strg/Cmd+F'],
-            ['Markierten Text hinzufügen', 'Strg/Cmd+Alt+P'],
-            ['Vollbild', 'Strg/Cmd+Umschalt+F'], [TEXT.shortcuts, 'F1'],
+            [TEXT.save, displayChord('Strg/Cmd+S')], [TEXT.undo, undoKeys()], [TEXT.redo, redoKeys()],
+            [TEXT.paragraph, displayChord('Strg/Cmd+Enter')], [TEXT.marker, displayChord('Strg/Cmd+Umschalt+M')], [TEXT.find, displayChord('Strg/Cmd+F')],
+            ['Markierten Text hinzufügen', displayChord('Strg/Cmd+Alt+P')],
+            ['Vollbild', displayChord('Strg/Cmd+Umschalt+F')], [TEXT.shortcuts, 'F1'],
             ['Fertigstellen (wenn verfügbar)', 'F5'],
-            ...playerBindings.filter(bindingKeys).map((id) => [KEY_BINDING_LABELS[id], bindingKeys(id)]),
-            ...(documentMode.value ? Object.entries(FORMAT_KEYS).map(([key, format]) => [formatName(format), 'Strg/Cmd+' + key.toUpperCase()]) : []),
+            ...playerBindings.filter(bindingKeys).map((id) => [KEY_BINDING_LABELS[id], displayChord(bindingKeys(id))]),
+            ...(documentMode.value ? Object.entries(FORMAT_KEYS).map(([key, format]) => [formatName(format), displayChord('Strg/Cmd+' + key.toUpperCase())]) : []),
         ]);
         const WORKER = { held: TEXT.workerHeld, foreign: TEXT.workerForeign, lost: TEXT.workerLost };
         const workerLabel = () => WORKER[e.lease.value.status] || TEXT.workerFree;
@@ -2520,7 +2520,7 @@ export const CorrectionBody = {
 
     <template v-if="ready">
       <details class="session-files" data-testid="session-files">
-        <summary :style="FOCUS">Diktatdateien</summary>
+        <summary class="button !min-h-12" :style="FOCUS">Diktatdateien</summary>
         <div class="session-file-actions" role="group" aria-label="Diktatdateien speichern oder öffnen">
           <button v-for="format in SESSION_FORMATS" :key="format.id" type="button" class="button" :style="FOCUS"
                   :disabled="loading || Boolean(fileAction) || asrSkipBusy || saveState === 'saving'" :data-session-format="format.id"
@@ -2579,7 +2579,7 @@ export const CorrectionBody = {
                     :aria-disabled="historyState.canRedo ? null : 'true'" data-tool="redo" @click="historyAction('redo')"><UiIcon name="redo" /></button></span>
           </div>
           <div class="toolbar-group">
-            <span class="tool-wrap" v-tip="{ label: TEXT.paragraph, keys: 'Strg/Cmd+Enter' }"><button type="button" class="icon-button" :style="FOCUS" :aria-label="TEXT.paragraph"
+            <span class="tool-wrap" v-tip="{ label: TEXT.paragraph, keys: 'Strg/Cmd+Eingabe' }"><button type="button" class="icon-button" :style="FOCUS" :aria-label="TEXT.paragraph"
                     :disabled="documentMode && (!canEdit || !currentRun)" data-tool="paragraph" @click="insertParagraph()"><UiIcon name="paragraph" /></button></span>
             <span class="tool-wrap" v-tip="{ label: TEXT.markerTip, keys: 'Strg/Cmd+Umschalt+M' }"><button type="button" class="icon-button" :style="FOCUS" :aria-label="TEXT.marker"
                     aria-disabled="true" data-tool="marker" @click="tb.insertMarker()"><UiIcon name="marker" /></button></span>
@@ -2861,7 +2861,7 @@ export const CorrectionBody = {
       <section class="panel" :aria-label="TEXT.options">
         <div class="panel-header"><h2>{{ TEXT.options }}</h2></div>
         <details v-if="audioEl" class="recorder-settings">
-          <summary>Weitere Einstellungen</summary>
+          <summary class="button !min-h-12">Weitere Einstellungen</summary>
           <div class="field">
             <label for="ccv-playback-output">Wiedergabegerät</label>
             <select id="ccv-playback-output" :value="outputId" :disabled="!outputSupported" @change="chooseOutputFromSelect" style="min-height: 44px">

@@ -118,9 +118,12 @@ class IdentityProvidersApi:
 
     @staticmethod
     def _login_user(user_id: int, security_version: int) -> None:
+        from src.clinic.browser_session import revoke_current
+
         user = db.session.get(User, user_id)
         if user is None or identity.security_version_of(user_id) != security_version:
             raise entra.EntraLoginDenied()
+        revoke_current()
         session.clear()  # new session content for the new identity
         login_user(user)
 

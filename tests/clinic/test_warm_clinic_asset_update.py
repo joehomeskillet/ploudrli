@@ -13,6 +13,19 @@ from playwright.sync_api import sync_playwright
 from test_wp_mount_admin import ADMIN_EMAIL, LEAD_EMAIL, PASSWORD, ROOT, SERVER, _env
 
 
+# The second process serves the same database. A deploy replaces files, not the
+# session store; seeding again would collide, and an empty database would sign
+# the browser out before the new assets can load.
+RESUME = r'''
+import sys
+from werkzeug.serving import make_server
+from src.app import app
+server = make_server("127.0.0.1", int(sys.argv[1]), app, threaded=True)
+print("READY {}", flush=True)
+server.serve_forever()
+'''
+
+
 @contextmanager
 def _deployment(folder, port, marker, *, legacy=False):
     folder.mkdir()
@@ -33,9 +46,12 @@ def _deployment(folder, port, marker, *, legacy=False):
                   "app.context_processor(lambda: dict(app_version=get_version()))\n")
     # Hook in before the shared harness (test_wp_mount_admin) starts serving.
     anchor = "server = make_server("
-    assert SERVER.count(anchor) == 1, "the shared harness changed; the static folder would not be replaced"
-    script = SERVER.replace(anchor, setup + anchor)
-    env = {**_env(folder, True), "SECRET_KEY": "synthetic-warm-reload-test-only"}
+    db_path = folder.parent / "warm-reload.db"
+    script_source = RESUME if db_path.exists() else SERVER
+    assert script_source.count(anchor) == 1, "the shared harness changed; the static folder would not be replaced"
+    script = script_source.replace(anchor, setup + anchor)
+    env = {**_env(folder, True), "SECRET_KEY": "synthetic-warm-reload-test-only",
+           "SQLALCHEMY_DATABASE_URI": f"sqlite:///{db_path}"}
     log = folder / "server.log"
     with log.open("w") as output:
         proc = subprocess.Popen([sys.executable, "-c", script, str(port), PASSWORD, ADMIN_EMAIL, LEAD_EMAIL,

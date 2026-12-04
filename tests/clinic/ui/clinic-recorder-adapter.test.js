@@ -71,6 +71,17 @@ describe('clinic upload transport (PB-02)', () => {
         await expect(postClinicUpload(new FormData(), 4)).rejects.toThrow(SyntaxError);
     });
 
+    it('passes the unreadable-file message to the caller', async () => {
+        csrf();
+        const error = 'Die Audiodatei ist möglicherweise beschädigt.';
+        const code = 'audio_decode_failed';
+        fakeXhr((xhr) => {
+            Object.assign(xhr, { status: 400, responseText: JSON.stringify({ code, error }) });
+            xhr.onload();
+        });
+        await expect(postClinicUpload(new FormData(), 4)).rejects.toMatchObject({ code, message: error });
+    });
+
     it('retries once with a fresh token after a retryable CSRF rejection', async () => {
         const refreshToken = vi.fn().mockResolvedValueOnce('stale-csrf').mockResolvedValueOnce('fresh-csrf');
         vi.stubGlobal('window', { csrfManager: { refreshToken } });

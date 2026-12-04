@@ -93,6 +93,19 @@ it('never loads output or exports after a release refusal', async () => {
     expect(paths()).toEqual(releasePaths);
 });
 
+it('explains a still running earlier release and lets the same button try again', async () => {
+    const { c, check, paths } = setup({ refusal: { outcome: 'conflict', code: 'PREVIOUS_RELEASE_RUNNING',
+        message: 'Der Stand ist veraltet.' } });
+    c.open();
+    check();
+    await c.release(false);
+    await c.release(false);
+    expect(c.state.step).toBe('release');
+    expect(c.state.error).toBe('Die vorherige Freigabe wird noch verarbeitet. Es wurde nichts gespeichert. '
+        + 'Bitte versuchen Sie es in einer Minute erneut.');
+    expect(paths()).toEqual([...releasePaths, ...releasePaths]);
+});
+
 it('does not confirm a different workflow state under an already open dialog', async () => {
     const { c, check, load, paths } = setup();
     c.open();

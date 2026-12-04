@@ -38,7 +38,7 @@ The clinic recorder sends a whole take through `/upload`. Size the proxy for tha
 |---|---|---|
 | `login_max_failed_attempts` | `5` | Wrong-password threshold per account and client address; `0` disables the lock |
 | `login_lockout_minutes` | `15` | Lock duration |
-| `session_idle_timeout_minutes` | `0` | Idle-session timeout; `0` means no idle timeout |
+| `session_idle_timeout_minutes` | `15` | Idle-session timeout in minutes. `0` disables the idle limit. |
 | `default_timezone` | `UTC`, or the legacy `TIMEZONE` value at first start | Fallback timezone |
 | `default_ui_theme` | `cards` | Theme for new accounts |
 | `default_color_scheme` | `emerald` | Color scheme for new accounts |

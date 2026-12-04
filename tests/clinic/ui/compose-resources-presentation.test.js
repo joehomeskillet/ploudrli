@@ -35,7 +35,7 @@ describe('Resources presentation', () => {
         expect(RESOURCES_TEMPLATE).toContain('{{ t.label }}</button>');
         expect(RESOURCES_TEMPLATE).toContain(':aria-controls="\'res-panel-\' + t.id"');
         expect(RESOURCES_TEMPLATE).toContain('role="tabpanel" :id="\'res-panel-\' + t.id"');
-        expect(resources.tabs.map(({ label }) => label)).toEqual(['Vokabular', 'Vokabelprüfung', 'Sprachbefehle', 'ASR-Profile']);
+        expect(resources.tabs.map(({ label }) => label)).toEqual(['Vokabular', 'Vokabelprüfung', 'Sprachbefehle', 'Sprachprofile']);
         const focus = vi.fn();
         const event = { key: 'ArrowRight', preventDefault: vi.fn(), currentTarget: { querySelector: vi.fn(() => ({ focus })) } };
         resources.onKey(event);

@@ -52,7 +52,7 @@ Managed offline storage is prepared but disabled. `GET /api/clinic/v1/offline-we
 
 ## Identity, credentials and optional voice profiles
 
-Use local account creation and one-time recovery codes through [User management](user-management.md). Session cookies are `HttpOnly` and `SameSite=Lax`; their `Secure` flag requires `SESSION_COOKIE_SECURE=true`. Deploy behind HTTPS and configure `session_idle_timeout_minutes` to the site's agreed idle limit. The development contract's 15-minute idle and 8-hour absolute values are not a substitute for enforced session settings.
+Use local account creation and one-time recovery codes through [User management](user-management.md). Sign in again if more than five minutes have passed before issuing a code. Session cookies are `HttpOnly` and `SameSite=Lax`. Set `SESSION_COOKIE_SECURE=true` when deploying behind HTTPS. Sessions expire after 15 minutes of inactivity by default and after eight hours from sign-in. Adjust the idle limit with `session_idle_timeout_minutes`.
 
 The clinic fork does not offer self-registration, email verification, password reset by email, general API v1 or personal API tokens. Token-based machine access is reserved for the import-agent channel. Query-string tokens are disabled. Keep credentials out of URLs, browser storage, screenshots and support logs; protect import-agent deployment secrets and its trusted mTLS ingress separately.
 

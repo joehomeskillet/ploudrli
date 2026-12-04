@@ -432,16 +432,16 @@ export function templatesComponent(vue, options) {
     <button type="button" class="btn btn--ghost" :disabled="form.busy" @click="reload">Vorlagen neu laden</button>
     <p v-if="form.message" :role="form.error ? 'alert' : 'status'">{{ form.message }}</p>
   </div>
-  <details class="border-b border-ui-border pb-3">
-    <summary class="cursor-pointer font-semibold">Vorlage hochladen</summary>
+  <details class="v8-ui border-b border-ui-border pb-3">
+    <summary class="button !min-h-12">Vorlage hochladen</summary>
     <form class="mt-3" aria-label="Vorlage hochladen" @submit.prevent="upload">
       <fieldset class="cadm-form" :disabled="form.busy || !form.ready">
         <label class="cadm-field">Name<input class="field" v-model="form.name" required maxlength="128"></label>
         <label class="cadm-field">Datei (DOCX oder ODT, bis 2 MiB)<input class="field" type="file" accept=".docx,.odt" required @change="form.file = $event.target.files[0] || null"></label>
         <div class="cadm-field"><label for="tpl-scope">${LABELS.scope}</label><select id="tpl-scope" class="field" v-model="form.scope" @change="form.scopeId = ''"><option v-for="(label, value) in scopeLabels" :key="value" :value="value">{{ label }}</option></select></div>
         <label v-if="form.scope !== 'system'" class="cadm-field">{{ form.scope === 'pool' ? 'Kennung des Autorenpools' : 'Kontokennung (leer für Ihr eigenes Konto)' }}<input class="field" v-model="form.scopeId" :required="form.scope === 'pool'"></label>
-        <details class="cadm-field">
-          <summary class="cursor-pointer">Weitere Einstellungen</summary>
+        <details class="v8-ui cadm-field">
+          <summary class="button !min-h-12">Weitere Einstellungen</summary>
           <label class="cadm-field">Anmerkung<textarea class="field" v-model="form.notes" maxlength="4000" rows="2"></textarea></label>
           <label class="cadm-field">Einfügemarke<input class="field" v-model="form.marker" maxlength="128" placeholder="[[TEXT]]"></label>
         </details>
@@ -468,16 +468,16 @@ export function templatesComponent(vue, options) {
       <a v-if="selected().active" class="btn btn--ghost" :href="contentUrl(manager.state.selectedId)" download>Vorlage herunterladen</a>
       <button type="button" class="btn btn--ghost" :disabled="form.busy || !form.ready || !selected().active" @click="deactivate">Deaktivieren</button>
     </div>
-    <details>
-      <summary class="cursor-pointer font-semibold">Vorlage zuweisen</summary>
+    <details class="v8-ui">
+      <summary class="button !min-h-12">Vorlage zuweisen</summary>
       <form class="cadm-inline mt-2" aria-label="Vorlage zuweisen" @submit.prevent="assign">
         <div class="cadm-field"><label for="tpl-target">Zuweisen an</label><select id="tpl-target" class="field" v-model="form.target" :disabled="form.busy" @change="form.targetId = ''"><option value="user">{{ scopeLabels.user }}</option><option value="pool">{{ scopeLabels.pool }}</option></select></div>
         <label class="cadm-field">{{ form.target === 'pool' ? 'Kennung des Autorenpools' : 'Kontokennung (leer für Ihr eigenes Konto)' }}<input class="field" v-model="form.targetId" :required="form.target === 'pool'" :disabled="form.busy"></label>
         <button type="submit" class="btn" :disabled="form.busy || !form.ready || !selected().active">${LABELS.assign}</button>
       </form>
     </details>
-    <details>
-      <summary class="cursor-pointer font-semibold">${LABELS.preview}</summary>
+    <details class="v8-ui">
+      <summary class="button !min-h-12">${LABELS.preview}</summary>
       <div class="cadm-form mt-2">
         <label class="cadm-field">Beispieltext <span v-if="selected().marker">mit Einfügemarke {{ selected().marker }}</span><textarea class="field" v-model="form.sample" rows="3"></textarea></label>
         <label class="cadm-field">Einzufügender Text<textarea class="field" v-model="form.text" rows="3"></textarea></label>
@@ -488,8 +488,8 @@ export function templatesComponent(vue, options) {
       <p v-if="!preview().ok || preview().warning" role="status">{{ preview().message || reasons[preview().warning] }}</p>
       <output class="whitespace-pre-wrap break-words" aria-live="polite">{{ preview().text || '' }}</output>
     </details>
-    <details>
-      <summary class="cursor-pointer font-semibold">${LABELS.history}</summary>
+    <details class="v8-ui">
+      <summary class="button !min-h-12">${LABELS.history}</summary>
       <ul role="list" class="mt-2 divide-y divide-ui-border text-sm">
         <li v-for="row in manager.history(manager.state.selectedId)" :key="row.id" class="flex flex-wrap items-center gap-x-3 py-2 text-ui-text-muted"><span>Version {{ row.version }}</span><span>${LABELS.marker}:</span><code>{{ row.marker || '–' }}</code></li>
       </ul>

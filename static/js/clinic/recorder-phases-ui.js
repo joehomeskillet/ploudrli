@@ -64,7 +64,14 @@ export async function postClinicUpload(body, size, signal) {
             headers: { get: (name) => xhr.getResponseHeader?.(name) ?? null },
         });
     } catch (e) { /* the hint never breaks an upload */ }
-    if (!ok) throw new Error('upload_failed');
+    if (!ok) {
+        let failure;
+        try { failure = JSON.parse(xhr.responseText); } catch { /* a non-JSON error has no user message */ }
+        if (failure?.code === 'audio_decode_failed' && typeof failure.error === 'string') {
+            throw Object.assign(new Error(failure.error), { code: failure.code });
+        }
+        throw new Error('upload_failed');
+    }
     return JSON.parse(xhr.responseText);
 }
 

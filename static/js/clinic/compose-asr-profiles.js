@@ -360,7 +360,7 @@ const CONSENT_TEMPLATE = `
 
 const TRAINING_TEMPLATE = `
 <details class="panel" data-testid="training">
-  <summary>{{ text.trainingTitle }}</summary>
+  <summary class="button !min-h-12">{{ text.trainingTitle }}</summary>
   <p v-if="view.denied" role="alert" class="asr-feedback-error" data-testid="training-denied">{{ view.deniedMessage }}</p>
   <template v-else>
     <p class="hint" data-testid="word-list-hint">{{ text.wordListHint }}</p>

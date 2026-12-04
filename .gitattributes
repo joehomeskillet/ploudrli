@@ -20,6 +20,9 @@ docker-compose*.yml text eol=lf
 # Keep route baseline additions from both sides of a merge.
 tests/clinic/data/clinic_route_table.txt merge=union
 
+# `git archive` writes the commit into REVISION (source offer, AGPL §13).
+REVISION export-subst
+
 # Binary files
 *.png binary
 *.jpg binary

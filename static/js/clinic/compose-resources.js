@@ -25,7 +25,7 @@ export const TABS = Object.freeze([
     Object.freeze({ id: 'vocabulary', label: 'Vokabular' }),
     Object.freeze({ id: 'review', label: 'Vokabelprüfung' }),
     Object.freeze({ id: 'commands', label: 'Sprachbefehle' }),
-    Object.freeze({ id: 'asr', label: 'ASR-Profile' }),
+    Object.freeze({ id: 'asr', label: 'Sprachprofile' }),
 ]);
 
 export const LABELS = Object.freeze({
@@ -195,7 +195,7 @@ const ASR_TEMPLATE = `
       @click="controller.setSource(s.value)">{{ s.value === 'recorder' ? 'Aufnahmegerät' : s.label }}</button>
   </div>
   <details v-if="adminLayout && (view.profileMode || view.supportsSaveRule)">
-    <summary>Quellen und Speichern einstellen</summary>
+    <summary class="button !min-h-12">Quellen und Speichern einstellen</summary>
     <div class="field-grid" style="margin-block-start:var(--sp-3)">${ASR_SOURCE_FIELDS}</div>
   </details>
   <div class="field-grid" :style="adminLayout ? null : 'margin-block-start:var(--sp-3)'">
@@ -258,7 +258,7 @@ const ASR_TEMPLATE = `
     <p v-if="view.engine.fallback" class="asr-feedback-warning" role="status">{{ view.engine.fallbackLabel }}</p>
     <p v-if="!view.profile" class="hint">Bei einem Ausfall der Spracherkennung können Sie den Text von Hand schreiben.</p>
     <details>
-      <summary>Technische Details</summary>
+      <summary class="button !min-h-12">Technische Details</summary>
       <p v-if="view.profileMode" class="hint">Getrennte Quellen verwenden dasselbe Erkennungsmodell. Getrennte Akustikprofile werden nicht unterstützt.</p>
       <dl class="keyvalues">
         ${ASR_TECHNICAL_ROWS}

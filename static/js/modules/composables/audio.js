@@ -6,6 +6,7 @@
 import * as RawRecordingDB from '../db/recording-persistence.js';
 import { gateRecordingDB } from '../../clinic/persistence-gate.js';
 import * as ServerSessions from '../db/server-recording-sessions.js';
+import { mediaActivity } from '../utils/media-activity.js';
 import {
     findExternalAudioInputCandidates,
     getAudioInputCandidateSignature,
@@ -1157,6 +1158,9 @@ export function useAudio(state, utils) {
             // recording restores recordingTime past the mark in one jump and
             // then gets the warning on its first tick.
             let durationWarningShown = false;
+            const reportCapture = mediaActivity(() => {
+                if (mediaRecorder.value === recorder && isRecording.value) void stopRecording();
+            });
             // Advance the counter by elapsed time instead of by
             // tick count (#341): mobile browsers (iOS especially) suspend
             // timers while the screen is locked, so counting ticks makes the
@@ -1183,6 +1187,8 @@ export function useAudio(state, utils) {
                         'fa-stop-circle',
                         7000
                     );
+                } else if (clinicTake && recorder.state === 'recording') {
+                    reportCapture();
                 }
             }, 1000);
 

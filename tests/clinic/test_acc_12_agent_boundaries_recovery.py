@@ -309,27 +309,23 @@ def test_t_068_replayed_finalize_recovers_the_same_flushed_original(boundary, mo
     assert boundary.sources["src-1"].read_bytes() == data
 
 
-class _WindowsResumeBlocked(AssertionError):
-    """The next Begin gives the Windows uploader a terminal UNKNOWN receipt."""
-
-
-@pytest.mark.xfail(
-    strict=True, raises=_WindowsResumeBlocked,
-    reason="Begin replay returns UNKNOWN after failed Finalize; ResumableUploader rejects it before retrying Finalize.",
-)
 def test_t_068_begin_retry_allows_windows_uploader_to_resume(boundary, monkeypatch):
     _, intent, pending, data = _pending(boundary)
-    failed, _, _ = _fail_finalize_commit(boundary, pending, data, monkeypatch)
+    failed, published, inode = _fail_finalize_commit(boundary, pending, data, monkeypatch)
     _assert_unacknowledged(failed)
     retry = _begin(boundary, intent, boundary.sources["src-1"].read_bytes())
     assert retry["ingest_id"] == pending["ingest_id"]
-    # ResumableUploader.RequireProgressable runs before any subsequent chunk or finalize.
-    if retry["state"] == "UNKNOWN":
-        raise _WindowsResumeBlocked("Expected RECEIVING or STORED from Begin retry, got UNKNOWN")
-    assert retry["state"] in {"RECEIVING", "STORED"}, retry
-    if retry["state"] == "RECEIVING" and not retry["received_chunks"]:
-        _upload_chunk(boundary, retry, data)
-    _assert_stored(boundary, _finalize(boundary, retry, data), data)
+    _assert_unacknowledged(retry)
+    status = _ok(_agent(boundary, "GET", f"/ingests/{retry['ingest_id']}"))
+    assert status["ingest_id"] == retry["ingest_id"]
+    _assert_unacknowledged(status)
+    done = _finalize(boundary, status, data)
+    assert _assert_stored(boundary, done, data) == published and published.stat().st_ino == inode
+    assert _finalize(boundary, status, data) == done
+    assert boundary.sources["src-1"].read_bytes() == data
+    with app.app_context():
+        assert ClinicDictation.query.filter_by(author_user_id=boundary.author_id).count() == 1
+        assert ClinicOriginal.query.filter_by(dictation_id=done["dictation_id"]).count() == 1
 
 
 @pytest.mark.parametrize("change", ["snapshot-version", "source-hash"])

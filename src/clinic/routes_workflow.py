@@ -38,7 +38,7 @@ from hashlib import sha256
 from typing import Any
 from uuid import UUID, uuid4
 
-from flask import Blueprint, Response, abort, jsonify, request, session
+from flask import Blueprint, Response, abort, after_this_request, jsonify, request, session
 from flask_login import current_user
 from flask_wtf.csrf import CSRFError, validate_csrf
 from werkzeug.exceptions import HTTPException
@@ -76,6 +76,8 @@ _SEND_CONFLICTS = {
     'live_session_active': 'Bitte beenden Sie die Aufnahme vor dem Einreichen.',
     'audio_required': 'Keine Audiorevision vorhanden.',
     'no_staff_pool': 'Das Diktat wurde nicht gesendet. Es ist kein Sekretariat zugeordnet.',
+    'previous_release_running': 'Die vorherige Freigabe wird noch verarbeitet. Es wurde nichts gespeichert. '
+                                'Bitte versuchen Sie es in einer Minute erneut.',
 }
 _STATUS = {'forbidden': 403, 'unauthorized': 403, 'not_found': 404,
            'audit_unavailable': 503, 'recipient_not_eligible': 403, 'choice_disabled': 403,
@@ -437,6 +439,14 @@ def create_blueprint(
             connection = db.session.connection()
             if connection.dialect.name == 'sqlite' and not connection.connection.driver_connection.in_transaction:
                 connection.exec_driver_sql('BEGIN IMMEDIATE')
+        if lock_before_receipt:
+            @after_this_request
+            def release_command_lock(response: Response) -> Response:
+                # Refusals and replays can leave the lock held when Flask saves the browser session.
+                if connection.in_transaction():
+                    db.session.rollback()
+                return response
+
         row = db.session.get(ClinicDictation, target, with_for_update=lock_before_receipt,
                              populate_existing=lock_before_receipt)
         if row is not None and row.private_purge_at is not None:

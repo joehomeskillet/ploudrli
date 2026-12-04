@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Http.Json;
 using System.Text;
 
 namespace Speakr.Clinic.ImportAgent.ClinicTests;
@@ -66,6 +68,88 @@ public class RecoveryReceiptTests
         Assert.True(receipt.Binds(item, receipt.IngestId));
         Assert.Equal(item.ContentSha256, receipt.ContentSha256);
         Assert.Equal(Encoding.UTF8.GetBytes(content), server.ReadStoredBytes(receipt.IngestId));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Restart_after_unknown_finalize_checks_status_and_replays_finalize(bool chunksRetained)
+    {
+        using var folders = new ClinicFolders();
+        var path = Path.Combine(folders.Source, "commit.dss");
+        FixtureSupport.WriteSynthetic(path, "commit");
+        var options = FixtureSupport.Options(folders);
+        var scanner = FixtureSupport.CreateAgent(options, new SimulatorImportServer());
+        var item = Assert.Single((await FixtureSupport.Stabilize(scanner, FixtureSupport.Start)).Inventory);
+        var intent = FixtureSupport.SignIntent(item, "none");
+        var ingestId = Guid.NewGuid().ToString();
+        const string beginPath = "/api/clinic/v1/agent/ingests";
+        var statusPath = $"{beginPath}/{ingestId}";
+        var finalizePath = $"{statusPath}/finalize";
+
+        IngestReceipt Receipt(string state, bool hasChunks) => new()
+        {
+            IngestId = ingestId,
+            State = state,
+            Durability = state == "STORED" ? "STORED" : "RECEIVED",
+            ReceivedChunks = hasChunks ? [0] : [],
+            ReceivedBytes = hasChunks ? item.Size : 0,
+            Size = item.Size,
+            Sha256 = state == "STORED" ? item.ContentSha256 : null,
+            SourceId = item.SourceId,
+            SnapshotVersion = item.SnapshotVersion,
+            IntentId = intent.IntentId,
+            CorrelationId = ingestId,
+            AuthorState = "UNRESOLVED",
+            PermittedPostStep = "none"
+        };
+
+        using var handler = new RecoveryHandler([
+            Receipt("RECEIVING", false), Receipt("RECEIVING", true), Receipt("UNKNOWN", true),
+            Receipt("UNKNOWN", chunksRetained), Receipt("UNKNOWN", chunksRetained), Receipt("STORED", true)
+        ]);
+        using var client = new HttpClient(handler) { BaseAddress = new Uri("https://clinic.example.invalid") };
+        var server = new HttpImportServer(client);
+        var firstAgent = FixtureSupport.CreateAgent(options, server);
+        await Assert.ThrowsAsync<ReceiptRejectedException>(() => firstAgent.UploadAsync(item, intent));
+
+        var restartedAgent = FixtureSupport.CreateAgent(options, server);
+        var receipt = await restartedAgent.UploadAsync(item, intent);
+
+        Assert.True(receipt.IsDurable);
+        Assert.True(receipt.Binds(item, ingestId));
+        Assert.Equal([
+            (HttpMethod.Post, beginPath, item.IdempotencyKey("begin")),
+            (HttpMethod.Put, $"{statusPath}/chunks/0", null),
+            (HttpMethod.Post, finalizePath, item.IdempotencyKey("finalize")),
+            (HttpMethod.Post, beginPath, item.IdempotencyKey("begin")),
+            (HttpMethod.Get, statusPath, null),
+            (HttpMethod.Post, finalizePath, item.IdempotencyKey("finalize"))
+        ], handler.Requests);
+        Assert.Equal(handler.FinalizeBodies[0], handler.FinalizeBodies[1]);
+        Assert.Equal("commit", File.ReadAllText(path));
+    }
+
+    private sealed class RecoveryHandler(IEnumerable<IngestReceipt> receipts) : HttpMessageHandler
+    {
+        private readonly Queue<IngestReceipt> _receipts = new(receipts);
+        public List<(HttpMethod Method, string Path, string? Key)> Requests { get; } = [];
+        public List<string> FinalizeBodies { get; } = [];
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            var key = request.Headers.TryGetValues("Idempotency-Key", out var keys) ? Assert.Single(keys) : null;
+            Requests.Add((request.Method, path, key));
+            if (path.EndsWith("/finalize", StringComparison.Ordinal))
+                FinalizeBodies.Add(await request.Content!.ReadAsStringAsync(cancellationToken));
+            var code = path.EndsWith("/ingests", StringComparison.Ordinal) ? HttpStatusCode.Created : HttpStatusCode.OK;
+            return new HttpResponseMessage(code)
+            {
+                Content = JsonContent.Create(_receipts.Dequeue(), options: ImportJson.Options)
+            };
+        }
     }
 
     [Fact]

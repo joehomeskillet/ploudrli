@@ -77,7 +77,7 @@ _PUBLIC = _split("""
 _AUTH = _split("""
     admin.group_management
     auth.account auth.account_storage auth.change_password auth.logout auth.record_timezone
-    auth.update_auto_speaker_labelling auth.update_auto_summarization
+    auth.media_activity auth.update_auto_speaker_labelling auth.update_auto_summarization
     api_v1.get_capabilities api_v1.get_current_user api_v1.get_docs
     api_v1.get_openapi_spec api_v1.get_stats
     api_v1.list_recording_changes api_v1.list_recordings api_v1.search_recordings_v1

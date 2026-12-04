@@ -109,8 +109,13 @@ def test_switch_dialog_matrix(browser, app_base, role_states, size, theme, dirty
         context.close()
 
 
-def test_cancel_and_discard_text_then_switch_account(browser, app_base, role_states):
-    context = browser.new_context(storage_state=role_states['author'])
+@pytest.fixture
+def author_session(browser, app_base):
+    return support.login(browser, app_base, support.ROLES['author'])
+
+
+def test_cancel_and_discard_text_then_switch_account(browser, app_base, author_session):
+    context = browser.new_context(storage_state=author_session)
     try:
         page = context.new_page()
         dictation, editor = open_editor(page, app_base)
@@ -144,7 +149,7 @@ def test_cancel_and_discard_text_then_switch_account(browser, app_base, role_sta
         expect(page.locator('#app')).to_have_attribute('data-current-user-name', 'typist-v860')
         expect(page.get_by_test_id('text')).to_have_count(0)
         assert DRAFT not in page.content()
-        author = browser.new_context(storage_state=role_states['author'])
+        author = browser.new_context(storage_state=support.login(browser, app_base, support.ROLES['author']))
         try:
             _, saved = open_editor(author.new_page(), app_base)
             expect(saved).to_have_value(original)
@@ -182,8 +187,8 @@ def exercise_text_save(browser, app_base):
         context.close()
 
 
-def test_failed_lease_release_keeps_author_signed_in_until_retry(browser, app_base, role_states):
-    context = browser.new_context(storage_state=role_states['author'])
+def test_failed_lease_release_keeps_author_signed_in_until_retry(browser, app_base, author_session):
+    context = browser.new_context(storage_state=author_session)
     try:
         page = context.new_page()
         dictation, editor = open_editor(page, app_base)
@@ -218,8 +223,8 @@ def test_failed_lease_release_keeps_author_signed_in_until_retry(browser, app_ba
         context.close()
 
 
-def test_recording_save_requires_receipt_before_logout(browser, app_base, role_states):
-    context = browser.new_context(storage_state=role_states['author'], permissions=['microphone'])
+def test_recording_save_requires_receipt_before_logout(browser, app_base, author_session):
+    context = browser.new_context(storage_state=author_session, permissions=['microphone'])
     page = context.new_page()
     page.goto(app_base + '/#/neu')
     view = page.get_by_test_id('clinic-recording-view')

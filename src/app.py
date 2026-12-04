@@ -288,8 +288,8 @@ elif _secret_key_action == 'ephemeral':
 
 # Apply ProxyFix to handle headers from a reverse proxy (like Nginx or Caddy)
 # This is crucial for request.is_secure to work correctly behind an SSL-terminating proxy.
-# TRUSTED_PROXY_HOPS is the hop count; TRUSTED_PROXIES, when set, limits the
-# forwarded headers to requests from those peers (#498, #501).
+# TRUSTED_PROXY_HOPS is the hop count. Forwarded headers are accepted only
+# from peers listed in TRUSTED_PROXIES (#498, #501).
 from src.utils.proxy import TrustedProxyMiddleware, log_proxy_trust
 app.wsgi_app = TrustedProxyMiddleware(app.wsgi_app)
 log_proxy_trust()
@@ -409,7 +409,7 @@ from src.tasks.processing import (
 # Import configuration helpers
 from src.clinic.asset_version import clinic_asset_version
 from src.clinic import error_pages as _clinic_errors
-from src.config.version import get_version
+from src.config.version import get_source_url, get_version
 
 # Initialize Flask-Login and other extensions
 login_manager = LoginManager()
@@ -632,10 +632,12 @@ def inject_now():
 # Templates use this value for static URLs and the service worker cache. Clinic images
 # can change those assets between upstream releases. The visible product version stays in get_version().
 _app_version = get_version()
+_source_url = get_source_url()
 
 @app.context_processor
 def inject_app_version():
-    return {'app_version': clinic_asset_version(_app_version, app.static_folder)}
+    return {'app_version': clinic_asset_version(_app_version, app.static_folder),
+            'source_url': _source_url}
 
 from src.utils.i18n_bootstrap import i18n_bootstrap as _i18n_bootstrap
 
@@ -804,6 +806,10 @@ from src.api.recording_sessions import recording_sessions_bp
 
 # Database initialization (extracted to src/init_db.py)
 from src.init_db import initialize_database
+from src.clinic.startup import require_resolved_pins
+# The production profile starts only with every image and model pin resolved (T-057).
+# Checked first, so a refused start neither changes the database nor loads a connector.
+require_resolved_pins()
 with app.app_context():
     from src.models.system import register_system_setting_cache_invalidation
     register_system_setting_cache_invalidation()
@@ -973,8 +979,8 @@ def register_clinic_worklist(flask_app):
         value = value if value.tzinfo else value.replace(tzinfo=timezone.utc)
         return value.astimezone(timezone.utc).isoformat().replace('+00:00', 'Z')
 
-    def load_entries(actor):
-        return worklist_entries.load_entries(actor)
+    def load_entries(actor, **kwargs):
+        return worklist_entries.load_entries(actor, **kwargs)
 
     def layout_policy(_actor):
         return routes_worklist._DEFAULT_LAYOUT, routes_worklist.layout_columns(worklist_entries.active_metadata_fields())
@@ -1386,6 +1392,9 @@ run_startup_tasks(app)
 
 # Session idle timeout, and warnings about cookies and plain-http services.
 from src.services import session_policy as _session_policy
+from src.clinic.browser_session import ClinicBrowserSessionInterface
+
+app.session_interface = ClinicBrowserSessionInterface()
 _session_policy.init_app(app)
 # init_app puts its idle hook at index 0: put the clinic guard back in front.
 from src.clinic.guard import ensure_guard_first as _ensure_guard_first

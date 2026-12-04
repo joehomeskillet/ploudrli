@@ -227,8 +227,12 @@ def take_id_from(form) -> str | None:
 
 
 def find_take(author_id: int, take_id: str, *, include_trashed: bool = False) -> ClinicOriginal | None:
+    return _find_original(author_id, storage_key_for(_take_key(author_id, take_id)), include_trashed=include_trashed)
+
+
+def _find_original(author_id: int, storage_key: str, *, include_trashed: bool) -> ClinicOriginal | None:
     query = (ClinicOriginal.query.join(ClinicDictation)
-             .filter(ClinicOriginal.storage_key == storage_key_for(_take_key(author_id, take_id)),
+             .filter(ClinicOriginal.storage_key == storage_key,
                      ClinicDictation.author_user_id == author_id))
     if not include_trashed:
         query = query.filter(ClinicDictation.private_purge_at.is_(None))
@@ -256,9 +260,40 @@ def lock_take(author_id: int, take_id: str) -> None:
     lock_original_key(storage_key_for(_take_key(author_id, take_id)))
 
 
+def file_upload_replay(author_id: int, client_upload_id: str | None, path: str, *,
+                       file_hash: str | None, filename: str, title: str | None, meeting_date: datetime | None,
+                       notes: str | None, requested_type: str | None):
+    """Find a stored upload's source, holding its receipt lock until job recovery commits."""
+    storage_key = storage_key_for(f'web:{author_id}:{client_upload_id or _sha256(path)}')
+    if _find_original(author_id, storage_key, include_trashed=True) is None:
+        return None
+    lock_original_key(storage_key)
+    original = _find_original(author_id, storage_key, include_trashed=True)
+    if original is None:
+        return None
+    dictation = db.session.get(ClinicDictation, original.dictation_id)
+    source_id = int(original.origin_ref.split(':')[2])
+    source = Recording.query.filter_by(id=source_id, user_id=author_id).one_or_none()
+    if not client_upload_id:
+        if source is None:
+            return None
+        source_title = source.title if source.title_source == 'user' else None
+        if (source.original_filename != filename or source_title != title or source.notes != notes
+                or (meeting_date is not None and source.meeting_date != meeting_date)):
+            return None
+    if (dictation.private_purge_at is not None or source is None
+            or (requested_type is not None and requested_type != dictation.recording_type)):
+        raise TakeUploadError('clinic_ingest_conflict', 409)
+    same_bytes = (file_hash == source.file_hash if file_hash and source.file_hash
+                  else _sha256(path) == original.content_hash)
+    if not same_bytes:
+        raise TakeUploadError('clinic_ingest_conflict', 409)
+    return source, dictation, _ASR_MARK not in original.origin_ref
+
+
 def queue_take(recording: Recording, params: dict, *, conversion_deferred: bool,
                extracted_audio_limit_mb: float) -> None:
-    """Publish the stock queue row in the same transaction as the take receipt."""
+    """Add the first stock queue row to the caller's upload transaction."""
     job_type = 'convert' if conversion_deferred else 'transcribe'
     if conversion_deferred:
         params = {'transcribe': params, 'extracted_audio_limit_mb': extracted_audio_limit_mb}

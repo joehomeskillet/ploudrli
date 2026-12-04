@@ -59,6 +59,23 @@ afterEach(() => {
 });
 
 describe('useAudio clinic recording clock', () => {
+    it('reports activity while capturing and stops on session expiry', async () => {
+        const { audio, state } = setup();
+        const path = '/api/user/media-activity';
+        await audio.startRecording();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(fetch).toHaveBeenCalledWith(path, expect.objectContaining({ method: 'POST' }));
+        audio.pauseRecording();
+        fetch.mockClear();
+        await vi.advanceTimersByTimeAsync(31_000);
+        expect(fetch).not.toHaveBeenCalled();
+        fetch.mockResolvedValue({ status: 401 });
+        audio.resumeRecording();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(fetch).toHaveBeenCalledOnce();
+        expect(state.isRecording.value).toBe(false);
+    });
+
     it('accumulates subsecond active segments on the same recorder, ignoring pauses and wall-clock jumps', async () => {
         const { audio, state, showToast } = setup();
         state.recorderOnly.value = false;

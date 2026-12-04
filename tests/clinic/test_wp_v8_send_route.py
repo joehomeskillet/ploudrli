@@ -14,7 +14,7 @@ from src.clinic import app_wiring, pools, recipient_defaults, revisions, web_ing
 from src.clinic.models import ClinicAudioRevision, ClinicDictation, ClinicOriginal
 from src.database import db
 from src.models import AuditEvent, GroupMembership, ProcessingJob, Recording
-from src.services import audit
+from src.services import audit, session_policy
 from test_wp_v8_assignment_route import ROOT, _client, _dictation, _user
 
 
@@ -272,12 +272,18 @@ def _exercise():
         barrier.wait(timeout=10)
         return post(idle, actor=client, key=key)
 
-    with ThreadPoolExecutor(max_workers=2) as workers:
+    renewed_at = int(session_policy.time.time()) + session_policy.RENEW_AFTER_SECONDS
+    with (patch.object(session_policy, 'time') as clock,
+          ThreadPoolExecutor(max_workers=2) as workers):
+        clock.time.return_value = renewed_at
         first, replay = workers.map(retry, clients)
     assert first.status_code == replay.status_code == 200, (first.json, replay.json)
     assert first.json == replay.json == {'dictation_id': idle, 'status': workflow.TO_WRITE,
                                          'version': 1, 'etag': f'"{idle}:1"',
                                          'staff_service_names': service_names}
+    for client, _ in clients:
+        with client.session_transaction() as state:
+            assert state[session_policy.LAST_ACTIVITY_KEY] == renewed_at
     repeated = post(idle, version=1)
     assert repeated.status_code == 409 and repeated.json['state']['status'] == workflow.TO_WRITE
     assert preview(idle).json['code'] == 'NOT_DRAFT'

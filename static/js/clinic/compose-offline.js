@@ -490,7 +490,7 @@ export const OfflineView = {
         <div v-else class="actions mt-4"><button type="button" data-testid="lock" @click="c.lock()">{{ TEXT.lock }}</button></div>
       </template>
       <details v-if="!s.loggedOut" class="mt-4">
-        <summary class="cursor-pointer py-3 font-semibold">Weitere Einstellungen</summary>
+        <summary class="button !min-h-12">Weitere Einstellungen</summary>
         <p id="clinic-offline-logout-help" class="hint">{{ TEXT.logoutHelp }}</p>
         <div class="actions">
           <button type="button" :class="DANGER" data-testid="logout" :disabled="s.busy"

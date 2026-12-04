@@ -3,9 +3,8 @@
 **Idle timeout.** With session_idle_timeout_minutes (SESSION_IDLE_TIMEOUT_MINUTES)
 above 0, a browser session ends when no request of the user arrived for that
 many minutes: the next request is treated as signed out, and the user signs in
-again. The time of the last request is kept in the signed session cookie. With
-the setting at 0 (the default) nothing is checked and nothing is written to
-the session.
+again. The default is 15 minutes. A setting of 0 disables only the idle
+limit. The eight-hour limit still applies from sign-in.
 
 * API tokens are not affected: a request without a browser session is not
   looked at.
@@ -26,13 +25,14 @@ request. The default is not changed.
 import logging
 import time
 
-from flask import current_app, g, request, session
+from flask import after_this_request, current_app, request, session
 from flask_login import current_user
 from flask_login.utils import decode_cookie
 
 logger = logging.getLogger(__name__)
 
 LAST_ACTIVITY_KEY = '_last_activity'
+ABSOLUTE_TIMEOUT_SECONDS = 8 * 60 * 60
 # The stored time is renewed at most this often, so that most responses do
 # not carry a new session cookie.
 RENEW_AFTER_SECONDS = 30
@@ -40,6 +40,10 @@ PASSIVE_PATHS = frozenset({
     '/api/notifications/count',
     '/api/recordings/job-queue-status',
     '/api/csrf-token',
+})
+UPLOAD_ENDPOINTS = frozenset({
+    'recordings.upload_file', 'recording_sessions.upload_chunk',
+    'recording_sessions.finalize_session', 'recording_sessions.finalize_sliced_upload',
 })
 
 _https_cookie_warned = False
@@ -49,6 +53,9 @@ def enforce_clinic_session():
     """Reject obsolete browser credentials before the guard resolves an actor."""
     if not request.endpoint or request.endpoint == 'static':
         return None
+    if getattr(session, 'invalid_browser_session', False):
+        from src.api.auth import expire_clinic_session
+        return expire_clinic_session()
     user_id = session.get('_user_id')
     if user_id:
         from src.clinic.opencloud_identity import admitted_session
@@ -103,35 +110,51 @@ def idle_timeout_minutes():
         return max(0, int(fallback or 0))
 
 
+def record_media_activity():
+    """Record authenticated audio capture or transfer as browser activity."""
+    _record_activity(int(time.time()), session.get(LAST_ACTIVITY_KEY))
+
+
+def _record_activity(now, last):
+    if not isinstance(last, (int, float)) or now - last >= RENEW_AFTER_SECONDS:
+        session[LAST_ACTIVITY_KEY] = now
+
+
 def _enforce_idle_timeout():
     if not request.endpoint or request.endpoint == 'static':
         return
-    from flask import current_app
-    remember_name = current_app.config.get('REMEMBER_COOKIE_NAME', 'remember_token')
     has_session = bool(session.get('_user_id'))
-    if not has_session and remember_name not in request.cookies:
+    if not has_session:
         return  # a token request or an anonymous one: the setting is not read
+
+    now = int(time.time())
+    authenticated_at = session.get('clinic_reauth_at')
+    last = session.get(LAST_ACTIVITY_KEY, authenticated_at)
     minutes = idle_timeout_minutes()
+    absolute_expired = isinstance(authenticated_at, (int, float)) and now - authenticated_at >= ABSOLUTE_TIMEOUT_SECONDS
+    idle_expired = minutes > 0 and isinstance(last, (int, float)) and now - last >= minutes * 60
+    if absolute_expired or idle_expired:
+        from src.api.auth import expire_clinic_session
+
+        return expire_clinic_session()
     if minutes <= 0:
         return
-    if not has_session:
-        # Flask-Login then ignores the cookie in this request and removes it.
-        session['_remember'] = 'clear'
-        return
-    now = int(time.time())
-    last = session.get(LAST_ACTIVITY_KEY)
-    if isinstance(last, (int, float)) and not isinstance(last, bool) and now - last > minutes * 60:
-        user_id = session.get('_user_id')
-        from flask_login import logout_user
-        logout_user()
-        session.pop(LAST_ACTIVITY_KEY, None)
-        g.session_idle_expired = True
-        logger.info(f"Session of user {user_id} ended: no request for more than {minutes} minutes")
+    if request.endpoint in UPLOAD_ENDPOINTS:
+        # A request admitted before expiry can finish transferring or ingesting.
+        # Renew at completion so the next slice gets a full idle window.
+        @after_this_request
+        def record_upload_activity(response):
+            if 200 <= response.status_code < 300 and session.get('_user_id'):
+                record_media_activity()
+            return response
+
+    if request.endpoint == 'auth.media_activity':
+        return  # the view renews only after CSRF validation
+    if request.endpoint == 'clinic_history.review_lease' and request.view_args.get('operation') == 'renew':
         return
     if request.path in PASSIVE_PATHS and last is not None:
         return
-    if not isinstance(last, (int, float)) or now - last >= RENEW_AFTER_SECONDS:
-        session[LAST_ACTIVITY_KEY] = now
+    _record_activity(now, last)
 
 
 def _warn_https_without_secure_cookie():

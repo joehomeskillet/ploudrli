@@ -52,7 +52,7 @@ Verwalteter Offlinespeicher ist vorbereitet, aber deaktiviert. `GET /api/clinic/
 
 ## Identität, Zugangsdaten und optionale Stimmprofile
 
-Verwenden Sie lokale Kontoerstellung und einmalige Wiederherstellungscodes über die [Benutzerverwaltung](user-management.md). Sitzungscookies sind `HttpOnly` und `SameSite=Lax`; ihr `Secure`-Flag benötigt `SESSION_COOKIE_SECURE=true`. Betreiben Sie die Anwendung hinter HTTPS und setzen Sie `session_idle_timeout_minutes` auf die lokal vereinbarte Inaktivitätsgrenze. Die 15 Minuten Inaktivität und 8 Stunden absolute Laufzeit im Entwicklungsvertrag ersetzen keine durchgesetzten Sitzungseinstellungen.
+Verwenden Sie lokale Kontoerstellung und einmalige Wiederherstellungscodes über die [Benutzerverwaltung](user-management.md). Melden Sie sich erneut an, wenn die Anmeldung beim Ausstellen eines Codes mehr als fünf Minuten zurückliegt. Sitzungscookies sind `HttpOnly` und `SameSite=Lax`. Setzen Sie hinter HTTPS `SESSION_COOKIE_SECURE=true`. Sitzungen enden standardmässig nach 15 Minuten Inaktivität und nach acht Stunden seit der Anmeldung. Die Inaktivitätsgrenze lässt sich mit `session_idle_timeout_minutes` einstellen.
 
 Der Klinik-Fork bietet weder Selbstregistrierung, E-Mail-Verifikation, Passwortrücksetzung per Mail, allgemeine API v1 noch persönliche API-Tokens. Tokenbasierter Maschinenzugang ist dem Importagent-Kanal vorbehalten. Tokens in Query-Parametern sind deaktiviert. Halten Sie Zugangsdaten aus URLs, Browserspeicher, Screenshots und Supportprotokollen fern; schützen Sie die Deployment-Geheimnisse des Importagenten und seinen vertrauenswürdigen mTLS-Ingress separat.
 

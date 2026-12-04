@@ -486,10 +486,6 @@ def test_x4_002_own_to_pool_to_all_on_http_detail(scene):
     assert author.get(same_pool.url + '/correction').json['text'] == same_pool.text
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AcceptanceMismatch,
-    reason='src/clinic/worklist_entries.py:256 omits explicit scopes from candidates. Matching case expected 200, got 404.',
-)
 @pytest.mark.parametrize('scope', ['pool', 'all'])
 def test_x4_002_case_view_intersects_explicit_author_scope(scene, monkeypatch, scope):
     users, samples, author_x, *_ = scene

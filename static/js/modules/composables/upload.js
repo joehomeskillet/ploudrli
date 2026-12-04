@@ -9,6 +9,7 @@ import { gateFailedUploads, gateRecordingDB, failedRecordingHandling, NOT_STORED
 import { getUploadCsrfToken, isCsrfRejection } from '../csrf.js';
 import { shouldSliceUpload, uploadFileInSlices } from '../db/sliced-file-upload.js';
 import { computeUploadTimeout } from '../utils/upload-timeout.js';
+import { mediaActivity } from '../utils/media-activity.js';
 import { recorderInUse } from '../utils/recorder-state.js';
 import { getFriendlyError } from '../utils/upload-errors.js';
 import { uploadCancelPlan } from '../utils/upload-cancel.js';
@@ -587,6 +588,7 @@ export function useUpload(state, utils) {
         fileItem.status = 'uploading';
         fileItem.progress = 5;
         const sliced = shouldSliceUpload(fileItem.file);
+        const reportUpload = mediaActivity();
         const assertRetryAllowed = () => {
             if (fileItem._failedUploadId && !persistenceAllowed()) {
                 const error = new Error('PERSISTENCE_DENIED');
@@ -729,6 +731,7 @@ export function useUpload(state, utils) {
 
                 fileItem.serverProcessing = false;
                 xhr.upload.onprogress = (e) => {
+                    if (e.loaded > 0) reportUpload();
                     if (e.lengthComputable) {
                         // Map upload progress to 5-90% range
                         fileItem.progress = Math.round(5 + (e.loaded / e.total) * 85);
@@ -822,6 +825,7 @@ export function useUpload(state, utils) {
             if (sliced) {
                 data = await uploadFileInSlices(fileItem.file, formData, {
                     onProgress: (fraction) => {
+                        if (fraction > 0 && fraction < 1) reportUpload();
                         fileItem.progress = Math.round(5 + fraction * 85);
                         fileItem.serverProcessing = fraction >= 1;
                         if (fraction >= 1 && !fileItem.serverProcessingAt) fileItem.serverProcessingAt = Date.now();

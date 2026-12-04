@@ -507,7 +507,7 @@ const KEY_BINDINGS_TEMPLATE = `
         <p role="status" :class="{ 'note': state.notice && state.noticeAction === action }">{{ state.noticeAction === action ? state.notice : '' }}</p>
         <form v-if="editing === action" :id="'clinic-shortcut-form-' + action" class="mt-3" @submit.prevent="save(action)">
           <label class="block font-semibold" :for="'clinic-shortcut-input-' + action">Neues Kürzel für {{ label }}</label>
-          <p id="clinic-shortcut-hint" class="hint mb-2">Kürzel eintippen (z. B. Alt+Shift+P) oder über «Tasten erfassen» drücken.</p>
+          <p id="clinic-shortcut-hint" class="hint mb-2">Kürzel eintippen (z. B. Alt+Umschalt+P) oder über «Tasten erfassen» drücken.</p>
           <div class="flex flex-wrap items-center gap-2">
             <input :id="'clinic-shortcut-input-' + action" v-model="draft" required type="text" class="!min-h-12 min-w-0 sm:!w-64" style="border: 1px solid var(--v8-text-2)"
                    autocomplete="off" autocapitalize="off" spellcheck="false" :readonly="state.busy"
