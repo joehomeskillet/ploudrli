@@ -1,7 +1,7 @@
 """Session idle timeout, the ?token= switch and the startup warnings
 (privacy review A4 and A5).
 
-* session_idle_timeout_minutes (SESSION_IDLE_TIMEOUT_MINUTES, default 0: off):
+* session_idle_timeout_minutes (SESSION_IDLE_TIMEOUT_MINUTES, default 15 minutes):
   a browser session with no request for that long must sign in again. API
   tokens are not affected, the requests a page sends by itself do not count
   as activity, and the remember-me cookie is not accepted while it is set.
@@ -93,7 +93,7 @@ def _timeout(minutes):
 # --- idle timeout -------------------------------------------------------------
 
 def test_defaults():
-    assert ENV_BACKED_SETTINGS['session_idle_timeout_minutes'][:3] == ('SESSION_IDLE_TIMEOUT_MINUTES', 0, 'integer')
+    assert ENV_BACKED_SETTINGS['session_idle_timeout_minutes'][:3] == ('SESSION_IDLE_TIMEOUT_MINUTES', 15, 'integer')
     assert ENV_BACKED_SETTINGS['api_query_tokens_enabled'][:3] == ('API_QUERY_TOKENS_ENABLED', True, 'boolean')
 
 
