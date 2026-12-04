@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
     HOSTED_CSS,
     LIST_COLUMNS,
+    TEXT,
     WorklistView,
     cellText,
     dictationLabel,
@@ -49,6 +50,23 @@ describe('V8 status buckets', () => {
         expect(statusTone('fertiggestellt')).toBe('erledigt');
     });
 
+    it('keeps the status filter value keys (all, open, working, done) unchanged and labels each option by what it filters', () => {
+        const selectMatch = WorklistView.template.match(/<select[^>]*data-testid="worklist-status-filter"[^>]*>([\s\S]*?)<\/select>/);
+        expect(selectMatch).not.toBeNull();
+        const optionValues = [...selectMatch[1].matchAll(/<option value="([^"]+)">/g)].map((m) => m[1]);
+        expect(optionValues).toEqual(['all', 'open', 'working', 'done']);
+        expect(selectMatch[1]).toContain('<option value="all">Alle Status</option>');
+        expect(selectMatch[1]).toContain('<option value="open">{{ c.text.kpiOpen }}</option>');
+        expect(selectMatch[1]).toContain('<option value="working">{{ c.text.kpiWorking }}</option>');
+        expect(selectMatch[1]).toContain('<option value="done">{{ c.text.kpiDone }}</option>');
+        expect(TEXT.kpiOpen).toBe('Neu, Vorbereitung & Zu schreiben');
+        expect(TEXT.kpiWorking).toBe('Zu korrigieren, in Arbeit, Abnahme');
+        expect(TEXT.kpiDone).toBe('Abgenommen & abgeschlossen');
+        for (const label of [TEXT.kpiOpen, TEXT.kpiWorking, TEXT.kpiDone]) {
+            expect(label).not.toContain('ß');
+        }
+    });
+
     it('labels a dictation from its clinical timestamp, including older rows without a date', () => {
         expect(dictationLabel(row('internal-key', { created_at: '2026-11-20T09:15:00Z' }))).toBe('Diktat vom 20.11.2026, 10:15');
         expect(dictationLabel(row('internal-key'))).toBe('Diktat');
@@ -84,6 +102,26 @@ describe('V8 worklist controller', () => {
         c.setChip('nonsense');
         expect(c.view.chip).toBe('all');
         expect(c.shownRows()).toHaveLength(3);
+        c.dispose();
+    });
+
+    it('keeps state keys open, working and done compatible for zu_korrigieren and zu_schreiben rows', async () => {
+        const mixed = [
+            row('w1', { status: 'zu_schreiben' }),
+            row('w2', { status: 'zu_korrigieren' }),
+            row('w3', { status: 'fertiggestellt' }),
+        ];
+        const c = controllerFor(mixed);
+        await c.start();
+        c.setChip('open');
+        expect(c.view.chip).toBe('open');
+        expect(c.shownRows().map((r) => r.dictation_id)).toEqual(['w1']);
+        c.setChip('working');
+        expect(c.view.chip).toBe('working');
+        expect(c.shownRows().map((r) => r.dictation_id)).toEqual(['w2']);
+        c.setChip('done');
+        expect(c.view.chip).toBe('done');
+        expect(c.shownRows().map((r) => r.dictation_id)).toEqual(['w3']);
         c.dispose();
     });
 
