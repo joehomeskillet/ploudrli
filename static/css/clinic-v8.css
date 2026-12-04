@@ -238,7 +238,8 @@
 .v8-ui .recorder-settings-fields{display:grid;justify-items:center;gap:var(--ui-space-2)}
 .v8-ui .recorder-routing{display:inline-flex;justify-content:center;align-items:center;gap:var(--ui-space-1);color:var(--ui-text-muted)}
 .v8-ui .recorder-routing svg{flex:none}
-.v8-ui .recorder-purpose .recorder-routing{font-size:var(--ui-font-control-scalable);font-weight:var(--ui-weight-body);overflow-wrap:break-word;hyphens:manual}
+.v8-ui .recorder-purpose .recorder-routing{max-inline-size:100%;min-inline-size:0;font-size:var(--ui-font-control-scalable);font-weight:var(--ui-weight-body);overflow-wrap:break-word;hyphens:manual}
+.v8-ui .recorder-routing-text{min-inline-size:0;overflow-wrap:anywhere}
 .v8-ui .recorder-review-body,.v8-ui .recorder-review-content,.v8-ui .recorder-complete{display:grid;gap:var(--ui-space-3);min-inline-size:0}
 .v8-ui .recorder-review-content audio{inline-size:100%}
 .v8-ui .recorder-review-content .field{max-inline-size:100%}
@@ -266,7 +267,8 @@
 .v8-ui .editor-page[data-report-submitted] > :not(.clinic-report-send,.editor-close-error){display:none!important}
 .v8-ui .editor-page[data-report-submitted] > .clinic-report-send{border:0;background:transparent}
 @media(width < 1100px){
-  .v8-ui .recorder-purpose-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  /* at most two columns; one when 7.5rem each no longer fits (large type) */
+  .v8-ui .recorder-purpose-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,max(7.5rem,calc(50% - var(--ui-space-2)))),1fr))}
 }
 @media(width < 768px){
   .v8-ui .ploudrli-recorder{min-block-size:0;max-block-size:100%;overflow:auto;padding:var(--ui-space-4) var(--ui-space-4) var(--ui-space-6)}

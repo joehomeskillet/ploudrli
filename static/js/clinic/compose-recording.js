@@ -2029,8 +2029,8 @@ export const RECORDING_TEMPLATE = `
                     </svg>
                     <span lang="de" class="recorder-purpose-label">{{ type.label }}</span>
                     <small class="recorder-routing">
-                      <template v-if="type.id === 'bericht'">${ENVELOPE_ICON} {{ recorderOnly ? 'geht ans Sekretariat' : 'Ans Sekretariat' }}</template>
-                      <template v-else>${LOCK_ICON} Nur für mich · wird nicht gesendet</template>
+                      <template v-if="type.id === 'bericht'">${ENVELOPE_ICON} <span class="recorder-routing-text">{{ recorderOnly ? 'geht ans Sekretariat' : 'Ans Sekretariat' }}</span></template>
+                      <template v-else>${LOCK_ICON} <span class="recorder-routing-text">Nur für mich · wird nicht gesendet</span></template>
                     </small>
                   </span>
                 </label>
