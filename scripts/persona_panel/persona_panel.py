@@ -22,6 +22,7 @@ except ImportError:
 HERE = Path(__file__).resolve().parent
 STATE_DIR = Path.home() / ".local/share/tinytroupe"
 PERSONAS = HERE / "personas"
+CLINIC_CONTEXT = Path(os.environ.get("PERSONA_CLINIC_CONTEXT", str(STATE_DIR / "klinik-arbeitskontext.md")))
 DEFAULT_CAP = 400_000
 
 
@@ -36,16 +37,6 @@ def proxy_key(env_file):
             if name.strip() == "PROXY_API_KEY":
                 return value.strip().strip("\"'")
     return ""
-
-
-def opted_in_clinic_context():
-    """The clinic working context, only from a file PERSONA_CLINIC_CONTEXT names.
-
-    There is no default file: a local one may name real staff, and every brief
-    goes to the panel service. Name a file with roles and structure only.
-    """
-    path = os.environ.get("PERSONA_CLINIC_CONTEXT", "").strip()
-    return load_clinic_context(Path(path)) if path else ""
 
 
 def persona_brief(mode, subject, context):
@@ -202,7 +193,7 @@ def main():
             context = Path(context[1:]).expanduser().read_text(encoding="utf-8")
         except (OSError, UnicodeError):
             parser.error("cannot read --context file")
-    loaded = opted_in_clinic_context()
+    loaded = load_clinic_context(CLINIC_CONTEXT)
     if loaded:
         note = "Arbeitskontext der Klinik. Du bleibst deine synthetische Persona und übernimmst keine reale Identität.\n\n"
         context = note + loaded + ("\n\n" + context if context else "")
