@@ -769,23 +769,92 @@
 .v8-ui .record-detail-heading h1{font-size:var(--ui-font-h1);line-height:1.3;letter-spacing:-.7px;color:var(--v8-text);margin:0 0 var(--ui-space-2)}
 .v8-ui .record-detail-heading p{margin:0;color:var(--v8-muted);font-size:var(--ui-font-meta)}
 .v8-ui .record-detail-heading>.status{flex:none;margin-top:23px}
-.v8-ui .record-player{display:flex;align-items:center;gap:21px;background:var(--surface);border:1px solid var(--line);border-radius:var(--ui-radius-md);padding:22px;margin-bottom:24px}
+.v8-ui .record-player{background:var(--ui-surface);border:var(--ui-border-width) solid var(--ui-border);border-radius:var(--ui-radius-md);padding:var(--ui-space-3) var(--ui-space-4);margin-bottom:var(--ui-space-6)}
+.v8-ui .record-player:has(.clinic-player){border:0;padding:0}
 .v8-ui .large-play{border:0;background:var(--ink);color:var(--v8-on-ink);width:48px;height:48px;border-radius:50%;font-size:17px;flex:none}
 .v8-ui .player-body{flex:1;min-width:0}
 .v8-ui .player-body .wave{height:48px;gap:3px}
 .v8-ui .player-body .wave i{background:var(--ui-text-muted)}
 .v8-ui .player-time{display:flex;justify-content:space-between;margin-top:5px;font-size:var(--ui-font-meta);color:var(--v8-muted);font-variant-numeric:tabular-nums}
-/* P03 uses one transport: the waveform slider when there are peaks, native controls otherwise. */
-.v8-ui .p03-playback{display:flex;align-items:center;gap:clamp(15px,1.5vw,22px);min-width:0;width:100%}
-.v8-ui .p03-playback audio{display:block;width:100%;min-width:0}
-.v8-ui .p03-playback .large-play{display:grid;place-items:center;width:56px;height:56px;background:var(--ink);color:var(--v8-on-ink,var(--ui-surface))}
-.v8-ui .p03-wave{height:48px;position:relative;isolation:isolate}
-.v8-ui .p03-wave svg,.v8-ui .p03-wave input{position:absolute;inset:0;width:100%;height:100%;margin:0}
-.v8-ui .p03-wave input{opacity:0;cursor:pointer}
-.v8-ui .p03-wave:has(input:focus-visible){outline:3px solid var(--border-focus);outline-offset:3px;border-radius:var(--ui-radius-xs)}
-.v8-ui .p03-wave line{stroke:color-mix(in srgb,var(--v8-text-2) 63%,var(--surface));stroke-width:clamp(2px,.45vw,7px)}
-.v8-ui .p03-wave line.played{stroke:var(--v8-text)}
-.v8-ui .p03-playhead{position:absolute;top:0;bottom:0;width:2px;transform:translateX(-50%);background:var(--v8-text);pointer-events:none}
+
+/* Shared audio player for detail, private recordings and review. */
+.v8-ui .clinic-player {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  gap: var(--ui-space-2) var(--ui-space-4);
+  padding: var(--ui-space-3) var(--ui-space-4);
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  border: var(--ui-border-width) solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  font-size: var(--ui-font-control-scalable);
+  font-weight: var(--ui-weight-body);
+  line-height: var(--ui-line-body);
+}
+.v8-ui .clinic-player button {
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--v8-action-min, var(--ui-control-min));
+  min-height: var(--v8-action-min, var(--ui-control-min));
+  max-width: 100%;
+  padding: var(--ui-space-1) var(--ui-space-2);
+  border: var(--ui-border-width) solid var(--ui-input-border-strong);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  font: inherit;
+}
+.v8-ui .clinic-player .clinic-player-play,
+.v8-ui .clinic-player button:hover:not(:disabled) {
+  background: var(--ui-hover);
+}
+.v8-ui .clinic-player button svg {
+  width: var(--ui-icon-size);
+  height: var(--ui-icon-size);
+}
+.v8-ui .clinic-player input[type=range] {
+  flex: 1 1 var(--ui-space-16);
+  width: auto;
+  min-width: var(--ui-space-12);
+  min-height: var(--v8-action-min, var(--ui-control-min));
+  margin: 0;
+  accent-color: var(--ui-text-muted);
+}
+.v8-ui .clinic-player :is(button, input[type=range]):focus-visible {
+  outline: var(--ui-focus-width) solid var(--ui-focus);
+  outline-offset: var(--ui-focus-offset);
+}
+.v8-ui .clinic-player-time {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.v8-ui .clinic-player-label {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: var(--ui-text-muted);
+}
+.v8-ui .clinic-player-volume {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-space-2) var(--ui-space-4);
+}
+.v8-ui .clinic-player-error {
+  flex: 1 0 100%;
+  margin: 0;
+  color: var(--ui-danger);
+}
+@media (max-width: 640px) {
+  .v8-ui .clinic-player { gap: var(--ui-space-2); padding: var(--ui-space-3); }
+}
+
+/* The optional P03 waveform mirrors progress without becoming a second control. */
+.v8-ui .clinic-player .p03-wave{width:100%;height:var(--ui-space-6)}
+.v8-ui .p03-wave line{stroke:var(--ui-border);stroke-width:clamp(var(--ui-v8-space-2),.45vw,var(--ui-v8-space-6))}
+.v8-ui .p03-wave line.played{stroke:var(--ui-text-muted)}
 .v8-ui .player-demo{font-size:var(--ui-label-min);color:var(--v8-muted);max-width:94px;line-height:1.6}
 .v8-ui .clinic-dictation-summary{padding:0}
 .v8-ui .clinic-dictation-summary>summary{padding:10px 17px;min-height:44px;box-sizing:border-box;align-content:center;cursor:pointer;font-weight:var(--ui-weight-semibold)}
@@ -892,7 +961,7 @@
 .v8-ui .content{padding:22px}
 .v8-ui .record-detail-grid{grid-template-columns:minmax(0,1fr) minmax(14rem,16.25rem)}
 .v8-ui .recording-content{padding:22px}
-.v8-ui .record-player{gap:15px}}
+}
 @media(max-width:700px){
 .v8-ui .topbar{padding:10px 14px;gap:8px;flex-wrap:wrap;align-content:center}
 .v8-ui .brand{font-size:17px}

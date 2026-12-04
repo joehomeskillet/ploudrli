@@ -405,6 +405,20 @@
       ],
       "inventory": [
         {
+          "selector": ".clinic-player button",
+          "kind": "operation",
+          "appearance": "button",
+          "evidence": "P03: gemeinsame Bedienelemente bei verfügbarer Audiodatei",
+          "optional": true
+        },
+        {
+          "selector": ".clinic-player input[type=range]",
+          "kind": "field",
+          "appearance": "field",
+          "evidence": "P03: Positions- und Lautstärkeregler bei verfügbarer Audiodatei",
+          "optional": true
+        },
+        {
           "selector": "a.brand-link",
           "kind": "brand",
           "appearance": "brand",
@@ -457,6 +471,13 @@
       "readySelector": "[data-testid=actions]",
       "viewports": ["desktop-1440"],
       "inventory": [
+        {
+          "selector": ".clinic-player input[type=range]",
+          "kind": "field",
+          "appearance": "field",
+          "evidence": "P07: Positions- und Lautstärkeregler des gemeinsamen Players",
+          "optional": true
+        },
         {
           "selector": "button,summary,a.button",
           "kind": "operation",

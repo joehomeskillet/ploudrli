@@ -1,6 +1,7 @@
 """Real P03 detail playback of cut audio, with independent view, play, edit and export rights."""
 import io
 import os
+import re
 import subprocess
 import wave
 from pathlib import Path
@@ -101,14 +102,33 @@ def test_read_only_detail_plays_seeks_cut_audio_without_a_lease_or_export(detail
                     expected = b"".join((3000 if i // half_period % 2 else -3000).to_bytes(2, "little", signed=True)
                                         for i in range(16000))
                     assert wav.readframes(16000) == expected
-            audio.click(position={"x": 26, "y": 27})
+            expect(audio).to_be_hidden()
+            assert not audio.evaluate("e => e.controls")
+            expect(panel.locator(".clinic-player-time")).to_have_text("0:00 / 0:03")
+            panel.get_by_role("button", name="Wiedergabe starten").click()
             page.wait_for_function("document.querySelector('.clinic-detail-view audio').currentTime > 0.1")
-            audio.click(position={"x": 26, "y": 27})
+            panel.get_by_role("button", name="Wiedergabe pausieren").click()
             expect(audio).to_have_js_property("paused", True)
-            # Chromium's native timeline responds to a real pointer independently of playback.
-            bounds = audio.bounding_box()
-            audio.click(position={"x": int(bounds["width"] * .58), "y": 27})
+            # The timeline responds to a real pointer independently of playback.
+            timeline = panel.get_by_role("slider", name="Abspielposition")
+            bounds = timeline.bounding_box()
+            assert bounds is not None
+            timeline.click(position={"x": bounds["width"] * .58, "y": bounds["height"] / 2})
             page.wait_for_function("document.querySelector('.clinic-detail-view audio').currentTime > 0.7")
+            speed = panel.get_by_role("button", name=re.compile("Wiedergabegeschwindigkeit ändern"))
+            expect(speed).to_have_text("1×")
+            speed.click()
+            expect(speed).to_have_text("1,25×")
+            expect(audio).to_have_js_property("playbackRate", 1.25)
+            volume = panel.get_by_role("button", name="Lautstärke einstellen")
+            volume.click()
+            level = panel.get_by_role("slider", name="Lautstärke")
+            level.fill("0.4")
+            expect(audio).to_have_js_property("volume", 0.4)
+            panel.get_by_role("button", name="Ton ausschalten").click()
+            expect(audio).to_have_js_property("muted", True)
+            panel.get_by_role("button", name="Ton einschalten").click()
+            expect(audio).to_have_js_property("muted", False)
             assert events and all(m == "GET" and path != f"/audio/{rid}" for m, path in events)
             assert "nodownload" in audio.get_attribute("controlslist")
             expect(panel.locator("a[download]")).to_have_count(0)
@@ -117,7 +137,7 @@ def test_read_only_detail_plays_seeks_cut_audio_without_a_lease_or_export(detail
                 Path(folder).mkdir(exist_ok=True, parents=True)
                 page.screenshot(path=str(Path(folder) / f"p03-hoeren-{width}.png"))
             before_key = audio.evaluate("e => e.currentTime")
-            page.keyboard.press("ArrowLeft")
+            timeline.press("ArrowLeft")
             page.wait_for_function("t => document.querySelector('.clinic-detail-view audio').currentTime < t",
                                    arg=before_key, timeout=4000)
             assert not page.js_errors

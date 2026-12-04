@@ -308,7 +308,7 @@ describe('cards instead of tabs', () => {
         const priv = read('static/js/clinic/private-recording-view.js');
         expect(priv).not.toMatch(/DocumentTabs|role="tablist"/);
         expect(priv).toMatch(/<h2 id="private-transcript-title">Text<\/h2>/);
-        expect(priv).toMatch(/<audio[\s\S]*<h2 id="private-transcript-title">[\s\S]*<DictationSummary[\s\S]*<DictationDocument ref="doc"/);
+        expect(priv).toMatch(/<ClinicPlayer[^>]+:src="state\.audio\.src"[\s\S]*<h2 id="private-transcript-title">[\s\S]*<DictationSummary[\s\S]*<DictationDocument ref="doc"/);
         expect(priv).toMatch(/@has-document="state.hasDocument = \$event"/);
         expect(priv).toMatch(/:class="\{ primary: !state.hasDocument \}"[^>]*>?[\s\S]{0,200}Text herunterladen/);
         expect(priv).toMatch(/doc\.value\.confirmLeave\(\)/);
