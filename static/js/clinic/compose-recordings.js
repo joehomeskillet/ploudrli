@@ -353,7 +353,7 @@ export const RecordingsView = {
       <li v-for="chip in c.activeCriteria()" :key="chip.key">
         <button type="button" class="record-filter-chip" data-testid="remove-filter" :data-filter="chip.key"
                 :aria-label="chip.removeLabel" :title="chip.removeLabel" @click="removeChip(chip.key)">
-          <span>{{ chip.label }}</span><i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          <span>{{ chip.label }}</span><span class="cl-sr-only"> entfernen</span><i class="fa-solid fa-xmark" aria-hidden="true"></i>
         </button>
       </li>
     </ul>
@@ -363,7 +363,7 @@ export const RecordingsView = {
         <button v-if="c.hasDraftChanges()" type="submit" class="button" data-testid="apply">{{ t.apply }}</button>
       </div>
       <span v-if="c.state.loading && c.state.loaded" role="status">{{ t.refreshing }}</span>
-      <span class="sort-label"><i class="fa-solid fa-arrow-down-wide-short" aria-hidden="true"></i> Neueste zuerst</span>
+      <span class="sort-label" data-testid="recordings-sort">{{ t.sortFixed }}</span>
       <button type="button" class="record-refresh" data-recordings-refresh :aria-label="t.refresh" :title="t.refresh"
               :aria-disabled="c.state.loading || c.state.loadingMore" @click="c.refresh()">
         <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>

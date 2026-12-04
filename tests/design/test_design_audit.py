@@ -35,6 +35,8 @@ EXPECTED = {
     "bad-record-link-minibutton": {"desktop": {"NAVIGATION_WITH_BUTTON_CHROME"}, "touch": {"NAVIGATION_WITH_BUTTON_CHROME"}},
     "bad-tab-grey-underline": {"desktop": {"ACTIVE_TAB_WITHOUT_ACCENT_UNDERLINE", "INACTIVE_TAB_WITH_UNDERLINE"},
                                "touch": {"ACTIVE_TAB_WITHOUT_ACCENT_UNDERLINE", "INACTIVE_TAB_WITH_UNDERLINE"}},
+    "select-arrow": {"desktop": None, "touch": None},
+    "bad-select-arrow-no-color": {"desktop": {"CONTRAST_UNDETERMINED"}, "touch": {"CONTRAST_UNDETERMINED"}},
 }
 
 

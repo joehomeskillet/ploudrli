@@ -8,7 +8,9 @@ Marke und Konto müssen flach sein. Reiter: nur der aktive Reiter trägt eine Un
 --brand-accent; graue oder sonstige Unterlinien (aktiv wie inaktiv) scheitern. Zeilentitel (record-link):
 Zeilenfläche nur ohne erkennbaren Kontrast zur Elternfläche (<= 1,05) und ein Zeilentrenner unten sind erlaubt;
 Rahmen an den übrigen Seiten, Schatten oder Radius mit Fläche/Trenner (Minibutton) scheitern. Jedes sichtbare interaktive Element im Prüfbereich muss
-klassifiziert sein, sonst scheitert die Ansicht.
+klassifiziert sein, sonst scheitert die Ansicht. Ein Hintergrundbild macht den Kontrast unbestimmbar,
+ausser es ist der Pfeil eines Formularfelds (Select, Eingabe, Textarea) und das Feld hat eine deckende
+background-color: dann zählt diese Farbe. Ohne gesetzte Farbe bleibt der Kontrast unbestimmbar.
 
 Zustandsansichten: "steps" (click, fill+value, abort, wait) führen nach dem Öffnen echte Bedienschritte aus
 (z. B. Tabellenansicht, Suche ohne Treffer, abgebrochene Abfrage für den Ladefehler).
@@ -175,10 +177,16 @@ MEASURE_JS = r"""
     return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
   const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
   // Effektiver Hintergrund; null, wenn ein Bild/Verlauf ihn bestimmt (Kontrast dann nicht ermittelbar).
+  // Ausnahme: ein Select-Pfeil (url-Bild auf einem Formularfeld mit gesetzter, deckender
+  // background-color) bestimmt den Texthintergrund nicht. Ohne gesetzte Farbe bleibt der Kontrast unbestimmt.
   const backdrop = el => { const layers = []; let undetermined = false;
     for (let n = el; n; n = n.parentElement) { const s = getComputedStyle(n);
-      if (s.backgroundImage !== 'none') { undetermined = true; break; }
-      const c = parse(s.backgroundColor); if (c[3] > 0) layers.push(c); if (c[3] >= 0.999) break; }
+      const image = s.backgroundImage;
+      const c = parse(s.backgroundColor);
+      const selectArrow = n === el && ['SELECT', 'INPUT', 'TEXTAREA'].includes(el.tagName)
+        && /^url\(/i.test(image.trim()) && c[3] >= 0.999;
+      if (image !== 'none' && !selectArrow) { undetermined = true; break; }
+      if (c[3] > 0) layers.push(c); if (c[3] >= 0.999) break; }
     if (undetermined) return null;
     return layers.reverse().reduce((acc, c) => mix(c, acc), [255, 255, 255, 1]); };
   const parseShadows = v => v === 'none' ? [] : v.split(/,(?![^(]*\))/).map(x => x.trim());

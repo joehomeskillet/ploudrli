@@ -254,6 +254,8 @@ describe('recordings design package CC-05a', () => {
         expect(c.state.query).toBe('');
         expect(c.activeCriteria().map((chip) => chip.key)).toEqual(['status']);
         expect(tpl).toContain('data-testid="remove-filter"');
+        expect(tpl).toContain('class="cl-sr-only"> entfernen</span>');
+        expect(tpl).toContain('data-testid="recordings-sort">{{ t.sortFixed }}');
         expect(tpl).toContain('@click="removeChip(chip.key)"');
     });
 

@@ -272,6 +272,8 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
     overflow-wrap: anywhere;
 }
 .v8-ui .clinic-list-page .record-status::before { content: none; }
+/* The status dot is a flex item; a squeezed table cell otherwise renders the empty ::before as a stray comma. */
+.v8-ui .clinic-worklist-view .worktable .status::before { flex: none; }
 
 @media (min-width: 1200px) {
     .v8-ui .content:has(> .clinic-list-page) { --list-inset: var(--ui-space-8); }

@@ -711,6 +711,34 @@
           "evidence": "Fixture: Suchfeld"
         }
       ]
+    },
+    "select-arrow": {
+      "type": "static",
+      "file": "tests/design/fixtures/audit/select-arrow.html",
+      "scope": "#app",
+      "readySelector": "#main",
+      "inventory": [
+        {"selector": "a.brand", "kind": "brand", "appearance": "brand", "evidence": "Fixture: Logo-Link"},
+        {"selector": "nav a.nav", "kind": "navigation", "appearance": "plain", "evidence": "Fixture: Hauptnavigation"},
+        {"selector": "[role=tab]", "kind": "navigation", "appearance": "tab", "evidence": "Fixture: Reiter"},
+        {"selector": "button.account", "kind": "account", "appearance": "avatar", "avatarSelector": ".avatar", "evidence": "Fixture: Konto mit Avatar"},
+        {"selector": "button.act", "kind": "operation", "appearance": "button", "evidence": "Fixture: operative Aktionen"},
+        {"selector": "input.field,select.arrow", "kind": "field", "appearance": "field", "evidence": "Fixture: Suchfeld und Select mit Pfeil auf gesetzter Farbe"}
+      ]
+    },
+    "bad-select-arrow-no-color": {
+      "type": "static",
+      "file": "tests/design/fixtures/audit/bad-select-arrow-no-color.html",
+      "scope": "#app",
+      "readySelector": "#main",
+      "inventory": [
+        {"selector": "a.brand", "kind": "brand", "appearance": "brand", "evidence": "Fixture: Logo-Link"},
+        {"selector": "nav a.nav", "kind": "navigation", "appearance": "plain", "evidence": "Fixture: Hauptnavigation"},
+        {"selector": "[role=tab]", "kind": "navigation", "appearance": "tab", "evidence": "Fixture: Reiter"},
+        {"selector": "button.account", "kind": "account", "appearance": "avatar", "avatarSelector": ".avatar", "evidence": "Fixture: Konto mit Avatar"},
+        {"selector": "button.act", "kind": "operation", "appearance": "button", "evidence": "Fixture: operative Aktionen"},
+        {"selector": "input.field,select.arrow", "kind": "field", "appearance": "field", "evidence": "Gegenbeispiel: Select-Pfeil ohne gesetzte background-color"}
+      ]
     }
   },
   "accentFallback": {

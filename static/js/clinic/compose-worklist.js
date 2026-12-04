@@ -77,6 +77,7 @@ export const HOSTED_CSS = [
     '.v8-ui .cl-empty-notice p{margin:0}',
     '.v8-ui .clinic-worklist-view .filter-pill.active:hover{background:var(--v8-s1);color:var(--v8-text)}',
     '.v8-ui .clinic-worklist-view .status{white-space:normal;overflow-wrap:anywhere;max-width:100%}',
+    '.v8-ui .clinic-worklist-view .worktable .status::before{flex:none}',
     '.v8-ui .clinic-worklist-view .cl-next-actor{display:block;margin-block-start:var(--sp-1);color:var(--v8-text-2);font-size:var(--fs-meta);overflow-wrap:anywhere}',
     '.v8-ui .clinic-worklist-view .worktable{table-layout:auto}',
     '.v8-ui .worktable .prio{max-width:100%;vertical-align:middle}',

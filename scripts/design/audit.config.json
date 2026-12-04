@@ -215,6 +215,12 @@
           "kind": "operation",
           "appearance": "button",
           "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); «Filter zurücksetzen» im Leerzustand ohne Treffer"
+        },
+        {
+          "selector": "[data-testid=remove-filter]",
+          "kind": "operation",
+          "appearance": "button",
+          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Chip «Suche: …» entfernt das aktive Kriterium, sichtbarer Knopf mit Entfernen-Beschriftung (static/js/clinic/compose-recordings.js)"
         }
       ],
       "excluded": [

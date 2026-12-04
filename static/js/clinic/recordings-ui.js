@@ -122,6 +122,7 @@ export const TEXT = Object.freeze({
     activeFilters: 'Aktive Filter',
     removeFilter: '{label} entfernen',
     searchChip: 'Suche',
+    sortFixed: 'Sortierung: Neueste zuerst',
     filters: 'Filter',
     authorId: 'Diktiert von',
     poolId: 'Sekretariat',

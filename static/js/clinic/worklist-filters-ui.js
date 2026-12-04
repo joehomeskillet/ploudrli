@@ -442,7 +442,7 @@ export const WorklistFiltersPanel = {
     <li v-for="chip in chips" :key="chip.key">
       <button type="button" class="record-filter-chip" data-testid="remove-filter" :data-filter="chip.key"
               :aria-label="chip.removeLabel" :title="chip.removeLabel" @click="removeChip(chip.key)">
-        <span>{{ chip.label }}</span><i class="fa-solid fa-xmark" aria-hidden="true"></i>
+        <span>{{ chip.label }}</span><span class="cl-sr-only"> entfernen</span><i class="fa-solid fa-xmark" aria-hidden="true"></i>
       </button>
     </li>
   </ul>

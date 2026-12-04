@@ -259,6 +259,7 @@ describe('worklist filters ui: grouped filters and active criteria (DM-11)', () 
         expect(self.chips[0].label).toBe('Suche: Muster');
         expect(self.chips[1].removeLabel).toBe('Gespeicherter Filter: Pool A offen entfernen');
         expect(t).toContain('data-testid="remove-filter"');
+        expect(t).toContain('class="cl-sr-only"> entfernen</span>');
         expect(ctx(state({ selectedId: null, query: '' })).chips).toEqual([]);
     });
 
