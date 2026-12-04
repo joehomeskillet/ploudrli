@@ -397,6 +397,8 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
             expect(page.get_by_test_id("session-vocabulary-review")).to_have_count(0)
             expect(session_review).not_to_be_visible()
             _capture(page, decision, artifacts, 'p07-finished')
+            output_page.evaluate('window.showSaveFilePicker = undefined')
+            output_page.add_init_script('window.showSaveFilePicker = undefined')
             output_page.get_by_test_id('clinic-dictation-back').click()
             output = _open_output(output_page, did)
             expect(output.get_by_test_id('revision')).to_be_visible(timeout=30_000)
