@@ -307,7 +307,7 @@ export const showToast = (message, iconClass = 'fa-info-circle', duration = DEFA
             state.timer.restart();
             state.restartCountdown();
             if (typeof onClick === 'function') state.onClick = onClick;
-            return;
+            return state.dismiss;
         }
     }
 
@@ -370,7 +370,7 @@ export const showToast = (message, iconClass = 'fa-info-circle', duration = DEFA
     };
     drawCountdown();
 
-    const state = { key, count: 1, counter, onClick, leaving: false, timer: null, restartCountdown: drawCountdown };
+    const state = { key, count: 1, counter, onClick, leaving: false, timer: null, restartCountdown: drawCountdown, dismiss: null };
     toast._toast = state;
 
     const dismissToast = () => {
@@ -384,6 +384,7 @@ export const showToast = (message, iconClass = 'fa-info-circle', duration = DEFA
             stopFollowing(container);
         }, FADE_MS);
     };
+    state.dismiss = dismissToast;
     state.timer = new PausableTimer(life, dismissToast);
     let hoverHeld = false;
     const hold = (event) => {
@@ -444,4 +445,5 @@ export const showToast = (message, iconClass = 'fa-info-circle', duration = DEFA
     requestAnimationFrame(() => requestAnimationFrame(() => {
         if (!state.leaving) toast.classList.add('toast-show');
     }));
+    return dismissToast;
 };
