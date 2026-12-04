@@ -449,6 +449,16 @@ def test_finalize_checks_manifest_on_disk_and_on_replay(monkeypatch, tmp_path):
             conflict = client.post(f"{url}/finalize", json={**manifest, "sha256": "0" * 64})
             assert conflict.status_code == 409 and "recording_id" not in conflict.json, conflict.json
 
+            replacement = b"\x1a\x45\xdf\xa3XXXXX"
+            assert len(replacement) == len(parts[0])
+            (tmp_path / "_sessions" / sid / "chunk-000001.bin").write_bytes(replacement)
+            enqueue.reset_mock()
+            changed_manifest = {**manifest, "sha256": hashlib.sha256(replacement + parts[1]).hexdigest()}
+            for replay in (manifest, changed_manifest):
+                conflict = client.post(f"{url}/finalize", json=replay)
+                assert conflict.status_code == 409 and "recording_id" not in conflict.json, conflict.json
+            enqueue.assert_not_called()
+
         row = db.session.get(RecordingSession, sid)
         row.status = "aborted"
         db.session.commit()

@@ -142,6 +142,13 @@ class ChunkManifest:
                    _require_int(total_bytes, "bad_bytes", minimum=0),
                    _require_digest(sha256))
 
+    @classmethod
+    def from_metadata(cls, metadata: Mapping) -> ChunkManifest | None:
+        fields = ('total_chunks', 'total_bytes', 'sha256')
+        if not any(field in metadata for field in fields):
+            return None
+        return cls.parse(*(metadata.get(field) for field in fields))
+
     def verify(self, chunks: int, size: int, digest: Callable[[], str]) -> None:
         if chunks != self.total_chunks or size != self.total_bytes:
             raise ChunkError("incomplete", f"stored {chunks} chunks / {size} bytes")

@@ -7,8 +7,10 @@ from __future__ import annotations
 
 import hashlib
 import io
+import subprocess
 import uuid
 import wave
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -18,6 +20,7 @@ from src.clinic import policy, recordings_list, worklist_entries, workflow
 from src.clinic.models import ClinicDictation, ClinicOriginal
 from src.clinic.pools import ClinicAuthorPool, ClinicAuthorPoolMember
 from src.models import AuditEvent, ClientUpload, ProcessingJob, Recording, User
+from src.services.storage import get_storage_service
 
 DS2 = b'\x03ds2' + b'\x00' * 2048
 OTHER = b'\x03ds2' + b'\x01' * 2048
@@ -111,6 +114,41 @@ def test_recorder_upload_checks_manifest_before_issuing_or_replaying_receipt(cli
     assert legacy.status_code == 202, legacy.json
     assert AuditEvent.query.filter_by(event='recording.upload_without_manifest',
                                       recording_id=legacy.json['id']).count() == 1
+
+
+@pytest.mark.parametrize('suffix, codec_options', [
+    ('webm', ['-c:a', 'libopus']),
+    ('mp3', ['-c:a', 'libmp3lame', '-write_xing', '0']),
+])
+def test_legacy_recorder_upload_keeps_original(clinic_on, originals, author, tmp_path, monkeypatch,
+                                               suffix, codec_options):
+    source = tmp_path / f'take.{suffix}'
+    subprocess.run(
+        ['ffmpeg', '-loglevel', 'error', '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=mono',
+         '-t', '1', *codec_options, str(source)],
+        check=True, capture_output=True,
+    )
+    payload = source.read_bytes()
+    needs_webm_repair = suffix == 'webm'
+    prefix = b'LOST-LEADING-BYTES'.ljust(64, b'\x00') if needs_webm_repair else b''
+    original = prefix + payload
+    monkeypatch.setitem(app.config, 'UPLOAD_FOLDER', str(tmp_path / 'uploads'))
+    monkeypatch.setattr('src.services.recording_ingestion.CONVERT_WORKERS', 1 if needs_webm_repair else 0)
+    fields = dict(from_recorder='true', clinic_take_id=str(uuid.uuid4()), use_speech_recognition='false')
+
+    response = _post(author['id'], content=original, filename=source.name, **fields)
+
+    assert response.status_code == 202, response.json
+    stored = ClinicOriginal.query.filter_by(dictation_id=response.json['dictation_id']).one()
+    assert (originals / stored.storage_key).read_bytes() == original
+    assert stored.size_bytes == len(original)
+    assert stored.content_hash == hashlib.sha256(original).hexdigest()
+    recording = db.session.get(Recording, response.json['id'])
+    with get_storage_service().materialize(recording.audio_path) as repaired:
+        derivative = Path(repaired.local_path).read_bytes()
+    assert derivative != original
+    if needs_webm_repair:
+        assert derivative == payload
 
 
 def test_sliced_upload_keeps_original_when_converted_without_audio_mime(

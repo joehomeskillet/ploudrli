@@ -51,7 +51,6 @@ have nothing to recover. See that function for the full policy.
 """
 
 import contextlib
-import hashlib
 import json
 import os
 import shutil
@@ -66,7 +65,7 @@ from src.clinic.recorder_chunks import ChunkError, ChunkManifest
 from src.database import db
 from src.models import RecordingSession, Recording, User, RECORDING_SESSION_STATUSES
 from src.services.job_queue import job_queue
-from src.services.recording_stitch import byte_join, session_chunk_paths
+from src.services.recording_stitch import byte_join, session_chunk_paths, verify_recording_chunks
 from src.utils.localization import api_error
 
 
@@ -554,35 +553,20 @@ def upload_chunk(session_id, chunk_index):
     return ('', 204)
 
 
-_MANIFEST_FIELDS = ('total_chunks', 'total_bytes', 'sha256')
-
-
 def _check_recording_manifest(session, metadata):
-    saved = json.loads(session.finalize_metadata or '{}')
-    if not any(key in metadata or key in saved for key in _MANIFEST_FIELDS):
+    saved = ChunkManifest.from_metadata(json.loads(session.finalize_metadata or '{}'))
+    submitted = ChunkManifest.from_metadata(metadata)
+    if saved is None and submitted is None:
         # Older clients can recover recordings whose earlier chunks are only on the server.
         return
-
-    manifest = ChunkManifest.parse(*(metadata.get(key) for key in _MANIFEST_FIELDS))
-    if all(key in saved for key in _MANIFEST_FIELDS):
-        previous = ChunkManifest.parse(*(saved[key] for key in _MANIFEST_FIELDS))
-        manifest.verify(previous.total_chunks, previous.total_bytes, lambda: previous.sha256)
-        return
+    if submitted is None:
+        raise ChunkError('bad_count')
+    if saved is not None and submitted != saved:
+        raise ChunkError('digest_mismatch')
 
     paths = session_chunk_paths(_session_dir(session.id))
-
-    def digest():
-        checksum = hashlib.sha256()
-        for path in paths:
-            with open(path, 'rb') as chunk:
-                for block in iter(lambda: chunk.read(1024 * 1024), b''):
-                    checksum.update(block)
-        return checksum.hexdigest()
-
-    if not paths or any(os.path.basename(path) != f'chunk-{i:06d}.bin' for i, path in enumerate(paths, 1)):
-        raise ChunkError('incomplete')
-    manifest.verify(len(paths), sum(os.path.getsize(path) for path in paths), digest)
-    metadata['sha256'] = manifest.sha256
+    verify_recording_chunks(saved or submitted, paths)
+    metadata['sha256'] = submitted.sha256
 
 
 def _recording_manifest_error(session, metadata):
