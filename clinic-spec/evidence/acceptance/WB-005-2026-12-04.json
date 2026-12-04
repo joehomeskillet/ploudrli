@@ -1,0 +1,53 @@
+{
+  "run_id": "ACC-WB-005-20261204T105542Z",
+  "test_id": "WB-005",
+  "requirement_ids": [
+    "V4-013"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "25d0614233dc7fc6a05315ac1624f18f7d84ed28",
+  "build_hash": {
+    "git_tree": "2c03eb63d077b1d945914a62c759b8422c91476a",
+    "stylesheet_sha256": "0df466b9adc9a003335c9e69b4507dd9ea441fa0c9176f23d080a82c218b1c98"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/browser/test_acc_13_byod_chunks_storage.py": "4947efb7896c254248d64ee4f834541881a96a509c61ba80f23a8825d833013d"
+  },
+  "expected": [
+    "Kein globaler Hook; Aufnahmestatus und Browserunterbrechung wahrheitsgemäss."
+  ],
+  "actual": "Softwareteil bestanden, Laborlücke: Sichtbarkeit und Fokusverlust sind im Test per Skript ausgelöst. Echtes Minimieren, ein fremdes Windows-Programm als Ziel und eine Unterbrechung durch das Betriebssystem sind nur im Labor belegbar.",
+  "lab_gap": "Sichtbarkeit und Fokusverlust sind im Test per Skript ausgelöst. Echtes Minimieren, ein fremdes Windows-Programm als Ziel und eine Unterbrechung durch das Betriebssystem sind nur im Labor belegbar.",
+  "command": "venv/bin/python -m pytest tests/clinic/browser/test_acc_13_byod_chunks_storage.py::test_wb_005_hidden_tab_keeps_truthful_state_without_global_hook tests/clinic/browser/test_acc_13_byod_chunks_storage.py::test_wb_005_browser_interruption_is_shown -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "2 passed in 13.33s",
+    "testcases": [
+      {
+        "test": "tests.clinic.browser.test_acc_13_byod_chunks_storage::test_wb_005_hidden_tab_keeps_truthful_state_without_global_hook",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.browser.test_acc_13_byod_chunks_storage::test_wb_005_browser_interruption_is_shown",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "4dfa7fb54c3497a869dcde7ef1a2b6148d151bee83b444b8d0749196cf8d405a",
+    "junit_sha256": "319f4e55389a4df7a8ed26ec0b97e20ca320cbe1479c7a882509466f66c57006"
+  },
+  "started_utc": "2026-12-04T10:55:42.185364+00:00",
+  "finished_utc": "2026-12-04T10:55:59.725347+00:00",
+  "scope": "WB-005 only, as far as the listed pytest nodes exercise it."
+}

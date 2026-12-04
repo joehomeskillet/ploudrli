@@ -1,0 +1,46 @@
+{
+  "run_id": "ACC-T-079-20261204T104202Z",
+  "test_id": "T-079",
+  "requirement_ids": [
+    "R-054"
+  ],
+  "status": "passed",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "25d0614233dc7fc6a05315ac1624f18f7d84ed28",
+  "build_hash": {
+    "git_tree": "2c03eb63d077b1d945914a62c759b8422c91476a",
+    "stylesheet_sha256": "0df466b9adc9a003335c9e69b4507dd9ea441fa0c9176f23d080a82c218b1c98"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/test_acc_02_identity_bootstrap_pw.py": "0f29d5cd6de7435d50e9234d7e2b4025ee0856656dceb7b4938b520d5f31e7c4"
+  },
+  "expected": "Schwache Eingaben abgewiesen; gültige volle Passphrase unverändert geprüft; kein externer Passwortdienst.",
+  "actual": "Alle 1 Testfälle bestanden.",
+  "lab_gap": null,
+  "command": "venv/bin/python -m pytest tests/clinic/test_acc_02_identity_bootstrap_pw.py::test_t_079_activation_rejects_weak_and_accepts_128_character_passphrase -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "1 passed in 2.68s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_acc_02_identity_bootstrap_pw::test_t_079_activation_rejects_weak_and_accepts_128_character_passphrase",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "712702a02d8d2b1c9f492aec18a0ee299984b107b021c057ce434f07b5ca9292",
+    "junit_sha256": "c450601c93533221f8a7eb19f935fb0fe0b4bbcf154f4fc6ad431b7b1f6e462b"
+  },
+  "started_utc": "2026-12-04T10:42:02.635741+00:00",
+  "finished_utc": "2026-12-04T10:42:09.598163+00:00",
+  "scope": "T-079 only, as far as the listed pytest nodes exercise it."
+}

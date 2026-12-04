@@ -1,0 +1,46 @@
+{
+  "run_id": "ACC-T-016-20261204T104551Z",
+  "test_id": "T-016",
+  "requirement_ids": [
+    "R-016"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "25d0614233dc7fc6a05315ac1624f18f7d84ed28",
+  "build_hash": {
+    "git_tree": "2c03eb63d077b1d945914a62c759b8422c91476a",
+    "stylesheet_sha256": "0df466b9adc9a003335c9e69b4507dd9ea441fa0c9176f23d080a82c218b1c98"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/browser/test_acc_08_resilience_lease.py": "a1bcd6cc23309aab04114ed8176807e3050bdbe5bfb34f6a6aa443effce724e7"
+  },
+  "expected": "GPU-/Worker-Ausfall blockiert nicht die manuelle Bearbeitung; defektes Audio bleibt Fehlerfall.",
+  "actual": "Softwareteil bestanden, Laborlücke: ASR-Ausfall als nicht erreichbarer lokaler Endpoint nachgestellt; Ausfall einer echten GPU bzw. eines echten Workers-Hosts nur im Labor belegbar.",
+  "lab_gap": "ASR-Ausfall als nicht erreichbarer lokaler Endpoint nachgestellt; Ausfall einer echten GPU bzw. eines echten Workers-Hosts nur im Labor belegbar.",
+  "command": "venv/bin/python -m pytest tests/clinic/browser/test_acc_08_resilience_lease.py::test_t_016_asr_outage_keeps_audio_and_manual_transcription_and_refuses_defective_audio -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "1 passed in 20.67s",
+    "testcases": [
+      {
+        "test": "tests.clinic.browser.test_acc_08_resilience_lease::test_t_016_asr_outage_keeps_audio_and_manual_transcription_and_refuses_defective_audio",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "c7b01e83b40eabc367b9f9fff764155b0242ec274dac48266c34cc3b24051b26",
+    "junit_sha256": "d070e0b649143733ccc2f490f207045a383cee80dd3d3687b8423023bdf3ea12"
+  },
+  "started_utc": "2026-12-04T10:45:51.360702+00:00",
+  "finished_utc": "2026-12-04T10:46:16.172194+00:00",
+  "scope": "T-016 only, as far as the listed pytest nodes exercise it."
+}

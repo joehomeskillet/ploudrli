@@ -1,0 +1,57 @@
+{
+  "run_id": "ACC-T-063-20261204T105337Z",
+  "test_id": "T-063",
+  "requirement_ids": [
+    "R-003",
+    "R-046"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "25d0614233dc7fc6a05315ac1624f18f7d84ed28",
+  "build_hash": {
+    "git_tree": "2c03eb63d077b1d945914a62c759b8422c91476a",
+    "stylesheet_sha256": "0df466b9adc9a003335c9e69b4507dd9ea441fa0c9176f23d080a82c218b1c98"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/test_acc_11_import_identity_eol.py": "f5b9fc708e6ce9efe6d472ab23825a9883a5e35474850c983c2e7cca0e6839e5"
+  },
+  "expected": "Nur Simulator akzeptiert Fixture; Produktion completion_unknown ohne geprüften Parser.",
+  "actual": "Softwareteil bestanden, Laborlücke: SidecarReader.cs nicht ausgeführt (kein dotnet); die Agentenmeldung ist im Test aus der Sidecardatei nachgebildet.",
+  "lab_gap": "SidecarReader.cs nicht ausgeführt (kein dotnet); die Agentenmeldung ist im Test aus der Sidecardatei nachgebildet.",
+  "command": "venv/bin/python -m pytest 'tests/clinic/test_acc_11_import_identity_eol.py::test_t_063_simulator_sidecar_counts_only_in_simulator_mode[simulator]' 'tests/clinic/test_acc_11_import_identity_eol.py::test_t_063_simulator_sidecar_counts_only_in_simulator_mode[production-agent]' 'tests/clinic/test_acc_11_import_identity_eol.py::test_t_063_simulator_sidecar_counts_only_in_simulator_mode[production-server-refuses-fixture]' -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "3 passed in 0.48s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_acc_11_import_identity_eol::test_t_063_simulator_sidecar_counts_only_in_simulator_mode[simulator]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_acc_11_import_identity_eol::test_t_063_simulator_sidecar_counts_only_in_simulator_mode[production-agent]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_acc_11_import_identity_eol::test_t_063_simulator_sidecar_counts_only_in_simulator_mode[production-server-refuses-fixture]",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "f341f786316bbf0e322950957e43b50bdb0cb375e28c43d3d4ae4a477d821a20",
+    "junit_sha256": "eb7c1135e7ed452bea4aec3ef2a918d1d35ea6d22c4fd8cb5151659f550d2dcf"
+  },
+  "started_utc": "2026-12-04T10:53:37.345474+00:00",
+  "finished_utc": "2026-12-04T10:53:42.109640+00:00",
+  "scope": "T-063 only, as far as the listed pytest nodes exercise it."
+}

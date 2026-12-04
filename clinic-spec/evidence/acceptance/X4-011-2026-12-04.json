@@ -1,0 +1,49 @@
+{
+  "run_id": "ACC-X4-011-20261204T105148Z",
+  "test_id": "X4-011",
+  "requirement_ids": [
+    "V4-005",
+    "PAR-EXP-007"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "25d0614233dc7fc6a05315ac1624f18f7d84ed28",
+  "build_hash": {
+    "git_tree": "2c03eb63d077b1d945914a62c759b8422c91476a",
+    "stylesheet_sha256": "0df466b9adc9a003335c9e69b4507dd9ea441fa0c9176f23d080a82c218b1c98"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/browser/test_acc_10_workflow_context_stats.py": "3a2aa07bdb7bca2d55ccca243f0102cf01afcdc525bf6d695ece31274c0e394e"
+  },
+  "expected": [
+    "Keine automatische Zuordnung/Übergabe; dokumentierten Kontextvertrag verlangen."
+  ],
+  "actual": "Softwareteil bestanden, Laborlücke: kein echtes KIS-WebView / kein Hersteller-Fensterwechsel; zwei Tabs nacheinander im selben Browserkontext Softwareteil bestanden, offene Web-Paritätslücke: WG-EXP-007",
+  "lab_gap": "kein echtes KIS-WebView / kein Hersteller-Fensterwechsel; zwei Tabs nacheinander im selben Browserkontext",
+  "command": "venv/bin/python -m pytest tests/clinic/browser/test_acc_10_workflow_context_stats.py::test_x4_011_browser_surface_does_not_bind_a_case -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "1 passed in 16.28s",
+    "testcases": [
+      {
+        "test": "tests.clinic.browser.test_acc_10_workflow_context_stats::test_x4_011_browser_surface_does_not_bind_a_case",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "270ab570bbe7bbb6fd888efe46a7f6d69cbdeb076ca86062c33fac864c99430a",
+    "junit_sha256": "7819863dfe9fbc8e758d747cf3294fa56ff05d8ee6b7e5f6dc75c341602bfef7"
+  },
+  "started_utc": "2026-12-04T10:51:48.976796+00:00",
+  "finished_utc": "2026-12-04T10:52:09.655852+00:00",
+  "scope": "X4-011 only, as far as the listed pytest nodes exercise it."
+}

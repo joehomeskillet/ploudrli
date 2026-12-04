@@ -1,0 +1,56 @@
+{
+  "run_id": "ACC-T-056-20261204T110024Z",
+  "test_id": "T-056",
+  "requirement_ids": [
+    "R-046"
+  ],
+  "status": "passed",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "25d0614233dc7fc6a05315ac1624f18f7d84ed28",
+  "build_hash": {
+    "git_tree": "2c03eb63d077b1d945914a62c759b8422c91476a",
+    "stylesheet_sha256": "0df466b9adc9a003335c9e69b4507dd9ea441fa0c9176f23d080a82c218b1c98"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/test_acc_17_supply_chain_training_refusal.py": "0cbcea41497e8f086834db3e8b0d8a2c3d46fb254a4beb2892cee5c41016a1e4"
+  },
+  "expected": "Dev funktioniert; Produktion verweigert Start/Readiness und schreibt präzisen Gatefehler.",
+  "actual": "Alle 3 Testfälle bestanden.",
+  "lab_gap": null,
+  "command": "venv/bin/python -m pytest 'tests/clinic/test_acc_17_supply_chain_training_refusal.py::test_t_056_dev_mock_upload_runs_through_the_real_queue[pcm-upload]' 'tests/clinic/test_acc_17_supply_chain_training_refusal.py::test_t_056_dev_mock_upload_runs_through_the_real_queue[default-compression]' tests/clinic/test_acc_17_supply_chain_training_refusal.py::test_t_056_production_rejects_mock_at_startup -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "3 passed in 6.56s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_acc_17_supply_chain_training_refusal::test_t_056_dev_mock_upload_runs_through_the_real_queue[pcm-upload]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_acc_17_supply_chain_training_refusal::test_t_056_dev_mock_upload_runs_through_the_real_queue[default-compression]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_acc_17_supply_chain_training_refusal::test_t_056_production_rejects_mock_at_startup",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "44f2bd91428f83f0d51e47be598399062943198ef35f6e24ba3c5ef9bf07bf79",
+    "junit_sha256": "6b1e382eba02ca6026b06d49ba7c31b77a2275a186531a76ff329a2bc2b521e1"
+  },
+  "started_utc": "2026-12-04T11:00:24.581757+00:00",
+  "finished_utc": "2026-12-04T11:00:35.440550+00:00",
+  "scope": "T-056 only, as far as the listed pytest nodes exercise it."
+}

@@ -1,0 +1,71 @@
+{
+  "run_id": "ACC-T-060-20261204T104500Z",
+  "test_id": "T-060",
+  "requirement_ids": [
+    "R-050"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "25d0614233dc7fc6a05315ac1624f18f7d84ed28",
+  "build_hash": {
+    "git_tree": "2c03eb63d077b1d945914a62c759b8422c91476a",
+    "stylesheet_sha256": "0df466b9adc9a003335c9e69b4507dd9ea441fa0c9176f23d080a82c218b1c98"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/test_acc_06_security_guards.py": "58bbb346dfb8a7fe542474b207a14c86ae078502a02869e7d2a57f77cc5787e4"
+  },
+  "expected": "Policyobergrenze bleibt; Konfigurationskonflikt sichtbar.",
+  "actual": "Nicht belegt: xfail tests.clinic.test_acc_06_security_guards::test_t_060_hot_setting_cannot_lift_clinic_policy[user_search_scope-everyone-string]: src/clinic/config.py:34 SETTING_CEILINGS only maps api_query_tokens_enabled and sso_api_tokens_enabled. POST /admin/settings returned 200 and stored the enabled value. Expected 403 clinic_policy_ceiling, an unchanged row, and a find_setting_conflicts() entry whose effective value is not the enabled one.; xfail tests.clinic.test_acc_06_security_guards::test_t_060_hot_setting_cannot_lift_clinic_policy[opencloud_enabled-true-boolean]: src/clinic/config.py:34 SETTING_CEILINGS only maps api_query_tokens_enabled and sso_api_tokens_enabled. POST /admin/settings returned 200 and stored the enabled value. Expected 403 clinic_policy_ceiling, an unchanged row, and a find_setting_conflicts() entry whose effective value is not the enabled one.; xfail tests.clinic.test_acc_06_security_guards::test_t_060_hot_setting_cannot_lift_clinic_policy[enable_auto_deletion-true-boolean]: src/clinic/config.py:34 SETTING_CEILINGS only maps api_query_tokens_enabled and sso_api_tokens_enabled. POST /admin/settings returned 200 and stored the enabled value. Expected 403 clinic_policy_ceiling, an unchanged row, and a find_setting_conflicts() entry whose effective value is not the enabled one.; xfail tests.clinic.test_acc_06_security_guards::test_t_060_hot_setting_cannot_lift_clinic_policy[global_retention_days-30-integer]: src/clinic/config.py:34 SETTING_CEILINGS only maps api_query_tokens_enabled and sso_api_tokens_enabled. POST /admin/settings returned 200 and stored the enabled value. Expected 403 clinic_policy_ceiling, an unchanged row, and a find_setting_conflicts() entry whose effective value is not the enabled one.; xfail tests.clinic.test_acc_06_security_guards::test_t_060_hot_setting_cannot_lift_clinic_policy[auto_export_delete_with_recording-true-boolean]: src/clinic/config.py:34 SETTING_CEILINGS only maps api_query_tokens_enabled and sso_api_tokens_enabled. POST /admin/settings returned 200 and stored the enabled value. Expected 403 clinic_policy_ceiling, an unchanged row, and a find_setting_conflicts() entry whose effective value is not the enabled one.",
+  "lab_gap": null,
+  "command": "venv/bin/python -m pytest 'tests/clinic/test_acc_06_security_guards.py::test_t_060_hot_setting_cannot_lift_clinic_policy[user_search_scope-everyone-string]' 'tests/clinic/test_acc_06_security_guards.py::test_t_060_hot_setting_cannot_lift_clinic_policy[opencloud_enabled-true-boolean]' 'tests/clinic/test_acc_06_security_guards.py::test_t_060_hot_setting_cannot_lift_clinic_policy[enable_auto_deletion-true-boolean]' 'tests/clinic/test_acc_06_security_guards.py::test_t_060_hot_setting_cannot_lift_clinic_policy[global_retention_days-30-integer]' 'tests/clinic/test_acc_06_security_guards.py::test_t_060_hot_setting_cannot_lift_clinic_policy[auto_export_delete_with_recording-true-boolean]' 'tests/clinic/test_acc_06_security_guards.py::test_t_060_hot_setting_cannot_lift_clinic_policy[api_query_tokens_enabled-true-boolean]' -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "1 passed, 5 xfailed in 0.70s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_acc_06_security_guards::test_t_060_hot_setting_cannot_lift_clinic_policy[user_search_scope-everyone-string]",
+        "outcome": "xfail",
+        "message": "src/clinic/config.py:34 SETTING_CEILINGS only maps api_query_tokens_enabled and sso_api_tokens_enabled. POST /admin/settings returned 200 and stored the enabled value. Expected 403 clinic_policy_ceiling, an unchanged row, and a find_setting_conflicts() entry whose effective value is not the enabled one."
+      },
+      {
+        "test": "tests.clinic.test_acc_06_security_guards::test_t_060_hot_setting_cannot_lift_clinic_policy[opencloud_enabled-true-boolean]",
+        "outcome": "xfail",
+        "message": "src/clinic/config.py:34 SETTING_CEILINGS only maps api_query_tokens_enabled and sso_api_tokens_enabled. POST /admin/settings returned 200 and stored the enabled value. Expected 403 clinic_policy_ceiling, an unchanged row, and a find_setting_conflicts() entry whose effective value is not the enabled one."
+      },
+      {
+        "test": "tests.clinic.test_acc_06_security_guards::test_t_060_hot_setting_cannot_lift_clinic_policy[enable_auto_deletion-true-boolean]",
+        "outcome": "xfail",
+        "message": "src/clinic/config.py:34 SETTING_CEILINGS only maps api_query_tokens_enabled and sso_api_tokens_enabled. POST /admin/settings returned 200 and stored the enabled value. Expected 403 clinic_policy_ceiling, an unchanged row, and a find_setting_conflicts() entry whose effective value is not the enabled one."
+      },
+      {
+        "test": "tests.clinic.test_acc_06_security_guards::test_t_060_hot_setting_cannot_lift_clinic_policy[global_retention_days-30-integer]",
+        "outcome": "xfail",
+        "message": "src/clinic/config.py:34 SETTING_CEILINGS only maps api_query_tokens_enabled and sso_api_tokens_enabled. POST /admin/settings returned 200 and stored the enabled value. Expected 403 clinic_policy_ceiling, an unchanged row, and a find_setting_conflicts() entry whose effective value is not the enabled one."
+      },
+      {
+        "test": "tests.clinic.test_acc_06_security_guards::test_t_060_hot_setting_cannot_lift_clinic_policy[auto_export_delete_with_recording-true-boolean]",
+        "outcome": "xfail",
+        "message": "src/clinic/config.py:34 SETTING_CEILINGS only maps api_query_tokens_enabled and sso_api_tokens_enabled. POST /admin/settings returned 200 and stored the enabled value. Expected 403 clinic_policy_ceiling, an unchanged row, and a find_setting_conflicts() entry whose effective value is not the enabled one."
+      },
+      {
+        "test": "tests.clinic.test_acc_06_security_guards::test_t_060_hot_setting_cannot_lift_clinic_policy[api_query_tokens_enabled-true-boolean]",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "a10452a7701d01789fb9a6e7b0a61aeb6847083db97ae2675474e9ad91cbb0eb",
+    "junit_sha256": "4db42b67a9a145d5fc385220187492d414b6c9e6843b83d2deed13a6ca40f5d9"
+  },
+  "started_utc": "2026-12-04T10:45:00.266076+00:00",
+  "finished_utc": "2026-12-04T10:45:05.283021+00:00",
+  "scope": "T-060 only, as far as the listed pytest nodes exercise it."
+}

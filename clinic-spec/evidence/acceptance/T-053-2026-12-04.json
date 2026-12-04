@@ -1,0 +1,47 @@
+{
+  "run_id": "ACC-T-053-20261204T105853Z",
+  "test_id": "T-053",
+  "requirement_ids": [
+    "R-043",
+    "R-009"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "25d0614233dc7fc6a05315ac1624f18f7d84ed28",
+  "build_hash": {
+    "git_tree": "2c03eb63d077b1d945914a62c759b8422c91476a",
+    "stylesheet_sha256": "0df466b9adc9a003335c9e69b4507dd9ea441fa0c9176f23d080a82c218b1c98"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/test_acc_15_entra_oidc_linking.py": "0631c4cab6e6946e6c038977d9cb6db3183b0e8df18111c1a1ec9f058076d9eb"
+  },
+  "expected": "Keine automatische Verknüpfung; unerlaubter SSO-Passwortfallback gesperrt; ausdrücklich lokaler Benutzer kann sich anmelden.",
+  "actual": "Softwareteil bestanden, Laborlücke: echter Entra-Tenant",
+  "lab_gap": "echter Entra-Tenant",
+  "command": "venv/bin/python -m pytest tests/clinic/test_acc_15_entra_oidc_linking.py::test_t053_email_match_does_not_link_and_entra_only_password_fallback_is_blocked -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "1 passed in 2.91s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_acc_15_entra_oidc_linking::test_t053_email_match_does_not_link_and_entra_only_password_fallback_is_blocked",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "093c5b9123e80e01bc14e02fb1c224b28bc4922b391264e39e6ebe4b90ec2ab8",
+    "junit_sha256": "a6f3066bfefd4353000c82b6048cd183983c9385e220f81729811d1634f398eb"
+  },
+  "started_utc": "2026-12-04T10:58:53.532010+00:00",
+  "finished_utc": "2026-12-04T10:59:00.526033+00:00",
+  "scope": "T-053 only, as far as the listed pytest nodes exercise it."
+}

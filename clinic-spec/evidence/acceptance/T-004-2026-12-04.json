@@ -1,0 +1,51 @@
+{
+  "run_id": "ACC-T-004-20261204T105309Z",
+  "test_id": "T-004",
+  "requirement_ids": [
+    "R-004"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "25d0614233dc7fc6a05315ac1624f18f7d84ed28",
+  "build_hash": {
+    "git_tree": "2c03eb63d077b1d945914a62c759b8422c91476a",
+    "stylesheet_sha256": "0df466b9adc9a003335c9e69b4507dd9ea441fa0c9176f23d080a82c218b1c98"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/test_acc_11_import_identity_eol.py": "f5b9fc708e6ce9efe6d472ab23825a9883a5e35474850c983c2e7cca0e6839e5"
+  },
+  "expected": "Wiederholtes Docking liefert denselben Auftrag; geänderte Quelle erzeugt einen verknüpften Revisionsfall.",
+  "actual": "Softwareteil bestanden, Laborlücke: Docking nur als Inventar-Wiederholung simuliert; kein echtes Gerät, kein .NET-Agent.",
+  "lab_gap": "Docking nur als Inventar-Wiederholung simuliert; kein echtes Gerät, kein .NET-Agent.",
+  "command": "venv/bin/python -m pytest tests/clinic/test_acc_11_import_identity_eol.py::test_t_004_redocking_is_idempotent_and_changed_source_keeps_the_first_version tests/clinic/test_acc_11_import_identity_eol.py::test_t_004_changed_source_shows_a_linked_revision_case -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "2 passed in 1.60s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_acc_11_import_identity_eol::test_t_004_redocking_is_idempotent_and_changed_source_keeps_the_first_version",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_acc_11_import_identity_eol::test_t_004_changed_source_shows_a_linked_revision_case",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "69a5ba78a8ede85a7e2492283227043b9b9118468e5f25a7ec7e1455cf682094",
+    "junit_sha256": "f9d6dbbea7374cc21d304a9ac0b3ea1d97eab1cd942da63fd2c2a22ecf631126"
+  },
+  "started_utc": "2026-12-04T10:53:09.865199+00:00",
+  "finished_utc": "2026-12-04T10:53:15.622799+00:00",
+  "scope": "T-004 only, as far as the listed pytest nodes exercise it."
+}
