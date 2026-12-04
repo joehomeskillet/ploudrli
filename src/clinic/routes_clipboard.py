@@ -7,7 +7,6 @@ the server; only a browser-reported success completes it and appends a receipt.
 Denial marks it failed; an abort leaves it UNKNOWN for reconciliation.
 """
 
-import json
 from collections.abc import Callable, MutableMapping
 from uuid import UUID, uuid4
 
@@ -17,7 +16,7 @@ from flask_wtf.csrf import CSRFError, validate_csrf
 from werkzeug.exceptions import HTTPException
 from wtforms.validators import ValidationError
 
-from src.clinic import bundle_store, config, release, revisions, richtext, richtext_formats, startup
+from src.clinic import bundle_store, config, release, revisions, richtext_formats, startup
 from src.clinic.clipboard_ledger import AuditClipboardLedger
 from src.clinic.kis import LOOKUP_ABSENT, LOOKUP_CONFIRMED, LOOKUP_UNKNOWN
 from src.clinic.models import ClinicDictation, ClinicRelease, ClinicTranscriptRevision
@@ -84,25 +83,6 @@ def clipboard_binding(
     return WORKING_COPY
 
 
-def _released_document(active: ClinicRelease):
-    # Legacy releases bind text only. Never infer their formatting from later snapshots.
-    try:
-        evidence = json.loads(active.authorization_decision)
-    except json.JSONDecodeError as error:
-        raise OutputAttemptError('invalid released document evidence') from error
-    if not isinstance(evidence, dict):
-        raise OutputAttemptError('invalid released document evidence')
-    version = evidence.get(release.CLIPBOARD_DOCUMENT_VERSION, evidence.get('rich_text_version', 0))
-    if type(version) is not int or version < 0:
-        raise OutputAttemptError('invalid released document version')
-    if version == 0:
-        return 0, None
-    document = richtext.load_document(active.transcript_revision_id, version)
-    if document is None or revisions.text_hash(to_plain_text(document)) != active.text_hash:
-        raise OutputAttemptError('released document is unavailable or no longer matches')
-    return version, document
-
-
 def _lock_live_dictation(ledger, dictation_id: str) -> None:
     if isinstance(ledger, AuditClipboardLedger):
         # Match the ledger's row lock and acquire it before reading the release or claim.
@@ -137,7 +117,10 @@ def prepare_clipboard(
     if not live and release_id is not None and (release_id != binding or text_format != FORMAT_PLAIN):
         raise OutputAttemptError('live transfer requires the active release and plain text')
     if active is not None:
-        version, doc = _released_document(active)
+        try:
+            version, doc = release.released_document(active)
+        except release.ReleaseError as error:
+            raise OutputAttemptError(str(error)) from error
     else:
         version, doc, _ = bundle_store.load_text(revision.id)
     settings = {'format': text_format}

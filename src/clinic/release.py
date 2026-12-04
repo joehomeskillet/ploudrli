@@ -24,6 +24,7 @@ from sqlalchemy.exc import IntegrityError
 
 from src.database import db
 
+from . import revisions, richtext
 from .audio_revisions import ClinicAudioSessionState
 from .models import (
     ClinicAudioRevision,
@@ -34,6 +35,7 @@ from .models import (
     _created_at,
     _uuid,
 )
+from .rich_text_doc import RichTextError, to_plain_text
 
 
 class ReleaseError(Exception):
@@ -194,9 +196,7 @@ def create_release(
         if not _is_head(_REVISION_MODELS[name], dictation.id, revision.id):
             raise ReleaseError(name + " revision is not the current head")
 
-    from .richtext import ClinicRichTextSnapshot
-
-    version = db.session.query(func.max(ClinicRichTextSnapshot.version)).filter_by(
+    version = db.session.query(func.max(richtext.ClinicRichTextSnapshot.version)).filter_by(
         revision_id=transcript_revision.id).scalar()
     # The immutable release records which formatting was available at acceptance.
     evidence = {**authorization_decision, CLIPBOARD_DOCUMENT_VERSION: version or 0}
@@ -218,6 +218,29 @@ def create_release(
     except IntegrityError as error:
         raise ReleaseError("release rejected by database constraint") from error
     return release
+
+
+def released_document(active: ClinicRelease) -> tuple[int, richtext.CanonicalDocument | None]:
+    """Load and verify the exact document pinned by an authorised release."""
+    try:
+        evidence = json.loads(active.authorization_decision)
+    except (TypeError, json.JSONDecodeError) as error:
+        raise ReleaseError('invalid released document evidence') from error
+    if not isinstance(evidence, dict):
+        raise ReleaseError('invalid released document evidence')
+    version = evidence.get(CLIPBOARD_DOCUMENT_VERSION, evidence.get('rich_text_version', 0))
+    if type(version) is not int or version < 0:
+        raise ReleaseError('invalid released document version')
+    # Legacy releases bind text only. Never infer their formatting from later snapshots.
+    if version == 0:
+        return 0, None
+    try:
+        document = richtext.load_document(active.transcript_revision_id, version)
+    except RichTextError as error:
+        raise ReleaseError('invalid released document') from error
+    if document is None or revisions.text_hash(to_plain_text(document)) != active.text_hash:
+        raise ReleaseError('released document is unavailable or no longer matches')
+    return version, document
 
 
 def _release_is_current(release: ClinicRelease) -> bool:
