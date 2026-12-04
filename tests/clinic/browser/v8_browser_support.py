@@ -294,7 +294,7 @@ def _show_admin_accounts(page, base: str) -> None:
     page.get_by_role("navigation", name="Verwaltung", exact=True).get_by_role(
         "button", name="Benutzer", exact=True).click()
     view = page.get_by_test_id("clinic-users-view")
-    expect(view.get_by_role("heading", name="Benutzer und Rollen", exact=True)).to_be_visible()
+    expect(view.get_by_role("heading", name="Benutzer", exact=True)).to_be_visible()
     expect(view.get_by_role("table")).to_contain_text("author-v860")
 
 
@@ -342,8 +342,8 @@ PAGES: tuple[PageEntry, ...] = (
     PageEntry("P08", "Archiv", "archive", ("author",), navigation.show_archive),
     PageEntry("P09", "Dateien und Geräteimport", "import", ("admin",), navigation.show_import),
     PageEntry("P10", "Sekretariate", "admin/pools", ("admin",), _show_admin_pools),
-    PageEntry("P11", "Diktierende und Autorenpools", "admin/authors", ("admin",), navigation.show_authors),
-    PageEntry("P12", "Benutzer und Rollen", "admin/accounts", ("admin",), _show_admin_accounts),
+    PageEntry("P11", "Diktierende", "admin/authors", ("admin",), navigation.show_authors),
+    PageEntry("P12", "Benutzer", "admin/accounts", ("admin",), _show_admin_accounts),
     PageEntry("P13", "Wortschatz", "resources", ("author", "typist", "lead", "admin"), navigation.show_vocabulary),
     PageEntry("P14", "Sprachbefehle und Vorlagen", "admin/commands", ("author",), navigation.show_commands),
     PageEntry("P15", "ASR und Sprachprofile", "admin/asr", ("admin",), navigation.show_asr),

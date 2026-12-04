@@ -29,6 +29,7 @@
  * package passes a userClient that reaches it, as for accounts-ui.js.
  */
 
+import { AdminPageHeader } from './admin-shell.js';
 import { createPoolsStore } from './pools-ui.js';
 import { createAccountsAdmin } from './accounts-ui.js';
 import { surfaceFor } from './tokens.js';
@@ -513,12 +514,11 @@ const ICONS = Object.freeze({
 
 export const ADMIN_POOLS_TEMPLATE = `
 <section class="clinic-admin-pools-view v8-page v8-admin-page" data-testid="clinic-admin-pools-view" aria-labelledby="cap-title" @keydown="c.onKey($event)">
-  <div class="pagehead">
-    <h1 id="cap-title">{{ c.text.title }}</h1>
-    <div v-if="c.state.status === 'ready'" class="head-actions">
+  <admin-page-header :title="c.text.title" title-id="cap-title">
+    <template v-if="c.state.status === 'ready'" #actions>
       <button type="button" :class="{ primary: !c.state.createOpen }" data-testid="create-open" :aria-expanded="c.state.createOpen ? 'true' : 'false'" @click="c.state.createOpen = !c.state.createOpen">{{ c.text.create }}</button>
-    </div>
-  </div>
+    </template>
+  </admin-page-header>
   <p v-if="c.state.status === 'loading' || c.state.status === 'idle'" role="status" aria-live="polite" class="hint" data-testid="loading-state">{{ c.text.loading }}</p>
   <p v-else-if="c.state.status === 'denied'" role="alert" class="note burgundy" data-testid="denied-state">{{ c.text.denied }}</p>
   <div v-else-if="c.state.status === 'error'" role="alert" class="note burgundy" data-testid="load-error">
@@ -683,6 +683,7 @@ export const ADMIN_POOLS_TEMPLATE = `
 
 export const AdminPoolsView = {
     name: 'ClinicAdminPoolsView',
+    components: { AdminPageHeader },
     props: {
         client: { type: Object, required: true },
         userClient: { type: Object, default: null },

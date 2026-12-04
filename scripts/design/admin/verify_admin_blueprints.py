@@ -26,8 +26,9 @@ gefundener capabilityRef-Text ist kein Beweis wirksamer Autorisierung. Der SHA d
 Templates wird protokolliert; sourceRevision wird deklariert, nicht durch Git
 verifiziert. Reale Projekt-/Releasegates bleiben zusätzlich erforderlich.
 
-Der bewusst enge Source-Adapter kennt templates/admin.html mit defs, v8defs,
-policyDefs, SLUG_BY_ID und clinic_system_sections. Unbekannte oder fehlende
+Die bewusst engen Source-Adapter kennen templates/admin.html mit defs, v8defs,
+policyDefs, SLUG_BY_ID und clinic_system_sections, die Klinik-Hash-Ziele und den
+Flask-Einstieg mit den Zieldefinitionen der Team-Seite. Unbekannte oder fehlende
 Deklarationsstruktur ist ein Fehler; keine leere Fallback-Liste. Bei Routerumbau
 muss dieser Adapter mit negativen Tests ausdrücklich angepasst werden. Er ist
 kein allgemeiner JavaScript-AST-Parser und erfasst keine beliebigen neuen Router
@@ -239,6 +240,46 @@ def parse_source(source: str) -> dict[str, Any]:
     return {"pages": pages, "aliases": [{"route": "/admin#/aktivitaet", "target": "/admin#/" + slugs["activity"]}]}
 
 
+def parse_additional_mounts(root: Path) -> list[dict[str, Any]]:
+    clinic = _safe_file(root, "static/js/app.modular.js").read_text(encoding="utf-8")
+    team = _safe_file(root, "templates/group-admin.html").read_text(encoding="utf-8")
+    routes = _safe_file(root, "src/api/admin.py").read_text(encoding="utf-8")
+    clinic_defs, suffix = _initializer(clinic, "CLINIC_ADMIN_VIEWS", "[")
+    if suffix or "CLINIC_VIEW_HASH[entry.view] = entry.hash" not in clinic or (
+        ".hash.replace('#/verwaltung/', '/admin#/')" not in clinic
+    ):
+        raise ContractError("Unbekannte Hash-Anbindung für CLINIC_ADMIN_VIEWS.")
+    views = []
+    for item in _segments(clinic_defs[1:-1]):
+        props = _object(item)
+        if not {"id", "view", "hash", "label", "probe", "tag"} <= props.keys():
+            raise ContractError("Klinikziel ohne ID, Ansicht, Hash, Beschriftung, Probe oder Komponente.")
+        route = _literal(props["hash"])
+        if not re.fullmatch(r"#/verwaltung/[a-z-]+", route):
+            raise ContractError(f"Ungültiger Verwaltungspfad: {route}")
+        views.append({"id": _literal(props["id"]), "hash": route, "label": _literal(props["label"]),
+                      "target": route.replace("#/verwaltung/", "/admin#/", 1)})
+    if not views or any(len({v[key] for v in views}) != len(views) for key in ("id", "hash")):
+        raise ContractError("Leere oder doppelte Verwaltungspfade im Klinik-Mount.")
+
+    team_route = re.findall(r"@admin_bp\.route\('([^']+)', methods=\['GET'\]\)\s+@login_required\s+def group_management\(\):", routes)
+    if len(team_route) != 1 or 'data-mode="team"' not in team or "render_template('group-admin.html'," not in routes:
+        raise ContractError("Team-Einstieg oder Anbindung an group-admin.html fehlt.")
+    team_defs, suffix = _initializer(team, "defs", "[")
+    if _compact(suffix) != _compact(".map((d) => Object.assign(d, { comp: typeof d.comp === 'string' ? d.comp : markRaw(d.comp) }))"):
+        raise ContractError("Unbekannte Parserstruktur nach defs im Team-Mount.")
+    targets = []
+    for item in _segments(team_defs[1:-1]):
+        props = _object(item)
+        if not {"id", "label", "groupId", "probe", "comp", "props"} <= props.keys():
+            raise ContractError("Teamziel ohne ID, Beschriftung, Gruppe, Probe, Komponente oder Props.")
+        targets.append({key: _literal(props[key]) for key in ("id", "label", "groupId")})
+    if not targets or len({t["id"] for t in targets}) != len(targets):
+        raise ContractError("Leere oder doppelte Ziele im Team-Mount.")
+    return [{"id": "clinic-shell", "entry": "/#/verwaltung/<slug>", "views": views},
+            {"id": "team", "entry": team_route[0], "targets": targets}]
+
+
 def _nonempty(value: Any) -> bool:
     return isinstance(value, str) and bool(value.strip())
 
@@ -276,7 +317,7 @@ def validate(registry_path: Path, source_root: Path, phase: str) -> dict[str, An
             "Keine Ausführung von Browser-, Backend-, Autorisierungs- oder visuellen Tests.",
             "Komponenten-/Capability-Referenzen werden nur auf Datei und Literal geprüft.",
             "Evidenzdateien werden nur auf vorhandene nichtleere Datei geprüft, nicht auf inhaltliche Beweiskraft.",
-            "Quelladapter ist auf die dokumentierten Deklarationen in templates/admin.html begrenzt.",
+            "Quelladapter lesen die dokumentierten Deklarationen für Admin, Klinik und Team.",
             "sourceRevision ist deklarierter Kontext; kein Git-HEAD-Abgleich in diesem Werkzeug.",
         ],
     }
@@ -297,6 +338,10 @@ def validate(registry_path: Path, source_root: Path, phase: str) -> dict[str, An
         inventory = parse_source(source)
     except (OSError, UnicodeError, ValueError) as exc:
         fail("source-inventory", "templates/admin.html", str(exc))
+    try:
+        inventory["additionalMounts"] = parse_additional_mounts(source_root)
+    except (OSError, UnicodeError, ValueError) as exc:
+        fail("source-inventory", "additionalMounts", str(exc))
     if phase not in {"contract", "implementation"}:
         fail("phase", "phase", "Nur contract oder implementation sind erlaubt.")
     if registry.get("schemaVersion") != "1.0":
@@ -442,6 +487,31 @@ def validate(registry_path: Path, source_root: Path, phase: str) -> dict[str, An
     for alias in inventory["aliases"]:
         if aliases.get(alias["route"]) != alias["target"]:
             fail("missing-source-alias", "aliases", f"Quellalias fehlt/falsch: {alias['route']} -> {alias['target']}")
+    mounts = registry.get("additionalMounts")
+    mounts = mounts if isinstance(mounts, list) else []
+    mount_ids = [mount.get("id") for mount in mounts if isinstance(mount, dict)]
+    if sorted(str(mid) for mid in mount_ids) != ["clinic-shell", "team"] or len(mounts) != 2:
+        fail("additional-mount", "additionalMounts", "Klinik- und Team-Mount müssen je einmal registriert sein.")
+    for source_mount in inventory.get("additionalMounts", []):
+        mid = source_mount["id"]
+        registered = next((m for m in mounts if isinstance(m, dict) and m.get("id") == mid), {})
+        field = "views" if mid == "clinic-shell" else "targets"
+        expected = source_mount[field]
+        entries = registered.get(field)
+        keys = expected[0].keys()
+        actual = []
+        if isinstance(entries, list) and all(isinstance(row, dict) for row in entries):
+            actual = [{key: row.get(key) for key in keys} for row in entries]
+        if (registered.get("entry") != source_mount["entry"] or registered.get("adapterCoverage") != "covered"
+                or actual != expected):
+            fail("additional-mount", mid, "Einstieg, Adapterabdeckung oder Ziele weichen vom Quellinventar ab.")
+        for view in source_mount.get("views", []):
+            target = aliases.get(view["target"], view["target"])
+            page = source_by_id.get(view["id"], {})
+            if page.get("route") != target or page.get("label") != view["label"]:
+                fail("additional-mount", mid, f"Unpassendes Admin-Ziel für {view['hash']}.")
+        if any(target["groupId"] not in groups for target in source_mount.get("targets", [])):
+            fail("additional-mount", mid, "Teamziel mit unbekannter Gruppe.")
     report.update({
         "outcome": "failed" if errors else "passed",
         "productAcceptance": "not_assessed",

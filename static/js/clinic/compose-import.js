@@ -19,6 +19,7 @@
  * The agent HTTP routes belong to package v8-13.
  */
 
+import { AdminPageHeader } from './admin-shell.js';
 import { surfaceFor } from './tokens.js';
 import { ImportSourceRouting } from './import-source-routing.js';
 
@@ -649,12 +650,11 @@ export function createImportController(deps) {
 
 export const IMPORT_TEMPLATE = `
 <section class="${V8_PAGE} clinic-import-view" data-testid="clinic-import-view" aria-labelledby="civ-title">
-  <div class="pagehead">
-    <h1 id="civ-title">{{ c.text.title }}</h1>
-    <div class="head-actions">
+  <admin-page-header :title="c.text.title" title-id="civ-title">
+    <template #actions>
       <button type="button" data-testid="reload" class="min-h-12" :disabled="c.state.loading || c.state.sending || c.state.agentBusy || c.isAssigning()" @click="c.load()">{{ c.text.refresh }}</button>
-    </div>
-  </div>
+    </template>
+  </admin-page-header>
   <p v-if="c.state.notice === c.text.retryFailed" class="note" role="status" data-testid="notice">{{ c.state.notice }}</p>
   <p v-if="c.state.loading" class="result-count" role="status" aria-live="polite">{{ c.text.loading }}</p>
 
@@ -945,7 +945,7 @@ export const IMPORT_TEMPLATE = `
 
 export const ImportView = {
     name: 'ClinicImportView',
-    components: { ImportSourceRouting },
+    components: { ImportSourceRouting, AdminPageHeader },
     props: {
         client: { type: Object, required: true },
         currentUser: { type: Object, required: true },

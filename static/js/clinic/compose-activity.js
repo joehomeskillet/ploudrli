@@ -21,6 +21,7 @@
  * action and object filters is not available.
  */
 
+import { AdminPageHeader } from './admin-shell.js';
 import { surfaceFor } from './tokens.js';
 import { createDictationChoices } from './dictation-choices.js';
 import { V8_PAGE, formatWhen } from './compose-import.js';
@@ -38,7 +39,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 export const LABELS = Object.freeze({
-    title: 'Aktivität und Audit',
+    title: 'Diktatverlauf',
     historyTitle: 'Verlauf eines Diktats',
     historyOnlyTitle: 'Diktatverlauf',
     dictationId: 'Diktat suchen',
@@ -514,13 +515,9 @@ const loadError = surfaceFor('error');
 
 export const ACTIVITY_TEMPLATE = `
 <div class="${V8_PAGE} clinic-activity-view">
+  <admin-page-header title="${LABELS.title}"></admin-page-header>
   <p v-if="state.denied" class="note warning" role="alert">${LABELS.deniedUser}</p>
   <template v-else>
-    <div class="pagehead">
-      <div>
-        <h1>{{ historyOnly ? '${LABELS.historyOnlyTitle}' : '${LABELS.title}' }}</h1>
-      </div>
-    </div>
     <div class="stack">
     <section role="region" aria-label="${LABELS.historyTitle}" data-testid="history-section" class="panel">
       <h2 v-if="!historyOnly">${LABELS.historyTitle}</h2>
@@ -703,6 +700,7 @@ export const ACTIVITY_TEMPLATE = `
 
 export const ActivityView = {
     name: 'ClinicActivityView',
+    components: { AdminPageHeader },
     props: {
         client: { type: Object, required: true },
         currentUser: { type: Object, default: null },

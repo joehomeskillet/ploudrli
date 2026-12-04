@@ -1,4 +1,3 @@
-{% from 'components/brand-lockup.html' import brand_lockup -%}
 <!DOCTYPE html>
 <html lang="{{ user_language or 'de' }}">
 <head>
@@ -40,22 +39,17 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/tailwind.css', v=app_version) }}">
     {% include 'includes/ui_theme.html' %}
 </head>
-<body class="bg-[var(--bg-primary)] text-[var(--text-primary)] v8-focus">
-    <header class="flex items-center gap-3 border-b border-[var(--border-primary)] bg-[var(--bg-secondary)] px-4">
-        <a href="{{ url_for('recordings.index', _anchor='/aufnahmen') }}" aria-label="Ploudrli – Aufnahmen"
-           class="flex min-h-12 min-w-12 items-center justify-center rounded-ui-sm bg-ui-surface focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ui-text">
-            {{ brand_lockup() }}
-        </a>
-    </header>
-    <main class="container mx-auto px-4 sm:px-6 lg:px-8 py-6">
+<body class="bg-[var(--bg-primary)] text-[var(--text-primary)] v8-ui v8-focus">
+    {% set clinic_admin_header = true %}
+    {% set clinic_admin_header_href = url_for('admin.group_management') %}
+    {% include 'components/page-header.html' %}
+    <main class="px-4 sm:px-6 lg:px-8 py-8">
         {% for category, message in get_flashed_messages(with_categories=true) %}
             <div class="mb-4 p-3 rounded-lg {% if category == 'success' %}bg-[var(--bg-success-light)] text-[var(--text-success-strong)]{% elif category == 'danger' %}bg-[var(--bg-danger-light)] text-[var(--text-danger-strong)]{% else %}bg-[var(--bg-info-light)] text-[var(--text-info-strong)]{% endif %}">
                 {{ message }}
             </div>
         {% endfor %}
-        <div class="bg-[var(--bg-secondary)] p-4 sm:p-6 lg:p-8 rounded-xl shadow-lg border border-[var(--border-primary)]">
-            <div id="clinic-admin-root" data-mode="team" data-user-id="{{ current_user.id }}"></div>
-        </div>
+        <div id="clinic-admin-root" data-mode="team" data-user-id="{{ current_user.id }}"></div>
     </main>
     <footer class="text-center py-4 text-xs text-[var(--text-light)] border-t border-[var(--border-primary)]">
         Ploudrli &copy; {{ now.year }}
@@ -71,6 +65,7 @@
         import { columnsComponent } from "{{ url_for('static', filename='js/clinic/columns-ui.js', v=app_version) }}";
         import { createRegexRulesComponent } from "{{ url_for('static', filename='js/clinic/regex-ui.js', v=app_version) }}";
         import { createPreferencesComponent } from "{{ url_for('static', filename='js/clinic/preferences-ui.js', v=app_version) }}";
+        import { createAdminShellComponents } from "{{ url_for('static', filename='js/clinic/admin-shell.js', v=app_version) }}";
 
         const { createApp, reactive, ref, computed, markRaw, onMounted } = window.Vue;
         const root = document.getElementById('clinic-admin-root');
@@ -134,15 +129,15 @@
 
         // probe: GET that decides, on the team page, whether the API authorises the panel for this account.
         const defs = [
-            { id: 'accounts', label: 'Konten', probe: '/admin/users', comp: AccountsAdminPanel, props: { controller: createAccountsAdmin({ client, reactive }) } },
-            { id: 'pools', label: 'Meine Teams', probe: '/pools', comp: createPoolsComponent(window.Vue, client, { readOnly: true }), props: {} },
-            { id: 'grants', label: 'Fachrechte', probe: '/identity/users/' + userId + '/grants', comp: GrantsHost, props: {} },
-            { id: 'directory', label: 'Verzeichnis', probe: '/directory/capability', comp: 'clinic-directory-review', props: { client, currentUser: { is_admin: !team } } },
-            { id: 'templates', label: 'Vorlagen', probe: '/templates', comp: templatesComponent(window.Vue, { client }), props: {} },
-            { id: 'categories', label: 'Kategorien', probe: '/categories', comp: categoriesComponent(window.Vue, { client }), props: {} },
-            { id: 'regex', label: 'Regeln', probe: null, comp: RegexHost, props: {} },
-            { id: 'columns', label: 'Spalten', probe: '/metadata-fields', comp: columnsComponent(window.Vue, { client }), props: {} },
-            { id: 'preferences', label: 'Vorgaben', probe: '/preferences/recipient-default', comp: createPreferencesComponent(window.Vue, client, {}), props: {} },
+            { id: 'accounts', label: 'Konten', groupId: 'people', adminOnly: true, probe: '/admin/users', comp: AccountsAdminPanel, props: { controller: createAccountsAdmin({ client, reactive }) } },
+            { id: 'pools', label: 'Meine Teams', groupId: 'people', probe: '/pools', comp: createPoolsComponent(window.Vue, client, { readOnly: true }), props: { titleId: 'clinic-team-page-title' } },
+            { id: 'grants', label: 'Fachrechte', groupId: 'people', probe: '/identity/users/' + userId + '/grants', comp: GrantsHost, props: {} },
+            { id: 'directory', label: 'Verzeichnisabgleich', groupId: 'people', adminOnly: true, ownHeading: true, probe: '/directory/capability', comp: 'clinic-directory-review', props: { client, currentUser: { is_admin: !team } } },
+            { id: 'templates', label: 'Vorlagen', groupId: 'language', probe: '/templates', comp: templatesComponent(window.Vue, { client }), props: {} },
+            { id: 'categories', label: 'Kategorien', groupId: 'workflow', ownHeading: true, probe: '/categories', comp: categoriesComponent(window.Vue, { client }), props: {} },
+            { id: 'regex', label: 'Regeln', groupId: 'workflow', probe: null, comp: RegexHost, props: {} },
+            { id: 'columns', label: 'Spalten', groupId: 'workflow', ownHeading: true, probe: '/metadata-fields', comp: columnsComponent(window.Vue, { client }), props: {} },
+            { id: 'preferences', label: 'Vorgaben', groupId: 'system', probe: '/preferences/recipient-default', comp: createPreferencesComponent(window.Vue, client, {}), props: {} },
         ].map((d) => Object.assign(d, { comp: typeof d.comp === 'string' ? d.comp : markRaw(d.comp) }));
 
         const Root = {
@@ -151,34 +146,29 @@
                 const withheld = ref([]);
                 const probing = ref(team);
                 const activeId = ref(team ? null : defs[0].id);
-                const active = computed(() => defs.find((d) => d.id === activeId.value) || null);
-                const withheldText = computed(() => 'Für dieses Konto nicht freigegeben: ' + withheld.value.join(', ') + '.');
+                const active = computed(() => shown.value.find((d) => d.id === activeId.value) || null);
+                const open = (id) => { if (shown.value.some((d) => d.id === id)) activeId.value = id; };
                 async function probe() {
-                    const results = await Promise.all(defs.map((d) => (d.probe ? client.request(d.probe) : Promise.resolve({ outcome: 'ok' }))));
+                    const results = await Promise.all(defs.map((d) => {
+                        if (d.adminOnly) return { outcome: 'permission' };
+                        return d.probe ? client.request(d.probe) : { outcome: 'ok' };
+                    }));
                     shown.value = defs.filter((d, i) => results[i].outcome === 'ok');
                     withheld.value = defs.filter((d, i) => results[i].outcome !== 'ok').map((d) => d.label);
                     activeId.value = shown.value.length ? shown.value[0].id : null;
                     probing.value = false;
                 }
                 onMounted(() => { if (team) probe(); });
-                return { shown, withheld, withheldText, probing, activeId, active };
+                return { shown, withheld, probing, activeId, active, open };
             },
             template: `
-<section aria-labelledby="clinic-admin-title" data-testid="clinic-admin">
-  <h1 id="clinic-admin-title" class="text-lg font-medium mb-3">Klinik-Verwaltung</h1>
-  <p v-if="probing" role="status">Berechtigungen werden geprüft …</p>
-  <template v-else>
-    <p v-if="withheld.length" role="status" class="text-sm mb-3" data-testid="clinic-admin-withheld" v-text="withheldText"></p>
-    <nav v-if="shown.length" class="tabs mb-4 flex-wrap" aria-label="Klinik-Verwaltung">
-      <button v-for="d in shown" :key="d.id" type="button" class="tab min-h-12" :class="{ 'is-active': d.id === activeId }"
-              :aria-current="d.id === activeId ? 'page' : null" :data-testid="'clinic-panel-' + d.id"
-              @click="activeId = d.id"><span v-text="d.label"></span></button>
-    </nav>
-    <div v-if="active" :key="active.id" :data-testid="'clinic-view-' + active.id">
-      <component :is="active.comp" v-bind="active.props" @open-accounts="activeId = 'accounts'"></component>
-    </div>
-  </template>
-</section>`,
+<admin-shell :targets="shown" :current-id="activeId" :group-id="active?.groupId" :section-label="active?.label"
+             :probing="probing" :withheld="withheld" @open="open">
+  <section v-if="active" :key="active.id" :data-testid="'clinic-view-' + active.id" :aria-label="active.label">
+    <admin-page-header v-if="!active.ownHeading" :title="active.label" title-id="clinic-team-page-title"></admin-page-header>
+    <component :is="active.comp" v-bind="active.props" @open-accounts="open('accounts')"></component>
+  </section>
+</admin-shell>`,
         };
 
         try {
@@ -189,6 +179,9 @@
             console.warn('Could not initialize team page translations', error);
         }
         const app = createApp(Root);
+        const shell = createAdminShellComponents(window.Vue);
+        app.component('admin-shell', shell.AdminShell);
+        app.component('admin-page-header', shell.AdminPageHeader);
         registerDirectoryReview(app);
         app.mount(root);
         window.AppLoader?.hide();

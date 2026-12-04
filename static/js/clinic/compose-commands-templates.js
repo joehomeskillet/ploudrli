@@ -21,6 +21,7 @@
  *   registerCommandsTemplatesView(app)  app.component('clinic-commands-templates-view', ...)
  */
 
+import { AdminPageHeader } from './admin-shell.js';
 import { createVoiceCommandsComponent } from './voice-commands-ui.js';
 import { templatesComponent } from './templates-ui.js';
 import { surfaceFor } from './tokens.js';
@@ -159,17 +160,16 @@ export function createCommandsTemplatesController(deps) {
 
 export const COMMANDS_TEMPLATES_TEMPLATE = `
 <section class="v8-page clinic-commands-templates-view" data-testid="clinic-commands-templates-view" aria-labelledby="cct-title">
-  <header class="pagehead">
-    <div>
-      <h1 id="cct-title">${TEXT.title}</h1>
+  <admin-page-header title="${TEXT.title}" title-id="cct-title">
+    <template #details>
       <p v-if="state.status === 'loading'" class="subline" role="status" data-testid="state-message">{{ state.message }}</p>
-    </div>
-    <div class="head-actions">
+    </template>
+    <template #actions>
       <button type="button" v-if="!state.denied" class="icon-button" data-testid="reload" aria-label="${TEXT.reload}" title="${TEXT.reload}" @click="reload">
         <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.5M13 2v3h-3" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
       </button>
-    </div>
-  </header>
+    </template>
+  </admin-page-header>
   <p v-if="state.denied" role="alert" class="note burgundy">${TEXT.denied}</p>
   <template v-else>
     <div class="tabs" role="tablist" aria-label="${TEXT.kinds}" @keydown="onKey">
@@ -219,6 +219,7 @@ function messageStyle(status) {
 
 export const CommandsTemplatesView = {
     name: 'ClinicCommandsTemplatesView',
+    components: { AdminPageHeader },
     props: {
         client: { type: Object, required: true },
         currentUser: { type: Object, default: null },

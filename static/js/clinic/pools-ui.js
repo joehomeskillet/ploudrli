@@ -205,10 +205,10 @@ export function statusSurface(state) {
 }
 
 export const POOLS_TEMPLATE = `
-<section class="pools-ui cadm-section" aria-labelledby="pools-title" @keydown="onKey">
+<section class="pools-ui cadm-section" :aria-labelledby="titleId || 'pools-title'" @keydown="onKey">
   <header class="cadm-panel__head">
     <div>
-      <h2 id="pools-title" class="cadm-title">{{ label(readOnly ? 'clinic.pools.leadTitle' : 'clinic.pools.title') }}</h2>
+      <h2 v-if="!titleId" id="pools-title" class="cadm-title">{{ label(readOnly ? 'clinic.pools.leadTitle' : 'clinic.pools.title') }}</h2>
       <p class="cadm-desc">{{ label(readOnly ? 'clinic.pools.leadDescription' : 'clinic.pools.description') }}</p>
     </div>
     <div class="cadm-panel__tools">
@@ -223,12 +223,12 @@ export const POOLS_TEMPLATE = `
     <span v-else>{{ state.message }}</span>
   </p>
   <section v-for="type in (!readOnly || state.status === 'ready' ? ['author', 'staff'] : [])" :key="type" class="cadm-section" :aria-labelledby="'pools-' + type">
-      <h3 :id="'pools-' + type" class="cadm-subtitle">{{ label(readOnly ? (type === 'author' ? 'clinic.pools.authorTeams' : 'clinic.pools.staffTeams') : (type === 'author' ? 'clinic.pools.author' : 'clinic.pools.staff')) }}
-      <span class="pill-status pill-status--pending">{{ state.pools[type].length }}</span></h3>
+      <component :is="titleId ? 'h2' : 'h3'" :id="'pools-' + type" class="cadm-subtitle">{{ label(readOnly ? (type === 'author' ? 'clinic.pools.authorTeams' : 'clinic.pools.staffTeams') : (type === 'author' ? 'clinic.pools.author' : 'clinic.pools.staff')) }}
+      <span class="pill-status pill-status--pending">{{ state.pools[type].length }}</span></component>
       <p v-if="state.status === 'ready' && !state.pools[type].length" class="cadm-empty">{{ label(readOnly ? 'clinic.pools.noTeams' : 'clinic.pools.noPools') }}</p>
     <div class="cadm-cards">
       <article v-for="pool in state.pools[type]" :key="pool.id" class="cadm-section">
-        <h4 class="cadm-card__title">{{ pool.name }}</h4>
+        <component :is="titleId ? 'h3' : 'h4'" class="cadm-card__title">{{ pool.name }}</component>
         <ul v-if="readOnly && pool.usage" class="cadm-chips">
           <li class="cadm-chip">{{ label('clinic.pools.members') }}: {{ pool.usage.members }}</li>
           <li class="cadm-chip">{{ label('clinic.pools.openDictations') }}: {{ pool.usage.open_dictations }}</li>
@@ -263,6 +263,7 @@ export const POOLS_TEMPLATE = `
 export function createPoolsComponent(Vue, client, { readOnly = false, accountName = () => null } = {}) {
     return {
         template: POOLS_TEMPLATE,
+        props: { titleId: { type: String, default: null } },
         setup() {
             const state = Vue.reactive({ status: 'idle', revision: null, pools: { author: [], staff: [] }, pendingRemoval: null, failedWrite: null, message: '' });
             const store = createPoolsStore(client, (next) => Object.assign(state, next), { readOnly });

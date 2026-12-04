@@ -156,6 +156,9 @@ def test_template_keeps_one_client_and_mounts_the_acceptance_module_in_the_clini
     assert src.count("createClinicApiClient()") == 1
     assert "clinic_mode" not in src
     before, block = src.split("<!-- Clinic administration panels", 1)
-    assert "js/clinic/acceptance-policy-ui.js" in block and "clinic-policy-panel-" in block
+    assert "js/clinic/acceptance-policy-ui.js" in block
+    assert "js/clinic/admin-shell.js" in block and '<admin-shell :targets="targets"' in block
+    shell = (ROOT / "static/js/clinic/admin-shell.js").read_text(encoding="utf-8")
+    assert "d.policy ? 'clinic-policy-panel-'" in shell
     assert "acceptance-policy-ui.js" not in before
     assert re.search(r"id: 'acceptance', label: 'Abnahme je Diktat'.*probeVia: adminClient", block)

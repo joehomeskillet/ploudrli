@@ -290,7 +290,8 @@ describe('admin recording templates', () => {
         expect(adminSource).toContain("js/clinic/admin-recording-templates.js");
         expect(adminSource).toContain('<clinic-recording-templates v-if="activeTab === \'recording-templates\'"></clinic-recording-templates>');
         // Admin-Shell (AWP-03): «Diktatvorlagen» liegt im Bereich «Sprache & Vorlagen», getrennt von «Befehle und Vorlagen».
-        expect(adminSource).toContain('const NAV_GROUPS = ADMIN_NAV_GROUPS;');
+        expect(adminSource).toContain('<admin-shell :targets="targets"');
+        expect(shellSource).toContain("'clinic-admin-system-nav-' + d.id");
         expect(shellSource).toMatch(/'commands-templates', 'recording-templates', 'asr-profiles'/);
     });
 });

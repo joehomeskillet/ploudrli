@@ -198,6 +198,67 @@ def test_team_lead_reaches_no_admin_target_through_the_shell(live_server, browse
     assert page.request.get(base + "/api/clinic/v1/admin/task-models").status == 403
 
 
+def test_team_lead_uses_the_shared_shell_without_forbidden_requests(live_server, browser):
+    base, _ids = live_server
+    page, errors = _login(browser, base, LEAD_EMAIL)
+    page.set_viewport_size({"width": 1440, "height": 900})
+    forbidden = []
+    console_errors = []
+    page.on("response", lambda response: forbidden.append(response.url) if response.status == 403 else None)
+    page.on("console", lambda message: console_errors.append(message.text) if message.type == "error" else None)
+
+    _load(page, base, "/group-management")
+    nav = page.locator(NAV)
+    expect(nav).to_be_visible()
+    expect(page.get_by_test_id("nav-admin")).to_have_attribute("href", "/group-management")
+    expect(page.get_by_test_id("nav-admin")).to_have_attribute("aria-current", "page")
+    expect(_current(page)).to_have_text("Meine Teams")
+    expect(page.get_by_role("heading", level=1, name="Meine Teams", exact=True)).to_be_visible()
+    expect(page.get_by_test_id("clinic-admin-crumb")).to_have_text("Administration › Personen & Zugriff")
+    assert nav.get_by_text("Konten", exact=True).count() == 0
+    assert nav.get_by_text("Verzeichnisabgleich", exact=True).count() == 0
+    search = page.get_by_role("searchbox", name="Seite suchen")
+    expect(search).to_have_attribute("placeholder", "z. B. Meine Teams")
+    search.fill("Fachrechte")
+    search.press("Enter")
+    expect(_current(page)).to_have_text("Fachrechte")
+    expect(page.get_by_role("heading", level=1, name="Fachrechte", exact=True)).to_be_visible()
+
+    _load(page, base, "/#/verwaltung/verarbeitung")
+    expect(nav).to_be_visible()
+    expect(page.get_by_test_id("nav-admin")).to_have_attribute("href", "/group-management")
+    expect(page.get_by_test_id("nav-clinic-new")).to_contain_class("top-action top-action--secondary")
+    expect(_current(page)).to_have_text("Verarbeitung")
+    expect(page.get_by_test_id("clinic-admin-crumb")).to_have_text("Administration › System & Verarbeitung")
+    for label in ("Benutzer", "Diktierende", "Sekretariate", "Sprachprofile", "Diktatverlauf"):
+        assert nav.get_by_text(label, exact=True).count() == 0, label
+    search.fill("Wortschatz")
+    search.press("Enter")
+    expect(_current(page)).to_have_text("Wortschatz")
+    expect(page.get_by_role("heading", level=1, name="Wortschatz", exact=True)).to_be_visible()
+    assert page.evaluate("location.hash") == "#/verwaltung/wortschatz"
+
+    _load(page, base, "/#/verwaltung/aktivitaet")
+    expect(page.get_by_role("heading", level=1, name="Diktatverlauf", exact=True)).to_be_visible()
+    expect(page.get_by_test_id("clinic-admin-crumb")).to_have_text("Administration › Protokolle & Auswertungen")
+    expect(page.get_by_test_id("clinic-admin-denied")).to_contain_text("Freigabe erteilt die Klinik-IT.")
+    assert not forbidden, forbidden
+    assert not [message for message in console_errors if "403" in message], console_errors
+    assert not errors, errors
+
+
+@pytest.mark.parametrize("live_server", ["lead_statistics_grant"], indirect=True, scope="module")
+def test_team_lead_with_a_statistics_grant_can_open_dictation_history(live_server, browser):
+    base, _ids = live_server
+    page, errors = _login(browser, base, LEAD_EMAIL)
+    _load(page, base, "/#/verwaltung/aktivitaet")
+    expect(_current(page)).to_have_text("Diktatverlauf")
+    expect(page.get_by_role("heading", level=1, name="Diktatverlauf", exact=True)).to_be_visible()
+    expect(page.get_by_test_id("statistics-section")).to_be_visible()
+    expect(page.get_by_test_id("clinic-admin-denied")).to_have_count(0)
+    assert not errors, errors
+
+
 @pytest.mark.parametrize("width", [1024, 768])
 def test_navigation_stays_reachable_on_compact_and_narrow_windows(live_server, browser, width):
     base, _ids = live_server

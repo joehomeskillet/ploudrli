@@ -10,6 +10,7 @@
  * written to browser storage. Status colours come from tokens.js only.
  */
 
+import { AdminPageHeader } from './admin-shell.js';
 import { createClinicApiClient } from './api-client.js';
 import { surfaceFor } from './tokens.js';
 
@@ -238,6 +239,7 @@ export function useCategoriesEditor(vue, options) {
 export function categoriesComponent(vue, options) {
     return {
         name: 'ClinicCategories',
+        components: { AdminPageHeader },
         setup() {
             const editor = useCategoriesEditor(vue, options);
             const canManage = options?.canManage === true;
@@ -267,9 +269,7 @@ export function categoriesComponent(vue, options) {
         },
         template: `
 <section role="region" aria-labelledby="clinic-cat-title" :aria-busy="editor.state.status === 'processing'" class="v8-page v8-admin-page">
-  <header class="pagehead">
-    <h1 id="clinic-cat-title">${LABELS.title}</h1>
-  </header>
+  <admin-page-header title="${LABELS.title}" title-id="clinic-cat-title"></admin-page-header>
   <div class="stack">
     <form v-if="canManage && editor.state.loaded && !editor.state.sets.some(row => row.id === null)" @submit.prevent="create" class="field">
       <label for="clinic-cat-name">Name der Gruppe</label>

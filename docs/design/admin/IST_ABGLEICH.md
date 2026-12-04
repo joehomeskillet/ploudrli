@@ -38,7 +38,13 @@ Details:
 | Beschriftungen | «Verzeichnis», «Abnahme», «Diktatverlauf und Statistik» | «Verzeichnisabgleich», «Abnahme je Diktat», «Diktatverlauf» |
 | Testmarker, die Tests nutzen | `admin-tab-clinic`, `clinic-admin-nav-services`, `data-audit-tab`, `clinic-v8-nav`, `clinic-policy-nav`, `clinic-admin-withheld`, `clinic-admin-denied` | nicht geführt |
 
-Jedes Ziel hat genau einen Zielort in `/admin`. Die Shell-Slugs sind Weiterleitungen auf dieselben Ziele und führen keine eigene Funktion.
+Jedes Ziel hat genau einen Zielort in `/admin`. Die Shell-Slugs leiten Site-Admins auf dieselben Ziele weiter. Für die anderen Konten bleiben die bereits erlaubten Ansichten in der Klinik-Shell erreichbar.
+
+### Nachtrag AWP-03b, Owner-Entscheide vom 4. Dezember 2026
+
+- O-ADM-LABELS und O-ADM-H1. «Verzeichnisabgleich», «Abnahme je Diktat», «Diktatverlauf», «Benutzer» und «Diktierende» stehen in der Navigation und als H1. Die früheren Bezeichnungen bleiben Suchsynonyme. Der Kontextpfad nennt den jeweiligen Bereich.
+- O-ADM-LEAD-SHELL. `/group-management` und `/#/verwaltung/<slug>` verwenden die gemeinsame Shell ABP-00. Der Vertragsvalidator inventarisiert beide Quellen unabhängig. Die vorhandenen Serverrechte greifen bei jedem Zugriff.
+- O-ADM-ZOOM. Die Verwaltung bleibt dem Desktop vorbehalten. `narrow || coarse` bleibt die Regel für den Desktop-Hinweis. Für **200 % Browserzoom / 320 px CSS-Breite** ist die Benutzbarkeit der Admin-Oberfläche gemäss Owner-Entscheid nicht als `passed` gewertet. Das Register führt den Zustand als `not_run`. Ein gerenderter Desktop-Hinweis belegt nur die Sperre.
 
 ## 4. Tabelle Ziel → Route → Datei → Unterfunktionen → Abweichung
 

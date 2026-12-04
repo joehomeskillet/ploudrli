@@ -100,7 +100,8 @@
          data-use-asr-endpoint="{{ use_asr_endpoint }}"
          data-clinic-mode="{{ 'True' if clinic_mode else 'False' }}"
          {% if clinic_case_marker %}data-clinic-case-view="{{ clinic_case_marker }}"{% endif %}
-         {% if clinic_mode %}data-clinic-role="{{ clinic_role or 'author' }}" data-clinic-admin="{{ 'True' if current_user.is_admin else 'False' }}"{% endif %}
+         {% if clinic_mode %}data-clinic-role="{{ clinic_role or 'author' }}" data-clinic-admin="{{ 'True' if current_user.is_admin else 'False' }}"
+         data-clinic-admin-probe-access='{{ clinic_admin_probe_access|default({})|tojson }}'{% endif %}
          data-connector-supports-diarization="{{ connector_supports_diarization }}"
          data-connector-supports-speaker-count="{{ connector_supports_speaker_count }}"
          data-connector-supports-exact-speaker-count="{{ connector_supports_exact_speaker_count }}"
@@ -422,21 +423,21 @@
                                          :client="clinicClient" :who="clinicUser" :managed="clinicOffline"></clinic-offline-view>
                 </div>
                 <!-- end V8 menu views (v8-71) -->
-                <!-- V8 Verwaltung views (v8-114): the administration pages inside the clinic shell. Hash routes #/verwaltung/<page>;
-                     the page is shown only when the API authorises its probe (templates/admin.html rule). The page head belongs to the page component. -->
+                <!-- V8 Verwaltung views (v8-114): the administration pages inside the clinic shell. -->
                 <div v-if="clinicWorklistEnabled && clinicAdminView"
                      data-testid="clinic-admin-view" data-clinic-shell-view :data-admin-view="clinicAdminView.view"
-                     :class="{cadm: ['clinic-admin-pools', 'clinic-admin-authors', 'clinic-admin-users', 'clinic-admin-asr'].includes(clinicAdminView.view)}"
-                     class="flex-1 overflow-y-auto content v8-page">
-                    <div class="breadcrumb" data-testid="clinic-admin-breadcrumb">
-                        <a href="#/aufnahmen" @click.prevent="goClinicView('clinic-recordings')">Ploudrli</a><span>›</span><span>Verwaltung</span><span>›</span><span v-text="clinicAdminView.label"></span>
-                    </div>
-                    <p v-if="clinicAdminAccess === null" role="status" aria-live="polite" data-testid="clinic-admin-probing">Berechtigungen werden geprüft …</p>
-                    <div v-else-if="!clinicAdminAllowed(clinicAdminView)" role="alert" class="note warning" data-testid="clinic-admin-denied">
-                        Diese Seite ist für dieses Konto nicht freigegeben.
-                        <a href="#/aufnahmen" @click.prevent="goClinicView('clinic-recordings')">Zu den Aufnahmen</a>
-                    </div>
-                    <component v-else :is="clinicAdminView.tag" :key="clinicAdminView.view" v-bind="clinicAdminProps(clinicAdminView)"></component>
+                     :aria-label="clinicAdminView.label" class="flex-1 overflow-y-auto content">
+                    <admin-shell :targets="clinicAdminTargets" :current-id="clinicAdminView.id" :section-label="clinicAdminView.label"
+                                 :probing="clinicAdminAccess === null" @open="openClinicAdminTarget">
+                        <component v-if="clinicAdminAllowed(clinicAdminView)" :is="clinicAdminView.tag" :key="clinicAdminView.view"
+                                   v-bind="clinicAdminProps(clinicAdminView)"></component>
+                        <section v-else class="cadm-main">
+                            <admin-page-header :title="clinicAdminView.label"></admin-page-header>
+                            <admin-status kind="warn" data-testid="clinic-admin-denied"
+                                          :text="clinicAdminView.id === 'activity' ? statisticsDenied : 'Diese Seite ist für dieses Konto nicht freigegeben.'"></admin-status>
+                            <a class="btn btn--ghost self-start" href="#/aufnahmen" @click.prevent="goClinicView('clinic-recordings')">Zu den Aufnahmen</a>
+                        </section>
+                    </admin-shell>
                 </div>
                 <!-- end V8 Verwaltung views (v8-114) -->
                 {% endif %}

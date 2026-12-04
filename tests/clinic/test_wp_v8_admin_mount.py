@@ -26,15 +26,15 @@ ROOT = Path(__file__).resolve().parents[2]
 
 # id -> (label in the navigation row, heading text the module root renders)
 V8_PAGES = {
-    "users": ("Benutzer", "Benutzer und Rollen"),
+    "users": ("Benutzer", "Benutzer"),
     "admin-pools": ("Sekretariate", "Sekretariate"),
-    "authors": ("Diktierende", "Diktierende und Autorenpools"),
+    "authors": ("Diktierende", "Diktierende"),
     "vocabulary": ("Wortschatz", "Wortschatz"),
     "commands-templates": ("Befehle und Vorlagen", "Befehle und Vorlagen"),
     "asr-profiles": ("Sprachprofile", "Sprachprofile"),
     "jobs": ("Verarbeitung", "Verarbeitung"),
     "import": ("Import", "Import"),
-    "activity": ("Diktatverlauf", "Aktivität und Audit"),
+    "activity": ("Diktatverlauf", "Diktatverlauf"),
 }
 
 
