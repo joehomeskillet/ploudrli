@@ -4,7 +4,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import pytest
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 from src.app import app
 from test_wp_v8_shell_nav import _launch, _login, live_server  # noqa: F401
@@ -85,9 +85,10 @@ def test_manifest_shortcuts_use_existing_authenticated_views(live_server):
                 url, test_id = SHORTCUTS[shortcut['name']]
                 assert shortcut['url'] == url
 
-                signed_out.goto(base + url)
+                login_response = signed_out.goto(base + url)
+                assert login_response is not None and login_response.status == 200
                 assert urlsplit(signed_out.url).path == '/login'
-                assert signed_out.locator('input[name=password]:visible').count() == 1
+                expect(signed_out.locator('input[name=password]:visible')).to_have_count(1)
                 assert signed_out.get_by_test_id(test_id).count() == 0
 
                 signed_in.goto('about:blank')

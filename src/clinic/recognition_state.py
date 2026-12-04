@@ -1,8 +1,9 @@
 """Project the recognition outcome onto the dictation's preparation step."""
 
 from datetime import datetime, timezone
+import re
 
-from sqlalchemy import case, event, func
+from sqlalchemy import BigInteger, and_, case, cast, event, func, or_
 from sqlalchemy.orm import Session, load_only, object_session
 
 from src.clinic import workflow
@@ -12,6 +13,7 @@ from src.clinic.asr_wait_policy import WaitConfig, WaitView, config_from_options
 from src.clinic.models import ClinicDictation
 from src.models import ProcessingJob, Recording
 
+_JOB_RANK = {'processing': 3, 'queued': 2, 'failed': 1}
 _ASR_JOBS = ('transcribe', 'reprocess_transcription', 'convert', 'stitch', 'merge')
 
 # Narrow ASR filler: whitespace, sentence separators and quotation marks only.
@@ -25,6 +27,95 @@ _ASR_CONTENT_PATTERN = '[^' + (
 ) + ']'
 
 
+def _job_types(*, initial_only: bool = False) -> tuple[str, ...]:
+    return tuple(kind for kind in _ASR_JOBS if not initial_only or kind != 'reprocess_transcription')
+
+
+def linked_recording_id(ref, dialect):
+    """Parse exactly the legacy ASCII id and join the recording by primary key."""
+    from src.clinic.legacy_backfill import ORIGIN_REF_PREFIXES
+
+    prefixes = '|'.join(re.escape(prefix) for prefix in ORIGIN_REF_PREFIXES)
+    pattern = rf'^(?:{prefixes})0*([1-9][0-9]{{0,18}}):'
+    if dialect == 'postgresql':
+        digits = func.substring(ref, pattern)
+    else:  # SQLite has REGEXP but no capture-group substring function.
+        tail = case(*[(func.substr(ref, 1, len(prefix)) == prefix, func.substr(ref, len(prefix) + 1))
+                      for prefix in ORIGIN_REF_PREFIXES])
+        digits = case((ref.regexp_match(pattern), func.ltrim(func.substr(tail, 1, func.instr(tail, ':') - 1), '0')))
+    # PostgreSQL raises on an out-of-range cast; SQLite would silently clamp one.
+    within_bigint = or_(func.length(digits) < 19, digits <= '9223372036854775807')
+    return case((within_bigint, cast(digits, BigInteger)))
+
+
+def outcome_columns(dialect, dictation=ClinicDictation, anchor=Recording, *, initial_only: bool = False):
+    """Scalar SQL subqueries matching ``_asr_details`` in one statement snapshot."""
+    from sqlalchemy import select
+    from sqlalchemy.orm import aliased
+    from src.clinic.models import ClinicOriginal, ClinicTranscriptRevision
+    from src.clinic.revisions import KIND_ASR
+
+    job_types = _job_types(initial_only=initial_only)
+    rev = aliased(ClinicTranscriptRevision)
+    rev_rank = (
+        select(func.max(case((rev.body.regexp_match(_ASR_CONTENT_PATTERN), 2), else_=1)))
+        .where(rev.dictation_id == dictation.id, rev.kind == KIND_ASR)
+        .correlate(dictation)
+        .scalar_subquery()
+    )
+
+    def job_rank(pj, *, rec_failed=None):
+        failed = pj.status == 'failed' if rec_failed is None else or_(pj.status == 'failed', rec_failed)
+        return func.max(case(
+            (pj.status == 'processing', _JOB_RANK['processing']),
+            (pj.status == 'queued', _JOB_RANK['queued']),
+            (failed, _JOB_RANK['failed']),
+            else_=0,
+        ))
+
+    pj_anchor = aliased(ProcessingJob)
+    anchor_job_rank = (
+        select(job_rank(pj_anchor))
+        .where(pj_anchor.recording_id == dictation.recording_id, pj_anchor.job_type.in_(job_types))
+        .correlate(dictation)
+        .scalar_subquery()
+    )
+    linked_rec = aliased(Recording)
+    pj_linked = aliased(ProcessingJob)
+    linked_rank = (
+        select(job_rank(pj_linked, rec_failed=linked_rec.status == 'FAILED'))
+        .select_from(ClinicOriginal)
+        .join(linked_rec, linked_rec.id == linked_recording_id(ClinicOriginal.origin_ref, dialect))
+        .outerjoin(
+            pj_linked,
+            and_(pj_linked.recording_id == linked_rec.id, pj_linked.job_type.in_(job_types)),
+        )
+        .where(
+            ClinicOriginal.dictation_id == dictation.id,
+            linked_rec.user_id.is_not_distinct_from(anchor.user_id),
+        )
+        .correlate(dictation, anchor)
+        .scalar_subquery()
+    )
+    return rev_rank, anchor_job_rank, linked_rank
+
+
+def outcome_from_columns(rev_rank, anchor_job_rank, linked_rank, anchor_status: str | None) -> str:
+    """Resolve the detailed ASR outcome from ``outcome_columns`` and anchor status."""
+    if rev_rank == 2:
+        return 'completed'
+    rank = max(anchor_job_rank or 0, linked_rank or 0)
+    if rank >= 3:
+        return 'processing'
+    if rank == 2:
+        return 'queued'
+    if rank == 1 or anchor_status == 'FAILED':
+        return 'failed'
+    if rev_rank == 1:
+        return 'skipped'
+    return 'none'
+
+
 def asr_outcomes(dictations, *, initial_only=False):
     """Detailed outcomes in batches; no per-dictation original or job scans."""
     return {key: state for key, (state, _) in _asr_details(dictations, initial_only=initial_only).items()}
@@ -36,7 +127,7 @@ def _asr_details(dictations, *, initial_only=False):
     from src.clinic.models import ClinicOriginal, ClinicTranscriptRevision
     from src.clinic.revisions import KIND_ASR
 
-    job_types = [kind for kind in _ASR_JOBS if not initial_only or kind != 'reprocess_transcription']
+    job_types = _job_types(initial_only=initial_only)
     items = list(dictations)
     outcomes = {}
     for start in range(0, len(items), 500):
@@ -79,18 +170,10 @@ def _asr_details(dictations, *, initial_only=False):
             linked = [recordings[rid] for rid in links[d.id] if rid in recordings and anchor is not None
                       and recordings[rid].user_id == anchor.user_id]
             job_states = set().union(*(states[r.id] for r in linked))
-            if done.get(d.id):
-                outcome = 'completed'
-            elif 'processing' in job_states:
-                outcome = 'processing'
-            elif 'queued' in job_states:
-                outcome = 'queued'
-            elif 'failed' in job_states or any(r.status == 'FAILED' for r in linked):
-                outcome = 'failed'
-            elif d.id in done:
-                outcome = 'skipped'
-            else:
-                outcome = 'none'
+            revision_rank = 2 if done.get(d.id) else int(d.id in done)
+            job_rank = max((_JOB_RANK.get(state, 0) for state in job_states), default=0)
+            source_failed = any(r.status == 'FAILED' for r in linked)
+            outcome = outcome_from_columns(revision_rank, job_rank, int(source_failed), None)
             queued_at = min((active_since[r.id] for r in linked if r.id in active_since), default=None)
             outcomes[d.id] = (outcome, queued_at)
     return outcomes

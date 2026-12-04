@@ -1,5 +1,26 @@
 # Fortschritt V4
 
+## Sekretariate – Auswahl beim Nachladen
+
+Wenn beim Erstellen eines Sekretariats die aktualisierte Liste verspätet eintraf, konnten die aktive Auswahl und die laufende Mitgliedersuche verloren gehen. Der Fix erhält die letzte bewusste Auswahl. Drei synthetische Chromium-Proben verzögerten die echte Listenantwort. Geprüft wurden das neue Sekretariat, ein inzwischen gewähltes anderes Sekretariat und der Wechsel A → B → A. In allen drei Fällen blieb der Suchbegriff erhalten. Genau ein erfolgreicher Schreibzugriff fügte das Mitglied dem gewählten Sekretariat hinzu. Eine separate API-Lesung bestätigte die Zuordnung. [Verspätete Listenantworten im Komponententest](../tests/clinic/ui/compose-admin-pools.test.js) · [Browsertest für die Mitgliedschaft](../tests/clinic/test_wp_v8_142_clients.py)
+
+Zwei weitere Browserprüfungen warten auf den sichtbaren Zielzustand. Nach dem Öffnen eines Manifest-Kurzbefehls muss der abgemeldete Browser auf der erfolgreichen Anmeldeseite genau ein sichtbares Passwortfeld vorfinden. In der Berechtigungsmatrix muss die tatsächliche Entscheidungsvorgabe geladen sein. Beide Prüfungen bestanden auch bei gezielter Verzögerung. [Manifest-Kurzbefehle](../tests/clinic/test_wp_clinic_manifest.py) · [Berechtigungsmatrix](../tests/clinic/browser/test_adm_action_matrix.py)
+## Arbeitsstand nach der Spracherkennung
+
+Wenn die Spracherkennung während des Ladens einer Aufnahmeliste fertig wurde, konnte die Anzeige «Text erstellt» und «In Vorbereitung» zusammen stehen bleiben. Die Liste liest jetzt den Arbeitsstand und das Erkennungsergebnis mit derselben Datenbankabfrage. Solange die Erkennung läuft, aktualisiert der Browser die Anzeige weiter. Eine frühere Textversion bleibt auch dann sichtbar, wenn das Diktat wieder in Vorbereitung ist.
+
+Auf SQLite und PostgreSQL 16 prüften sechs Browserläufe den Abschluss der Erkennung zu drei verschiedenen Zeitpunkten. Sechs weitere Prüfungen bestätigten unter anderem den Erhalt der laufenden Datenbanktransaktion, die Protokollierung eines berechtigten Fremdzugriffs und die Anzeige fehlgeschlagener Erkennungen. [Regressionstests](../tests/clinic/test_wp_v8_recordings_asr_snapshot.py)
+
+## Mobile Aufnahme – Symbole
+
+Vier diktierende TinyTroupe-Personas beurteilten synthetische Handyansichten. Alle vier erkannten die Pausenbalken und den Pfeil zurück zur Dokumentauswahl. Drei wünschten eine kurze Beschriftung für die Pause. Zwei hielten das alleinstehende Kreuz für eine mögliche Löschaktion. Der Zielname des Kopfpfeils blieb unklar.
+
+Der Kopfknopf zeigt «← Aufnahmen», die Aufnahmesteuerung zeigt Pausenbalken mit «Pause», und die Dokumentauswahl zeigt das Kreuz mit «Schliessen». Im geöffneten Dokument genügt der Zurück-Pfeil. Er führt zur zuvor gewählten Zeile und setzt den Tastaturfokus dorthin. Der [Browsertest](../tests/clinic/browser/test_mobile_recorder_only.py) prüft die sichtbaren Texte, zugänglichen Namen, Touchflächen, Fokusrückgabe und Aufnahmezustände.
+
+Im zweiten simulierten Bilddurchlauf ordneten Pflege und ambulanter Arzt alle vier Bedienelemente dem richtigen Folgezustand zu. Beide bewerteten den gezeigten Gesamtablauf mit 5 von 10 Punkten. Offen blieb für sie, wann ihr Diktat sicher gespeichert ist und was «Senden» ohne hinterlegtes Sekretariat bewirkt. Die zwei Befragungen verbrauchten zusammen 43’065 Abo-Tokens. [Vier Erstinterviews](evidence/mobile-aufnahme-symbole/erster-durchlauf) · [Zwei Nachinterviews mit Originalantworten](evidence/mobile-aufnahme-symbole/nachpruefung)
+
+Auf 390 Pixel breiten Chromium-Testansichten blieben die Schaltflächen bei 16, 18 und 32 Pixel Grundschrift vollständig sichtbar. Beide synthetischen Testkonten konnten pausieren, fortsetzen, speichern und zu den Listen zurückkehren. Die Bilder dienten der simulierten Verständlichkeitsprüfung. Eine Prüfung auf einem physischen iPhone steht aus.
+
 ## OpenCloud – freiwilliger Export
 
 Der lokale Auslieferungsstand enthält die [Spezifikation](docs/21_OpenCloud_Testumgebung_und_Export.md), die [einzeln ausführbaren Arbeitspakete](planning/OpenCloud_Arbeitspakete.md), den [Testbetrieb mit 33 Persona-Konten](../deployment/opencloud-test/README.md) und die [geprüften Gestaltungsvorlagen](planning/OpenCloud_Gestaltungsvorlagen.md).

@@ -15,14 +15,14 @@ import os
 
 import httpx
 
-from src.clinic import dictation_documents, document_markdown, revisions
+from src.clinic import dictation_documents, document_markdown, policy, pool_policy, revisions
 from src.clinic.dictation_summary import local_model_ready, may_use_dictation, usable
 from src.clinic.models import ClinicDictation
 from src.clinic.recording_templates import ClinicRecordingTemplate
 from src.clinic.recording_templates import current as current_template
-from src.clinic.recording_type import PRIVATE_TYPES
+from src.clinic.recording_type import PRIVATE_TYPES, is_private_source
 from src.database import db
-from src.models import ProcessingJob, SystemSetting, User
+from src.models import ProcessingJob, Recording, SystemSetting, User
 from src.services import job_control, llm
 from src.services.job_queue import DOCUMENT_JOB, job_queue
 
@@ -57,11 +57,29 @@ class DocumentRequestError(ValueError):
         self.code = code
 
 
+_UNSET = object()
+
+
 def may_use(user, action, dictation):
     """Pool policy plus the owner-only rule of private recording types."""
     if not may_use_dictation(user, action, dictation):
         return False
     return dictation.recording_type not in PRIVATE_TYPES or dictation.author_user_id == user.id
+
+
+def may_export_opencloud_document(user, dictation, *, document=_UNSET):
+    """Voluntary OpenCloud export of the current saved document across all 4 recording types."""
+    if dictation is None or not may_use(user, 'view', dictation):
+        return False
+    current_doc = dictation_documents.current(dictation.id) if document is _UNSET else document
+    if current_doc is None:
+        return False
+    recording = db.session.get(Recording, dictation.recording_id, populate_existing=True)
+    if recording is not None and is_private_source(recording) and dictation.is_report:
+        return False
+    if dictation.is_report:
+        return may_use(user, 'export', dictation)
+    return pool_policy.private_document_export(policy.build_subject(user.id), dictation).allowed
 
 
 def build_messages(template_markdown, transcript, recording_type):
