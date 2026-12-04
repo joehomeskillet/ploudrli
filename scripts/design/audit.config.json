@@ -21,6 +21,33 @@
     "dark"
   ],
   "views": {
+    "diktiergeraete": {
+      "type": "static",
+      "file": "scripts/design/fixtures/diktiergeraete.html",
+      "scope": "[data-testid=clinic-devices-view]",
+      "readySelector": "[data-testid=clinic-devices-view]",
+      "viewports": ["desktop-1440", "phone-390"],
+      "inventory": [
+        {
+          "selector": "[data-testid=device-search]",
+          "kind": "field",
+          "appearance": "field",
+          "evidence": "Statische Prüfvorlage der Geräte-Liste (synthetische Zeilen); Suchfeld Bezeichnung, Person oder Seriennummer"
+        },
+        {
+          "selector": "[data-testid=device-refresh],[data-testid=device-deviations]",
+          "kind": "operation",
+          "appearance": "button",
+          "evidence": "Statische Prüfvorlage der Geräte-Liste; Aktualisieren und Nur Abweichungen sind sichtbare Aktionen"
+        },
+        {
+          "selector": "[data-testid=device-open]",
+          "kind": "navigation",
+          "appearance": "record-link",
+          "evidence": "Statische Prüfvorlage der Geräte-Liste; Bezeichnung öffnet das Gerät, flach ohne Kasten (DM-10)"
+        }
+      ]
+    },
     "login": {
       "type": "app",
       "page": "P20",
