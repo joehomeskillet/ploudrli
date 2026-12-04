@@ -12,7 +12,7 @@ Der Server entscheidet Profil und Rechte über authentisierte Identität, erlaub
 5. Server persistiert Objekt plus Metadaten/Jobabsicht; gibt gebundene Quittung.
 6. Nur aktivierte enge Importnachbearbeitung darf Backup/identische Quellversion entfernen. Quellwechsel erzeugt Konflikt.
 
-Kein beliebiges `execute(command)`, `open_file(path)`, lokaler WebSocket oder Windows-Prozesszugriff. Maschinencredentials dürfen nicht Diktate abspielen, Texte lesen, Rollen setzen oder klinische Freigaben ausführen. Der Agent pollt nur seine signierte Importkonfiguration und gebundene Aufträge; er ist kein Remote-Managementprodukt.
+Kein beliebiges `execute(command)`, `open_file(path)`, lokaler WebSocket oder Windows-Prozesszugriff. Maschinencredentials dürfen nicht Diktate abspielen, Texte lesen, Rollen setzen oder klinische Freigaben ausführen. Der Agent pollt nur seine signierte Importkonfiguration und gebundene Aufträge; er ist kein Remote-Managementprodukt. Die Gerätepflege übernimmt ausschliesslich der getrennte Gerätedienst mit eigener Maschinenidentität und typisierten, signierten Geräteaufträgen (Konfliktregister C4-19).
 
 ## Browserhardware
 Mikrofon via getUserMedia; Audiooutputwahl nur bei unterstützter API/Permission. Pedal als Tastatur im fokussierten Webclient oder als direktes WebHID-Gerät mit expliziter Freigabe. LEDs/Knöpfe erfordern modellbezogenen Reportvertrag; keine unbekannten HID-Reports senden. Stop/Disconnect und Browserpermissionentzug sind Sicherheitsfälle. WebHID besitzt begrenzte Browserabdeckung [WEB07]. Native globale Hotkeys und Fenstersteuerung werden nicht daraus abgeleitet [WEB06].

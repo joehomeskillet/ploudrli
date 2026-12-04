@@ -1,6 +1,19 @@
 # Plan: Geräteverwaltung über den Windows-Client
 
-Stand 4. Dezember 2026. Basis `f943a2a85269fc877cda3d261aa0aa392f357a33` (Branch `docs/plan-device-management`, abgezweigt von `fork/dev`). Das Dokument ist nur ein Plan. Es ändert weder Produkt noch Status. [web-parity-gaps.json](web-parity-gaps.json) bleibt unverändert: WG-IMP-009 und WG-IMP-010 bleiben `open`. BT-IMP-009 und BT-IMP-010 bleiben `not_run`. Die Textvorschläge in [Abschnitt 5](#5-anpassungsvorschlag-für-regeln-und-konfliktregister) sind nicht angewendet.
+Stand 4. Dezember 2026. Basis `f943a2a85269fc877cda3d261aa0aa392f357a33` (Branch `docs/plan-device-management`, abgezweigt von `fork/dev`). Der Owner hat den Plan am 4. Dezember 2026 freigegeben (Welle 1). Die Textvorschläge in [Abschnitt 5](#5-anpassungsvorschlag-für-regeln-und-konfliktregister) sind mit [DM-00](#dm-00) angewendet. Der Plan ändert kein Produktverhalten. WG-IMP-009 und WG-IMP-010 bleiben `open`. BT-IMP-009 und BT-IMP-010 bleiben `not_run`.
+
+## Owner-Entscheide zum Plan (4. Dezember 2026, verbindlich)
+
+Diese Entscheide ersetzen abweichende Empfehlungen. Die Abschnitte unten sind entsprechend nachgeführt.
+
+| Punkt | Entscheid |
+|---|---|
+| Freigabe | Plan freigegeben, Welle 1. |
+| OQ-3 | Das Philips-SDK wird beantragt. Den Antrag stellt die Klinik oder ihre IT, nicht Ploudrli. Textvorlage: [philips-sdk-antrag.md](../../docs/devices/philips-sdk-antrag.md). |
+| OQ-4 | Keine PIN. PIN-Felder, PIN-Speicherung und die Einstellung «Sperre mit PIN» entfallen. |
+| OQ-8 | Die Vorgabe wird **automatisch** übertragen, sobald ein Gerät an einem Südhang-Arbeitsplatz angeschlossen wird: mit Audit, Sicherung vorher, Vergleich nachher und Abbruch bei Fehler. |
+
+PAR-IMP-009 nennt «PIN/Sperrregeln». Diese Teilklausel wird nach OQ-4 nicht umgesetzt und bleibt unter WG-IMP-009 offen. Ein Eintrag in `owner-scope-deviations.json` ist noch nicht erfolgt.
 
 **Auslöser.** Owner-Entscheide vom 4. Dezember 2026, 17:26 Uhr (Register `.claude/state/acc-evidence/OWNER_QUESTIONS.json`):
 
@@ -21,16 +34,16 @@ Eine Administratorin oder ein Administrator pflegt die Philips-Diktiergeräte in
 
 1. Ploudrli kennt jedes Gerät (Modell, Seriennummer, Gerätesoftware, zuletzt gesehen an welchem Arbeitsplatz).
 2. Jedes Gerät ist einer Person zugeordnet (persönliches Gerät) oder als geteiltes Gerät mehreren Personen.
-3. Für jedes Gerät gibt es eine **Vorgabe** (Soll): Autorenliste, Sperre mit PIN, Aufnahmen verschlüsseln, Energiesparen, vorgesehene Gerätesoftware.
+3. Für jedes Gerät gibt es eine **Vorgabe** (Soll): Autorenliste, Aufnahmen verschlüsseln, Energiesparen, vorgesehene Gerätesoftware.
 4. Der Windows-Client meldet den **Ist-Zustand**, sobald das Gerät an einem Südhang-Arbeitsplatz angeschlossen ist.
-5. Auf Knopfdruck überträgt der Client die Vorgabe auf das Gerät und meldet das Ergebnis zurück. Die Gerätesoftware wird nur mit freigegebenem Paket und nach festen Sicherungen aktualisiert.
+5. Weicht der Ist-Zustand ab, überträgt der Client die Vorgabe beim Anschliessen automatisch und meldet das Ergebnis zurück. Die Gerätesoftware wird nie automatisch aktualisiert, sondern nur auf Knopfdruck, mit freigegebenem Paket und nach festen Sicherungen.
 
 ### 1.2 Was Ploudrli (Server) tut
 
 - Geräte, Zuordnungen, Vorgaben, Ist-Berichte, Aufträge und Gerätesoftware-Pakete speichern.
 - Aufträge typisiert erzeugen, signieren, zustellen und quittieren. Jeder Schritt wird auditiert.
 - Abweichungen zwischen Vorgabe und Ist anzeigen.
-- PIN und Verschlüsselungskennwort nur verschlüsselt speichern. Die Oberfläche zeigt sie nie wieder an.
+- Das Verschlüsselungskennwort nur verschlüsselt speichern. Die Oberfläche zeigt es nie wieder an.
 - Die Gerätezuordnung mit der bestehenden Autorenzuordnung beim Import abgleichen (`ClinicImportSourceConfig.target_author_user_id`, `src/clinic/import_source_config.py:46`). Eine Zuordnung gibt keine zusätzlichen Diktatrechte (DM-09).
 
 ### 1.3 Was der Windows-Client tut
@@ -120,19 +133,19 @@ Im Projekt selbst ([sources/dns-functional](../sources/dns-functional)) gibt es 
 |---|---|---|
 | OQ-1 | Welche Modelle setzt die Klinik ein, wie viele Geräte, welche Gerätesoftware? (LFH9600/9620 oder DPM8000-Serie) | Das Labor liest das Modell am mitgebrachten Gerät ab; die IT liefert die Bestandsliste. |
 | OQ-2 | Hat die Klinik eine SpeechExec-Enterprise-, Remote-Device-Manager- oder Partnerlizenz? Wer ist der Philips-Händler? | Klären, bevor Weg A beantragt wird. |
-| OQ-3 | Darf Ploudrli das Philips-SDK beantragen und intern einsetzen? Kosten? Rechtliche Prüfung der Kombination mit AGPL-Code? | Ja beantragen; SDK nur im internen Adapterprojekt; Rechtsprüfung vor dem ersten produktiven Build. |
-| OQ-4 | PIN: eine PIN je Gerät oder je Person? Wer erfährt die PIN, wie wird eine vergessene PIN zurückgesetzt? | Je Gerät; die Person erhält sie von der IT persönlich; Zurücksetzen nur durch die IT. |
+| OQ-3 | Darf Ploudrli das Philips-SDK beantragen und intern einsetzen? Kosten? Rechtliche Prüfung der Kombination mit AGPL-Code? | **Entschieden:** beantragen; den Antrag stellt Klinik/IT. SDK nur im internen Adapterprojekt; Rechtsprüfung vor dem ersten produktiven Build. |
+| OQ-4 | PIN: eine PIN je Gerät oder je Person? | **Entschieden:** keine PIN. |
 | OQ-5 | Aufnahmen verschlüsseln: überhaupt einschalten? | Erst nach Labornachweis L8, zuerst ein Pilotgerät. |
 | OQ-6 | Gerätesoftware: Wer gibt ein Paket frei? Vier-Augen-Prinzip? Nur an IT-Arbeitsplätzen? | Freigabe durch eine Administratorin oder einen Administrator; Aktualisierung zuerst nur an Arbeitsplätzen, die als «Gerätesoftware erlaubt» markiert sind. |
 | OQ-7 | Enthält das Laborgerät nur synthetische Aufnahmen? Darf es zurückgesetzt werden? | Nur ein Gerät ohne Patientenaufnahmen; Zurücksetzen nur nach dokumentiertem Herstellerweg. |
-| OQ-8 | Vorgabe automatisch übertragen, sobald ein Gerät angeschlossen wird, oder nur auf Knopfdruck? | Zuerst nur auf Knopfdruck; automatisch erst nach dem Pilotbetrieb. |
+| OQ-8 | Vorgabe automatisch übertragen, sobald ein Gerät angeschlossen wird, oder nur auf Knopfdruck? | **Entschieden:** automatisch, mit Audit, Sicherung vorher, Vergleich nachher und Abbruch bei Fehler. |
 | OQ-9 | Falls Weg A und B für das Modell nicht möglich sind: Ist Weg C (Herstellerwerkzeug plus Soll/Ist in Ploudrli) akzeptiert? | Ja, als Übergang; WG-IMP-009/010 bleiben dann offen. |
 
 **An den Hersteller** (Philips / Speech Processing Solutions, über den Händler):
 
 | Nr. | Frage |
 |---|---|
-| HQ-1 | Deckt LFH7445 oder LFH7440 das Lesen und Schreiben von Autorenliste, PIN-Sperre, Aufnahmeverschlüsselung und Energiesparen sowie das Aktualisieren der Gerätesoftware ab? Für welche Modelle, auch LFH9600/9620? |
+| HQ-1 | Deckt LFH7445 oder LFH7440 das Lesen und Schreiben von Autorenliste, Aufnahmeverschlüsselung und Energiesparen sowie das Aktualisieren der Gerätesoftware ab? Für welche Modelle, auch LFH9600/9620? |
 | HQ-2 | Lizenzbedingungen: Einsatz in einer klinikeigenen Software, Verteilung im eigenen Installer auf rund N Arbeitsplätze, Laufzeitlizenzen je Arbeitsplatz, Kombination mit AGPL-Code, Kosten. |
 | HQ-3 | Gibt es eine dokumentierte, für Drittsoftware freigegebene Dateischnittstelle auf dem Gerät (Konfigurations- oder Listendateien, Ablage einer Gerätesoftware-Datei)? |
 | HQ-4 | Gerätesoftware: Ist eine Rückstufung möglich? Bleiben Einstellungen und Aufnahmen erhalten? Gibt es veröffentlichte Prüfsummen? Unter welcher Lizenz darf die Datei gespeichert und verteilt werden? |
@@ -163,15 +176,15 @@ Neue Tabellen in einem neuen Modul `src/clinic/device_management.py`, angelegt w
 | `clinic_device` | Physisches Gerät | `id`, `device_type` (normalisiert wie `firmware_catalog.normalize_device_type`), `serial` (vom Gerät gemeldet), `label` (zum Beispiel «Gerät 07»), `status` (`active`, `retired`, `lost`), `profile_id`, `import_root_id` (Verknüpfung zur Importquelle, optional), `first_seen_at`, `last_seen_at`, `last_station_id`; eindeutig (`device_type`, `serial`) |
 | `clinic_device_assignment` | Zuordnung Gerät–Person mit Verlauf | `device_id`, `user_id`, `kind` (`personal`, `shared`), `valid_from`, `valid_to`, `created_by`; beendet statt gelöscht |
 | `clinic_device_profile` | Vorgabe je Modell | `id`, `name`, `device_type`, `settings` (JSON nach geschlossenem Schema), `revision`, `updated_by`, `updated_at` |
-| `clinic_device_secret` | PIN und Verschlüsselungskennwort | `device_id`, `kind` (`pin`, `encryption`), `ciphertext` (MultiFernet mit Schlüsseldatei wie `opencloud_connection.py:35`, eigene Variable `PLOUDRLI_DEVICE_SECRET_KEY_FILE`), `revision`, `set_by`, `set_at`. Nie über eine Leseroute ausgegeben. |
-| `clinic_device_state` | Ist-Bericht (auch Sicherung vor jeder Änderung) | `id`, `device_id`, `station_id`, `reported_at`, `firmware_version`, `settings` (JSON, nur nicht geheime Werte; PIN und Kennwort nur als «gesetzt ja/nein»), `capabilities`, `adapter` (`simulator`, `sdk`, `file`), `sha256` der kanonischen Form |
-| `clinic_device_job` | Geräteauftrag | `id`, `device_id`, `kind` (`read_state`, `apply_settings`, `update_firmware`), `desired_revision`, `payload_sha256`, `firmware_package_id`, `status` (`OPEN`, `CLAIMED`, `DONE`, `FAILED`, `UNKNOWN`, `CANCELLED`, `EXPIRED`), `station_id` (ab Übernahme), `lease_until`, `created_by`, `created_at`, `expires_at`, `before_state_id`, `after_state_id`, `result` (JSON), `claim_key`, `result_key` |
+| `clinic_device_secret` | Verschlüsselungskennwort | `device_id`, `kind` (`encryption`), `ciphertext` (MultiFernet mit Schlüsseldatei wie `opencloud_connection.py:35`, eigene Variable `PLOUDRLI_DEVICE_SECRET_KEY_FILE`), `revision`, `set_by`, `set_at`. Nie über eine Leseroute ausgegeben. |
+| `clinic_device_state` | Ist-Bericht (auch Sicherung vor jeder Änderung) | `id`, `device_id`, `station_id`, `reported_at`, `firmware_version`, `settings` (JSON, nur nicht geheime Werte; das Kennwort nur als «gesetzt ja/nein»), `capabilities`, `adapter` (`simulator`, `sdk`, `file`), `sha256` der kanonischen Form |
+| `clinic_device_job` | Geräteauftrag | `id`, `device_id`, `kind` (`read_state`, `apply_settings`, `update_firmware`), `desired_revision`, `payload_sha256`, `firmware_package_id`, `status` (`OPEN`, `CLAIMED`, `DONE`, `FAILED`, `UNKNOWN`, `CANCELLED`, `EXPIRED`), `station_id` (ab Übernahme), `lease_until`, `created_by` (leer bei automatisch erzeugten Aufträgen), `trigger` (`auto`, `manual`), `created_at`, `expires_at`, `before_state_id`, `after_state_id`, `result` (JSON), `claim_key`, `result_key` |
 | `clinic_firmware_package` | Gerätesoftware-Datei | `id`, `device_type`, `version`, `sha256`, `size`, `storage_ref` (Datei im bestehenden Ablageverzeichnis, Name = SHA-256), `origin` (Herstellerquelle und Abrufdatum), `status` (`draft`, `approved`, `withdrawn`), `uploaded_by`, `approved_by`, `approved_at`, `lab_evidence_ref` |
 
 Bezug zum Bestand:
 
 - Die vorgesehene Version je Gerätetyp bleibt in `firmware_catalog` (`ClinicPreset`-Schlüssel `firmware:<TYP>`). Ein freigegebenes Paket muss genau diese Version tragen.
-- Die Fähigkeiten verwenden die bestehende geschlossene Liste `author_list`, `recording_encryption`, `pin_lock`, `power_saving` (`agent_channel.py:56`).
+- Die Fähigkeiten verwenden die bestehende geschlossene Liste `author_list`, `recording_encryption`, `pin_lock`, `power_saving` (`agent_channel.py:56`). `pin_lock` bleibt nur eine Angabe im bestehenden Importbericht; die Geräteverwaltung zeigt und schreibt sie nicht (OQ-4).
 - `clinic_device_job` ist **keine allgemeine Warteschlange**. Die Auftragsarten sind geschlossen, nur der Gerätedienst führt sie aus, und sie folgen dem Muster der bestehenden Importaufträge (`clinic_agent_intent`). `ProcessingJob` und `JobQueue` bleiben für Serverarbeit zuständig. Der Orchestrator bestätigt diese Einordnung im Paket [DM-01](#dm-01) (AGENTS.md: «No new general-purpose queue»).
 
 **Schema der Vorgabe** (geschlossen; unbekannte Schlüssel werden abgelehnt):
@@ -179,7 +192,6 @@ Bezug zum Bestand:
 ```json
 {
   "author_list": {"authors": ["SYNTH-A", "SYNTH-B"], "default": "SYNTH-A"},
-  "pin_lock": {"enabled": true, "lock_after_minutes": 5},
   "recording_encryption": {"enabled": false},
   "power_saving": {"standby_after_minutes": 5}
 }
@@ -218,6 +230,16 @@ ploudrli-device-job-v1
 
 Der Gerätedienst führt einen Auftrag nur aus, wenn Signatur, Station, Gerät (angeschlossen, gleiche Seriennummer und gleicher Typ), Ablaufzeit und `payload_sha256` der Claim-Antwort übereinstimmen und das Schema geschlossen passt. Sonst meldet er `refused` und ändert nichts.
 
+**Automatische Übertragung (OQ-8).**
+
+- Auslöser: Eine registrierte, nicht gesperrte Station meldet ein angeschlossenes Gerät mit Status `active`, Zuordnung und Vorgabe, dessen Ist-Zustand abweicht. Der Server erzeugt dann selbst einen `apply_settings`-Auftrag (`trigger` `auto`). Neue oder nicht zugeordnete Geräte erhalten nichts.
+- Sicherung vorher: Der Client liest die Einstellungen und meldet sie als Ist-Bericht. Erst nach Annahme durch den Server (`before_state_id`) schreibt er.
+- Vergleich nachher: Der Client liest erneut. `applied` gilt nur, wenn die gelesenen Werte der Vorgabe entsprechen.
+- Abbruch bei Fehler: Beim ersten Fehler schreibt der Client nichts weiter und meldet das Ergebnis. Nach `refused`, `failed`, `partially_applied` oder `unknown` erzeugt der Server für dieses Gerät und diese Vorgabe-Revision keinen weiteren automatischen Auftrag. Weiter geht es erst mit «Erneut übertragen» oder einer neuen Revision.
+- Audit: Erzeugung (mit `trigger`) und Ergebnis jedes Auftrags werden auditiert.
+- Die Sperre während eines Imports ([3.4](#34-gerätedienst-client)) gilt auch hier.
+- `update_firmware` wird nie automatisch erzeugt.
+
 **Quittung und Zustände.**
 
 | Ergebnis (`outcome`) | Bedeutung | Auftragsstatus |
@@ -245,7 +267,7 @@ Regel wie bei KIS UNKNOWN (§6): Nach `UNKNOWN` erzeugt der Server zuerst einen 
 | `admin.device.changed` | `fields` |
 | `admin.device.assigned` | `device_id`, `kind`, `old`, `new` |
 | `admin.device.secret_set` | `device_id`, `kind` (nie der Wert) |
-| `admin.device.job_created` | `device_id`, `kind`, `desired_revision` |
+| `admin.device.job_created` | `device_id`, `kind`, `desired_revision`, `trigger` |
 | `admin.firmware.package_changed` | `device_type`, `version`, `status` |
 | `device.job.finished` | `device_id`, `kind`, `outcome`, `station_id` |
 
@@ -255,7 +277,7 @@ Die Abdeckungsprüfung `tests/test_audit_log_coverage.py` erhält die neuen Mark
 
 | Rolle | Darf |
 |---|---|
-| Administration (`_is_active_site_admin`) | Alles: Geräte, Zuordnung, Vorgaben, PIN und Kennwort setzen, Aufträge auslösen und abbrechen, Pakete hochladen und freigeben, Stationen registrieren |
+| Administration (`_is_active_site_admin`) | Alles: Geräte, Zuordnung, Vorgaben, Kennwort setzen, Aufträge auslösen und abbrechen, Pakete hochladen und freigeben, Stationen registrieren |
 | Teamleitung (geführte Pools) | Lesen: Geräte der eigenen Pool-Autorinnen und -Autoren mit Soll/Ist-Status (Sichtbereich wie `device_inventory_view.py:44`); keine Änderung |
 | Autorin, Autor, Schreibdienst | Keine Geräteverwaltung |
 | Gerätedienst (Station) | Nur `/device-service/*`; keine Diktat-, Benutzer- oder Importrouten; kann keine Aufträge erzeugen |
@@ -266,7 +288,7 @@ Die Abdeckungsprüfung `tests/test_audit_log_coverage.py` erhält die neuen Mark
 - mTLS am vertrauenswürdigen Ingress wie beim Import-Agenten: Der Ingress leitet den SHA-256-Fingerabdruck des geprüften Client-Zertifikats und das Proxy-Geheimnis weiter (`routes_agent.py:42`). Der Ingress muss das neue Präfix genauso behandeln (Deploy-Konfiguration ausserhalb dieses Repositorys).
 - Der Fingerabdruck wird in `clinic_device_station` aufgelöst, nicht in `clinic_agent`. Gesperrte Station: sofort 401.
 - Registrierung, Sperren und Schlüsselwechsel über die Administration (Muster `routes_agent_admin.py`). Der Signaturschlüssel wird einmal bei der Registrierung ausgegeben und im Client mit DPAPI gespeichert (Muster `DpapiFileSecretStore.cs`).
-- Geheimnisse (PIN, Kennwort) gehen nur über die mTLS-Verbindung in der Claim-Antwort. Der Client hält sie nur im Speicher, bis der Auftrag abgeschlossen ist, und schreibt sie nie in Log, Ereignisprotokoll oder Datei.
+- Geheimnisse (Kennwort) gehen nur über die mTLS-Verbindung in der Claim-Antwort. Der Client hält sie nur im Speicher, bis der Auftrag abgeschlossen ist, und schreibt sie nie in Log, Ereignisprotokoll oder Datei.
 
 ### 3.4 Gerätedienst (Client)
 
@@ -297,22 +319,22 @@ Designvorgaben: Manifest 1.1, DM-06 (eine Hauptaktion), DM-08 (Farben), DM-09 (Z
 
 Filter: Suche (Bezeichnung, Person, Seriennummer) und «Nur Abweichungen» direkt sichtbar. Neue Geräte erscheinen von selbst, sobald sie an einem Arbeitsplatz angeschlossen werden; die Liste zeigt sie oben mit «Neu erkannt».
 
-**Gerätedetail.** Eine Hauptaktion: **«Einstellungen auf das Gerät übertragen»** (Bordeaux, gefüllt).
+**Gerätedetail.** Eine Hauptaktion: **«Zuordnung speichern»** (Bordeaux, gefüllt). Die Einstellungen werden automatisch übertragen. Nur nach einem Abbruch erscheint der Knopf **«Erneut übertragen»** und ist dann die Hauptaktion.
 
 1. Kopf: Bezeichnung, Modell, Seriennummer, Status. Knopf «Bezeichnung ändern».
 2. Person: Auswahl «Persönliches Gerät von …» oder «Geteiltes Gerät für …», Knopf «Zuordnung speichern». Hinweis: «Aufnahmen von diesem Gerät gehen an diese Person. Die Zuordnung gibt keine zusätzlichen Rechte.»
-3. Einstellungen als Tabelle mit den Spalten «Vorgesehen», «Auf dem Gerät», «Stimmt?»: Autorenliste, Sperre mit PIN, Aufnahmen verschlüsseln, Energiesparen. PIN-Feld nur zum Setzen («PIN festlegen», danach «PIN gesetzt am …»).
-4. Hinweis unter der Hauptaktion: «Die Einstellungen werden übertragen, sobald das Gerät an einem Südhang-Computer angeschlossen ist. Bitte das Gerät bis zur Meldung «Übertragen» angeschlossen lassen.»
+3. Einstellungen als Tabelle mit den Spalten «Vorgesehen», «Auf dem Gerät», «Stimmt?»: Autorenliste, Aufnahmen verschlüsseln, Energiesparen.
+4. Hinweis bei den Einstellungen: «Die Einstellungen werden von selbst übertragen, sobald das Gerät an einem Südhang-Computer angeschlossen ist. Bitte das Gerät bis zur Meldung «Übertragen» angeschlossen lassen.»
 5. Gerätesoftware: installiert und vorgesehen; Knopf «Gerätesoftware aktualisieren» (umrandet, Nebenaktion) mit Bestätigungsdialog nach [3.6](#36-ablauf-gerätesoftware-aktualisieren).
 6. Verlauf: Aufträge mit Zeit, Person, Ergebnis in einfachen Worten («Übertragen», «Teilweise übertragen: Energiesparen kann dieses Gerät nicht», «Nicht übertragen: Gerät wurde abgezogen»).
 
-**Vorgaben je Modell.** Liste der Modelle mit ihrer Vorgabe; Knopf «Vorgabe bearbeiten», Hauptaktion im Formular «Vorgabe speichern». Änderungen gelten erst nach «Einstellungen übertragen» (DM-20).
+**Vorgaben je Modell.** Liste der Modelle mit ihrer Vorgabe; Knopf «Vorgabe bearbeiten», Hauptaktion im Formular «Vorgabe speichern». Das Formular nennt die Folge: «Die neue Vorgabe wird beim nächsten Anschliessen von selbst auf die Geräte übertragen.» (DM-20).
 
 **Gerätesoftware-Katalog.** Bestehender Katalog (vorgesehene Version je Gerätetyp) plus Pakete: Knopf «Paket hochladen», Spalten Modell, Version, Prüfsumme (gekürzt), Herkunft, Status; Knopf «Paket freigeben» nur bei Status «Entwurf». Die bestehende Anzeige in `compose-import.js:846` bleibt lesend und verweist auf die neue Seite.
 
 **Arbeitsplätze.** Liste der Gerätedienst-Stationen; Knopf «Arbeitsplatz registrieren», «Sperren», «Gerätesoftware hier erlauben».
 
-Die Persona-Prüfung (AGENTS.md) läuft für die Teamleitungs-Leseansicht und einmal als Brainstorm zur Frage, wie Autorinnen und Autoren eine PIN-Sperre im Alltag erleben (OQ-4).
+Die Persona-Prüfung (AGENTS.md) läuft für die Teamleitungs-Leseansicht und einmal als Brainstorm zur Frage, wie Autorinnen und Autoren die automatische Übertragung beim Anschliessen erleben.
 
 ### 3.6 Ablauf «Gerätesoftware aktualisieren»
 
@@ -378,7 +400,7 @@ Hot-Dateien: `templates/admin.html` und `static/js/app.modular.js` nur in DM-05.
 
 - **Ziel:** Tabellen aus [3.2](#32-datenmodell-server), Schemaprüfung der Vorgabe, Ableitung der Autorenliste, Signatur, Lease, Zustandsübergänge, Geheimnisspeicher.
 - **Dateien:** `src/clinic/device_management.py` (neu), Tabellenanlage beim Start neben `agent_channel.create_tables` (`src/app.py`).
-- **Tests:** `tests/clinic/test_device_management.py` (neu): Schema lehnt unbekannte Schlüssel ab; Signatur-Referenz wie `verify_intent_wire`; ein offener Auftrag je Gerät und Art; `UNKNOWN` erzwingt `read_state`; Geheimnis nur verschlüsselt gespeichert; Zuordnungsverlauf wird beendet, nicht gelöscht.
+- **Tests:** `tests/clinic/test_device_management.py` (neu): Schema lehnt unbekannte Schlüssel ab; Signatur-Referenz wie `verify_intent_wire`; ein offener Auftrag je Gerät und Art; `UNKNOWN` erzwingt `read_state`; Geheimnis nur verschlüsselt gespeichert; `pin_lock` in der Vorgabe wird abgelehnt; automatischer Auftrag nur bei Abweichung und nach Abbruch kein neuer ohne «Erneut übertragen» oder neue Revision; Zuordnungsverlauf wird beendet, nicht gelöscht.
 - **Klären im Paket:** Einordnung von `clinic_device_job` gegenüber «No new general-purpose queue» im Bericht begründen.
 
 <a id="dm-02"></a>
@@ -391,7 +413,7 @@ Hot-Dateien: `templates/admin.html` und `static/js/app.modular.js` nur in DM-05.
 <a id="dm-03"></a>
 ### DM-03 – Admin-API, Audit, Rechte · M
 
-- **Ziel:** Geräte lesen und bearbeiten, Zuordnung, Vorgaben, PIN und Kennwort setzen (nur schreiben), Aufträge erzeugen und abbrechen, Stationen registrieren und sperren, Teamleitungs-Leseansicht.
+- **Ziel:** Geräte lesen und bearbeiten, Zuordnung, Vorgaben, Kennwort setzen (nur schreiben), Aufträge erzeugen und abbrechen, Stationen registrieren und sperren, Teamleitungs-Leseansicht.
 - **Dateien:** `src/clinic/routes_device_admin.py` (neu, Präfix `/api/clinic/v1/admin/devices`), `src/services/audit.py` (`EVENTS`), Registrierung in `src/app.py`.
 - **Tests:** `tests/clinic/test_device_admin_api.py` (neu): Rechte je Rolle, CSRF, Revisionsschutz, kein Geheimnis in einer Antwort oder im Audit; `tests/test_audit_log_coverage.py` mit neuen Markern.
 
@@ -454,7 +476,7 @@ Hot-Dateien: `templates/admin.html` und `static/js/app.modular.js` nur in DM-05.
 |---|---|---|---|
 | L1 | Modell (Typschild, Gerätemenü), Gerätesoftware-Version (Gerätemenü), USB-Kennung und PnP-Instanz-ID im Gerätemanager, Massenspeichermodus ja/nein, Laufwerk und Ordnerstruktur (nur Namen) | Modell und Version eindeutig; Entscheid, ob LFH96x0 oder DPM8000-Serie | Foto Typschild, Bildschirmfoto Gerätemanager und Gerätemenü |
 | L2 | Vorhandene Herstellerwerkzeuge und Lizenzen in der Klinik (SpeechExec, Remote Device Manager, Konfigurationsassistent) | Liste mit Version und Lizenzart | Protokollzeile, Bildschirmfoto «Info» |
-| L3 | Offizielles Benutzerhandbuch des Modells: welche Einstellungen, welche Dateien auf dem Gerät, welcher Ablauf für Gerätesoftware, welcher Rücksetzweg | Seitenangaben für Autorenliste, PIN, Verschlüsselung, Energiesparen, Gerätesoftware | Seitenverweise im Protokoll |
+| L3 | Offizielles Benutzerhandbuch des Modells: welche Einstellungen, welche Dateien auf dem Gerät, welcher Ablauf für Gerätesoftware, welcher Rücksetzweg | Seitenangaben für Autorenliste, Verschlüsselung, Energiesparen, Gerätesoftware | Seitenverweise im Protokoll |
 | L4 | Import mit dem bestehenden Agenten: freigegebene Quelle, synthetische Aufnahme («Test eins zwei drei»), Übertragung an Staging | `STORED`-Quittung, gleiche SHA-256 am Gerät und am Server | Quittungs-ID, Prüfsummen, Bildschirmfoto Importseite |
 | L5 | Ausgangszustand lesen: Einstellungen im Gerätemenü oder mit dem Herstellerwerkzeug, nur lesen | Vollständige Liste der lesbaren Einstellungen als Ausgangszustand (BT-IMP-009 «dokumentierter Ausgangszustand») | Bildschirmfotos, Tabelle im Protokoll |
 | L6 | Rücksetzweg laut Handbuch bestimmen, nicht ausführen | Dokumentierter Weg vorhanden oder nicht; ohne ihn keine Schreibtests | Seitenverweis |
@@ -470,7 +492,7 @@ Ergebnis des Labors: Modell und Weg (A, B oder C) je Einstellung, Fähigkeitsmat
 
 ## 5. Anpassungsvorschlag für Regeln und Konfliktregister
 
-Nur Vorschlag. Anwendung in [DM-00](#dm-00) nach Freigabe durch den Owner.
+Freigegeben und mit [DM-00](#dm-00) angewendet. Die Texte unten enthalten die Owner-Entscheide.
 
 ### 5.1 `AGENTS.md`, Abschnitt «Hard boundaries»
 
@@ -480,13 +502,13 @@ Heute:
 
 Vorschlag:
 
-> `apps/windows-import` holds the only local agents: the import agent and the device service. The import agent only imports dictation files from approved devices and folders, plus the narrow post-processing the spec allows. The device service only maintains approved Philips dictation devices (author list, PIN lock, recording encryption, power saving, firmware) through typed, signed device jobs that it pulls from the server, and only through manufacturer-documented interfaces (owner decisions O-WG-06 and O-WG-09, 2026-12-04). Neither agent records, plays, edits text, automates other applications, listens on a local port or runs generic commands. No reverse-engineered device protocols, no decompiled vendor code, no unknown HID reports. A firmware update needs an approved package, a lab-released model and the separate authorization of `clinic-spec/CLAUDE.md` §8.
+> `apps/windows-import` holds the only local agents: the import agent and the device service. The import agent only imports dictation files from approved devices and folders, plus the narrow post-processing the spec allows. The device service only maintains approved Philips dictation devices (author list, recording encryption, power saving, firmware; no PIN function) through typed, signed device jobs that it pulls from the server, and only through manufacturer-documented interfaces (owner decisions O-WG-06 and O-WG-09, 2026-12-04). The device settings profile is transferred automatically when an approved device is connected to a Südhang workstation, with an audit entry, a backup before, a comparison after and abort on error. Neither agent records, plays, edits text, automates other applications, listens on a local port or runs generic commands. No reverse-engineered device protocols, no decompiled vendor code, no unknown HID reports. A firmware update needs an approved package, a lab-released model and the separate authorization of `clinic-spec/CLAUDE.md` §8.
 
 ### 5.2 `clinic-spec/CLAUDE.md`
 
 §1, Satz 3 und 4, heute: «Die einzige lokale Projektanwendung ist `apps/windows-import`: Diktatdateien … abholen und sicher übertragen, inklusive eng begrenzter Importnachbearbeitung. Kein Mikrofon, Player, Texteditor, Hotkeydienst, Office-/Clipboard-/Fensterautomation, HID-Control, Firmwareflash oder Browser-to-localhost-Tunnel in diesem Agenten.»
 
-Vorschlag: «Die einzige lokale Projektanwendung ist `apps/windows-import` mit zwei Diensten: Der Import-Agent holt Diktatdateien von freigegebenen Philips-Geräten/Ordnern ab und überträgt sie sicher, inklusive eng begrenzter Importnachbearbeitung. Der Gerätedienst pflegt freigegebene Philips-Diktiergeräte (Autorenliste, PIN, Verschlüsselung, Energiesparen, Firmware) über typisierte, signierte Geräteaufträge des Servers und nur über herstellerdokumentierte Schnittstellen (Owner O-WG-06, O-WG-09 vom 4.12.2026). Kein Mikrofon, Player, Texteditor, Hotkeydienst, Office-/Clipboard-/Fensterautomation, allgemeine HID-Steuerung, unbekannte HID-Berichte oder Browser-to-localhost-Tunnel in diesen Diensten.»
+Angewendet: «Die einzige lokale Projektanwendung ist `apps/windows-import` mit zwei Diensten: Der Import-Agent holt Diktatdateien von freigegebenen Philips-Geräten/Ordnern ab und überträgt sie sicher, inklusive eng begrenzter Importnachbearbeitung. Der Gerätedienst pflegt freigegebene Philips-Diktiergeräte (Autorenliste, Aufnahmeverschlüsselung, Energiesparen, Firmware; keine PIN-Funktion) über typisierte, signierte Geräteaufträge des Servers und nur über herstellerdokumentierte Schnittstellen (Owner O-WG-06, O-WG-09 vom 4.12.2026). Die Vorgabe wird automatisch übertragen, sobald ein freigegebenes Gerät an einem Südhang-Arbeitsplatz angeschlossen wird: mit Audit, Sicherung vorher, Vergleich nachher und Abbruch bei Fehler. Kein Mikrofon, Player, Texteditor, Hotkeydienst, Office-/Clipboard-/Fensterautomation, allgemeine HID-Steuerung, unbekannte HID-Berichte oder Browser-to-localhost-Tunnel in diesen Diensten.»
 
 §8, letzter Satz: unverändert lassen. «kein Firmwareflash … ohne separate Autorisierung» bleibt die Schranke für DM-09.
 
@@ -498,7 +520,7 @@ Neuer Eintrag in `clinic-spec/planning/conflicts-resolved.json`:
 {
   "id": "C4-19",
   "conflict": "V4-005/V4-010 und §1: Agent nur Import, kein HID-Control, kein Firmwareflash vs. Owner O-WG-06/O-WG-09: Ploudrli übernimmt die Gerätepflege über den Windows-Client.",
-  "binding_resolution": "Getrennter Gerätedienst in apps/windows-import neben dem unveränderten Import-Agenten. Nur typisierte, signierte Geräteaufträge (Einstellungen lesen, Vorgabe übertragen, Firmware aktualisieren), Pull über HTTPS mit mTLS, keine allgemeinen Befehle, kein Listener. Nur herstellerdokumentierte Schnittstellen; keine Schutzumgehung, kein Reverse Engineering. Firmware nur mit freigegebenem Paket, laborfreigegebenem Modell und separater Autorisierung nach §8. WG-IMP-009/010 bleiben open bis BT-IMP-009/010 am echten Gerät bestanden sind.",
+  "binding_resolution": "Getrennter Gerätedienst in apps/windows-import neben dem unveränderten Import-Agenten. Nur typisierte, signierte Geräteaufträge (Einstellungen lesen, Vorgabe übertragen, Firmware aktualisieren), Pull über HTTPS mit mTLS, keine allgemeinen Befehle, kein Listener. Nur herstellerdokumentierte Schnittstellen; keine Schutzumgehung, kein Reverse Engineering. Owner 4.12.2026: Die Vorgabe wird automatisch übertragen, sobald ein Gerät an einem Südhang-Arbeitsplatz angeschlossen wird (Audit, Sicherung vorher, Vergleich nachher, Abbruch bei Fehler); keine PIN-Funktion, keine PIN-Felder und keine PIN-Speicherung. Firmware nur mit freigegebenem Paket, laborfreigegebenem Modell und separater Autorisierung nach §8. WG-IMP-009/010 bleiben open bis BT-IMP-009/010 am echten Gerät bestanden sind.",
   "area": "Geräte/Importagent",
   "authority": "latest_user_request_plus_retained_safety_constraints",
   "status": "binding_user_decision_lab_validation_pending"
@@ -507,12 +529,12 @@ Neuer Eintrag in `clinic-spec/planning/conflicts-resolved.json`:
 
 Änderung in `clinic-spec/planning/web-parity-gaps.json`, nur das Feld `permitted_web_route`, `status` bleibt `open`:
 
-- WG-IMP-009: «Geräteinventar und Soll/Ist im Web; Autorenliste/PIN/Verschlüsselung/Energiesparen über den Gerätedienst des Windows-Clients mit typisierten, signierten Aufträgen und herstellerdokumentierter Schnittstelle (C4-19). Kein WebHID-Schreibweg ohne Herstellervertrag.»
+- WG-IMP-009: «Geräteinventar und Soll/Ist im Web; Autorenliste/Aufnahmeverschlüsselung/Energiesparen über den Gerätedienst des Windows-Clients mit typisierten, signierten Aufträgen und herstellerdokumentierter Schnittstelle (C4-19). Automatische Übertragung der Vorgabe beim Anschliessen an einem Südhang-Arbeitsplatz mit Audit, Sicherung vorher, Vergleich nachher und Abbruch bei Fehler. Keine PIN-Funktion (Owner 4.12.2026); die PIN-Teilklausel bleibt offen. Kein WebHID-Schreibweg ohne Herstellervertrag.»
 - WG-IMP-010: «Firmwarekatalog, Pakete und Versionsvergleich im Web; Aktualisierung nur über den Gerätedienst mit freigegebenem Paket, laborfreigegebenem Modell und separater Autorisierung (C4-19, §8).»
 
 Folgeänderungen in DM-00: Tabellenzeilen PAR-IMP-009/010 in `docs/11_Paritaet_und_Webgrenze.md`, Absatz «Quellenpflege ist keine Gerätesteuerung» in `docs/04_Geraete_BYOD.md`, Satz «er ist kein Remote-Managementprodukt» in `docs/12_Webclient_und_Importagent.md` mit Verweis auf C4-19. `requirements.json` (V4-005, V4-010) bleibt unverändert; der Vorrang des Registers gilt nach §2.
 
-Kein Eintrag in `owner-scope-deviations.json`: Die Entscheide erweitern den Umfang, sie verzichten auf keine Klausel.
+O-WG-06 und O-WG-09 erweitern den Umfang. OQ-4 (keine PIN) lässt dagegen die Teilklausel «PIN/Sperrregeln» von PAR-IMP-009 weg. Der Eintrag in `owner-scope-deviations.json` gehört nicht zu DM-00 und ist noch offen.
 
 ### 5.4 Tests bei der Grenzänderung
 
@@ -529,8 +551,8 @@ Kein Eintrag in `owner-scope-deviations.json`: Die Entscheide erweitern den Umfa
 | Risiko | Wirkung | Massnahme |
 |---|---|---|
 | Patientendaten auf dem Gerät | Aufnahmen auf dem Gerät sind Gesundheitsdaten | Geräteverwaltung liest und überträgt keine Aufnahmeinhalte; Ist-Bericht nur Einstellungen; Gerätesoftware erst nach `STORED` aller Aufnahmen; Labor nur mit synthetischen Aufnahmen. |
-| PIN oder Kennwort gelangt nach aussen | Gerät oder Aufnahmen ungeschützt | Verschlüsselt gespeichert, nie angezeigt, nie im Browserstorage, in der URL, im Log oder im Audit; nur in der Claim-Antwort über mTLS. |
-| Vergessene oder falsche PIN | Person kann nicht diktieren | PIN je Gerät, Zurücksetzen nur durch die IT nach Handbuchweg; zuerst ein Pilotgerät; Persona-Brainstorm zur Alltagswirkung. |
+| Kennwort gelangt nach aussen | Aufnahmen ungeschützt | Verschlüsselt gespeichert, nie angezeigt, nie im Browserstorage, in der URL, im Log oder im Audit; nur in der Claim-Antwort über mTLS. |
+| Automatische Übertragung verteilt eine falsche Vorgabe | Geräte erhalten falsche Einstellungen | Sicherung vorher, Vergleich nachher, Abbruch bei Fehler, kein automatischer neuer Versuch; zuerst ein Pilotgerät; Rückweg über `before_state_id`. |
 | Verschlüsselung ohne Schlüssel am Server | Importierte Aufnahmen nicht lesbar | Verschlüsselung erst nach L8; Kennwort zentral; Probe-Import nach jeder Änderung. |
 | Gerät nach Gerätesoftware unbrauchbar | Ausfall des Geräts | Nur freigegebene Pakete mit Prüfsumme; Labor, Pilot, Gruppe; Sicherungen nach [3.6](#36-ablauf-gerätesoftware-aktualisieren); Ersatzgerät bereithalten; Herstellersupport als Wiederherstellung. |
 | Gerätesoftware mit bekanntem Fehler | Fehlfunktion im Alltag | Freigabe je Version; bekannte Fehler aus den Herstellerhinweisen sperren die Version. |

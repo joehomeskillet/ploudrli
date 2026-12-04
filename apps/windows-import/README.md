@@ -38,6 +38,8 @@ On Windows, a path segment that is a generated 8.3 alias is refused: all capital
 
 No microphone or audio capture, no playback, no text editor, no hotkey registration, no clipboard, no Office or window automation, no SendInput, no HID control, no firmware flashing, no local HTTP or WebSocket listener, no process execution, no generic execute or open-file command, no browser-to-localhost tunnel. Tests scan the `src` tree for forbidden fragments and the metadata of both built assemblies for process, socket, pipe, native-interop, registry and assembly-loader references.
 
+These prohibitions apply to the import agent. Device maintenance belongs to a separate, planned Ploudrli device service (not built yet) under conflict register C4-19; see the [device management plan](../../clinic-spec/planning/device-management-plan.md).
+
 ## Build and test
 
 ```
