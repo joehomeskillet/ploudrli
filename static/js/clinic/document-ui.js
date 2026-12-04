@@ -322,7 +322,7 @@ export const DictationDocument = {
     </template>
     <p v-if="doc && data.may_export === false" id="oc-source-rights" class="hint">Sie dürfen dieses Dokument ansehen. Das Exportieren ist für Ihr Konto nicht freigegeben.</p>
     <OpenCloudSaveDialog v-if="doc && cloudReady && data.may_export !== false" ref="cloudDialog" :client="client" :dictation-id="dictationId"
-      :version="doc.id" :source-title="label" :basis="basis" :suggested-name="cloudFilename" :dirty="dirty"
+      :version="doc.id" :source-title="label" :basis="basis" :suggested-name="cloudFilename" :dirty="dirty" :released="doc.released"
       @edit="$nextTick(() => $el.querySelector('textarea')?.focus())" @refresh="reload()" />
   </template>
 </section>`,
