@@ -357,7 +357,7 @@ describe('post-recording review and mobile delivery', () => {
         expect(source()).not.toContain('Ans Sekretariat senden Sie am Schreibplatz.');
         expect(source()).not.toContain("'Versand am Schreibplatz'");
         expect(source()).toContain('<SavedSummary v-if="client && m.created && (recorderOnly || !m.privateTake)"');
-        expect(source()).toContain('<div v-if="recorderOnly || !m.privateTake" class="recorder-complete-actions recorder-review-bar">');
+        expect(source()).toContain('<div v-if="recorderOnly || !m.privateTake" class="recorder-complete-actions">');
     });
 
     it('labels the send button the same before and after the target loads (owner Q-UX-PANEL B9)', () => {

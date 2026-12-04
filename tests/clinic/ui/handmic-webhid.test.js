@@ -140,6 +140,29 @@ function recordingFixture(hid, options = {}) {
 const ledReport = (red) => Uint8Array.of(2, 0, 0, 0, 0, 0, red, 0, 0);
 
 describe('P-257 compose controllers (synthetic HID reports)', () => {
+    it.each([false, true])('keeps the no-WebHID keyboard hint only with desktop controls (touch: %s)', async (touch) => {
+        const { c } = recordingFixture(undefined, { usesTouch: () => touch });
+        try {
+            expect(c.model().handmic.message).toBe(touch ? ''
+                : 'Handmikrofon inaktiv. Handmikrofon hier nicht verfügbar. Verwenden Sie die Tastatur.');
+        } finally {
+            await c.dispose();
+        }
+    });
+
+    it('keeps pairing and feedback for a supported handmic with touch controls', async () => {
+        const { hid } = fixture({ model: 3700 });
+        const { c } = recordingFixture(hid, { usesTouch: () => true });
+        try {
+            expect(c.model().handmic).toMatchObject({ available: true, canPair: true, message: '' });
+            await c.handmic.pair();
+            expect(c.model().handmic).toMatchObject({ available: true, canPair: false });
+            expect(c.model().handmic.message).not.toBe('');
+        } finally {
+            await c.dispose();
+        }
+    });
+
     it.each([true, false])('starts a report by handmic only when one-button routing is available (%s)', async (routable) => {
         const { hid, report } = fixture({ model: 3700 });
         const { c, recorder } = recordingFixture(hid, {

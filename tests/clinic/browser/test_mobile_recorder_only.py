@@ -181,10 +181,11 @@ def test_recorder_replaces_open_recordings_panel(browser, app_base, role_states,
 def test_pause_leave_resume_and_send(browser, mobile_send_server, size, theme):
     app_base = mobile_send_server
     with browser.browser_type.launch(executable_path=os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE") or None,
-                                    args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"]) as capture_browser:
+                                    args=["--no-sandbox", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"]) as capture_browser:
         state = support.login(capture_browser, app_base, support.ROLES["author"])
         with capture_browser.new_context(storage_state=state, **context_options(size, theme)) as context:
             context.add_init_script(support.theme_init_script(theme))
+            context.add_init_script("Object.defineProperty(navigator, 'hid', { value: undefined })")
             page = context.new_page()
             page.goto(app_base)
             support._wait_loading_overlay_gone(page)
@@ -194,6 +195,7 @@ def test_pause_leave_resume_and_send(browser, mobile_send_server, size, theme):
             expect(page.get_by_test_id("rec-start").get_by_role("radio")).to_be_checked()
             start = page.get_by_test_id("rec-begin")
             expect(start).to_be_enabled()
+            expect(page.get_by_test_id("handmic-status")).to_have_count(0)
             home = page.get_by_role("button", name="Aufnahmen – Zu meinen offenen Aufnahmen", exact=True)
             assert_symbol_button(home, "Aufnahmen – Zu meinen offenen Aufnahmen", "i.fa-arrow-left[aria-hidden=true]", "Aufnahmen")
             destination = page.get_by_text("Geht nach dem Speichern automatisch an: Schreibdienst V860", exact=True)
@@ -207,6 +209,8 @@ def test_pause_leave_resume_and_send(browser, mobile_send_server, size, theme):
             pause = page.get_by_test_id("rec-pause")
             expect(pause).to_be_visible()
             expect(page.get_by_role("heading", name="Aufnahme läuft")).to_be_visible()
+            expect(page.get_by_test_id("handmic-status")).to_have_count(0)
+            expect(page.get_by_text("Aufnahmedauer", exact=True)).to_be_visible()
             assert_symbol_button(pause, "Pause", "svg[aria-hidden=true][focusable=false]", "Pause")
             expect(page.get_by_test_id("rec-stop")).to_have_text("Aufnahme beenden")
             page.wait_for_function("document.querySelector('[data-testid=elapsed]').textContent !== '00:00'")
@@ -237,6 +241,7 @@ def test_pause_leave_resume_and_send(browser, mobile_send_server, size, theme):
             target = page.get_by_test_id("saved-routing")
             expect(target).to_be_visible()
             expect(target).to_have_text("Beim Sekretariat eingegangen")
+            expect(page.get_by_test_id("saved-destination")).to_have_text("Versandziel: Schreibdienst V860")
             expect(page.get_by_test_id("rec-send")).to_have_count(0)
             expect(page.get_by_test_id("open-created")).to_have_count(0)
             expect(page.get_by_test_id("clinic-correction-view")).to_have_count(0)

@@ -216,6 +216,8 @@
 .v8-ui .recorder-signal-active .recorder-meter>span{block-size:4px}
 .v8-ui .recorder-elapsed{font-size:clamp(48px,8vw,60px);font-variant-numeric:tabular-nums;line-height:1.15;letter-spacing:.02em}
 .v8-ui .recorder-capture-summary{display:flex;align-items:center;justify-content:center;gap:var(--ui-space-4)}
+.v8-ui .recorder-capture-time{display:grid;justify-items:center;font-size:.875rem;color:var(--ui-text-muted)}
+.v8-ui .recorder-capture-time .recorder-elapsed{color:var(--ui-text)}
 .v8-ui .recorder-capture-choices{font-size:.875rem;text-align:start;color:var(--ui-text-muted)}
 .v8-ui .recorder-capture-choices p{margin:0}
 .v8-ui .recorder-list-type{color:var(--ui-text-muted)}
@@ -243,8 +245,9 @@
 .v8-ui .recorder-complete{text-align:center;justify-items:center;max-inline-size:36rem;margin-inline:auto;padding:var(--ui-space-4) 0;overflow-wrap:anywhere}
 .v8-ui .recorder-complete :is(h1,h2,p){margin:0}
 .v8-ui .recorder-complete h2{font-size:clamp(25px,4vw,34px);font-weight:600}
+.v8-ui .recorder-complete .clinic-saved-summary{font-size:.875rem;hyphens:auto}
 .v8-ui .recorder-check{display:grid;place-items:center;inline-size:5.625rem;block-size:5.625rem;border-radius:50%;background:var(--ui-success-bg);color:var(--ui-success)}
-.v8-ui .recorder-complete-actions{display:grid;gap:var(--ui-space-2);inline-size:min(100%,27.5rem)}
+.v8-ui .recorder-complete-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ui-space-2);inline-size:min(100%,27.5rem);padding-block-end:env(safe-area-inset-bottom)}
 .v8-ui .recorder-complete-actions .button,.v8-ui .clinic-report-send .button{min-block-size:48px}
 .v8-ui .recorder-complete-progress{inline-size:100%;block-size:3px;margin-block-start:var(--ui-space-2);background:var(--ui-success)}
 .v8-ui .clinic-report-send{display:grid;gap:var(--ui-space-2);padding:var(--ui-space-4);margin-block:var(--ui-space-4);border:1px solid var(--line);border-radius:8px;background:var(--surface);overflow-wrap:anywhere}
