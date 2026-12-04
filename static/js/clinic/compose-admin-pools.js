@@ -29,7 +29,7 @@
  * package passes a userClient that reaches it, as for accounts-ui.js.
  */
 
-import { adminListComponents } from './admin-list.js';
+import { adminListComponents, useAdminFormDialog } from './admin-list.js';
 import { createPoolsStore } from './pools-ui.js';
 import { createAccountsAdmin } from './accounts-ui.js';
 import { surfaceFor } from './tokens.js';
@@ -185,6 +185,7 @@ export function createAdminPoolsController(options) {
         search: '',
         filter: '',
         createOpen: false,
+        detailOpen: false, // the edit dialog of the selected pool
     });
     const poolsView = reactive({ status: 'idle', revision: null, pools: { author: [], staff: [] }, pendingRemoval: null, failedWrite: null, message: '' });
     const store = createPoolsStore(client, (next) => Object.assign(poolsView, next));
@@ -473,6 +474,23 @@ export function createAdminPoolsController(options) {
         store.cancelRemoval();
     }
 
+    function openDetail(id) {
+        select(id);
+        state.detailOpen = true;
+    }
+
+    /** Escape or close in the edit dialog: an open question closes first, then the dialog. */
+    function closeDetail(force) {
+        if (!force && state.confirmDeactivate) { cancelDeactivate(); return; }
+        if (!force && poolsView.pendingRemoval) { cancelRemoval(); return; }
+        state.detailOpen = false;
+        select(null);
+    }
+
+    function closeCreate() {
+        state.createOpen = false;
+    }
+
     /** Esc cancels an open confirmation; returns true when handled. */
     function onKey(event) {
         if (!event || event.key !== 'Escape') return false;
@@ -494,7 +512,7 @@ export function createAdminPoolsController(options) {
     return {
         state, poolsView, store, accounts, text: TEXT,
         load: () => load(), select, create, rename, saveValidity, requestDeactivate, cancelDeactivate, confirmDeactivate, reactivate,
-        addMember, requestRemoval, confirmRemoval, cancelRemoval, onKey, dispose,
+        addMember, requestRemoval, confirmRemoval, cancelRemoval, openDetail, closeDetail, closeCreate, onKey, dispose,
         canManageRoles, memberRole, setLead, changeLead,
         rows, members, results, selected, searchAvailable, memberNames, visibleRows, stats, countText,
         pendingRemovalName: () => (poolsView.pendingRemoval ? nameOf(poolsView.pendingRemoval.userId) : ''),
@@ -509,16 +527,14 @@ export function createAdminPoolsController(options) {
 const ICON = (path) => '<svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' + path + '"/></svg>';
 const ICONS = Object.freeze({
     edit: ICON('m15 4 5 5M4 20l4-1L21 6l-4-4L4 15z'),
-    restart: ICON('M3 11a9 9 0 1 1 2 7M3 4v7h7'),
 });
 
 export const ADMIN_POOLS_TEMPLATE = `
 <section class="clinic-admin-pools-view v8-page v8-admin-page cadm-list" data-admin-blueprint="ABP-01" data-testid="clinic-admin-pools-view" aria-labelledby="cap-title" @keydown="c.onKey($event)">
   <admin-page-header :title="c.text.title" title-id="cap-title">
     <template #actions>
-      <button v-if="c.state.status === 'ready'" type="button" class="btn"
-        :class="c.state.createOpen ? 'btn--ghost' : 'btn--primary'" data-testid="create-open"
-        :aria-expanded="c.state.createOpen" @click="c.state.createOpen = !c.state.createOpen; $nextTick(() => $refs.createName?.focus())">{{ c.text.create }}</button>
+      <button v-if="c.state.status === 'ready'" type="button" class="btn btn--primary" data-testid="create-open"
+        aria-haspopup="dialog" @click="c.state.createOpen = true">{{ c.text.create }}</button>
     </template>
   </admin-page-header>
   <p v-if="c.state.status === 'loading' || c.state.status === 'idle'" role="status" aria-live="polite" class="hint" data-testid="loading-state">{{ c.text.loading }}</p>
@@ -529,29 +545,36 @@ export const ADMIN_POOLS_TEMPLATE = `
   </div>
   <template v-else>
     <p class="sr-only">{{ c.text.keys }}</p>
-    <div v-if="c.state.message" role="alert" class="note warning" data-testid="message">
+    <div v-if="c.state.message && !c.state.createOpen && !c.state.detailOpen" role="alert" class="note warning" data-testid="message">
       {{ c.state.message }}
       <button type="button" class="small" @click="c.load()">{{ c.text.reload }}</button>
     </div>
-    <section v-if="c.state.createOpen" class="cadm-section mb-4" :aria-label="c.text.create" data-testid="create-panel">
-      <form @submit.prevent="c.create()">
-        <div class="field">
-          <label for="cap-create-name">{{ c.text.createName }}</label>
-          <input id="cap-create-name" ref="createName" type="text" maxlength="100" autocomplete="off" v-model="c.state.createName">
+    <dialog ref="createDialog" class="clinic-dialog" aria-labelledby="cap-create-title" @cancel.prevent="cancelCreate()" @keydown.stop>
+      <form v-if="c.state.createOpen" :aria-label="c.text.create" data-testid="create-panel" @submit.prevent="c.create()">
+        <header class="clinic-dialog__head"><div class="clinic-dialog__titles"><h2 id="cap-create-title" class="clinic-dialog__title">{{ c.text.create }}</h2></div></header>
+        <div class="clinic-dialog__body">
+          <div class="clinic-dialog__field">
+            <label for="cap-create-name">{{ c.text.createName }}</label>
+            <input id="cap-create-name" ref="createName" type="text" maxlength="100" autocomplete="off" v-model="c.state.createName">
+          </div>
+          <div v-if="c.state.message" role="alert" class="clinic-dialog__error" data-testid="message">
+            {{ c.state.message }}
+            <button type="button" class="button" @click="c.load()">{{ c.text.reload }}</button>
+          </div>
         </div>
-        <div class="actions">
-          <button type="button" @click="c.state.createOpen = false">{{ c.text.cancel }}</button>
-          <button type="submit" class="primary" :disabled="c.state.busy">{{ c.text.create }}</button>
-        </div>
+        <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+          <button type="button" class="button" @click="c.closeCreate()">{{ c.text.cancel }}</button>
+          <button type="submit" class="button accent" :disabled="c.state.busy">{{ c.text.create }}</button>
+        </div></footer>
       </form>
-    </section>
+    </dialog>
     <section class="cadm-section" :aria-label="c.text.listLabel">
       <div class="filterbar cadm-list-filters">
         <div class="field search">
           <label for="cap-filter">{{ c.text.search }}</label>
           <input id="cap-filter" type="search" autocomplete="off" :placeholder="c.text.searchPlaceholder" v-model="c.state.filter" data-testid="pool-filter">
         </div>
-        <span class="tool-wrap"><button type="button" class="icon-button" :aria-label="c.text.resetFilter" :title="c.text.resetFilter" data-testid="pool-filter-reset" @click="c.state.filter = ''">${ICONS.restart}</button></span>
+        <button type="button" class="btn btn--ghost" data-testid="pool-filter-reset" @click="c.state.filter = ''">{{ c.text.resetFilter }}</button>
       </div>
       <p class="result-count" aria-live="polite" data-testid="pool-count">{{ c.countText() }}</p>
       <p v-if="!c.selected() && c.visibleRows().length" class="hint" data-testid="detail-panel">{{ c.text.noSelection }}</p>
@@ -575,7 +598,7 @@ export const ADMIN_POOLS_TEMPLATE = `
                 <button type="button" class="icon-button cap-open" :title="c.text.openDetails"
                         :aria-label="c.text.edit + ': ' + p.name"
                         :aria-current="c.state.selectedId === p.id ? 'true' : 'false'" :data-id="p.id"
-                        @click="c.select(p.id); $nextTick(() => $refs.details?.focus())">
+                        @click="c.openDetail(p.id)">
                    ${ICONS.edit}
                 </button>
               </td>
@@ -584,18 +607,24 @@ export const ADMIN_POOLS_TEMPLATE = `
         </table>
       </div>
     </section>
-    <aside v-if="c.selected()" class="grid equal mt-4" aria-labelledby="cap-detail-title" data-testid="detail-panel">
+    <dialog ref="detailDialog" class="clinic-dialog clinic-dialog--wide" aria-labelledby="cap-detail-title" @cancel.prevent="cancelDetail()" @keydown.stop>
+    <header class="clinic-dialog__head"><div class="clinic-dialog__titles"><h2 id="cap-detail-title" class="clinic-dialog__title">{{ c.selected() ? c.text.edit + ': ' + c.selected().name : c.text.edit }}</h2></div></header>
+    <div v-if="c.state.detailOpen && c.selected()" class="clinic-dialog__body">
+    <div v-if="c.state.message" role="alert" class="clinic-dialog__error" data-testid="message">
+      {{ c.state.message }}
+      <button type="button" class="button" @click="c.load()">{{ c.text.reload }}</button>
+    </div>
+    <aside class="grid equal" aria-labelledby="cap-detail-title" data-testid="detail-panel">
       <section class="cadm-section" :key="c.state.selectedId">
-        <h2 id="cap-detail-title" ref="details" tabindex="-1">{{ c.selected().name }}</h2>
         <form class="field-grid" @submit.prevent="c.rename()">
           <div class="field full">
             <label for="cap-rename">{{ c.text.nameLabel }}</label>
             <input id="cap-rename" type="text" maxlength="100" autocomplete="off" v-model="c.state.renameName">
           </div>
-          <div class="actions full"><button type="submit" :disabled="c.state.busy">{{ c.text.rename }}</button></div>
+          <div class="actions full"><button type="submit" class="button" :disabled="c.state.busy">{{ c.text.rename }}</button></div>
         </form>
         <details>
-          <summary>Weitere Einstellungen</summary>
+          <summary>Gültigkeit und Nutzung</summary>
           <fieldset class="cadm-fieldset mt-3">
             <legend>{{ c.text.validity }}</legend>
             <div class="field-grid">
@@ -608,7 +637,7 @@ export const ADMIN_POOLS_TEMPLATE = `
                 <input id="cap-valid-to" type="datetime-local" v-model="c.state.validTo">
               </div>
             </div>
-            <div class="actions"><button type="button" :disabled="c.state.busy" @click="c.saveValidity()">{{ c.text.saveValidity }}</button></div>
+            <div class="actions"><button type="button" class="button" :disabled="c.state.busy" @click="c.saveValidity()">{{ c.text.saveValidity }}</button></div>
           </fieldset>
           <section class="mt-3" aria-labelledby="cap-usage-title" data-testid="usage">
             <h3 id="cap-usage-title">{{ c.text.usage }}</h3>
@@ -621,21 +650,21 @@ export const ADMIN_POOLS_TEMPLATE = `
           </section>
         </details>
         <div class="actions">
-          <button v-if="c.selected().active" type="button" class="danger" :disabled="c.state.busy" data-testid="deactivate" @click="c.requestDeactivate()">{{ c.text.deactivate }}</button>
-          <button v-else type="button" :disabled="c.state.busy" data-testid="reactivate" @click="c.reactivate()">{{ c.text.reactivate }}</button>
+          <button v-if="c.selected().active" type="button" class="button danger" :disabled="c.state.busy" data-testid="deactivate" @click="c.requestDeactivate()">{{ c.text.deactivate }}</button>
+          <button v-else type="button" class="button" :disabled="c.state.busy" data-testid="reactivate" @click="c.reactivate()">{{ c.text.reactivate }}</button>
         </div>
         <div v-if="c.state.confirmDeactivate" role="alertdialog" aria-modal="false" aria-labelledby="cap-deact-title" class="note warning" data-testid="deactivate-confirm">
           <p id="cap-deact-title"><strong>{{ c.text.confirmDeactivate }}</strong></p>
           <p>{{ c.text.usageOpen }}: {{ c.state.usage ? c.state.usage.openDictations : 0 }}</p>
           <p>{{ c.text.deactivateNote }}</p>
           <div class="actions">
-            <button type="button" class="small" @click="c.cancelDeactivate()">{{ c.text.cancel }}</button>
-            <button type="button" class="small primary" @click="c.confirmDeactivate()">{{ c.text.deactivateYes }}</button>
+            <button type="button" class="button" @click="c.cancelDeactivate()">{{ c.text.cancel }}</button>
+            <button type="button" class="button accent" @click="c.confirmDeactivate()">{{ c.text.deactivateYes }}</button>
           </div>
         </div>
       </section>
       <section class="cadm-section" aria-labelledby="cap-members-title">
-        <h2 id="cap-members-title">{{ c.text.members }}</h2>
+        <h3 id="cap-members-title">{{ c.text.members }}</h3>
         <ul :aria-label="c.text.members" data-testid="member-list" style="list-style: none; margin: 0; padding: 0">
           <li v-if="!c.members().length" class="hint">{{ c.text.noMembers }}</li>
           <li v-for="m in c.members()" :key="m.id" style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0">
@@ -649,14 +678,14 @@ export const ADMIN_POOLS_TEMPLATE = `
               <small v-if="!['lead', 'member'].includes(c.memberRole(m.id))">{{ c.text.roleUnavailable }}</small>
             </label>
             <span v-else-if="c.memberRole(m.id) === 'lead'">{{ c.text.lead }}</span>
-            <button type="button" class="small" :disabled="c.state.busy" :aria-label="c.text.removeMember + ': ' + m.name" :title="c.text.removeMember" @click="c.requestRemoval(m.id)">&times;</button>
+            <button type="button" class="button" :disabled="c.state.busy" :aria-label="c.text.removeMember + ': ' + m.name" :title="c.text.removeMember" @click="c.requestRemoval(m.id)">&times;</button>
           </li>
         </ul>
         <div v-if="c.poolsView.pendingRemoval" role="alertdialog" aria-modal="false" aria-labelledby="cap-rm-title" class="note warning" data-testid="remove-confirm">
           <p id="cap-rm-title"><strong>{{ c.text.confirmRemove }} {{ c.pendingRemovalName() }}</strong></p>
           <div class="actions">
-            <button type="button" class="small" @click="c.cancelRemoval()">{{ c.text.cancel }}</button>
-            <button type="button" class="small primary" @click="c.confirmRemoval()">{{ c.text.confirmRemoveYes }}</button>
+            <button type="button" class="button" @click="c.cancelRemoval()">{{ c.text.cancel }}</button>
+            <button type="button" class="button accent" @click="c.confirmRemoval()">{{ c.text.confirmRemoveYes }}</button>
           </div>
         </div>
         <p v-if="!c.searchAvailable()" role="status" class="hint">{{ c.text.searchUnavailable }}</p>
@@ -667,12 +696,17 @@ export const ADMIN_POOLS_TEMPLATE = `
             <li v-if="!c.results().length" class="hint">{{ c.text.searchNone }}</li>
             <li v-for="a in c.results()" :key="a.id" style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0">
               <span>{{ a.username }}</span>
-              <button type="button" class="small" :disabled="c.state.busy" :aria-label="c.text.addMember + ': ' + a.username" @click="c.addMember(a.id)">{{ c.text.addMember }}</button>
+              <button type="button" class="button" :disabled="c.state.busy" :aria-label="c.text.addMember + ': ' + a.username" @click="c.addMember(a.id)">{{ c.text.addMember }}</button>
             </li>
           </ul>
         </div>
       </section>
     </aside>
+    </div>
+    <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+      <button type="button" class="button" @click="c.closeDetail(true)">Schliessen</button>
+    </div></footer>
+    </dialog>
     <div class="stats cadm-account-summary" data-testid="pool-stats">
       <div class="stat"><span>{{ c.text.statPools }}</span><strong>{{ c.rows().length }}</strong></div>
       <div class="stat"><span>{{ c.text.statActive }}</span><strong>{{ c.stats().active }}</strong></div>
@@ -699,7 +733,9 @@ export const AdminPoolsView = {
         const c = createAdminPoolsController({ client: props.client, userClient: props.userClient || undefined, currentUser: props.currentUser, reactive: V.reactive });
         if (typeof V.onMounted === 'function') V.onMounted(() => c.load());
         if (typeof V.onBeforeUnmount === 'function') V.onBeforeUnmount(() => c.dispose());
-        return { c };
+        const create = useAdminFormDialog(V, () => c.state.createOpen, () => c.closeCreate());
+        const detail = useAdminFormDialog(V, () => c.state.detailOpen && Boolean(c.selected()), () => c.closeDetail());
+        return { c, createDialog: create.dialog, cancelCreate: create.cancel, detailDialog: detail.dialog, cancelDetail: detail.cancel };
     },
 };
 

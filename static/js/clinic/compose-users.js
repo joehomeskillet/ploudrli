@@ -187,16 +187,16 @@ export const USERS_TEMPLATE = `
 <div class="clinic-users-view v8-page v8-admin-page cadm-list" data-admin-blueprint="ABP-01" data-testid="clinic-users-view">
   <admin-page-header :title="labels.title">
     <template #actions>
-      <button v-if="accounts.loaded && !state.denied && !state.forbidden && state.active !== 'statistics' && !(state.active === 'accounts' && accounts.draft?.mode === 'create')"
+      <button v-if="accounts.loaded && !state.denied && !state.forbidden && state.active !== 'statistics'"
         ref="createButton" type="button" class="btn"
-        :class="state.active === 'accounts' && accounts.draft ? 'btn--ghost' : 'btn--primary'"
+        :class="accounts.draft ? 'btn--ghost' : 'btn--primary'"
         :disabled="accounts.busy" @click="startCreate">Konto anlegen</button>
     </template>
   </admin-page-header>
   <p v-if="state.denied" role="alert" class="note burgundy">{{ labels.deniedAnonymous }}</p>
   <p v-else-if="state.forbidden" role="alert" class="note burgundy">{{ labels.denied }}</p>
   <template v-else>
-    <nav class="tabs" v-show="accounts.draft?.mode !== 'create'" :aria-label="labels.sections">
+    <nav class="tabs" :aria-label="labels.sections">
       <button v-for="s in sections" :key="s.id" type="button" :id="'usr-sec-' + s.id" class="cadm-tab"
         :aria-current="state.active === s.id ? 'true' : 'false'"
         @click="select(s.id)">{{ s.label }}</button>
@@ -217,7 +217,7 @@ export const USERS_TEMPLATE = `
       </div>
       <p v-if="(state.active === 'grants' || state.active === 'statistics') && state.selectedId === null" class="hint" role="status">{{ labels.pickUser }}</p>
       <component v-else :is="activeComponent" v-bind="activeProps" :key="state.epoch + ':' + state.active + ':' + state.selectedId"></component>
-      <div v-if="state.active === 'accounts' && accounts.draft?.mode !== 'create'" class="cadm-login-shortcut">
+      <div v-if="state.active === 'accounts'" class="cadm-login-shortcut">
         <label for="usr-login-account">Anmelderichtlinie für</label>
         <select id="usr-login-account" :value="state.selectedId ?? ''" @change="selectUser($event.target.value)">
           <option value="">Konto wählen</option>
@@ -226,12 +226,8 @@ export const USERS_TEMPLATE = `
         <button type="button" class="button" :disabled="state.selectedId === null || accounts.busy || (accounts.draft && accounts.draft.id !== state.selectedId)" @click="openLoginPolicy">{{ labels.identityLink }}</button>
       </div>
       <p v-if="state.active === 'grants'" class="hint">{{ labels.rolesNote }}</p>
-      <a v-if="state.active === 'accounts' && accounts.draft && accounts.draft.mode === 'edit'"
-         :href="'/admin#/system/audit?konto=' + encodeURIComponent(accounts.draft.id)" class="button">
-        Systemaktivität dieses Kontos
-      </a>
     </div>
-    <div v-if="accounts.loaded && state.active === 'accounts' && accounts.draft?.mode !== 'create'" class="stats cadm-account-summary" data-testid="user-stats">
+    <div v-if="accounts.loaded && state.active === 'accounts'" class="stats cadm-account-summary" data-testid="user-stats">
       <div class="stat"><span>{{ labels.statAccounts }}</span><strong>{{ stats.total }}</strong></div>
       <div class="stat"><span>{{ labels.statActive }}</span><strong>{{ stats.active }}</strong></div>
       <div class="stat"><span>{{ labels.statDisabled }}</span><strong>{{ stats.disabled }}</strong></div>

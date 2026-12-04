@@ -27,7 +27,7 @@ def _create(view, name):
     panel = _open_create(view)
     panel.get_by_label("Name des neuen Autorenpools").fill(name)
     with view.page.expect_response(lambda r: r.url.endswith("/pool-admin/pools") and r.request.method == "POST") as sent:
-        panel.get_by_role("button", name="Anlegen", exact=True).click()
+        panel.get_by_role("button", name="Autorenpool anlegen", exact=True).click()
     return sent.value
 
 

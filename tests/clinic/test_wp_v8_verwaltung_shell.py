@@ -142,6 +142,9 @@ def test_pools_authors_users_use_the_prototype_page_structure(live_server, brows
     created.locator(".tag").wait_for(state="visible", timeout=30000)
     created.locator(".icon-button").click()
     shell.locator("#cap-rename").wait_for(state="visible", timeout=30000)
+    # The edit form is a dialog: close it before the page filter is used again.
+    shell.get_by_role("button", name="Schliessen", exact=True).click()
+    expect(shell.locator("#cap-rename")).to_be_hidden()
     shell.locator("[data-testid=pool-filter]").fill("zzz-kein-treffer")
     shell.locator("[data-testid=filter-empty]").wait_for(state="visible", timeout=10000)
     shell.locator("[data-testid=pool-filter-reset]").click()
@@ -155,7 +158,7 @@ def test_pools_authors_users_use_the_prototype_page_structure(live_server, brows
     assert rows >= 2
     shell.locator("#authors-search").fill("w226typist")
     assert shell.locator("table tbody tr").count() == 1
-    shell.locator(".filterbar .icon-button").click()
+    shell.get_by_role("button", name="Filter zurücksetzen", exact=True).click()
     assert shell.locator("table tbody tr").count() == rows
     assert not js_errors, js_errors
 
@@ -250,9 +253,17 @@ def test_owned_page_heads_and_panels_survive_reloads(live_server, browser):
         expect(shell.locator(".pagehead h1")).to_have_count(1)
         assert shell.locator(".pagehead h1").bounding_box()["height"] > 20
         if view == "clinic-admin-commands":
-            command_form = shell.locator("details.command-editor")
-            expect(command_form.locator(".panel")).to_be_hidden()
-            command_form.locator("summary").click()
+            command_form = shell.locator("dialog.command-editor")
+            expect(command_form).to_be_hidden()
+            shell.get_by_role("button", name="Befehl anlegen").click()
+            expect(command_form).to_be_visible()
+            expect(command_form.locator(".v8-page")).to_be_visible()
+            # The former inline panel is the dialog body now; it keeps its inner spacing.
+            body = command_form.locator(".clinic-dialog__body")
+            assert body.evaluate("el => parseFloat(getComputedStyle(el).paddingTop)") > 0
+            command_form.get_by_role("button", name="Abbrechen").click()
+            expect(command_form).to_be_hidden()
+            continue
         panel = shell.locator(".panel").first
         expect(panel).to_be_visible()
         assert panel.evaluate("el => parseFloat(getComputedStyle(el).paddingTop)") > 0

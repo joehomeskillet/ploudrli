@@ -78,8 +78,8 @@ def test_settings_editor_closes_only_after_discarding_during_navigation(live_ser
     page, errors = _login(browser, base, ADMIN_EMAIL)
     settings_url = base + "/admin#/system/einstellungen"
     page.goto(settings_url)
-    page.locator("button").filter(has=page.locator(".fa-edit")).first.click()
-    editor = page.locator(".modal-overlay")
+    page.locator("[data-setting-edit]").first.click()
+    editor = page.locator('dialog.clinic-dialog[data-testid="setting-editor"]')
     value = editor.locator('input[type="number"]').first
     value.fill("17")
 
@@ -134,15 +134,17 @@ def test_account_form_has_one_primary_action(live_server, browser):
     expect(primary).to_have_text(["Konto anlegen"])
 
     create.click()
-    expect(primary).to_have_text(["Konto anlegen"])
+    # In the modal the dialog action is the one main action; the header action recedes (ADM-04, DM-06).
+    dialog = users.locator("dialog.clinic-dialog[open]")
+    expect(primary).to_have_count(0)
     form = users.get_by_role("form", name="Neues Konto")
-    expect(form.locator(".cadm-form__actions button")).to_have_text(["Konto anlegen", "Abbrechen"])
-    expect(create).to_have_count(1)
+    expect(form.locator(".cadm-form__actions button")).to_have_text(["Abbrechen", "Konto anlegen"])
+    expect(dialog.locator("button.accent")).to_have_text(["Konto anlegen"])
 
     users.get_by_role("button", name="Abbrechen", exact=True).click()
     expect(primary).to_have_text(["Konto anlegen"])
 
-def test_new_account_is_its_own_view(live_server, browser):
+def test_new_account_opens_as_dialog_and_keeps_the_page(live_server, browser):
     base, _ = live_server
     page, _ = _login(browser, base, ADMIN_EMAIL)
     page.set_viewport_size({"width": 1440, "height": 900})
@@ -152,10 +154,12 @@ def test_new_account_is_its_own_view(live_server, browser):
     expect(table).to_be_visible()
 
     users.get_by_role("button", name="Konto anlegen", exact=True).click()
-    expect(users.get_by_role("form", name="Neues Konto")).to_be_in_viewport()
-    expect(table).to_be_hidden()
-    expect(users.get_by_role("searchbox")).to_be_hidden()
-    expect(users.get_by_test_id("user-stats")).to_be_hidden()
+    expect(users.locator("dialog.clinic-dialog[open]")).to_have_count(1)
+    expect(users.locator("dialog.clinic-dialog[open]")).to_be_in_viewport()
+    expect(users.get_by_role("form", name="Neues Konto")).to_be_visible()
+    expect(table).to_be_visible()
+    expect(users.get_by_role("searchbox")).to_be_visible()
+    expect(users.get_by_test_id("user-stats")).to_be_visible()
 
     users.get_by_role("button", name="Abbrechen", exact=True).click()
     expect(table).to_be_visible()

@@ -471,6 +471,35 @@ describe('admin pools view: German labels, accessibility, hygiene', () => {
         expect(t).toContain('aria-labelledby="cap-title"');
     });
 
+    it('opens create and edit as dialogs with one header trigger and an Escape cancel (H-01, H-02, M-07, N-01)', async () => {
+        const t = ADMIN_POOLS_TEMPLATE;
+        expect(t).toMatch(/<dialog ref="createDialog" class="clinic-dialog"[^>]*@cancel\.prevent="cancelCreate\(\)"/);
+        expect(t).toMatch(/<dialog ref="detailDialog" class="clinic-dialog clinic-dialog--wide"[^>]*@cancel\.prevent="cancelDetail\(\)"/);
+        const create = t.slice(t.indexOf('<dialog ref="createDialog"'), t.indexOf('</dialog>'));
+        expect(create).toContain('id="cap-create-name"');
+        expect(create).toContain('class="button accent"');
+        const detail = t.slice(t.indexOf('<dialog ref="detailDialog"'), t.indexOf('</dialog>', t.indexOf('<dialog ref="detailDialog"')));
+        for (const id of ['cap-rename', 'cap-valid-from', 'cap-member-search']) expect(detail).toContain('id="' + id + '"');
+        expect(detail).toContain('data-testid="deactivate"');
+        expect(t.match(/data-testid="create-open"/g)).toHaveLength(1);
+        expect(t).toContain('class="btn btn--primary" data-testid="create-open"');
+        expect(t).not.toContain('Weitere Einstellungen');
+        expect(t).not.toContain('icon-button" :aria-label="c.text.resetFilter"');
+        expect(t).toContain('{{ c.text.resetFilter }}</button>');
+        // Escape: an open question closes first, then the dialog.
+        const c = createAdminPoolsController({ client: fakeClient() });
+        await c.load();
+        c.openDetail('s1');
+        expect(c.state.detailOpen).toBe(true);
+        c.state.confirmDeactivate = true;
+        c.closeDetail();
+        expect(c.state.confirmDeactivate).toBe(false);
+        expect(c.state.detailOpen).toBe(true);
+        c.closeDetail();
+        expect(c.state.detailOpen).toBe(false);
+        expect(c.state.selectedId).toBeNull();
+    });
+
     it('exports the registration contract', () => {
         const app = { component: vi.fn() };
         expect(registerAdminPoolsView(app)).toBe(app);
@@ -480,7 +509,7 @@ describe('admin pools view: German labels, accessibility, hygiene', () => {
 
     it('wires load and dispose to the lifecycle and drops its data on dispose', async () => {
         const hooks = { mounted: [], unmount: [] };
-        const Vue = { reactive: (o) => o, onMounted: (f) => hooks.mounted.push(f), onBeforeUnmount: (f) => hooks.unmount.push(f) };
+        const Vue = { reactive: (o) => o, ref: (v) => ({ value: v }), watch: () => {}, onMounted: (f) => hooks.mounted.push(f), onBeforeUnmount: (f) => hooks.unmount.push(f) };
         const client = fakeClient();
         const { c } = AdminPoolsView.setup({ client, userClient: null, vue: Vue });
         await hooks.mounted[0]();
@@ -504,7 +533,7 @@ describe('admin pools view: German labels, accessibility, hygiene', () => {
     it('imports only existing building blocks for existing functions', () => {
         const imports = source().match(/^import .* from '.*';$/gm);
         expect(imports).toEqual([
-            "import { adminListComponents } from './admin-list.js';",
+            "import { adminListComponents, useAdminFormDialog } from './admin-list.js';",
             "import { createPoolsStore } from './pools-ui.js';",
             "import { createAccountsAdmin } from './accounts-ui.js';",
             "import { surfaceFor } from './tokens.js';",

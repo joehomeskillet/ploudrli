@@ -270,4 +270,13 @@ describe('source rules', () => {
         expect(text).not.toMatch(/<button[^>]*><\/button>/);
         expect(readFileSync(new URL('../../../static/js/clinic/accounts-ui.js', import.meta.url), 'utf8')).toContain(':aria-label="labels.edit');
     });
+
+    it('keeps one create button, recedes it behind the open editor dialog and keeps the page visible (H-01, ADM-04)', () => {
+        const t = USERS_TEMPLATE;
+        expect(t.match(/>Konto anlegen<\/button>/g)).toHaveLength(1);
+        expect(t).toContain(":class=\"accounts.draft ? 'btn--ghost' : 'btn--primary'\"");
+        expect(t).not.toContain("accounts.draft?.mode === 'create'");
+        expect(t).not.toContain("accounts.draft?.mode !== 'create'");
+        expect(t).not.toContain('Systemaktivität dieses Kontos');
+    });
 });

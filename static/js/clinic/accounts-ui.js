@@ -21,6 +21,7 @@
 
 import { MISSING_POLICY_FILTER, PAGE_SIZE, readAccountPage, readDirectory } from './account-pages.js';
 import { confirmDialog } from '../modules/utils/dialogs.js';
+import { useAdminFormDialog } from './admin-list.js';
 
 export const LOGIN_POLICIES = ['local_only', 'local_and_entra', 'entra_only'];
 export const SELECTABLE_POLICIES = ['local_only'];
@@ -458,6 +459,11 @@ export const AccountsAdminPanel = {
         s() { return this.controller.state; },
         rows() { return this.s.table.users; },
     },
+    setup(props) {
+        // The editor opens as dialog.clinic-dialog; the page state stays the source (draft set = open).
+        const { dialog, cancel } = useAdminFormDialog(globalThis.Vue, () => props.controller.state.draft, () => props.controller.cancel());
+        return { dialog, cancelDialog: cancel };
+    },
     watch: {
         's.notice'(notice) {
             if (notice) this.$nextTick(() => this.$refs.notice?.focus());
@@ -532,7 +538,7 @@ export const AccountsAdminPanel = {
     </div>
   </header>
   <p v-if="!embedded" class="cadm-hint">{{ labels.noImplicitAccess }}</p>
-  <div v-if="s.error" role="alert" class="banner banner--danger">
+  <div v-if="s.error && !s.draft" role="alert" class="banner banner--danger">
     <span>{{ s.message }}</span>
     <button type="button" class="btn btn--sm btn--ghost" v-if="s.error === 'network' || s.error === 'UNKNOWN'" @click="controller.load()">{{ labels.reload }}</button>
   </div>
@@ -542,7 +548,7 @@ export const AccountsAdminPanel = {
     <output><code>{{ s.recoveryCode }}</code></output>
     <button type="button" class="btn btn--sm btn--ghost" @click="controller.dismissCode()">{{ labels.dismissCode }}</button>
   </div>
-  <div v-show="s.draft?.mode !== 'create' || !embedded" v-if="s.loaded" class="filterbar cadm-account-filters cadm-list-filters">
+  <div v-if="s.loaded" class="filterbar cadm-account-filters cadm-list-filters">
     <label class="field search"><span>Suche</span><input type="search" :value="query" @input="query = $event.target.value; browse()" placeholder="Benutzername oder E-Mail"></label>
     <label id="acc-role-filter" class="field"><span id="acc-role-label">Rolle</span><select aria-labelledby="acc-role-label" v-model="role" @change="browse()">
       <option value="">Alle Rollen</option><option value="is_admin">{{ labels.roleAdmin }}</option>
@@ -564,9 +570,9 @@ export const AccountsAdminPanel = {
       <optgroup label="Speicher"><option value="storage_used:desc">Grösster Speicherverbrauch</option><option value="storage_used:asc">Geringster Speicherverbrauch</option></optgroup>
     </select></label>
   </div>
-  <button v-if="s.loaded && filterActive && (!embedded || s.draft?.mode !== 'create')" type="button" class="btn btn--sm btn--ghost" @click="resetFilters">Filter zurücksetzen</button>
-  <p v-if="s.loaded && (rows.length || filterActive) && (!embedded || s.draft?.mode !== 'create')" role="status" class="hint">{{ s.table.total }} {{ s.table.total === 1 ? 'Konto' : 'Konten' }}</p>
-  <div v-if="rows.length" v-show="s.draft?.mode !== 'create' || !embedded" class="cadm-tablewrap cadm-tablewrap--stack">
+  <button v-if="s.loaded && filterActive" type="button" class="btn btn--sm btn--ghost" @click="resetFilters">Filter zurücksetzen</button>
+  <p v-if="s.loaded && (rows.length || filterActive)" role="status" class="hint">{{ s.table.total }} {{ s.table.total === 1 ? 'Konto' : 'Konten' }}</p>
+  <div v-if="rows.length" class="cadm-tablewrap cadm-tablewrap--stack">
     <table class="cadm-table cadm-table--stack cadm-account-table cadm-list-table" :aria-label="labels.list">
       <thead><tr>
         <th scope="col">{{ labels.username }}</th><th scope="col">{{ labels.email }}</th>
@@ -602,16 +608,21 @@ export const AccountsAdminPanel = {
       </tbody>
     </table>
   </div>
-  <p v-else-if="s.loaded && !s.tableLoading && (!embedded || s.draft?.mode !== 'create')" role="status" class="cadm-empty"
+  <p v-else-if="s.loaded && !s.tableLoading" role="status" class="cadm-empty"
     :data-list-state="s.accounts.length ? 'no-results' : 'empty'">{{ s.accounts.length ? 'Keine passenden Konten.' : labels.empty }}</p>
   <p v-else-if="s.loading" role="status" class="cadm-empty">{{ labels.loading }}</p>
-  <nav v-if="s.table.pages > 1 && (!embedded || s.draft?.mode !== 'create')" class="cadm-actions" aria-label="Kontenseiten">
+  <nav v-if="s.table.pages > 1" class="cadm-actions" aria-label="Kontenseiten">
     <button type="button" class="btn btn--sm btn--ghost" :disabled="s.tableLoading || s.table.page === 1" @click="browse(s.table.page - 1)">Zurück</button>
     <span aria-live="polite">Seite {{ s.table.page }} von {{ s.table.pages }}</span>
     <button type="button" class="btn btn--sm btn--ghost" :disabled="s.tableLoading || s.table.page >= s.table.pages" @click="browse(s.table.page + 1)">Weiter</button>
   </nav>
+  <dialog ref="dialog" class="clinic-dialog clinic-dialog--wide" aria-labelledby="acc-editor-title" @cancel.prevent="cancelDialog()">
   <form v-if="s.draft" class="cadm-editor" aria-labelledby="acc-editor-title" @submit.prevent="controller.confirm()" @keydown.esc.prevent="controller.cancel()" novalidate>
-    <h3 id="acc-editor-title" class="cadm-subtitle">{{ s.draft.mode === 'create' ? labels.createTitle : labels.editTitle + ': ' + s.base.username }}</h3>
+    <header class="clinic-dialog__head"><div class="clinic-dialog__titles">
+      <h2 id="acc-editor-title" class="clinic-dialog__title">{{ s.draft.mode === 'create' ? labels.createTitle : labels.editTitle + ': ' + s.base.username }}</h2>
+    </div></header>
+    <div class="clinic-dialog__body">
+    <div v-if="s.error" role="alert" class="banner banner--danger"><span>{{ s.message }}</span></div>
     <div class="cadm-form">
       <div class="cadm-field">
         <label for="acc-username">{{ labels.username }}</label>
@@ -649,7 +660,7 @@ export const AccountsAdminPanel = {
         </fieldset>
       </template>
       <details class="cadm-field--wide" :open="s.error === 'invalid_profile'">
-        <summary>Weitere Einstellungen</summary>
+        <summary>{{ s.draft.mode === 'edit' ? 'Limits und Nutzung' : 'Limits' }}</summary>
         <div class="cadm-form mt-3">
           <div v-for="limit in limits" :key="limit.key" class="cadm-field">
             <label :for="'acc-' + limit.key">{{ limit.label }}</label>
@@ -662,12 +673,15 @@ export const AccountsAdminPanel = {
           </div>
         </div>
       </details>
-      <div class="cadm-form__actions">
-        <button type="submit" class="btn btn--primary" :disabled="s.busy">{{ s.draft.mode === 'create' ? labels.create : embedded ? 'Speichern und schliessen' : labels.ok }}</button>
-        <button v-if="s.draft.mode === 'edit'" type="button" class="btn btn--ghost" :disabled="s.busy" @click="controller.apply()">{{ labels.apply }}</button>
-        <button type="button" class="btn btn--quiet" @click="controller.cancel()">{{ labels.cancel }}</button>
-      </div>
     </div>
+    <p v-if="s.draft.mode === 'edit'" class="cadm-hint"><a :href="'/admin#/system/audit?konto=' + encodeURIComponent(s.draft.id)" class="button">Systemaktivität dieses Kontos</a></p>
+    </div>
+    <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions cadm-form__actions">
+      <button type="button" class="button" @click="controller.cancel()">{{ labels.cancel }}</button>
+      <button v-if="s.draft.mode === 'edit'" type="button" class="button" :disabled="s.busy" @click="controller.apply()">{{ labels.apply }}</button>
+      <button type="submit" class="button accent" :disabled="s.busy">{{ s.draft.mode === 'create' ? labels.create : embedded ? 'Speichern und schliessen' : labels.ok }}</button>
+    </div></footer>
   </form>
+  </dialog>
 </section>`,
 };

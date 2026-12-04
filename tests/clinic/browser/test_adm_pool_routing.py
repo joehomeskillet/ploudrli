@@ -52,7 +52,7 @@ def test_admin_links_author_pool_to_staff_pool(browser, app_base, role_states):
 
         create.get_by_label("Name des neuen Autorenpools").fill(POOL_A)
         with page.expect_response(lambda r: r.url.endswith("/pool-admin/pools") and r.request.method == "POST") as made:
-            create.get_by_role("button", name="Anlegen", exact=True).click()
+            create.get_by_role("button", name="Autorenpool anlegen", exact=True).click()
         assert made.value.status == 201
         # No link yet, whatever the memberships are.
         routes = _card(view, POOL_A).get_by_test_id("author-pool-routes")
