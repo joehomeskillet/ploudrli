@@ -98,7 +98,7 @@ ENV_BACKED_SETTINGS: Dict[str, Tuple[str, Any, str, str]] = {
     'default_color_scheme': ('DEFAULT_COLOR_SCHEME', 'emerald', 'string', 'Color scheme for new accounts, and for the sign-in pages in a browser with no saved color scheme.'),
     'default_audio_player_position': ('DEFAULT_AUDIO_PLAYER_POSITION', 'top', 'string', 'Audio player position on the recording page for new accounts: top or bottom.'),
     'max_concurrent_uploads': ('MAX_CONCURRENT_UPLOADS', 3, 'integer', 'Maximum number of concurrent uploads.'),
-    'session_idle_timeout_minutes': ('SESSION_IDLE_TIMEOUT_MINUTES', 0, 'integer', 'Minutes without a request after which a browser session must sign in again. 0 means no idle timeout. API tokens are not affected.'),
+    'session_idle_timeout_minutes': ('SESSION_IDLE_TIMEOUT_MINUTES', 15, 'integer', 'Minutes without activity after which a browser session must sign in again. 0 means no idle timeout. API tokens are not affected.'),
     'api_query_tokens_enabled': ('API_QUERY_TOKENS_ENABLED', True, 'boolean', 'Whether an API token is accepted in the deprecated ?token= query parameter (GET and HEAD only). Off: a token is accepted in a header only.'),
     'sso_api_tokens_enabled': ('SSO_API_TOKENS_ENABLED', False, 'boolean', 'Whether SSO access tokens from allowed apps are accepted on the API and can be exchanged for API tokens.'),
     'sso_api_allowed_clients': ('SSO_API_ALLOWED_CLIENTS', '', 'string', 'Comma-separated OIDC client IDs whose access tokens are accepted (matched against aud or azp). Empty means none.'),

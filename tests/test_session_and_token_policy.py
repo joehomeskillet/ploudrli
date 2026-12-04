@@ -98,6 +98,7 @@ def test_defaults():
 
 
 def test_with_the_timeout_off_nothing_is_checked_or_written(world):
+    _timeout(0)
     client = _signed_in(world, last_activity=int(time.time()) - 10 * 24 * 3600)
     assert client.get(ACTIVE).status_code == 200
     fresh = _signed_in(world)

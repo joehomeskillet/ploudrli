@@ -1,11 +1,17 @@
 """Regression tests for the clinic's browser session policy."""
 
+from time import time
+from types import SimpleNamespace
+
+import pytest
 from flask import Flask, request
 
-from src.app import app
+from src.api import auth
+from src.app import app, db
 from src.clinic import identity
+from src.services import session_policy
 from src.utils.proxy import TrustedProxyMiddleware
-from test_wp_identity_login_wire import NEW_PASSWORD, PASSWORD, token, user
+from test_wp_identity_login_wire import NEW_PASSWORD, PASSWORD, login, token, user
 
 
 def test_forwarded_for_requires_a_trusted_peer(monkeypatch):
@@ -45,3 +51,61 @@ def test_activation_and_recovery_responses_are_not_stored(monkeypatch):
         'new_password': NEW_PASSWORD, 'confirmation': NEW_PASSWORD,
     }, headers={'X-CSRFToken': token(client)})
     assert response.status_code == 204 and response.headers['Cache-Control'] == 'no-store'
+
+
+@pytest.fixture
+def signed_in(monkeypatch):
+    monkeypatch.setitem(app.config, 'WTF_CSRF_ENABLED', True)
+    monkeypatch.delenv('SESSION_IDLE_TIMEOUT_MINUTES', raising=False)
+    clock = SimpleNamespace(now=int(time()))
+    monkeypatch.setattr(session_policy, 'time', SimpleNamespace(time=lambda: clock.now))
+    monkeypatch.setattr(auth, 'time', lambda: clock.now)
+    uid = user(password_hash=identity.hash_password(PASSWORD))
+    client = app.test_client()
+    assert login(client).status_code == 302
+    return client, clock, uid
+
+
+def test_recording_activity_renews_only_a_valid_session(signed_in):
+    client, clock, _ = signed_in
+    headers = {'X-CSRFToken': token(client)}
+    with app.app_context():
+        assert session_policy.idle_timeout_minutes() == 15
+
+    clock.now += 14 * 60
+    activity = '/api/user/media-activity'
+    response = client.post(activity, headers=headers)
+    assert response.status_code == 204 and response.mimetype == 'application/json'
+    clock.now += 14 * 60
+    assert client.get('/api/notifications/count').status_code == 200
+    clock.now += 60
+    assert client.post(activity, headers=headers).status_code == 401
+
+
+def test_absolute_session_limit_applies_during_activity(signed_in):
+    client, clock, _ = signed_in
+    headers = {'X-CSRFToken': token(client)}
+    for _ in range(47):
+        clock.now += 10 * 60
+        assert client.post('/api/user/media-activity', headers=headers).status_code == 204
+    clock.now += 10 * 60
+    assert client.post('/api/user/media-activity', headers=headers).status_code == 401
+
+
+def test_issuing_recovery_requires_recent_sign_in(signed_in):
+    client, clock, _ = signed_in
+    headers = {'X-CSRFToken': token(client)}
+    with app.app_context():
+        target = identity.create_local_user('recovery_target', 'recovery-target@example.invalid')
+        uid = target.id
+        code = identity.issue_recovery(uid, issued_by=uid, expected_version=1)
+        identity.complete_recovery(code.code, NEW_PASSWORD, purpose='activate_local')
+        version = db.session.get(identity.ClinicAccountPolicy, uid).version
+    payload = {'issue_recovery': True, 'expected_version': version}
+    path = f'/admin/users/{uid}'
+    clock.now += 301
+    response = client.put(path, json=payload, headers=headers)
+    assert response.status_code == 403 and response.json['code'] == 'recent_auth_required'
+    fresh = app.test_client()
+    assert login(fresh).status_code == 302
+    assert fresh.put(path, json=payload, headers={'X-CSRFToken': token(fresh)}).status_code == 201

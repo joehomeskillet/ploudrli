@@ -138,11 +138,25 @@ def clinic_recent_auth(policy):
             and 0 <= time() - authenticated_at <= 300)
 
 
+@auth_bp.post('/api/user/media-activity')
+@login_required
+def media_activity():
+    from src.services.session_policy import record_media_activity
+
+    csrf.protect()
+    record_media_activity()
+    return _no_store(make_response('', 204, {'Content-Type': 'application/json'}))
+
+
 def _clinic_sign_in(user, security_version):
+    from src.services.session_policy import LAST_ACTIVITY_KEY
+
     session.clear()
     session['_remember'] = 'clear'
     login_user(user, remember=False)
-    session.update(clinic_provider='local', clinic_security_version=security_version, clinic_reauth_at=time())
+    now = time()
+    session.update(clinic_provider='local', clinic_security_version=security_version, clinic_reauth_at=now)
+    session[LAST_ACTIVITY_KEY] = now
 
 
 def _clear_clinic_session():
