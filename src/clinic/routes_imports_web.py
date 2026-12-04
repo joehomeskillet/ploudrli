@@ -469,7 +469,14 @@ def inventory():
     if visible is None:
         return _problem("FORBIDDEN")
     items, can_clarify, recipients = visible
-    return jsonify(items=items, count=len(items), can_clarify=can_clarify, recipients=recipients)
+    for item in items:  # T-004: a changed source file names the dictation made from its earlier content
+        predecessor = import_centre.snapshot_predecessor(item["agent_id"], item["source_id"], item["snapshot_version"])
+        if predecessor is not None:
+            item["predecessor_dictation_id"] = predecessor.id
+            item["predecessor_created_at"] = agent_channel.aware(predecessor.created_at).isoformat()
+    # R-006: separate instruction audio is neither detected nor imported; say so instead of staying silent.
+    return jsonify(items=items, count=len(items), can_clarify=can_clarify, recipients=recipients,
+                   instruction_audio="unsupported")
 
 
 @blueprint.get("/devices")

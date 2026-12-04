@@ -805,37 +805,143 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
 .cl-scroller { max-height: 72vh; overflow-y: auto; min-width: 0; padding-right: var(--sp-1); }
 .cl-more { display: flex; justify-content: center; padding: var(--sp-3) 0; }
 
-/* Native save dialog shares the clinic's button, surface and form primitives. */
+/* OpenCloud «Speichern unter» uses the clinic controls and theme tokens. */
 .v8-ui dialog.oc-save-dialog:not([open]) { display: none; }
 .v8-ui dialog.oc-save-dialog[open] {
-    width: min(42rem, calc(100% - 1.25rem));
+    width: min(640px, calc(100% - var(--sp-4)));
     max-width: 100%;
-    max-height: calc(100vh - 1.25rem);
-    max-height: calc(100dvh - 1.25rem);
+    max-height: calc(100vh - var(--sp-4));
+    max-height: calc(100dvh - var(--sp-4));
     display: flex;
     flex-direction: column;
     gap: 0;
     padding: 0;
     margin: auto;
-    overflow: hidden;
+    overflow-y: auto;
+    overflow-x: hidden;
+    border: var(--border-hairline) solid var(--line);
+    border-radius: var(--radius-lg);
     background: var(--surface);
     color: var(--v8-text);
+    box-shadow: var(--ui-shadow);
 }
-.oc-save-head, .oc-save-body, .oc-save-foot { padding: var(--sp-3) var(--sp-4); }
-.oc-save-head { border-bottom: 1px solid var(--line); }
-.oc-save-head h2 { font-size: var(--fs-heading); font-weight: 700; }
-.oc-save-body { display: grid; gap: var(--sp-3); overflow-y: auto; min-height: 0; overflow-wrap: anywhere; }
-.oc-save-list, .oc-destination, .oc-fields label { display: grid; gap: var(--sp-1); }
-.oc-save-list { margin-top: var(--sp-2); }
-.oc-save-dialog .button { min-height: 48px; white-space: normal; overflow-wrap: anywhere; }
-.oc-actions, .oc-path { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); }
-.oc-save-dialog .button.oc-location { justify-content: space-between; width: 100%; text-align: start; }
-.oc-location span:first-child { flex: 1; }
-.oc-location small { display: block; }
-.oc-fields { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--sp-2); }
-.oc-fields input, .oc-fields select { min-width: 0; width: 100%; min-height: 48px; }
-.oc-save-foot { justify-content: flex-end; border-top: 1px solid var(--line); }
-@media (max-width: 480px) {
+.v8-ui dialog.oc-save-dialog::backdrop { background: color-mix(in srgb, var(--brand-dark) 52%, transparent); }
+.oc-save-head, .oc-save-body, .oc-save-foot { padding: var(--sp-5); flex: none; }
+.oc-save-head {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--sp-4);
+}
+.oc-save-titles { flex: 1; min-width: 0; }
+.oc-save-dialog h2 { margin: 0; font-size: var(--fs-heading); font-weight: 700; line-height: var(--lh-tight); overflow-wrap: anywhere; }
+.oc-save-subtitle, .oc-kicker, .oc-row-note, .oc-file-path, .oc-rights, .oc-lock, .oc-picked, .oc-empty, .oc-loading {
+    color: var(--ui-text-muted);
+    font-size: var(--fs-body);
+}
+.oc-save-subtitle { margin: var(--sp-1) 0 0; overflow-wrap: anywhere; }
+.oc-save-dialog .oc-close { flex: none; width: var(--ui-touch-min); padding: 0; }
+.oc-save-body {
+    display: grid;
+    gap: var(--sp-5);
+    min-height: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    scroll-padding-bottom: var(--sp-4);
+}
+.oc-save-dialog .button,
+.oc-save-dialog summary {
+    min-height: var(--ui-touch-min);
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.oc-save-dialog :is(button, a, input, select, summary):focus-visible {
+    outline: 3px solid var(--border-focus);
+    outline-offset: 2px;
+}
+.oc-save-dialog .oc-icon { width: 1.25rem; flex: none; text-align: center; }
+.oc-save-dialog .oc-nav-icon { width: var(--ui-touch-min); padding: 0; }
+.oc-save-dialog .oc-place:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; }
+.oc-place, .oc-field, .oc-target, .oc-result, .oc-file { display: grid; gap: var(--sp-2); min-width: 0; }
+.oc-nav, .oc-actions, .oc-path { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); min-width: 0; }
+.oc-path .button { max-width: 100%; overflow-wrap: anywhere; text-align: start; }
+.oc-save-dialog .oc-path [aria-current="location"] { border-color: transparent; background: transparent; color: var(--v8-text); font-weight: 700; opacity: 1; cursor: default; }
+.oc-sep { color: var(--ui-text-muted); }
+.oc-save-list { list-style: none; margin: 0; padding: 0; border-top: var(--border-hairline) solid var(--line); border-bottom: var(--border-hairline) solid var(--line); }
+.oc-save-list li { margin: 0; min-width: 0; }
+.oc-save-dialog .button.oc-row {
+    justify-content: flex-start;
+    width: 100%;
+    min-height: 52px;
+    gap: var(--sp-3);
+    border: 0;
+    border-bottom: var(--border-hairline) solid var(--line);
+    border-radius: 0;
+    background: var(--surface);
+    padding: var(--sp-2) var(--sp-1);
+    text-align: start;
+}
+.oc-save-dialog .oc-save-list li:last-child .oc-row { border-bottom: 0; }
+.oc-save-dialog .oc-row:is(:hover,:focus-visible):not(:disabled) { background: var(--ui-hover); }
+.oc-row-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2); flex: 1; min-width: 0; }
+.oc-row-name { font-size: var(--fs-subhead); font-weight: 650; overflow-wrap: anywhere; }
+.oc-row-note, .oc-row-read { white-space: normal; font-weight: 400; }
+.oc-chevron { color: var(--ui-text-muted); }
+.oc-loading, .oc-empty, .oc-banner, .oc-picked, .oc-lock { margin: 0; }
+.oc-empty, .oc-loading { min-height: var(--sp-7); display: flex; align-items: center; }
+.oc-fields { display: grid; grid-template-columns: minmax(0, 2fr) minmax(8rem, 1fr); gap: var(--sp-4); align-items: start; }
+.oc-fields label, .oc-source summary { font-size: var(--fs-body); font-weight: 650; }
+.v8-ui .oc-save-dialog .oc-fields :is(input, select) {
+    display: block;
+    min-width: 0;
+    width: 100%;
+    min-height: var(--ui-touch-min);
+    padding: var(--sp-2) var(--sp-3);
+    border: var(--border-hairline) solid var(--ui-border);
+    border-radius: var(--radius-md);
+    background: var(--ui-surface);
+    color: var(--ui-text);
+}
+.v8-ui .oc-save-dialog .oc-fields input[aria-invalid="true"] { border-color: var(--ui-danger); background: var(--ui-danger-bg); }
+.oc-field-error { margin: 0; color: var(--ui-danger); font-size: var(--fs-body); overflow-wrap: anywhere; }
+.oc-source { color: var(--ui-text-muted); font-size: var(--fs-body); }
+.oc-source summary {
+    display: flex;
+    align-items: center;
+    width: fit-content;
+    max-width: 100%;
+    padding: 0 var(--sp-3);
+    border: var(--border-hairline) solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--ui-surface);
+    cursor: pointer;
+}
+.oc-source p { margin: var(--sp-3) 0 0; overflow-wrap: anywhere; }
+.oc-banner {
+    padding: var(--sp-3);
+    border: var(--border-hairline) solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--ui-warning-bg);
+    color: var(--ui-warning);
+}
+.oc-file { grid-template-columns: auto minmax(0, 1fr); align-items: start; padding: var(--sp-3) 0; border-top: var(--border-hairline) solid var(--line); border-bottom: var(--border-hairline) solid var(--line); }
+.oc-mark { display: grid; place-items: center; flex: none; width: 2rem; height: 2rem; border-radius: 50%; color: var(--ui-text-muted); }
+.oc-mark[data-tone="ok"] { background: var(--ui-success-bg); color: var(--ui-success); }
+.oc-mark[data-tone="warn"] { background: var(--ui-warning-bg); color: var(--ui-warning); }
+.oc-file-name, .oc-target-name { margin: 0; font-size: var(--fs-subhead); font-weight: 650; overflow-wrap: anywhere; }
+.oc-file-path, .oc-kicker, .oc-rights, .oc-lock { margin: 0; }
+.oc-target-kind { display: flex; align-items: center; gap: var(--sp-2); margin: 0; color: var(--ui-text-muted); font-size: var(--fs-body); }
+.oc-save-foot {
+    display: grid;
+    gap: var(--sp-4);
+    border-top: var(--border-hairline) solid var(--line);
+    background: var(--ui-hover);
+}
+.oc-save-foot .oc-actions { justify-content: flex-end; }
+.oc-save-dialog :is(.oc-row, .oc-field, .oc-target, .oc-file, .oc-path) :focus-visible { scroll-margin-block: var(--sp-3); }
+@media (max-width: 30rem) {
+    .oc-save-head, .oc-save-body, .oc-save-foot { padding: var(--sp-4); }
+    .oc-save-body, .oc-save-foot { gap: var(--sp-4); }
     .oc-fields { grid-template-columns: minmax(0, 1fr); }
-    .oc-save-head, .oc-save-body, .oc-save-foot { padding: var(--sp-2) var(--sp-3); }
+    .oc-save-foot .oc-actions { align-items: stretch; }
+    .oc-save-foot :is(.button, a.button) { width: 100%; }
 }

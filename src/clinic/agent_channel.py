@@ -33,7 +33,8 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from src.clinic.firmware_catalog import normalize_device_type, normalize_version
 from src.clinic.migration_inventory_hints import (
-    provenance, replay_hints, upgrade as upgrade_inventory_hints, upgrade_firmware_claims,
+    PHILIPS_EOL, provenance, replay_hints, upgrade as upgrade_inventory_hints, upgrade_eol_revocation,
+    upgrade_firmware_claims,
 )
 from src.database import db
 from src.models import User  # noqa: F401  (resolves the user.id foreign key)
@@ -142,6 +143,10 @@ class ClinicAgentInventory(db.Model):
     device_type = db.Column(db.String(56), nullable=True)
     firmware_version = db.Column(db.String(64), nullable=True)
     reported_at = _ts(nullable=False, default=utcnow)
+    # Set while a later report of the same snapshot no longer carries the earlier Philips EOL.
+    eol_revoked_at = _ts(nullable=True)
+    # Which parts of the autosend pair that removal cancelled: "agent", "import" or both.
+    eol_withdrawn = db.Column(db.String(32), nullable=True)
     __table_args__ = (
         UniqueConstraint("agent_id", "source_id", "snapshot_version", name="uq_clinic_agent_inventory"),
     )
@@ -246,6 +251,7 @@ def create_tables(bind=None):
     )
     upgrade_inventory_hints(target)
     upgrade_firmware_claims(target)
+    upgrade_eol_revocation(target)
 
 
 def transactional(fn):
@@ -541,6 +547,11 @@ def report_inventory(principal, policy, body, *, now=None, evaluate=None):
         else:
             previous = provenance(row.claimed_author_code, row.completion_source, row.evidence_level)
         item = {**item, **replay_hints(previous, raw)}
+        completed = item["completion_source"] == PHILIPS_EOL and raw.get("observed_completion") in (None, "completed")
+        if completed:
+            row.eol_revoked_at = None
+        elif previous is not None and previous["completion_source"] == PHILIPS_EOL:
+            row.eol_revoked_at = row.eol_revoked_at or now
         for name, value in item.items():
             setattr(row, name, value)
         inventory_rows.append((row, raw, changed))
@@ -570,6 +581,7 @@ def list_inventory(policy, *, actor_user_id, agent_id):
              "snapshot_version": r.snapshot_version,
              **({"device_type": r.device_type} if r.device_type is not None else {}),
              **({"firmware_version": r.firmware_version} if r.firmware_version is not None else {}),
+             **({"eol_revoked_at": stamp(r.eol_revoked_at)} if r.eol_revoked_at is not None else {}),
              **provenance(r.claimed_author_code, r.completion_source, r.evidence_level)} for r in rows]
 
 

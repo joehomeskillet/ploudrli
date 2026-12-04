@@ -5,6 +5,10 @@ import { createClinicApiClient } from './api-client.js';
 
 export const PATH = '/admin/opencloud';
 
+// «Andere Dienste» zeigt mehrere Abschnitte: nur der zuletzt geänderte führt die Hauptaktion.
+// Ein Fensterereignis, weil admin.html jeden Abschnitt als eigenes Modul lädt.
+const SECTION_EVENT = 'clinic-admin-section-dirty';
+
 export const STATUS_LABEL = {
     ready: 'Aktiviert',
     off: 'Deaktiviert',
@@ -61,6 +65,14 @@ export default {
         const loginText = computed(() => issuerLabel(view.value));
         const clientText = computed(() => displayValue(view.value && view.value.client_id));
         const dirty = computed(() => loaded.value && draft.value !== enabled.value);
+        const yielded = ref(false);
+        const leads = computed(() => dirty.value && !yielded.value);
+        const onSection = (event) => { if (event.detail.section !== 'opencloud') yielded.value = event.detail.dirty; };
+        function announce() {
+            yielded.value = false;
+            globalThis.dispatchEvent?.(new CustomEvent(SECTION_EVENT, { detail: { section: 'opencloud', dirty: dirty.value } }));
+        }
+        globalThis.addEventListener?.(SECTION_EVENT, onSection);
 
         async function load() {
             busy.value = true;
@@ -78,6 +90,7 @@ export default {
                 enabled.value = res.data.enabled;
                 draft.value = res.data.enabled;
                 loaded.value = true;
+                announce();
             } finally {
                 busy.value = false;
             }
@@ -85,6 +98,7 @@ export default {
 
         function edit(event) {
             draft.value = event.target.checked;
+            announce();
             message.value = '';
         }
 
@@ -103,6 +117,7 @@ export default {
                 view.value = res.data;
                 enabled.value = res.data.enabled;
                 draft.value = res.data.enabled;
+                announce();
                 message.value = SAVE_MESSAGE[res.data.status] || statusLabel(res.data);
             } finally {
                 busy.value = false;
@@ -110,9 +125,12 @@ export default {
         }
 
         onMounted(load);
-        onBeforeUnmount(() => { if (ownsClient) client.switchContext({ accountId: 'leave' }); });
+        onBeforeUnmount(() => {
+            globalThis.removeEventListener?.(SECTION_EVENT, onSection);
+            if (ownsClient) client.switchContext({ accountId: 'leave' });
+        });
         return {
-            loaded, busy, draft, dirty, loadError, message, statusText, originText, loginText, clientText, edit, save, load,
+            loaded, busy, draft, dirty, leads, loadError, message, statusText, originText, loginText, clientText, edit, save, load,
         };
     },
     template: `
@@ -141,7 +159,7 @@ export default {
                 </label>
             </div>
             <div class="actions">
-                <button type="submit" class="btn btn--primary btn--lg min-h-12" data-testid="oc-save" :disabled="busy || !dirty">Einstellung übernehmen</button>
+                <button type="submit" class="btn btn--lg min-h-12" :class="leads ? 'btn--primary primary' : 'btn--ghost'" data-testid="oc-save" :disabled="busy || !dirty">Einstellung übernehmen</button>
                 <p v-if="message" class="note" role="status" data-testid="oc-message" v-text="message"></p>
             </div>
         </form>

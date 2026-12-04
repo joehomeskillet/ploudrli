@@ -836,3 +836,14 @@ describe('import source routing (dropfolders and devices)', () => {
         expect(src).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     });
 });
+
+describe('import findings of WP-ACC-11', () => {
+    it('shows a removed end of recording differently from a never completed one', async () => {
+        const { completionView, IMPORT_TEMPLATE, TEXT } = await import('../../../static/js/clinic/compose-import.js');
+        expect(completionView('unknown', '2026-11-18T07:00:00Z').label).toBe('Zurückgenommen');
+        expect(completionView('unknown').label).toBe('Unbekannt');
+        expect(TEXT.instructionUnsupported).toContain('nicht unterstützt');
+        expect(IMPORT_TEMPLATE).toContain('data-testid="instruction-unsupported"');
+        expect(IMPORT_TEMPLATE).toContain("'#/diktat/' + encodeURIComponent(item.predecessor_dictation_id)");
+    });
+});

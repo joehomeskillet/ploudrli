@@ -43,6 +43,17 @@ describe('clinic recorder-only mode', () => {
         expect(recorderOnlyView(true, '', true)).toBe('clinic-desktop-only');
     });
 
+    it.each([['created', 'Erstellt'], ['recorded', 'Aufgenommen'], ['imported', 'Importiert']])(
+        'labels the list time using its %s source and preserves the title', async (time_source, prefix) => {
+            const item = { dictation_id: 'mine', dictated_by: { id: 12 }, workflow_status: 'neu_angelegt',
+                recording_type: 'notiz', own_title: 'Diktat 04.12.2026 08:59', day: '2026-12-04',
+                sort_time: '2026-12-04T08:00:00Z', time_source };
+            const request = vi.fn().mockResolvedValue({ outcome: 'ok', data: { items: [item] } });
+            const [row] = await loadOpenRecordings({ request }, 12, () => true);
+            expect(row.title).toBe(item.own_title);
+            expect(row.label).toBe(prefix + ': Freitag, 04.12.2026 um 09:00');
+        });
+
     it('shows only the current author’s open recordings and allows sending reports only', async () => {
         const row = (dictation_id, userId, workflow_status = 'neu_angelegt', recording_type) => ({
             dictation_id, dictated_by: { id: userId }, workflow_status, recording_type,

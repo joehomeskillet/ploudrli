@@ -330,4 +330,16 @@ describe('showToast', () => {
         vi.advanceTimersByTime(120000);
         expect(container.children).toHaveLength(1);
     });
+
+    it('returns a dismiss callback that closes new and deduplicated toasts', () => {
+        const dismissFirst = showToast('Screen may lock', 'warning');
+        const dismissSecond = showToast('Screen may lock', 'warning');
+        expect(typeof dismissFirst).toBe('function');
+        expect(dismissSecond).toBe(dismissFirst);
+        expect(container.children).toHaveLength(1);
+        dismissSecond();
+        expect(container.children[0].className).toContain('toast-leave');
+        vi.advanceTimersByTime(250);
+        expect(container.children).toHaveLength(0);
+    });
 });

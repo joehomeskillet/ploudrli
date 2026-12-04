@@ -28,6 +28,7 @@ import os
 import re
 import sys
 from pathlib import Path
+from time import monotonic, sleep
 from urllib.parse import quote
 
 import pytest
@@ -243,27 +244,41 @@ def browser():
         instance.close()
 
 
+def refuse_login(page, base, email):
+    url = f"{base}/login"
+    response = page.goto(url)
+    assert response.status == 200, f"GET /login returned HTTP {response.status}"
+    page.fill("input[name=email]", email)
+    page.fill("input[name=password]", "not-the-password")
+    with page.expect_response(lambda r: r.url == url and r.request.method == "POST") as submitted:
+        page.locator("form:has(input[name=password]) [type=submit]:visible").first.click()
+    assert submitted.value.status == 200, f"POST /login returned HTTP {submitted.value.status}"
+    playwright_api.expect(page.get_by_role("alert").get_by_text("Anmeldung fehlgeschlagen.", exact=True)).to_be_visible()
+
+
 @pytest.fixture(scope="module")
 def admin(browser):
     session = Admin(browser)
     session.open_admin()
     session.setting(NOTICE_SETTING, "false", "boolean")
     # A refused sign-in from another browser, for the Result filter.
-    other = browser.new_context(locale="en-US", service_workers="block")
-    try:
-        page = other.new_page()
-        page.goto(f"{BASE}/login")
-        page.fill("input[name=email]", ADMIN_EMAIL)
-        page.fill("input[name=password]", "not-the-password")
-        page.locator("form:has(input[name=password]) [type=submit]:visible").first.click()
-        page.wait_for_load_state("load")
-    finally:
-        other.close()
+    with browser.new_context(locale="en-US", service_workers="block") as other:
+        refuse_login(other.new_page(), session.base, ADMIN_EMAIL)
+
+    # The failed login can be queued in a different Gunicorn worker.
+    deadline = monotonic() + 10
+    while True:
+        response = session.page.request.get(
+            f"{session.base}/admin/audit-log?event=auth.login.failed&outcome=failed", timeout=5000)
+        assert response.ok, f"GET /admin/audit-log returned HTTP {response.status}"
+        if response.json()["events"]:
+            break
+        assert monotonic() < deadline, "The refused login did not appear in the audit log"
+        sleep(0.1)
+
     # Setting changes, one audit row each: the label is cleared every time.
     for _ in range(CHANGES):
         session.setting("help_center_label", "")
-    # Rows of the queue are written within a second.
-    session.page.wait_for_timeout(2500)
     session.open_admin()
     yield session
     session.setting(NOTICE_SETTING, "false", "boolean")
@@ -487,11 +502,7 @@ def activity_admin(live_server, browser):
             route.continue_() if route.request.url.startswith(f"{base}/") else route.abort()
         ))
         refused = context.new_page()
-        refused.goto(f"{base}/login")
-        refused.fill("input[name=email]", CLINIC_ADMIN_EMAIL)
-        refused.fill("input[name=password]", "not-the-password")
-        refused.locator("form:has(input[name=password]) [type=submit]:visible").first.click()
-        refused.wait_for_load_state("load")
+        refuse_login(refused, base, CLINIC_ADMIN_EMAIL)
         assert refused.url.startswith(f"{base}/login")
         refused.close()
         yield Admin(browser, base=base, email=CLINIC_ADMIN_EMAIL, password=CLINIC_PASSWORD, context=context)

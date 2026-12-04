@@ -1,5 +1,16 @@
 # Fortschritt V4
 
+## OpenCloud – Desktop-Speicherdialog
+
+Die Vorlage «Ploudrli OpenCloud Mockups v2» konkretisiert den bestehenden Speicherdialog. Der Ausgangstitel und die Angaben zur gespeicherten Dokumentfassung stammen aus der Dokumentkarte. Die Person wählt einen Arbeitsbereich und einen Ordner und prüft Dateiname und Format vor dem Speichern. Die Bestätigung zeigt die Kopie am gewählten Ziel. Markdown und Word verwenden weiterhin die vorhandenen Exportwege.
+
+Ein Namenskonflikt gilt für die Kombination aus Zielordner und Dateiname. Nach einem Ladefehler lässt sich derselbe Ordner erneut abrufen. Bei unklarem Speicherstatus bleibt die Statusabfrage an den ursprünglichen Auftrag gebunden. Die [Zustandstests](../tests/clinic/ui/opencloud-save.test.js) prüfen die Anfragen und Zustandswechsel. Der [Browsertest](../tests/clinic/browser/test_opencloud_save_dialog.py) bedient den Dialog über die Dokumentkarte.
+
+## Sekretariate – Auswahl beim Nachladen
+
+Wenn beim Erstellen eines Sekretariats die aktualisierte Liste verspätet eintraf, konnten die aktive Auswahl und die laufende Mitgliedersuche verloren gehen. Der Fix erhält die letzte bewusste Auswahl. Drei synthetische Chromium-Proben verzögerten die echte Listenantwort. Geprüft wurden das neue Sekretariat, ein inzwischen gewähltes anderes Sekretariat und der Wechsel A → B → A. In allen drei Fällen blieb der Suchbegriff erhalten. Genau ein erfolgreicher Schreibzugriff fügte das Mitglied dem gewählten Sekretariat hinzu. Eine separate API-Lesung bestätigte die Zuordnung. [Verspätete Listenantworten im Komponententest](../tests/clinic/ui/compose-admin-pools.test.js) · [Browsertest für die Mitgliedschaft](../tests/clinic/test_wp_v8_142_clients.py)
+
+Zwei weitere Browserprüfungen warten auf den sichtbaren Zielzustand. Nach dem Öffnen eines Manifest-Kurzbefehls muss der abgemeldete Browser auf der erfolgreichen Anmeldeseite genau ein sichtbares Passwortfeld vorfinden. In der Berechtigungsmatrix muss die tatsächliche Entscheidungsvorgabe geladen sein. Beide Prüfungen bestanden auch bei gezielter Verzögerung. [Manifest-Kurzbefehle](../tests/clinic/test_wp_clinic_manifest.py) · [Berechtigungsmatrix](../tests/clinic/browser/test_adm_action_matrix.py)
 ## Arbeitsstand nach der Spracherkennung
 
 Wenn die Spracherkennung während des Ladens einer Aufnahmeliste fertig wurde, konnte die Anzeige «Text erstellt» und «In Vorbereitung» zusammen stehen bleiben. Die Liste liest jetzt den Arbeitsstand und das Erkennungsergebnis mit derselben Datenbankabfrage. Solange die Erkennung läuft, aktualisiert der Browser die Anzeige weiter. Eine frühere Textversion bleibt auch dann sichtbar, wenn das Diktat wieder in Vorbereitung ist.

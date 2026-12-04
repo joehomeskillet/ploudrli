@@ -40,7 +40,9 @@ export async function loadOpenRecordings(client, userId, isCurrent) {
                 if (!Object.hasOwn(RECORDING_TYPES, recordingType)) return;
                 const day = formatDay(item.day);
                 const time = formatTime(item.sort_time);
-                const label = [day, time && 'um ' + time].filter(Boolean).join(' ');
+                const source = { recorded: 'Aufgenommen', created: 'Erstellt', imported: 'Importiert' }[item.time_source];
+                const stamp = time === '–' ? day : day + ' um ' + time;
+                const label = source ? source + ': ' + stamp : stamp;
                 if (isPrivateRecordingType(recordingType)) {
                     rows.set(item.dictation_id, { id: item.dictation_id, recordingType,
                         title: item.own_title || RECORDING_TYPES[recordingType], label, canSend: false });

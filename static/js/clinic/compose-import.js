@@ -83,6 +83,10 @@ export const TEXT = Object.freeze({
     inventory: 'Dateien auf Geräten',
     inventoryEmpty: 'Es wurden keine Gerätedateien gemeldet.',
     inventoryFailed: 'Die Gerätedateien konnten nicht geladen werden.',
+    instructionUnsupported: 'Separate Instruktionen (gesprochene Anweisungen neben dem Diktat): nicht unterstützt. Ploudrli übernimmt sie nicht. Geben Sie Anweisungen bitte auf anderem Weg weiter.',
+    eolRevokedHint: 'Das Aufnahmeende wurde wieder entfernt. Die Datei wird nicht mehr automatisch übernommen.',
+    followUp: 'Geänderte Datei. Es gibt ein früheres Diktat vom',
+    openPredecessor: 'Früheres Diktat öffnen',
     sendQueued: 'Zur Übernahme vorgemerkt.',
     sendFailed: 'Vormerkung nicht bestätigt. Sie können es erneut versuchen.',
     firmware: 'Gerätesoftware',
@@ -173,7 +177,8 @@ function firmwareStatusView(status) {
     return badgeView(FIRMWARE_COMPARISON.get(status) ?? FIRMWARE_UNKNOWN);
 }
 
-export function completionView(source) {
+export function completionView(source, revokedAt) {
+    if (revokedAt) return badgeView({ label: 'Zurückgenommen', surface: 'warning' });
     if (source === 'philips_eol') return badgeView({ label: 'Bestätigt', surface: 'success' });
     const label = source === 'file_stability' ? 'Nicht bestätigt' : 'Unbekannt';
     return badgeView({ label, surface: 'normal' });
@@ -236,7 +241,7 @@ export function createImportController(deps) {
         agents: [], agentsError: null, canManageAgents: user.is_admin === true,
         enrollmentOpen: false, enrollment: null, agentBusy: false, agentNotice: '', agentError: '',
         intents: [], intentsError: null,
-        inventory: [], inventoryError: null, inventoryLoaded: false,
+        inventory: [], inventoryError: null, inventoryLoaded: false, instructionAudio: null,
         recipients: [], selectedSnapshots: [], deviceForm: deviceForm(), deviceResults: {},
         sending: false, deviceNotice: '',
         firmware: null, firmwareError: null,
@@ -296,6 +301,7 @@ export function createImportController(deps) {
         if (res.outcome === 'ok') {
             state.inventory = rows(res); state.inventoryError = null; state.inventoryLoaded = true;
             state.recipients = Array.isArray(res.data?.recipients) ? res.data.recipients : [];
+            state.instructionAudio = res.data?.instruction_audio ?? null;
             state.selectedSnapshots = selectedDevices().map((item) => item.snapshot_id);
             reconcileRecipient();
             state.canClarify = res.data?.can_clarify ?? mayClarify(user);
@@ -754,6 +760,7 @@ export const IMPORT_TEMPLATE = `
       <h2 id="civ-inv">{{ c.text.inventory }}</h2>
       <p v-if="c.state.cleanupNotice" class="note" role="status" aria-live="polite"
          data-testid="cleanup-notice">{{ c.state.cleanupNotice }}</p>
+      <p v-if="c.state.instructionAudio === 'unsupported'" class="note" data-testid="instruction-unsupported">{{ c.text.instructionUnsupported }}</p>
       <p v-if="c.state.inventoryError" class="note warning" role="alert" data-testid="inventory-error">{{ c.state.inventoryError }}</p>
       <p v-else-if="!c.state.inventory.length" class="empty" data-testid="inventory-empty">{{ c.text.inventoryEmpty }}</p>
       <template v-else>
@@ -770,11 +777,17 @@ export const IMPORT_TEMPLATE = `
                   <strong class="min-w-0">{{ item.relative_path }}</strong>
                 </label>
                 <strong v-else>{{ item.relative_path }}</strong>
+                <div v-if="item.predecessor_dictation_id" class="mt-2" data-testid="follow-up">
+                  <p class="!mb-2">{{ c.text.followUp }} {{ c.when(item.predecessor_created_at) }}.</p>
+                  <a class="button inline-flex min-h-12 items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-ui-text"
+                     :href="'#/diktat/' + encodeURIComponent(item.predecessor_dictation_id)">{{ c.text.openPredecessor }}</a>
+                </div>
                 <div v-if="c.canSendDevice(item)" role="status" data-testid="device-result">{{ c.state.deviceResults[item.snapshot_id] }}</div>
                 <button v-if="c.canClean(item)" type="button" class="mt-2 min-h-12 focus-visible:outline-ui-text"
                         aria-haspopup="dialog" aria-controls="civ-cleanup" @click="openCleanup(item)">{{ c.text.cleanup }}</button>
               </td>
-              <td><span class="tag" :class="c.completionView(item.completion_source).tag" :style="c.completionView(item.completion_source).style">{{ c.completionView(item.completion_source).label }}</span></td>
+              <td class="whitespace-normal"><span class="tag" :class="c.completionView(item.completion_source, item.eol_revoked_at).tag" :style="c.completionView(item.completion_source, item.eol_revoked_at).style">{{ c.completionView(item.completion_source, item.eol_revoked_at).label }}</span>
+                <p v-if="item.eol_revoked_at" class="hint mt-1 min-w-48" data-testid="eol-revoked">{{ c.when(item.eol_revoked_at) }}: {{ c.text.eolRevokedHint }}</p></td>
               <td>{{ item.source_id }}</td><td :title="item.size">{{ c.size(item.size) }}</td>
               <td>{{ c.when(item.mtime_utc) }}</td><td>{{ item.snapshot_version }}</td>
             </tr>

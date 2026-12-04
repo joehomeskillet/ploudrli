@@ -65,6 +65,7 @@
     appearance: none;
     display: block;
     width: 100%;
+    min-height: var(--v8-action-min, 44px);
     text-align: left;
     background: transparent;
     border: 0;
@@ -87,6 +88,40 @@
     outline: 2px solid var(--border-focus);
     outline-offset: 2px;
 }
+.cadm-nav .cadm-nav__summary,
+.cadm-disclosure,
+.clinic-users-view .cadm-form > details > summary {
+    display: list-item;
+    align-content: center;
+    list-style-position: inside;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.cadm-nav .cadm-nav__summary {
+    border: var(--border-hairline) solid var(--v8-input-line);
+    background: var(--bg-secondary);
+}
+.cadm-nav .cadm-nav__summary:hover { background: var(--bg-tertiary); }
+.cadm-disclosure,
+.clinic-users-view .cadm-form > details > summary {
+    width: fit-content;
+    max-width: 100%;
+}
+.cadm-disclosure,
+.cadm-stats-sort,
+.clinic-users-view .cadm-form > details > summary {
+    min-height: var(--v8-action-min, 44px);
+    min-width: var(--v8-action-min, 44px);
+    border-color: var(--v8-input-line);
+}
+.cadm-stats-sort { font-size: inherit; padding-inline: var(--sp-2); }
+.clinic-users-view .cadm-form > details > summary {
+    padding: var(--sp-2) var(--sp-4);
+    border: var(--border-hairline) solid var(--v8-input-line);
+    border-radius: var(--radius-md);
+    cursor: pointer;
+}
+.clinic-users-view .cadm-form > details > summary:hover { background: var(--bg-tertiary); }
 .cadm-nav__notice {
     flex: 0 0 auto;
     margin: 0;
@@ -420,6 +455,7 @@
 .cadm-account-filters label { display: grid; gap: var(--sp-1); flex: 1 1 10rem; min-width: 0; }
 .cadm-account-filters label.search { flex-grow: 3; }
 .cadm-account-filters input, .cadm-account-filters select { width: 100%; min-width: 0; }
+.cadm-account-filters select { background-position: right var(--sp-2) center; }
 .cadm-login-shortcut { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-3); }
 .cadm .cadm-login-shortcut label { font-size: var(--fs-label); font-weight: 600; }
 .cadm .cadm-login-shortcut select { flex: 0 1 15rem; width: auto; max-width: 100%; min-width: 0; }
@@ -456,6 +492,26 @@
 }
 .cadm .v8-admin-page .head-actions .primary:hover,
 .cadm .v8-admin-page .cadm-form__actions .btn--primary:hover { background: var(--brand2); }
+.cadm .clinic-users-view .tabs {
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+    border-bottom: 0;
+    overflow: visible;
+}
+.cadm .clinic-users-view :is(.tabs, .head-actions) .btn--ghost {
+    border: var(--border-hairline) solid var(--v8-input-line);
+    border-radius: var(--radius-md);
+    background: transparent;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.cadm .clinic-users-view :is(.tabs, .head-actions) .btn--ghost:hover:not(:disabled),
+.cadm .clinic-users-view .tabs .btn--ghost[aria-current="true"] {
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+}
+.cadm .clinic-users-view .tabs .btn--ghost[aria-current="true"] { border-color: var(--border-accent); }
 .cadm .pagehead .subline, .cadm .v8-admin-page .result-count { color: var(--muted); }
 .cadm .v8-admin-page .filterbar .tool-wrap > .icon-button {
     color: var(--v8-text-2);
@@ -505,18 +561,19 @@
     align-items: center;
     width: fit-content;
     max-width: 100%;
-    min-height: 32px;
-    padding: 0 var(--sp-1);
-    border: 0;
-    background: transparent;
+    min-height: var(--v8-action-min, 44px);
+    min-width: var(--v8-action-min, 44px);
+    padding: var(--sp-1) var(--sp-2);
+    border: var(--border-hairline) solid var(--v8-input-line);
+    background: var(--surface);
     color: var(--v8-text);
     font: inherit;
     text-align: start;
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
+    text-decoration: none;
     white-space: normal;
     overflow-wrap: anywhere;
 }
+.v8-ui .clinic-authors-view .authors-pool-action:hover { background: var(--v8-s1); }
 .v8-ui .clinic-authors-view .filterbar :is(input, select) { border-color: var(--v8-text-2); }
 .v8-ui .clinic-authors-view :is(button, input, select, summary, .authors-table-wrap):focus-visible,
 .v8-ui .clinic-authors-view .authors-pool-target:focus {
@@ -529,6 +586,10 @@
     font-size: var(--fs-label);
     font-weight: 400;
     color: var(--muted);
+}
+@media (max-width: 760px) {
+    .clinic-authors-view .authors-table-wrap table { min-width: 32rem; }
+    .clinic-authors-view .grid.three { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* The page label sits on the dark header; pool captions sit on light or themed panels. */

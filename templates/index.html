@@ -220,7 +220,7 @@
                                                 @click="openRecorderOnly({ id: row.id, append: true })">Weiter aufnehmen</button>
                                         <button v-if="row.canSend" class="button !min-h-12" type="button"
                                                 :disabled="clinicRecorderTake || clinicRecorderBusy || clinicInterrupted || clinicRecoveryBusy"
-                                                @click="openRecorderOnly({ id: row.id })">Senden</button>
+                                                @click="openRecorderOnly({ id: row.id })">Aufnahme öffnen</button>
                                     </div>
                                 </li>
                             </ul>

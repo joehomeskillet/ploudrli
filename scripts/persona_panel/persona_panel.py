@@ -14,9 +14,15 @@ from contextlib import nullcontext, redirect_stdout
 from pathlib import Path
 from urllib.parse import urlsplit
 
+try:
+    from meeting import format_skill_tree, load_clinic_context, load_population, meeting_brief, run_ids
+except ImportError:
+    from .meeting import format_skill_tree, load_clinic_context, load_population, meeting_brief, run_ids
+
 HERE = Path(__file__).resolve().parent
 STATE_DIR = Path.home() / ".local/share/tinytroupe"
 PERSONAS = HERE / "personas"
+CLINIC_CONTEXT = Path(os.environ.get("PERSONA_CLINIC_CONTEXT", str(STATE_DIR / "klinik-arbeitskontext.md")))
 DEFAULT_CAP = 400_000
 
 
@@ -89,10 +95,22 @@ def synthesise(client, mode, subject, results, own_view=False):
     return response.get("content", "") if response else ""
 
 
+def select_ids(raw_personas, available, parser):
+    if not raw_personas:
+        return list(available)
+    ids = [pid.strip() for pid in raw_personas.split(",") if pid.strip()]
+    if not ids:
+        parser.error("--personas must name at least one persona")
+    for pid in ids:
+        if pid not in available:
+            parser.error(f"unknown persona {pid}; have {', '.join(available)}")
+    return ids
+
+
 def main():
     parser = argparse.ArgumentParser(prog="persona-panel", description=__doc__)
-    parser.add_argument("mode", choices=["brainstorm", "walkthrough", "list"])
-    parser.add_argument("subject", nargs="?", help="topic (brainstorm) or flow name (walkthrough)")
+    parser.add_argument("mode", choices=["brainstorm", "walkthrough", "list", "skills", "meeting"])
+    parser.add_argument("subject", nargs="?", help="topic (brainstorm, meeting) or flow name (walkthrough)")
     parser.add_argument("images", nargs="*", help="walkthrough: staging screenshots or, with --own-view, hash routes")
     parser.add_argument("--own-view", action="store_true", help="capture each persona's own synthetic staging views")
     parser.add_argument("--personas", help="comma-separated persona IDs (default: all)")
@@ -105,18 +123,33 @@ def main():
     if args.own_view and args.mode != "walkthrough":
         parser.error("--own-view requires walkthrough")
 
-    available = {p.name.removesuffix(".agent.json"): p for p in sorted(PERSONAS.glob("*.agent.json"))}
     if args.mode == "list":
+        available = {p.name.removesuffix(".agent.json"): p for p in sorted(PERSONAS.glob("*.agent.json"))}
         print("\n".join(available))
+        return 0
+    if args.mode == "skills":
+        try:
+            population = load_population(PERSONAS)
+        except ValueError as error:
+            parser.error(str(error))
+        ids = select_ids(args.personas, population, parser)
+        print(format_skill_tree([population[pid] for pid in ids]))
         return 0
     if not args.subject:
         parser.error("subject required")
     if args.cap_tokens <= 0:
         parser.error("--cap-tokens must be positive")
-    ids = args.personas.split(",") if args.personas else list(available)
-    for pid in ids:
-        if pid not in available:
-            parser.error(f"unknown persona {pid}; have {', '.join(available)}")
+
+    if args.mode == "meeting":
+        try:
+            population = load_population(PERSONAS)
+        except ValueError as error:
+            parser.error(str(error))
+        available = {pid: spec.path for pid, spec in population.items()}
+    else:
+        population = {}
+        available = {p.name.removesuffix(".agent.json"): p for p in sorted(PERSONAS.glob("*.agent.json"))}
+    ids = select_ids(args.personas, available, parser)
     images = []
     if args.own_view:
         from capture import CaptureError, capture_views, validate_routes
@@ -160,6 +193,10 @@ def main():
             context = Path(context[1:]).expanduser().read_text(encoding="utf-8")
         except (OSError, UnicodeError):
             parser.error("cannot read --context file")
+    loaded = load_clinic_context(CLINIC_CONTEXT)
+    if loaded:
+        note = "Arbeitskontext der Klinik. Du bleibst deine synthetische Persona und übernimmst keine reale Identität.\n\n"
+        context = note + loaded + ("\n\n" + context if context else "")
     try:
         key = proxy_key(env_file)
     except (OSError, UnicodeError):
@@ -208,20 +245,23 @@ def main():
         return raw_model_call(model_name, params)
 
     client._raw_model_call = capped
-    brief = persona_brief(args.mode, args.subject, context)
+    brief = "" if args.mode == "meeting" else persona_brief(args.mode, args.subject, context)
     started = time.monotonic()
     results = {}
+    prior = []
     synthesis = ""
     aborted = None
     try:
-        for pid in ids:
+        def run_one(pid):
             if args.own_view and pid not in views:
-                continue
+                return
             try:
                 persona = TinyPerson.load_specification(str(available[pid]))
                 if args.mode == "walkthrough":
                     selected = views[pid] if args.own_view else images
                     persona.see(images=[str(image) for image in selected], description=brief)
+                elif args.mode == "meeting":
+                    persona.listen(meeting_brief(args.subject, population[pid].skills, prior, context))
                 else:
                     persona.listen(brief)
                 texts = []
@@ -229,7 +269,10 @@ def main():
                     action = item.get("action", item) if isinstance(item, dict) else {}
                     if action.get("type") == "TALK" and action.get("content"):
                         texts.append(action["content"])
-                results[pid] = {"name": persona.name, "text": "\n\n".join(texts)}
+                text = "\n\n".join(texts)
+                results[pid] = {"name": persona.name, "text": text}
+                if args.mode == "meeting" and text:
+                    prior.append((persona.name, text))
                 if args.own_view:
                     results[pid]["screens"] = [image.stem for image in views[pid]]
                 print(f"[{pid}] ok {len(results[pid]['text'])} chars", file=sys.stderr)
@@ -239,6 +282,9 @@ def main():
                 results[pid] = {"name": pid, "text": "", "error": kind}
                 print(f"[{pid}] FAILED {kind}", file=sys.stderr)
             check_cap()
+
+        active = [pid for pid in ids if not args.own_view or pid in views]
+        run_ids(active, run_one, parallel=args.mode != "meeting", workers=8)
 
         completed = {pid: item for pid, item in results.items() if item["text"]}
         if completed:

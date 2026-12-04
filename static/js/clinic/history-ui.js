@@ -39,6 +39,8 @@ const TEXT = {
     'history_action_restore': 'Aus Archiv wiederhergestellt',
     'history_action_release': 'Freigegeben',
     'history_action_supersede': 'Freigabe ersetzt',
+    'history_action_source_changed': 'Neue Fassung einer geänderten Datei',
+    'history_predecessor': 'Früheres Diktat vom',
     'history_link_parent': 'Vorgängerversion',
     'history_link_audio': 'Audioversion',
     'history_link_text': 'Textversion',
@@ -63,6 +65,7 @@ const ACTIONS = new Map([
     ['recording.unarchived', 'history_action_restore'],
     ['released', 'history_action_release'],
     ['superseded', 'history_action_supersede'],
+    ['source_changed', 'history_action_source_changed'],
 ]);
 const UUID = /[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}/i;
 
@@ -117,6 +120,8 @@ function displayFields(event, revisions, links, t) {
     if (event.kind === 'revision') {
         fields.push({ label: t('history_version'), value: String(revisions.get(event.id)) });
     }
+    const predecessor = formatMoment(event.predecessor_created_at);
+    if (predecessor) fields.push({ label: t('history_predecessor'), value: predecessor, datetime: event.predecessor_created_at });
     for (const link of links) {
         if (!link.available) continue;
         const revision = link.key === 'parent_revision_id' || link.key === 'transcript_revision_id'

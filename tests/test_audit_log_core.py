@@ -477,3 +477,39 @@ def test_after_the_retries_the_fallback_line_and_the_write_failed_row_appear(mon
         assert audit.flush(timeout=15)
         assert len(_rows_after(start, 'audit.write_failed')) == 1
         audit._engines.clear()
+
+
+@sqlite_only
+def test_flush_wakes_the_writer_out_of_the_backoff(monkeypatch):
+    """flush() must return while a failed batch is still inside its backoff.
+
+    The coverage marker failed when an earlier test left the writer in
+    time.sleep of RETRY_DELAYS: the queue was empty, the writer was not
+    idle, and flush(timeout=20) gave up before the 60s wait ended.
+    """
+    monkeypatch.setattr(audit, 'RETRY_DELAYS', (30,))
+    with app.app_context():
+        monkeypatch.setattr(audit, 'LOCK_WAIT_SECONDS', 0.05)
+        audit._engines.clear()
+        start = _max_id()
+        try:
+            with _locked_by_another_writer():
+                assert audit.record(
+                    'recording.downloaded', details={'part': 'transcript', 'format': 'txt'}) is True
+                deadline = time.monotonic() + 5
+                while time.monotonic() < deadline:
+                    if audit._queue.empty() and not audit._idle.is_set():
+                        break
+                    time.sleep(0.02)
+                else:
+                    pytest.fail('writer did not pick up the locked batch')
+                # Past the 0.05s SQLite timeout, inside the 30s wait.
+                time.sleep(0.3)
+                assert not audit._idle.is_set()
+            began = time.monotonic()
+            assert audit.flush(timeout=2)
+            assert time.monotonic() - began < 2
+            assert [r.details for r in _rows_after(start, 'recording.downloaded')] == [
+                {'part': 'transcript', 'format': 'txt'}]
+        finally:
+            audit._engines.clear()
