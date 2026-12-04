@@ -498,15 +498,15 @@ def test_finish_binding_opens_the_dialog_for_the_focused_editor(browser: Browser
         panel = _shortcuts(page, staging)
         finish_row = _row(panel, FINISH_LABEL)
 
-        def accept_finish_only(dialog_box):
-            assert dialog_box.message == (
-                "Tastenkürzel für «Aufnahme senden oder Fertigstellen öffnen» "
-                "auf den Standardwert zurücksetzen?"
-            )
-            dialog_box.accept()
-
-        page.once("dialog", accept_finish_only)
+        # The question is the app's own dialog (dialog standard, owner 2026-12-04), no longer the browser's confirm()
         finish_row.get_by_role("button", name=f"{FINISH_LABEL}: auf Standard zurücksetzen").click()
+        question = page.locator("dialog[data-app-dialog]")
+        expect(question.locator(".app-dialog__message")).to_have_text(
+            "Tastenkürzel für «Aufnahme senden oder Fertigstellen öffnen» "
+            "auf den Standardwert zurücksetzen?"
+        )
+        question.locator("[data-app-dialog-confirm]").click()
+        expect(question).to_have_count(0)
         expect(finish_row.get_by_role("status")).to_have_text("Tastenkürzel zurückgesetzt.")
         expect(finish_row.locator("kbd")).to_have_text("Alt+Umschalt+Eingabe")
         expect(_row(panel, PLAY_LABEL).locator("kbd")).to_have_text("Alt+Umschalt+P")

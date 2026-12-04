@@ -16,7 +16,7 @@ BEFORE_PHRASE = 'Heute wurde '
 PHRASE = 'Übung zur Aussprache'
 SECOND_PARAGRAPH = f'{BEFORE_PHRASE}{PHRASE} besprochen.'
 POOL_WORD = 'Synthetisches Poolwort'
-LABEL = 'Vokabular vormerken'
+LABEL = 'Wort merken'
 UNSAVED_HINT = 'Speichern Sie zuerst den Text. Markieren Sie dann die gewünschte Stelle.'
 SELECTION_HINT = 'Markieren Sie zuerst die gewünschte Stelle im Text.'
 SUCCESS = 'Für die Vokabelprüfung vorgemerkt.'
@@ -57,6 +57,8 @@ def _open_editor(page: Page, base: str) -> Locator:
     mount._open_from_worklist(page, base)
     editor = page.get_by_test_id('clinic-correction-view')
     expect(editor).to_have_attribute('data-open-mode', 'correction')
+    expect(editor.get_by_test_id('text')).not_to_be_editable()
+    editor.get_by_role('button', name='Übernehmen und bearbeiten', exact=True).click()
     expect(editor.get_by_test_id('text')).to_be_editable()
     return editor
 

@@ -238,7 +238,8 @@
 .v8-ui .recorder-settings-fields{display:grid;justify-items:center;gap:var(--ui-space-2)}
 .v8-ui .recorder-routing{display:inline-flex;justify-content:center;align-items:center;gap:var(--ui-space-1);color:var(--ui-text-muted)}
 .v8-ui .recorder-routing svg{flex:none}
-.v8-ui .recorder-purpose .recorder-routing{font-size:var(--ui-font-control-scalable);font-weight:var(--ui-weight-body);overflow-wrap:break-word;hyphens:manual}
+.v8-ui .recorder-purpose .recorder-routing{max-inline-size:100%;min-inline-size:0;font-size:var(--ui-font-control-scalable);font-weight:var(--ui-weight-body);overflow-wrap:break-word;hyphens:manual}
+.v8-ui .recorder-routing-text{min-inline-size:0;overflow-wrap:anywhere}
 .v8-ui .recorder-review-body,.v8-ui .recorder-review-content,.v8-ui .recorder-complete{display:grid;gap:var(--ui-space-3);min-inline-size:0}
 .v8-ui .recorder-review-content audio{inline-size:100%}
 .v8-ui .recorder-review-content .field{max-inline-size:100%}
@@ -266,7 +267,8 @@
 .v8-ui .editor-page[data-report-submitted] > :not(.clinic-report-send,.editor-close-error){display:none!important}
 .v8-ui .editor-page[data-report-submitted] > .clinic-report-send{border:0;background:transparent}
 @media(width < 1100px){
-  .v8-ui .recorder-purpose-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  /* at most two columns; one when 7.5rem each no longer fits (large type) */
+  .v8-ui .recorder-purpose-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,max(7.5rem,calc(50% - var(--ui-space-2)))),1fr))}
 }
 @media(width < 768px){
   .v8-ui .ploudrli-recorder{min-block-size:0;max-block-size:100%;overflow:auto;padding:var(--ui-space-4) var(--ui-space-4) var(--ui-space-6)}
@@ -446,6 +448,16 @@
 .v8-ui .toolbar-group{display:flex;align-items:center;gap:2px;flex:none}
 .v8-ui .toolbar-group+.toolbar-group{padding-left:var(--ui-space-2);border-left:1px solid var(--line)}
 .v8-ui .toolbar-spacer{flex:1;min-width:0}
+/* Frequent Schreibplatz tools carry a short caption. Rare icon buttons stay square. The bars wrap. */
+.v8-ui .compact-player{flex-wrap:wrap;max-width:100%;min-width:0}
+.v8-ui .player-controls{flex-wrap:wrap;max-width:100%;min-width:0}
+.v8-ui .symbol-toolbar{max-width:100%;min-width:0}
+.v8-ui :is(.compact-player,.symbol-toolbar) .icon-button:has(.tool-caption){width:auto;height:auto;min-width:var(--v8-action-min,44px);min-height:var(--v8-action-min,44px);padding:var(--ui-space-1) var(--ui-space-2);gap:var(--ui-space-1)}
+.v8-ui :is(.compact-player,.symbol-toolbar) .icon-button:has(.tool-caption):not(.save-button){color:var(--v8-text)}
+.v8-ui .tool-caption,.v8-ui .compact-player .tempo-caption{font-size:var(--ui-font-control-scalable);font-weight:var(--ui-weight-semibold);line-height:1.2}
+.v8-ui .compact-player .tempo-caption{color:var(--v8-text)}
+.v8-ui .compact-player .tempo-speed{display:inline-flex;align-items:center;gap:var(--ui-space-2);max-width:100%;flex:none}
+.v8-ui .compact-player select{width:auto;max-width:100%;font-size:var(--ui-font-control-scalable)}
 .v8-ui .font-size{font-size:var(--ui-label-min);color:var(--v8-muted);min-width:34px;text-align:center;font-variant-numeric:tabular-nums}
 .v8-ui .writing-surface{background:var(--surface);display:flex;min-height:0}
 .v8-ui .editor-workspace .editor{display:block;width:100%;height:clamp(360px,calc(100dvh - 370px),760px);min-height:320px;padding:var(--ui-v8-space-30) var(--ui-space-10);border:0!important;border-radius:0!important;background:var(--surface);font-family:"Segoe UI",Arial,sans-serif;font-size:var(--ui-font-body);font-weight:400;line-height:1.85;letter-spacing:.04px;resize:vertical;box-shadow:none;color:var(--v8-text)} /* design-lint-ignore: LINT-B8-EDITOR-FRAME */
@@ -657,6 +669,19 @@
 .v8-ui .primary:hover{background:var(--v8-accent-hover)}
 .v8-ui .secondary{background:var(--surface);color:var(--v8-text-2);border:1px solid var(--line);border-radius:var(--ui-radius-sm);padding:9px 11px;font-weight:var(--ui-weight-semibold);font-size:var(--ui-font-meta)}
 .v8-ui .secondary:hover{background:var(--v8-s1)}
+.v8-ui .clinic-output-view .out-batch-action {
+    min-height: var(--ui-touch-min);
+    padding-inline: var(--sp-3);
+}
+.v8-ui .clinic-output-view :is(.primary, .out-clipboard-primary > button:first-child) {
+    background: var(--brand-accent);
+    border-color: var(--brand-accent);
+    color: var(--ui-on-accent);
+}
+.v8-ui .clinic-output-view :is(.primary, .out-clipboard-primary > button:first-child):hover:not(:disabled) {
+    background: var(--v8-accent-hover);
+    color: var(--ui-on-accent);
+}
 :where(.v8-ui) :where(.v8-page *,.v8-chrome *):is(.empty,.v8-empty){min-height:355px;display:flex;align-items:center;justify-content:center;padding:30px;flex-direction:column;text-align:center;font-size:var(--ui-font-control);color:var(--v8-text-2)}
 .v8-ui .empty-icon{height:57px;width:57px;border-radius:var(--ui-radius-md);background:var(--v8-s2);display:grid;place-items:center;color:var(--v8-muted);font-size:26px;margin-bottom:12px}
 :where(.v8-ui) :where(.v8-page *,.v8-chrome *):is(.empty,.v8-empty) h2{font-size:var(--ui-font-h2);color:var(--v8-text);margin:0 0 5px}
@@ -967,7 +992,9 @@
 .v8-ui .top-icon:focus-visible,.v8-ui .topavatar:focus-visible,.v8-ui .top-action:focus-visible{outline:3px solid var(--border-focus);outline-offset:3px}
 .v8-ui .top-action{text-decoration:none;flex:none}
 .v8-ui:is(*,#global-header *) .top-action{color:var(--ui-on-accent)}
+.v8-ui:is(*,#global-header *):has(.clinic-live-view) .clinic-header .top-action,
 .v8-ui:is(*,#global-header *) .top-action.top-action--secondary{background:var(--surface);border-color:var(--v8-input-line);color:var(--v8-text)}
+.v8-ui:is(*,#global-header *):has(.clinic-live-view) .clinic-header .top-action:hover,
 .v8-ui:is(*,#global-header *) .top-action.top-action--secondary:hover{background:var(--v8-s1)}
 .v8-ui button.topavatar{display:grid;place-items:center;width:var(--v8-action-min,44px);height:var(--v8-action-min,44px);margin:0;padding:0;border:0;border-radius:50%;background:var(--v8-s2);color:var(--v8-text);font-size:var(--ui-font-control);font-weight:600;cursor:pointer;position:relative;flex:none}
 .v8-ui button.topavatar:hover:not(:disabled){background:var(--line)}

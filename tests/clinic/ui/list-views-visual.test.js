@@ -82,7 +82,7 @@ describe('worklist list visuals', () => {
         expect(HOSTED_CSS).toMatch(/\.cl-open-title:hover\{background:var\(--ui-hover\)\}/);
         expect(HOSTED_CSS).toMatch(/\.worktable :is\(\[data-row\],\.cl-open-title,\.cl-preview,\.cl-id-disclosure>summary\):focus-visible/);
         expect(HOSTED_CSS).toMatch(/:is\(th\.timecol,td\[data-label="Dauer"\]\)\{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap\}/);
-        expect(HOSTED_CSS).toMatch(/th\.titlecol\{width:auto;min-width:12rem\}/);
+        expect(HOSTED_CSS).toMatch(/th\.titlecol\{width:auto;min-width:19rem\}/);
     });
 
     it('keeps the status column wide enough and wraps only between words', () => {

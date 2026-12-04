@@ -14,6 +14,7 @@
  */
 
 import { surfaceFor } from './tokens.js';
+import { confirmDialog } from '../modules/utils/dialogs.js';
 
 const LIST = '/resources/vocabulary/reviews';
 
@@ -426,7 +427,6 @@ const SESSION_RESULTS = { user: 'Für mich übernommen', pool: 'Für das Team ü
 const REMOVAL_RESULTS = { user: 'Für mich entfernt', pool: 'Für das Team entfernt' };
 const CHANGE_LABELS = { ADD: 'Neu', MODIFY: 'Geändert', DELETE: 'Zum Entfernen vorgeschlagen' };
 // Keep the V8 :focus-visible ring, with a higher-contrast theme color.
-const REVIEW_BUTTON_STYLE = 'min-height:48px;min-width:48px;outline-color:var(--brand-accent)';
 
 export const SessionVocabularyReview = {
     name: 'ClinicSessionVocabularyReview',
@@ -498,7 +498,11 @@ export const SessionVocabularyReview = {
             const item = view.value.items.find((entry) => entry.id === id);
             if (item?.operation === 'DELETE' && (action === 'acceptUser' || action === 'acceptPool')) {
                 const destination = action === 'acceptUser' ? 'für Sie' : `für das Team «${item.teamName}»`;
-                if (!globalThis.confirm(`«${item.writtenForm}» ${destination} entfernen?`)) return false;
+                if (!await confirmDialog({
+                    title: 'Eintrag entfernen?',
+                    message: `«${item.writtenForm}» ${destination} entfernen?`,
+                    confirmLabel: 'Entfernen', cancelLabel: 'Abbrechen', danger: true,
+                })) return false;
             }
             const succeeded = await controller[action](id);
             await vue.nextTick();
@@ -522,17 +526,22 @@ export const SessionVocabularyReview = {
     },
     template: `
 <div class="v8-page">
-  <dialog ref="dialog" class="panel" aria-labelledby="session-review-title" aria-describedby="session-review-hint"
+  <dialog ref="dialog" class="clinic-dialog" aria-labelledby="session-review-title" aria-describedby="session-review-hint"
           data-testid="session-vocabulary-review" @cancel.prevent="dismiss" @close="onClose" @keydown.stop>
-    <div class="dialoghead"><h2 id="session-review-title" ref="title" tabindex="-1" autofocus>Wörter und Sprachbefehle prüfen</h2></div>
-    <p id="session-review-hint" class="hint">Nicht bearbeitete Vorschläge bleiben für die nächste Sitzung offen.</p>
+    <header class="clinic-dialog__head"><div class="clinic-dialog__titles">
+      <h2 class="clinic-dialog__title" id="session-review-title" ref="title" tabindex="-1" autofocus>Wörter und Sprachbefehle prüfen</h2>
+      <p id="session-review-hint" class="clinic-dialog__subtitle">Nicht bearbeitete Vorschläge bleiben für die nächste Sitzung offen.</p>
+    </div></header>
+    <div class="clinic-dialog__body">
     <p v-if="view.loading" role="status">Vorschläge werden geladen …</p>
     <p v-if="view.busy" role="status">Änderung wird gespeichert …</p>
-    <p v-if="view.error" class="text-status error" style="color:var(--brand-accent)" role="alert" data-testid="session-review-error">{{ errorText(view.error) }}</p>
-    <button v-if="retryingWrite" type="button" style="${REVIEW_BUTTON_STYLE}" data-testid="session-review-retry"
-            @click="run('retry')">Erneut versuchen</button>
-    <button v-else-if="view.stale || (view.error && !view.error.itemId)" type="button" style="${REVIEW_BUTTON_STYLE}"
-            :disabled="view.busy || view.loading" data-testid="session-review-reload" @click="run('load')">Vorschläge neu laden</button>
+    <p v-if="view.error" class="clinic-dialog__error" role="alert" data-testid="session-review-error">{{ errorText(view.error) }}</p>
+    <div v-if="retryingWrite || view.stale || (view.error && !view.error.itemId)" class="clinic-dialog__actions">
+      <button v-if="retryingWrite" type="button" class="button" data-testid="session-review-retry"
+              @click="run('retry')">Erneut versuchen</button>
+      <button v-else type="button" class="button"
+              :disabled="view.busy || view.loading" data-testid="session-review-reload" @click="run('load')">Vorschläge neu laden</button>
+    </div>
     <p v-if="view.ready && view.empty" role="status" data-testid="session-review-empty">Keine offenen Vorschläge.</p>
     <ul v-if="view.ready && view.items.length" class="stack" style="list-style:none;padding:0" aria-label="Vorschläge">
       <li v-for="item in view.items" :key="item.id" :data-id="item.id" class="panel" style="overflow-wrap:anywhere" data-testid="session-review-row">
@@ -544,26 +553,27 @@ export const SessionVocabularyReview = {
           <p v-if="item.canAcceptPool && item.teamName" class="hint">Team: {{ item.teamName }}</p>
           <p v-if="item.stale" class="hint">Dieser Vorschlag hat sich geändert.</p>
           <p v-else-if="item.notice" class="hint">Für das Team ist keine Freigabe möglich.</p>
-          <div class="actions" style="justify-content:flex-start">
-            <button type="button" :class="{ primary: item.id === firstOpen }" style="${REVIEW_BUTTON_STYLE}" data-testid="session-review-personal"
+          <div class="clinic-dialog__actions clinic-dialog__actions--start">
+            <button type="button" class="button" :class="{ accent: item.id === firstOpen }" data-testid="session-review-personal"
                     :disabled="retryingWrite || !item.actions.acceptUser.enabled" @click="run('acceptUser', item.id)">
               {{ item.operation === 'DELETE' ? 'Für mich entfernen' : 'Für mich übernehmen' }}
             </button>
-            <button v-if="item.canAcceptPool" type="button" style="${REVIEW_BUTTON_STYLE}" data-testid="session-review-team"
+            <button v-if="item.canAcceptPool" type="button" class="button" data-testid="session-review-team"
                     :disabled="retryingWrite || !item.actions.acceptPool.enabled" @click="run('acceptPool', item.id)">
               {{ item.operation === 'DELETE' ? 'Für das Team entfernen' : 'Für das Team übernehmen' }}
             </button>
-            <button v-if="item.status === 'PENDING'" type="button" style="${REVIEW_BUTTON_STYLE}" data-testid="session-review-defer"
+            <button v-if="item.status === 'PENDING'" type="button" class="button" data-testid="session-review-defer"
                     :disabled="retryingWrite || !item.actions.defer.enabled" @click="run('defer', item.id)">Zurückstellen</button>
           </div>
         </template>
       </li>
     </ul>
-    <div class="actions">
-      <button type="button" style="${REVIEW_BUTTON_STYLE}" :class="{ primary: view.ready && !firstOpen }"
+    </div>
+    <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+      <button type="button" class="button" :class="{ accent: view.ready && !firstOpen }"
               :disabled="view.busy" data-testid="session-review-close"
               @click="dismiss">Schliessen</button>
-    </div>
+    </div></footer>
   </dialog>
 </div>`,
 };

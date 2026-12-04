@@ -123,6 +123,16 @@ def test_recording_activity_renews_only_a_valid_session(signed_in):
     assert client.post(activity, headers=headers).status_code == 401
 
 
+def test_worklist_badge_poll_does_not_extend_the_session(signed_in):
+    client, clock, _ = signed_in
+    badge_url = '/api/clinic/v1/worklist/open-count'
+    clock.now += 14 * 60
+    response = client.get(badge_url)
+    assert (response.status_code, response.json) == (200, {'count': 0})
+    clock.now += 60
+    assert client.get(badge_url).status_code == 401
+
+
 def test_sqlite_busy_idle_renewal_preserves_request_and_retries(signed_in):
     client, clock, _ = signed_in
     original_activity = clock.now

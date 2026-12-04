@@ -31,6 +31,7 @@ MODEL_MODULES = (
     "import_centre",
     "output",
     "agent_channel",
+    "device_management",
     "revisions",
     "richtext",
     "entra_link_intent",

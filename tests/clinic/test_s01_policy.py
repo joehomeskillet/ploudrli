@@ -197,4 +197,6 @@ def test_public_routes_are_the_minimal_set():
         # The import agent authenticates by its signed channel, not by a browser session.
         'clinic_agent.abort', 'clinic_agent.begin', 'clinic_agent.chunk', 'clinic_agent.finalize',
         'clinic_agent.intents', 'clinic_agent.inventory', 'clinic_agent.outcomes', 'clinic_agent.receipt',
+        # The device service authenticates by proxy secret and station certificate, not by a browser session.
+        'clinic_device_service.download_firmware',
     }

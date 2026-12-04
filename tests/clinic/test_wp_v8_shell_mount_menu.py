@@ -123,14 +123,14 @@ def test_recording_entry_matches_the_current_view(recording_typist_server, width
             new = page.get_by_role("link", name="Neue Aufnahme", exact=True).and_(page.get_by_test_id("nav-clinic-new"))
             expect(new).to_be_hidden()
             start = (page.get_by_role("button", name="Neue Aufnahme", exact=True) if mobile
-                     else page.get_by_role("link", name="Aufnahme starten", exact=True))
+                     else page.get_by_test_id("start-recording").and_(page.get_by_role("link", name="Neue Aufnahme", exact=True)))
             expect(start).to_have_count(1)
             if width == 820:
                 page.get_by_test_id("nav-clinic-worklist").click()
                 worklist = page.get_by_test_id("clinic-worklist-view")
                 expect(worklist).to_be_visible()
                 expect(new).to_be_hidden()
-                expect(worklist.get_by_role("link", name="Aufnahme starten", exact=True)).to_have_count(0)
+                expect(worklist.get_by_test_id("start-recording")).to_have_count(0)
                 page.get_by_test_id("nav-recordings").click()
             with page.expect_response(preflight, timeout=5000) as permission:
                 start.click()
@@ -159,11 +159,11 @@ def test_recording_entry_matches_the_current_view(recording_typist_server, width
             else:
                 page.get_by_test_id("nav-recordings").click()
                 recordings = page.get_by_test_id("clinic-recordings-view")
-                expect(recordings.get_by_role("link", name="Aufnahme starten", exact=True)).to_be_visible()
+                expect(recordings.get_by_role("link", name="Neue Aufnahme", exact=True)).to_be_visible()
                 page.get_by_test_id("nav-clinic-worklist").click()
                 worklist = page.get_by_test_id("clinic-worklist-view")
                 expect(worklist).to_be_visible()
-                expect(worklist.get_by_role("link", name="Aufnahme starten", exact=True)).to_have_count(0)
+                expect(worklist.get_by_test_id("start-recording")).to_have_count(0)
                 expect(new).to_be_hidden()
             assert not page.js_errors, page.js_errors
         finally:
@@ -243,7 +243,7 @@ def test_narrow_desktop_entries_reachable_with_accessible_names(live_server, wid
         browser = _launch(p)
         try:
             page = _start(browser, base, dictation, width, 844)
-            new = page.get_by_role("link", name="Aufnahme starten", exact=True).and_(page.get_by_test_id("start-recording"))
+            new = page.get_by_role("link", name="Neue Aufnahme", exact=True).and_(page.get_by_test_id("start-recording"))
             page.get_by_test_id("nav-clinic-worklist").click()
             worklist = page.get_by_test_id("clinic-worklist-view")
             worklist.wait_for(state="visible")

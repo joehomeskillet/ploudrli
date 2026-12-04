@@ -132,6 +132,8 @@ def test_pool_member_inserts_block_in_word_aligned_editor(tmp_path_factory, monk
                 member = mount._login(browser, base, mount.TYPIST)
                 mount._open_from_worklist(member, base)
                 field = member.locator('textarea.editor').and_(member.get_by_test_id('text'))
+                expect(field).not_to_be_editable()
+                member.get_by_role('button', name='Übernehmen und bearbeiten', exact=True).click()
                 expect(field).to_be_editable()
                 field.focus()
                 field.evaluate('el => el.setSelectionRange(9, 15)')

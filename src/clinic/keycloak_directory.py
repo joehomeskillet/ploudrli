@@ -5,10 +5,12 @@ The realm is fixed by ``PLOUDRLI_KEYCLOAK_ISSUER``. A separate service account
 ``PLOUDRLI_KEYCLOAK_DIRECTORY_CLIENT_SECRET_FILE``) obtains a client-credentials
 token from that realm. Group identity is the Keycloak group UUID returned by
 the Admin API: ``GET /admin/realms/{realm}/groups``,
-``GET /admin/realms/{realm}/groups/{id}/children`` and
-``GET /admin/realms/{realm}/users/{id}/groups`` (brief representation, paged).
-Names and e-mail are not lookup keys. Provider failures raise
-``KeycloakDirectoryError`` and carry no response body.
+``GET /admin/realms/{realm}/groups/{id}/children``,
+``GET /admin/realms/{realm}/users/{id}/groups`` (brief representation, paged)
+and ``GET /admin/realms/{realm}/groups/{id}/members`` (full representation,
+paged). The stable person id is the AD objectGUID in the ``LDAP_ID`` attribute.
+A user without that id is omitted. Names and e-mail are not lookup keys.
+Provider failures raise ``KeycloakDirectoryError`` and carry no response body.
 
 https://www.keycloak.org/docs-api/latest/rest-api/index.html
 """
@@ -19,6 +21,7 @@ import json
 import os
 from contextlib import contextmanager
 from pathlib import Path
+from typing import TypedDict
 from urllib.parse import urlencode, urlsplit, urlunsplit
 from uuid import UUID
 
@@ -33,6 +36,8 @@ _MAX_REQUESTS = 128
 _MAX_BODY = 256 * 1024
 _TIMEOUT = (3, 8)
 _MISSING = object()
+# A brief member row has none of these. Stopping there avoids treating a stripped page as "nobody".
+_FULL_MARKERS = ("attributes", "requiredActions", "disableableCredentialTypes", "notBefore", "federationLink")
 
 
 class KeycloakDirectoryError(Exception):
@@ -40,6 +45,16 @@ class KeycloakDirectoryError(Exception):
 
     def __init__(self) -> None:
         super().__init__("directory_unavailable")
+
+
+class DirectoryPerson(TypedDict):
+    """One AD-federated person. ``id`` is the objectGUID, never the e-mail."""
+
+    id: str
+    account: str
+    display_name: str
+    email: str | None
+    enabled: bool
 
 
 class _QuietSession(requests.Session):
@@ -105,6 +120,36 @@ def groups_for_subject(subject: str) -> set[str]:
                 raise KeycloakDirectoryError()
             found.add(group["id"])
         return found
+
+
+def group_members(group_id: str) -> list[DirectoryPerson]:
+    """Return federated members of one group id. Users without an AD objectGUID are omitted."""
+    stable = _uuid(group_id)
+    if stable is None:
+        raise KeycloakDirectoryError()
+    with _connection() as conn:
+        url = f"{conn.admin}/groups/{stable}/members"
+        rows: list[DirectoryPerson] = []
+        seen: set[str] = set()
+        offset = 0
+        for _page in range(_MAX_PAGES):
+            # Full representation: brief rows omit LDAP_ID and would look like an empty group.
+            query = urlencode({"briefRepresentation": "false", "first": str(offset), "max": str(_PAGE)})
+            batch = _json(conn.http, conn.budget, "GET", f"{url}?{query}", conn.verify, conn.headers, None, list)
+            if not batch:
+                return rows
+            if len(batch) > _PAGE:
+                raise KeycloakDirectoryError()
+            for row in batch:
+                member = _member(row)
+                if member is None:
+                    continue
+                if member["id"] in seen:
+                    raise KeycloakDirectoryError()
+                seen.add(member["id"])
+                rows.append(member)
+            offset += len(batch)
+        raise KeycloakDirectoryError()
 
 
 @contextmanager
@@ -299,6 +344,57 @@ def _group(row: object) -> dict[str, str]:
             or not path.startswith("/") or path.split("/")[-1] != name):
         raise KeycloakDirectoryError()
     return {"id": group_id, "name": name, "path": path}
+
+
+def _member(row: object) -> DirectoryPerson | None:
+    if not isinstance(row, dict) or not any(key in row for key in _FULL_MARKERS):
+        raise KeycloakDirectoryError()
+    ldap_id = _ldap_id(row.get("attributes"))
+    if ldap_id is None:
+        return None
+    username = row.get("username")
+    enabled = row.get("enabled")
+    if (not isinstance(username, str) or not 1 <= len(username) <= 255
+            or any(ord(char) < 32 for char in username) or type(enabled) is not bool):
+        raise KeycloakDirectoryError()
+    return {"id": ldap_id, "account": username, "display_name": _display_name(row, username),
+            "email": _mail(row.get("email")), "enabled": enabled}
+
+
+def _ldap_id(attributes: object) -> str | None:
+    if attributes is None:
+        return None
+    if not isinstance(attributes, dict):
+        raise KeycloakDirectoryError()
+    raw = attributes.get("LDAP_ID")
+    if raw is None:
+        return None
+    if not isinstance(raw, list) or len(raw) != 1:
+        raise KeycloakDirectoryError()
+    return _uuid(raw[0])
+
+
+def _display_name(row: dict, username: str) -> str:
+    parts: list[str] = []
+    for key in ("firstName", "lastName"):
+        value = row.get(key)
+        if value is None or value == "":
+            continue
+        if not isinstance(value, str) or any(ord(char) < 32 for char in value):
+            raise KeycloakDirectoryError()
+        parts.append(value)
+    name = " ".join(parts) if parts else username
+    if not 1 <= len(name) <= 255 or any(ord(char) < 32 for char in name):
+        raise KeycloakDirectoryError()
+    return name
+
+
+def _mail(value: object) -> str | None:
+    """Keep a plain address for a later explicit confirmation. It is never the person id."""
+    if (not isinstance(value, str) or not 1 <= len(value) <= 320
+            or any(ord(char) < 32 or char.isspace() for char in value)):
+        return None
+    return value
 
 
 def _uuid(value: object) -> str | None:

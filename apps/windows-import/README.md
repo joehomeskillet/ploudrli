@@ -16,6 +16,18 @@ An update keeps the Windows service name `SpeakrClinicImportAgent`, the package 
 
 Follow the illustrated instructions in [Deutsch](../../docs/de/user-guide/companion-apps.md#windows-importagent) or [English](../../docs/user-guide/companion-apps.md#windows-import-agent) to set the clinic's HTTPS server address. Open the verified EXE in a writable folder or run `.\Speakr-Import-win-x64-preview.exe --configure`. Saving writes `import-server.json` beside the EXE. For a dialog-only test, a separate portable folder is enough. In a service installation, restrict write access to authorized operators. A working import also requires a registered machine identity, a client certificate and approved sources.
 
+## Configure automatic start for the installed import service
+
+On a managed Windows device, run the following as an authorized administrator after deploying and configuring the existing `SpeakrClinicImportAgent` service. Keep its configured service account and its access to the approved sources and protected machine credentials.
+
+```powershell
+Set-Service -Name SpeakrClinicImportAgent -StartupType Automatic
+Start-Service -Name SpeakrClinicImportAgent
+Get-Service -Name SpeakrClinicImportAgent | Select-Object Name, StartType, Status
+```
+
+Windows starts the service at boot. Confirm `Automatic` and `Running` after restarting a lab device, then verify an import from an approved source using synthetic data. The service uses the existing HTTPS REST interface with its machine certificate. Microsoft Edge opens the separate browser app at user sign-in according to the [managed browser policy](../../docs/de/admin-guide/system-settings.md#browser-app-beim-anmelden-bei-windows-starten).
+
 ## Scope
 
 The library watches only configured absolute roots (not recursive unless that root says so). A file enters the inventory after the configured number of unchanged size and mtime samples at least `StabilityIntervalSeconds` apart. The inventory is relative path, size, mtime and SHA-256. Bytes are copied into a bounded AES-GCM spool (random nonce, entry name bound as AAD, size taken from the directory, not from an index file) and uploaded unchanged. A committed entry leaves the spool on the next pass; entries of vanished or changed versions are dropped.
@@ -37,6 +49,8 @@ On Windows, a path segment that is a generated 8.3 alias is refused: all capital
 ## Prohibitions
 
 No microphone or audio capture, no playback, no text editor, no hotkey registration, no clipboard, no Office or window automation, no SendInput, no HID control, no firmware flashing, no local HTTP or WebSocket listener, no process execution, no generic execute or open-file command, no browser-to-localhost tunnel. Tests scan the `src` tree for forbidden fragments and the metadata of both built assemblies for process, socket, pipe, native-interop, registry and assembly-loader references.
+
+These prohibitions apply to the import agent. Device maintenance belongs to a separate, planned Ploudrli device service (not built yet) under conflict register C4-19; see the [device management plan](../../clinic-spec/planning/device-management-plan.md).
 
 ## Build and test
 

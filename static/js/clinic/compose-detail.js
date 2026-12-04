@@ -35,7 +35,7 @@ import { watchRecorderOnly } from './recorder-only.js';
 import { DetailPlayback } from './detail-playback-ui.js';
 import { DictationProtectionComponent } from './dictation-protection-ui.js';
 import { MetadataEdit } from './metadata-edit-ui.js';
-import { AssignmentPanel } from './assign-ui.js';
+import { AssignmentPanel, routingTargetName } from './assign-ui.js';
 import { readAudioRevision } from './correction-editor-ui.js';
 import { createHistoryComponent, isHistoryShortcut } from './history-ui.js';
 import { createLeaseController, createLeaseStatusComponent } from './lease-ui.js';
@@ -93,11 +93,6 @@ export const TEXT = Object.freeze({
     lease: 'Bearbeitungsstatus',
     notAvailable: '–',
 });
-
-export function routingLabel(target) {
-    if (!target || typeof target.label !== 'string' || !target.label) return TEXT.noTarget;
-    return target.label;
-}
 
 const AXIS_LABELS = Object.freeze({
     processing: Object.freeze({
@@ -257,6 +252,7 @@ export function createDetailViewController(options) {
             allowedActions: Array.isArray(next.allowed_actions) ? next.allowed_actions : [],
             transitions: next.transitions || {},
             binding: next.binding || {},
+            releaseMissing: next.release_missing,
             deletionRequested: Boolean(next.deletion_requested),
             deletionRequestedAt: next.deletion_requested_at || null,
             dictationLabel: labelParts.join(' · ') || null,
@@ -377,13 +373,14 @@ export function createDetailViewController(options) {
         if (!d) return null;
         const time = formatRecordingTime(d.recording_time);
         const pools = Array.isArray(d.staff_pools) ? d.staff_pools.map((p) => p.name).filter(Boolean) : [];
+        const target = routingTargetName(d.routing_target, pools);
         return {
             author: personText(d.author) || TEXT.unknownPerson,
             pool: pools.length ? pools.join(', ') : TEXT.noPool,
             takeover: personText(d.takeover) || TEXT.noTakeover,
-            target: routingLabel(d.routing_target),
+            target: target || TEXT.noTarget,
             // «Geht an» falls back to the assigned Sekretariat once the dictation is no longer a draft.
-            goesTo: d.routing_target?.label || (pools.length ? pools.join(', ') : TEXT.noTarget),
+            goesTo: target || pools.join(', ') || TEXT.noTarget,
             recordingTime: time.text,
             recordingFallback: time.fallback,
             duration: d.duration_seconds === null || d.duration_seconds === undefined ? TEXT.notAvailable : formatAudioDuration(d.duration_seconds),

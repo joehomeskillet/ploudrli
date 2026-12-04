@@ -14,6 +14,7 @@
 
 import { surfaceFor } from './tokens.js';
 import { createAdminShellComponents } from './admin-shell.js';
+import { confirmDialog } from '../modules/utils/dialogs.js';
 
 const PREVIEW_PATH = '/regex/preview';
 const APPLY_PATH = '/regex/apply';
@@ -406,11 +407,17 @@ export function createRegexRulesComponent(Vue) {
                 selectView(VIEWS[next].id);
                 Vue.nextTick(() => document.getElementById('clinic-regex-tab-' + VIEWS[next].id)?.focus());
             }
-            function discardDraft(index) {
+            async function discardDraft(index) {
                 const rule = model.state.rules[index];
                 const empty = !rule.name && !rule.pattern && !rule.target_field && !rule.replacement
                     && rule.max_input_length === MAX_TEXT_LENGTH;
-                if (empty || window.confirm('Diesen ungespeicherten Entwurf verwerfen?')) model.removeRule(index);
+                if (!empty && !await confirmDialog({
+                    title: 'Entwurf verwerfen', message: 'Diesen ungespeicherten Entwurf verwerfen?',
+                    confirmLabel: 'Verwerfen', cancelLabel: 'Abbrechen', danger: true,
+                })) return;
+                // The list may have changed while the question was open
+                const at = model.state.rules.indexOf(rule);
+                if (at >= 0) model.removeRule(at);
             }
             async function onApply() {
                 const data = await model.apply();

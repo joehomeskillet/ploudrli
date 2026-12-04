@@ -278,7 +278,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (clinicMode) {
         await window.SpeakrServiceWorker?.ready;
         try {
-            const [{ createClinicApiClient }, { registerWorklistView }, { registerResourcesView }, { registerCorrectionView, resolveClinicOpenTarget }, { registerRecordingsView, createRecordingsMemory }, { readStartSelection }, recorderOnlyModule] = await Promise.all([
+            const [{ createClinicApiClient }, { registerWorklistView }, { registerResourcesView }, { registerCorrectionView, resolveClinicOpenTarget }, { registerRecordingsView, createRecordingsMemory }, { readStartSelection }, recorderOnlyModule, { startWorklistBadge }] = await Promise.all([
                 import('./clinic/api-client.js'),
                 import('./clinic/compose-worklist.js'),
                 import('./clinic/compose-resources.js'),
@@ -286,6 +286,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 import('./clinic/compose-recordings.js'),
                 import('./clinic/selection-ui.js'),
                 import('./clinic/recorder-only.js'),
+                import('./clinic/worklist-refresh-ui.js'),
             ]);
             const client = createClinicApiClient();
             clinicWorklist = {
@@ -296,6 +297,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 registerRecordingsView,
                 createRecordingsMemory,
                 recorderOnlyModule,
+                startWorklistBadge,
                 client,
                 openRecordingsClient: createClinicApiClient(),
                 startSelection: readStartSelection(client, !appRootElement.dataset.clinicCaseView
@@ -524,7 +526,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                 if (!detail && (hash === editorHash || hash.startsWith(editorHash + '/'))) {
                     const id = hash.slice(editorHash.length + 1).toLowerCase();
                     if (!dictationUuid.test(id)) return { view: 'clinic-editor-route-error', hash };
-                    const mode = state.dictationId === id && state.openMode === 'player' ? 'player' : 'correction';
+                    const mode = state.dictationId === id && ['player', 'correction-read'].includes(state.openMode)
+                        ? state.openMode : 'correction';
                     return { view: 'clinic-correction', id, origin, mode };
                 }
                 const view = hash === '#/aufnahme' ? 'clinic-recording'
@@ -616,7 +619,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                         return;
                     }
                 }
-                let openMode = target.openMode === 'player' ? 'player' : 'correction';
+                let openMode = target.openMode || 'correction';
                 if (view === 'clinic-worklist' && !locked) {
                     const lease = await clinicWorklist.client.request(path + '/leases');
                     if (!isCurrent()) return;
@@ -2904,6 +2907,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             let clinicLeaving = false;
             const clinicOffline = shallowRef(null);
             if (clinicMode) {
+                let worklistBadge;
                 const drafts = new Set();
                 const activeDraft = () => Array.from(drafts).at(-1);
                 registerSwitchDraft = (adapter) => {
@@ -2921,8 +2925,11 @@ document.addEventListener('DOMContentLoaded', async () => {
                     clinicWorklistReturn = null;
                     clinicAdminClient?.switchContext();
                     for (const media of appRootElement.querySelectorAll('audio, video')) media.pause();
+                    return worklistBadge?.logout();
                 };
+                onUnmounted(() => worklistBadge?.stop());
                 onMounted(() => {
+                    worklistBadge = clinicWorklist?.startWorklistBadge();
                     const dialog = document.getElementById('clinic-user-switch');
                     if (!dialog) return;
                     const message = dialog.querySelector('[data-switch-message]');
@@ -2993,7 +3000,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                                 throw new Error('switch_not_ready');
                             }
                             if (looseAudio) await audioComposable.discardRecording();
-                            clearClinicContext();
+                            await clearClinicContext();
                             clinicLeaving = true;
                             if (action === 'save') {
                                 try { sessionStorage.setItem('speakr.clinic-switch-saved', '1'); } catch { /* storage unavailable */ }
@@ -5306,13 +5313,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             // =========================================================================
             // WATCHERS
             // =========================================================================
-
-            // Update badge count when recordings change
-            watch(recordings, (newRecordings) => {
-                if (newRecordings && Array.isArray(newRecordings)) {
-                    pwaComposable.updateBadgeCount(newRecordings);
-                }
-            });
 
             // =========================================================================
             // KEYBOARD SHORTCUTS (composables/shortcuts.js)

@@ -45,6 +45,13 @@ import { readAudioRevision } from './correction-editor-ui.js';
 import { continueSavedRecording, watchRecorderOnly } from './recorder-only.js';
 import { BatchImportPanel } from './batch-import-ui.js';
 import { usePlaybackOutput } from './playback-gain-ui.js';
+import { confirmDialog } from '../modules/utils/dialogs.js';
+
+const RELOAD_DRAFT_QUESTION = Object.freeze({
+    title: 'Gespeicherten Stand laden',
+    message: 'Ungespeicherte Änderungen verwerfen und den gespeicherten Stand laden?',
+    confirmLabel: 'Verwerfen und laden', cancelLabel: 'Abbrechen', danger: true,
+});
 
 function microphoneChoices(microphone) {
     return (microphone?.inputs || []).filter(({ deviceId }) => deviceId && deviceId !== 'default')
@@ -155,7 +162,7 @@ export const TEXT = Object.freeze({
     created: 'Erstelltes Diktat',
     toWorklist: 'Zur Arbeitsliste',
     open: 'Diktat öffnen',
-    another: 'Weitere Aufnahme',
+    another: 'Weitere Aufnahme vorbereiten',
     discardFailed: 'Die Aufnahme konnte nicht verworfen werden.',
     interrupted: 'Die Aufnahme wurde unterbrochen. Der bisherige Ton ist noch da. Speichern Sie ihn, damit er nicht verloren geht.',
     interruptedEmpty: 'Die Aufnahme wurde unterbrochen, bevor Ton ankam. Starten Sie die Aufnahme erneut.',
@@ -1042,7 +1049,7 @@ export function createRecordingViewController(options) {
     }
 
     // Owner Q-UX-PANEL B3 and Q-SUMMARY: the result view (sent, draft hint or private save) stays
-    // until the author taps «Weitere Aufnahme starten»; there is no automatic return to the recorder.
+    // until the author taps «Weitere Aufnahme vorbereiten»; there is no automatic return to the recorder.
     const mobileBusy = () => mobileDelivery === 'preparing' || retryTimer !== null || switchBusyExceptPendingSend();
 
     async function sendMobileReport() {
@@ -1921,7 +1928,7 @@ const RECORDER_REVIEW = `
       <SavedSummary v-if="client && m.created && (recorderOnly || !m.privateTake)" :key="m.created.dictationId" :client="client" :dictation-id="m.created.dictationId" />
     </template>
     <div v-if="recorderOnly || !m.privateTake" class="recorder-complete-actions">
-      <button type="button" class="button recorder-primary" data-testid="another" :disabled="!m.canStartAnother" @click="c.another()">Weitere Aufnahme starten</button>
+      <button type="button" class="button recorder-primary" data-testid="another" :disabled="!m.canStartAnother" @click="c.another()">{{ c.text.another }}</button>
     </div>
     <div class="recorder-complete-progress" aria-hidden="true"></div>
     <button v-if="!recorderOnly" type="button" class="button quiet" data-testid="open-created" @click="c.openCreated()">Aufnahme öffnen</button>
@@ -2029,8 +2036,8 @@ export const RECORDING_TEMPLATE = `
                     </svg>
                     <span lang="de" class="recorder-purpose-label">{{ type.label }}</span>
                     <small class="recorder-routing">
-                      <template v-if="type.id === 'bericht'">${ENVELOPE_ICON} {{ recorderOnly ? 'geht ans Sekretariat' : 'Ans Sekretariat' }}</template>
-                      <template v-else>${LOCK_ICON} Nur für mich · wird nicht gesendet</template>
+                      <template v-if="type.id === 'bericht'">${ENVELOPE_ICON} <span class="recorder-routing-text">{{ recorderOnly ? 'geht ans Sekretariat' : 'Ans Sekretariat' }}</span></template>
+                      <template v-else>${LOCK_ICON} <span class="recorder-routing-text">Nur für mich · wird nicht gesendet</span></template>
                     </small>
                   </span>
                 </label>
@@ -2707,9 +2714,12 @@ export const RecordingView = {
             icons: ICON_PATHS,
             recordingTypes,
             localPicker,
-            chooseLocal() {
+            async chooseLocal() {
                 if (!c.canOpenLocal()) return;
-                if (m.value.canSaveLocal && !window.confirm('Die aktuelle Aufnahme durch eine Datei ersetzen?')) return;
+                if (m.value.canSaveLocal && !await confirmDialog({
+                    title: 'Datei öffnen', message: 'Die aktuelle Aufnahme durch eine Datei ersetzen?',
+                    confirmLabel: 'Datei öffnen', cancelLabel: 'Abbrechen', danger: true,
+                })) return;
                 localPicker.value?.click();
             },
             pickLocal({ target }) {
@@ -2717,19 +2727,26 @@ export const RecordingView = {
                 target.value = '';
                 if (file) c.openLocal(file);
             },
-            reloadDraft: () => {
-                if (window.confirm('Ungespeicherte Änderungen verwerfen und den gespeicherten Stand laden?')) void c.loadDraft();
+            reloadDraft: async () => {
+                if (await confirmDialog(RELOAD_DRAFT_QUESTION)) void c.loadDraft();
             },
             enabled, level, filledMeter, elapsed, previewUrl,
             levelInactive: V.computed(() => m.value.phase !== 'recording'),
             act: (id) => { if (id !== 'start' && RECORDER_ACTIONS.includes(id)) c[id](); },
-            discard: () => {
+            discard: async () => {
                 if (!canRetake.value || protecting()) return;
-                if (m.value.created) {
-                    if (window.confirm('Eine neue Aufnahme ersetzt die aktuelle Aufnahme hier. Ihr gespeicherter Entwurf bleibt unter Aufnahmen erhalten.')) c.another();
-                } else if (window.confirm('Eine neue Aufnahme ersetzt die aktuelle Aufnahme. Wenn Sie sie behalten möchten, brechen Sie ab und speichern Sie sie als Entwurf.')) {
-                    void c.cancel();
-                }
+                const created = m.value.created;
+                const agreed = await confirmDialog({
+                    title: 'Neue Aufnahme',
+                    message: created
+                        ? 'Eine neue Aufnahme ersetzt die aktuelle Aufnahme hier. Ihr gespeicherter Entwurf bleibt unter Aufnahmen erhalten.'
+                        : 'Eine neue Aufnahme ersetzt die aktuelle Aufnahme. Wenn Sie sie behalten möchten, brechen Sie ab und speichern Sie sie als Entwurf.',
+                    confirmLabel: 'Neue Aufnahme', cancelLabel: 'Abbrechen', danger: !created,
+                });
+                // The recording may have changed while the question was open
+                if (!agreed || !canRetake.value || protecting()) return;
+                if (created) c.another();
+                else void c.cancel();
             },
             backToRecorder: () => c.setMode('record'),
         };
@@ -2779,8 +2796,8 @@ export const ReportSend = {
             if (!props.active || m.value.draft?.dirty || m.value.phase === 'submitted' || m.value.retrySend) return;
             await c.loadDraft();
         }
-        function reloadDraft() {
-            if (!m.value.draft?.dirty || window.confirm('Ungespeicherte Änderungen verwerfen und den gespeicherten Stand laden?')) {
+        async function reloadDraft() {
+            if (!m.value.draft?.dirty || await confirmDialog(RELOAD_DRAFT_QUESTION)) {
                 return c.loadDraft();
             }
         }
@@ -2821,7 +2838,7 @@ export const ReportSend = {
     <p v-if="m.confirmedTarget">{{ secretariatName(m.confirmedTarget) }}</p>
     <p v-if="m.duration">Dauer {{ m.duration }}</p>
     <div class="recorder-complete-actions">
-      <button type="button" class="button primary" @click="$emit('again')">Weitere Aufnahme starten</button>
+      <button type="button" class="button primary" @click="$emit('again')">${TEXT.another}</button>
       <button type="button" class="button quiet" @click="$emit('overview')">Zur Übersicht</button>
     </div>
     <div class="recorder-complete-progress" aria-hidden="true"></div>

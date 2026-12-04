@@ -38,13 +38,66 @@ PHONE_DESKTOP_HINT = {
 }
 DESKTOP_HINT_TEXT = "Diese Seite ist nur am Computer verfügbar."
 PRIMARY = {
-    "#/aufnahmen": "Aufnahme starten",
-    "#/arbeitsliste": "Aufnahme starten",
+    "#/aufnahmen": "Neue Aufnahme",
+    "#/arbeitsliste": "Neue Aufnahme",
     "#/neu": "Aufnahme starten",
 }
 # In-view hints that appear after the app overlay is gone. A screenshot taken
-# while either is showing is not a settled view.
-LOADING_HINTS = ("Wird geladen …", "Berechtigung wird geprüft …")
+# while any of them, or a busy region, is showing is not a settled view.
+# Every clinic loading line under static/js/clinic (… geladen … / … wird geprüft …)
+# plus the shared «Wird geladen …». «Wird gespeichert …» is an action, not a load.
+LOADING_HINTS = (
+    "Angaben zum Einreichen werden geladen …",
+    "Audio wird geladen …",
+    "Aufnahme wird geladen …",
+    "Aufnahmen werden geladen …",
+    "Aussprachehinweise werden geladen …",
+    "Berechtigung wird geprüft …",
+    "Berechtigungen werden geprüft …",
+    "Das vorgesehene Ziel wird geladen …",
+    "Das Ziel wird geprüft …",
+    "Der aktuelle Stand wird geladen …",
+    "Diktate werden geladen …",
+    "Diktatvorlagen werden geladen …",
+    "Diktat wird geladen …",
+    "Dokument wird geladen …",
+    "Einwilligung wird geladen …",
+    "Entwürfe werden geladen …",
+    "Entwurfsdaten werden geladen …",
+    "Erfassung wird geprüft …",
+    "Freigabe wird geprüft …",
+    "Gespeicherte Regeln werden geladen …",
+    "Gespeicherter Text wird geladen …",
+    "Konten werden geladen …",
+    "Lokale Stimme wird geprüft …",
+    "Marken werden geladen …",
+    "Mikrofon wird geprüft …",
+    "Modellwahl wird geladen …",
+    "Möglichkeiten werden geladen …",
+    "Offene Aufnahmen werden geladen …",
+    "Ordner werden geladen …",
+    "Pflichtkategorien werden geladen …",
+    "Sprachbefehle werden geladen …",
+    "Sprachprofile werden geladen …",
+    "Stand wird geladen …",
+    "Statistik wird geladen …",
+    "Statistikfreigaben werden geladen …",
+    "Tastenkürzel werden geladen …",
+    "Teams werden geladen …",
+    "Text wird geladen …",
+    "Verbindung wird geprüft …",
+    "Verlauf wird geladen …",
+    "Vorgabe wird geladen …",
+    "Vorlagen werden geladen …",
+    "Vorlagendetails werden geladen …",
+    "Vorschau wird geladen …",
+    "Vorschläge werden geladen …",
+    "Wellenform wird geladen …",
+    "Wird geladen …",
+    "Wortschatz wird geladen …",
+    "Zentrale Vorgaben werden geladen …",
+    "Zuordnung wird geladen …",
+)
 _LOADING_GONE = """(hints) => {
     const wanted = new Set(hints);
     const shown = (el) => {
@@ -53,6 +106,9 @@ _LOADING_GONE = """(hints) => {
         const box = el.getBoundingClientRect();
         return box.width > 0 && box.height > 0;
     };
+    for (const el of document.querySelectorAll('[aria-busy="true"]')) {
+        if (shown(el)) return false;
+    }
     for (const el of document.querySelectorAll('h1, h2, h3, p, [role="status"]')) {
         const text = (el.innerText || '').trim();
         if (wanted.has(text) && shown(el)) return false;
@@ -211,7 +267,9 @@ def _collect_errors(responses: list, console: list) -> tuple[list[str], list[str
 
 
 def _loading_settled(page, timeout_ms: float) -> bool:
-    """True once the worklist and recording hints are gone. False when they outlast the limit.
+    """True once every clinic loading hint and every visible busy region is gone.
+
+    False when either outlasts the limit. A timeout is a finding, never «ok».
 
     ``arg`` is keyword-only on Playwright's Page.wait_for_function. A positional
     list raises TypeError before any wait, which must not look like a stuck hint.

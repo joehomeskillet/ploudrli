@@ -431,10 +431,13 @@ export const DirectoryReview = {
       <button type="button" class="btn btn--primary" :disabled="!Object.keys(state.selected).length" @click="openConfirmation($refs.confirmDialog)">${LABELS.review}</button>
     </div>
   </div>
-  <dialog ref="confirmDialog" role="alertdialog" aria-labelledby="clinic-dir-confirm-title" :aria-busy="state.status === 'processing'"
+  <dialog ref="confirmDialog" class="clinic-dialog" role="alertdialog" aria-labelledby="clinic-dir-confirm-title" :aria-busy="state.status === 'processing'"
     @cancel.prevent="closeConfirmation($refs.confirmDialog)">
     <template v-if="state.confirming">
-      <h3 id="clinic-dir-confirm-title" class="cadm-subtitle" tabindex="-1">{{ state.linking ? labels.linkTitle : labels.confirmTitle }}</h3>
+      <header class="clinic-dialog__head"><div class="clinic-dialog__titles">
+        <h3 id="clinic-dir-confirm-title" class="clinic-dialog__title" tabindex="-1">{{ state.linking ? labels.linkTitle : labels.confirmTitle }}</h3>
+      </div></header>
+      <div class="clinic-dialog__body">
       <p v-if="state.linking">Für {{ actionText(state.linking) }} wird ein Konto angelegt, das Sie danach freischalten müssen.</p>
       <template v-else>
         <ul class="cadm-rows cadm-rows--plain" aria-label="Gewählte Änderungen">
@@ -446,10 +449,11 @@ export const DirectoryReview = {
         </p>
       </template>
       <p v-if="state.message" tabindex="-1" role="alert" class="banner banner--danger">{{ state.message }}</p>
-      <div class="flex flex-wrap gap-2">
-        <button type="button" class="btn btn--ghost" :disabled="state.status === 'processing'" @click="closeConfirmation($refs.confirmDialog)">${LABELS.cancel}</button>
-        <button type="button" class="btn btn--primary" :disabled="state.status === 'processing'" @click="submitConfirmation($refs.confirmDialog, $refs.reload)">{{ state.linking ? labels.linkConfirm : labels.confirm }}</button>
       </div>
+      <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+        <button type="button" class="button" :disabled="state.status === 'processing'" @click="closeConfirmation($refs.confirmDialog)">${LABELS.cancel}</button>
+        <button type="button" class="button accent" :disabled="state.status === 'processing'" @click="submitConfirmation($refs.confirmDialog, $refs.reload)">{{ state.linking ? labels.linkConfirm : labels.confirm }}</button>
+      </div></footer>
     </template>
   </dialog>
 </section>`,

@@ -461,26 +461,30 @@ export function useVocabularyEntryDialog(Vue, submit, entryDialogPrefix, restore
 }
 
 export const VOCABULARY_ENTRY_DIALOG = `
-  <dialog ref="entryDialog" class="voc-entry-dialog" :aria-labelledby="entryDialogPrefix + '-entry-title'"
+  <dialog ref="entryDialog" class="clinic-dialog" :aria-labelledby="entryDialogPrefix + '-entry-title'"
     @cancel.prevent="closeEntry()" @keydown.stop>
-    <form v-if="entryDraft" class="stack" @submit.prevent="saveEntry">
-      <div class="dialoghead"><h2 :id="entryDialogPrefix + '-entry-title'">{{ entryDraft.entry ? 'Wort bearbeiten' : 'Wort hinzufügen' }}</h2></div>
-      <p style="overflow-wrap:anywhere">Wortliste: <strong>{{ entryListName }}</strong></p>
-      <div>
+    <form v-if="entryDraft" @submit.prevent="saveEntry">
+      <header class="clinic-dialog__head"><div class="clinic-dialog__titles">
+        <h2 class="clinic-dialog__title" :id="entryDialogPrefix + '-entry-title'">{{ entryDraft.entry ? 'Wort bearbeiten' : 'Wort hinzufügen' }}</h2>
+        <p class="clinic-dialog__subtitle">Wortliste: <strong>{{ entryListName }}</strong></p>
+      </div></header>
+      <div class="clinic-dialog__body">
+      <div class="clinic-dialog__field">
         <label :for="entryDialogPrefix + '-entry-written'">Schreibweise</label>
         <input :id="entryDialogPrefix + '-entry-written'" ref="entryWritten" class="w-full" autocomplete="off" required
           :maxlength="maxWordLength" v-model="entryDraft.written" :readonly="entryBusy" autofocus>
       </div>
-      <div>
+      <div class="clinic-dialog__field">
         <label :for="entryDialogPrefix + '-entry-spoken'">Sprechform (optional)</label>
         <input :id="entryDialogPrefix + '-entry-spoken'" class="w-full" autocomplete="off"
           :maxlength="maxWordLength" v-model="entryDraft.spoken" :readonly="entryBusy">
       </div>
       <p v-if="entryError" role="alert" class="note" :style="entryErrorStyle">{{ entryError }}</p>
-      <div class="actions">
-        <button type="button" :disabled="entryBusy" @click="closeEntry()">Abbrechen</button>
-        <button type="submit" class="primary" :disabled="entryBusy || entryBlocked || !entryCanWrite">{{ entryBusy ? 'Wird gespeichert …' : 'Speichern' }}</button>
       </div>
+      <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+        <button type="button" class="button" :disabled="entryBusy" @click="closeEntry()">Abbrechen</button>
+        <button type="submit" class="button accent" :disabled="entryBusy || entryBlocked || !entryCanWrite">{{ entryBusy ? 'Wird gespeichert …' : 'Speichern' }}</button>
+      </div></footer>
     </form>
   </dialog>`;
 
@@ -608,18 +612,22 @@ export const VOCABULARY_TEMPLATE = `
   <span :class="{ 'sr-only': !entryNotice }" role="status">{{ entryNotice }}</span>
   <span :class="{ 'sr-only': !deleteNotice }" role="status">{{ deleteNotice }}</span>
   ${VOCABULARY_ENTRY_DIALOG}
-  <dialog ref="deleteDialog" class="voc-entry-dialog" aria-labelledby="voc-delete-title"
+  <dialog ref="deleteDialog" class="clinic-dialog" aria-labelledby="voc-delete-title"
     aria-describedby="voc-delete-description" @cancel.prevent="closeDelete()">
-    <form v-if="deleteDraft.length" class="stack" @submit.prevent="confirmDelete()">
-      <div class="dialoghead"><h2 id="voc-delete-title">{{ deleteDraft.length === 1 ? 'Eintrag löschen?' : deleteDraft.length + ' Einträge löschen?' }}</h2></div>
+    <form v-if="deleteDraft.length" @submit.prevent="confirmDelete()">
+      <header class="clinic-dialog__head"><div class="clinic-dialog__titles">
+        <h2 class="clinic-dialog__title" id="voc-delete-title">{{ deleteDraft.length === 1 ? 'Eintrag löschen?' : deleteDraft.length + ' Einträge löschen?' }}</h2>
+      </div></header>
+      <div class="clinic-dialog__body">
       <p id="voc-delete-description">Die Auswahl wird dauerhaft aus der Wortliste «{{ entryListName }}» gelöscht.</p>
       <ul class="voc-delete-entries">
         <li v-for="entry in deleteDraft" :key="entry.id">{{ entry.written }}</li>
       </ul>
-      <div class="actions">
-        <button type="button" autofocus :disabled="deleteBusy" @click="closeDelete()">Abbrechen</button>
-        <button type="submit" class="primary" :disabled="deleteBusy">{{ deleteBusy ? 'Wird gelöscht …' : 'Dauerhaft löschen' }}</button>
       </div>
+      <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+        <button type="button" class="button" autofocus :disabled="deleteBusy" @click="closeDelete()">Abbrechen</button>
+        <button type="submit" class="button accent" :disabled="deleteBusy">{{ deleteBusy ? 'Wird gelöscht …' : 'Dauerhaft löschen' }}</button>
+      </div></footer>
     </form>
   </dialog>
   <p id="voc-asr-suppression" class="note">{{ label('clinic.vocabulary.asrSuppressionDetail') }}</p>
