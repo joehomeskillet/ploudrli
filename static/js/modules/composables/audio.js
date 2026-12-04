@@ -71,7 +71,7 @@ export function useAudio(state, utils) {
         showRecordingDisclaimerModal, pendingRecordingMode, currentView, showUploadModal, showSystemAudioHelp, disableAudioProcessing,
         recordSystemVideo, recordingVideoActive, videoRetentionEnabled,
         inputAudioDevices, selectedMicDeviceId, selectedSecondaryDeviceId, clinicRecordingMime,
-        isDarkMode, wakeLock, animationFrameId,
+        isDarkMode, wakeLock, iosWakeLockWarning, animationFrameId,
         activeStreams, visualizer, micVisualizer, systemVisualizer, canRecordAudio,
         canRecordSystemAudio, systemAudioSupported, systemAudioError, globalError,
         selectedTagIds, selectedFolderId, asrLanguage, asrMinSpeakers, asrMaxSpeakers, asrInitialPrompt, asrHotwords, asrTranscriptionModel, uploadQueue,
@@ -326,17 +326,18 @@ export function useAudio(state, utils) {
     let userStopRequested = false;
     const unexpectedStopHandlers = new Set();
 
-    const clearIosWakeLockToast = () => {
+    const clearIosWakeLockWarning = () => {
+        if (iosWakeLockWarning) iosWakeLockWarning.value = '';
         if (typeof dismissIosWakeLockToast === 'function') {
             dismissIosWakeLockToast();
         }
         dismissIosWakeLockToast = null;
     };
 
-    // Bind wake-lock outcomes and the iOS warning toast to the active recording take.
+    // Bind wake-lock outcomes and the iOS warning to the active recording take.
     const invalidateWakeLock = () => {
         wakeLockGeneration += 1;
-        clearIosWakeLockToast();
+        clearIosWakeLockWarning();
     };
 
     // Create silent audio using data URL (1 second of silence)
@@ -352,23 +353,35 @@ export function useAudio(state, utils) {
     };
 
     // Start iOS wake lock (play silent audio)
-    const startiOSWakeLock = async (token = wakeLockGeneration) => {
+    const startiOSWakeLock = async (token) => {
+        const recorder = mediaRecorder.value;
+        // MediaRecorder becomes inactive before its stop event clears isRecording.
+        const isActiveTake = () => token === wakeLockGeneration && isRecording.value
+            && recorder && recorder.state !== 'inactive';
+        if (!isActiveTake()) return false;
+
         try {
             const audio = createSilentAudio();
             await audio.play();
-            if (token !== wakeLockGeneration || !isRecording.value) {
+            if (!isActiveTake()) {
                 if (!isRecording.value) stopiOSWakeLock();
                 return false;
             }
-            clearIosWakeLockToast();
+            clearIosWakeLockWarning();
             console.log('[iOS Wake Lock] Silent audio playing to prevent sleep');
             return true;
         } catch (error) {
             console.warn('[iOS Wake Lock] Failed to start silent audio:', error);
-            if (token !== wakeLockGeneration || !isRecording.value) return false;
-            clearIosWakeLockToast();
-            const dismiss = showToast((utils.t && utils.t('toasts.iosWakeLockUnreliable')) || 'Unter iOS kann sich der Bildschirm sperren. Lassen Sie ihn während der Aufnahme an.', 'warning');
-            if (typeof dismiss === 'function') dismissIosWakeLockToast = dismiss;
+            if (!isActiveTake()) return false;
+            const message = (utils.t && utils.t('toasts.iosWakeLockUnreliable'))
+                || 'Unter iOS kann sich der Bildschirm sperren. Lassen Sie ihn während der Aufnahme an.';
+            if (iosWakeLockWarning && clinicInput) {
+                iosWakeLockWarning.value = message;
+            } else {
+                clearIosWakeLockWarning();
+                const dismiss = showToast(message, 'warning');
+                if (typeof dismiss === 'function') dismissIosWakeLockToast = dismiss;
+            }
             return false;
         }
     };

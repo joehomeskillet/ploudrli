@@ -409,6 +409,7 @@
                                            :recorder-only="clinicRecorderSurfaceOnly" :active="currentView === 'clinic-recording'" :target="clinicRecorderTarget"
                                            :client="clinicClient" :current-user="clinicUser"
                                            :recorder="clinicRecorder" :upload-file="clinicUploadFile" :microphone="clinicMicrophone"
+                                           :ios-wake-lock-warning="iosWakeLockWarning"
                                            @take="updateClinicTake"
                                            @overview="goClinicView('clinic-recordings')"
                                            @open="openClinicMenuDictation" @worklist="goClinicView('clinic-worklist')"></clinic-recording-view>

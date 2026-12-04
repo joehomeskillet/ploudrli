@@ -122,6 +122,22 @@ describe('iOS wake lock warning binding (UX-HANDY-A2)', () => {
         expect(showToast).not.toHaveBeenCalled();
     });
 
+    it('ignores a rejection after the recorder becomes inactive but before its stop event', async () => {
+        const pendingPlay = deferred();
+        const { audio, state, showToast } = setup({ playImpl: () => pendingPlay.promise });
+
+        await audio.startRecording();
+        const recorder = state.mediaRecorder.value;
+        recorder.stop();
+        expect(state.isRecording.value).toBe(true);
+
+        pendingPlay.reject(new Error('AbortError'));
+        await Promise.resolve();
+
+        expect(showToast).not.toHaveBeenCalled();
+        recorder.onstop();
+    });
+
     it('keeps a stale rejection silent during the next recording while allowing legitimate warnings', async () => {
         const firstPlay = deferred();
         const secondPlay = deferred();

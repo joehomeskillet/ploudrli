@@ -2130,6 +2130,9 @@ export const RECORDING_TEMPLATE = `
               <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path :d="icons.pause" /></svg><span>{{ recorderOnly ? 'Pause' : labels.pause }}</span>
             </button>
           </div>
+          <div role="status">
+            <p v-if="iosWakeLockWarning" class="note warning" style="font-size: .875rem" data-testid="ios-wake-lock-warning">{{ iosWakeLockWarning }}</p>
+          </div>
           <p class="recorder-device-in-use">
             <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="microphoneIcon" /></svg>{{ m.activeMicrophone }}
           </p>
@@ -2293,6 +2296,7 @@ export const RecordingView = {
         authorized: { type: Function, default: null },
         vue: { type: Object, default: null },
         microphone: { type: Object, default: null },
+        iosWakeLockWarning: { type: String, default: '' },
         // The recorder policy is unverified until deployment supplies confirmation.
         recorderOnly: Boolean,
         active: { type: Boolean, default: true },
