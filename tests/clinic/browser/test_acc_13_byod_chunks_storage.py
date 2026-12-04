@@ -196,6 +196,7 @@ class Session:
 
     def signed_out(self):
         expect(self.page).to_have_url(self.app.base + "/login", timeout=support.SHOW_TIMEOUT_MS)
+        self.page.wait_for_load_state("domcontentloaded", timeout=support.SHOW_TIMEOUT_MS)
         self.page.evaluate("() => window.SpeakrServiceWorker.ready")
 
     def post(self, path, **options):
