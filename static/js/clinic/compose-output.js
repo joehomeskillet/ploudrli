@@ -52,7 +52,7 @@ export const TEXT = Object.freeze({
     loadFailed: 'Die Ausgabeziele konnten nicht geladen werden.',
     reload: 'Erneut laden',
     revision: 'Ausgegebene Version',
-    notReleased: 'Keine freigegebene Version. Dateiausgaben sind erst nach der Freigabe möglich.',
+    notReleased: 'Dateien gibt es erst, wenn der Text unter «Prüfen und Freigeben» freigegeben ist.',
     targets: 'Ausgabeziele',
     empty: 'Keine Ausgabeziele verfügbar.',
     export: 'Ausgabe starten',
@@ -162,6 +162,7 @@ const LOCAL_CSS = `
 .v8-ui .clinic-output-view :is(select,button,.button,input[type="checkbox"]){min-height:48px}
 .v8-ui .clinic-output-view :is(button,.button){max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.25}
 .v8-ui .clinic-output-view [data-target] strong{line-height:1.25}
+.v8-ui .clinic-output-view [data-testid=unavailable]{white-space:normal}
 .v8-ui .clinic-output-view .out-template-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:8px;margin-top:8px;min-width:0}
 .v8-ui .clinic-output-view .out-template-fields .field{margin:0;min-width:0}
 .v8-ui .clinic-output-view .out-template-fields select{padding-inline:.5rem 1.5rem;background-size:1rem 1rem;text-overflow:ellipsis}
@@ -208,7 +209,10 @@ function newKey() {
     return globalThis.crypto.randomUUID();
 }
 
-/** Display state of one target from its availability flags. */
+/**
+ * Display state of one target from its availability flags. `needsRelease` marks a target that only
+ * waits for the release; the view explains that once above the list instead of in every row.
+ */
 export function targetView(target, releasedRevisionId) {
     const available = target.available === true && Boolean(releasedRevisionId);
     const reason = available ? null : (target.reason && REASONS[target.reason]) || TEXT.unavailable;
@@ -218,6 +222,7 @@ export function targetView(target, releasedRevisionId) {
         label: TARGET_LABELS[target.id] || String(target.id),
         available,
         reason,
+        needsRelease: !available && !releasedRevisionId && (!target.reason || target.reason === 'not_released'),
     };
 }
 
@@ -760,7 +765,16 @@ export const OutputView = {
             return chosen.length === 1 ? chosen[0].id : null;
         };
         const hasSavePicker = typeof globalThis.showSaveFilePicker === 'function';
-        return { c, TEXT, tagClass, hasSavePicker, primaryTemplateFormat };
+        // Persona f1-06: the server gates all file formats alike. Without a released version the reason
+        // is said once above the list instead of in every row.
+        const fileTargets = () => c.targets.value.filter((t) => t.channel === 'file');
+        const sharedReason = () => {
+            const files = fileTargets();
+            return files.length && files.every((t) => !t.available && t.reason === files[0].reason) ? files[0].reason : null;
+        };
+        const releaseNote = () => (sharedReason() && !fileTargets()[0].needsRelease ? sharedReason() : TEXT.notReleased);
+        const reasonAbove = (t) => !c.releasedRevisionId.value && (t.needsRelease || sharedReason() !== null);
+        return { c, TEXT, tagClass, hasSavePicker, primaryTemplateFormat, releaseNote, reasonAbove };
     },
     template: `
 <section class="${V8_PAGE} clinic-output-view" aria-labelledby="out-title" data-testid="output-view">
@@ -797,7 +811,7 @@ export const OutputView = {
       <section class="panel" aria-labelledby="out-targets" style="min-width: 0">
         <h2 id="out-targets">{{ TEXT.targets }}</h2>
         <p v-if="c.releasedRevisionId.value" class="text-status" style="overflow-wrap: anywhere" data-testid="revision">{{ TEXT.revision }}: {{ c.releasedRevisionId.value }}</p>
-        <p v-else class="note warning" data-testid="not-released">{{ TEXT.notReleased }}</p>
+        <p v-else id="out-not-released" class="note warning" data-testid="not-released">{{ releaseNote() }}</p>
         <p v-if="c.templatesFailed.value" class="note warning" role="status" data-testid="templates-warning">{{ TEXT.templatesUnavailable }}</p>
         <div v-if="c.targets.value.some((t) => t.channel === 'file' && t.available)" class="field-grid" style="align-items: start">
           <label class="field">
@@ -878,7 +892,7 @@ export const OutputView = {
                   </p>
                 </td>
                 <td role="cell">
-                  <span v-if="!t.available" class="tag wait" style="white-space: normal" data-testid="unavailable">{{ t.reason }}</span>
+                  <span v-if="!t.available && !reasonAbove(t)" class="tag wait" data-testid="unavailable">{{ t.reason }}</span>
                   <span v-if="c.placementUnconfirmed(t.id)" class="tag wait" role="status" style="white-space: normal">{{ TEXT.placementUnknown }}</span>
                   <span v-else-if="c.results.value[t.id] && !c.results.value[t.id].alert" class="tag dot" :class="tagClass(c.results.value[t.id])" role="status" aria-live="polite"
                         style="white-space: normal; overflow-wrap: anywhere" :data-phase="c.results.value[t.id].phase">{{ c.results.value[t.id].label }}</span>
@@ -894,7 +908,7 @@ export const OutputView = {
                        :class="{ primary: primaryTemplateFormat() === t.id }"
                        @click="c.markDownloadStarted(t.id, TEXT.downloadUnconfirmed)">{{ TEXT.download }}</a>
                     <button v-else type="button" class="small" :class="{ primary: primaryTemplateFormat() === t.id }" :disabled="!c.canExport(t.id)"
-                            :aria-describedby="c.results.value[t.id]?.alert ? 'out-alert-' + t.id : undefined"
+                            :aria-describedby="c.results.value[t.id]?.alert ? 'out-alert-' + t.id : reasonAbove(t) ? 'out-not-released' : undefined"
                             @click="c.exportTo(t.id)">{{ c.destination.value ? TEXT.save : c.selectedTemplates.value[t.id] ? TEXT.prepare : TEXT.export }}</button>
                     <button v-if="c.results.value[t.id] && c.results.value[t.id].job && ['pending', 'unknown'].includes(c.results.value[t.id].phase)"
                             type="button" class="small" style="min-height: 48px" @click="c.refreshStatus(t.id)">{{ TEXT.status }}</button>

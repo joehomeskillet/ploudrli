@@ -82,7 +82,6 @@ export const TEXT = Object.freeze({
     axisOutput: 'Ausgabe',
     actions: 'Aktionen',
     openEditor: 'Dokument bearbeiten',
-    detailsLink: 'Diktatdetails',
     downloadReportText: 'Text herunterladen (TXT-Datei)',
     downloadOriginal: 'Originalaufnahme herunterladen',
     originalReady: 'Die Originalaufnahme wurde als Datei bereitgestellt.',
@@ -544,11 +543,6 @@ const DetailBody = {
         const shellBack = V.ref(false);
         const historySummary = V.ref(null);
         const documentCard = V.ref(null);
-        const metadataHeading = V.ref(null);
-        function showMetadata() {
-            metadataHeading.value?.focus();
-            metadataHeading.value?.scrollIntoView({ block: 'start' });
-        }
         // Leaving the view with unsaved document changes asks first (PLAN-templates section 5).
         async function goBack() {
             if (!documentCard.value || await documentCard.value.confirmLeave()) c.back();
@@ -612,7 +606,6 @@ const DetailBody = {
         // Owner Q-UX-PANEL B4: the author's header line says where the dictation goes.
         const authorView = props.currentUser?.role === 'author';
         return { c, parts, TEXT, tone, axisText, root, authorView, shellBack, historySummary, documentCard, goBack, assignmentVersion, metadataDone,
-            metadataHeading, showMetadata,
             status: c.status, message: c.message, leaseState: c.leaseState, onHistoryKey: c.onHistoryKey,
             leaseRun, beforeMetadataOpen, leaseActionError, leaseActionBusy };
     },
@@ -654,9 +647,8 @@ const DetailBody = {
                   data-testid="download-original" @click="c.downloadOriginal()">{{ TEXT.downloadOriginal }}</button>
           <slot v-if="status === 'ready'" name="recording-worklist" />
         </div>
-        <div v-else-if="status === 'ready'" class="head-actions flex flex-wrap gap-2">
-          <button type="button" class="button !min-h-12" data-testid="clinic-dictation-link-detail"
-                  @click="showMetadata()">{{ TEXT.detailsLink }}</button>
+        <div v-else-if="status === 'ready' && (c.canDownloadOriginal() || c.data.value?.status_axes?.output === 'RELEASED')"
+             class="head-actions flex flex-wrap gap-2">
           <button v-if="c.canDownloadOriginal()" type="button" class="button !min-h-12" :disabled="c.originalBusy.value"
                   data-testid="download-original" @click="c.downloadOriginal()">{{ TEXT.downloadOriginal }}</button>
           <slot v-if="c.data.value?.status_axes?.output === 'RELEASED'" name="report-output" />
@@ -728,7 +720,7 @@ const DetailBody = {
       </div>
 
       <section class="record-metadata" :aria-label="TEXT.metadata" data-testid="metadata">
-        <h2 ref="metadataHeading" tabindex="-1">{{ TEXT.metadata }}</h2>
+        <h2>{{ TEXT.metadata }}</h2>
         <dl>
           <div class="metadata-pair"><dt>{{ TEXT.author }}</dt><dd data-testid="author">{{ c.header().author }}</dd></div>
           <div class="metadata-pair"><dt>{{ TEXT.pool }}</dt><dd data-testid="pool">{{ c.header().pool }}</dd></div>

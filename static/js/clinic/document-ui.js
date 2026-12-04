@@ -9,9 +9,11 @@
  *
  * Exports:
  *   saveTextFile(name, text, type)  saves text as a file on this device (Blob, no server call).
- *   DictationDocument  props client, dictationId, recordingType, recordingTime; emits `dirty` (boolean) and
- *                      `has-document` (boolean, for the parent's primary action). `confirmLeave()` is reachable
- *                      through a template ref for the parent's back control.
+ *   DictationDocument  props client, dictationId, recordingType, recordingTime; emits `dirty` (boolean),
+ *                      `has-document` (boolean, for the parent's primary action) and `exports-shown` (boolean,
+ *                      true while the download group is on screen). `confirmLeave()` is reachable
+ *                      through a template ref for the parent's back control. Slot `more-formats`: further
+ *                      downloads of the parent, shown with «Markdown herunterladen» under «Weitere Formate».
  */
 
 import { confirmDialog } from '../modules/utils/dialogs.js';
@@ -171,7 +173,7 @@ export const DictationDocument = {
         readOnly: Boolean,
         exportOnly: Boolean,
     },
-    emits: ['dirty', 'has-document'],
+    emits: ['dirty', 'has-document', 'exports-shown'],
     setup(props, { emit }) {
         const { ref, computed, watch, onMounted, onBeforeUnmount } = globalThis.Vue;
         const path = '/dictations/' + encodeURIComponent(props.dictationId) + '/document';
@@ -214,8 +216,11 @@ export const DictationDocument = {
             return parts.join(' ') + ' · Vorlage Version ' + doc.value.template_version;
         });
 
+        // True while «Word herunterladen» and «Weitere Formate» are on screen (not while editing or filling).
+        const exportsShown = computed(() => Boolean(data.value && doc.value && !editing.value && !pending(status.value)));
         watch(dirty, (value) => emit('dirty', value));
         watch(doc, (value) => emit('has-document', Boolean(value)), { immediate: true });
+        watch(exportsShown, (value) => emit('exports-shown', value), { immediate: true });
         const onUnload = (event) => {
             if (!dirty.value) return;
             event.preventDefault();
@@ -412,14 +417,22 @@ export const DictationDocument = {
         <button type="button" class="button primary !min-h-12" :disabled="busy" @click="edit()">Dokument bearbeiten</button>
       </div>
       <p id="cdoc-export-title" class="hint">Dokument herunterladen oder speichern</p>
-      <div class="flex flex-wrap gap-3" role="group" aria-labelledby="cdoc-export-title">
-        <a class="button !min-h-12" :class="{ primary: !readOnly && !data.may_edit }" :href="wordHref" download data-testid="document-word">Word herunterladen</a>
-        <button v-if="!readOnly" type="button" class="button !min-h-12" @click="downloadMarkdown()">Markdown herunterladen</button>
-        <button v-if="!readOnly || exportOnly || data.may_export != null" type="button" class="button !min-h-12"
-                :disabled="busy || data.may_export === false" data-testid="document-opencloud" :aria-describedby="data.may_export === false ? 'oc-source-rights' : null"
-                @click="openCloud($event.currentTarget)">In OpenCloud speichern…</button>
-        <button v-if="!readOnly && status === 'stale' && data.may_generate" type="button" class="button !min-h-12" :disabled="busy"
-                @click="generate()">Neu ausfüllen</button>
+      <div class="space-y-3" role="group" aria-labelledby="cdoc-export-title">
+        <div class="flex flex-wrap gap-3">
+          <a class="button !min-h-12" :class="{ primary: !readOnly && !data.may_edit }" :href="wordHref" download data-testid="document-word">Word herunterladen</a>
+          <button v-if="!readOnly || exportOnly || data.may_export != null" type="button" class="button !min-h-12"
+                  :disabled="busy || data.may_export === false" data-testid="document-opencloud" :aria-describedby="data.may_export === false ? 'oc-source-rights' : null"
+                  @click="openCloud($event.currentTarget)">In OpenCloud speichern…</button>
+          <button v-if="!readOnly && status === 'stale' && data.may_generate" type="button" class="button !min-h-12" :disabled="busy"
+                  @click="generate()">Neu ausfüllen</button>
+        </div>
+        <details v-if="!readOnly || $slots['more-formats']" class="w-fit max-w-full" data-testid="document-more-formats">
+          <summary class="button !min-h-12">Weitere Formate</summary>
+          <div class="flex flex-wrap gap-3 mt-3">
+            <slot name="more-formats" />
+            <button v-if="!readOnly" type="button" class="button !min-h-12" @click="downloadMarkdown()">Markdown herunterladen</button>
+          </div>
+        </details>
       </div>
     </template>
 

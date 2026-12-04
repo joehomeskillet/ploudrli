@@ -228,6 +228,13 @@ def test_private_owner_downloads_markdown_and_word(browser, document_base, state
         expect(doc.get_by_role("button", name="Senden")).to_have_count(0)
         _shot(page, "private-ready")
 
+        # Persona f1-08: Word stays visible; Text and Markdown are under «Weitere Formate».
+        more = doc.get_by_test_id("document-more-formats")
+        expect(doc.get_by_test_id("document-word")).to_be_visible()
+        expect(more.get_by_test_id("private-text-download")).to_have_count(1)
+        expect(view.get_by_test_id("private-text-download")).to_have_count(1)
+        more.locator("summary").click()
+        expect(more.get_by_test_id("private-text-download")).to_be_visible()
         with page.expect_download() as markdown:
             doc.get_by_role("button", name="Markdown herunterladen", exact=True).click()
         assert markdown.value.suggested_filename.startswith("Sitzung ")

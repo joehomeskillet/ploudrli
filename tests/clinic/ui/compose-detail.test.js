@@ -411,7 +411,6 @@ describe('design package CC-05d', () => {
 
     it('names the targets in the action labels and keeps one primary action', () => {
         expect(TEXT.openEditor).toBe('Dokument bearbeiten');
-        expect(TEXT.detailsLink).toBe('Diktatdetails');
         expect(TEXT.downloadReportText).toBe('Text herunterladen (TXT-Datei)');
         expect(TEXT.downloadOriginal).toBe('Originalaufnahme herunterladen');
         expect(tpl.match(/class="[^"]*\bprimary\b[^"]*"/g).filter((m) => !m.includes('cl-alert'))).toHaveLength(2);
@@ -424,5 +423,17 @@ describe('design package CC-05d', () => {
         expect(tpl).toMatch(/class="cl-alert" data-testid="denied-state"/);
         expect(tpl).not.toMatch(/:style="box\(/);
         expect(tpl).not.toMatch(/font-weight/);
+    });
+
+    it('has no button «Diktatdetails» under the heading of the same name (persona f1-03)', () => {
+        // The button only scrolled to the metadata; the heading «Diktatdetails» is already the page title.
+        expect(TEXT.title).toBe('Diktatdetails');
+        expect(TEXT).not.toHaveProperty('detailsLink');
+        expect(tpl).not.toContain('clinic-dictation-link-detail');
+        expect(tpl).not.toContain('showMetadata');
+        expect(tpl).not.toMatch(/<button[^>]*>\{\{ TEXT\.title \}\}<\/button>/);
+        // The sent report keeps its download and output actions; an empty action row is not rendered.
+        expect(tpl).toMatch(/v-else-if="status === 'ready' && \(c\.canDownloadOriginal\(\) \|\| c\.data\.value\?\.status_axes\?\.output === 'RELEASED'\)"/);
+        expect(tpl).toContain('name="report-output"');
     });
 });
