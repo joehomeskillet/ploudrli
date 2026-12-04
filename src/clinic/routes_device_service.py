@@ -4,13 +4,21 @@ The service calls the server. The server never calls the workstation. Routes und
 ``/api/clinic/v1/device-service`` follow the import-agent shape: problem JSON,
 ``Cache-Control: no-store``, a size limit, a content-type check, no body in the log,
 no session cookie. The trusted ingress forwards the same proxy secret and the
-SHA-256 fingerprint of the client certificate. The fingerprint is resolved in
-``clinic_device_station``, never in ``clinic_agent``.
+SHA-256 fingerprint of the client certificate. The proxy secret is checked first;
+the fingerprint is then resolved in ``clinic_device_station``, never in ``clinic_agent``.
 
-The JSON shapes match the device service (DM-06). A PIN is not a field. Connecting
-a device stores the report and, when the model preset differs, opens an
-``apply_settings`` job. The claim answer is the only response that may contain an
-encryption password. Turning encryption on stays out of that automatic job.
+Permission and presence are separate. A station may serve a device only through an
+administrative binding (``clinic_device_station_binding``); its own fresh report only
+says where the device is now. Each claim opens one lease generation (``lease_id``),
+bound to station, job, key version and expiry; the result and every write permit name
+it. An expired begun write becomes UNKNOWN with a read_state job before anything else.
+
+The JSON shapes match the device service (DM-06). A PIN is not a field. A state report
+of an active device with an assignment, at a bound station, with a preset, opens an
+``apply_settings`` job when the preset differs (OQ-8). After a refused, failed, partial
+or unknown attempt the same revision is not retried automatically. Writes wait until the
+linked import source is reported and has no open transfer. The write permit reserves the
+import source until the outcome is known. Recording encryption can only be turned off.
 """
 
 from __future__ import annotations
@@ -18,16 +26,21 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import os
 import re
+import threading
+import time
 import uuid
-from datetime import timedelta
+from collections import deque
+from functools import lru_cache
 from pathlib import Path
 
-from flask import Blueprint, Response, g, jsonify, request
+from flask import Blueprint, Response, current_app, g, jsonify, request
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from src.clinic import device_management as dm
 from src.clinic.agent_channel import stamp
+from src.clinic.device_import_guard import lock_import_root
 from src.database import db
 from src.services import audit
 
@@ -37,20 +50,27 @@ FINGERPRINT_HEADER = 'X-Clinic-Client-Cert-Sha256'
 MAX_JSON_BYTES = 256 * 1024
 MAX_FIRMWARE_BYTES = 32 * 1024 * 1024
 MIN_SECRET_BYTES = 32
-_PRESENT = timedelta(minutes=5)
+MAX_STATE_DEVICES = 32
+MAX_LISTED_JOBS = 32
+MAX_RECORDINGS = 512
+# Per authenticated station and worker process. A station polls two requests per cycle (15 s) for all its devices.
+STATION_BUDGET_PER_MINUTE = 120
+INGRESS_BUDGET_PER_MINUTE = 1200
+FIRMWARE_PARALLEL = 2
 _SHA = re.compile(r'[0-9a-f]{64}')
 _TOKEN = re.compile(r'[A-Za-z0-9][A-Za-z0-9._:-]{0,79}')
 _KEY = re.compile(r'[A-Za-z0-9][A-Za-z0-9._:-]{7,127}')
 _STATE_KEYS = {'adapter', 'capabilities', 'device_type', 'firmware_version', 'pnp_instance_id_sha256', 'serial', 'settings'}
-_RESULT_KEYS = {'outcome', 'results', 'before_state_sha256', 'after_state_sha256', 'firmware_version_after', 'detail'}
+_RESULT_KEYS = {'outcome', 'results', 'before_state_sha256', 'after_state_sha256', 'after_state',
+                'firmware_version_after', 'detail', 'lease_id'}
 _RESULT_STATUS = {'applied', 'unchanged', 'unsupported', 'failed'}
 _SETTING_KEYS = {'author_list', 'recording_encryption', 'power_saving', 'firmware'}
 _STATUS = {'invalid': 400, 'forbidden': 403, 'not_found': 404, 'conflict': 409, 'expired': 410, 'unavailable': 503}
 _TITLES = {
     400: 'Ungültige Anfrage', 401: 'Anmeldung des Gerätedienstes erforderlich', 403: 'Zugriff verweigert',
     404: 'Nicht gefunden', 409: 'Konflikt', 410: 'Abgelaufen', 413: 'Anfrage zu gross',
-    415: 'Nicht unterstütztes Format', 416: 'Bereich nicht lesbar', 500: 'Interner Fehler',
-    503: 'Dienst nicht verfügbar',
+    415: 'Nicht unterstütztes Format', 416: 'Bereich nicht lesbar', 429: 'Zu viele Anfragen',
+    500: 'Interner Fehler', 503: 'Dienst nicht verfügbar',
 }
 
 
@@ -61,7 +81,7 @@ class _Refusal(Exception):
 
 
 def canonical_sha256(body: dict) -> str:
-    """SHA-256 of the canonical JSON object the device service hashes."""
+    """SHA-256 of the canonical JSON object the device service hashes (shared vectors: M7)."""
     return dm._digest(body)
 
 
@@ -75,22 +95,22 @@ def observed_state_sha256(
     })
 
 
-def firmware_document(
-    package: dm.ClinicFirmwarePackage, revision: int | None, recordings: list[dict],
-) -> dict:
-    """Claim payload for ``update_firmware``. Its digest is the job's ``payload_sha256``."""
-    return {
-        'desired_revision': revision or 0, 'package_id': package.id, 'version': package.version,
-        'sha256': package.sha256, 'size': int(package.size), 'recordings': list(recordings),
-    }
+def firmware_document(package: dm.ClinicFirmwarePackage, revision: int | None) -> dict:
+    """Claim payload for ``update_firmware``. Its digest is the job's ``payload_sha256``.
+
+    The list of stored recordings is not part of it: the write permit returns it fresh (H5).
+    """
+    return dm.job_payload('update_firmware', desired_revision=revision, package=package)
 
 
-def _problem(status, code):
+def _problem(status, code, *, retry_after=None):
     response = jsonify(type='about:blank', title=_TITLES.get(status, 'Fehler'), status=status, code=code,
                        correlation_id=str(uuid.uuid4()))
     response.status_code = status
     response.mimetype = 'application/problem+json'
     response.headers['Cache-Control'] = 'no-store'
+    if retry_after:
+        response.headers['Retry-After'] = str(retry_after)
     return response
 
 
@@ -115,12 +135,19 @@ def _json_body():
     if request.mimetype != 'application/json':
         raise _Refusal(415, 'unsupported_media_type')
     try:
-        body = json.loads(_read_limited(MAX_JSON_BYTES).decode('utf-8'))
-    except (UnicodeDecodeError, ValueError):
+        body = json.loads(_read_limited(MAX_JSON_BYTES).decode('utf-8'), object_pairs_hook=_unique_fields)
+    except (UnicodeDecodeError, ValueError, RecursionError):
         raise _Refusal(400, 'invalid') from None
     if not isinstance(body, dict):
         raise _Refusal(400, 'invalid')
     return body
+
+
+def _unique_fields(pairs):
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError('duplicate JSON fields')
+    return result
 
 
 def _text(body, name):
@@ -156,18 +183,38 @@ def _token(value):
     return value
 
 
+def _audit(event, details, *, outcome='success'):
+    """Audit in the same transaction; without an effective audit row the device channel refuses (M6)."""
+    if audit.record_in_tx(event, actor_kind='system', outcome=outcome, force=True, details=details) is None:
+        raise dm.DeviceManagementError('unavailable', 'audit unavailable')
+
+
+def _audit_created(job):
+    _audit('admin.device.job_created', {
+        'device_id': job.device_id, 'job_id': job.id, 'kind': job.kind,
+        'desired_revision': job.desired_revision, 'trigger': job.trigger or ('manual' if job.created_by else 'auto'),
+    })
+
+
+def _deny_audit(job, device, station, *codes):
+    """Audit refusals of this request once the job is known, with a structured reason (M6)."""
+    g.device_denial = ({'device_id': device.id, 'job_id': job.id, 'kind': job.kind, 'station_id': station.id},
+                       frozenset(codes))
+
+
+def _reason(exc):
+    text = str(exc).split(': ', 1)[-1] if isinstance(exc, dm.DeviceManagementError) else exc.code
+    return re.sub(r'[^a-z0-9]+', '_', text.lower()).strip('_')[:60] or 'refused'
+
+
 def _public_settings(settings, capabilities):
     clean = {}
     for key, values in (settings or {}).items():
         if key not in dm._CAPABILITIES or not capabilities.get(key) or not isinstance(values, dict):
             continue
-        clean[key] = {name: item for name, item in values.items() if name != 'password_set'}
+        if key != 'recording_encryption' or values.get('enabled') is False:
+            clean[key] = values
     return clean
-
-
-def _latest_state(device_id):
-    return dm.ClinicDeviceState.query.filter_by(device_id=device_id).order_by(
-        dm.ClinicDeviceState.reported_at.desc(), dm.ClinicDeviceState.id.desc()).first()
 
 
 def _state_hash(device, state):
@@ -175,182 +222,276 @@ def _state_hash(device, state):
         device.device_type, device.serial, state.firmware_version, state.adapter, state.settings)
 
 
+def _record(station, item, now, *, lease_id=None):
+    if (not isinstance(item, dict) or set(item) != _STATE_KEYS or not isinstance(item['settings'], dict)
+            or not isinstance(item['capabilities'], dict)):
+        raise _Refusal(400, 'invalid')
+    return dm.record_state(
+        station.id, device_type=item['device_type'], serial=item['serial'], settings=item['settings'],
+        capabilities=item['capabilities'], adapter=item['adapter'], firmware_version=_text(item, 'firmware_version'),
+        pnp_instance_id_sha256=_sha(item.get('pnp_instance_id_sha256')), now=now, lease_id=lease_id)
+
+
 def _bind_profile(device):
     if device.profile_id:
         return db.session.get(dm.ClinicDeviceProfile, device.profile_id)
-    if device.status != 'active':
-        return None
     rows = dm.ClinicDeviceProfile.query.filter_by(device_type=device.device_type).all()
     if len(rows) != 1:
         return None
     device.profile_id = rows[0].id
-    audit.record_in_tx('admin.device.changed', actor_kind='system', details={'fields': ['profile_id']})
+    _audit('admin.device.changed', {'fields': ['profile_id'], 'device_id': device.id, 'profile_id': rows[0].id})
     return rows[0]
 
 
-def _target_settings(device, reported, capabilities):
-    profile = _bind_profile(device)
+def _target_settings(device, profile, reported, capabilities):
     target = _public_settings(reported, capabilities)
-    if profile is not None:
-        for key, values in profile.settings.items():
-            if capabilities.get(key) and key in dm._CAPABILITIES:
-                target[key] = values
-    if capabilities.get('author_list') and dm._assignments(device.id):
+    for key, values in profile.settings.items():
+        if (capabilities.get(key) and key in dm._CAPABILITIES
+                and (key != 'recording_encryption' or values.get('enabled') is False)):
+            target[key] = values
+    if capabilities.get('author_list'):
         try:
             target['author_list'] = dm.derive_author_list(device.id)
         except dm.DeviceManagementError:
             target.pop('author_list', None)
-    encryption = target.get('recording_encryption')
-    reported_encryption = _public_settings(reported, capabilities).get('recording_encryption')
-    if isinstance(encryption, dict) and encryption.get('enabled') is True and not (reported_encryption or {}).get('enabled'):
-        if reported_encryption:
-            target['recording_encryption'] = reported_encryption
-        else:
-            target.pop('recording_encryption', None)
-    return (profile.revision if profile is not None else 1), target
+    return target
 
 
-def _auto_apply(device, state, now):
-    """Open an apply job when the connected device differs from its preset."""
-    if device.status != 'active':
+def _auto_apply(device, state, station, now):
+    """OQ-8 for a confirmed device only: active, assigned, reported by a bound station, with a preset (H3)."""
+    if device.status != 'active' or not dm.station_bound(device.id, station.id) or not dm._assignments(device.id):
+        return
+    profile = _bind_profile(device)
+    if profile is None:
         return
     capabilities = state.capabilities or {}
-    revision, target = _target_settings(device, state.settings, capabilities)
+    target = _target_settings(device, profile, state.settings, capabilities)
     if not target or target == _public_settings(state.settings, capabilities):
         return
     dm.validate_settings(target)
-    digest = canonical_sha256({'desired_revision': revision, 'settings': target})
-    existing = {row.id for row in dm._jobs(device.id).filter(dm._LIVE)}
+    if dm.auto_blocked(device.id, profile.revision, now):
+        return
+    live = dm._jobs(device.id).filter_by(kind='apply_settings').filter(dm._LIVE).one_or_none()
+    live_id = live.id if live else None
     try:
-        job = dm.enqueue_job(
-            device.id, 'apply_settings', desired_revision=revision, expected_settings=target,
-            payload_sha256=digest, now=now)
+        job = dm.enqueue_job(device.id, 'apply_settings', desired_revision=profile.revision,
+                             expected_settings=target, now=now)
     except dm.DeviceManagementError as exc:
         if exc.code in ('conflict', 'forbidden'):
             return
         raise
-    if job.id not in existing:
-        audit.record_in_tx(
-            'admin.device.job_created', actor_kind='system',
-            details={'device_id': device.id, 'kind': job.kind, 'desired_revision': job.desired_revision})
+    if job.id == live_id:
+        return
+    if live is not None and live.status in ('CANCELLED', 'EXPIRED'):
+        field = 'job_cancelled' if live.status == 'CANCELLED' else 'job_expired'
+        _audit('admin.device.changed', {'fields': [field], 'device_id': device.id, 'job_id': live_id})
+    _audit_created(job)
 
 
-def _import_open(device):
+def _settle(device_id, now, *, commit=True):
+    """Expire claimed writes under the device lock; audit lost and released claims (H2, M6).
+
+    Committed at once by default, so that a later refusal in the same request cannot roll it back.
+    """
+    claimed = dm._jobs(device_id).filter_by(status='CLAIMED').all()
+    lost = dm.settle_writes(device_id, now)
+    lost_ids = {job.id for job, _ in lost}
+    changed = [job for job in claimed if job.status != 'CLAIMED']
+    for job in changed:
+        field = 'job_unknown' if job.id in lost_ids else {'OPEN': 'job_released'}.get(job.status, 'job_expired')
+        _audit('admin.device.changed', {'fields': [field], 'device_id': job.device_id, 'job_id': job.id})
+    for _, recovery in lost:
+        _audit_created(recovery)
+    if changed and commit:
+        db.session.commit()
+    return bool(changed)
+
+
+def _fresh_inventory(device, now):
+    from src.clinic.agent_channel import ClinicAgentDeviceReport, ClinicAgentInventory
+    since = now - dm.PRESENT
+    rows = ClinicAgentInventory.query.filter(
+        ClinicAgentInventory.root_id == device.import_root_id,
+        ClinicAgentInventory.reported_at >= since).limit(MAX_RECORDINGS + 1).all()
+    reported = ClinicAgentDeviceReport.query.filter(
+        ClinicAgentDeviceReport.root_id == device.import_root_id, ClinicAgentDeviceReport.reported_at >= since).first()
+    return rows, reported is not None or bool(rows)
+
+
+def _stored(row):
+    from src.clinic.agent_channel import ClinicAgentIngest
+    return ClinicAgentIngest.query.filter_by(
+        agent_id=row.agent_id, source_id=row.source_id, snapshot_version=row.snapshot_version,
+        declared_sha256=row.sha256, state='STORED').first() is not None
+
+
+def _import_status(device, now):
+    """``closed``, ``open`` or ``unknown`` for the linked import source (H5).
+
+    Unknown without a link or without a fresh import-agent report of that root. Writes wait unless closed.
+    """
     if not device.import_root_id:
-        return False
+        return 'unknown'
     from src.clinic.agent_channel import ClinicAgentIngest, ClinicAgentInventory
-    rows = ClinicAgentInventory.query.filter_by(root_id=device.import_root_id).all()
-    for row in rows:
-        stored = ClinicAgentIngest.query.filter_by(
-            source_id=row.source_id, snapshot_version=row.snapshot_version, state='STORED').first()
-        if stored is None:
-            return True
-    return False
+    rows, reported = _fresh_inventory(device, now)
+    if not reported or len(rows) > MAX_RECORDINGS:
+        return 'unknown'
+    if any(not _stored(row) for row in rows):
+        return 'open'
+    if ClinicAgentIngest.query.join(ClinicAgentInventory, db.and_(
+            ClinicAgentInventory.agent_id == ClinicAgentIngest.agent_id,
+            ClinicAgentInventory.source_id == ClinicAgentIngest.source_id,
+            ClinicAgentInventory.snapshot_version == ClinicAgentIngest.snapshot_version,
+    )).filter(ClinicAgentInventory.root_id == device.import_root_id,
+              ClinicAgentIngest.state.in_(('RECEIVING', 'UNKNOWN')), ClinicAgentIngest.expires_at > now).first():
+        return 'open'
+    return 'closed'
 
 
-def _stored_recordings(device):
-    if not device.import_root_id:
-        return []
-    from src.clinic.agent_channel import ClinicAgentIngest, ClinicAgentInventory
-    rows = ClinicAgentInventory.query.filter_by(root_id=device.import_root_id).all()
-    found = []
-    for row in rows:
-        stored = ClinicAgentIngest.query.filter_by(
-            source_id=row.source_id, snapshot_version=row.snapshot_version, state='STORED').first()
-        if stored is None:
-            continue
-        name = Path(row.relative_path).name
-        found.append({'name': name, 'sha256': row.sha256, 'stored': True})
-    return sorted(found, key=lambda item: item['name'])
+def _stored_recordings(device, now):
+    """Fresh list of the recordings on the device that Ploudrli has stored (firmware permit)."""
+    rows, _ = _fresh_inventory(device, now) if device.import_root_id else ([], False)
+    found = [{'name': Path(row.relative_path).name, 'sha256': row.sha256, 'stored': True}
+             for row in rows if _stored(row)]
+    return sorted(found, key=lambda item: (item['name'], item['sha256']))[:MAX_RECORDINGS]
 
 
-def _apply_body(job):
-    plain = {'desired_revision': job.desired_revision, 'settings': job.expected_settings}
-    if canonical_sha256(plain) == job.payload_sha256:
-        return plain
-    enabled = (job.expected_settings or {}).get('recording_encryption', {}).get('enabled') is True
-    password = dm.get_encryption_password(job.device_id) if enabled else None
-    secret = {**plain, 'encryption_password': password} if password else None
-    if secret is None or canonical_sha256(secret) != job.payload_sha256:
-        raise dm.DeviceManagementError('conflict', 'payload')
-    return secret
-
-
-def _payload(job, device):
-    if job.kind == 'read_state':
-        body = {'desired_revision': job.desired_revision, 'firmware_package_id': job.firmware_package_id,
-                'settings': job.expected_settings}
-    elif job.kind == 'apply_settings':
-        body = _apply_body(job)
-    else:
+def _payload(job):
+    package = None
+    if job.kind == 'apply_settings':
+        dm.validate_settings(job.expected_settings)
+    if job.kind == 'update_firmware':
         package = db.session.get(dm.ClinicFirmwarePackage, job.firmware_package_id)
         if package is None:
             raise dm.DeviceManagementError('not_found', 'firmware package')
-        body = firmware_document(package, job.desired_revision, _stored_recordings(device))
+    body = dm.job_payload(job.kind, desired_revision=job.desired_revision, settings=job.expected_settings,
+                          package=package)
     if canonical_sha256(body) != job.payload_sha256:
         raise dm.DeviceManagementError('conflict', 'payload')
     return body
 
 
-def _head(job, device, station, key):
-    expires = stamp(job.expires_at)
+
+def _head(job, device, station, key, *, import_open):
     fields = {
         'job_id': job.id, 'kind': job.kind, 'station_id': station.id, 'device_type': device.device_type,
-        'serial': device.serial, 'payload_sha256': job.payload_sha256, 'expires_at': expires,
+        'serial': device.serial, 'payload_sha256': job.payload_sha256, 'expires_at': stamp(job.expires_at),
     }
-    return {**fields, 'signature': dm.sign_job(key, **fields),
-            'import_transfer_open': job.kind != 'read_state' and _import_open(device)}
+    return {**fields, 'signature': dm.sign_job(key, **fields), 'import_transfer_open': import_open}
 
 
 def _visible_jobs(station, now):
-    devices = dm.ClinicDevice.query.filter_by(last_station_id=station.id).all()
-    present = [row.id for row in devices if timedelta(0) <= now - dm.aware(row.last_seen_at) <= _PRESENT]
-    if not present:
-        return []
-    jobs = dm.ClinicDeviceJob.query.filter(
-        dm.ClinicDeviceJob.device_id.in_(present), dm.ClinicDeviceJob.status.in_(('OPEN', 'CLAIMED'))).all()
-    visible = []
-    for job in jobs:
-        dm._refresh_job(job, now)
-        if job.status == 'OPEN' or (job.status == 'CLAIMED' and job.station_id == station.id):
-            visible.append(job)
-    return sorted(visible, key=lambda row: row.id)
+    """Read-only: jobs of devices bound to and present at this station. Listing never changes a lease (H2)."""
+    job, binding, state = dm.ClinicDeviceJob, dm.ClinicDeviceStationBinding, dm.ClinicDeviceState
+    bound = binding.query.filter_by(station_id=station.id, valid_to=None).with_entities(binding.device_id)
+    seen = db.func.coalesce(state.confirmed_at, state.reported_at)
+    present = state.query.filter(state.station_id == station.id, seen.between(now - dm.PRESENT, now))
+    live = (job.lease_until > now) & (job.station_id == station.id)
+    released = (job.lease_until <= now) & ((job.kind == 'read_state') | (job.before_state_id.is_(None)))
+    return job.query.filter(job.expires_at > now, job.device_id.in_(bound.statement),
+                            job.device_id.in_(present.with_entities(state.device_id).statement),
+                            (job.status == 'OPEN') | ((job.status == 'CLAIMED') & (live | released))
+                            ).order_by((job.status != 'CLAIMED'), (job.kind != 'read_state'),
+                                       job.created_at, job.id).limit(MAX_LISTED_JOBS).all()
 
 
-def _copy_state(station_id, device, state, now, *, settings=None, firmware=None):
-    version = state.firmware_version if firmware is None else firmware
-    _, copy = dm.record_state(
-        station_id, device_type=device.device_type, serial=device.serial, adapter=state.adapter,
-        settings=state.settings if settings is None else settings, capabilities=state.capabilities,
-        firmware_version=version, pnp_instance_id_sha256=state.pnp_instance_id_sha256, now=now)
-    return copy
+def _check_result_shape(body):
+    if set(body) != _RESULT_KEYS or not isinstance(body['results'], list) or len(body['results']) > 8:
+        raise _Refusal(400, 'invalid')
+    for row in body['results']:
+        if (not isinstance(row, dict) or set(row) != {'key', 'status'}
+                or not isinstance(row['key'], str) or row['key'] not in _SETTING_KEYS
+                or not isinstance(row['status'], str) or row['status'] not in _RESULT_STATUS):
+            raise _Refusal(400, 'invalid')
+    if (not isinstance(body['outcome'], str) or body['outcome'] not in dm.OUTCOMES
+            or not isinstance(body['lease_id'], str) or len(body['lease_id']) > 36):
+        raise _Refusal(400, 'invalid')
+    detail = body['detail']
+    if not isinstance(detail, str) or len(detail) > 240 or re.search(r'[\x00-\x1f]', detail):
+        raise _Refusal(400, 'invalid')
+    firmware_after = body['firmware_version_after']
+    if not isinstance(firmware_after, str) or len(firmware_after) > 64:
+        raise _Refusal(400, 'invalid')
+    _sha(body['before_state_sha256'])
+    _sha(body['after_state_sha256'], empty=True)
 
 
-def _finish_state(job, device, station, outcome, before_hash, after_hash, firmware_after, now):
-    backup = db.session.get(dm.ClinicDeviceState, job.before_state_id) if job.before_state_id else None
-    if outcome == 'unknown':
-        if after_hash != '':
+def _same_setting(actual, wanted):
+    return isinstance(actual, dict) and all(actual.get(field) == value for field, value in wanted.items())
+
+
+def _check_rows(job, before, after, rows, outcome):
+    """Each reported setting status must match the stored before and after state (H4)."""
+    keys = [row['key'] for row in rows]
+    statuses = {row['status'] for row in rows}
+    if len(keys) != len(set(keys)):
+        raise _Refusal(400, 'invalid')
+    if job.kind == 'update_firmware':
+        expected_status = 'failed' if outcome == 'partially_applied' else outcome
+        if keys != ['firmware'] or statuses != {expected_status}:
+            raise dm.DeviceManagementError('conflict', 'setting results')
+        return
+    expected = job.expected_settings or {}
+    for row in rows:
+        key, status = row['key'], row['status']
+        if key not in expected:
+            raise dm.DeviceManagementError('conflict', 'setting results')
+        applied = after.capabilities.get(key) and _same_setting(after.settings.get(key), expected[key])
+        if ((status in ('applied', 'unchanged') and not applied)
+                or (status == 'unchanged' and not _same_setting(before.settings.get(key), expected[key]))
+                or (status == 'unsupported' and after.capabilities.get(key))
+                or (status == 'failed' and applied)):
+            raise dm.DeviceManagementError('conflict', 'setting result differs from the read-back')
+    if ((outcome in ('applied', 'unchanged') and set(keys) != set(expected))
+            or (outcome == 'applied' and ('applied' not in statuses or statuses - {'applied', 'unchanged'}))
+            or (outcome == 'unchanged' and statuses - {'unchanged'})
+            or (outcome == 'partially_applied' and not statuses & {'unsupported', 'failed'})
+            or (outcome == 'failed' and 'applied' in statuses)):
+        raise dm.DeviceManagementError('conflict', 'setting results do not match the outcome')
+
+
+def _store_after(job, device, station, body, now):
+    """Store the actual read-back of this lease as a new state with its lease reference (H4)."""
+    outcome, after = body['outcome'], body['after_state']
+    if outcome in ('refused', 'unknown'):
+        if after is not None or body['after_state_sha256'] != '' or body['firmware_version_after'] != '':
             raise _Refusal(400, 'invalid')
         return None
-    if outcome == 'refused':
-        return None
-    if job.kind != 'read_state' and backup is None:
-        raise dm.DeviceManagementError('conflict', 'job backup required')
-    anchor = backup or _latest_state(device.id)
-    if anchor is None or _state_hash(device, anchor) != before_hash:
-        raise dm.DeviceManagementError('conflict', 'before state')
-    if outcome in ('unchanged', 'failed') or (outcome == 'partially_applied' and after_hash == before_hash):
-        if after_hash != before_hash:
-            raise dm.DeviceManagementError('conflict', 'readback')
-        if outcome == 'unchanged' and job.kind != 'read_state':
-            return anchor.id
-        return _copy_state(station.id, device, anchor, now).id
-    settings = job.expected_settings if job.kind == 'apply_settings' else anchor.settings
-    version = firmware_after or anchor.firmware_version
-    copy = _copy_state(station.id, device, anchor, now, settings=settings, firmware=version)
-    if _state_hash(device, copy) != after_hash:
+    if not isinstance(after, dict):
+        raise _Refusal(400, 'invalid')
+    reported, state = _record(station, after, now, lease_id=job.lease_id)
+    if reported.id != device.id:
+        raise dm.DeviceManagementError('conflict', 'read-back of another device')
+    if (_state_hash(device, state) != body['after_state_sha256']
+            or state.firmware_version != body['firmware_version_after']):
         raise dm.DeviceManagementError('conflict', 'readback')
-    return copy.id
+    if job.kind == 'read_state':
+        if outcome != 'unchanged' or body['results'] or body['before_state_sha256'] != body['after_state_sha256']:
+            raise dm.DeviceManagementError('conflict', 'read-state result')
+        return state.id
+    backup = db.session.get(dm.ClinicDeviceState, job.before_state_id) if job.before_state_id else None
+    if backup is None:
+        raise dm.DeviceManagementError('conflict', 'job backup required')
+    if _state_hash(device, backup) != body['before_state_sha256']:
+        raise dm.DeviceManagementError('conflict', 'before state')
+    if state.pnp_instance_id_sha256 != backup.pnp_instance_id_sha256:
+        raise dm.DeviceManagementError('conflict', 'read-back of another device instance')
+    if state.sha256 != backup.sha256 and not job.import_guard_root_id:
+        raise dm.DeviceManagementError('conflict', 'job write permit required')
+    _check_rows(job, backup, state, body['results'], outcome)
+    return state.id
+
+
+@lru_cache(maxsize=32)
+def _verified_firmware(path, identity, digest):
+    with path.open('rb') as stream:
+        return (_file_identity(stream) == identity and hashlib.file_digest(stream, 'sha256').hexdigest() == digest
+                and _file_identity(stream) == identity)
+
+
+def _file_identity(stream):
+    stat = os.fstat(stream.fileno())
+    return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
 
 
 def _firmware_file(package, root):
@@ -359,28 +500,37 @@ def _firmware_file(package, root):
     relative = str(package.storage_ref).replace('\\', '/')
     if relative not in (package.sha256, f'device-firmware/{package.sha256}'):
         raise _Refusal(404, 'not_found')
-    if path.parent != folder or not path.is_file() or path.stat().st_size != package.size:
+    if path.parent != folder or not path.is_file():
         raise _Refusal(404, 'not_found')
-    if path.stat().st_size > MAX_FIRMWARE_BYTES:
-        raise _Refusal(413, 'payload_too_large')
-    data = path.read_bytes()
-    if hashlib.sha256(data).hexdigest() != package.sha256:
-        raise dm.DeviceManagementError('conflict', 'firmware bytes')
-    return data
+    with path.open('rb') as stream:
+        identity = _file_identity(stream)
+        size = identity[2]
+        if size != package.size or not size:
+            raise _Refusal(404, 'not_found')
+        if size > MAX_FIRMWARE_BYTES:
+            raise _Refusal(413, 'payload_too_large')
+        start, end, status, content_range = _firmware_range(size)
+        if not _verified_firmware(path, identity, package.sha256):
+            raise dm.DeviceManagementError('conflict', 'firmware bytes')
+        stream.seek(start)
+        data = stream.read(end - start + 1)
+        if _file_identity(stream) != identity or len(data) != end - start + 1:
+            raise dm.DeviceManagementError('conflict', 'firmware bytes')
+        return data, status, content_range
 
 
-def _slice(data):
+def _firmware_range(size):
     header = request.headers.get('Range', '')
     if header in ('', 'bytes=0-'):
-        return data, 200, None
-    match = re.fullmatch(r'bytes=(\d+)-(\d*)', header)
+        return 0, size - 1, 200, None
+    match = re.fullmatch(r'bytes=([0-9]{1,8})-([0-9]{0,8})', header)
     if match is None:
         raise _Refusal(416, 'invalid')
     start = int(match.group(1))
-    end = int(match.group(2)) if match.group(2) else len(data) - 1
-    if start > end or start >= len(data) or end >= len(data):
+    end = int(match.group(2)) if match.group(2) else size - 1
+    if start > end or start >= size or end >= size:
         raise _Refusal(416, 'invalid')
-    return data[start:end + 1], 206, f'bytes {start}-{end}/{len(data)}'
+    return start, end, 206, f'bytes {start}-{end}/{size}'
 
 
 def create_blueprint(proxy_secret, master_secret, *, firmware_root) -> Blueprint:
@@ -390,16 +540,65 @@ def create_blueprint(proxy_secret, master_secret, *, firmware_root) -> Blueprint
     if len(secret) < MIN_SECRET_BYTES or len(master) < MIN_SECRET_BYTES:
         raise ValueError('device service secrets must be at least 32 bytes')
     bp = Blueprint('clinic_device_service', __name__, url_prefix=PREFIX)
+    calls: dict[str, deque] = {}
+    ingress_calls: dict[str, deque] = {}
+    calls_lock = threading.Lock()
+    firmware_slots = threading.BoundedSemaphore(FIRMWARE_PARALLEL)
+
+    def wait_seconds(bucket, key, limit):
+        """Sliding one-minute budget; bound the number of active counters too."""
+        now = time.monotonic()
+        with calls_lock:
+            if key not in bucket and len(bucket) >= 1024:
+                expired = [peer for peer, times in bucket.items() if not times or now - times[-1] >= 60]
+                for peer in expired:
+                    del bucket[peer]
+                if len(bucket) >= 1024:
+                    return 60
+            stamps = bucket.setdefault(key, deque())
+            while stamps and now - stamps[0] >= 60:
+                stamps.popleft()
+            if len(stamps) >= limit:
+                return max(1, int(60 - (now - stamps[0])) + 1) if stamps else 60
+            stamps.append(now)
+            return 0
 
     @bp.before_request
     def authenticate():
+        g.device_denial = None
+        retry = wait_seconds(ingress_calls, request.remote_addr, INGRESS_BUDGET_PER_MINUTE)
+        if retry:
+            return _problem(429, 'too_many_requests', retry_after=retry)
         sent = request.headers.get(PROXY_SECRET_HEADER, '').encode('utf-8')
-        fingerprint = _fingerprint(request.headers.get(FINGERPRINT_HEADER))
-        station = dm.ClinicDeviceStation.query.filter_by(credential_fingerprint=fingerprint).one_or_none() if fingerprint else None
-        if not hmac.compare_digest(sent, secret) or station is None or not station.enabled:
+        if not hmac.compare_digest(sent, secret):
             return _problem(401, 'unauthorized')
+        fingerprint = _fingerprint(request.headers.get(FINGERPRINT_HEADER))
+        if fingerprint is None:
+            return _problem(401, 'unauthorized')
+        try:
+            station = dm.ClinicDeviceStation.query.filter_by(credential_fingerprint=fingerprint).one_or_none()
+        except SQLAlchemyError:
+            db.session.rollback()
+            current_app.logger.error('device service authentication: database error')
+            return _problem(503, 'dependency_unavailable')
+        if station is None or not station.enabled:
+            return _problem(401, 'unauthorized')
+        retry = wait_seconds(calls, station.id, STATION_BUDGET_PER_MINUTE)
+        if retry:
+            return _problem(429, 'too_many_requests', retry_after=retry)
         g.device_station = station
         return None
+
+    def denied(code, reason):
+        pending = getattr(g, 'device_denial', None)
+        if not pending or code not in pending[1]:
+            return
+        try:
+            audit.record_in_tx('device.job.finished', actor_kind='system', outcome='denied', force=True,
+                               details={**pending[0], 'reason': reason})
+            db.session.commit()
+        except SQLAlchemyError:
+            db.session.rollback()
 
     def handled(view):
         def run(*args, **kwargs):
@@ -409,13 +608,11 @@ def create_blueprint(proxy_secret, master_secret, *, firmware_root) -> Blueprint
                 return response
             except _Refusal as refusal:
                 db.session.rollback()
+                denied(refusal.code, _reason(refusal))
                 return _problem(refusal.status, refusal.code)
             except dm.DeviceManagementError as exc:
                 db.session.rollback()
-                if exc.code == 'conflict' and 'lease' in str(exc) and getattr(g, 'device_audit', None):
-                    audit.record_in_tx(
-                        'device.job.finished', actor_kind='system', outcome='denied', details=g.device_audit)
-                    db.session.commit()
+                denied(exc.code, _reason(exc))
                 return _problem(_STATUS.get(exc.code, 400), exc.code)
             except IntegrityError:
                 db.session.rollback()
@@ -425,7 +622,7 @@ def create_blueprint(proxy_secret, master_secret, *, firmware_root) -> Blueprint
                 return _problem(503, 'dependency_unavailable')
             except Exception as exc:  # noqa: BLE001 - never echo internals; type only, no payload
                 db.session.rollback()
-                bp.logger.error(
+                current_app.logger.error(
                     f'device service route {request.endpoint} failed: {type(exc).__name__}')
                 return _problem(500, 'internal_error')
         run.__name__ = view.__name__
@@ -435,24 +632,18 @@ def create_blueprint(proxy_secret, master_secret, *, firmware_root) -> Blueprint
     @handled
     def states():
         body = _json_body()
-        if set(body) != {'devices'} or not isinstance(body['devices'], list) or len(body['devices']) > 32:
+        if set(body) != {'devices'} or not isinstance(body['devices'], list) or len(body['devices']) > MAX_STATE_DEVICES:
             raise _Refusal(400, 'invalid')
+        station = g.device_station
         now = dm.utcnow()
         seen = set()
         for item in body['devices']:
-            if not isinstance(item, dict) or set(item) != _STATE_KEYS or not isinstance(item['settings'], dict):
-                raise _Refusal(400, 'invalid')
-            if not isinstance(item['capabilities'], dict):
-                raise _Refusal(400, 'invalid')
-            device, state = dm.record_state(
-                g.device_station.id, device_type=item['device_type'], serial=item['serial'],
-                settings=item['settings'], capabilities=item['capabilities'], adapter=item['adapter'],
-                firmware_version=_text(item, 'firmware_version'),
-                pnp_instance_id_sha256=_sha(item.get('pnp_instance_id_sha256')), now=now)
+            device, state = _record(station, item, now)
             if device.id in seen:
                 raise _Refusal(400, 'invalid')
             seen.add(device.id)
-            _auto_apply(device, state, now)
+            _settle(device.id, now, commit=False)
+            _auto_apply(device, state, station, now)
         return _ok({'accepted': len(seen)})
 
     @bp.get('/jobs')
@@ -463,8 +654,14 @@ def create_blueprint(proxy_secret, master_secret, *, firmware_root) -> Blueprint
         key = dm.derive_station_key(master, station.id, station.key_version)
         listed = []
         for job in _visible_jobs(station, now):
+            if job.kind == 'apply_settings':
+                try:
+                    _payload(job)
+                except dm.DeviceManagementError:
+                    continue
             device = db.session.get(dm.ClinicDevice, job.device_id)
-            listed.append(_head(job, device, station, key))
+            import_open = job.kind != 'read_state' and _import_status(device, now) != 'closed'
+            listed.append(_head(job, device, station, key, import_open=import_open))
         return _ok({'jobs': listed})
 
     @bp.post('/jobs/<job_id>/claim')
@@ -476,74 +673,114 @@ def create_blueprint(proxy_secret, master_secret, *, firmware_root) -> Blueprint
         key_id = _idempotency_key()
         serial = _text(body, 'serial')
         observed = _sha(body.get('observed_state_sha256'))
+        request_hash = canonical_sha256(body)
         station = g.device_station
-        job, device = _locked(job_id)
         now = dm.utcnow()
-        # An expired lease is not a replay: the old key stays in the claim history.
-        dm._refresh_job(job, now)
+        job, device = _locked(job_id)
+        _deny_audit(job, device, station, 'forbidden', 'conflict', 'invalid')
+        if _settle(device.id, now):
+            job, device = _locked(job_id)
         if serial != device.serial:
-            raise dm.DeviceManagementError('conflict', 'claim key reused')
-        if job.kind != 'read_state' and _import_open(device):
-            raise dm.DeviceManagementError('conflict', 'import transfer is open')
-        replay = (job.status, job.station_id, job.claim_key) == ('CLAIMED', station.id, key_id)
-        if not replay:
-            latest = _latest_state(device.id)
+            raise dm.DeviceManagementError('conflict', 'claim serial')
+        dm.require_station_access(device.id, station.id, now, presence=False)
+        if (job.status, job.station_id, job.claim_key) == ('CLAIMED', station.id, key_id):
+            # A replay returns the original claim while its lease and key version hold (M4).
+            if job.claim_request_sha256 != request_hash:
+                raise dm.DeviceManagementError('conflict', 'claim key reused')
+            dm.check_lease(job, station.id, job.lease_id, now)
+        else:
+            dm.require_station_access(device.id, station.id, now)
+            if job.kind != 'read_state' and _import_status(device, now) != 'closed':
+                raise dm.DeviceManagementError('conflict', 'import transfer is open or not reported')
+            latest = dm.latest_state(device.id, station.id)
             if latest is None or _state_hash(device, latest) != observed:
                 raise dm.DeviceManagementError('conflict', 'observed state')
-            job = dm.claim_job(job.id, station.id, key_id, now=now)
+            job = dm.claim_job(job.id, station.id, key_id, now=now, request_sha256=request_hash)
             if job.kind != 'read_state':
-                backup = _copy_state(station.id, device, latest, now)
-                dm.save_job_backup(job.id, station.id, key_id, backup.id, now=now)
-        payload = _payload(job, device)
-        signed = _head(job, device, station, dm.derive_station_key(master, station.id, station.key_version))
+                dm.save_job_backup(job.id, station.id, key_id, latest.id, now=now)
+        key = dm.derive_station_key(master, station.id, station.key_version)
+        signed = _head(job, device, station, key, import_open=False)
         signed['lease_until'] = stamp(job.lease_until)
-        signed['payload'] = payload
+        signed['lease_id'] = job.lease_id
+        signed['payload'] = _payload(job)
+        g.device_denial = None
         return _ok(signed)
+
+    @bp.post('/jobs/<job_id>/write-permit')
+    @handled
+    def write_permit(job_id):
+        """Checked right before each physical write: lease, binding, presence and import state (H2, H5)."""
+        body = _json_body()
+        if set(body) != {'lease_id'}:
+            raise _Refusal(400, 'invalid')
+        lease_id = _text(body, 'lease_id')
+        station = g.device_station
+        now = dm.utcnow()
+        job, device = _locked(job_id)
+        _deny_audit(job, device, station, 'forbidden', 'conflict')
+        if job.kind == 'read_state':
+            raise dm.DeviceManagementError('conflict', 'job does not write')
+        dm.require_station_access(device.id, station.id, now)
+        dm.check_lease(job, station.id, lease_id, now)
+        if job.before_state_id is None:
+            raise dm.DeviceManagementError('conflict', 'job backup required')
+        if job.kind == 'update_firmware':
+            if not station.firmware_allowed:
+                raise dm.DeviceManagementError('forbidden', 'firmware disabled at this station')
+            dm._firmware(device, job.firmware_package_id)
+        _payload(job)
+        root = device.import_root_id
+        if root is None or job.import_guard_root_id not in (None, root):
+            raise dm.DeviceManagementError('conflict', 'import transfer is open or not reported')
+        lock_import_root(root)
+        if _import_status(device, now) != 'closed':
+            raise dm.DeviceManagementError('conflict', 'import transfer is open or not reported')
+        if dm.ClinicDeviceJob.query.filter(
+            dm.ClinicDeviceJob.import_guard_root_id == root, dm.ClinicDeviceJob.id != job.id,
+        ).first():
+            raise dm.DeviceManagementError('conflict', 'another write holds the import source')
+        if job.import_guard_root_id is None:
+            _audit('admin.device.changed', {'fields': ['job_write_permitted'], 'device_id': device.id, 'job_id': job.id})
+            job.import_guard_root_id = root
+        answer = {'lease_until': stamp(job.lease_until), 'import_transfer_open': False}
+        if job.kind == 'update_firmware':
+            answer['recordings'] = _stored_recordings(device, now)
+        g.device_denial = None
+        return _ok(answer)
 
     @bp.post('/jobs/<job_id>/result')
     @handled
     def result(job_id):
         body = _json_body()
-        if set(body) != _RESULT_KEYS or not isinstance(body['results'], list) or len(body['results']) > 8:
-            raise _Refusal(400, 'invalid')
-        for row in body['results']:
-            if (not isinstance(row, dict) or set(row) != {'key', 'status'} or row['key'] not in _SETTING_KEYS
-                    or row['status'] not in _RESULT_STATUS):
-                raise _Refusal(400, 'invalid')
-        outcome = body['outcome']
-        if outcome not in dm.OUTCOMES:
-            raise _Refusal(400, 'invalid')
-        detail = body['detail']
-        if not isinstance(detail, str) or len(detail) > 240 or re.search(r'[\x00-\x1f]', detail):
-            raise _Refusal(400, 'invalid')
-        firmware_after = body['firmware_version_after']
-        if not isinstance(firmware_after, str) or len(firmware_after) > 64:
-            raise _Refusal(400, 'invalid')
+        _check_result_shape(body)
+        request_hash = canonical_sha256(body)
         result_key = _idempotency_key()
         station = g.device_station
-        job, device = _locked(job_id)
-        if (job.station_id, job.result_key) == (station.id, result_key) and (job.result or {}).get('outcome') == outcome:
-            return _ok({'status': job.status})
         now = dm.utcnow()
-        g.device_audit = {'device_id': device.id, 'kind': job.kind, 'outcome': outcome, 'station_id': station.id} \
-            if job.status == 'CLAIMED' else None
-        if outcome == 'refused' and job.status == 'OPEN':
-            job = dm.claim_job(job.id, station.id, result_key, now=now)
-        after_id = _finish_state(
-            job, device, station, outcome, _sha(body.get('before_state_sha256')),
-            _sha(body.get('after_state_sha256'), empty=True), firmware_after or None, now)
+        job, device = _locked(job_id)
+        _deny_audit(job, device, station, 'forbidden', 'conflict', 'invalid')
+        dm.require_station_access(device.id, station.id, now, presence=False)
+        if (job.station_id, job.result_key) == (station.id, result_key):
+            if job.result_request_sha256 != request_hash or job.lease_key_version != station.key_version:
+                raise dm.DeviceManagementError('conflict', 'result key reused')
+            g.device_denial = None
+            return _ok({'status': job.status})
+        if _settle(device.id, now):
+            job, device = _locked(job_id)
+        outcome, lease_id = body['outcome'], body['lease_id']
+        dm.check_lease(job, station.id, lease_id, now)
+        after_id = _store_after(job, device, station, body, now)
         job = dm.finish_job(
-            job.id, station.id, job.claim_key, result_key, outcome, after_state_id=after_id, now=now)
-        g.device_audit = None
-        audit.record_in_tx(
-            'device.job.finished', actor_kind='system',
-            details={'device_id': device.id, 'kind': job.kind, 'outcome': outcome, 'station_id': station.id})
+            job.id, station.id, job.claim_key, result_key, outcome, after_state_id=after_id, now=now,
+            lease_id=lease_id, results=body['results'], request_sha256=request_hash)
+        g.device_denial = None
+        _audit('device.job.finished', {
+            'device_id': device.id, 'job_id': job.id, 'kind': job.kind, 'outcome': outcome, 'station_id': station.id,
+        }, outcome='success' if job.status == 'DONE' else 'failed')
         if job.status == 'UNKNOWN':
             recovery = dm._jobs(device.id).filter_by(kind='read_state', status='OPEN').one_or_none()
             if recovery is not None:
-                audit.record_in_tx(
-                    'admin.device.job_created', actor_kind='system',
-                    details={'device_id': device.id, 'kind': recovery.kind, 'desired_revision': recovery.desired_revision})
+                _audit_created(recovery)
         return _ok({'status': job.status})
 
     @bp.get('/firmware/<package_id>')
@@ -553,15 +790,28 @@ def create_blueprint(proxy_secret, master_secret, *, firmware_root) -> Blueprint
         package = db.session.get(dm.ClinicFirmwarePackage, _token(package_id))
         if package is None or package.status != 'approved':
             raise _Refusal(404, 'not_found')
+        if not station.firmware_allowed:
+            raise _Refusal(403, 'forbidden')
         now = dm.utcnow()
-        job = dm.ClinicDeviceJob.query.filter_by(
-            firmware_package_id=package.id, kind='update_firmware', station_id=station.id, status='CLAIMED').one_or_none()
-        if job is None or not station.firmware_allowed:
+        ids = [row.id for row in dm.ClinicDeviceJob.query.filter_by(
+            firmware_package_id=package.id, kind='update_firmware', station_id=station.id, status='CLAIMED')]
+        for job_id in ids:
+            # Under the device lock and read-only: a download never moves a lease (H2).
+            job, device = _locked(job_id)
+            if (job.status == 'CLAIMED' and job.station_id == station.id
+                    and dm.aware(job.claimed_at) <= now < dm.aware(job.lease_until)
+                    and job.lease_key_version in (None, station.key_version)
+                    and dm.station_bound(device.id, station.id) and dm.present_at(device.id, station.id, now)
+                    and _import_status(device, now) == 'closed'):
+                break
+        else:
             raise _Refusal(403, 'forbidden')
-        dm._refresh_job(job, now)
-        if job.status != 'CLAIMED' or not dm.aware(job.claimed_at) <= now < dm.aware(job.lease_until):
-            raise _Refusal(403, 'forbidden')
-        data, status, content_range = _slice(_firmware_file(package, firmware_root))
+        if not firmware_slots.acquire(blocking=False):
+            raise _Refusal(503, 'busy')
+        try:
+            data, status, content_range = _firmware_file(package, firmware_root)
+        finally:
+            firmware_slots.release()
         response = Response(data, status=status, mimetype='application/octet-stream')
         response.headers['Cache-Control'] = 'no-store'
         response.headers['X-Content-SHA256'] = package.sha256

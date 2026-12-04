@@ -1353,6 +1353,8 @@ def register_clinic_operations(flask_app):
         proxy, master, firmware_root=startup.originals_root(flask_app))
     flask_app.register_blueprint(device_bp)
     csrf.exempt(device_bp)
+    # The IP-wide default limits do not fit station polling; the blueprint keeps its own budget per station.
+    limiter.exempt(device_bp)
     flask_app.register_blueprint(routes_agent_admin.create_blueprint(master_secret))
     flask_app.register_blueprint(routes_batch_import.create_blueprint(startup.originals_root(flask_app)))
 

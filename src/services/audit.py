@@ -116,9 +116,9 @@ EVENTS = {
     'admin.user.role_changed': ('admin', frozenset({'old', 'new'})),
     'admin.user.deleted': ('admin', frozenset({'username', 'recordings_deleted'})),
     'admin.setting.changed': ('admin', frozenset({'key', 'old', 'new'})),
-    'admin.device.changed': ('admin', frozenset({'fields'})),
-    'admin.device.job_created': ('admin', frozenset({'device_id', 'kind', 'desired_revision'})),
-    'device.job.finished': ('change', frozenset({'device_id', 'kind', 'outcome', 'station_id'})),
+    'admin.device.changed': ('admin', frozenset({'fields', 'device_id', 'profile_id', 'station_id', 'job_id'})),
+    'admin.device.job_created': ('admin', frozenset({'device_id', 'job_id', 'kind', 'desired_revision', 'trigger'})),
+    'device.job.finished': ('change', frozenset({'device_id', 'job_id', 'kind', 'outcome', 'station_id', 'reason'})),
     'admin.retention.run': ('admin', frozenset({'checked', 'archived', 'already_archived', 'deleted_audio_only', 'deleted_full', 'errors'})),
     # The log itself
     'audit.viewed': ('audit', frozenset({'filters'})),

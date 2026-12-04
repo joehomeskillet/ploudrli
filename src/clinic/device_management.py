@@ -3,12 +3,9 @@
 import hashlib
 import hmac
 import json
-import os
 import re
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 
-from cryptography.fernet import Fernet, InvalidToken, MultiFernet
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import validates
 
@@ -17,6 +14,7 @@ from src.models import User
 
 from .agent_channel import AgentChannelError, _uid, aware, stamp, utcnow
 from .author_aliases import ClinicAuthorAlias
+from .device_import_guard import install as install_import_guard
 from .firmware_catalog import normalize_device_type
 
 JOB_KINDS = ("read_state", "apply_settings", "update_firmware")
@@ -28,6 +26,18 @@ _SERIAL = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
 _WIRE_FIELDS = ("job_id", "kind", "station_id", "device_type", "serial", "payload_sha256", "expires_at")
 _LIVE = db.text("status IN ('OPEN', 'CLAIMED')")
 _CURRENT = db.text("valid_to IS NULL")
+# A station counts as having the device connected while its own latest report is this fresh.
+PRESENT = timedelta(minutes=5)
+# OQ-8: unanswered automatic jobs of one preset revision are retried at most this often, with doubling pauses.
+_AUTO_ATTEMPTS = 3
+_AUTO_BACKOFF = timedelta(minutes=15)
+# Columns added after the first release of these tables; create_tables adds them to an existing table.
+_ADDED_COLUMNS = {
+    "clinic_device_state": (("confirmed_at", "TIMESTAMP WITH TIME ZONE"), ("lease_id", "VARCHAR(36)")),
+    "clinic_device_job": (("trigger", "VARCHAR(8)"), ("lease_id", "VARCHAR(36)"), ("lease_key_version", "INTEGER"),
+                          ("import_guard_root_id", "VARCHAR(128)"), ("claim_request_sha256", "VARCHAR(64)"),
+                          ("result_request_sha256", "VARCHAR(64)")),
+}
 
 
 class DeviceManagementError(AgentChannelError):
@@ -112,13 +122,20 @@ class ClinicDeviceAssignment(db.Model):
     )
 
 
-class ClinicDeviceSecret(db.Model):
-    __tablename__ = "clinic_device_secret"
-    device_id = _ref("device", primary_key=True)
-    ciphertext = db.Column(db.LargeBinary, nullable=False)
-    revision = db.Column(db.Integer, nullable=False)
-    set_by = _user(nullable=False)
-    set_at = _time(nullable=False)
+class ClinicDeviceStationBinding(db.Model):
+    """Administrative permission for one station to serve one device. A device report is presence, not permission."""
+    __tablename__ = "clinic_device_station_binding"
+    id = _id()
+    device_id = _ref("device", nullable=False, index=True)
+    station_id = _ref("device_station", nullable=False)
+    valid_from = _time(nullable=False)
+    valid_to = _time()
+    created_by = _user(nullable=False)
+    __table_args__ = (
+        db.CheckConstraint("valid_to >= valid_from", name="ck_clinic_device_station_binding_period"),
+        db.Index("uq_clinic_device_station_binding_current", "device_id", "station_id", unique=True,
+                 sqlite_where=_CURRENT, postgresql_where=_CURRENT),
+    )
 
 
 class ClinicDeviceState(db.Model):
@@ -133,6 +150,10 @@ class ClinicDeviceState(db.Model):
     adapter = db.Column(db.String(12), nullable=False)
     sha256 = db.Column(db.String(64), nullable=False)
     pnp_instance_id_sha256 = db.Column(db.String(64))
+    # The same content reported again by the same station only moves this mark; reported_at stays the original time.
+    confirmed_at = _time()
+    # Set when the state is the read-back of a claimed job (its lease), never for a periodic report.
+    lease_id = db.Column(db.String(36))
     __table_args__ = (db.CheckConstraint("adapter IN ('simulator','sdk','file')", name="ck_clinic_device_adapter"),)
 
 
@@ -179,6 +200,13 @@ class ClinicDeviceJob(db.Model):
     claim_key = db.Column(db.String(128))
     claim_history = db.Column(db.JSON, nullable=False, default=list)
     result_key = db.Column(db.String(128))
+    trigger = db.Column(db.String(8))
+    # One generation per claim: the result and every write permit name it, together with the key version.
+    lease_id = db.Column(db.String(36))
+    lease_key_version = db.Column(db.Integer)
+    import_guard_root_id = db.Column(db.String(128))
+    claim_request_sha256 = db.Column(db.String(64))
+    result_request_sha256 = db.Column(db.String(64))
     __table_args__ = (
         db.CheckConstraint("kind IN ('read_state','apply_settings','update_firmware')", name="ck_clinic_device_job_kind"),
         db.CheckConstraint("status IN ('OPEN','CLAIMED','DONE','FAILED','UNKNOWN','CANCELLED','EXPIRED')",
@@ -191,10 +219,12 @@ class ClinicDeviceJob(db.Model):
 
 def create_tables(bind=None):
     target = bind or db.engine
-    tables = (ClinicDeviceStation, ClinicDeviceProfile, ClinicDevice, ClinicDeviceAssignment,
-              ClinicDeviceSecret, ClinicDeviceState, ClinicFirmwarePackage, ClinicDeviceJob)
+    tables = (ClinicDeviceStation, ClinicDeviceProfile, ClinicDevice, ClinicDeviceAssignment, ClinicDeviceStationBinding,
+              ClinicDeviceState, ClinicFirmwarePackage, ClinicDeviceJob)
     db.metadata.create_all(bind=target, tables=[model.__table__ for model in tables], checkfirst=True)
+    add_missing_columns(target)
     with target.begin() as conn:
+        install_import_guard(conn)
         for table, other in (("clinic_device_station", "clinic_agent"), ("clinic_agent", "clinic_device_station")):
             name = f"{table}_separate_fingerprint"
             collision = f"SELECT 1 FROM {other} WHERE credential_fingerprint = NEW.credential_fingerprint"
@@ -222,6 +252,22 @@ def create_tables(bind=None):
                         """)
 
 
+def add_missing_columns(bind):
+    """Add the later nullable columns to tables created before them. Idempotent; adds, never drops."""
+    added = []
+    with bind.begin() as conn:
+        inspector = db.inspect(conn)
+        for table, columns in _ADDED_COLUMNS.items():
+            if not inspector.has_table(table):
+                continue
+            have = {column["name"] for column in inspector.get_columns(table)}
+            for name, sql_type in columns:
+                if name not in have:
+                    conn.exec_driver_sql(f'ALTER TABLE {table} ADD COLUMN "{name}" {sql_type}')
+                    added.append(f"{table}.{name}")
+    return added
+
+
 def _device_type(value):
     if normalized := normalize_device_type(value):
         return normalized
@@ -236,7 +282,7 @@ def _author_code(value):
 
 
 def validate_settings(settings, *, reported=False):
-    """Validate the closed JSON schema. Reports may give password presence as a boolean."""
+    """Validate the closed JSON schema. Existing devices may report encryption enabled."""
     if not isinstance(settings, dict) or settings.keys() - _CAPABILITIES:
         raise DeviceManagementError("invalid", "settings fields")
     for kind, values in settings.items():
@@ -251,9 +297,8 @@ def validate_settings(settings, *, reported=False):
         if (kind == "power_saving" and values.keys() == {"standby_after_minutes"}
                 and type(minutes := values["standby_after_minutes"]) is int and minutes in (5, 10, 15, 30)):
             continue
-        encryption_fields = {"enabled"} | ({"password_set"} if reported else set())
-        if (kind == "recording_encryption" and {"enabled"} <= values.keys() <= encryption_fields
-                and all(type(value) is bool for value in values.values())):
+        if (kind == "recording_encryption" and values.keys() == {"enabled"}
+                and type(values["enabled"]) is bool and (reported or not values["enabled"])):
             continue
         raise DeviceManagementError("invalid", kind)
     return settings
@@ -322,7 +367,8 @@ def _station(station_id):
 
 
 def record_state(station_id, *, device_type, serial, settings, capabilities, adapter,
-                 firmware_version=None, pnp_instance_id_sha256=None, now=None):
+                 firmware_version=None, pnp_instance_id_sha256=None, now=None, lease_id=None):
+    """Store a report. Unchanged content from the same station is merged; a job read-back is always new."""
     now = aware(now) or utcnow()
     _station(station_id)
     device_type = _device_type(device_type)
@@ -350,15 +396,86 @@ def record_state(station_id, *, device_type, serial, settings, capabilities, ada
             if device is None:
                 raise
     device = _lock_device(device.id)
-    if now >= aware(device.last_seen_at):
+    already_bound = ClinicDeviceStationBinding.query.filter_by(device_id=device.id, valid_to=None).first()
+    if now >= aware(device.last_seen_at) and (already_bound is None or station_bound(device.id, station_id)):
         device.last_seen_at, device.last_station_id = now, station_id
     report = dict(firmware_version=firmware_version, settings=settings, capabilities=capabilities,
                   adapter=adapter, pnp_instance_id_sha256=pnp_instance_id_sha256)
-    state = ClinicDeviceState(device_id=device.id, station_id=station_id, reported_at=now,
-                              sha256=_digest(dict(report, device_type=device_type, serial=serial)), **report)
+    digest = _digest(dict(report, device_type=device_type, serial=serial))
+    latest = latest_state(device.id, station_id)
+    if lease_id is None and latest is not None and latest.sha256 == digest and now >= _seen(latest):
+        latest.confirmed_at = now
+        db.session.flush()
+        return device, latest
+    state = ClinicDeviceState(device_id=device.id, station_id=station_id, reported_at=now, sha256=digest,
+                              lease_id=lease_id, **report)
     db.session.add(state)
     db.session.flush()
     return device, state
+
+
+def latest_state(device_id, station_id):
+    """The newest report of this device from this station."""
+    return ClinicDeviceState.query.filter_by(device_id=device_id, station_id=station_id).order_by(
+        ClinicDeviceState.reported_at.desc(), ClinicDeviceState.id.desc()).first()
+
+def _seen(state):
+    return aware(state.confirmed_at or state.reported_at)
+
+def present_at(device_id, station_id, now):
+    """Presence: the station itself reported the device within PRESENT. Presence grants nothing."""
+    state = latest_state(device_id, station_id)
+    return state is not None and timedelta(0) <= aware(now) - _seen(state) <= PRESENT
+
+def _binding(device_id, station_id):
+    return ClinicDeviceStationBinding.query.filter_by(device_id=device_id, station_id=station_id, valid_to=None)
+
+def station_bound(device_id, station_id):
+    return _binding(device_id, station_id).first() is not None
+
+def require_station_access(device_id, station_id, now, *, presence=True):
+    """Object permission from the administrative binding; presence only selects where the device is now."""
+    if not station_bound(device_id, station_id):
+        raise DeviceManagementError("forbidden", "station is not bound to this device")
+    if presence and not present_at(device_id, station_id, now):
+        raise DeviceManagementError("forbidden", "device is not present at this station")
+
+
+def bind_station(device_id, station_id, actor_user_id, *, now=None):
+    """Allow one station to serve one device (administration only)."""
+    now = aware(now) or utcnow()
+    _lock_device(device_id)
+    if db.session.get(ClinicDeviceStation, station_id) is None:
+        raise DeviceManagementError("not_found", "device station")
+    row = _binding(device_id, station_id).one_or_none()
+    if row is None:
+        row = ClinicDeviceStationBinding(device_id=device_id, station_id=station_id, valid_from=now,
+                                         created_by=actor_user_id)
+        db.session.add(row)
+        db.session.flush()
+    return row
+
+
+def unbind_station(device_id, station_id, *, now=None):
+    """Hand the device over: end the binding and settle that station's claims first.
+
+    A begun write becomes UNKNOWN with a read_state job; an unbegun claim is released.
+    Returns (lost job, recovery job) pairs for the caller's audit.
+    """
+    now = aware(now) or utcnow()
+    _lock_device(device_id)
+    row = _binding(device_id, station_id).one_or_none()
+    if row is None:
+        return []
+    row.valid_to = max(now, aware(row.valid_from))
+    lost = []
+    for job in _jobs(device_id).filter_by(station_id=station_id, status="CLAIMED").all():
+        if write_begun(job):
+            lost.append((job, _mark_unknown(job, now)))
+        else:
+            _reopen(job)
+    db.session.flush()
+    return lost
 
 
 def derive_station_key(master_secret, station_id, key_version):
@@ -373,6 +490,7 @@ def sign_job(key, **fields):
     return hmac.digest(key, "\n".join(raw).encode("utf-8"), "sha256").hex()
 
 
+
 def verify_job_wire(key, wire, *, station_id, device_type, serial, now):
     """Reference check for the device service; claim payload must also match its digest."""
     try:
@@ -384,41 +502,6 @@ def verify_job_wire(key, wire, *, station_id, device_type, serial, now):
                 and hmac.compare_digest(sign_job(key, **fields), wire["signature"]))
     except (DeviceManagementError, KeyError, TypeError, ValueError):
         return False
-
-
-def _cipher():
-    try:
-        lines = Path(os.environ["PLOUDRLI_DEVICE_SECRET_KEY_FILE"]).read_bytes().splitlines()
-        return MultiFernet([Fernet(line.strip()) for line in lines if line.strip()])
-    except (KeyError, OSError, ValueError, TypeError):
-        raise DeviceManagementError("unavailable", "device secret store") from None
-
-def set_encryption_password(device_id, password, actor_user_id, *, now=None):
-    if not _author_code(password):
-        raise DeviceManagementError("invalid", "encryption password")
-    _lock_device(device_id)
-    row = db.session.get(ClinicDeviceSecret, device_id)
-    revision = row.revision + 1 if row else 1
-    ciphertext = _cipher().encrypt(json.dumps([device_id, revision, password]).encode("utf-8"))
-    if row is None:
-        row = ClinicDeviceSecret(device_id=device_id)
-        db.session.add(row)
-    row.revision, row.ciphertext, row.set_by, row.set_at = revision, ciphertext, actor_user_id, aware(now) or utcnow()
-    db.session.flush()
-    return revision
-
-def get_encryption_password(device_id):
-    """Internal secret read for an authorised claim or decoder."""
-    row = db.session.get(ClinicDeviceSecret, device_id)
-    if row is None:
-        return None
-    try:
-        bound_device, revision, password = json.loads(_cipher().decrypt(row.ciphertext))
-        if (bound_device, revision) == (device_id, row.revision) and _author_code(password):
-            return password
-    except (InvalidToken, ValueError, TypeError):
-        pass
-    raise DeviceManagementError("unavailable", "device secret integrity")
 
 
 def _jobs(device_id):
@@ -437,16 +520,92 @@ def _require_reconciled(device_id):
     ).filter(ClinicDeviceState.reported_at > unknown.finished_at).first():
         raise DeviceManagementError("conflict", "device state requires reconciliation")
 
+def write_begun(job):
+    """The station may write once its backup was accepted; the job can then no longer be withdrawn."""
+    return job.status == "CLAIMED" and job.kind != "read_state" and job.before_state_id is not None
+
+def _enqueue_recovery(device_id, now):
+    """Replace any pending read with a fresh one, so that only a later report reconciles."""
+    pending = _jobs(device_id).filter_by(kind="read_state").filter(_LIVE).one_or_none()
+    if pending:
+        pending.status, pending.finished_at = "CANCELLED", now
+    db.session.flush()
+    return enqueue_job(device_id, "read_state", now=now)
+
+def _mark_unknown(job, now):
+    """Outcome of a begun write is open: keep the backup reference and ask for the actual state."""
+    job.status, job.finished_at, job.result = "UNKNOWN", now, {"outcome": "unknown"}
+    db.session.flush()
+    return _enqueue_recovery(job.device_id, now)
+
+def _reopen(job):
+    job.status = "OPEN"
+    job.claimed_at = job.lease_until = job.before_state_id = None
+
 def _refresh_job(job, now):
+    """Apply expiry. Returns the recovery job if a begun write became UNKNOWN."""
+    if write_begun(job) and now >= min(aware(job.lease_until), aware(job.expires_at)):
+        return _mark_unknown(job, now)
     if job.status in ("OPEN", "CLAIMED") and now >= aware(job.expires_at):
         job.status, job.finished_at = "EXPIRED", now
     elif job.status == "CLAIMED" and now >= aware(job.lease_until):
-        job.status = "OPEN"
-        job.claimed_at = job.lease_until = job.before_state_id = None
+        _reopen(job)
+    return None
+
+def settle_writes(device_id, now):
+    """Apply expiry to claimed writes. Returns (lost job, recovery job) pairs for the caller's audit."""
+    _lock_device(device_id)
+    claimed = _jobs(device_id).filter(ClinicDeviceJob.kind != "read_state", ClinicDeviceJob.status == "CLAIMED")
+    return [(job, recovery) for job in claimed.all() if (recovery := _refresh_job(job, now))]
+
+def release_station_claims(station_id, now):
+    """Withdraw a station's claims (key rotation). Returns (lost job, recovery job) pairs."""
+    lost = []
+    for job in ClinicDeviceJob.query.filter_by(station_id=station_id, status="CLAIMED").all():
+        job, _ = _locked_job(job.id)
+        if job.status != "CLAIMED":
+            continue
+        recovery = _mark_unknown(job, now) if write_begun(job) else _refresh_job(job, now)
+        if recovery:
+            lost.append((job, recovery))
+        elif job.status == "CLAIMED":
+            _reopen(job)
+    return lost
+
+
+def job_payload(kind, *, desired_revision=None, settings=None, package=None):
+    """The secret-free claim payload of a job. Its canonical digest is the job's payload_sha256."""
+    if kind == "read_state":
+        return {"desired_revision": None, "firmware_package_id": None, "settings": None}
+    if kind == "apply_settings":
+        return {"desired_revision": desired_revision, "settings": settings}
+    return {"desired_revision": desired_revision or 0, "package_id": package.id, "version": package.version,
+            "sha256": package.sha256, "size": int(package.size)}
+
+
+def auto_blocked(device_id, desired_revision, now):
+    """OQ-8 (plan § 3.3): no automatic job for a revision after a failed, partial or unknown attempt.
+
+    A later DONE job of the revision lifts the block. Unanswered attempts (expired or cancelled)
+    are retried at most _AUTO_ATTEMPTS times, each
+    pause twice the previous one, then the revision waits for «Erneut übertragen» or a new revision.
+    """
+    rows = _jobs(device_id).filter_by(kind="apply_settings", desired_revision=desired_revision).filter(
+        ClinicDeviceJob.status.notin_(("OPEN", "CLAIMED"))).order_by(
+        ClinicDeviceJob.finished_at, ClinicDeviceJob.created_at).all()
+    done = [index for index, row in enumerate(rows) if row.status == "DONE"]
+    rows = rows[done[-1] + 1:] if done else rows
+    if any(row.status in ("FAILED", "UNKNOWN") for row in rows):
+        return True
+    unanswered = [row for row in rows if row.trigger == "auto"]
+    if len(unanswered) >= _AUTO_ATTEMPTS:
+        return True
+    return bool(unanswered) and aware(now) < aware(unanswered[-1].finished_at) + _AUTO_BACKOFF * 2 ** (len(unanswered) - 1)
 
 
 def enqueue_job(device_id, kind, *, desired_revision=None, expected_settings=None, firmware_package_id=None,
-                payload_sha256=None, created_by=None, now=None, ttl=timedelta(hours=24), encryption_ready=False):
+                payload_sha256=None, created_by=None, now=None, ttl=timedelta(hours=24)):
+    """Open a job. The payload digest is computed here and never covers a secret (a mismatching one is refused)."""
     now = aware(now) or utcnow()
     expires = (now + ttl).replace(microsecond=0)
     if kind not in JOB_KINDS or expires <= now or (payload_sha256 is not None and not _matches(_SHA, payload_sha256)):
@@ -454,21 +613,20 @@ def enqueue_job(device_id, kind, *, desired_revision=None, expected_settings=Non
     if kind == "apply_settings":
         if type(desired_revision) is not int or desired_revision <= 0 or not validate_settings(expected_settings):
             raise DeviceManagementError("invalid", "settings job requires version and settings")
-        if expected_settings.get("recording_encryption", {}).get("enabled") and encryption_ready is not True:
-            raise DeviceManagementError("forbidden", "recording encryption awaits lab validation")
     elif desired_revision is not None or expected_settings is not None:
         raise DeviceManagementError("invalid", "unexpected settings")
     if (kind == "update_firmware") != bool(firmware_package_id):
         raise DeviceManagementError("invalid", "firmware package")
     device = _lock_device(device_id)
     if kind != "read_state":
+        settle_writes(device_id, now)
         _require_reconciled(device_id)
         if device.status != "active":
             raise DeviceManagementError("forbidden", "inactive device")
-    if kind == "update_firmware":
-        _firmware(device, firmware_package_id)
-    digest = payload_sha256 or _digest({"desired_revision": desired_revision, "settings": expected_settings,
-                                        "firmware_package_id": firmware_package_id})
+    package = _firmware(device, firmware_package_id) if kind == "update_firmware" else None
+    digest = _digest(job_payload(kind, desired_revision=desired_revision, settings=expected_settings, package=package))
+    if payload_sha256 is not None and payload_sha256 != digest:
+        raise DeviceManagementError("invalid", "payload digest must cover the secret-free payload")
     live = _jobs(device_id).filter_by(kind=kind).filter(_LIVE).one_or_none()
     if live:
         _refresh_job(live, now)
@@ -485,7 +643,8 @@ def enqueue_job(device_id, kind, *, desired_revision=None, expected_settings=Non
         db.session.flush()
     job = ClinicDeviceJob(device_id=device_id, kind=kind, desired_revision=desired_revision, payload_sha256=digest,
                           expected_settings=expected_settings, firmware_package_id=firmware_package_id,
-                          created_by=created_by, created_at=now, expires_at=expires)
+                          created_by=created_by, created_at=now, expires_at=expires,
+                          trigger="manual" if created_by else "auto")
     db.session.add(job)
     db.session.flush()
     return job
@@ -499,29 +658,32 @@ def _locked_job(job_id):
     return job, device
 
 
-def claim_job(job_id, station_id, claim_key, *, now=None, lease=timedelta(minutes=2)):
+def claim_job(job_id, station_id, claim_key, *, now=None, lease=timedelta(minutes=2), request_sha256=None):
+    """Claim under the device lock. Each claim opens a new lease generation bound to the station key version."""
     now = aware(now) or utcnow()
     station = _station(station_id)
     job, device = _locked_job(job_id)
-    if not _matches(_SERIAL, claim_key) or lease <= timedelta(0):
+    if (not _matches(_SERIAL, claim_key) or lease <= timedelta(0)
+            or (request_sha256 is not None and not _matches(_SHA, request_sha256))):
         raise DeviceManagementError("invalid", "claim")
     _refresh_job(job, now)
-    if (device.last_station_id != station_id or not timedelta(0) <= now - aware(device.last_seen_at) <= timedelta(minutes=5)):
+    if not present_at(device.id, station_id, now):
         raise DeviceManagementError("forbidden", "device is not present at this station")
     if job.status == "CLAIMED" and (job.station_id, job.claim_key) == (station_id, claim_key):
+        if request_sha256 is not None and job.claim_request_sha256 != request_sha256:
+            raise DeviceManagementError("conflict", "claim key reused")
         return job
     claim = _digest([station_id, claim_key])
     if job.status != "OPEN" or claim in job.claim_history:
         raise DeviceManagementError("conflict", "claim lease")
     if job.kind != "read_state":
+        settle_writes(device.id, now)
         _require_reconciled(device.id)
         if device.status != "active":
             raise DeviceManagementError("forbidden", "inactive device")
-        for other in _jobs(device.id).filter(ClinicDeviceJob.kind != "read_state", ClinicDeviceJob.id != job.id,
-                                             ClinicDeviceJob.status == "CLAIMED"):
-            _refresh_job(other, now)
-            if other.status == "CLAIMED":
-                raise DeviceManagementError("conflict", "another write holds the device lease")
+        if _jobs(device.id).filter(ClinicDeviceJob.kind != "read_state", ClinicDeviceJob.id != job.id,
+                                   ClinicDeviceJob.status == "CLAIMED").first():
+            raise DeviceManagementError("conflict", "another write holds the device lease")
     if job.kind == "update_firmware":
         if not station.firmware_allowed:
             raise DeviceManagementError("forbidden", "firmware disabled at this station")
@@ -529,19 +691,33 @@ def claim_job(job_id, station_id, claim_key, *, now=None, lease=timedelta(minute
     job.status, job.station_id, job.claim_key = "CLAIMED", station_id, claim_key
     job.claim_history = [*job.claim_history, claim]
     job.claimed_at, job.lease_until = now, min(now + lease, aware(job.expires_at))
+    job.lease_id, job.lease_key_version = _uid(), station.key_version
+    job.claim_request_sha256 = request_sha256
     db.session.flush()
     return job
 
 
-def _leased(job, station_id, claim_key, now):
+def _leased(job, station_id, claim_key, now, *, lease_id=None):
+    station = _station(station_id)
     if ((job.status, job.station_id, job.claim_key) != ("CLAIMED", station_id, claim_key)
-            or not aware(job.claimed_at) <= now < aware(job.lease_until)):
+            or not aware(job.claimed_at) <= now < aware(job.lease_until)
+            or (lease_id is not None and lease_id != job.lease_id)
+            or job.lease_key_version not in (None, station.key_version)):
         raise DeviceManagementError("conflict", "job lease")
 
-def _job_state(job, state_id, now):
+def check_lease(job, station_id, lease_id, now):
+    """The caller's lease generation is the current, unexpired one under the current station key."""
+    if not lease_id:
+        raise DeviceManagementError("conflict", "job lease")
+    _leased(job, station_id, job.claim_key, aware(now), lease_id=lease_id)
+
+def _job_state(job, state_id, now, *, backup=False):
+    """A state of this device from the claiming station; a backup may be the report the claim was based on."""
     state = db.session.get(ClinicDeviceState, state_id) if state_id else None
-    if (not state or (state.device_id, state.station_id) != (job.device_id, job.station_id)
-            or not aware(job.claimed_at) <= aware(state.reported_at) <= now):
+    earliest = aware(job.claimed_at) - (PRESENT if backup else timedelta(0)) if job.claimed_at else None
+    seen = (_seen(state) if backup else aware(state.reported_at)) if state else None
+    if (not state or earliest is None or (state.device_id, state.station_id) != (job.device_id, job.station_id)
+            or aware(state.reported_at) > now or not earliest <= seen):
         raise DeviceManagementError("conflict", "fresh job state required")
     return state
 
@@ -552,30 +728,33 @@ def save_job_backup(job_id, station_id, claim_key, state_id, *, now=None):
     _leased(job, station_id, claim_key, now)
     if job.kind == "read_state" or job.before_state_id not in (None, state_id):
         raise DeviceManagementError("conflict", "job backup")
-    before = _job_state(job, state_id, now)
+    before = _job_state(job, state_id, now, backup=True)
     if job.expected_settings and any(not before.capabilities.get(key) for key in job.expected_settings):
         raise DeviceManagementError("forbidden", "device lacks a requested capability")
     job.before_state_id = before.id
     return job
 
-def finish_job(job_id, station_id, claim_key, result_key, outcome, *, after_state_id=None, now=None):
+def finish_job(job_id, station_id, claim_key, result_key, outcome, *, after_state_id=None, now=None,
+               lease_id=None, results=None, request_sha256=None):
+    """Finish the current lease. ``results`` keeps the status of each setting; a replay must repeat the request."""
     now = aware(now) or utcnow()
     _station(station_id)
     job, device = _locked_job(job_id)
     if not _matches(_SERIAL, result_key) or not isinstance(outcome, str) or outcome not in OUTCOMES:
         raise DeviceManagementError("invalid", "job result")
     if (job.station_id, job.claim_key, job.result_key) == (station_id, claim_key, result_key):
-        if (job.result, job.after_state_id) != ({"outcome": outcome}, after_state_id):
+        if ((job.result or {}).get("outcome"), job.after_state_id) != (outcome, after_state_id) or (
+                request_sha256 is not None and job.result_request_sha256 != request_sha256):
             raise DeviceManagementError("conflict", "result key reused")
         return job
-    _leased(job, station_id, claim_key, now)
+    _leased(job, station_id, claim_key, now, lease_id=lease_id)
     status = OUTCOMES[outcome]
     verified_write = job.kind != "read_state" and outcome not in ("refused", "unknown")
     after = _job_state(job, after_state_id, now) if after_state_id or status == "DONE" or verified_write else None
     if verified_write:
         if not job.before_state_id:
             raise DeviceManagementError("conflict", "job backup required")
-        before = _job_state(job, job.before_state_id, now)
+        before = _job_state(job, job.before_state_id, now, backup=True)
         if (aware(after.reported_at) < aware(before.reported_at)
                 or (outcome != "unchanged" and aware(after.reported_at) == aware(before.reported_at))
                 or (outcome in ("unchanged", "failed") and before.sha256 != after.sha256)):
@@ -589,12 +768,16 @@ def finish_job(job_id, station_id, claim_key, result_key, outcome, *, after_stat
                 and after.firmware_version != _firmware(device, job.firmware_package_id).version):
             raise DeviceManagementError("conflict", "firmware readback differs from the job")
     job.status, job.finished_at, job.result_key = status, now, result_key
-    job.after_state_id, job.result = after_state_id, {"outcome": outcome}
+    job.after_state_id = after_state_id
+    job.result = {"outcome": outcome, **({"results": list(results)} if results is not None else {})}
+    job.result_request_sha256 = request_sha256
+    if status != "UNKNOWN":
+        job.import_guard_root_id = None
+    if job.kind == "read_state" and status == "DONE" and after.lease_id == job.lease_id:
+        for uncertain in _jobs(device.id).filter(ClinicDeviceJob.status == "UNKNOWN",
+                ClinicDeviceJob.finished_at < after.reported_at, ClinicDeviceJob.import_guard_root_id.is_not(None)):
+            uncertain.import_guard_root_id = None
     db.session.flush()
     if status == "UNKNOWN" and job.kind != "read_state":
-        recovery = _jobs(device.id).filter_by(kind="read_state").filter(_LIVE).one_or_none()
-        if recovery:
-            recovery.status, recovery.finished_at = "CANCELLED", now
-            db.session.flush()
-        enqueue_job(device.id, "read_state", now=now)
+        _enqueue_recovery(device.id, now)
     return job

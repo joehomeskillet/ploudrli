@@ -19,6 +19,7 @@ PUBLIC: tuple[str, ...] = (
     'clinic_device_service.states',
     'clinic_device_service.jobs',
     'clinic_device_service.claim',
+    'clinic_device_service.write_permit',
     'clinic_device_service.result',
     'clinic_device_service.firmware',
 )

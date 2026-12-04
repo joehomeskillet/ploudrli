@@ -78,7 +78,15 @@ public class ContractTests
         Assert.Contains("/states", paths);
         Assert.Contains("/jobs", paths);
         Assert.Contains("/jobs/job-1/claim", paths);
+        Assert.Contains("/jobs/job-1/write-permit", paths);
         Assert.Contains("/jobs/job-1/result", paths);
         Assert.Contains("/firmware/pkg-1", paths);
+        var endpoints = root.GetProperty("endpoints").EnumerateArray().ToDictionary(item => item.GetProperty("path").GetString()!);
+        var summary = Assert.Single(JobSummary.ParseList(endpoints["/jobs"].GetProperty("response").GetRawText()));
+        var claim = ClaimedJob.Parse(endpoints["/jobs/job-1/claim"].GetProperty("response").GetRawText());
+        var permit = WritePermit.Parse(endpoints["/jobs/job-1/write-permit"].GetProperty("response").GetRawText());
+        Assert.Equal(summary.JobId, claim.Head.JobId);
+        Assert.Equal(summary.PayloadSha256, CanonicalJson.Sha256(claim.Payload));
+        Assert.Equal(claim.LeaseUntil, permit.LeaseUntil);
     }
 }

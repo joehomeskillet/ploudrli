@@ -10,7 +10,6 @@ import uuid
 from datetime import timedelta
 
 import pytest
-from cryptography.fernet import Fernet
 from flask import Flask
 
 from src.app import app, db
@@ -18,6 +17,7 @@ from src.clinic import device_management as dm
 from src.clinic import routes_device_service as routes
 from src.clinic.agent_channel import ClinicAgent
 from src.models import AuditEvent, User
+from tests.clinic.device_channel_support import confirm_device
 
 PROXY = "p" * 40
 MASTER = b"m" * 32
@@ -88,6 +88,11 @@ def _send(channel, method, path, body=None, headers=None, **kwargs):
 
 def _report(channel, item=None):
     return _send(channel, "put", "/states", {"devices": [_state() if item is None else item]})
+
+
+def _confirm(channel):
+    """Administrative confirmation of the reported device (binding, assignment, reported import source)."""
+    return confirm_device(channel["user_id"], channel["station_id"])
 
 
 def _jobs(channel):
@@ -162,6 +167,10 @@ def test_a_second_preset_does_not_transfer(channel):
 
 
 def test_connect_transfers_the_preset_and_claim_and_result_are_idempotent(channel):
+    # A new device gets nothing (H3); the transfer starts once the device is confirmed.
+    assert _report(channel).status_code == 200
+    assert _jobs(channel) == []
+    _confirm(channel)
     reported = _report(channel)
     assert reported.status_code == 200, reported.get_data(as_text=True)
     assert reported.headers["Cache-Control"] == "no-store"
@@ -195,10 +204,15 @@ def test_connect_transfers_the_preset_and_claim_and_result_are_idempotent(channe
         "results": [{"key": "power_saving", "status": "applied"}],
         "before_state_sha256": before,
         "after_state_sha256": after,
+        "after_state": _state(settings=TARGET),
         "firmware_version_after": "1.0.0",
         "detail": "Uebertragen.",
+        "lease_id": claimed["lease_id"],
     }
     result_headers = _headers(**{"Idempotency-Key": "00000000-0000-0000-0000-000000000002"})
+    assert _send(channel, "post", f"/jobs/{job['job_id']}/result", result_body, headers=result_headers).status_code == 409
+    permit = _send(channel, "post", f"/jobs/{job['job_id']}/write-permit", {"lease_id": claimed["lease_id"]})
+    assert permit.status_code == 200
     done = _send(channel, "post", f"/jobs/{job['job_id']}/result", result_body, headers=result_headers)
     replay = _send(channel, "post", f"/jobs/{job['job_id']}/result", result_body, headers=result_headers)
     assert done.get_json() == replay.get_json() == {"status": "DONE"}
@@ -207,19 +221,22 @@ def test_connect_transfers_the_preset_and_claim_and_result_are_idempotent(channe
     created = _audits("admin.device.job_created")
     finished = _audits("device.job.finished")
     changed = _audits("admin.device.changed")
-    assert len(created) == len(finished) == len(changed) == 1
-    assert finished[0].outcome == "success"
-    assert finished[0].details["outcome"] == "applied"
+    assert len(created) == 1 and len(finished) == len(changed) == 2
+    assert any(entry.details.get("reason") == "job_write_permit_required" for entry in finished)
+    assert any(entry.outcome == "success" and entry.details.get("outcome") == "applied" for entry in finished)
     text = json.dumps([row.details for row in (*created, *finished, *changed)])
     assert "encryption_password" not in text and "pin" not in text
 
 
 def test_expired_lease_rejects_the_old_result_and_the_old_claim_key(channel):
     assert _report(channel).status_code == 200
+    _confirm(channel)
+    assert _report(channel).status_code == 200
     job_id = _send(channel, "get", "/jobs").get_json()["jobs"][0]["job_id"]
     claim_headers = _headers(**{"Idempotency-Key": "claim-key-old"})
     claim_body = {"serial": "SYNTH-07", "observed_state_sha256": _observed(REPORTED)}
-    assert _send(channel, "post", f"/jobs/{job_id}/claim", claim_body, headers=claim_headers).status_code == 200
+    claimed = _send(channel, "post", f"/jobs/{job_id}/claim", claim_body, headers=claim_headers)
+    assert claimed.status_code == 200
     db.session.rollback()
     job = db.session.get(dm.ClinicDeviceJob, job_id)
     job.lease_until = dm.utcnow() - timedelta(seconds=5)
@@ -229,8 +246,10 @@ def test_expired_lease_rejects_the_old_result_and_the_old_claim_key(channel):
         "results": [{"key": "power_saving", "status": "applied"}],
         "before_state_sha256": _observed(REPORTED),
         "after_state_sha256": _observed(TARGET),
+        "after_state": _state(settings=TARGET),
         "firmware_version_after": "1.0.0",
         "detail": "Zu spaet.",
+        "lease_id": claimed.get_json()["lease_id"],
     }, headers=_headers(**{"Idempotency-Key": "result-key-late"}))
     assert late.status_code == 409
     db.session.rollback()
@@ -238,45 +257,40 @@ def test_expired_lease_rejects_the_old_result_and_the_old_claim_key(channel):
     assert len(denied) == 1 and denied[0].outcome == "denied"
     old = _send(channel, "post", f"/jobs/{job_id}/claim", claim_body, headers=claim_headers)
     assert old.status_code == 409
+    # H2: the write may have begun, so the job is not released again. Its outcome is UNKNOWN
+    # and a read_state job asks for the actual state first.
     fresh = _send(channel, "post", f"/jobs/{job_id}/claim", claim_body,
                   headers=_headers(**{"Idempotency-Key": "claim-key-new"}))
-    assert fresh.status_code == 200, fresh.get_data(as_text=True)
-    assert fresh.get_json()["payload"]["settings"] == TARGET
-
-
-def test_encryption_password_is_only_in_the_claim(channel, monkeypatch, tmp_path):
-    key_file = tmp_path / "device.key"
-    key_file.write_bytes(Fernet.generate_key())
-    monkeypatch.setenv("PLOUDRLI_DEVICE_SECRET_KEY_FILE", str(key_file))
-    item = _state(settings={"recording_encryption": {"enabled": False}},
-                  capabilities={"recording_encryption": True})
-    assert _report(channel, item).status_code == 200
+    assert fresh.status_code == 409, fresh.get_data(as_text=True)
     db.session.rollback()
+    assert db.session.get(dm.ClinicDeviceJob, job_id).status == "UNKNOWN"
+    listed = _send(channel, "get", "/jobs").get_json()["jobs"]
+    assert [item["kind"] for item in listed] == ["read_state"]
+
+
+def test_only_switching_recording_encryption_off_is_claimable(channel):
+    off = {"recording_encryption": {"enabled": False}}
+    on = {"recording_encryption": {"enabled": True}}
+    assert _report(channel, _state(settings=on, capabilities={"recording_encryption": True})).status_code == 200
+    _confirm(channel)
     device = dm.ClinicDevice.query.one()
-    password = "synthetic-key"
-    dm.set_encryption_password(device.id, password, channel["user_id"])
-    settings = {"recording_encryption": {"enabled": True}}
-    payload = {"desired_revision": 1, "settings": settings, "encryption_password": password}
-    job = dm.enqueue_job(
-        device.id, "apply_settings", desired_revision=1, expected_settings=settings,
-        payload_sha256=routes.canonical_sha256(payload), encryption_ready=True)
+    with pytest.raises(dm.DeviceManagementError, match="recording_encryption"):
+        dm.enqueue_job(device.id, "apply_settings", desired_revision=1, expected_settings=on)
+    job = dm.enqueue_job(device.id, "apply_settings", desired_revision=1, expected_settings=off)
     db.session.commit()
     listed = _send(channel, "get", "/jobs")
-    assert listed.status_code == 200
-    assert password not in listed.get_data(as_text=True)
+    assert listed.status_code == 200 and "encryption_password" not in listed.get_data(as_text=True)
     claimed = _send(channel, "post", f"/jobs/{job.id}/claim", {
-        "serial": "SYNTH-07",
-        "observed_state_sha256": _observed({"recording_encryption": {"enabled": False}}),
-    }, headers=_headers(**{"Idempotency-Key": "claim-secret-01"}))
+        "serial": "SYNTH-07", "observed_state_sha256": _observed(on),
+    }, headers=_headers(**{"Idempotency-Key": "claim-off-01"}))
     assert claimed.status_code == 200, claimed.get_data(as_text=True)
-    assert claimed.get_json()["payload"]["encryption_password"] == password
-    again = _send(channel, "get", "/jobs")
-    assert password not in again.get_data(as_text=True)
+    assert claimed.get_json()["payload"]["settings"] == off
+    assert "secret" not in claimed.get_json() and "encryption_password" not in claimed.get_data(as_text=True)
 
 
 def test_firmware_download_requires_the_claimed_job(channel):
     assert _report(channel, _state(settings={}, capabilities={})).status_code == 200
-    db.session.rollback()
+    _confirm(channel)
     device = dm.ClinicDevice.query.one()
     station = db.session.get(dm.ClinicDeviceStation, channel["station_id"])
     station.firmware_allowed = True
@@ -290,7 +304,7 @@ def test_firmware_download_requires_the_claimed_job(channel):
         origin="synthetic", status="approved", uploaded_by=channel["user_id"], lab_evidence_ref="lab:synthetic")
     db.session.add(package)
     db.session.flush()
-    document = routes.firmware_document(package, None, [])
+    document = routes.firmware_document(package, None)
     job = dm.enqueue_job(
         device.id, "update_firmware", firmware_package_id=package.id,
         payload_sha256=routes.canonical_sha256(document))

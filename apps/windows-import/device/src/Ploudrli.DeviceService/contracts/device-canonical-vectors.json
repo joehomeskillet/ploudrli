@@ -1,0 +1,157 @@
+{
+  "format": "UTF-8 JSON, keys sorted by code point, no whitespace, no escaping beyond JSON's required escapes: \\\" \\\\ \\b \\f \\n \\r \\t and \\u00XX (lowercase hex) for other characters below U+0020. Every other character, also non-ASCII, U+007F, U+2028 and characters outside the BMP, is written as raw UTF-8. Numbers are integers. Equals Python json.dumps(sort_keys=True, separators=(',', ':'), ensure_ascii=False).",
+  "vectors": [
+    {
+      "name": "ascii_apply_payload",
+      "value": {
+        "settings": {
+          "power_saving": {
+            "standby_after_minutes": 5
+          }
+        },
+        "desired_revision": 1
+      },
+      "canonical": "{\"desired_revision\":1,\"settings\":{\"power_saving\":{\"standby_after_minutes\":5}}}",
+      "sha256": "355d63dcb234913abaffa75931e1182e6a916e6350a6830bcb7ed5d19a57d52f"
+    },
+    {
+      "name": "unicode_authors",
+      "value": {
+        "author_list": {
+          "authors": [
+            "MÜLLER-É",
+            "ZÜRICH 中文"
+          ],
+          "default": "MÜLLER-É"
+        }
+      },
+      "canonical": "{\"author_list\":{\"authors\":[\"MÜLLER-É\",\"ZÜRICH 中文\"],\"default\":\"MÜLLER-É\"}}",
+      "sha256": "e17b30b9089be3178b64feac311c12ca7b8bc035e5e33c2d1a321fae0be333e1"
+    },
+    {
+      "name": "non_bmp",
+      "value": {
+        "label": "Gerät 😀"
+      },
+      "canonical": "{\"label\":\"Gerät 😀\"}",
+      "sha256": "7c97e1b0e7ebd4420e22d71497746a3e703c1d3678705856d24f0e4f99c13667"
+    },
+    {
+      "name": "quotes_backslash_html",
+      "value": {
+        "text": "a\"b\\c<d>&e'f+g`h/i"
+      },
+      "canonical": "{\"text\":\"a\\\"b\\\\c<d>&e'f+g`h/i\"}",
+      "sha256": "e2350d77d76c33494cc99400c791e5c57a4e527fe4b0f2f94259fe181b0c1704"
+    },
+    {
+      "name": "controls",
+      "value": {
+        "text": "line\nbreak\ttab\rret\bback\fform\u0001\u001f"
+      },
+      "canonical": "{\"text\":\"line\\nbreak\\ttab\\rret\\bback\\fform\\u0001\\u001f\"}",
+      "sha256": "6be522a44c5caa097816f15eef2ac4a5616065495c4c2240e407d47ec16a717a"
+    },
+    {
+      "name": "line_separators",
+      "value": {
+        "text": "x y z "
+      },
+      "canonical": "{\"text\":\"x y z \"}",
+      "sha256": "96906439f8a11cbb91121e110463271b502a369c4c51218377c7c524f11e122d"
+    },
+    {
+      "name": "times",
+      "value": {
+        "lease_until": "2026-12-04T12:06:00Z",
+        "expires_at": "2026-12-04T12:01:00Z"
+      },
+      "canonical": "{\"expires_at\":\"2026-12-04T12:01:00Z\",\"lease_until\":\"2026-12-04T12:06:00Z\"}",
+      "sha256": "124d15f89ab9a8c1dafce31883f921b4f72d5593954efafdb4890c8e80af7e35"
+    },
+    {
+      "name": "key_order",
+      "value": {
+        "b": 1,
+        "a": {
+          "d": 2,
+          "c": [
+            3,
+            {
+              "f": true,
+              "e": false
+            }
+          ]
+        },
+        "A": null,
+        "_": "u"
+      },
+      "canonical": "{\"A\":null,\"_\":\"u\",\"a\":{\"c\":[3,{\"e\":false,\"f\":true}],\"d\":2},\"b\":1}",
+      "sha256": "3e49450d9c8c551f453746308b554c9986fe4e7f0f367a805a4e190eb5a022fb"
+    },
+    {
+      "name": "read_state_payload",
+      "value": {
+        "desired_revision": null,
+        "firmware_package_id": null,
+        "settings": null
+      },
+      "canonical": "{\"desired_revision\":null,\"firmware_package_id\":null,\"settings\":null}",
+      "sha256": "df84b6bb0f2389296e545158a251615000e4683034835e3c7e00396a6930a0c9"
+    },
+    {
+      "name": "apply_payload_all_settings",
+      "value": {
+        "desired_revision": 7,
+        "settings": {
+          "power_saving": {
+            "standby_after_minutes": 30
+          },
+          "recording_encryption": {
+            "enabled": false
+          },
+          "author_list": {
+            "authors": [
+              "SYNTH-A",
+              "SYNTH-B"
+            ],
+            "default": "SYNTH-B"
+          }
+        }
+      },
+      "canonical": "{\"desired_revision\":7,\"settings\":{\"author_list\":{\"authors\":[\"SYNTH-A\",\"SYNTH-B\"],\"default\":\"SYNTH-B\"},\"power_saving\":{\"standby_after_minutes\":30},\"recording_encryption\":{\"enabled\":false}}}",
+      "sha256": "99e308a5af2b0d187b9912eec912732a7b1e66a92a89db8965400353c636dc9e"
+    },
+    {
+      "name": "firmware_payload",
+      "value": {
+        "desired_revision": 0,
+        "package_id": "0b9c2f4e-1111-4a2b-9c3d-123456789abc",
+        "version": "2.34",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "size": 33554432
+      },
+      "canonical": "{\"desired_revision\":0,\"package_id\":\"0b9c2f4e-1111-4a2b-9c3d-123456789abc\",\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":33554432,\"version\":\"2.34\"}",
+      "sha256": "5f280fa631237b6d62f26e1006bf8b9d3aec5c34dcf9af7b55209a221805b0b0"
+    },
+    {
+      "name": "observed_state",
+      "value": {
+        "adapter": "simulator",
+        "device_type": "DPM8000",
+        "firmware_version": "2.0 β",
+        "serial": "SYNTH-07",
+        "settings": {
+          "author_list": {
+            "authors": [
+              "ÄRZTIN"
+            ],
+            "default": "ÄRZTIN"
+          }
+        }
+      },
+      "canonical": "{\"adapter\":\"simulator\",\"device_type\":\"DPM8000\",\"firmware_version\":\"2.0 β\",\"serial\":\"SYNTH-07\",\"settings\":{\"author_list\":{\"authors\":[\"ÄRZTIN\"],\"default\":\"ÄRZTIN\"}}}",
+      "sha256": "d120676137993d1046b3e2e0c236d63a3c23f246b89b20ef084e1d526bce5798"
+    }
+  ]
+}

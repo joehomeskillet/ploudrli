@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.Json;
 
 namespace Ploudrli.DeviceService;
@@ -94,7 +93,7 @@ public sealed class DeviceSettings
             }
             writer.WriteEndObject();
         }
-        return Encoding.UTF8.GetString(stream.ToArray());
+        return CanonicalJson.Canonicalize(stream.ToArray());
     }
 
     public string CanonicalKey(string key) => Has(key) ? Only(key).Canonical() : "{}";
@@ -194,24 +193,6 @@ public sealed class DeviceSettings
 
 public static class SecretNames
 {
-    public static void Note(JsonElement element, IDeviceLog log)
-    {
-        if (element.ValueKind == JsonValueKind.Object)
-        {
-            foreach (var property in element.EnumerateObject())
-            {
-                if (property.Name is "pin" or "pin_lock" or "pin_code" or "password" or "encryption_password" or "pfx_password")
-                    log.Note(property.Value.ValueKind == JsonValueKind.String ? property.Value.GetString() : property.Value.GetRawText());
-                Note(property.Value, log);
-            }
-        }
-        else if (element.ValueKind == JsonValueKind.Array)
-        {
-            foreach (var item in element.EnumerateArray())
-                Note(item, log);
-        }
-    }
-
     public static bool ContainsPin(JsonElement element)
     {
         if (element.ValueKind == JsonValueKind.Object)

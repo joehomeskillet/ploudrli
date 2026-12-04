@@ -20,15 +20,8 @@ public sealed class SimulatorDevice
     public string? VolumeRoot { get; set; }
     public bool FailNextWrite { get; set; }
     public bool LoseDuringWrite { get; set; }
-    public bool SawEncryptionPassword { get; private set; }
     public int ApplyCalls { get; private set; }
     public int FirmwareCalls { get; private set; }
-
-    internal void AcceptPassword(ReadOnlyMemory<char> encryptionPassword)
-    {
-        if (encryptionPassword.Length > 0)
-            SawEncryptionPassword = true;
-    }
 
     internal void CountApply() => ApplyCalls++;
 
@@ -101,7 +94,7 @@ public sealed class SimulatorDeviceAdapter : IDeviceAdapter
         return Task.FromResult(Snapshot(device));
     }
 
-    public Task ApplySettingsAsync(string serial, DeviceSettings changes, ReadOnlyMemory<char> encryptionPassword, CancellationToken cancellationToken)
+    public Task ApplySettingsAsync(string serial, DeviceSettings changes, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var device = Require(serial);
@@ -117,9 +110,8 @@ public sealed class SimulatorDeviceAdapter : IDeviceAdapter
             device.FailNextWrite = false;
             throw new ApplyFailedException();
         }
-        if (changes.EncryptionEnabled == true && encryptionPassword.Length == 0)
+        if (changes.EncryptionEnabled == true)
             throw new ApplyFailedException();
-        device.AcceptPassword(encryptionPassword);
         device.Settings = Merge(device.Settings, changes);
         return Task.CompletedTask;
     }
