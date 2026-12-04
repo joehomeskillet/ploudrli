@@ -158,6 +158,8 @@ def test_opposite_asr_choices_send_without_a_transcript_when_opted_out(upload):
     on_ref = ClinicOriginal.query.filter_by(dictation_id=on_dictation.id).one().origin_ref
     assert ':asr=off:' not in on_ref
     assert _transcript_jobs([on_job.recording_id]).count() == 1
+    # End the simulated send before the independent browser session writes to the database.
+    db.session.commit()
 
     response = _post(
         author_id, content=_fixture_bytes(), filename='manual.wav', title='Manuell',

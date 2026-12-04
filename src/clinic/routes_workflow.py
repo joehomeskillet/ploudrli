@@ -38,7 +38,7 @@ from hashlib import sha256
 from typing import Any
 from uuid import UUID, uuid4
 
-from flask import Blueprint, Response, abort, jsonify, request, session
+from flask import Blueprint, Response, abort, after_this_request, jsonify, request, session
 from flask_login import current_user
 from flask_wtf.csrf import CSRFError, validate_csrf
 from werkzeug.exceptions import HTTPException
@@ -439,6 +439,14 @@ def create_blueprint(
             connection = db.session.connection()
             if connection.dialect.name == 'sqlite' and not connection.connection.driver_connection.in_transaction:
                 connection.exec_driver_sql('BEGIN IMMEDIATE')
+        if lock_before_receipt:
+            @after_this_request
+            def release_command_lock(response: Response) -> Response:
+                # Refusals and replays can leave the lock held when Flask saves the browser session.
+                if connection.in_transaction():
+                    db.session.rollback()
+                return response
+
         row = db.session.get(ClinicDictation, target, with_for_update=lock_before_receipt,
                              populate_existing=lock_before_receipt)
         if row is not None and row.private_purge_at is not None:
