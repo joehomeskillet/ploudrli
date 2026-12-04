@@ -165,7 +165,7 @@ def test_header_and_empty_frame(live_server, width, height):
             avatar.click()
             account = page.locator("[data-user-menu-dropdown]")
             account.wait_for(state="visible", timeout=10000)
-            for label in ("Einstellungen", "Konto", "Benutzer wechseln"):
+            for label in ("Einstellungen", "Konto", "Abmelden"):
                 assert account.get_by_text(label, exact=True).count() == 1, label
             if shots:
                 page.screenshot(path=f"{shots}/account-menu-{width}.png")

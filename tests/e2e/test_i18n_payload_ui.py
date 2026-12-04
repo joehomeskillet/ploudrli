@@ -167,7 +167,7 @@ def test_an_english_main_page_is_unchanged_and_a_saved_language_fetches_only_its
         assert state["current"] == "de" and state["loaded"] == ["de", "en"], state
         menu = open_user_menu(page)
         assert menu.get_by_role("button", name=text(de, "nav.notifications"), exact=True).is_visible()
-        assert menu.get_by_role("menuitem", name="Benutzer wechseln", exact=True).is_visible()
+        assert menu.get_by_role("menuitem", name="Abmelden", exact=True).is_visible()
         assert requests == [f"/static/locales/de.json?v={state['version']}"], requests
         assert not problems.failed and not problems.errors, (problems.failed, problems.errors)
 

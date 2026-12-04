@@ -1,10 +1,10 @@
 {
   "aboutPage": {
-    "endpoint": "Endpunkt",
+    "endpoint": "Adresse",
     "largeLanguageModel": "Grosses Sprachmodell",
     "model": "Modell",
     "speechRecognition": "Spracherkennung",
-    "systemConfiguration": "Systemkonfiguration"
+    "systemConfiguration": "Systemeinstellungen"
   },
   "account": {
     "changePassword": "Passwort ändern",

@@ -672,11 +672,11 @@
                     <div class="flex flex-wrap items-end gap-3 mb-4" data-audit-filters>
                         <label class="flex flex-col text-xs text-[var(--text-muted)]">
                             <span class="mb-1">${t('auditLog.from')}</span>
-                            <input type="date" v-model="auditFilters.from" class="h-9 px-2 border border-[var(--border-secondary)] rounded-lg bg-[var(--bg-input)] text-[var(--text-primary)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)]" data-audit-filter="from">
+                            <input type="date" lang="de-CH" v-model="auditFilters.from" class="h-9 px-2 border border-[var(--border-secondary)] rounded-lg bg-[var(--bg-input)] text-[var(--text-primary)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)]" data-audit-filter="from">
                         </label>
                         <label class="flex flex-col text-xs text-[var(--text-muted)]">
                             <span class="mb-1">${t('auditLog.to')}</span>
-                            <input type="date" v-model="auditFilters.to" class="h-9 px-2 border border-[var(--border-secondary)] rounded-lg bg-[var(--bg-input)] text-[var(--text-primary)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)]" data-audit-filter="to">
+                            <input type="date" lang="de-CH" v-model="auditFilters.to" class="h-9 px-2 border border-[var(--border-secondary)] rounded-lg bg-[var(--bg-input)] text-[var(--text-primary)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)]" data-audit-filter="to">
                         </label>
                         <label class="flex flex-col text-xs text-[var(--text-muted)]">
                             <span class="mb-1">${t('auditLog.user')}</span>
@@ -1193,9 +1193,10 @@
                 const formatCost = (v) => {
                     v = Number(v) || 0;
                     const digits = v === 0 ? 0 : v < 0.01 ? 4 : v < 1 ? 3 : 2;
-                    return 'USD ' + v.toFixed(digits);
+                    return 'CHF ' + v.toFixed(digits);
                 };
-                const formatUsageCost = (cost) => cost === 0 && overview.value?.usage.models_local
+                const localModels = () => !!overview.value?.usage.models_local;
+                const formatUsageCost = (cost) => localModels()
                     ? _t('adminDashboard.tokenUsage.local') : formatCost(cost);
                 const formatModelCost = (m) => m.kind === 'embedding' ? formatCost(m.cost) : formatUsageCost(m.cost);
                 const formatSeconds = (s) => {
@@ -1228,22 +1229,26 @@
                 const overviewCards = computed(() => {
                     const o = overview.value && overview.value.overview;
                     if (!o) return [];
-                    const costLocal = o.ai_cost.current === 0 && overview.value.usage.models_local;
-                    return [
+                    const cards = [
                         { key: 'recordings', icon: 'fas fa-file-audio', label: _t('adminDashboard.statsPage.recordings'),
                           value: o.recordings.current.toLocaleString(window.i18n?.getIntlLocale?.()), note: _change(o.recordings.current, o.recordings.previous) },
                         { key: 'audio', icon: 'fas fa-microphone', label: _t('adminDashboard.statsPage.audioTranscribed'),
                           value: formatMinutes(o.audio_minutes.current), note: _change(o.audio_minutes.current, o.audio_minutes.previous) },
                         { key: 'requests', icon: 'fas fa-comments', label: _t('adminDashboard.statsPage.aiRequests'),
                           value: o.ai_requests.current.toLocaleString(window.i18n?.getIntlLocale?.()), note: _change(o.ai_requests.current, o.ai_requests.previous) },
+                    ];
+                    if (!localModels()) cards.push(
                         { key: 'cost', icon: 'fas fa-coins', label: _t('adminDashboard.statsPage.aiCost'),
-                          value: formatUsageCost(o.ai_cost.current),
-                          note: costLocal ? '' : _change(o.ai_cost.current, o.ai_cost.previous) },
+                          value: formatCost(o.ai_cost.current),
+                          note: _change(o.ai_cost.current, o.ai_cost.previous) },
+                    );
+                    cards.push(
                         { key: 'users', icon: 'fas fa-users', label: _t('adminDashboard.statsPage.activeUsers'),
                           value: o.active_users.current.toLocaleString(window.i18n?.getIntlLocale?.()), note: _t('adminDashboard.statsPage.ofTotal', { total: o.active_users.total }) },
                         { key: 'storage', icon: 'fas fa-database', label: _t('adminDashboard.totalStorage'),
                           value: formatFileSize(o.storage), note: _t('adminDashboard.statsPage.allRecordings', { count: stats.value.total_recordings || 0 }) },
-                    ];
+                    );
+                    return cards;
                 });
                 const STATUS_COLORS = {
                     completed: 'var(--text-success-strong)',

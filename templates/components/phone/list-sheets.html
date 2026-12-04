@@ -151,8 +151,8 @@
                     :aria-pressed="filterDatePreset === preset.value ? 'true' : 'false'" v-text="preset.label"></button>
         </div>
         <div class="ph-fsheet__dates">
-            <input v-model="filterDateRange.start" @change="filterDatePreset = ''" type="date" class="field" :aria-label="t('form.dateFrom')">
-            <input v-model="filterDateRange.end" @change="filterDatePreset = ''" type="date" class="field" :aria-label="t('form.dateTo')">
+            <input v-model="filterDateRange.start" @change="filterDatePreset = ''" type="date" lang="de-CH" class="field" :aria-label="t('form.dateFrom')">
+            <input v-model="filterDateRange.end" @change="filterDatePreset = ''" type="date" lang="de-CH" class="field" :aria-label="t('form.dateTo')">
         </div>
 
         <div class="ph-fsheet__foot">

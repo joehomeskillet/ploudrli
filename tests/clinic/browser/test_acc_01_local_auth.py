@@ -231,7 +231,7 @@ def login(page, base, username):
 
 def logout(page, base):
     page.locator("[data-user-menu-toggle]:visible").click()
-    page.get_by_role("menuitem", name="Benutzer wechseln", exact=True).click()
+    page.get_by_role("menuitem", name="Abmelden", exact=True).click()
     with response_at(page, "/logout", "POST") as signed_out:
         page.get_by_role("dialog", name="Benutzer wechseln").get_by_role("button", name="Abmelden", exact=True).click()
     assert signed_out.value.status == 302
