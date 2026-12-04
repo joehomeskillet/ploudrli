@@ -39,6 +39,12 @@ exports/
 auto-process/
 pgdata/
 
+# Original vendor artefacts (X4-021): never part of a build, wherever a local
+# copy lies and however it is capitalised or suffixed
+02_Originalartefakte/
+**/02_[Oo]riginal[Aa]rtefakte*
+**/02_ORIGINALARTEFAKTE*
+
 # Non-runtime directories
 .cache/
 node_modules/
