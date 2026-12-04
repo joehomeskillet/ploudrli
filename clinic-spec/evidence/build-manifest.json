@@ -1017,6 +1017,11 @@
       "sha256": "680ca1b3748236a05b7b8886a8fbec0556e80f9fa56f1d00806be5c440d5abfe"
     },
     {
+      "path": "evidence/persona/2026-12-04-b6/persona.md",
+      "bytes": 12341,
+      "sha256": "b034eea32fb6d89c11d745b39bb5da7a1bea8a412415d7f06cf241820b4df0d2"
+    },
+    {
       "path": "evidence/persona/2026-12-04/persona.md",
       "bytes": 11126,
       "sha256": "1c49bae0b084eef56597dbeb4209d36ac5ed4dcf277c4a6ec8c0037bcedeb8d7"
