@@ -233,7 +233,7 @@ export function createJobsPanel(Vue, options) {
                 ? [h('button', {
                     type: 'button',
                     class: 'button',
-                    style: 'min-height:44px;min-width:44px;',
+                    style: 'min-height:var(--ui-target-min);min-width:var(--ui-target-min);',
                     disabled: busy,
                     'aria-busy': busy ? 'true' : 'false',
                     'aria-label': label + ', Auftrag ' + failure.id,

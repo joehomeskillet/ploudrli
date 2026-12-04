@@ -5,7 +5,7 @@
     {% if clinic_header_error %}
     <span class="brand-link min-h-12 min-w-12 justify-center">{{ brand_lockup() }}</span>
     {% else %}
-    <a class="brand-link min-h-12 min-w-12 justify-center rounded-ui-sm bg-ui-surface"
+    <a class="brand-link min-h-12 min-w-12 justify-center"
        href="{{ url_for('recordings.index') }}{% if not clinic_header_guest %}#/aufnahmen{% endif %}"
        aria-label="{{ 'Ploudrli' if clinic_header_guest else 'Ploudrli: Aufnahmen' }}">
         {{ brand_lockup() }}

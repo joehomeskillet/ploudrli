@@ -22,13 +22,13 @@
  *   4 · 8 · 12 · 16 · 24 · 32 · 48 · 64  (also exposed as --sp-1..--sp-8)
  *
  * Type scale (token classes are .t-{label,meta,body,body-strong,subhead,heading,title}):
- *   label       11px / 600 / uppercase / muted
- *   meta        13px / 400 / muted
+ *   label       12px / 600 / uppercase / muted
+ *   meta        14px / 400 / muted
  *   body        14px / 400
  *   body-strong 14px / 600
  *   subhead     16px / 600
  *   heading     20px / 600
- *   title       28px / 700
+ *   title       28px / 600
  * ========================================================================= */
 
 
@@ -57,8 +57,8 @@
     --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.12);
 
     /* Type sizes */
-    --fs-label: 11px;
-    --fs-meta: 13px;
+    --fs-label: var(--ui-label-min, 12px);
+    --fs-meta: var(--ui-font-meta, 14px);
     --fs-body: 14px;
     --fs-subhead: 16px;
     --fs-heading: 20px;
@@ -185,7 +185,7 @@ html.dark {
 
 .t-title {
     font-size: var(--fs-title);
-    font-weight: 700;
+    font-weight: var(--ui-weight-semibold, 600);
     color: var(--text-primary);
     line-height: var(--lh-tight);
     letter-spacing: -0.02em;
@@ -233,7 +233,7 @@ html.dark {
 
 .section-label__count {
     font-size: var(--fs-meta);
-    font-weight: 500;
+    font-weight: var(--ui-weight-semibold, 600);
     color: var(--text-light, var(--text-muted));
     text-transform: none;
     letter-spacing: 0;
@@ -263,56 +263,61 @@ html.dark {
     display: flex;
     align-items: stretch;
     gap: var(--sp-2);
-    padding: 0 0 var(--sp-2);
+    padding: 0;
     margin: 0;
     border-bottom: var(--border-hairline) solid var(--border-primary);
-    min-height: 44px;
+    min-height: var(--ui-control-min, 44px);
 }
 
+/* Flat text tab (DM-06, DM-16): no frame, no surface, no radius. The active
+   tab carries a 3px accent underline that sits on the bar's hairline; the
+   inactive tabs have no underline of their own. */
 .tab,
 .tabs > .tab {
     appearance: none;
-    background: var(--bg-secondary);
-    border: 1px solid var(--border-primary);
-    border-radius: var(--radius-md);
-    /* Quieter than the active tab in both colour and weight: in dark mode
-       --text-muted (slate-300) sat next to gray-100 at the same weight, and
-       the two read as equal. --text-light keeps 4.5:1 or more. */
+    background: transparent;
+    border: 0;
+    border-bottom: var(--ui-focus-width, 3px) solid transparent;
+    border-radius: 0;
+    margin-bottom: calc(-1 * var(--border-hairline));
     color: var(--text-light, var(--text-muted));
     font-size: var(--fs-body);
-    font-weight: 500;
-    min-width: 44px;
-    min-height: 44px;
+    font-weight: var(--ui-weight-body, 400);
+    min-width: var(--ui-control-min, 44px);
+    min-height: var(--ui-control-min, 44px);
     padding: var(--sp-2) var(--sp-3);
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     gap: var(--sp-2);
-    transition: background var(--t-fast) ease, color var(--t-fast) ease, border-color var(--t-fast) ease;
+    transition: color var(--t-fast) ease, border-color var(--t-fast) ease;
     line-height: var(--lh-tight);
     white-space: nowrap;
 }
 
-.tab:hover,
-.tabs > .tab:hover {
-    background: var(--bg-tertiary);
-    color: var(--text-secondary, var(--text-primary));
-    border-color: var(--border-accent, var(--border-primary));
+.tab:hover:not(:disabled):not([aria-disabled="true"]),
+.tabs > .tab:hover:not(:disabled):not([aria-disabled="true"]) {
+    color: var(--text-primary);
+    border-bottom-color: var(--border-secondary, var(--border-primary));
 }
 
 .tab.is-active,
 .tabs > .tab.is-active,
 .tabs > .tab[aria-selected="true"] {
-    background: var(--bg-tertiary);
     color: var(--text-primary);
-    font-weight: 600;
-    border-color: var(--text-accent);
-    box-shadow: inset 0 -2px 0 var(--text-accent);
+    font-weight: var(--ui-weight-semibold, 600);
+    border-bottom-color: var(--brand-accent, var(--text-accent));
+}
+
+.tab:disabled,
+.tab[aria-disabled="true"] {
+    opacity: 0.55;
+    cursor: not-allowed;
 }
 
 .tab__count {
     font-size: var(--fs-meta);
-    font-weight: 500;
+    font-weight: var(--ui-weight-body, 400);
     color: var(--text-light, var(--text-muted));
     background: transparent;
 }
@@ -372,6 +377,10 @@ html.dark {
 }
 .tabs-bar > .tabs > .tab {
     flex: none;
+}
+/* The scrolling tab list would clip an outside ring, so the 3px ring sits inside. */
+.tabs-bar > .tabs > .tab:focus-visible {
+    outline-offset: calc(-1 * var(--ui-focus-offset, 3px));
 }
 .tabs-bar__actions {
     flex: none;
@@ -486,9 +495,9 @@ html.dark {
     border: var(--border-hairline) solid var(--border-primary);
     color: var(--text-muted);
     font-size: var(--fs-meta);
-    font-weight: 500;
+    font-weight: var(--ui-weight-semibold, 600);
     padding: var(--sp-1) var(--sp-3);
-    height: 28px;
+    min-height: var(--ui-control-min, 44px);
     border-radius: var(--radius-pill);
     display: inline-flex;
     align-items: center;
@@ -532,7 +541,7 @@ html.dark {
     border: var(--border-hairline) solid transparent;
     color: var(--text-primary);
     font-size: var(--fs-body);
-    font-weight: 500;
+    font-weight: var(--ui-weight-semibold, 600);
     padding: var(--sp-2) var(--sp-4);
     border-radius: var(--radius-md);
     display: inline-flex;
@@ -550,6 +559,11 @@ html.dark {
 .btn:disabled, .btn.is-disabled {
     opacity: 0.55;
     cursor: not-allowed;
+}
+
+.btn[aria-busy="true"], .btn.is-loading {
+    cursor: progress;
+    pointer-events: none;
 }
 
 .btn--primary {
@@ -668,6 +682,7 @@ html.dark {
 
 .field {
     appearance: none;
+    box-sizing: border-box;
     width: 100%;
     background: var(--bg-input, var(--bg-secondary));
     color: var(--text-primary);
@@ -678,12 +693,12 @@ html.dark {
     font-family: inherit;
     line-height: var(--lh-snug);
     transition: border-color var(--t-fast) ease, box-shadow var(--t-fast) ease;
-    min-height: 36px;
+    min-height: var(--ui-control-min, 44px);
 }
 .field:focus, .field:focus-visible {
-    outline: none;
+    outline: var(--ui-focus-width, 3px) solid var(--border-focus);
+    outline-offset: var(--ui-focus-offset, 3px);
     border-color: var(--border-focus);
-    box-shadow: 0 0 0 3px var(--ring-focus);
 }
 .field:disabled {
     opacity: 0.55;
@@ -692,7 +707,7 @@ html.dark {
 .field--sm {
     padding: var(--sp-1) var(--sp-2);
     font-size: var(--fs-meta);
-    min-height: 28px;
+    min-height: var(--ui-control-min, 44px);
 }
 
 /* When .field is applied to a <select>, the global `select` rule in
@@ -878,7 +893,7 @@ html.dark select.field {
     padding: 3px 8px;
     border-radius: var(--radius-sm);
     font-size: var(--fs-label);
-    font-weight: 500;
+    font-weight: var(--ui-weight-semibold, 600);
     line-height: 1.4;
     white-space: nowrap;
     max-width: 16rem;
@@ -1456,7 +1471,7 @@ html.dark .modal-overlay {
     align-items: center;
     gap: var(--sp-1);
     font-size: var(--fs-meta);
-    font-weight: 500;
+    font-weight: var(--ui-weight-semibold, 600);
     color: var(--text-accent);
     cursor: pointer;
 }
@@ -1486,7 +1501,7 @@ html.dark .modal-overlay {
     align-items: center;
     gap: var(--sp-2);
     font-size: var(--fs-body);
-    font-weight: 500;
+    font-weight: var(--ui-weight-semibold, 600);
     color: var(--text-secondary);
     cursor: pointer;
     text-align: left;
@@ -1723,8 +1738,8 @@ html.dark .modal-overlay {
     .btn { min-width: 44px; min-height: 44px; }
     .btn--sm { min-width: 44px; min-height: 44px; }
     .tab, .tabs > .tab { padding: var(--sp-2) var(--sp-3); min-width: 44px; min-height: 44px; }
-    .toggle { min-height: 32px; padding: var(--sp-1) var(--sp-3); }
-    .field { min-height: 40px; font-size: 16px; /* prevents iOS zoom */ }
+    .toggle { min-height: 44px; padding: var(--sp-1) var(--sp-3); }
+    .field { min-height: 44px; font-size: var(--ui-font-body); /* prevents iOS zoom */ }
     .modal-header { padding: var(--sp-3) var(--sp-4); }
     .modal-body { padding: var(--sp-4); }
     .modal-footer { padding: var(--sp-3) var(--sp-4); }
@@ -1739,8 +1754,8 @@ a:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-    outline: 2px solid var(--border-focus);
-    outline-offset: 2px;
+    outline: var(--ui-focus-width, 3px) solid var(--border-focus);
+    outline-offset: var(--ui-focus-offset, 3px);
 }
 
 /* Reduced motion: the view toggles change colour at once, not over a fade */
@@ -1751,19 +1766,19 @@ textarea:focus-visible {
 /* Scroll panes made keyboard-focusable (tabindex="0" role="region"): the ring
    sits inside the pane so a clipping ancestor cannot cut it. */
 [role="region"][tabindex="0"]:focus-visible {
-    outline: 2px solid var(--border-focus);
-    outline-offset: -2px;
+    outline: var(--ui-focus-width, 3px) solid var(--border-focus);
+    outline-offset: calc(-1 * var(--ui-focus-offset, 3px));
 }
 
-/* These elements keep the same 2px outline (tokens.js FOCUS_INDICATOR) and add
-   a soft halo; the outline carries the contrast in light and dark themes. */
+/* Focus ring: 3px wide, 3px off the edge (DM-17); the outline carries the
+   contrast in light and dark themes, no extra halo. */
 .field:focus-visible,
 .btn:focus-visible,
 .tab:focus-visible,
-.toggle:focus-visible {
-    outline: 2px solid var(--border-focus);
-    outline-offset: 2px;
-    box-shadow: 0 0 0 4px var(--ring-focus);
+.toggle:focus-visible,
+.modal-close:focus-visible {
+    outline: var(--ui-focus-width, 3px) solid var(--border-focus);
+    outline-offset: var(--ui-focus-offset, 3px);
 }
 
 /* ---- Coarse pointers: 44x44 hit area for icon buttons ------------------
@@ -1781,6 +1796,8 @@ textarea:focus-visible {
     .tab,
     .tabs > .tab,
     .modal-close { min-width: var(--ui-touch-min, 48px); min-height: var(--ui-touch-min, 48px); }
+    .field,
+    .toggle { min-height: var(--ui-touch-min, 48px); }
     .btn.btn--icon,
     .btn.header-action.btn--icon,
     .btn--icon { min-width: var(--ui-touch-min, 48px); min-height: var(--ui-touch-min, 48px); }
@@ -2031,9 +2048,9 @@ input[type="checkbox"].checkbox:hover {
     background-color: var(--bg-secondary);
 }
 input[type="checkbox"].checkbox:focus {
-    outline: none;
+    outline: var(--ui-focus-width, 3px) solid var(--border-focus);
+    outline-offset: var(--ui-focus-offset, 3px);
     border-color: var(--text-accent);
-    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
 }
 input[type="checkbox"].checkbox:checked {
     background-color: var(--text-accent);
@@ -2212,7 +2229,7 @@ select option:hover {
     transition: border-color var(--t-fast), box-shadow var(--t-fast);
 }
 .ui-theme-card:hover { border-color: var(--border-accent); }
-.ui-theme-card:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; }
+.ui-theme-card:focus-visible { outline: var(--ui-focus-width, 3px) solid var(--border-focus); outline-offset: var(--ui-focus-offset, 3px); }
 .ui-theme-card[aria-pressed="true"] { border-color: var(--bg-button); box-shadow: 0 0 0 1px var(--bg-button); }
 .ui-theme-card__preview { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; background: var(--bg-tertiary); }
 .ui-theme-card__text { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-2) var(--sp-3) var(--sp-3); }
@@ -2264,8 +2281,8 @@ html.dark { --folder-mark-pale: initial; --folder-mark-dark: #8a909a; }
 .sort-header:hover,
 th[aria-sort] > .sort-header { color: var(--text-primary); }
 .sort-header:focus-visible {
-    outline: 2px solid var(--border-focus);
-    outline-offset: 1px;
+    outline: var(--ui-focus-width, 3px) solid var(--border-focus);
+    outline-offset: var(--ui-focus-offset, 3px);
 }
 .sort-header__icon {
     position: absolute;

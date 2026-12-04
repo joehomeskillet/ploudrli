@@ -468,7 +468,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 'clinic-activity': '#/diktat/verlauf',
             };
             const CLINIC_DICTATION_LINKS = [
-                { view: 'clinic-detail', label: 'Details' },
+                { view: 'clinic-detail', label: 'Diktatdetails' },
                 { view: 'clinic-review', label: 'Prüfen und Freigeben' },
                 { view: 'clinic-output', label: 'Ausgabe' },
                 { view: 'clinic-jobs', label: 'Verarbeitung' },

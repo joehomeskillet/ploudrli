@@ -16,8 +16,6 @@
  * Operators, fields and the limit mirror src/clinic/saved_filters.py.
  */
 
-import { surfaceFor, FOCUS_INDICATOR } from './tokens.js';
-
 export const MAX_FILTERS = 20;
 export const MAX_NAME_LENGTH = 60;
 export const MAX_CONDITIONS = 20;
@@ -49,6 +47,12 @@ export const LABELS = Object.freeze({
     saveNew: 'Als neuen Filter speichern',
     remove: 'Filter löschen',
     reload: 'Erneut laden',
+    directGroup: 'Suche und häufige Filter',
+    searchChip: 'Suche: {q}',
+    filterChip: 'Gespeicherter Filter: {name}',
+    removeChip: '{what} entfernen',
+    activeFilters: 'Aktive Kriterien',
+    criteria: 'Kriterien des Filters',
     count: '{n} von {max} Filtern',
     ops: {
         eq: 'ist gleich', ne: 'ist ungleich', contains: 'enthält', startswith: 'beginnt mit',
@@ -80,6 +84,14 @@ export const LABELS = Object.freeze({
 
 function emptyCondition() {
     return { field: 'status', op: 'eq', value: '' };
+}
+
+/** One saved condition as plain text, e.g. "Gruppe der Diktierenden ist gleich Pool A". */
+export function describeCondition(cond) {
+    const field = LABELS.fields[cond.field] || cond.field;
+    const op = LABELS.ops[cond.op] || cond.op;
+    if (cond.op === 'is_null') return String(cond.value) === 'false' ? `${field} ist nicht leer` : `${field} ${op}`;
+    return `${field} ${op} ${cond.value}`;
 }
 
 /** Returns an error key or null for one draft condition. */
@@ -343,14 +355,13 @@ export function createWorklistFilters(options) {
     return { state, load, select, setQuery, addCondition, removeCondition, save, remove, validateDraft };
 }
 
-const ERROR_SURFACE = surfaceFor('error');
-const BOX = `border:1px solid var(--border-primary);background:var(--bg-secondary);color:var(--text-primary);`;
-const FOCUS_NOTE = FOCUS_INDICATOR.applies; // keyboard ring comes from the global :focus-visible rule.
-
 /**
  * Vue component. `controller` is the result of createWorklistFilters made
  * with Vue's `reactive`. All controls are native elements, so Tab, Enter,
  * Space and arrow keys behave as the browser defines. Errors use role="alert".
+ * Search, status and saved filters are direct; the rule editor is the
+ * "Erweiterte Filter" area. Active criteria stay visible and removable while
+ * the editor is closed. Styling comes from shared classes, not inline styles.
  */
 export const WorklistFiltersPanel = {
     name: 'WorklistFiltersPanel',
@@ -359,7 +370,7 @@ export const WorklistFiltersPanel = {
         autoLoad: { type: Boolean, default: true },
     },
     data() {
-        return { open: false, labels: LABELS, fields: FIELDS, operators: OPERATORS, max: MAX_FILTERS, focusNote: FOCUS_NOTE, boxStyle: BOX, errorStyle: `background:${ERROR_SURFACE.background};color:${ERROR_SURFACE.color};border:1px solid ${ERROR_SURFACE.border};` };
+        return { open: false, labels: LABELS, fields: FIELDS, operators: OPERATORS, max: MAX_FILTERS };
     },
     computed: {
         s() { return this.controller.state; },
@@ -368,12 +379,40 @@ export const WorklistFiltersPanel = {
             return (spec.all || []).length + (spec.any || []).length + (String(this.s.query || '').trim() ? 1 : 0);
         },
         countLabel() { return this.labels.count.replace('{n}', this.s.filters.length).replace('{max}', this.max); },
+        selectedFilter() { return (this.s.filters || []).find((f) => f.id === this.s.selectedId) || null; },
+        criteria() {
+            const spec = this.selectedFilter && this.selectedFilter.spec;
+            return spec ? specToConditions(spec).map(describeCondition) : [];
+        },
+        chips() {
+            const out = [];
+            const query = String(this.s.query || '').trim();
+            if (query) {
+                const label = this.labels.searchChip.replace('{q}', query);
+                out.push({ key: 'query', label, removeLabel: this.labels.removeChip.replace('{what}', label) });
+            }
+            if (this.selectedFilter) {
+                const label = this.labels.filterChip.replace('{name}', this.selectedFilter.name);
+                out.push({ key: 'filter', label, removeLabel: this.labels.removeChip.replace('{what}', label) });
+            }
+            return out;
+        },
+    },
+    methods: {
+        // The removed chip leaves the DOM: keep keyboard focus in the filter area.
+        async removeChip(key) {
+            if (key === 'query') this.controller.setQuery('');
+            else await this.controller.select(null);
+            if (typeof this.$nextTick === 'function') await this.$nextTick();
+            const root = this.$el;
+            (root && root.querySelector ? root.querySelector('#wf-search') : null)?.focus?.();
+        },
     },
     mounted() { if (this.autoLoad && !this.s.loaded) this.controller.load(); },
     template: `
 <section aria-labelledby="wf-title" class="wf-panel workspace-top" :aria-busy="s.loading || s.busy ? 'true' : 'false'">
   <h2 id="wf-title" class="cl-sr-only">{{ labels.title }}</h2>
-  <div class="record-filter-grid worklist-filter-grid" data-testid="filter-toolbar">
+  <div class="record-filter-grid worklist-filter-grid" role="group" :aria-label="labels.directGroup" data-testid="filter-toolbar">
     <label for="wf-search"><span>Suche</span>
       <span class="record-search-field">
         <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
@@ -399,39 +438,50 @@ export const WorklistFiltersPanel = {
       </button>
     </div>
   </div>
+  <ul v-if="chips.length" class="record-active-filters" data-testid="active-filters" :aria-label="labels.activeFilters">
+    <li v-for="chip in chips" :key="chip.key">
+      <button type="button" class="record-filter-chip" data-testid="remove-filter" :data-filter="chip.key"
+              :aria-label="chip.removeLabel" :title="chip.removeLabel" @click="removeChip(chip.key)">
+        <span>{{ chip.label }}</span><i class="fa-solid fa-xmark" aria-hidden="true"></i>
+      </button>
+    </li>
+  </ul>
+  <p v-if="criteria.length" class="cl-hint" data-testid="filter-criteria">{{ labels.criteria }}: {{ criteria.join('; ') }}</p>
   <div role="status" aria-live="polite">
-    <p v-if="s.message && !s.error" class="note" style="margin: 12px 0 0">{{ s.message }}</p>
+    <p v-if="s.message && !s.error" class="cl-note">{{ s.message }}</p>
   </div>
-  <p v-if="s.error" role="alert" class="note burgundy" :style="errorStyle">{{ s.message }}
-    <button type="button" class="secondary" v-if="s.error === 'network'" @click="controller.load()">{{ labels.reload }}</button>
-  </p>
+  <div v-if="s.error" role="alert" class="cl-alert" data-testid="filter-error">
+    <span>{{ s.message }}</span>
+    <button type="button" class="btn btn--ghost btn--sm" v-if="s.error === 'network'" @click="controller.load()">{{ labels.reload }}</button>
+  </div>
   <div v-show="open" id="wf-editor" class="advanced show" data-testid="filter-editor">
-    <div class="cl-panel__head" style="flex: 1 1 100%">
-      <h3 class="cl-panel__title" style="margin: 0">{{ labels.editor }}</h3>
-      <p id="wf-count" aria-live="polite" class="hint" style="margin: 0">{{ countLabel }}</p>
+   <div class="cl-grow">
+    <div class="cl-panel__head">
+      <h3 class="cl-panel__title">{{ labels.editor }}</h3>
+      <p id="wf-count" aria-live="polite" class="cl-hint">{{ countLabel }}</p>
     </div>
-    <form @submit.prevent="controller.save(false)" novalidate style="flex: 1 1 100%; min-width: 0">
+    <form @submit.prevent="controller.save(false)" novalidate>
       <label for="wf-name" class="cl-label cl-namefield">{{ labels.name }}
-        <input id="wf-name" type="text" class="field" style="margin: 0" maxlength="60" autocomplete="off" v-model="s.draft.name"
+        <input id="wf-name" type="text" class="field" maxlength="60" autocomplete="off" v-model="s.draft.name"
                :readonly="!s.specLoaded"
                :aria-invalid="s.error === 'name_required' || s.error === 'name_too_long' ? 'true' : 'false'">
       </label>
-      <p v-if="!s.draft.conditions.length" class="hint" style="margin: 10px 0 0">{{ labels.noConditions }}</p>
+      <p v-if="!s.draft.conditions.length" class="cl-hint">{{ labels.noConditions }}</p>
       <div class="cl-conditions">
-        <fieldset v-for="(c, i) in s.draft.conditions" :key="i" class="cl-condition" style="background: var(--v8-s1); border-color: var(--line)">
+        <fieldset v-for="(c, i) in s.draft.conditions" :key="i" class="cl-condition">
           <legend>{{ labels.fields[c.field] || c.field }}</legend>
           <label :for="'wf-f' + i" class="cl-label">{{ labels.field }}
-            <select :id="'wf-f' + i" class="field" style="margin: 0" v-model="c.field">
+            <select :id="'wf-f' + i" class="field" v-model="c.field">
               <option v-for="f in fields" :key="f" :value="f">{{ labels.fields[f] }}</option>
             </select>
           </label>
           <label :for="'wf-o' + i" class="cl-label">{{ labels.op }}
-            <select :id="'wf-o' + i" class="field" style="margin: 0" v-model="c.op">
+            <select :id="'wf-o' + i" class="field" v-model="c.op">
               <option v-for="o in operators" :key="o" :value="o">{{ labels.ops[o] }}</option>
             </select>
           </label>
           <label v-if="c.op !== 'is_null'" :for="'wf-v' + i" class="cl-label">{{ labels.value }}
-            <input :id="'wf-v' + i" type="text" class="field" style="margin: 0" autocomplete="off" v-model="c.value">
+            <input :id="'wf-v' + i" type="text" class="field" autocomplete="off" v-model="c.value">
           </label>
           <span v-else></span>
           <button type="button" class="secondary" @click="controller.removeCondition(i)">{{ labels.removeCondition }}</button>
@@ -445,6 +495,7 @@ export const WorklistFiltersPanel = {
         <button type="button" class="secondary" :disabled="s.busy || !s.specLoaded || !s.selectedId" @click="controller.remove()">{{ labels.remove }}</button>
       </div>
     </form>
+   </div>
   </div>
 </section>`,
 };

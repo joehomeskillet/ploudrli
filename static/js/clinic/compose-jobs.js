@@ -22,8 +22,10 @@ export { TRAY_AUTOSTART_PARITY };
 export const COMPOSE_JOBS_VERSION = 1;
 export const FILTER_ALL = 'all';
 
+// The label does not change while loading (the loading text lives in the status line), so the width stays stable.
+// A failed load offers the same button as a clear retry; it stays disabled while a request runs.
 const REFRESH_BUTTON = `<button type="button" :disabled="c.state.value.loading" :aria-busy="c.state.value.loading ? 'true' : 'false'"
-              data-testid="reload" @click="c.load()">{{ c.text.refresh }}</button>`;
+              data-testid="reload" @click="c.load()">{{ c.state.value.error && !c.denied.value ? c.text.reloadRetry : c.text.refresh }}</button>`;
 
 export const TEXT = Object.freeze({
     title: 'Verarbeitung',
@@ -36,6 +38,9 @@ export const TEXT = Object.freeze({
     rulesUnknown: 'Gleichen Sie unklare Ausgaben ab, bevor Sie sie erneut senden.',
     health: 'Übersicht',
     refresh: JOB_LABELS.reload,
+    reloadRetry: 'Erneut laden',
+    processing: 'Verarbeitung im Hintergrund',
+    runningNote: 'Läuft. Der Arbeitsstand des Diktats bleibt davon unberührt.',
     retry: JOB_LABELS.retry,
     reconcile: JOB_LABELS.reconcile,
     loading: JOB_LABELS.loading,
@@ -122,6 +127,15 @@ export function errorText(error) {
     return error.correlationId ? base + ' (' + TEXT.reference + ' ' + error.correlationId + ')' : base;
 }
 
+/**
+ * Running or waiting jobs get the semantic class "info" (CSS: `.tag.info` on --ui-info/-bg, requested from CC-03c);
+ * without that rule the tag stays neutral. Never a success tone without a finished result.
+ */
+export function stateTagClass(failure) {
+    const key = stateKey(failure);
+    return key === 'queued' || key === 'running' || key === 'processing' ? 'info' : '';
+}
+
 export function rowSurface(failure) {
     const s = surfaceFor(failure.unknown ? 'warning' : 'error');
     return { background: s.background, color: s.color, border: '1px solid ' + s.border, label: s.label };
@@ -184,7 +198,7 @@ export function createJobsViewController(options) {
     });
 
     async function load() {
-        if (disposed) return null;
+        if (disposed || jobs.state.value.loading) return null;
         return jobs.load();
     }
 
@@ -203,7 +217,7 @@ export function createJobsViewController(options) {
     return {
         vue: V, jobs, state: jobs.state, filter, filterOptions: options_, rows, denied, scoped: () => Boolean(scope()),
         load, retry, setFilter, dispose, canRetry: opts.canRetry === true, canRetryJob: jobs.canRetryJob,
-        text: TEXT, surface: rowSurface, jobTypeLabel, stateKey, filterLabel, failureCause, oldestQueuedAge,
+        text: TEXT, surface: rowSurface, stateTagClass, jobTypeLabel, stateKey, filterLabel, failureCause, oldestQueuedAge,
         errorText: () => errorText(jobs.state.value.error),
     };
 }
@@ -243,6 +257,7 @@ export const JobsView = {
     </div>
   </div>
   <div role="status" aria-live="polite" class="result-count" data-testid="status">{{ c.state.value.loading ? c.text.loading : c.state.value.notice }}</div>
+  <p v-if="!c.denied.value" class="hint" data-testid="processing-scope">{{ c.text.processing }}</p>
   <div v-if="c.state.value.error" role="alert" class="note burgundy" data-testid="load-error"
        :data-denied="c.denied.value ? 'true' : 'false'">{{ c.errorText() }}</div>
   <template v-if="!c.denied.value">
@@ -256,7 +271,7 @@ export const JobsView = {
       <p v-if="c.state.value.stuckIds.length" data-testid="stuck-ids">{{ c.text.stuckIds }}: {{ c.state.value.stuckIds.join(', ') }}</p>
       <p v-if="c.oldestQueuedAge.value" data-testid="oldest-queued-age">{{ c.text.oldestQueued }}: {{ c.oldestQueuedAge.value }}&nbsp;s</p>
     </details>
-    <section class="panel" :aria-label="c.scoped() ? c.text.scopedTitle : c.text.list">
+    <section class="panel" :aria-label="c.scoped() ? c.text.scopedTitle : c.text.list" :aria-busy="c.state.value.loading ? 'true' : 'false'">
       <h2 v-if="!c.scoped()" id="cjv-list">{{ c.text.list }}</h2>
       <div class="filterbar" :class="{ 'cadm-jobs-filter': adminLayout }">
         <div class="field">
@@ -284,12 +299,13 @@ export const JobsView = {
               <td><strong>{{ f.id }}</strong></td>
               <td>{{ c.jobTypeLabel(f.jobType) }}</td>
               <td>
-                <span class="tag" :class="f.unknown ? 'wait' : (c.stateKey(f) === 'failed' ? 'error' : '')">{{ c.filterLabel(c.stateKey(f)) }}</span>
+                <span class="tag" :class="f.unknown ? 'wait' : (c.stateKey(f) === 'failed' ? 'error' : c.stateTagClass(f))">{{ c.filterLabel(c.stateKey(f)) }}</span>
+                <div v-if="c.stateTagClass(f)" class="hint" data-testid="running-note">{{ c.text.runningNote }}</div>
                 <div v-if="c.stateKey(f) === 'failed'" data-testid="failure-cause" class="hint">{{ c.failureCause(f) }}</div>
               </td>
               <td>
                 <button v-if="f.unknown || c.canRetryJob(f)" type="button" class="small"
-                        data-testid="retry" :disabled="c.state.value.busy === f.id"
+                        data-testid="retry" :aria-busy="c.state.value.busy === f.id ? 'true' : 'false'" :disabled="c.state.value.busy === f.id"
                         :aria-label="(f.unknown ? c.text.reconcile : c.text.retry) + ', Auftrag ' + f.id"
                         @click="c.retry(f.id)">{{ f.unknown ? c.text.reconcile : c.text.retry }}</button>
               </td>

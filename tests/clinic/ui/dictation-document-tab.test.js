@@ -164,8 +164,8 @@ describe('Dokument tab content', () => {
         const client = { request: vi.fn(async () => responses.shift()) };
         const { app, byTestId, button } = mountDocument(client);
         try {
-            await vi.waitFor(() => expect(button('Bearbeiten')).toBeDefined());
-            button('Bearbeiten').props.onClick();
+            await vi.waitFor(() => expect(button('Dokument bearbeiten')).toBeDefined());
+            button('Dokument bearbeiten').props.onClick();
             await vi.waitFor(() => expect(byTestId('document-textarea')).toBeDefined());
             byTestId('document-textarea').props.onInput({ target: { value: '## Anlass\nNeu' } });
             button('Speichern').props.onClick();
@@ -251,7 +251,7 @@ describe('cards instead of tabs', () => {
         const events = [];
         const responses = [ok(state()), ok(state({ status: 'ready', document: doc() }), 201)];
         const client = { request: vi.fn(async () => responses.shift()) };
-        const { app, byTestId, button } = mountDocument(client, { 'onHas-document': (value) => events.push(value) });
+        const { root, app, byTestId, button } = mountDocument(client, { 'onHas-document': (value) => events.push(value) });
         try {
             await vi.waitFor(() => expect(button('Ausfüllen')).toBeDefined());
             expect(events).toEqual([false]);
@@ -260,7 +260,14 @@ describe('cards instead of tabs', () => {
             button('Speichern').props.onClick();
             await vi.waitFor(() => expect(byTestId('document-word')).toBeDefined());
             expect(events).toEqual([false, true]);
-            expect(byTestId('document-word').props.class).toContain('primary');
+            // DD-11: one dominant action. With edit rights «Dokument bearbeiten» is primary, the download is not.
+            expect(byTestId('document-word').props.class).not.toContain('primary');
+            const edit = findAll(root, (item) => item.tag === 'button' && textOf(item) === 'Dokument bearbeiten')[0];
+            expect(edit.props.class).toContain('primary');
+            expect(findAll(root, (item) => String(item.props.class || '').split(' ').includes('primary'))).toHaveLength(1);
+            // DM-12: the document is named as editable and separate from source and summary; text keeps the reading width.
+            expect(textOf(byTestId('document-role'))).toContain('Diktattext (Quelle)');
+            expect(read('static/js/clinic/document-ui.js')).toMatch(/data-testid="document-view" style="max-inline-size: var\(--ui-read-max\)/);
         } finally {
             app.unmount();
         }
@@ -278,8 +285,8 @@ describe('cards instead of tabs', () => {
         const byTestId = (id) => findAll(root, (item) => item.props['data-testid'] === id)[0];
         try {
             expect(await vm.$refs.doc.confirmLeave()).toBe(true);
-            await vi.waitFor(() => expect(findAll(root, (item) => item.tag === 'button' && textOf(item) === 'Bearbeiten')).toHaveLength(1));
-            findAll(root, (item) => item.tag === 'button' && textOf(item) === 'Bearbeiten')[0].props.onClick();
+            await vi.waitFor(() => expect(findAll(root, (item) => item.tag === 'button' && textOf(item) === 'Dokument bearbeiten')).toHaveLength(1));
+            findAll(root, (item) => item.tag === 'button' && textOf(item) === 'Dokument bearbeiten')[0].props.onClick();
             await vi.waitFor(() => expect(byTestId('document-textarea')).toBeDefined());
             byTestId('document-textarea').props.onInput({ target: { value: 'geändert' } });
             await Vue.nextTick();

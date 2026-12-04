@@ -9,7 +9,12 @@ describe('button rule (owner Q-BUTTONS)', () => {
         const rules = css.match(/[^{}\n]*(top-action|button\.topavatar|v8-usermenu \.v8-item|icon-button|icon-btn|closebtn)[^{}]*\{[^}]*\}/g);
         const small = rules.filter((rule) => !rule.includes('.ui-icon') && /[{;](min-)?(width|height):(0|[1-3]\dpx|4[0-3]px)[;}]/.test(rule));
         expect(small).toEqual([]);
-        expect(css).toMatch(/\.record-tabs button\{border:1px solid/);
+        // Freigabe V1 (owner correction 2026-12-04): dictation tabs are flat text tabs, the active one has a Bordeaux underline.
+        expect(css).toMatch(/\.record-tabs button\{border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;/);
+        expect(css).toMatch(/\.record-tabs button:is\(\.active,\[aria-current=page\]\)\{[^}]*border-bottom-color:var\(--burgundy\)/);
+        expect(css).toMatch(/\.record-tabs button\{[^}]*min-height:48px/);
+        expect(css).toMatch(/\.clinic-header \.topnav :is\(a,button\)\[aria-current=page\]\{[^}]*inset 0 -3px 0 var\(--burgundy\)/);
+        expect(css).toMatch(/button\.topavatar\{[^}]*border:0;border-radius:50%/);
     });
 
     it('the disclosure toggles of the recording page and the summary look like buttons', () => {

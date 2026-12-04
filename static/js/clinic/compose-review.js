@@ -619,9 +619,9 @@ const ReviewBody = {
   </div>
   <p v-if="status === 'none'" class="empty" role="note" data-testid="no-review">{{ TEXT.noReview }}</p>
   <p v-if="status === 'denied'" role="alert" class="note warning" data-testid="denied">{{ TEXT.denied }}</p>
-  <div v-if="status === 'error'" role="alert" class="note burgundy" data-testid="load-error">
-    {{ TEXT.failed }}
-    <button type="button" class="button small" style="margin-left: 8px" :style="FOCUS" @click="c.load()">{{ TEXT.retry }}</button>
+  <div v-if="status === 'error'" role="alert" class="cl-alert" data-testid="load-error">
+    <span>{{ TEXT.failed }}</span>
+    <button type="button" class="button primary" :style="FOCUS" @click="c.load()">{{ TEXT.retry }}</button>
   </div>
 
   <template v-if="status === 'ready'">

@@ -39,29 +39,41 @@ export const COMPOSE_WORKLIST_VERSION = 1;
 /** Page-specific additions to the shared V8 styles for the worklist and dictation detail. */
 export const HOSTED_CSS = [
     '.v8-ui .v8-hosted{display:grid;gap:12px;min-width:0}',
-    '.v8-ui .v8-hosted .clinic-lease{display:grid;gap:8px;padding:12px 14px;border:1px solid var(--line);background:var(--v8-s1);border-radius:8px;font-size:12px;line-height:1.6}',
+    '.v8-ui .v8-hosted .clinic-lease{display:grid;gap:8px;padding:12px 14px;border:1px solid var(--line);background:var(--v8-s1);border-radius:8px;font-size:var(--ui-font-meta);line-height:1.6}',
     '.v8-ui .v8-hosted .clinic-lease p{margin:0}',
     '.v8-ui .v8-hosted .clinic-lease button{justify-self:start}',
     '.v8-ui .detail .v8-hosted .clinic-lease button{justify-self:stretch}',
     '.v8-ui .record-metadata .metadata-pair dd{margin-left:auto;text-align:right}',
-    '.v8-ui .v8-hosted .clinic-lease button,.v8-ui .v8-hosted .clinic-workflow-actions button{background:var(--surface);color:var(--v8-text-2);border:1px solid var(--line);border-radius:8px;padding:9px 11px;font-size:11px;font-weight:750;min-height:40px;cursor:pointer}',
+    '.v8-ui .v8-hosted .clinic-lease button,.v8-ui .v8-hosted .clinic-workflow-actions button{background:var(--surface);color:var(--v8-text-2);border:1px solid var(--line);border-radius:8px;padding:9px 11px;font-size:var(--ui-font-control);font-weight:var(--ui-weight-semibold);min-height:var(--ui-touch-min);cursor:pointer}',
     '.v8-ui .v8-hosted .clinic-lease button:hover:not(:disabled),.v8-ui .v8-hosted .clinic-workflow-actions button:hover:not(:disabled){background:var(--v8-s1)}',
     '.v8-ui .v8-hosted .clinic-lease button:disabled,.v8-ui .v8-hosted .clinic-workflow-actions button:disabled{opacity:.55;cursor:not-allowed}',
     '.v8-ui .v8-hosted .clinic-workflow-actions{display:grid;gap:10px}',
-    '.v8-ui .v8-hosted .clinic-workflow-actions h2{margin:0;font-size:12px;font-weight:750;color:var(--v8-text);text-wrap:balance}',
+    '.v8-ui .v8-hosted .clinic-workflow-actions h2{margin:0;font-size:var(--ui-font-control);font-weight:var(--ui-weight-semibold);color:var(--v8-text);text-wrap:balance}',
     '.v8-ui .v8-hosted .clinic-workflow-actions [role="group"]{display:flex;flex-wrap:wrap;gap:8px;margin:0}',
-    '.v8-ui .v8-hosted .clinic-workflow-actions h3{flex:1 0 100%;margin:0;font-size:11px;text-wrap:balance}',
+    '.v8-ui .v8-hosted .clinic-workflow-actions h3{flex:1 0 100%;margin:0;font-size:var(--ui-font-control);text-wrap:balance}',
     '.v8-ui .v8-hosted .clinic-workflow-actions form{display:grid;gap:8px;margin:0}',
-    '.v8-ui .viewcontrols select,.v8-ui .toolbar-right select{font-weight:600;min-height:34px}',
-    '@media (min-width:641px){.v8-ui .viewcontrols select,.v8-ui .toolbar-right select{font-size:12px}}',
+    '.v8-ui .viewcontrols select,.v8-ui .toolbar-right select{font-weight:var(--ui-weight-semibold);min-height:var(--ui-control-min)}',
+    '.v8-ui .viewcontrols select,.v8-ui .toolbar-right select{font-size:var(--ui-font-control)}',
     '.v8-ui .searchwrap input{font-weight:400}',
     '.v8-ui .clinic-worklist-view :is(.page-actions > .icon-btn,.cl-load-action){min-width:48px;min-height:48px}',
     '.v8-ui .clinic-worklist-view .page-actions > .icon-btn:not(:disabled){cursor:pointer;color:var(--v8-text);border-color:var(--v8-muted)}',
     '.v8-ui .clinic-worklist-view .page-actions > .icon-btn:hover:not(:disabled){background:var(--v8-s1)}',
     '.v8-ui .clinic-worklist-view .page-actions > .icon-btn:disabled{opacity:.55;cursor:not-allowed}',
     '.v8-ui .clinic-worklist-view [data-testid="load-error"]{color:var(--v8-text)}',
+    '.v8-ui .clinic-worklist-view .cl-load-error{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ui-space-3);margin:0 0 var(--ui-space-4)}',
+    '.v8-ui .clinic-worklist-view .cl-permission-note{margin:0 0 var(--ui-space-4)}',
+    '.v8-ui .clinic-worklist-view .worktable .group-row th{text-align:left;background:var(--ui-hover);color:var(--ui-text)}',
+    '.v8-ui .clinic-worklist-view .worktable thead th:not(.check):not(.titlecol):not(.cl-scoped-metadata){cursor:pointer}',
+    '.v8-ui .clinic-worklist-view .worktable :is(th,td).check label{display:inline-flex;align-items:center;justify-content:center;min-width:var(--ui-control-min);min-height:var(--ui-control-min);cursor:pointer}',
+    '.v8-ui .clinic-worklist-view .worktable :is(th,td).check input{width:var(--ui-control-min);height:var(--ui-control-min);margin:0;cursor:pointer}',
+    '.v8-ui .clinic-worklist-view .cl-detail-actions{margin-top:var(--ui-space-4)}',
+    '.v8-ui .clinic-worklist-view .cl-detail-actions .detail-bottom{margin-top:0}',
+    '.v8-ui .clinic-worklist-view .cl-detail-section{border-top:1px solid var(--ui-border);padding-top:var(--ui-space-1)}',
+    '.v8-ui .clinic-worklist-view .cl-detail-actions + .cl-detail-section{margin-top:var(--ui-space-4)}',
+    '.v8-ui .clinic-worklist-view .cl-detail-section>summary{cursor:pointer;min-height:var(--ui-touch-min);display:flex;align-items:center;font-size:var(--ui-font-control);font-weight:var(--ui-weight-semibold)}',
+    '.v8-ui .clinic-worklist-view .cl-detail-section>summary:focus-visible{outline:2px solid var(--v8-text);outline-offset:-2px}',
     '.v8-ui .cl-empty-notice{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--sp-3);margin:0 0 var(--sp-4);color:var(--v8-text);overflow-wrap:anywhere}',
-    '.v8-ui .cl-empty-notice h2{margin:0;font-size:var(--fs-body);font-weight:750}',
+    '.v8-ui .cl-empty-notice h2{margin:0;font-size:var(--fs-body);font-weight:var(--ui-weight-semibold)}',
     '.v8-ui .cl-empty-notice p{margin:0}',
     '.v8-ui .clinic-worklist-view .filter-pill.active:hover{background:var(--v8-s1);color:var(--v8-text)}',
     '.v8-ui .clinic-worklist-view .status{white-space:normal;overflow-wrap:anywhere;max-width:100%}',
@@ -72,7 +84,7 @@ export const HOSTED_CSS = [
     '.v8-ui .worktable .prio span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
     '.v8-ui .worktable th,.v8-ui .listhead span,.v8-ui .worktable .titletext small,.v8-ui .tablefooter span{color:var(--v8-text-2)}',
     '.v8-ui .v8-empty{border:0;border-radius:0;min-height:260px}',
-    '.v8-ui .v8-empty h2{font-weight:750}',
+    '.v8-ui .v8-empty h2{font-weight:var(--ui-weight-semibold)}',
     '.v8-ui .v8-empty p{color:var(--v8-muted)}',
     '.v8-ui .worktable .titletext .cl-search-metadata{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}',
     '.v8-ui .cl-search-metadata mark{border-radius:2px;padding:0;font:inherit}',
@@ -83,7 +95,9 @@ export const HOSTED_CSS = [
     '.v8-ui .cl-xml-option button{min-width:48px}',
     '@media (min-width:768px){.v8-ui .clinic-worklist-view .worktable{min-width:calc(1120px + var(--worklist-xml-width, 0px))}}',
     '.v8-ui .clinic-worklist-view .worktable [data-row]{cursor:pointer}',
-    '.v8-ui .clinic-worklist-view .worktable :is(.cl-open-title,.cl-preview,.cl-id-disclosure>summary){box-sizing:border-box;min-height:48px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:0 12px;text-decoration:none;cursor:pointer}',
+    '.v8-ui .clinic-worklist-view .worktable :is(.cl-preview,.cl-id-disclosure>summary){box-sizing:border-box;min-height:48px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:0 12px;text-decoration:none;cursor:pointer}',
+    '.v8-ui .clinic-worklist-view .worktable .cl-open-title{box-sizing:border-box;min-height:48px;border:0;background:transparent;border-radius:8px;padding:0 var(--ui-space-2);text-decoration:none;cursor:pointer;font-weight:var(--ui-weight-semibold)}',
+    '.v8-ui .clinic-worklist-view .worktable .cl-open-title:hover{background:var(--ui-hover)}',
     '.v8-ui .clinic-worklist-view .worktable .cl-open-title{display:flex;align-items:center;width:100%;min-width:0;text-align:start;color:var(--v8-text)}',
     '.v8-ui .clinic-worklist-view .worktable .cl-open-title strong{min-width:0}',
     '.v8-ui .clinic-worklist-view .worktable :is(.cl-preview,.cl-id-disclosure>summary){display:inline-flex;align-items:center;justify-content:center;min-width:48px;color:var(--v8-text-2);font-size:var(--fs-meta);font-weight:600}',
@@ -1295,16 +1309,15 @@ export const WorklistView = {
       <button type="button" class="btn btn--quiet cl-load-action" @click="$emit('show-recordings')">← Zurück zu Aufnahmen</button>
       <button type="button" class="btn btn--quiet cl-load-action" @click="$emit('show-worklist')">Alle Einträge anzeigen</button>
     </div>
-    <a v-else-if="!caseView && currentUser.role !== 'typist'" href="/#/neu" data-testid="start-recording" class="button primary">
+    <a v-else-if="!caseView && currentUser.role !== 'typist'" href="/#/neu" data-testid="start-recording" class="button" :class="{ primary: !c.loadFailed.value && !c.previewId.value }">
       <i class="fa-solid fa-microphone" aria-hidden="true"></i> Aufnahme starten
     </a>
   </div>
-  <div v-if="c.loadFailed.value" class="note burgundy" data-testid="load-error"
-       style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 16px">
+  <div v-if="c.loadFailed.value" class="note burgundy cl-load-error" data-testid="load-error">
     <span role="alert">{{ c.text.loadFailed }}</span>
     <button type="button" class="btn primary cl-load-action" @click="c.reload()">{{ c.text.retry }}</button>
   </div>
-  <div v-if="c.worklist.isPermissionLost.value" role="alert" class="note burgundy" data-testid="permission-loss-state" style="margin: 0 0 16px">
+  <div v-if="c.worklist.isPermissionLost.value" role="alert" class="note burgundy cl-permission-note" data-testid="permission-loss-state">
     {{ c.worklist.errorMessage.value || c.text.denied }}
   </div>
   <template v-else>
@@ -1365,7 +1378,7 @@ export const WorklistView = {
                 <h2>{{ teamNames ? c.text.emptyInTeams : c.text.empty }}</h2>
                 <p v-if="teamNames">{{ teamNames }}</p>
               </div>
-              <a href="/#/aufnahmen" class="cl-load-action" :class="currentUser.role === 'typist' ? 'btn btn--quiet' : 'btn primary'">{{ c.text.recordings }}</a>
+              <a href="/#/aufnahmen" class="cl-load-action" :class="'btn btn--quiet'">{{ c.text.recordings }}</a>
             </div>
             <div v-else-if="!c.refresh.hasLoaded.value && !c.loadFailed.value" class="record-empty" data-layout="cl-state" role="status" aria-live="polite" data-testid="loading-state">
               <div class="empty-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg></div>
@@ -1418,14 +1431,14 @@ export const WorklistView = {
                   <th class="titlecol" scope="col">{{ c.text.dictation }}</th>
                   <th v-for="col in c.scopedMetadataColumns" :key="col.key" scope="col" class="cl-scoped-metadata">{{ col.label }}</th>
                   <th v-for="col in c.columns()" :key="col.key" scope="col" v-bind="c.headerAttrs(col.key)"
-                      :class="c.colClass(col.key)" :style="c.colStyle(col)" style="cursor: pointer"
+                      :class="c.colClass(col.key)" :style="c.colStyle(col)"
                       @keydown="c.layout.onKeydown(col.key, $event)" @click="c.layout.cycleSort(col.key)">{{ col.label }} {{ c.sortMark(col.key) }}</th>
                 </tr>
               </thead>
               <tbody>
                 <template v-for="item in c.displayed.value" :key="item.key">
                   <tr v-if="item.kind === 'group'" class="group-row">
-                    <th scope="rowgroup" :colspan="c.columns().length + c.scopedMetadataColumns.length + 2" style="text-align: left; background: var(--v8-s1); color: var(--v8-text)"
+                    <th scope="rowgroup" :colspan="c.columns().length + c.scopedMetadataColumns.length + 2"
                         :style="{ paddingLeft: (0.75 + item.depth) + 'rem' }">{{ item.label }}</th>
                   </tr>
                   <tr v-else tabindex="0" :class="c.previewId.value === c.key(item.row) ? 'selected' : ''" data-row :data-id="c.key(item.row)"
@@ -1501,9 +1514,9 @@ export const WorklistView = {
                   <div class="detail-line"><span>Dauer</span><span>{{ c.cell(c.selectedRow.value, 'duration_seconds') }}</span></div>
                   <div class="detail-line"><span>Erstellt</span><span>{{ c.cell(c.selectedRow.value, 'created_at') }}</span></div>
                 </div>
-                <div class="v8-hosted" style="margin-top: 17px">
-                  <div class="detail-bottom" style="margin-top: 0">
-                    <button type="button" class="primary" data-testid="open-dictation"
+                <div class="v8-hosted cl-detail-actions">
+                  <div class="detail-bottom">
+                    <button type="button" :class="c.loadFailed.value ? 'secondary' : 'primary'" data-testid="open-dictation"
                             :disabled="!c.canOpen.value" @click="openPreview()">{{ c.listenOnly.value ? 'Anhören' : c.text.open }}</button>
                   </div>
                   <component :is="parts.Lease" v-if="c.leaseState.value" :state="c.leaseState.value" :run="c.leaseRun" />
@@ -1515,16 +1528,16 @@ export const WorklistView = {
                     :author="c.cell(c.selectedRow.value, 'dictated_by')" :assignee="c.selectedRow.value.assignee?.display_name"
                     @assigned="c.assignmentDone" />
                 </div>
-                <details :open="c.panels.protection" @toggle="c.panels.protection = $event.target.open" style="margin-top: 14px; border-top: 1px solid var(--v8-line-2); padding-top: 4px">
-                  <summary style="cursor: pointer; min-height: 38px; display: flex; align-items: center; font-size: 12px; font-weight: 750">{{ c.text.protection }}</summary>
+                <details class="cl-detail-section" :open="c.panels.protection" @toggle="c.panels.protection = $event.target.open">
+                  <summary>{{ c.text.protection }}</summary>
                   <component :is="parts.Protection" v-if="c.panels.protection" :client="c.detailClient" :dictation-id="c.previewId.value" />
                 </details>
-                <details :open="c.panels.acceptance" @toggle="c.panels.acceptance = $event.target.open" style="border-top: 1px solid var(--v8-line-2); padding-top: 4px">
-                  <summary style="cursor: pointer; min-height: 38px; display: flex; align-items: center; font-size: 12px; font-weight: 750">{{ c.text.acceptance }}</summary>
+                <details class="cl-detail-section" :open="c.panels.acceptance" @toggle="c.panels.acceptance = $event.target.open">
+                  <summary>{{ c.text.acceptance }}</summary>
                   <component :is="parts.Acceptance" v-if="c.panels.acceptance" :dictation-id="c.previewId.value" />
                 </details>
-                <details :open="c.panels.history" data-testid="history-panel" @toggle="c.panels.history = $event.target.open" style="border-top: 1px solid var(--v8-line-2); padding-top: 4px">
-                  <summary ref="historySummary" aria-keyshortcuts="Control+I Meta+I" style="cursor: pointer; min-height: 38px; display: flex; align-items: center; font-size: 12px; font-weight: 750">{{ c.text.history }}</summary>
+                <details class="cl-detail-section" :open="c.panels.history" data-testid="history-panel" @toggle="c.panels.history = $event.target.open">
+                  <summary ref="historySummary" aria-keyshortcuts="Control+I Meta+I">{{ c.text.history }}</summary>
                   <component :is="parts.History" v-if="c.panels.history" :key="c.historyVersion.value"
                     :client="c.detailClient" :dictation-id="c.previewId.value" />
                 </details>
