@@ -56,6 +56,8 @@ export const TEXT = Object.freeze({
     targets: 'Ausgabeziele',
     empty: 'Keine Ausgabeziele verfügbar.',
     export: 'Ausgabe starten',
+    prepare: 'Datei vorbereiten',
+    prepared: 'Datei vorbereitet',
     save: 'Ablegen',
     nameMode: 'Datei benennen',
     filename: 'Dateiname ohne Endung',
@@ -94,8 +96,11 @@ export const TEXT = Object.freeze({
     template: 'Vorlage',
     noTemplate: 'Ohne Vorlage',
     textMode: 'Ausgabemodus',
-    modeFormatted: 'Formatiert',
+    modeFormatted: 'Mit Formatierung',
     modePlain: 'Nur Text',
+    modePlainHint: 'Fügt den Diktattext ohne seine Formatierung ein.',
+    modeFormattedDocxHint: 'Übernimmt Fett, Kursiv und Unterstreichungen aus der freigegebenen Version. Überschriften und Listen werden zu normalen Absätzen.',
+    modeFormattedOdtHint: 'Übernimmt nur Fett, Kursiv, Unterstreichungen, Überschriften und Aufzählungen aus der freigegebenen Version.',
     markLabel: 'Textstelle in der Vorlage',
     markAutoHint: 'wird automatisch mit dem Diktattext ersetzt',
     noMarkHint: 'Hinweis: In dieser Vorlage ist keine Textstelle für das Diktat hinterlegt.',
@@ -145,19 +150,21 @@ const FAILURES = Object.freeze({
 
 const TEMPLATE_ERRORS = Object.freeze({
     mark: 'Die Vorlage legt nicht eindeutig fest, wo der Diktattext eingefügt wird. Ihr freigegebener Text bleibt unverändert erhalten. Bitte eine andere Vorlage oder «Ohne Vorlage» wählen.',
-    odtFormatted: 'Für OpenDocument-Vorlagen wird nur «Nur Text» unterstützt. Ihr freigegebener Text bleibt unverändert erhalten. Bitte «Nur Text» oder «Ohne Vorlage» wählen.',
     macro: 'Die Vorlage enthält ein nicht erlaubtes Makro und kann nicht verwendet werden. Ihr freigegebener Text bleibt unverändert erhalten.',
     mismatch: 'Die gewählte Vorlage passt nicht zu diesem Dateiformat.',
     notFound: 'Die gewählte Vorlage ist nicht mehr verfügbar. Bitte neu laden oder eine andere Vorlage wählen.',
-    refused: 'Die Ausgabe mit dieser Vorlage wurde abgelehnt. Ihr freigegebener Text bleibt erhalten. Bitte Vorlage prüfen oder «Ohne Vorlage» wählen.',
+    refused: 'Die Ausgabe mit dieser Vorlage ist fehlgeschlagen. Ihr freigegebener Text bleibt erhalten. Versuchen Sie es mit «Nur Text» oder wählen Sie «Ohne Vorlage».',
 });
 
 const LOCAL_CSS_ID = 'clinic-v8-output-local';
 const LOCAL_CSS = `
 .v8-ui .clinic-output-view :is(select,button,.button,input[type="checkbox"]){min-height:48px}
-.v8-ui .clinic-output-view :is(button,.button){max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.v8-ui .clinic-output-view :is(button,.button){max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.25}
+.v8-ui .clinic-output-view [data-target] strong{line-height:1.25}
 .v8-ui .clinic-output-view .out-template-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-top:8px;min-width:180px}
 .v8-ui .clinic-output-view .out-template-fields .field{margin:0;min-width:0}
+.v8-ui .clinic-output-view .out-template-fields select{padding-inline:.5rem 1.5rem;background-size:1rem 1rem;text-overflow:ellipsis}
+@media(min-width:761px){.v8-ui .clinic-output-view td:last-child .actions{min-width:8.75rem}}
 @media(max-width:760px){
     .v8-ui .clinic-output-view .table-wrap{overflow:visible}
     .v8-ui .clinic-output-view :is(table,tbody,td){display:block}
@@ -406,7 +413,7 @@ export function createOutputViewController(options) {
                 const key = JSON.stringify(baseExportBody(target.id, target.template_id, target.text_mode));
                 applyJob(target.id, {
                     id: target.job_id, kind: 'file', status: target.status,
-                    filename: target.filename,
+                    filename: target.filename, template_id: target.template_id,
                 }, key, true);
             }
         }
@@ -565,8 +572,9 @@ export function createOutputViewController(options) {
             return;
         }
         const known = JOB_STATUS[job.status] || JOB_STATUS.unknown;
+        const labelBase = job.status === 'ready' && job.template_id ? TEXT.prepared : known.label;
         const label = opts.fileOptions && job.status === 'ready' && job.filename && showFilename
-            ? known.label + ': ' + job.filename : known.label;
+            ? labelBase + ': ' + job.filename : labelBase;
         const result = resultView(job.status, label, known.surface, job, { selectionKey: key });
         if (job.status === 'ready' && job.kind === 'file' && job.id && !job.destination) {
             readyBySelection.set(key, result);
@@ -602,12 +610,9 @@ export function createOutputViewController(options) {
         if (selectedTemplates.value[format]) syncSelectionResult(format);
     }
 
-    function failureFor(res, format, templateId, textMode) {
+    function failureFor(res, templateId) {
         if (res.status === 422 || res.code === 'TEMPLATE_MARK_ERROR') {
-            const label = format === 'odt' && textMode === 'formatted'
-                ? TEMPLATE_ERRORS.odtFormatted
-                : TEMPLATE_ERRORS.mark;
-            return { label, surface: 'error', alert: true };
+            return { label: TEMPLATE_ERRORS.mark, surface: 'error', alert: true };
         }
         if (res.code === 'TEMPLATE_MACRO') return { label: TEMPLATE_ERRORS.macro, surface: 'error', alert: true };
         if (res.code === 'TEMPLATE_FORMAT_MISMATCH') return { label: TEMPLATE_ERRORS.mismatch, surface: 'error', alert: true };
@@ -660,7 +665,7 @@ export function createOutputViewController(options) {
                     if (res.outcome === 'conflict' || res.outcome === 'validation' || (body.template_id && res.status === 404)) {
                         keys.delete(keyId);
                     }
-                    failure = failureFor(res, format, body.template_id, body.text_mode);
+                    failure = failureFor(res, body.template_id);
                 }
                 if (currentSelectionKey(format) === keyId) {
                     showResult(format, resultView(status, failure.label, failure.surface, null, {
@@ -744,8 +749,12 @@ export const OutputView = {
         });
         c.load();
         const tagClass = (r) => TAG_CLASS[r && r.tone] || '';
+        const primaryTemplateFormat = () => {
+            const chosen = c.targets.value.filter((t) => t.available && c.selectedTemplates.value[t.id]);
+            return chosen.length === 1 ? chosen[0].id : null;
+        };
         const hasSavePicker = typeof globalThis.showSaveFilePicker === 'function';
-        return { c, TEXT, tagClass, hasSavePicker };
+        return { c, TEXT, tagClass, hasSavePicker, primaryTemplateFormat };
     },
     template: `
 <section class="${V8_PAGE} clinic-output-view" aria-labelledby="out-title" data-testid="output-view">
@@ -817,8 +826,8 @@ export const OutputView = {
           </label>
         </div>
         <div v-if="c.releasedRevisionId.value && c.targets.value.some((t) => t.channel === 'file')" class="actions" style="margin-top: var(--sp-3)">
-          <button type="button" class="primary" style="min-height: 48px; padding-inline: var(--sp-3)" :disabled="!c.selected.value.length || c.exportingSelected.value" @click="c.exportSelected()">{{ TEXT.exportSelected }}</button>
-          <button type="button" class="quiet" style="min-height: 48px; padding-inline: var(--sp-3)" :disabled="!c.preferences.value || c.savingDefaults.value" @click="c.saveDefaults()">{{ TEXT.saveDefaults }}</button>
+          <button type="button" :class="primaryTemplateFormat() ? 'secondary' : 'primary'" style="min-height: 48px; padding-inline: var(--sp-3)" :disabled="!c.selected.value.length || c.exportingSelected.value" @click="c.exportSelected()">{{ TEXT.exportSelected }}</button>
+          <button type="button" class="secondary" style="min-height: 48px; padding-inline: var(--sp-3)" :disabled="!c.preferences.value || c.savingDefaults.value" @click="c.saveDefaults()">{{ TEXT.saveDefaults }}</button>
         </div>
         <p v-if="c.releasedRevisionId.value && c.preferenceNotice.value" class="text-status" role="status">{{ c.preferenceNotice.value }}</p>
         <div v-if="c.targets.value.some((t) => t.channel === 'file')" class="table-wrap" style="margin-top: 14px">
@@ -835,15 +844,16 @@ export const OutputView = {
                   <div v-if="c.includeTemplates && c.supportsTemplates(t.id)" class="out-template-fields">
                     <div class="field">
                       <label :for="'out-tpl-' + t.id">{{ TEXT.template }}</label>
-                      <select :id="'out-tpl-' + t.id" :data-testid="'template-select-' + t.id" :disabled="!t.available || c.savingOnDevice.value || (c.destination.value && c.busy())"
+                      <select :id="'out-tpl-' + t.id" :data-testid="'template-select-' + t.id" :disabled="!t.available || c.savingOnDevice.value || (c.destination.value !== '' && c.busy())"
                               :value="c.selectedTemplates.value[t.id] || ''" @change="c.setTemplate(t.id, $event.target.value)">
                         <option value="">{{ TEXT.noTemplate }}</option>
                         <option v-for="tpl in c.templatesFor(t.id)" :key="tpl.id" :value="tpl.id">{{ tpl.name }} (v{{ tpl.version }})</option>
                       </select>
                     </div>
-                    <div class="field">
+                    <div v-if="c.selectedTemplates.value[t.id]" class="field">
                       <label :for="'out-mode-' + t.id">{{ TEXT.textMode }}</label>
-                      <select :id="'out-mode-' + t.id" :data-testid="'mode-select-' + t.id" :disabled="!t.available || c.savingOnDevice.value || (c.destination.value && c.busy())"
+                      <select :id="'out-mode-' + t.id" :data-testid="'mode-select-' + t.id" :disabled="!t.available || c.savingOnDevice.value || (c.destination.value !== '' && c.busy())"
+                              :aria-describedby="'out-mode-hint-' + t.id"
                               :value="c.selectedModes.value[t.id]" @change="c.setTextMode(t.id, $event.target.value)">
                         <option value="formatted">{{ TEXT.modeFormatted }}</option>
                         <option value="plain">{{ TEXT.modePlain }}</option>
@@ -851,6 +861,10 @@ export const OutputView = {
                     </div>
                   </div>
                   <p v-if="c.includeTemplates && c.supportsTemplates(t.id) && c.selectedTemplates.value[t.id]"
+                     :id="'out-mode-hint-' + t.id" class="hint" style="margin: 6px 0 0">
+                    {{ c.selectedModes.value[t.id] === 'plain' ? TEXT.modePlainHint : t.id === 'docx' ? TEXT.modeFormattedDocxHint : TEXT.modeFormattedOdtHint }}
+                  </p>
+                  <p v-if="c.includeTemplates && c.supportsTemplates(t.id) && c.selectedTemplates.value[t.id] && !c.results.value[t.id]?.alert"
                      class="hint" style="margin: 6px 0 0" :data-testid="'template-mark-' + t.id">
                     <template v-if="c.selectedTemplateDetail(t.id)?.loading">{{ TEXT.loadingDetails }}</template>
                     <template v-else-if="c.selectedTemplateDetail(t.id)?.insertion_mark">{{ TEXT.markLabel }}: {{ c.selectedTemplateDetail(t.id).insertion_mark }} ({{ TEXT.markAutoHint }})</template>
@@ -871,11 +885,13 @@ export const OutputView = {
                 </td>
                 <td role="cell">
                   <div class="actions">
-                    <button v-if="hasSavePicker && c.downloadUrl(t.id)" type="button" class="small" :disabled="c.savingOnDevice.value"
+                    <button v-if="hasSavePicker && c.downloadUrl(t.id)" type="button" class="small" :class="{ primary: primaryTemplateFormat() === t.id }" :disabled="c.savingOnDevice.value"
                             @click="c.saveOnDevice(t.id)">{{ TEXT.saveOnDevice }}</button>
                     <a v-else-if="c.downloadUrl(t.id)" :href="c.downloadUrl(t.id)" download class="button small" :aria-label="TEXT.downloadLabel"
+                       :class="{ primary: primaryTemplateFormat() === t.id }"
                        @click="c.markDownloadStarted(t.id, TEXT.downloadUnconfirmed)">{{ TEXT.download }}</a>
-                    <button v-else type="button" class="small" style="min-height: 48px" :disabled="!c.canExport(t.id)" @click="c.exportTo(t.id)">{{ c.destination.value ? TEXT.save : TEXT.export }}</button>
+                    <button v-else type="button" class="small" :class="{ primary: primaryTemplateFormat() === t.id }" :disabled="!c.canExport(t.id)"
+                            @click="c.exportTo(t.id)">{{ c.destination.value ? TEXT.save : c.selectedTemplates.value[t.id] ? TEXT.prepare : TEXT.export }}</button>
                     <button v-if="c.results.value[t.id] && c.results.value[t.id].job && ['pending', 'unknown'].includes(c.results.value[t.id].phase)"
                             type="button" class="small" style="min-height: 48px" @click="c.refreshStatus(t.id)">{{ TEXT.status }}</button>
                   </div>
