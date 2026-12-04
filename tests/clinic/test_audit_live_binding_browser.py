@@ -190,3 +190,87 @@ def test_bound_draft_follows_tab_and_survives_focus_change(binding_app):
             assert not page.js_errors, page.js_errors
         finally:
             browser.close()
+
+
+def test_release_shortcut_frees_only_the_bound_draft_in_this_tab(binding_app):
+    base, originals = binding_app
+    a, b = originals
+    chord = "Alt+Shift+L"
+    with sync_playwright() as playwright:
+        browser = _launch(playwright)
+        try:
+            page = _login(browser, base, drafts.AUTHOR)
+            pauses = []
+            page.context.on("request", lambda req: pauses.append(req) if req.url.endswith("/pause") else None)
+            drafts._picker(page, base)
+            drafts._create(page, b, drafts.B)
+            page.get_by_test_id("live-draft-close").click()
+            drafts._create(page, a, drafts.A)
+            status = page.get_by_test_id("live-binding-status")
+            field = page.get_by_test_id("live-draft-text")
+            title = page.get_by_role("heading", name=drafts.A, exact=True)
+            expect(status).to_contain_text("Gebunden: Entwurf A")
+            expect(title).to_be_focused()
+
+            pauses.clear()
+
+            # Another tab holds no binding: the same chord does nothing there.
+            other = page.context.new_page()
+            other.goto(f"{base}/?dictation={b}#/live")
+            expect(other.get_by_test_id("live-binding-status")).to_contain_text("Kein Entwurf gebunden")
+            other.get_by_role("button", name="Zum Diktieren binden").focus()
+            other.keyboard.press(chord)
+            other.wait_for_timeout(500)
+            assert pauses == []
+            other.close()
+            page.bring_to_front()
+
+            # Typing in the confirmation dialog never releases.
+            field.fill("Ungesichert.")
+            page.get_by_test_id("live-draft-close").click()
+            dialog = page.get_by_role("dialog", name="Ungesicherte Änderungen", exact=True)
+            expect(dialog).to_be_visible()
+            page.keyboard.press(chord)
+            page.wait_for_timeout(500)
+            assert pauses == []
+            dialog.get_by_role("button", name="Abbrechen", exact=True).click()
+            # Focus outside the live workspace does not count either.
+            page.get_by_test_id("menu-live").first.focus()
+            page.keyboard.press(chord)
+            page.wait_for_timeout(500)
+            assert pauses == []
+            expect(status).to_contain_text("Gebunden: Entwurf A")
+
+            field.focus()
+            with page.expect_response(lambda response: response.url.endswith("/pause")
+                                      and response.request.post_data_json.get("release") is True) as freed:
+                page.keyboard.press(chord)
+            assert freed.value.ok, freed.value.text()
+            expect(status).to_contain_text("Kein Entwurf gebunden")
+            expect(page.get_by_role("status").filter(has_text="Bindung gelöst")).to_be_visible()
+            expect(title).to_be_focused()
+            assert title.evaluate("node => getComputedStyle(node).outlineStyle") == "solid"
+            expect(field).to_have_value("Ungesichert.")
+            drafts._capture(page, "released-by-key", prefix="p248-live-binding")
+
+            # Without a binding the chord is inert.
+            page.keyboard.press(chord)
+            page.wait_for_timeout(500)
+            assert len(pauses) == 1
+            assert not page.js_errors, page.js_errors
+
+            # Unsaved text would hold the navigation back.
+            page.get_by_test_id("live-draft-save").click()
+            expect(page.get_by_role("status").filter(has_text="gespeichert")).to_be_visible()
+            page.goto(f"{base}/#/einstellungen")
+            page.get_by_test_id("settings-toggle-shortcuts").click()
+            panel = page.get_by_test_id("clinic-settings-key-bindings")
+            row = panel.get_by_role("listitem").filter(has_text="Bindung lösen (Live-Diktat)")
+            expect(row.locator("kbd")).to_have_text("Alt+Umschalt+L")
+            for width, height in ((1440, 900), (768, 1024)):
+                page.set_viewport_size({"width": width, "height": height})
+                row.scroll_into_view_if_needed()
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), width
+                assert panel.evaluate("node => node.scrollWidth <= node.clientWidth + 1"), width
+        finally:
+            browser.close()
