@@ -1148,7 +1148,8 @@ def register_clinic_identity(flask_app):
                        own_author_id=user_id if author_pools else None)
 
     flask_app.extensions[directory_provider.PROVIDER_EXTENSION] = directory_provider.select_provider(
-        os.environ.get("CLINIC_DIRECTORY_PROVIDER"), os.environ.get("CLINIC_DIRECTORY_SNAPSHOT_FILE"))
+        os.environ.get("CLINIC_DIRECTORY_PROVIDER"), os.environ.get("CLINIC_DIRECTORY_SNAPSHOT_FILE"),
+        os.environ.get("CLINIC_DIRECTORY_GROUPS_FILE"))
     flask_app.register_blueprint(routes_directory.blueprint)
     flask_app.register_blueprint(routes_admin_dictations.blueprint)
     flask_app.register_blueprint(routes_pools.blueprint)

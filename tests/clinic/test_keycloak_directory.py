@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 from src.clinic import keycloak_directory as directory
-from src.clinic.keycloak_directory import KeycloakDirectoryError, groups_for_subject, list_groups
+from src.clinic.keycloak_directory import KeycloakDirectoryError, group_members, groups_for_subject, list_groups
 
 PARENT = "11111111-1111-4111-8111-111111111111"
 OTHER = "55555555-5555-4555-8555-555555555555"
@@ -17,6 +17,12 @@ CHILD_A = "22222222-2222-4222-8222-222222222222"
 CHILD_B = "33333333-3333-4333-8333-333333333333"
 CHILD_C = "44444444-4444-4444-8444-444444444444"
 USER = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+GUID_A = "99999999-9999-4999-8999-999999999999"
+GUID_B = "88888888-8888-4888-8888-888888888888"
+KC_A = "abababab-abab-4bab-8bab-abababababab"
+KC_B = "cdcdcdcd-cdcd-4dcd-8dcd-cdcdcdcdcdcd"
+KC_LOCAL = "efefefef-efef-4fef-8fef-efefefefefef"
+KC_BAD = "12121212-1212-4121-8121-121212121212"
 SECRET = "directory-client-secret"
 LOGIN_SECRET = "login-secret-must-stay-unused"
 TOKEN = "directory-access-token"
@@ -46,6 +52,31 @@ CHILDREN = (
 MEMBERSHIP = (CHILDREN[0], CHILDREN[2], TOP[1])
 
 
+def _person(kc_id, username, ldap_id, *, email=None, enabled=True, first="Ada", last="Beispiel"):
+    row = {
+        "id": kc_id, "username": username, "enabled": enabled, "requiredActions": [],
+        "disableableCredentialTypes": [], "notBefore": 0, "credentials": [{"value": LEAK}],
+        "attributes": {},
+    }
+    if first != "":
+        row["firstName"] = first
+    if last != "":
+        row["lastName"] = last
+    if email is not None:
+        row["email"] = email
+    if ldap_id is not None:
+        row["attributes"]["LDAP_ID"] = [ldap_id]
+    return row
+
+
+MEMBERS = (
+    _person(KC_LOCAL, "local-only", None, email="local@example.invalid"),
+    _person(KC_BAD, "bad-id", "not-a-guid", email="bad@example.invalid"),
+    _person(KC_A, "a-account", GUID_A, email="person@example.invalid"),
+    _person(KC_B, "b-account", GUID_B, email=None, enabled=False, first="", last=""),
+)
+
+
 def _slice(rows, query):
     first = int(query.get("first", ["0"])[0])
     size = int(query.get("max", ["100"])[0])
@@ -58,6 +89,7 @@ class _Realm:
         self.mode = "ok"
         self.loop_n = 0
         self.missing_user = False
+        self.missing_group = False
 
 
 @pytest.fixture
@@ -125,8 +157,38 @@ def realm(monkeypatch, tmp_path):
                     self._send(404, {"error": LEAK})
                 else:
                     self._send(200, _slice(MEMBERSHIP, query))
+            elif path.startswith("/admin/realms/klinik/groups/") and path.endswith("/members"):
+                self._members(query)
             else:
                 self._send(404, {"error": LEAK})
+
+        def _members(self, query):
+            if state.mode == "brief-members":
+                self._send(200, [{"id": KC_A, "username": "a-account", "enabled": True,
+                                  "email": "person@example.invalid"}])
+                return
+            if state.mode == "duplicate-member":
+                self._send(200, [
+                    _person(KC_A, "a-account", GUID_A, email="person@example.invalid"),
+                    _person(KC_B, "a-again", GUID_A, email="person@example.invalid"),
+                ])
+                return
+            if state.mode == "members-loop":
+                size = int(query.get("max", ["1"])[0])
+                batch = []
+                for _item in range(size):
+                    state.loop_n += 1
+                    batch.append(_person(
+                        f"{state.loop_n:08x}-0000-4000-8000-000000000000",
+                        f"u{state.loop_n}",
+                        f"{state.loop_n:08x}-1111-4111-8111-111111111111",
+                    ))
+                self._send(200, batch)
+                return
+            if state.missing_group:
+                self._send(404, {"error": LEAK})
+                return
+            self._send(200, _slice(MEMBERS, query))
 
         def do_PUT(self):
             self._record()
@@ -272,3 +334,59 @@ def test_incomplete_configuration_fails_closed(monkeypatch, tmp_path):
     monkeypatch.setenv("PLOUDRLI_KEYCLOAK_CA_FILE", str(tmp_path / "missing.pem"))
     with pytest.raises(KeycloakDirectoryError, match="^directory_unavailable$"):
         list_groups()
+
+
+def test_group_members_pages_stable_ad_ids_and_drops_the_rest(realm):
+    found = group_members(CHILD_A)
+    assert found == [
+        {"id": GUID_A, "account": "a-account", "display_name": "Ada Beispiel",
+         "email": "person@example.invalid", "enabled": True},
+        {"id": GUID_B, "account": "b-account", "display_name": "b-account", "email": None, "enabled": False},
+    ]
+    text = json.dumps(found)
+    assert LEAK not in text and KC_A not in text and "local-only" not in text and "not-a-guid" not in text
+    assert "person@example.invalid" not in {row["id"] for row in found}
+    pages = _queries(realm, "/members")
+    assert [item["first"] for item in pages] == [["0"], ["2"], ["4"]]
+    assert all(item["max"] == ["2"] and item["briefRepresentation"] == ["false"] for item in pages)
+    assert all("subGroupsCount" not in item and "search" not in item and "email" not in item for item in pages)
+    methods = [method for method, _path, _body, _auth in realm.requests]
+    assert methods == ["POST", "GET", "GET", "GET"]
+    assert all(urlsplit(path).path.endswith(f"/groups/{CHILD_A}/members")
+               for method, path, _body, _auth in realm.requests if method == "GET")
+    post = realm.requests[0]
+    assert SECRET.encode() in post[2] and LOGIN_SECRET.encode() not in post[2]
+    assert all(auth == f"Bearer {TOKEN}" for method, _path, _body, auth in realm.requests if method == "GET")
+
+
+def test_group_members_rejects_a_brief_page_a_duplicate_and_a_missing_group(realm):
+    realm.mode = "brief-members"
+    with pytest.raises(KeycloakDirectoryError, match="^directory_unavailable$") as caught:
+        group_members(CHILD_A)
+    assert LEAK not in f"{caught.value} {caught.value!r}" and caught.value.__cause__ is None
+    realm.mode = "duplicate-member"
+    realm.requests.clear()
+    with pytest.raises(KeycloakDirectoryError, match="^directory_unavailable$"):
+        group_members(CHILD_A)
+    realm.mode = "ok"
+    realm.missing_group = True
+    realm.requests.clear()
+    with pytest.raises(KeycloakDirectoryError, match="^directory_unavailable$") as missing:
+        group_members(CHILD_A)
+    assert LEAK not in f"{missing.value} {missing.value!r}"
+    before = len(realm.requests)
+    for group_id in ("person@klinik.example", "AP-Ploudrli", "", CHILD_A + "/members"):
+        with pytest.raises(KeycloakDirectoryError, match="^directory_unavailable$"):
+            group_members(group_id)
+    assert realm.requests[before:] == []
+
+
+def test_group_members_stops_at_the_page_cap(realm, monkeypatch):
+    monkeypatch.setattr(directory, "_MAX_PAGES", 3)
+    realm.mode = "members-loop"
+    with pytest.raises(KeycloakDirectoryError):
+        group_members(CHILD_A)
+    gets = [path for method, path, _body, _auth in realm.requests if method == "GET"]
+    assert len(gets) == 3
+    assert realm.loop_n == 6
+    assert all("briefRepresentation=false" in path for path in gets)
