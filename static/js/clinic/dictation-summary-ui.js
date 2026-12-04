@@ -41,13 +41,59 @@ const PROPS = {
 // Plain note under every summary: where it comes from and that the dictation text stays as it is.
 export const SUMMARY_NOTE = 'Automatisch erstellt vom lokalen Sprachmodell der Klinik. Ihr Diktattext bleibt unverändert.';
 
+// Display only. Stored summary, transcript revision, audio and document downloads stay as written.
+// Exact empty markers, after case, wrapping quotes and trailing punctuation are folded.
+const EMPTY_RUBRIC = new Set(['nicht genannt', 'keine angaben', '—', '–', '-']);
+const RUBRIC_HEADING = /^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$/;
+const ALL_EMPTY = 'In der Aufnahme wurden zu diesen Rubriken keine Angaben erkannt.';
+
+function emptyRubric(body) {
+    const flat = body.replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim();
+    const unquoted = flat.replace(/^[«"“„']+|[»"”']+$/g, '').replace(/[.!?:;,…]+$/u, '').trim();
+    const bare = unquoted.replace(/^[«"“„']+|[»"”']+$/g, '').trim().toLocaleLowerCase('de-CH');
+    return EMPTY_RUBRIC.has(bare);
+}
+
+// Collapse rubric sections whose whole text is an empty marker. Other text stays, including
+// negations and uncertainty. A summary without headings is returned unchanged.
+export function displaySummary(text) {
+    if (typeof text !== 'string' || !text.includes('#')) return text;
+    const lines = text.replace(/\r\n?/g, '\n').split('\n');
+    const sections = [];
+    const preamble = [];
+    let current = null;
+    for (const line of lines) {
+        const heading = line.match(RUBRIC_HEADING);
+        if (heading) {
+            if (current) sections.push(current);
+            current = { title: heading[2].trim(), lines: [line] };
+        } else if (current) {
+            current.lines.push(line);
+        } else {
+            preamble.push(line);
+        }
+    }
+    if (current) sections.push(current);
+    if (!sections.length) return text;
+    const omitted = [];
+    const kept = [];
+    for (const section of sections) {
+        if (emptyRubric(section.lines.slice(1).join('\n'))) omitted.push(section.title);
+        else kept.push(section.lines.join('\n').replace(/\n+$/, ''));
+    }
+    if (!omitted.length) return text;
+    const lead = preamble.join('\n').trim();
+    const sentence = omitted.length === sections.length ? ALL_EMPTY : 'Nicht erwähnt: ' + omitted.join(', ');
+    return [lead, kept.join('\n\n'), sentence].filter(Boolean).join('\n\n');
+}
+
 const isPending = (status) => ['waiting_for_transcription', 'queued', 'processing'].includes(status);
 
 const SummaryBody = {
     components: { SummaryText },
     props: PROPS,
     setup(props) {
-        const { ref, watch, onBeforeUnmount } = globalThis.Vue;
+        const { ref, watch, onBeforeUnmount, computed } = globalThis.Vue;
         const data = ref(null);
         const busy = ref(false);
         const error = ref('');
@@ -123,7 +169,8 @@ const SummaryBody = {
             if (open) refresh();
         }
         onBeforeUnmount(() => { disposed = true; clearTimeout(timer); });
-        return { data, error, busy, submitting, messages, toggle, refresh, isPending };
+        const shown = computed(() => displaySummary(data.value?.text || ''));
+        return { data, error, busy, submitting, messages, toggle, refresh, isPending, shown };
     },
     template: `
 <details class="panel clinic-dictation-summary" :open="expanded" @toggle="toggle">
@@ -132,7 +179,7 @@ const SummaryBody = {
     <p class="hint">${SUMMARY_NOTE}</p>
     <p v-if="error" role="alert">{{ error }}</p>
     <p role="status" class="hint">{{ submitting ? 'Erstellung wird angefordert …' : (data ? messages[data.status] : (busy ? 'Stand wird geladen …' : '')) }}</p>
-    <SummaryText v-if="data?.text" :text="data.text" />
+    <SummaryText v-if="data?.text" :text="shown" />
     <p v-if="dirty" class="hint">Die Zusammenfassung verwendet die zuletzt gespeicherte Textfassung.</p>
     <button v-if="error" type="button" class="button" :disabled="busy" @click="refresh()">Stand erneut laden</button>
     <button v-else-if="!readOnly && data?.may_generate && !isPending(data.status)"
@@ -163,7 +210,7 @@ export const SavedSummary = {
     components: { SummaryText },
     props: { client: { type: Object, required: true }, dictationId: { type: String, required: true } },
     setup(props) {
-        const { ref, onMounted, onBeforeUnmount } = globalThis.Vue;
+        const { ref, onMounted, onBeforeUnmount, computed } = globalThis.Vue;
         // 'checking' renders nothing until the server reports a running summary.
         const state = ref('checking');
         const text = ref('');
@@ -206,7 +253,8 @@ export const SavedSummary = {
         }
         onMounted(poll);
         onBeforeUnmount(() => { disposed = true; clearTimeout(timer); });
-        return { state, text };
+        const shown = computed(() => displaySummary(text.value));
+        return { state, text, shown };
     },
     template: `
 <section v-if="!['checking', 'hidden'].includes(state)" class="panel clinic-saved-summary" aria-labelledby="clinic-saved-summary-title"
@@ -214,7 +262,7 @@ export const SavedSummary = {
   <h2 id="clinic-saved-summary-title" style="font-size: 1.125rem; font-weight: 650">Zusammenfassung</h2>
   <p v-if="state === 'pending'" role="status">Zusammenfassung wird erstellt …</p>
   <p v-else-if="state === 'failed'" role="status">Die Zusammenfassung konnte nicht erstellt werden. Die Aufnahme ist gespeichert.</p>
-  <SummaryText v-else :text="text" />
+  <SummaryText v-else :text="shown" />
   <p class="hint">${SUMMARY_NOTE}</p>
 </section>`,
 };
