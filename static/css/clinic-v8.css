@@ -772,16 +772,17 @@
 /* Origin-aware controls shared by the six hosted dictation views. */
 .v8-ui .dictation-chrome {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 1rem;
   margin-bottom: 1rem;
 }
-.v8-ui .dictation-chrome > .button { flex: none; min-height: var(--ui-touch-min); inline-size: max(12rem, 17em); border: 0; background: transparent; color: var(--v8-text-2); justify-content: flex-start; }
+.v8-ui .dictation-chrome > .button { flex: none; min-height: var(--ui-touch-min); inline-size: max(12rem, 17em); max-inline-size: 100%;border: 0; background: transparent; color: var(--v8-text-2); justify-content: flex-start; }
 .v8-ui .dictation-chrome > .button:hover:not(:disabled) { background: var(--v8-s2); color: var(--v8-text); }
 .v8-ui .dictation-chrome .record-tabs {
-  flex: 1;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
   min-width: 0;
-  overflow-x: auto;
   padding: 0;
 }
 .v8-ui .dictation-chrome .record-tabs button {

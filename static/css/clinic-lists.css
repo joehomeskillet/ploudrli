@@ -315,12 +315,14 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
 /* Reflow the same worklist cells when the viewport or detail pane narrows the table. */
 .clinic-worklist-view .table-container { container-type: inline-size; }
 @container (max-width: 1200px) {
-    .v8-ui .clinic-worklist-view .worktable { display: block; min-width: 0; }
+    /* .table-container in the selector: outweighs the hosted min-width of compose-worklist.js. */
+    .v8-ui .clinic-worklist-view .table-container .worktable { display: block; min-width: 0; }
     .v8-ui .clinic-worklist-view .worktable thead { display: block; }
     .v8-ui .clinic-worklist-view .worktable thead tr { display: flex; flex-wrap: wrap; }
     .v8-ui .clinic-worklist-view .worktable thead th { width: auto; }
     .v8-ui .clinic-worklist-view .worktable tbody { display: block; }
-    .v8-ui .clinic-worklist-view .worktable tr[data-row] { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: var(--sp-2); padding: var(--sp-3); border-bottom: 1px solid var(--line); }
+    .v8-ui .clinic-worklist-view .worktable tr[data-row] { display: grid; grid-template-columns: var(--ui-control-min) minmax(0, 1fr); gap: var(--sp-2); padding: var(--sp-3); border-bottom: 1px solid var(--line); }
+    .v8-ui .clinic-worklist-view .worktable td.check { width: var(--ui-control-min); }
     .v8-ui .clinic-worklist-view .worktable td { display: block; min-width: 0; padding: 0; border: 0; white-space: normal; overflow-wrap: anywhere; }
     .v8-ui .clinic-worklist-view .worktable td[data-label] { grid-column: 2; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: var(--sp-2); align-items: start; }
     .v8-ui .clinic-worklist-view .worktable td[data-label]::before { content: attr(data-label); color: var(--v8-text-2); }
@@ -498,7 +500,7 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
     color: var(--text-secondary, var(--text-primary));
 }
 .cl-label > .field { width: 100%; }
-.cl-grow { flex: 1 1 auto; }
+.cl-grow { flex: 1 1 auto; min-width: 0; }
 .cl-error {
     display: flex;
     flex-wrap: wrap;
