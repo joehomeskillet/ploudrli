@@ -513,14 +513,75 @@
     background: var(--bg-tertiary);
     color: var(--text-primary);
 }
-/* Row actions carry text: they stay in one line where there is room and wrap instead of being cut off. */
-.cadm .clinic-users-view .cadm-account-table :is(th, td) { padding-inline: var(--sp-2); overflow-wrap: anywhere; }
-.cadm .clinic-users-view .cadm-account-table thead th { overflow-wrap: normal; white-space: normal; }
-.cadm .clinic-users-view .cadm-account-table .cadm-col-actions { width: 22rem; white-space: normal; }
-.cadm .clinic-users-view .cadm-account-table .cadm-actions { flex-wrap: wrap; justify-content: flex-end; }
+/* Row actions stay whole buttons. The group wraps onto the next line when the row is short. */
+.cadm .clinic-users-view .cadm-account-table :is(th, td) {
+    padding-inline: var(--sp-2);
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.cadm .clinic-users-view .cadm-account-table thead th { overflow-wrap: normal; }
+.cadm .clinic-users-view .cadm-account-table .cadm-col-actions {
+    width: auto;
+    overflow-wrap: normal;
+    text-align: end;
+}
+.cadm .clinic-users-view .cadm-account-table .cadm-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: var(--sp-2);
+    width: 100%;
+}
+/* Beats the 30px compact rule on account rows in templates/index.html. */
+.cadm .clinic-users-view .cadm-account-table .cadm-actions .btn {
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    margin: 0;
+    padding: var(--sp-1) var(--sp-3);
+    font-size: var(--ui-font-control-scalable);
+    white-space: nowrap;
+    overflow-wrap: normal;
+    min-width: var(--ui-target-min);
+    min-height: var(--ui-target-min);
+}
+.cadm .clinic-users-view .cadm-account-table .cadm-actions .btn:focus-visible {
+    outline: var(--ui-focus-width) solid var(--border-focus);
+    outline-offset: var(--ui-focus-offset);
+}
+@media (pointer: coarse) {
+    .cadm .clinic-users-view .cadm-account-table .cadm-actions .btn {
+        min-width: var(--ui-touch-min);
+        min-height: var(--ui-touch-min);
+    }
+}
+/* Narrow table: stack the row so a whole button is never clipped by the table scroller. */
+.cadm .clinic-users-view .cadm-tablewrap { container-type: inline-size; position: relative; }
+@container (max-width: 720px) {
+    .cadm .clinic-users-view .cadm-tablewrap { overflow-x: visible; }
+    .cadm .clinic-users-view .cadm-account-table,
+    .cadm .clinic-users-view .cadm-account-table :is(tbody, tr, th, td) {
+        display: block;
+        width: auto;
+        text-align: start;
+    }
+    .cadm .clinic-users-view .cadm-account-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+    }
+    .cadm .clinic-users-view .cadm-account-table td[data-label]::before {
+        content: attr(data-label);
+        display: block;
+        font-size: var(--fs-label);
+        font-weight: 600;
+        color: var(--text-muted);
+    }
+    .cadm .clinic-users-view .cadm-account-table .cadm-actions { justify-content: flex-start; }
+}
 @media (max-width: 1099px) {
-    .cadm .clinic-users-view .cadm-account-table .cadm-col-actions { width: 9rem; }
-    .cadm .clinic-users-view .cadm-account-table .cadm-actions { flex-direction: column; align-items: stretch; }
     .cadm .clinic-users-view .cadm-account-table thead th { overflow-wrap: anywhere; hyphens: auto; }
     .cadm .clinic-users-view .cadm-account-table .pill-status { white-space: normal; overflow-wrap: normal; }
 }
