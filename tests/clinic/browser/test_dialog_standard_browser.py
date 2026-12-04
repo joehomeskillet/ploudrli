@@ -118,6 +118,13 @@ const DIALOGS = {
     const { CorrectionBody } = await load('compose-correction.js');
     return { template: pick(CorrectionBody.template), refs: ['reloadDialog'], scope: () => ({ finishReloadPrompt() {} }) };
   },
+  async 'case-context'() {
+    const { ReviewView, TEXT } = await load('compose-review.js');
+    return { template: pick(ReviewView.components.ReviewBody.template), refs: ['contextDialog'], scope: () => ({
+      TEXT, binding: { state: Vue.reactive({ busy: false, blocked: false, input: 'SYN-0107' }), writable: () => true },
+      closeContext: shut, bindContext: main('bindContext'),
+    }) };
+  },
   async 'vocabulary-entry'() {
     const { VOCABULARY_ENTRY_DIALOG } = await load('vocabulary-ui.js');
     return { template: pick(VOCABULARY_ENTRY_DIALOG), refs: ['entryDialog', 'entryWritten'], scope: () => ({
@@ -378,7 +385,7 @@ def _side_by_side(page, left: Path, right: Path, name: str) -> None:
 
 
 NAMES = ["opencloud", "assign", "archive", "correction-reload", "vocabulary-entry", "vocabulary-delete", "import-cleanup",
-         "directory", "finish", "live-draft", "metadata", "vocabulary-review", "user-switch", "departure"]
+         "directory", "finish", "live-draft", "metadata", "vocabulary-review", "case-context", "user-switch", "departure"]
 
 
 def test_every_dialog_is_listed(page):
@@ -447,7 +454,7 @@ START_FOCUS = {
     "opencloud": "title", "assign": "field", "archive": "field", "correction-reload": "button:Weiter bearbeiten",
     "vocabulary-entry": "field", "vocabulary-delete": "button:Abbrechen", "import-cleanup": "button:Abbrechen",
     "directory": None, "finish": None, "live-draft": "button:Abbrechen", "metadata": "field",
-    "vocabulary-review": "title", "user-switch": "button:Abbrechen", "departure": "button:Weiter bearbeiten",
+    "vocabulary-review": "title", "case-context": "field", "user-switch": "button:Abbrechen", "departure": "button:Weiter bearbeiten",
 }
 DESTRUCTIVE = ["correction-reload", "vocabulary-delete", "import-cleanup", "live-draft", "user-switch", "departure"]
 FOCUSED = """() => { const a = document.activeElement; if (!a || !a.closest('dialog[open]')) return null;
