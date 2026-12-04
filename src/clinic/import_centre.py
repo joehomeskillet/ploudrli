@@ -39,7 +39,7 @@ from .agent_channel_ingest import finalize_ingest, get_receipt
 from .author_resolution import AuthorResolutionError, Resolution, resolve_author
 from .ingest import ImportDefaults, IngestError, IngestService, storage_key_for
 from .migration_import_intent_metadata import IntentMetadataError, encode_metadata, interpret, upgrade
-from .models import ClinicDictation
+from .models import ClinicDictation, ClinicOriginal
 
 if TYPE_CHECKING:
     from .import_visibility import ClarificationPolicy, ImportScope
@@ -585,6 +585,65 @@ def _record_delivery(agent, session_row, now, *, device_map, alias_map, embedded
     return delivery
 
 
+def _delivered_dictation(delivery, ingest):
+    """Dictation of one delivery, including one assigned by hand before the agent fetched its receipt."""
+    if ingest.dictation_id:
+        return db.session.get(ClinicDictation, ingest.dictation_id)
+    original = db.session.get(ClinicImportOriginal, delivery.id)
+    if original is None:
+        return None
+    stored = ClinicOriginal.query.filter_by(storage_key=original.storage_key).first()
+    return db.session.get(ClinicDictation, stored.dictation_id) if stored else None
+
+
+def predecessor_dictation(delivery):
+    """T-004: the latest earlier dictation made from other content of the same source file, or ``None``.
+
+    Derived from the delivery ledger, so no earlier version is rewritten.
+    """
+    current = db.session.get(ClinicAgentIngest, delivery.ingest_id)
+    earlier = ClinicImportDelivery.query.filter(
+        ClinicImportDelivery.agent_id == delivery.agent_id,
+        ClinicImportDelivery.source_id == delivery.source_id,
+        ClinicImportDelivery.root_id == delivery.root_id,
+        ClinicImportDelivery.relative_path == delivery.relative_path,
+        ClinicImportDelivery.id != delivery.id,
+        ClinicImportDelivery.created_at <= delivery.created_at,
+    ).order_by(ClinicImportDelivery.created_at.desc())
+    for other in earlier:
+        ingest = db.session.get(ClinicAgentIngest, other.ingest_id)
+        if ingest is None or ingest.declared_sha256 == current.declared_sha256:
+            continue
+        dictation = _delivered_dictation(other, ingest)
+        if dictation is not None:
+            return dictation
+    return None
+
+
+def snapshot_predecessor(agent_id, source_id, snapshot_version):
+    """Predecessor of the dictation delivered for one inventory snapshot, or ``None``."""
+    delivery = ClinicImportDelivery.query.join(
+        ClinicAgentIngest, ClinicAgentIngest.id == ClinicImportDelivery.ingest_id,
+    ).filter(
+        ClinicImportDelivery.agent_id == agent_id, ClinicImportDelivery.source_id == source_id,
+        ClinicImportDelivery.status == "MATCHED", ClinicAgentIngest.snapshot_version == snapshot_version,
+    ).order_by(ClinicImportDelivery.created_at.desc()).first()
+    return predecessor_dictation(delivery) if delivery else None
+
+
+def dictation_follow_up(dictation_id):
+    """``(delivery, predecessor)`` if this dictation came from a changed source file, else ``None``."""
+    stored_keys = db.select(ClinicOriginal.storage_key).where(ClinicOriginal.dictation_id == dictation_id)
+    delivery = ClinicImportDelivery.query.filter(db.or_(
+        ClinicImportDelivery.ingest_id.in_(
+            db.select(ClinicAgentIngest.id).where(ClinicAgentIngest.dictation_id == dictation_id)),
+        ClinicImportDelivery.id.in_(
+            db.select(ClinicImportOriginal.delivery_id).where(ClinicImportOriginal.storage_key.in_(stored_keys))),
+    )).order_by(ClinicImportDelivery.created_at).first()
+    predecessor = predecessor_dictation(delivery) if delivery else None
+    return (delivery, predecessor) if predecessor and predecessor.id != dictation_id else None
+
+
 def _remember_original(delivery, ingest_service, fields):
     """Persist verified storage metadata before returning author_required."""
     values = {
@@ -772,8 +831,10 @@ def finalize_delivery(
     if delivery is not None and intent is not None:
         _complete(delivery, intent, receipt)
     if delivery is not None:
+        predecessor = predecessor_dictation(delivery)
         receipt = {**receipt, "import": {
             "delivery_id": delivery.id, "status": delivery.status, "intent_id": delivery.intent_id,
             "language_id": delivery.language_id,
+            **({"predecessor_dictation_id": predecessor.id} if predecessor else {}),
         }}
     return receipt

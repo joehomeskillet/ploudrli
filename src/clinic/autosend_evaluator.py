@@ -19,9 +19,14 @@ def evaluate_inventory(channel_policy, snapshots, *, now, author_lookup):
 
 
 def _evaluate_snapshot(channel_policy, item, raw, changed, owners, now, author_lookup):
-    if db.session.get(import_centre.ClinicAutosendIntent, item.id) is not None:
+    pair = db.session.get(import_centre.ClinicAutosendIntent, item.id)
+    if pair is not None:
         if changed:
             raise agent_channel.AgentChannelError("conflict", "autosend snapshot identity changed")
+        if item.eol_revoked_at is not None:
+            _withdraw(item, pair)
+        elif item.eol_withdrawn:
+            _restore(item, pair, now)
         return
 
     # The import agent only reports snapshots after its stability samples and
@@ -73,3 +78,55 @@ def _evaluate_snapshot(channel_policy, item, raw, changed, owners, now, author_l
     db.session.add(import_centre.ClinicAutosendIntent(
         inventory_id=item.id, agent_intent_id=transport.id, import_intent_id=intent.id,
     ))
+
+
+def _filter_off(item):
+    try:
+        config = import_source_config.delivery_config(item.root_id, item.relative_path)
+    except agent_channel.AgentChannelError:
+        return False
+    return config is not None and config["eol_filter_enabled"] is False
+
+
+def _pair_rows(pair):
+    return (db.session.get(agent_channel.ClinicAgentIntent, pair.agent_intent_id),
+            db.session.get(import_centre.ClinicImportIntent, pair.import_intent_id))
+
+
+def _withdraw(item, pair):
+    """X-001: cancel the unfinished automatic pair when its EOL is removed. Stored uploads stay."""
+    if item.eol_withdrawn or _filter_off(item):  # without the EOL filter the order never depended on it
+        return
+    transport, intent = _pair_rows(pair)
+    if transport.status not in ("OPEN", "IN_PROGRESS"):
+        return
+    transport.status = "CANCELLED"
+    parts = ["agent"]
+    if intent.status == "OPEN":
+        intent.status = "CANCELLED"
+        parts.append("import")
+    item.eol_withdrawn = ",".join(parts)
+
+
+def _restore(item, pair, now):
+    """EOL is back on the same snapshot: reopen the same pair, never a second one."""
+    try:
+        config = import_source_config.delivery_config(item.root_id, item.relative_path)
+    except agent_channel.AgentChannelError:
+        return
+    if (config is None or not config["autosend_enabled"] or item.completion_source != PHILIPS_EOL
+            or item.evidence_level == UNVERIFIED):
+        return
+    # Someone may have requested the file by hand in the meantime.
+    if agent_channel.ClinicAgentIntent.query.filter(
+        agent_channel.ClinicAgentIntent.agent_id == item.agent_id,
+        agent_channel.ClinicAgentIntent.source_id == item.source_id,
+        agent_channel.ClinicAgentIntent.snapshot_version == item.snapshot_version,
+        agent_channel.ClinicAgentIntent.status != "CANCELLED",
+    ).first() is not None:
+        return
+    transport, intent = _pair_rows(pair)
+    transport.status = "OPEN"
+    if "import" in item.eol_withdrawn.split(","):
+        intent.status = "OPEN"
+    item.eol_withdrawn = None

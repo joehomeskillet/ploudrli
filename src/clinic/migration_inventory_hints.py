@@ -7,6 +7,7 @@ A second ``upgrade`` is a no-op. ``downgrade`` drops the three columns.
 
 from __future__ import annotations
 
+import os
 import re
 from typing import Mapping
 
@@ -101,6 +102,20 @@ def upgrade_firmware_claims(bind: Bind) -> list[str]:
     return statements
 
 
+def upgrade_eol_revocation(bind: Bind) -> list[str]:
+    """Add the nullable columns that record a later removal of Philips EOL (X-001)."""
+    names = _column_names(bind)
+    if names is None:
+        return []
+    columns = {
+        "eol_revoked_at": "ALTER TABLE clinic_agent_inventory ADD COLUMN eol_revoked_at TIMESTAMP WITH TIME ZONE",
+        "eol_withdrawn": "ALTER TABLE clinic_agent_inventory ADD COLUMN eol_withdrawn VARCHAR(32)",
+    }
+    statements = [statement for name, statement in columns.items() if name not in names]
+    _run(bind, statements)
+    return statements
+
+
 def downgrade(bind: Bind) -> list[str]:
     """Drop the hint columns. File identity columns stay."""
     names = _column_names(bind)
@@ -140,7 +155,9 @@ def normalize_hints(raw: Mapping[str, object] | None) -> Hint:
     evidence = _key(payload.get("evidence_level"))
     if evidence not in EVIDENCE:
         evidence = UNVERIFIED
-    if _explicit_philips(payload):
+    # T-063: a synthetic mark is never a Philips EOL on a production server.
+    synthetic = evidence == "fixture" and os.environ.get("CLINIC_PROFILE", "").strip().lower() == "production"
+    if _explicit_philips(payload) and not synthetic:
         completion = PHILIPS_EOL
     elif _key(payload.get("completion_source")) in _STABILITY or payload.get("file_stable") is True:
         completion = FILE_STABILITY

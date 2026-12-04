@@ -66,3 +66,15 @@ describe('dictation history labels', () => {
         expect(rows[3]).toBe('Ereignis');
     });
 });
+
+describe('changed source file (T-004)', () => {
+    it('names the earlier dictation without showing its id', () => {
+        const id = '11111111-2222-3333-4444-555555555555';
+        const [entry] = buildPage([{ kind: 'routing', id: 'd1', action: 'source_changed',
+            at: '2026-11-18T09:00:00+00:00', predecessor_dictation_id: id,
+            predecessor_created_at: '2026-11-18T07:00:00+00:00' }], 1).rows;
+        expect(entry.displayHeading).toBe('Neue Fassung einer geänderten Datei');
+        expect(entry.displayFields.map((f) => f.label)).toEqual(['Zeit', 'Früheres Diktat vom']);
+        expect(JSON.stringify(entry.displayFields)).not.toContain(id);
+    });
+});

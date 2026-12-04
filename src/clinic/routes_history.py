@@ -13,7 +13,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.exceptions import HTTPException
 from wtforms.validators import ValidationError
 
-from src.clinic import lease, live_session, policy, pool_policy, revisions, vocabulary, workflow
+from src.clinic import import_centre, lease, live_session, policy, pool_policy, revisions, vocabulary, workflow
 from src.clinic.models import (
     ClinicArchiveEvent, ClinicDelivery, ClinicDictation, ClinicRelease, ClinicTranscriptRevision,
 )
@@ -88,6 +88,13 @@ def _history(dictation: ClinicDictation) -> list[JSON]:
     ).filter(fields[0].as_string() == 'assignee', fields[1].as_string() == f'dictation:{dictation.id}')
     timed.extend(dict(kind='routing', id=str(row.id), action='assignment_changed', at=_utc(row.created_at))
                  for row in assignments)
+    follow_up = import_centre.dictation_follow_up(dictation.id)
+    if follow_up is not None:
+        delivery, predecessor = follow_up
+        timed.append(dict(kind='routing', id=delivery.id, action='source_changed',
+                          at=_utc(delivery.assigned_at or delivery.created_at),
+                          predecessor_dictation_id=predecessor.id,
+                          predecessor_created_at=_utc(predecessor.created_at)))
     recording = db.session.get(Recording, dictation.recording_id)
     if recording is not None:
         archive = ClinicArchiveEvent.query.filter_by(
