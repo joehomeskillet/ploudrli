@@ -436,7 +436,7 @@
 .v8-ui .recorder-controls{display:flex;align-items:center;gap:var(--ui-space-1)}
 .v8-ui .compact-recorder .timer{font-size:21px;line-height:1;margin:0;min-width:61px;font-variant-numeric:tabular-nums;letter-spacing:.8px}
 .v8-ui .recorder-caption{display:grid;gap:var(--ui-space-1);font-size:var(--ui-font-meta);line-height:1.4}
-.v8-ui .recorder-caption small{font-size:var(--ui-font-meta);color:var(--v8-muted)}
+.v8-ui .recorder-caption small{font-size:var(--ui-font-control-scalable);color:var(--v8-muted)}
 .v8-ui .recorder.recording .timer{color:var(--burgundy)}
 .v8-ui .editor-document{position:relative;min-width:0}
 .v8-ui .symbol-toolbar{display:flex;align-items:center;gap:var(--ui-v8-space-6);padding:var(--ui-space-2) var(--ui-space-3);min-height:52px;border:0;border-bottom:1px solid var(--v8-line-2);border-radius:0;background:var(--surface);flex-wrap:wrap}
