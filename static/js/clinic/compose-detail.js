@@ -31,6 +31,7 @@ import { WORKFLOW_ACTIONS_TEMPLATE, createWorkflowActions } from './workflow-act
 import { DictationSummary } from './dictation-summary-ui.js';
 import { DictationDocument, saveTextFile } from './document-ui.js';
 import { MobileSavedDocuments } from './mobile-saved-documents.js';
+import { watchRecorderOnly } from './recorder-only.js';
 import { DetailPlayback } from './detail-playback-ui.js';
 import { DictationProtectionComponent } from './dictation-protection-ui.js';
 import { MetadataEdit } from './metadata-edit-ui.js';
@@ -81,6 +82,9 @@ export const TEXT = Object.freeze({
     axisOutput: 'Ausgabe',
     actions: 'Aktionen',
     openEditor: 'Im Schreibplatz öffnen',
+    downloadOriginal: 'Originalaufnahme herunterladen',
+    originalReady: 'Die Originalaufnahme wurde als Datei bereitgestellt.',
+    originalFailed: 'Die Originalaufnahme konnte nicht heruntergeladen werden.',
     openBlocked: 'Das Diktat wird von einer anderen Person bearbeitet.',
     history: 'Verlauf',
     lease: 'Bearbeitungsstatus',
@@ -197,6 +201,7 @@ export function createDetailViewController(options) {
     const audio = shallowRef(null);
     const reportText = shallowRef(null);
     const downloadNotice = ref('');
+    const originalBusy = ref(false);
     const sentReport = () => !options.returnToEditor && data.value?.recording_type === 'bericht'
         && String(data.value.author?.user_id) === String(user.id)
         && Boolean(data.value.routing_target?.mode) && data.value.routing_target.mode !== 'self_correction';
@@ -266,6 +271,37 @@ export function createDetailViewController(options) {
         const result = response.data;
         reportText.value = response.outcome === 'ok' && result?.dictation_id === dictationId
             && typeof result.text === 'string' ? { text: result.text } : { error: true };
+    }
+
+    const phone = ref(false);
+    const stopPhone = (typeof window !== 'undefined' && typeof window.matchMedia === 'function')
+        ? watchRecorderOnly(window.matchMedia.bind(window), (enabled) => { phone.value = enabled; }) : null;
+    const canDownloadOriginal = () => status.value === 'ready' && data.value?.can_download_original === true
+        && phone.value !== true;
+
+    async function downloadOriginal() {
+        if (!canDownloadOriginal() || originalBusy.value || disposed) return;
+        originalBusy.value = true;
+        downloadNotice.value = '';
+        try {
+            const response = await detailClient.request(
+                '/dictations/' + encodeURIComponent(dictationId) + '/audio/original',
+                { responseType: 'blob' });
+            if (disposed) return;
+            if (response.outcome !== 'ok' || !(response.data instanceof Blob) || !response.data.size) {
+                downloadNotice.value = TEXT.originalFailed;
+                return;
+            }
+            const url = URL.createObjectURL(response.data);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = '';
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            downloadNotice.value = TEXT.originalReady;
+        } finally {
+            if (!disposed) originalBusy.value = false;
+        }
     }
 
     function downloadReportText() {
@@ -424,6 +460,7 @@ export function createDetailViewController(options) {
     function dispose() {
         if (disposed) return;
         disposed = true;
+        if (stopPhone) stopPhone();
         seq += 1;
         workflow.cancel();
         contextBinding.dispose();
@@ -445,6 +482,7 @@ export function createDetailViewController(options) {
         vue: V, status, message, data, leaseState, confirmedAt, leaseRun, workflow, detailClient,
         header, offline, leaseBlocksOpen, canOpenEditor, contextBinding, audio, mediaFailed,
         sentReport, reportText, downloadReportText, downloadNotice,
+        canDownloadOriginal, downloadOriginal, originalBusy,
         hasMetadataLease: ctrl.canWrite,
         start, load, openEditor, back, dispose,
         canTrash, moveToTrash, trashBusy, trashError,
@@ -614,14 +652,20 @@ const DetailBody = {
                   :disabled="!c.canOpenEditor()" @click="c.openEditor()">{{ TEXT.openEditor }}</button>
           <button v-if="c.canTrash()" type="button" class="secondary" :disabled="c.trashBusy.value"
                   data-testid="trash-recording" @click="c.moveToTrash()">In den Papierkorb</button>
+          <button v-if="c.canDownloadOriginal()" type="button" class="button !min-h-12" :disabled="c.originalBusy.value"
+                  data-testid="download-original" @click="c.downloadOriginal()">{{ TEXT.downloadOriginal }}</button>
           <slot v-if="status === 'ready'" name="recording-worklist" />
         </div>
         <div v-else-if="status === 'ready'" class="head-actions flex flex-wrap gap-2">
           <button type="button" class="button !min-h-12" data-testid="clinic-dictation-link-detail"
                   @click="showMetadata()">Details</button>
+          <button v-if="c.canDownloadOriginal()" type="button" class="button !min-h-12" :disabled="c.originalBusy.value"
+                  data-testid="download-original" @click="c.downloadOriginal()">{{ TEXT.downloadOriginal }}</button>
           <slot v-if="c.data.value?.status_axes?.output === 'RELEASED'" name="report-output" />
         </div>
         <p v-if="c.trashError.value" role="alert">{{ c.trashError.value }}</p>
+        <p v-if="c.canDownloadOriginal() && c.downloadNotice.value" class="hint" role="status"
+           data-testid="original-download-notice">{{ c.downloadNotice.value }}</p>
       </div>
       <span class="status" :class="tone(c.header().axes)">{{ axisText(c.header().axes) }}</span>
     </header>
