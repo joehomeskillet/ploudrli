@@ -799,6 +799,31 @@
 .v8-ui :is(.clinic-summary-text,.clinic-document-text) :is(ul,ol){padding-inline-start:var(--ui-space-6);margin:var(--ui-space-1) 0 var(--ui-space-3)}
 .v8-ui :is(.clinic-summary-text,.clinic-document-text) ul{list-style:disc}
 .v8-ui :is(.clinic-summary-text,.clinic-document-text) ol{list-style:decimal}
+/* Word document only (SummaryText with clinic-document-text): quote, rule, check items and strikethrough as the Word
+   export shows them; a struck word is not a correction mark here. */
+.v8-ui .clinic-document-text blockquote{margin:var(--ui-space-1) 0 var(--ui-space-3);padding-inline-start:var(--ui-space-3);border-inline-start:3px solid var(--line);font-style:italic}
+.v8-ui .clinic-document-text hr{margin:var(--ui-space-3) 0;border:0;border-top:1px solid var(--v8-input-line)}
+.v8-ui .clinic-document-text ul>li.task{list-style:none}
+.v8-ui .clinic-document-text del{background:transparent;color:inherit;text-decoration-color:currentColor}
+/* Markdown editor of the Word document (owner order 2026-12-04): toolbar and text field share one frame and a quiet
+   line separates them (a 1 px shadow under the toolbar, so the row stays 36 px). The shared frame supplies the
+   border, radius and focus outline. One toolbar row is 36 px at most (owner limit instead of
+   DM-17's 44 px): 28 px buttons, 24 px wide without gaps (WCAG 2.5.8) where the field is narrower than the row
+   (417 px, 4 px spare for rounding). From lg on the field keeps that row width next to the preview, as long as the
+   preview keeps 160 px; only then does the row wrap. */
+@media (min-width:1024px){.v8-ui .md-workspace{grid-template-columns:minmax(min(423px,calc(100% - 176px)),1fr) minmax(0,1fr)}}
+.v8-ui .md-editor{container-type:inline-size;border:1px solid var(--v8-input-line);border-radius:var(--ui-radius-sm);background:var(--surface)}
+.v8-ui .md-toolbar{display:flex;flex-wrap:wrap;align-items:center;padding:var(--ui-space-1);border-radius:var(--ui-radius-sm) var(--ui-radius-sm) 0 0;background:var(--surface);box-shadow:0 1px 0 var(--line)}
+.v8-ui .md-toolbar .toolbar-group{display:flex;align-items:center}
+.v8-ui .md-toolbar .toolbar-group+.toolbar-group{margin-left:var(--ui-space-1);padding-left:var(--ui-space-1);border-left:1px solid var(--line)}
+.v8-ui .md-toolbar .md-tool{display:inline-flex;align-items:center;justify-content:center;width:var(--ui-v8-space-28);height:var(--ui-v8-space-28);min-height:0;padding:0;border:1px solid transparent;border-radius:var(--ui-radius-xs);background:transparent;color:var(--v8-text-2)}
+@container (width < 421px){.v8-ui .md-toolbar .toolbar-group{gap:0}.v8-ui .md-toolbar .md-tool{width:var(--ui-space-6)}}
+.v8-ui .md-toolbar .md-tool:hover:not(:disabled){background:var(--v8-s2);border-color:var(--line);color:var(--v8-text)}
+.v8-ui .md-toolbar .md-tool .ui-icon{width:16px;height:16px}
+.v8-ui .md-editor>textarea{display:block;border:0;border-radius:0!important;background:transparent} /* design-lint-ignore: LINT-MD-TOOLBAR-FIELD */
+.v8-ui .md-editor>textarea:focus{box-shadow:none}
+.v8-ui .md-editor:has(>textarea:focus-visible){outline:3px solid var(--border-focus);outline-offset:2px}
+.v8-ui .md-editor:has(>textarea:focus-visible)>textarea{outline:none}
 .v8-ui .clinic-correction-view>.clinic-dictation-summary{margin-bottom:var(--ui-space-3)}
 .v8-ui .record-detail-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(16rem,22rem);gap:22px}
 .v8-ui .transcript-panel,.v8-ui .record-metadata{background:var(--surface);border:1px solid var(--line);border-radius:var(--ui-radius-md);min-width:0;overflow:hidden;align-self:start}
