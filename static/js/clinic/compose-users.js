@@ -186,8 +186,8 @@ export const USERS_TEMPLATE = `
 <div class="clinic-users-view v8-page v8-admin-page" data-testid="clinic-users-view">
   <div class="pagehead">
     <h1>{{ labels.title }}</h1>
-    <div v-if="accounts.loaded && !state.denied && !state.forbidden && state.active !== 'statistics' && !(state.active === 'accounts' && accounts.draft?.mode === 'create')" class="head-actions">
-      <button type="button" :class="state.active === 'accounts' && accounts.draft ? 'btn btn--ghost' : 'primary'"
+    <div v-if="accounts.loaded && !state.denied && !state.forbidden && state.active !== 'statistics'" class="head-actions">
+      <button type="button" class="primary" :class="{ 'is-behind-dialog': state.active === 'accounts' && accounts.draft }"
         :disabled="accounts.busy" @click="startCreate">Konto anlegen</button>
     </div>
   </div>
@@ -224,10 +224,6 @@ export const USERS_TEMPLATE = `
         <button type="button" class="button" :disabled="state.selectedId === null || accounts.busy || (accounts.draft && accounts.draft.id !== state.selectedId)" @click="openLoginPolicy">{{ labels.identityLink }}</button>
       </div>
       <p v-if="state.active === 'grants'" class="hint">{{ labels.rolesNote }}</p>
-      <a v-if="state.active === 'accounts' && accounts.draft && accounts.draft.mode === 'edit'"
-         :href="'/admin#/system/audit?konto=' + encodeURIComponent(accounts.draft.id)" class="button">
-        Systemaktivität dieses Kontos
-      </a>
     </div>
     <div v-if="accounts.loaded && state.active === 'accounts'" class="stats cadm-account-summary" data-testid="user-stats">
       <div class="stat"><span>{{ labels.statAccounts }}</span><strong>{{ stats.total }}</strong></div>

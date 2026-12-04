@@ -256,7 +256,7 @@ describe('V8 prototype markup', () => {
 
     it('puts Erweiterte Filter, the saved-filter select, search and slots in the prototype toolbar', () => {
         const t = WorklistFiltersPanel.template;
-        for (const part of ['class="record-filter-grid worklist-filter-grid"', 'Gespeicherte Filter', 'class="record-search-field"', 'class="advanced show"', '<slot name="status">', 'data-testid="filter-editor"']) {
+        for (const part of ['class="record-filter-grid worklist-filter-grid"', 'Gespeicherte Filter', 'class="record-search-field"', 'class="clinic-dialog clinic-dialog--wide"', '<slot name="status">', 'data-testid="filter-editor"']) {
             expect(t).toContain(part);
         }
         const layout = WorklistLayoutControls({ defineComponent: (o) => o, ref: (v) => ({ value: v }) }).template;

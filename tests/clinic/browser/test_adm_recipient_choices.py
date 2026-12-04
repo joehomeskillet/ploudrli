@@ -83,6 +83,11 @@ def open_recipient_card(page):
     return panel
 
 
+def close_more(panel):
+    """«Mehr Möglichkeiten» is a dialog (owner 2026-12-04): close it before using the form behind it."""
+    panel.get_by_role("button", name="Schliessen", exact=True).click()
+
+
 def test_admin_recipient_rule_survives_reload_and_limits_alpha(browser, recipient_app):
     base, states = recipient_app
     admin = browser.new_context(storage_state=states["admin"])
@@ -108,6 +113,7 @@ def test_admin_recipient_rule_survives_reload_and_limits_alpha(browser, recipien
         author_page.reload()
         open_recipient_card(author_page)
         expect(limit).to_contain_text("Nur an ein anderes Sekretariat")
+        close_more(preferences)
         for mode in ("person", "all_eligible", "self_correction"):
             expect(preferences.get_by_test_id(f"clinic-preferences-mode-{mode}")).to_have_count(0)
         expect(preferences.locator('input[name="clinic-preferences-choice"]')).to_have_count(0)
@@ -131,6 +137,7 @@ def test_admin_recipient_rule_survives_reload_and_limits_alpha(browser, recipien
         author_page.reload()
         open_recipient_card(author_page)
         expect(limit).to_contain_text("An Personen und Sekretariate")
+        close_more(preferences)
         preferences.get_by_test_id("clinic-preferences-mode-person").check()
         expect(target.locator("option")).to_have_text(["Bitte wählen", "Schreib1", "lead-v860"])
         self_correction = preferences.get_by_test_id("clinic-preferences-mode-self_correction")

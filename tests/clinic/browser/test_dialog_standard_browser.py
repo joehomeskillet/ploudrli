@@ -195,6 +195,97 @@ const DIALOGS = {
       run: main('run'), dismiss: shut, onClose() {},
     }) };
   },
+  async 'filter'() {
+    const { WorklistFiltersPanel, LABELS, FIELDS, OPERATORS } = await load('worklist-filters-ui.js');
+    return { template: pick(WorklistFiltersPanel.template), refs: ['editorDialog'], scope: () => ({
+      labels: LABELS, fields: FIELDS, operators: OPERATORS, open: Vue.ref(true),
+      countLabel: '1 von 20 Filtern', nameError: false, invalidConditionIndex: -1,
+      s: Vue.reactive({ specLoaded: true, busy: false, limitReached: false, selectedId: 'syn', error: '', message: '',
+        draft: { name: 'Synthetisch', conditions: [] } }),
+      controller: { addCondition() {}, removeCondition() {}, remove() {} },
+      saveDraft() {}, removeFilter() {}, closeEditor: shut,
+    }) };
+  },
+  async 'workflow-confirm'() {
+    const { WORKFLOW_ACTIONS_TEMPLATE } = await load('workflow-actions-ui.js');
+    return { template: pick(WORKFLOW_ACTIONS_TEMPLATE), refs: ['confirmDialog'], scope: () => ({
+      wf: { state: Vue.reactive({ confirming: 'archive', busy: false, reason: '', confirmedContent: false, confirmedContext: false }),
+        confirmText: () => 'Archivieren und den Arbeitsstand festschreiben?', confirmButtonLabel: () => 'Bestätigen',
+        confirm: main('confirm'), cancel() {} },
+    }) };
+  },
+  async 'settings-card'() {
+    const { SETTINGS_TEMPLATE } = await load('compose-settings.js');
+    return { template: pick(SETTINGS_TEMPLATE, 0), refs: [], components: { SessionTransportNotice: { template: '<div></div>' } }, scope: () => ({
+      card: 'recipient', cardLabels: { recipient: { title: 'Wohin gehen meine Berichte?' } },
+      open: null, onSettingsClose() {}, closeSettings: shut,
+    }) };
+  },
+  async 'settings-display'() {
+    const { SETTINGS_TEMPLATE } = await load('compose-settings.js');
+    return { template: pick(SETTINGS_TEMPLATE, 1), refs: [], scope: () => ({
+      preferences: { template: '<div></div>' },
+      state: { epoch: 1, recipientRevision: 0, activePool: { selected: '', pools: [], status: 'saved' } },
+      showActivePool: false, canChooseActivePool: false,
+      activePoolLabels: { title: 'Aktive Gruppe', saved: 'Auswahl gespeichert.' },
+      saveActivePool() {}, loadActivePool() {},
+      labels: { origins: 'Herkunft der Werte', empty: 'Keine Werte' },
+      rows: () => [], fieldLabels: {}, onSettingsClose() {}, closeSettings: shut,
+    }) };
+  },
+  async 'consent-revoke'() {
+    const { CONSENT_TEMPLATE } = await load('compose-settings.js');
+    return { template: pick(CONSENT_TEMPLATE), refs: ['revokeDialog'], scope: () => ({
+      view: { labels: { confirm: 'Widerruf bestätigen', cancel: 'Abbrechen' }, error: null, busy: false },
+      controller: { confirmRevoke: main('confirmRevoke'), cancel() {} },
+      dismissRevoke: shut, onRevokeClose() {},
+    }) };
+  },
+  async 'preferences-more'() {
+    const { createPreferencesComponent } = await load('preferences-ui.js');
+    const panel = createPreferencesComponent(Vue, { request: async () => ({ outcome: 'ok', data: {} }) });
+    return { template: pick(panel.template), refs: [], scope: () => ({
+      view: { recipientChoiceGrant: 'Von der Verwaltung festgelegt', a11y: { choiceGroup: { label: 'Empfängerwahl' } }, choices: [] },
+      closeMore: shut,
+    }) };
+  },
+  async 'template-upload'() {
+    const { templatesComponent } = await load('templates-ui.js');
+    const panel = templatesComponent(Vue, {});
+    return { template: pick(panel.template, 0), refs: [], scope: () => ({
+      form: Vue.reactive({ name: 'Synthetische Vorlage', notes: '', marker: '', scope: 'system', scopeId: '', file: null, busy: false, ready: true }),
+      scopeLabels: { user: 'Benutzerkonto', pool: 'Autorenpool', system: 'Für alle' },
+      upload() {}, closeDialog: shut,
+    }) };
+  },
+  async 'template-assign'() {
+    const { templatesComponent } = await load('templates-ui.js');
+    const panel = templatesComponent(Vue, {});
+    return { template: pick(panel.template, 1), refs: [], scope: () => ({
+      form: Vue.reactive({ target: 'user', targetId: '', busy: false, ready: true }),
+      scopeLabels: { user: 'Benutzerkonto', pool: 'Autorenpool', system: 'Für alle' },
+      selected: () => ({ active: true, name: 'Synthetische Vorlage', marker: '' }),
+      assign() {}, closeDialog: shut,
+    }) };
+  },
+  async 'template-preview'() {
+    const { templatesComponent } = await load('templates-ui.js');
+    const panel = templatesComponent(Vue, {});
+    return { template: pick(panel.template, 2), refs: [], scope: () => ({
+      form: Vue.reactive({ sample: 'Beispiel', text: 'Text', author: 'Bern', title: 'Bericht' }),
+      selected: () => ({ active: true, name: 'Synthetische Vorlage', marker: '' }),
+      preview: () => ({ ok: true, warning: '', message: '', text: 'Beispiel' }),
+      reasons: {}, closeDialog: shut,
+    }) };
+  },
+  async 'account-editor'() {
+    const { AccountsAdminPanel, LABELS } = await load('accounts-ui.js');
+    return { template: pick(AccountsAdminPanel.template), refs: ['editorDialog', 'username'], scope: () => ({
+      labels: LABELS, embedded: false, limits: [], policies: [], selectable: [],
+      s: Vue.reactive({ busy: false, error: '', draft: { mode: 'create', username: '', email: '', name: '' } }),
+      controller: { confirm() {}, cancel() {}, apply() {} },
+    }) };
+  },
 };
 const PAGE_DIALOGS = { 'user-switch': window.USER_SWITCH, 'departure': window.DEPARTURE };
 const stage = () => document.getElementById('stage');
@@ -246,9 +337,12 @@ window.harness = {
     }
     const spec = await DIALOGS[name]();
     const refs = Object.fromEntries(spec.refs.map((ref) => [ref, Vue.ref(null)]));
-    app = Vue.createApp({ template: spec.template, setup: () => ({ ...refs, ...spec.scope() }) });
+    app = Vue.createApp({ components: spec.components || {}, template: spec.template, setup: () => ({ ...refs, ...spec.scope() }) });
     app.config.warnHandler = (message) => warnings.push(message);
     app.mount(stage());
+    // A method=dialog form with an autofocus submit button can queue a close that
+    // lands on the next dialog at a phone width. Let that task finish first.
+    await new Promise((resolve) => setTimeout(resolve, 200));
     stage().querySelector('dialog').showModal();
   },
   hide() {
@@ -385,7 +479,9 @@ def _side_by_side(page, left: Path, right: Path, name: str) -> None:
 
 
 NAMES = ["opencloud", "assign", "archive", "correction-reload", "vocabulary-entry", "vocabulary-delete", "import-cleanup",
-         "directory", "finish", "live-draft", "metadata", "vocabulary-review", "case-context", "user-switch", "departure"]
+         "directory", "finish", "live-draft", "metadata", "vocabulary-review", "case-context", "user-switch", "departure",
+         "filter", "workflow-confirm", "settings-card", "settings-display", "consent-revoke", "preferences-more",
+         "template-upload", "template-assign", "template-preview", "account-editor"]
 
 
 def test_every_dialog_is_listed(page):
@@ -455,8 +551,12 @@ START_FOCUS = {
     "vocabulary-entry": "field", "vocabulary-delete": "button:Abbrechen", "import-cleanup": "button:Abbrechen",
     "directory": None, "finish": None, "live-draft": "button:Abbrechen", "metadata": "field",
     "vocabulary-review": "title", "case-context": "field", "user-switch": "button:Abbrechen", "departure": "button:Weiter bearbeiten",
+    "filter": "field", "workflow-confirm": "button:Abbrechen", "settings-card": "title", "settings-display": "title",
+    "consent-revoke": "button:Abbrechen", "preferences-more": "title", "template-upload": "field", "template-assign": "field",
+    "template-preview": "title", "account-editor": "field",
 }
-DESTRUCTIVE = ["correction-reload", "vocabulary-delete", "import-cleanup", "live-draft", "user-switch", "departure"]
+DESTRUCTIVE = ["correction-reload", "vocabulary-delete", "import-cleanup", "live-draft", "user-switch", "departure",
+               "workflow-confirm", "consent-revoke"]
 FOCUSED = """() => { const a = document.activeElement; if (!a || !a.closest('dialog[open]')) return null;
     if (a.matches('.clinic-dialog__title, h2, h3')) return 'title';
     if (a.matches('input, textarea, select')) return 'field';

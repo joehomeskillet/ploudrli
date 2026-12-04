@@ -29,7 +29,7 @@ describe('worklist list visuals', () => {
             expect(view).toContain(part);
         }
         const panel = WorklistFiltersPanel.template;
-        for (const part of ['data-testid="filter-toggle"', 'data-testid="filter-count"', 'v-show="open"', 'record-filter-grid', '<slot name="status">', 'class="field']) {
+        for (const part of ['data-testid="filter-toggle"', 'data-testid="filter-count"', 'class="clinic-dialog clinic-dialog--wide"', 'record-filter-grid', '<slot name="status">', 'class="field']) {
             expect(panel).toContain(part);
         }
         const layout = WorklistLayoutControls({ defineComponent: (o) => o, ref: (v) => ({ value: v }) }).template;

@@ -421,16 +421,43 @@ export const WorklistFiltersPanel = {
             const root = this.$el;
             (root && root.querySelector ? root.querySelector('#wf-search') : null)?.focus?.();
         },
+        toggleEditor() {
+            if (this.open) this.closeEditor();
+            else this.openEditor();
+        },
+        openEditor() {
+            this.open = true;
+            const show = () => {
+                const dialog = this.$refs?.editorDialog;
+                if (dialog && !dialog.open) dialog.showModal();
+            };
+            if (typeof this.$nextTick === 'function') this.$nextTick(show);
+            else show();
+        },
+        closeEditor() {
+            this.open = false;
+            const dialog = this.$refs?.editorDialog;
+            if (dialog && dialog.open) dialog.close();
+        },
+        async removeFilter() {
+            const ok = await this.controller.remove();
+            if (ok) this.closeEditor();
+            return ok;
+        },
         async saveDraft(asNew) {
             const ok = await this.controller.save(asNew);
-            if (ok) return true;
+            if (ok) {
+                this.closeEditor();
+                return true;
+            }
             if (typeof this.$nextTick === 'function') await this.$nextTick();
+            const root = this.$refs?.editorDialog || this.$el;
             if (this.nameError) {
-                this.$el.querySelector('#wf-name')?.focus();
+                root?.querySelector('#wf-name')?.focus();
             } else if (this.s.error === 'condition_required') {
-                this.$el.querySelector('[data-testid="add-condition"]')?.focus();
+                root?.querySelector('[data-testid="add-condition"]')?.focus();
             } else if (this.invalidConditionIndex >= 0) {
-                this.$el.querySelector(`#wf-v${this.invalidConditionIndex}`)?.focus();
+                root?.querySelector(`#wf-v${this.invalidConditionIndex}`)?.focus();
             }
             return false;
         },
@@ -458,7 +485,7 @@ export const WorklistFiltersPanel = {
     </label>
     <div class="record-filter-field">
       <button type="button" class="record-select" data-testid="filter-toggle" aria-controls="wf-editor"
-              :aria-expanded="open ? 'true' : 'false'" @click="open = !open">
+              :aria-expanded="open ? 'true' : 'false'" @click="toggleEditor">
         <i class="fa-solid fa-sliders" aria-hidden="true"></i> {{ labels.filter }}
         <span v-if="activeCount" class="num-circle" data-testid="filter-count"><span class="cl-sr-only">{{ labels.activeCount }}: </span>{{ activeCount }}</span>
       </button>
@@ -476,60 +503,66 @@ export const WorklistFiltersPanel = {
   <div role="status" aria-live="polite">
     <p v-if="s.message && !s.error" class="cl-note">{{ s.message }}</p>
   </div>
-  <div v-if="s.error && !fieldError" role="alert" class="cl-alert" data-testid="filter-error">
+  <div v-if="s.error && !fieldError && !open" role="alert" class="cl-alert" data-testid="filter-error">
     <span>{{ s.message }}</span>
     <button type="button" class="btn btn--ghost btn--sm" v-if="s.error === 'network'" @click="controller.load()">{{ labels.reload }}</button>
   </div>
-  <div v-show="open" id="wf-editor" class="advanced show" data-testid="filter-editor">
-   <div class="cl-grow">
-    <div class="cl-panel__head">
-      <h3 class="cl-panel__title">{{ labels.editor }}</h3>
-      <p id="wf-count" aria-live="polite" class="cl-hint">{{ countLabel }}</p>
-    </div>
+  <dialog ref="editorDialog" id="wf-editor" class="clinic-dialog clinic-dialog--wide" aria-labelledby="wf-editor-title" data-testid="filter-editor" @close="open = false">
     <form @submit.prevent="saveDraft(false)" novalidate>
-      <label for="wf-name" class="cl-label cl-namefield">{{ labels.name }}
-        <input id="wf-name" type="text" class="field" maxlength="60" autocomplete="off" v-model="s.draft.name"
-               :readonly="!s.specLoaded"
-               :aria-invalid="nameError ? 'true' : 'false'"
-               :aria-describedby="nameError ? 'wf-name-error' : undefined">
-      </label>
-      <p v-if="nameError" id="wf-name-error" role="alert" class="cl-alert" data-testid="wf-name-error">{{ s.message }}</p>
-      <p v-if="s.error === 'condition_required'" id="wf-conditions-error" role="alert" class="cl-alert" data-testid="wf-conditions-error">{{ s.message }}</p>
-      <p v-else-if="!s.draft.conditions.length" class="cl-hint">{{ labels.noConditions }}</p>
-      <div class="cl-conditions">
-        <fieldset v-for="(c, i) in s.draft.conditions" :key="i" class="cl-condition">
-          <legend>{{ labels.fields[c.field] || c.field }}</legend>
-          <label :for="'wf-f' + i" class="cl-label">{{ labels.field }}
-            <select :id="'wf-f' + i" class="field" v-model="c.field">
-              <option v-for="f in fields" :key="f" :value="f">{{ labels.fields[f] }}</option>
-            </select>
-          </label>
-          <label :for="'wf-o' + i" class="cl-label">{{ labels.op }}
-            <select :id="'wf-o' + i" class="field" v-model="c.op">
-              <option v-for="o in operators" :key="o" :value="o">{{ labels.ops[o] }}</option>
-            </select>
-          </label>
-          <label v-if="c.op !== 'is_null'" :for="'wf-v' + i" class="cl-label">{{ labels.value }}
-            <input :id="'wf-v' + i" type="text" class="field" autocomplete="off" v-model="c.value"
-                   :aria-invalid="i === invalidConditionIndex ? 'true' : 'false'"
-                   :aria-describedby="i === invalidConditionIndex ? 'wf-value-error' : undefined">
-          </label>
-          <span v-else></span>
-          <button type="button" class="secondary" @click="controller.removeCondition(i)">{{ labels.removeCondition }}</button>
-          <p v-if="i === invalidConditionIndex" id="wf-value-error" role="alert" class="cl-alert" data-testid="wf-value-error">{{ c.value.trim() ? s.message : labels.errors.value_required }}</p>
-        </fieldset>
-      </div>
-      <div class="cl-panel__foot">
-        <button type="button" class="secondary" data-testid="add-condition"
+      <header class="clinic-dialog__head">
+        <div class="clinic-dialog__titles">
+          <h2 id="wf-editor-title" class="clinic-dialog__title">{{ labels.editor }}</h2>
+          <p id="wf-count" class="clinic-dialog__subtitle" aria-live="polite">{{ countLabel }}</p>
+        </div>
+      </header>
+      <div class="clinic-dialog__body cl-grow">
+        <p v-if="open && s.error && !fieldError" class="clinic-dialog__error" role="alert" data-testid="filter-editor-error">{{ s.message }}
+          <button type="button" class="button" v-if="s.error === 'network'" @click="controller.load()">{{ labels.reload }}</button></p>
+        <label for="wf-name" class="cl-label cl-namefield clinic-dialog__field">{{ labels.name }}
+          <input id="wf-name" type="text" class="field" maxlength="60" autocomplete="off" autofocus v-model="s.draft.name"
+                 :readonly="!s.specLoaded"
+                 :aria-invalid="nameError ? 'true' : 'false'"
+                 :aria-describedby="nameError ? 'wf-name-error' : undefined">
+        </label>
+        <p v-if="nameError" id="wf-name-error" role="alert" class="cl-alert" data-testid="wf-name-error">{{ s.message }}</p>
+        <p v-if="s.error === 'condition_required'" id="wf-conditions-error" role="alert" class="cl-alert" data-testid="wf-conditions-error">{{ s.message }}</p>
+        <p v-else-if="!s.draft.conditions.length" class="cl-hint">{{ labels.noConditions }}</p>
+        <div class="cl-conditions">
+          <fieldset v-for="(c, i) in s.draft.conditions" :key="i" class="cl-condition">
+            <legend>{{ labels.fields[c.field] || c.field }}</legend>
+            <label :for="'wf-f' + i" class="cl-label">{{ labels.field }}
+              <select :id="'wf-f' + i" class="field" v-model="c.field">
+                <option v-for="f in fields" :key="f" :value="f">{{ labels.fields[f] }}</option>
+              </select>
+            </label>
+            <label :for="'wf-o' + i" class="cl-label">{{ labels.op }}
+              <select :id="'wf-o' + i" class="field" v-model="c.op">
+                <option v-for="o in operators" :key="o" :value="o">{{ labels.ops[o] }}</option>
+              </select>
+            </label>
+            <label v-if="c.op !== 'is_null'" :for="'wf-v' + i" class="cl-label">{{ labels.value }}
+              <input :id="'wf-v' + i" type="text" class="field" autocomplete="off" v-model="c.value"
+                     :aria-invalid="i === invalidConditionIndex ? 'true' : 'false'"
+                     :aria-describedby="i === invalidConditionIndex ? 'wf-value-error' : undefined">
+            </label>
+            <span v-else></span>
+            <button type="button" class="button" @click="controller.removeCondition(i)">{{ labels.removeCondition }}</button>
+            <p v-if="i === invalidConditionIndex" id="wf-value-error" role="alert" class="cl-alert" data-testid="wf-value-error">{{ c.value.trim() ? s.message : labels.errors.value_required }}</p>
+          </fieldset>
+        </div>
+        <button type="button" class="button" data-testid="add-condition"
                 :aria-describedby="s.error === 'condition_required' ? 'wf-conditions-error' : undefined"
                 @click="controller.addCondition()">{{ labels.addCondition }}</button>
-        <span class="cl-toolbar__spacer" aria-hidden="true"></span>
-        <button type="submit" class="primary" :disabled="s.busy || !s.specLoaded">{{ labels.save }}</button>
-        <button type="button" class="secondary" :disabled="s.busy || !s.specLoaded || s.limitReached || !s.selectedId" @click="saveDraft(true)">{{ labels.saveNew }}</button>
-        <button type="button" class="secondary" :disabled="s.busy || !s.specLoaded || !s.selectedId" @click="controller.remove()">{{ labels.remove }}</button>
       </div>
+      <footer class="clinic-dialog__foot">
+        <div class="clinic-dialog__actions">
+          <button type="button" class="button" @click="closeEditor">Abbrechen</button>
+          <button type="button" class="button danger" :disabled="s.busy || !s.specLoaded || !s.selectedId" @click="removeFilter">{{ labels.remove }}</button>
+          <button type="button" class="button" :disabled="s.busy || !s.specLoaded || s.limitReached || !s.selectedId" @click="saveDraft(true)">{{ labels.saveNew }}</button>
+          <button type="submit" class="button accent" :disabled="s.busy || !s.specLoaded">{{ labels.save }}</button>
+        </div>
+      </footer>
     </form>
-   </div>
-  </div>
+  </dialog>
 </section>`,
 };
