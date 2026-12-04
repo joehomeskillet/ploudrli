@@ -579,7 +579,7 @@ export const ACTIVITY_TEMPLATE = `
           </div>
         </div>
         <details class="mb-4">
-          <summary class="cursor-pointer py-3 font-semibold">Weitere Einstellungen</summary>
+          <summary class="cursor-pointer py-3 font-semibold">Gruppierung und Personen</summary>
           <div class="filterbar">
           <div v-if="state.form.groupBy.includes('period')" class="field">
             <label for="act-grain">${LABELS.grain}</label>

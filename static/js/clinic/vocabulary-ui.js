@@ -637,7 +637,7 @@ export const VOCABULARY_TEMPLATE = `
     <button type="button" class="small" v-else-if="state.failedWrite" :disabled="importBusy" @click="runImport(() => store.retry())">{{ label('clinic.vocabulary.retry') }}</button>
   </div>
   <details class="border-t border-ui-border pt-3">
-    <summary class="btn btn--ghost">Weitere Einstellungen</summary>
+    <summary class="btn btn--ghost">Import und Export</summary>
     <div class="voc-editor-body">
       <form v-if="state.canWrite" @submit.prevent="doImport(false)">
         <h4>Import</h4>

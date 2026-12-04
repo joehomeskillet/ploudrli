@@ -677,7 +677,7 @@ const PRESET_VALUE_LABELS = new Map([
 
 const CENTRAL_TEMPLATE = `
 <section v-if="!denied" class="mb-6 border-b border-ui-border pb-6" aria-labelledby="clinic-central-title" data-testid="clinic-central-preferences">
-  <h1 class="t-heading mb-4">Vorgaben</h1>
+  <admin-page-header title="Vorgaben"></admin-page-header>
   <h2 id="clinic-central-title" class="t-subhead mb-3">Zentrale Vorgaben</h2>
   <p class="hint mb-3">Jede Schaltfläche speichert nur die ausgewählte Einstellung. Persönliche Werte stehen hier nicht.</p>
   <p v-if="error" role="alert" class="banner banner--danger mb-3">{{ error }}</p>
@@ -713,7 +713,7 @@ const CENTRAL_TEMPLATE = `
           <input type="checkbox" v-model="draftLocked"> Persönliche Änderungen sperren
         </label>
         <div class="actions">
-          <button type="submit" class="btn btn--primary min-h-12 !bg-brand-primary hover:!bg-brand-accent dark:hover:!bg-brand-primary" :disabled="busy || !dirty">{{ isPreset ? 'Vorgabe speichern' : 'Wert festlegen und sperren' }}</button>
+          <button type="submit" class="btn btn--primary min-h-12" :disabled="busy || !dirty">{{ isPreset ? 'Vorgabe speichern' : 'Wert festlegen und sperren' }}</button>
           <button v-if="hasOverride" type="button" class="btn btn--ghost min-h-12" :disabled="busy" @click="remove">
             {{ isPreset ? 'Vorgabe entfernen' : 'Sperre aufheben' }}
           </button>
@@ -752,7 +752,7 @@ export function createCentralPreferencesComponent(Vue, client) {
             const options = Vue.computed(() => field.value?.options ?? (typeof field.value?.default === 'boolean' ? ON_OFF_OPTIONS : null));
             const currentStatus = Vue.computed(() => {
                 if (!field.value) return '';
-                if (!isPreset.value && !hasOverride.value) return 'Persönliche Einstellungen gelten.';
+                if (!isPreset.value && !hasOverride.value) return 'Nicht zentral gesperrt: Jede Person stellt diesen Wert selbst ein.';
                 const value = options.value?.find(([v]) => v === current.value)?.[1]
                     ?? PRESET_VALUE_LABELS.get(current.value) ?? current.value ?? 'Keine Schreibkraft';
                 if (!hasOverride.value) return `Standardwert: ${value}`;
@@ -762,10 +762,12 @@ export function createCentralPreferencesComponent(Vue, client) {
                 || (isPreset.value && draftLocked.value !== locked.value)));
 
             async function select(id) {
-                if (id !== key.value && dirty.value) {
-                    const ask = typeof window !== 'undefined' && typeof window.confirm === 'function' ? window.confirm : null;
-                    if (!ask || !ask('Die Änderungen an dieser Vorgabe sind noch nicht gespeichert. Wenn Sie wechseln, gehen sie verloren.')) return;
-                }
+                // AWP-07 M-05: the app dialog (dialog.clinic-dialog), not the browser's confirm.
+                if (id !== key.value && dirty.value && !await confirmDialog({
+                    title: 'Ungespeicherte Änderungen',
+                    message: 'Die Änderungen an dieser Vorgabe sind noch nicht gespeichert. Wenn Sie wechseln, gehen sie verloren.',
+                    confirmLabel: 'Änderungen verwerfen', cancelLabel: 'Weiter bearbeiten', danger: true,
+                })) return;
                 key.value = id;
                 draftValue.value = current.value;
                 draftLocked.value = locked.value;
@@ -837,10 +839,13 @@ export function createCentralPreferencesComponent(Vue, client) {
                 event.preventDefault();
                 event.returnValue = '';
             };
-            const leavePage = () => {
+            const leavePage = async () => {
                 if (!dirty.value) return true;
-                const ask = typeof window !== 'undefined' && typeof window.confirm === 'function' ? window.confirm : null;
-                return !!(ask && ask('Die Änderungen an dieser Vorgabe sind noch nicht gespeichert. Wenn Sie fortfahren, gehen sie verloren.'));
+                return confirmDialog({
+                    title: 'Ungespeicherte Änderungen',
+                    message: 'Die Änderungen an dieser Vorgabe sind noch nicht gespeichert. Wenn Sie fortfahren, gehen sie verloren.',
+                    confirmLabel: 'Änderungen verwerfen', cancelLabel: 'Weiter bearbeiten', danger: true,
+                });
             };
             Vue.onMounted(() => {
                 if (typeof window !== 'undefined') {

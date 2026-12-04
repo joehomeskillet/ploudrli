@@ -140,14 +140,52 @@
             { id: 'preferences', label: 'Vorgaben', groupId: 'system', probe: '/preferences/recipient-default', comp: createPreferencesComponent(window.Vue, client, {}), props: {} },
         ].map((d) => Object.assign(d, { comp: typeof d.comp === 'string' ? d.comp : markRaw(d.comp) }));
 
+        // Deep links (ADM-01, AWP-07 H-05): /group-management#/<slug> opens that page, reload keeps it, back and
+        // forward follow the hash, as in /admin. A slug of a page this account may not see falls back to the first one.
+        const SLUG_BY_ID = {
+            accounts: 'konten', pools: 'teams', grants: 'fachrechte', directory: 'verzeichnis', templates: 'vorlagen',
+            categories: 'kategorien', regex: 'regeln', columns: 'spalten', preferences: 'vorgaben',
+        };
+        const idFromHash = () => {
+            const matched = /^#\/([a-z-]+)$/.exec(window.location.hash.split('?')[0]);
+            return (matched && Object.keys(SLUG_BY_ID).find((id) => SLUG_BY_ID[id] === matched[1])) || null;
+        };
+        // Pages with unsaved input (Vorgaben) register a leave question; navigation waits for it.
+        const confirmLeave = async () => (typeof window.__ploudrliFormLeave === 'function' ? window.__ploudrliFormLeave() : true);
+
         const Root = {
             setup() {
                 const shown = ref(team ? [] : defs);
                 const withheld = ref([]);
                 const probing = ref(team);
-                const activeId = ref(team ? null : defs[0].id);
+                const pick = (id) => (shown.value.some((d) => d.id === id) ? id : (shown.value[0]?.id ?? null));
+                const activeId = ref(team ? null : pick(idFromHash()));
                 const active = computed(() => shown.value.find((d) => d.id === activeId.value) || null);
-                const open = (id) => { if (shown.value.some((d) => d.id === id)) activeId.value = id; };
+                const showHash = (id, replace) => {
+                    const hash = id ? '#/' + SLUG_BY_ID[id] : '';
+                    if (!hash || window.location.hash === hash) return;
+                    window.history[replace ? 'replaceState' : 'pushState'](window.history.state, '', hash);
+                };
+                const open = async (id) => {
+                    if (!shown.value.some((d) => d.id === id) || id === activeId.value) return;
+                    if (!(await confirmLeave())) return;
+                    activeId.value = id;
+                    showHash(id, false);
+                };
+                const follow = async () => {
+                    if (probing.value) return;
+                    const wanted = idFromHash();
+                    const next = pick(wanted);
+                    if (next !== activeId.value) {
+                        if (!(await confirmLeave())) {
+                            showHash(activeId.value, false);
+                            return;
+                        }
+                        activeId.value = next;
+                    }
+                    // A page this account may not see keeps no address of its own.
+                    if (wanted && wanted !== next) showHash(next, true);
+                };
                 async function probe() {
                     const results = await Promise.all(defs.map((d) => {
                         if (d.adminOnly) return { outcome: 'permission' };
@@ -155,10 +193,15 @@
                     }));
                     shown.value = defs.filter((d, i) => results[i].outcome === 'ok');
                     withheld.value = defs.filter((d, i) => results[i].outcome !== 'ok').map((d) => d.label);
-                    activeId.value = shown.value.length ? shown.value[0].id : null;
+                    activeId.value = pick(idFromHash());
                     probing.value = false;
+                    if (idFromHash() && activeId.value !== idFromHash()) showHash(activeId.value, true);
                 }
-                onMounted(() => { if (team) probe(); });
+                onMounted(() => {
+                    window.addEventListener('hashchange', follow);
+                    window.addEventListener('popstate', follow);
+                    if (team) probe();
+                });
                 return { shown, withheld, probing, activeId, active, open };
             },
             template: `

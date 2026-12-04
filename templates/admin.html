@@ -200,12 +200,16 @@
                         <header class="pagehead"><h1>Systemstatistik</h1></header>
 
                         <div class="flex flex-wrap items-center gap-1.5">
-                            <button v-for="d in [7, 30, 90]" :key="d" @click="setStatsDays(d)"
-                                    class="btn btn--sm min-h-12 min-w-12" :class="statsDays === d ? 'btn--primary' : 'btn--ghost'"
-                                    :aria-pressed="statsDays === d"
-                                    v-text="t('adminDashboard.statsPage.lastDays', { count: d })"></button>
-                            <button @click="refreshStats" class="btn btn--sm btn--ghost min-h-12 min-w-12" :title="t('buttons.refresh')" :aria-label="t('buttons.refresh')">
-                                <i class="fas fa-sync-alt" :class="{ 'fa-spin': overviewLoading }"></i>
+                            <!-- AWP-07 M-06/M-07: the range is a selection (pressed state), not a main action; refresh is named. -->
+                            <div role="group" aria-label="Zeitraum" class="flex flex-wrap items-center gap-1.5">
+                                <button v-for="d in [7, 30, 90]" :key="d" type="button" @click="setStatsDays(d)"
+                                        class="btn btn--sm btn--ghost cadm-range min-h-12 min-w-12"
+                                        :aria-pressed="statsDays === d ? 'true' : 'false'"
+                                        v-text="t('adminDashboard.statsPage.lastDays', { count: d })"></button>
+                            </div>
+                            <button type="button" @click="refreshStats" class="btn btn--sm btn--ghost min-h-12 min-w-12">
+                                <i class="fas fa-sync-alt" :class="{ 'fa-spin': overviewLoading }" aria-hidden="true"></i>
+                                <span v-text="t('buttons.refresh')"></span>
                             </button>
                         </div>
                     </div>
@@ -329,7 +333,8 @@
                                     <button @click="checkVoiceEmbedding" :disabled="voiceEmbeddingBusy" class="btn btn--sm btn--ghost">
                                         ${t('adminDashboard.voiceEmbedding.checkNow')}
                                     </button>
-                                    <button @click="rebaselineVoiceEmbedding" :disabled="voiceEmbeddingBusy" class="btn btn--sm btn--danger">
+                                    <button @click="rebaselineVoiceEmbedding" :disabled="voiceEmbeddingBusy || !voiceEmbeddingLoaded" class="btn btn--sm btn--danger"
+                                            :title="voiceEmbeddingLoaded ? null : 'Erst möglich, wenn der aktuelle Stand geladen ist.'">
                                         ${t('adminDashboard.voiceEmbedding.rebaseline')}
                                     </button>
                                 </div>
@@ -524,6 +529,10 @@
                                 </tbody>
                             </table>
                         </div>
+                        <p v-else-if="transcriptionModelsFailed" role="alert" class="banner banner--warn my-3" data-settings-models-error>
+                            Die Modelle konnten nicht geladen werden.
+                            <button type="button" class="btn btn--sm btn--ghost ml-2" @click="refreshSettings">Erneut laden</button>
+                        </p>
                         <p v-else class="py-3 text-sm text-[var(--text-muted)]">Keine Modelle eingerichtet.</p>
                     </div>
 
@@ -574,17 +583,26 @@
                                             <span v-else>${ setting.value || t('adminDashboard.notSet') }</span>
                                         </div>
                                     </div>
-                                    <button @click="editSetting(setting)" class="btn btn--quiet min-h-12 min-w-12 shrink-0" :title="t('buttons.editSetting')" :aria-label="t('buttons.editSetting')">
-                                        <i class="fas fa-edit"></i>
+                                    <!-- AWP-07 M-07: the same pen as every other admin «Bearbeiten». -->
+                                    <button type="button" @click="editSetting(setting)" class="btn btn--quiet min-h-12 min-w-12 shrink-0" data-setting-edit :title="t('buttons.editSetting')" :aria-label="t('buttons.editSetting')">
+                                        <svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 4 5 5M4 20l4-1L21 6l-4-4L4 15z"/></svg>
                                     </button>
                                 </div>
                             </div>
                         </div>
                     </section>
 
+                        <p v-if="settingsFailed && settings.length" role="alert" class="banner banner--warn my-4" data-settings-stale>
+                            Aktualisierung fehlgeschlagen. Angezeigt ist der zuletzt geladene Stand; er ist möglicherweise veraltet.
+                            <button type="button" class="btn btn--sm btn--ghost ml-2" @click="refreshSettings">Erneut laden</button>
+                        </p>
                         <div v-if="settings.length === 0" class="text-center py-8">
                             <div v-if="isLoadingSettings">
                                 <i class="fas fa-spinner fa-spin mr-2"></i> ${ t('adminDashboard.loadingSettings') }
+                            </div>
+                            <div v-else-if="settingsFailed" role="alert" class="banner banner--warn text-left" data-settings-error>
+                                Die Systemeinstellungen konnten nicht geladen werden.
+                                <button type="button" class="btn btn--sm btn--ghost ml-2" @click="refreshSettings">Erneut laden</button>
                             </div>
                             <div v-else class="text-[var(--text-muted)]">
                                 ${ t('adminDashboard.noSettingsFound') }
@@ -653,7 +671,7 @@
                             <button type="button" @click="loadAuditLog('refresh')" :disabled="isLoadingAudit" class="btn btn--sm btn--ghost" data-audit-refresh>
                                 ${t('buttons.refresh')}
                             </button>
-                            <a :href="auditExportUrl('csv')" class="btn btn--sm btn--primary" data-audit-export="csv">
+                            <a :href="auditExportUrl('csv')" class="btn btn--sm btn--ghost" data-audit-export="csv">
                                 ${t('auditLog.exportCsv')}
                             </a>
                             <a :href="auditExportUrl('jsonl')" class="btn btn--sm btn--ghost" data-audit-export="jsonl">
@@ -831,22 +849,21 @@
             'login_max_failed_attempts': 'Bei 0 wird die Anmeldung nach Fehlversuchen nicht gesperrt.',
             'session_idle_timeout_minutes': 'Bei 0 bleibt die Sitzung auch bei Inaktivität offen.',
         } %}
-        <div v-if="showEditSettingModal" class="modal-overlay">
-            <div class="modal-panel modal-panel--md">
-                <div class="modal-header">
-                    <h3 class="modal-title"><span v-if="editingSetting" v-text='({{ clinic_setting_labels | tojson }})[editingSetting.key] || getSettingLabel(editingSetting)'></span></h3>
-                    <button @click="showEditSettingModal = false" class="modal-close" title="Schliessen" aria-label="Schliessen"><i class="fas fa-times" aria-hidden="true"></i></button>
-                </div>
+        <!-- Dialog standard (AWP-07 H-03): modal, focus starts in the value field and returns to the pen. -->
+        <dialog ref="settingDialog" class="clinic-dialog" aria-labelledby="setting-edit-title" data-testid="setting-editor"
+                @cancel.prevent="showEditSettingModal = false">
+            <form v-if="showEditSettingModal && editingSetting" @submit.prevent="saveSettingValue">
+                <header class="clinic-dialog__head"><div class="clinic-dialog__titles">
+                    <h2 id="setting-edit-title" class="clinic-dialog__title" v-text='({{ clinic_setting_labels | tojson }})[editingSetting.key] || getSettingLabel(editingSetting)'></h2>
+                    <p class="clinic-dialog__subtitle">Gespeichert wird nur diese Einstellung.</p>
+                </div></header>
 
-                <div v-if="editingSetting" class="modal-body space-y-4">
-                    <p class="text-sm text-[var(--text-muted)]">Gespeichert wird nur diese Einstellung.</p>
-
+                <div class="clinic-dialog__body">
                     <p v-if='({{ clinic_setting_help | tojson }})[editingSetting.key]' class="text-sm text-[var(--text-muted)]"
                        v-text='({{ clinic_setting_help | tojson }})[editingSetting.key]'></p>
-                    
-                    
-                    <div>
-                        <label class="block text-sm font-medium text-[var(--text-secondary)] mb-1">${ t('adminDashboard.currentValue') }</label>
+
+                    <div class="clinic-dialog__field">
+                        <span>${ t('adminDashboard.currentValue') }</span>
                         <div class="px-3 py-2 bg-[var(--bg-tertiary)] text-[var(--text-muted)] rounded-md max-h-24 overflow-y-auto text-sm break-words">
                             <span v-if="editingSetting.key === 'transcript_length_limit' && editingSetting.value === '-1'">
                                 ${t('adminDashboard.noLimit')}
@@ -868,17 +885,17 @@
                         </div>
                     </div>
                     
-                    <div>
-                        <label class="block text-sm font-medium text-[var(--text-secondary)] mb-2">${ t('adminDashboard.newValue') }</label>
-                        
+                    <div class="clinic-dialog__field" role="group" aria-labelledby="setting-new-value-label">
+                        <span id="setting-new-value-label">${ t('adminDashboard.newValue') }</span>
+
                         <!-- Boolean type -->
                         <div v-if="editingSetting.setting_type === 'boolean'" class="flex items-center space-x-4">
                             <label class="flex items-center cursor-pointer">
-                                <input v-model="settingNewValue" type="radio" value="true" class="mr-2 text-[var(--text-accent)] focus:ring-[var(--border-focus)]">
+                                <input v-model="settingNewValue" type="radio" value="true" data-setting-value class="mr-2 text-[var(--text-accent)] focus:ring-[var(--border-focus)]">
                                 <span class="text-[var(--text-primary)]">${ t('webhooks.enabled') }</span>
                             </label>
                             <label class="flex items-center cursor-pointer">
-                                <input v-model="settingNewValue" type="radio" value="false" class="mr-2 text-[var(--text-accent)] focus:ring-[var(--border-focus)]">
+                                <input v-model="settingNewValue" type="radio" value="false" data-setting-value class="mr-2 text-[var(--text-accent)] focus:ring-[var(--border-focus)]">
                                 <span class="text-[var(--text-primary)]">${ t('adminDashboard.disabled') }</span>
                             </label>
                         </div>
@@ -888,7 +905,7 @@
                             <!-- Special input for transcript_length_limit -->
                             <div v-if="editingSetting.key === 'transcript_length_limit'" class="space-y-2">
                                 <div class="flex items-center space-x-2">
-                                    <input v-model="settingUseNoLimit" type="checkbox" id="noLimit" class="rounded border-[var(--border-secondary)] text-[var(--text-accent)] focus:ring-[var(--border-focus)]">
+                                    <input v-model="settingUseNoLimit" type="checkbox" id="noLimit" data-setting-value class="rounded border-[var(--border-secondary)] text-[var(--text-accent)] focus:ring-[var(--border-focus)]">
                                     <label for="noLimit" class="text-sm text-[var(--text-secondary)]">${ t('adminDashboard.noLimitUseEntireTranscript') }</label>
                                 </div>
                                 <input v-if="!settingUseNoLimit" v-model.number="settingNewValue" type="number" min="1000" step="1000" 
@@ -898,7 +915,7 @@
                             
                             <!-- Zone picker for default_timezone (#412) -->
                             <div v-else-if="editingSetting.key === 'default_timezone'" class="space-y-2">
-                                <select v-model="settingNewValue"
+                                <select v-model="settingNewValue" data-setting-value aria-labelledby="setting-new-value-label"
                                         class="w-full px-3 py-2 border border-[var(--border-secondary)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] bg-[var(--bg-input)] text-[var(--text-primary)]">
                                     <option v-for="z in timezoneOptions" :key="z" :value="z">${ z.replace(/_/g, ' ') }</option>
                                 </select>
@@ -906,7 +923,7 @@
 
                             <!-- Special input for max_file_size_mb -->
                             <div v-else-if="editingSetting.key === 'max_file_size_mb'" class="space-y-2">
-                                <input v-model.number="settingNewValue" type="number" min="1" max="10000" step="50"
+                                <input v-model.number="settingNewValue" type="number" min="1" max="10000" step="50" data-setting-value aria-labelledby="setting-new-value-label"
                                        class="w-full px-3 py-2 border border-[var(--border-secondary)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] bg-[var(--bg-input)] text-[var(--text-primary)]"
                                        :placeholder="t('form.placeholderSizeMB')">
                             </div>
@@ -915,7 +932,7 @@
                             <div v-else-if="editingSetting.key === 'asr_timeout_seconds'" class="space-y-2">
                                 <div class="flex space-x-2">
                                     <div class="flex-1">
-                                        <input v-model.number="settingTimeoutMinutes" type="number" min="1" max="600" step="1"
+                                        <input v-model.number="settingTimeoutMinutes" type="number" min="1" max="600" step="1" data-setting-value :aria-label="t('adminDashboard.minutes')"
                                                class="w-full px-3 py-2 border border-[var(--border-secondary)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] bg-[var(--bg-input)] text-[var(--text-primary)]"
                                                :placeholder="t('form.placeholderMinutes')">
                                         <small class="text-[var(--text-muted)]">${t('adminDashboard.minutes')}</small>
@@ -933,7 +950,7 @@
                             </div>
                             
                             <!-- Default number input -->
-                            <input v-else v-model.number="settingNewValue" :type="editingSetting.setting_type === 'integer' ? 'number' : 'text'" 
+                            <input v-else v-model.number="settingNewValue" :type="editingSetting.setting_type === 'integer' ? 'number' : 'text'" data-setting-value aria-labelledby="setting-new-value-label"
                                    class="w-full px-3 py-2 border border-[var(--border-secondary)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] bg-[var(--bg-input)] text-[var(--text-primary)]"
                                    :placeholder="t('adminDashboard.enterValue')">
                         </div>
@@ -941,13 +958,13 @@
                         <!-- The legacy mode key always selects preservation archival. -->
                         <div v-else-if="editingSetting.key === 'deletion_mode'" class="flex items-center space-x-4">
                             <label class="flex items-center cursor-pointer">
-                                <input v-model="settingNewValue" type="radio" value="archive" class="mr-2 text-[var(--text-accent)] focus:ring-[var(--border-focus)]">
+                                <input v-model="settingNewValue" type="radio" value="archive" data-setting-value class="mr-2 text-[var(--text-accent)] focus:ring-[var(--border-focus)]">
                                 <span class="text-[var(--text-primary)]">${ t('adminDashboard.archiveMode') }</span>
                             </label>
                         </div>
 
                         <!-- Who users can find when sharing -->
-                        <select v-else-if="editingSetting.key === 'user_search_scope'" v-model="settingNewValue"
+                        <select v-else-if="editingSetting.key === 'user_search_scope'" v-model="settingNewValue" data-setting-value
                                 :aria-label="t('adminDashboard.newValue')"
                                 class="w-full px-3 py-2 border border-[var(--border-secondary)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] bg-[var(--bg-input)] text-[var(--text-primary)]">
                             <option v-for="scope in userSearchScopes" :key="scope" :value="scope">${ userSearchScopeLabel(scope) }</option>
@@ -956,39 +973,34 @@
                         <!-- Who holds a named permission (#576) -->
                         <div v-else-if="isPermissionModeSetting(editingSetting.key)" class="space-y-2">
                             <label v-for="mode in permissionModes" :key="mode" class="flex items-center cursor-pointer">
-                                <input v-model="settingNewValue" type="radio" :value="mode" class="mr-2 text-[var(--text-accent)] focus:ring-[var(--border-focus)]">
+                                <input v-model="settingNewValue" type="radio" :value="mode" data-setting-value class="mr-2 text-[var(--text-accent)] focus:ring-[var(--border-focus)]">
                                 <span class="text-[var(--text-primary)]">${ permissionModeLabel(mode) }</span>
                             </label>
                         </div>
 
                         <!-- String type -->
-                        <textarea v-else v-model="settingNewValue" rows="3"
+                        <textarea v-else v-model="settingNewValue" rows="3" data-setting-value aria-labelledby="setting-new-value-label"
                                   class="w-full px-3 py-2 border border-[var(--border-secondary)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] bg-[var(--bg-input)] text-[var(--text-primary)]"
                                   :placeholder="t('adminDashboard.enterValue')"></textarea>
                     </div>
                     
-                    <div v-if="settingError" class="p-3 bg-[var(--bg-danger-light)] text-[var(--text-danger-strong)] rounded-md text-sm">
-                        ${ settingError }
-                    </div>
+                    <p v-if="settingError" role="alert" class="clinic-dialog__error">${ settingError }</p>
                 </div>
 
-                <div class="modal-footer">
-                    <button v-if="editingSetting && editingSetting.env_backed && editingSetting.source !== 'env'"
-                            @click="useEnvSettingValue"
-                            class="btn btn--ghost mr-auto">
+                <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+                    <button v-if="editingSetting.env_backed && editingSetting.source !== 'env'" type="button"
+                            @click="useEnvSettingValue" class="button">
                         Systemvorgabe verwenden
                     </button>
-                    <button @click="showEditSettingModal = false"
-                            class="btn btn--ghost">
+                    <button type="button" @click="showEditSettingModal = false" class="button">
                         ${ t('buttons.cancel') }
                     </button>
-                    <button @click="saveSettingValue"
-                            class="btn btn--primary">
+                    <button type="submit" class="button accent">
                         ${t('buttons.saveChanges')}
                     </button>
-                </div>
-            </div>
-        </div>
+                </div></footer>
+            </form>
+        </dialog>
 
     </div>
 
@@ -1146,27 +1158,34 @@
                 });
                 const visibleTranscriptionModels = ref([]); // [{value, label}, ...]
                 const transcriptionDefaultModel = ref(null);
+                const transcriptionModelsFailed = ref(false);
                 const loadVisibleTranscriptionModels = async () => {
                     try {
                         const r = await fetch('/admin/transcription/visible-models');
-                        if (!r.ok) return;
+                        if (!r.ok) throw new Error('HTTP ' + r.status);
                         const data = await r.json();
                         visibleTranscriptionModels.value = (data.options || []).map(o => ({
                             value: o.value,
                             label: o.label || o.value,
                         }));
                         transcriptionDefaultModel.value = data.default_model || null;
+                        transcriptionModelsFailed.value = false;
                     } catch (e) {
                         console.error('Failed to load visible transcription models:', e);
+                        transcriptionModelsFailed.value = true;
                     }
                 };
 
                 const isLoadingSettings = ref(false);
+                const settingsFailed = ref(false);
+                // AWP-07 M-06: resetting the reference needs a confirmed current state; after a failed read it stays off.
+                const voiceEmbeddingLoaded = ref(false);
                 const loadVoiceEmbedding = async () => {
                     try {
                         const r = await fetch('/admin/voice-embeddings/status');
                         if (r.ok) voiceEmbedding.value = await r.json();
-                    } catch (e) { /* card just keeps its last state */ }
+                        voiceEmbeddingLoaded.value = r.ok;
+                    } catch (e) { voiceEmbeddingLoaded.value = false; /* card keeps its last state */ }
                 };
                 const _voiceEmbeddingPost = async (path) => {
                     voiceEmbeddingBusy.value = true;
@@ -1178,6 +1197,7 @@
                         const data = await r.json();
                         if (!r.ok) throw new Error(data.error || t('errors.requestFailed', { status: r.status }));
                         voiceEmbedding.value = data;
+                        voiceEmbeddingLoaded.value = true;
                     } catch (e) {
                         alertDialog(e.message);   // how every other action on this page reports failure
                     } finally {
@@ -1245,9 +1265,11 @@
                             return aOrder - bOrder;
                         });
                         settings.value = data;
+                        settingsFailed.value = false;
                     } catch (error) {
                         console.error('Error loading settings:', error);
-                        // Show error notification
+                        // AWP-07 M-01: a failed read is a load error with «Erneut laden», never an empty list.
+                        settingsFailed.value = true;
                     } finally {
                         isLoadingSettings.value = false;
                     }
@@ -1491,7 +1513,24 @@
                 const settingTimeoutMinutes = ref(30);
                 const settingTimeoutSeconds = ref(0);
                 const settingError = ref('');
-                
+                // dialog.clinic-dialog (AWP-07 H-03): showModal keeps the keyboard inside the editor; the first
+                // control is the value (the checked choice for radio groups); closing returns to the pen.
+                const settingDialog = ref(null);
+                let settingOpener = null;
+                watch(showEditSettingModal, (open) => {
+                    const dialog = settingDialog.value;
+                    if (!dialog) return;
+                    if (open && !dialog.open) {
+                        settingOpener = document.activeElement;
+                        dialog.showModal();
+                        (dialog.querySelector('input[data-setting-value]:checked') || dialog.querySelector('[data-setting-value]'))?.focus();
+                    } else if (!open && dialog.open) {
+                        dialog.close();
+                        if (settingOpener?.isConnected) settingOpener.focus();
+                        settingOpener = null;
+                    }
+                }, { flush: 'post' });
+
                 const editSetting = (setting) => {
                     editingSetting.value = { ...setting };
                     settingError.value = '';
@@ -1919,13 +1958,13 @@
                     statsLoadedAt, statsFailed, overviewLoadedAt, overviewFailed, statsStaleText, dataStandAt,
                     auditLoadedAt, auditStale, auditNoticeSave, auditNoticeSaveText,
                     userColumns, statsSort, sortUsersBy, sortedStatsUsers, budgetBarClass,
-                    voiceEmbedding, voiceEmbeddingBusy, checkVoiceEmbedding, rebaselineVoiceEmbedding,
+                    voiceEmbedding, voiceEmbeddingBusy, voiceEmbeddingLoaded, checkVoiceEmbedding, rebaselineVoiceEmbedding,
                     setStatsDays, refreshStats,
                     formatCompact, formatUsageCost, formatModelCost, formatSeconds, formatDay,
                     formatDate, formatRelativeTime, formatFileSize, formatNumber,
-                    settings, displayedSettings, settingGroups, isLoadingSettings, refreshSettings,
-                    visibleTranscriptionModels, transcriptionDefaultModel,
-                    showEditSettingModal, editingSetting, settingNewValue, timezoneOptions,
+                    settings, displayedSettings, settingGroups, isLoadingSettings, settingsFailed, refreshSettings,
+                    visibleTranscriptionModels, transcriptionDefaultModel, transcriptionModelsFailed,
+                    showEditSettingModal, settingDialog, editingSetting, settingNewValue, timezoneOptions,
                     settingUseNoLimit, settingTimeoutMinutes, settingTimeoutSeconds, settingError,
                     editSetting, saveSettingValue, useEnvSettingValue, getSettingDescription, getSettingLabel,
                     permissionModes, isPermissionModeSetting, permissionModeLabel, userSearchScopes, userSearchScopeLabel,

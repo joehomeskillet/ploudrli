@@ -154,7 +154,7 @@ def _check_activity_and_access(reader, owner, base, author_id, excluded_id):
     support._open_shell_view(page, base, "#/verwaltung/aktivitaet")
     stats = page.get_by_test_id("statistics-section")
     expect(stats).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
-    stats.locator("summary", has_text="Weitere Einstellungen").click()
+    stats.locator("summary", has_text="Gruppierung und Personen").click()
     stats.get_by_role("checkbox", name="Diktiert von", exact=True).check()
     with page.expect_response(
         lambda r: urlsplit(r.url).path == AGGREGATES

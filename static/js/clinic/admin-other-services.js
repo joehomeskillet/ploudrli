@@ -59,9 +59,12 @@ export default {
         const draft = ref(false);
         const view = ref(null);
         const loadError = ref('');
+        const loadDenied = ref(false);
         const message = ref('');
         // ABP-04: a failed read is no state of the service; it stays «Status unbekannt», not «Wird geladen».
-        const statusText = computed(() => (loaded.value ? statusLabel(view.value) : (loadError.value ? 'Status unbekannt' : 'Wird geladen …')));
+        // A refused read (401/403) is named as such (AWP-07 M-02).
+        const statusText = computed(() => (loaded.value ? statusLabel(view.value)
+            : (loadDenied.value ? 'Kein Zugriff' : (loadError.value ? 'Status unbekannt' : 'Wird geladen …'))));
         const unread = computed(() => (loadError.value ? 'Nicht geladen' : 'Wird geladen …'));
         const originText = computed(() => (loaded.value ? displayValue(view.value && view.value.origin) : unread.value));
         const loginText = computed(() => (loaded.value ? issuerLabel(view.value) : (loadError.value ? 'Status unbekannt' : 'Wird geladen …')));
@@ -84,15 +87,20 @@ export default {
                 const res = await client.request(PATH);
                 if (res.outcome === 'cancelled') return;
                 if (res.outcome !== 'ok' || !res.data || typeof res.data.enabled !== 'boolean') {
-                    const text = res.status === 401 || res.status === 403
+                    const refused = res.status === 401 || res.status === 403 || res.outcome === 'permission';
+                    const text = refused
                         ? 'Sie haben keinen Zugriff auf diese Einstellung.'
                         : 'Die Einstellung konnte nicht geladen werden.';
                     // A failed refresh keeps the last confirmed setting. It is not a new empty configuration.
                     if (had) message.value = text + ' Angezeigt ist der letzte bekannte Stand; er ist möglicherweise veraltet.';
-                    else loadError.value = text;
+                    else {
+                        loadError.value = text;
+                        loadDenied.value = refused;
+                    }
                     return;
                 }
                 loadError.value = '';
+                loadDenied.value = false;
                 view.value = res.data;
                 enabled.value = res.data.enabled;
                 draft.value = res.data.enabled;
@@ -152,7 +160,7 @@ export default {
             <p class="hint" role="status" data-testid="oc-status" v-text="statusText"></p>
         </div>
         <p class="subline" data-testid="oc-summary">Die Administration gibt den Dienst für Ploudrli frei. Jede Person verbindet danach ihr eigenes Konto. Die Instanzadresse hinterlegt die technische Betreuung.</p>
-        <dl>
+        <dl class="keyvalues">
             <div><dt>Registrierte Instanz</dt><dd data-testid="oc-origin" v-text="originText"></dd></div>
             <div><dt>Anmeldung</dt><dd data-testid="oc-issuer" v-text="loginText"></dd></div>
             <div><dt>Client</dt><dd data-testid="oc-client" v-text="clientText"></dd></div>
@@ -162,8 +170,8 @@ export default {
             <button type="button" class="btn btn--ghost min-h-12" data-testid="oc-reload" :disabled="busy" @click="load">Erneut laden</button>
         </template>
         <form v-else @submit.prevent="save">
-            <div class="field">
-                <label class="min-h-12" for="oc-enabled">
+            <div class="mt-4">
+                <label class="inline-label min-h-12 cursor-pointer" for="oc-enabled">
                     <input id="oc-enabled" type="checkbox" data-testid="oc-enabled" :checked="draft" :disabled="busy || !loaded" @change="edit">
                     OpenCloud in Ploudrli anbieten
                 </label>

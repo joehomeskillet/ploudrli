@@ -146,6 +146,17 @@ describe('Andere Dienste admin page', () => {
         expect(textOf(page.byTestId('oc-status'))).toBe('Deaktiviert');
     });
 
+    it('names a refused first read «Kein Zugriff», not an unknown state (AWP-07 M-02)', async () => {
+        mounted = mount({
+            ['GET ' + PATH]: () => ({ outcome: 'permission', status: 403, code: 'forbidden' }),
+        });
+        await vi.waitFor(() => expect(textOf(mounted.byTestId('oc-status'))).toBe('Kein Zugriff'));
+        expect(textOf(mounted.byTestId('oc-load-error'))).toContain('keinen Zugriff');
+        expect(mounted.byTestId('oc-enabled')).toBeUndefined();
+        mounted.app.unmount();
+        mounted = null;
+    });
+
     it('names a first load failure as unknown and keeps the last stand after a later failure', async () => {
         mounted = mount({
             ['GET ' + PATH]: () => ({ outcome: 'network', status: 503, code: null }),
