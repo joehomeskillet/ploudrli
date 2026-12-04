@@ -187,16 +187,16 @@ export const USERS_TEMPLATE = `
   <div class="pagehead">
     <h1>{{ labels.title }}</h1>
     <div v-if="accounts.loaded && !state.denied && !state.forbidden && state.active !== 'statistics'" class="head-actions">
-      <button type="button" class="primary" :disabled="accounts.busy" @click="startCreate">Konto anlegen</button>
+      <button type="button" :class="state.active === 'accounts' && accounts.draft ? 'btn btn--ghost' : 'primary'"
+        :disabled="accounts.busy" @click="startCreate">Konto anlegen</button>
     </div>
   </div>
   <p v-if="state.denied" role="alert" class="note burgundy">{{ labels.deniedAnonymous }}</p>
   <p v-else-if="state.forbidden" role="alert" class="note burgundy">{{ labels.denied }}</p>
   <template v-else>
-    <nav class="tabs" :aria-label="labels.sections" :style="canManageStatistics ? { flexWrap: 'wrap' } : null">
-      <button v-for="s in sections" :key="s.id" type="button" :id="'usr-sec-' + s.id"
+    <nav class="tabs" :aria-label="labels.sections">
+      <button v-for="s in sections" :key="s.id" type="button" :id="'usr-sec-' + s.id" class="btn btn--ghost"
         :aria-current="state.active === s.id ? 'true' : 'false'"
-        :style="{ minHeight: canManageStatistics ? 'var(--sp-7)' : null, borderBottomColor: state.active === s.id ? 'var(--burgundy)' : null, color: state.active === s.id ? 'var(--v8-text)' : null }"
         @click="select(s.id)">{{ s.label }}</button>
     </nav>
     <p v-if="accounts.loading && !accounts.loaded" role="status" aria-live="polite" class="hint">{{ labels.loading }}</p>
@@ -312,7 +312,7 @@ export const UsersView = {
                 ctrl.accounts.startCreate();
                 Vue.nextTick(() => document.getElementById('acc-username')?.focus());
             },
-            stats, state: ctrl.state, accounts: ctrl.accounts.state, sections, canManageStatistics, labels: LABELS, errorStyle,
+            stats, state: ctrl.state, accounts: ctrl.accounts.state, sections, labels: LABELS, errorStyle,
             select: (id) => sections.value.some((s) => s.id === id) && ctrl.select(id),
             load: ctrl.load, selectUser: ctrl.selectUser, activeComponent, activeProps,
         };

@@ -1,6 +1,7 @@
 """Browser regression for the clinic and native administrative sections sharing one navigation."""
 
 import pytest
+from playwright.sync_api import expect
 from test_wp_mount_admin import ADMIN_EMAIL, LEAD_EMAIL, _login, _render, browser, live_server  # noqa: F401
 
 @pytest.mark.parametrize("width,height", [(1440, 900)])
@@ -99,6 +100,23 @@ def test_admin_retains_clinic_navigation_and_user_inventory_without_mode_flag(tm
     assert "clinic-admin-system-nav" in html
     assert "data-user-sort-compact" not in html
     assert "clinic-users-view" in html
+
+
+def test_account_form_has_one_primary_action(live_server, browser):
+    base, _ = live_server
+    page, _ = _login(browser, base, ADMIN_EMAIL)
+    page.goto(base + "/admin#/benutzer")
+    users = page.get_by_test_id("clinic-users-view")
+    create = users.get_by_role("button", name="Konto anlegen", exact=True)
+    primary = users.locator("button.primary:visible, button.btn--primary:visible")
+    expect(primary).to_have_text(["Konto anlegen"])
+
+    create.click()
+    expect(primary).to_have_text(["Speichern und schliessen"])
+    expect(create).to_be_visible()
+
+    users.get_by_role("button", name="Abbrechen", exact=True).click()
+    expect(primary).to_have_text(["Konto anlegen"])
 
 @pytest.mark.parametrize("width,height", [(1440, 900)])
 def test_account_actions_and_active_pool_group_have_clear_context(live_server, browser, width, height):
