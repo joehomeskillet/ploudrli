@@ -261,6 +261,23 @@ export const RecordingsView = {
         }
         const empty = () => c.state.loaded && !c.visibleRows().length && !c.state.error;
         const showFilterReset = () => c.canReset() && !empty();
+        const hasSecondaryFilter = () => Boolean(
+            c.state.filters.from || c.state.filters.to || c.state.filters.recording_type
+            || c.state.filters.pool_id || c.state.filters.author_id
+            || c.state.draft.from || c.state.draft.to || c.state.draft.recording_type
+            || c.state.draft.pool_id || c.state.draft.author_id
+            || c.picker.pool || c.picker.author || c.picker.period !== 'all',
+        );
+        const secondaryFilterCount = () => {
+            const f = c.state.filters;
+            return (f.from || f.to ? 1 : 0) + (f.recording_type ? 1 : 0) + (f.pool_id ? 1 : 0) + (f.author_id ? 1 : 0);
+        };
+        const moreFiltersOpen = V.ref(hasSecondaryFilter());
+        if (typeof V.watch === 'function') {
+            V.watch(hasSecondaryFilter, (active) => {
+                if (active) moreFiltersOpen.value = true;
+            });
+        }
         // The removed chip leaves the DOM: keep keyboard focus inside the filter area.
         async function removeChip(key) {
             await c.removeCriterion(key);
@@ -269,7 +286,7 @@ export const RecordingsView = {
             (form?.querySelector('[data-testid="remove-filter"]') || form?.querySelector('[data-testid="filter-search"]'))?.focus?.();
         }
         return { c, removeChip, rowContext, captureReturn, recordingLabel, empty, showFilterReset, jumpToPending, scroller, root, onScroll, t: TEXT, periods: PERIODS,
-            types: RECORDING_TYPES, trashOpen, trashItems, trashBusy, trashError, toggleTrash, restore, formatDay };
+            types: RECORDING_TYPES, trashOpen, trashItems, trashBusy, trashError, toggleTrash, restore, formatDay, moreFiltersOpen, secondaryFilterCount };
     },
     template: `
 <section ref="root" class="clinic-recordings-view clinic-list-page cl-view content-inner v8-page" data-testid="clinic-recordings-view"
@@ -318,36 +335,49 @@ export const RecordingsView = {
           <option v-for="(label, key) in c.statusOptions" :key="key" :value="key">{{ label }}</option>
         </select>
       </label>
-      <label><span>{{ t.periodLabel }}</span>
-        <select class="record-select" data-testid="filter-period" :value="c.picker.period"
-                @change="c.setPeriod($event.target.value); if ($event.target.value !== 'custom') c.applyFilters()">
-          <option v-for="p in periods" :key="p.key" :value="p.key">{{ p.label }}</option>
-        </select>
-      </label>
-      <label><span>{{ t.typeLabel }}</span>
-        <select class="record-select" data-testid="filter-type" v-model="c.state.draft.recording_type" @change="c.applyFilters()">
-          <option value="">{{ t.typeAll }}</option>
-          <option v-for="(label, kind) in types" :key="kind" :value="kind">{{ label }}</option>
-        </select>
-      </label>
-      <label><span>{{ t.poolId }}</span>
-        <input type="text" class="record-select" data-testid="filter-pool" list="crv-pools" autocomplete="off"
-               :placeholder="t.poolAny" :value="c.picker.pool" @input="c.pick('pool', $event.target.value)">
-        <datalist id="crv-pools"><option v-for="o in c.options.pools" :key="o.value" :value="o.label"></option></datalist>
-      </label>
-      <label><span>{{ t.authorId }}</span>
-        <input type="text" class="record-select" data-testid="filter-author" list="crv-authors" autocomplete="off"
-               :placeholder="t.authorAny" :value="c.picker.author" @input="c.pick('author', $event.target.value)">
-        <datalist id="crv-authors"><option v-for="o in c.options.authors" :key="o.value" :value="o.label"></option></datalist>
-      </label>
+      <div class="record-filter-field">
+        <button type="button" class="record-select record-more-filters-btn" data-testid="more-filters-toggle"
+                aria-controls="crv-more-filters" :aria-expanded="moreFiltersOpen ? 'true' : 'false'"
+                @click="moreFiltersOpen = !moreFiltersOpen">
+          <i class="fa-solid fa-sliders" aria-hidden="true"></i>
+          <span>Weitere Filter</span>
+          <span v-if="secondaryFilterCount()" class="num-circle" data-testid="more-filters-count"><span class="cl-sr-only">Aktive Kriterien: </span>{{ secondaryFilterCount() }}</span>
+        </button>
+      </div>
     </div>
-    <div v-if="c.picker.period === 'custom'" class="record-filter-grid record-date-fields">
-      <label><span>{{ t.from }}</span>
-        <input type="date" lang="de-CH" class="record-select" data-testid="filter-from" v-model="c.state.draft.from">
-      </label>
-      <label><span>{{ t.to }}</span>
-        <input type="date" lang="de-CH" class="record-select" data-testid="filter-to" v-model="c.state.draft.to">
-      </label>
+    <div v-show="moreFiltersOpen" id="crv-more-filters" class="record-more-filters" data-testid="more-filters-panel">
+      <div class="record-filter-grid record-more-filters-grid">
+        <label><span>{{ t.periodLabel }}</span>
+          <select class="record-select" data-testid="filter-period" :value="c.picker.period"
+                  @change="c.setPeriod($event.target.value); if ($event.target.value !== 'custom') c.applyFilters()">
+            <option v-for="p in periods" :key="p.key" :value="p.key">{{ p.label }}</option>
+          </select>
+        </label>
+        <label><span>{{ t.typeLabel }}</span>
+          <select class="record-select" data-testid="filter-type" v-model="c.state.draft.recording_type" @change="c.applyFilters()">
+            <option value="">{{ t.typeAll }}</option>
+            <option v-for="(label, kind) in types" :key="kind" :value="kind">{{ label }}</option>
+          </select>
+        </label>
+        <label><span>{{ t.poolId }}</span>
+          <input type="text" class="record-select" data-testid="filter-pool" list="crv-pools" autocomplete="off"
+                 :placeholder="t.poolAny" :value="c.picker.pool" @input="c.pick('pool', $event.target.value)">
+          <datalist id="crv-pools"><option v-for="o in c.options.pools" :key="o.value" :value="o.label"></option></datalist>
+        </label>
+        <label><span>{{ t.authorId }}</span>
+          <input type="text" class="record-select" data-testid="filter-author" list="crv-authors" autocomplete="off"
+                 :placeholder="t.authorAny" :value="c.picker.author" @input="c.pick('author', $event.target.value)">
+          <datalist id="crv-authors"><option v-for="o in c.options.authors" :key="o.value" :value="o.label"></option></datalist>
+        </label>
+      </div>
+      <div v-if="c.picker.period === 'custom'" class="record-filter-grid record-date-fields">
+        <label><span>{{ t.from }}</span>
+          <input type="date" lang="de-CH" class="record-select" data-testid="filter-from" v-model="c.state.draft.from">
+        </label>
+        <label><span>{{ t.to }}</span>
+          <input type="date" lang="de-CH" class="record-select" data-testid="filter-to" v-model="c.state.draft.to">
+        </label>
+      </div>
     </div>
     <ul v-if="c.activeCriteria().length" class="record-active-filters" data-testid="active-filters" :aria-label="t.activeFilters">
       <li v-for="chip in c.activeCriteria()" :key="chip.key">

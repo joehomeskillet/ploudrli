@@ -27,4 +27,14 @@ describe('button rule (owner Q-BUTTONS)', () => {
             for (const tag of tags) expect(tag).toMatch(/class="button\b/);
         }
     });
+
+    it('makes header New Recording secondary on dictation views only (DM-06, Befund 1)', () => {
+        const css = read('static/css/clinic-v8.css');
+        const header = read('templates/components/header-controls.html');
+        expect(css).toMatch(/\.top-action\.top-action--secondary\{background:var\(--surface\);border-color:var\(--v8-input-line\);color:var\(--v8-text\)\}/);
+        expect(header).toContain("top-action--secondary");
+        for (const view of ['clinic-correction', 'clinic-detail', 'clinic-private-recording', 'clinic-review', 'clinic-output', 'clinic-jobs', 'clinic-activity']) {
+            expect(header).toContain(`'${view}'`);
+        }
+    });
 });

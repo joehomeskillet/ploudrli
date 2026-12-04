@@ -60,6 +60,36 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--ui-space-3);
 }
+.v8-ui .clinic-list-page #crv-role-filters.record-filter-grid {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+    align-items: end;
+}
+.v8-ui .clinic-list-page .record-more-filters {
+    margin-block-start: var(--ui-space-3);
+}
+.v8-ui .clinic-list-page .record-more-filters-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.v8-ui .clinic-list-page .record-filter-grid button.record-more-filters-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--ui-space-2);
+    font-weight: var(--ui-weight-semibold);
+    white-space: nowrap;
+    cursor: pointer;
+}
+.v8-ui .clinic-list-page .record-filter-grid button.record-more-filters-btn:hover {
+    background: var(--v8-s1);
+}
+.v8-ui .clinic-list-page .record-filter-grid button.record-more-filters-btn[aria-expanded="true"] {
+    background: var(--v8-s2);
+    border-color: var(--v8-text-2);
+}
+.v8-ui .clinic-list-page .record-more-filters-btn[aria-expanded="true"] .num-circle {
+    background: var(--line);
+    color: var(--v8-text);
+}
 .v8-ui .clinic-list-page .record-filter-grid > :is(label, .record-filter-field) {
     display: grid;
     gap: var(--ui-space-1);
@@ -145,7 +175,7 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
     background: var(--v8-s1);
     text-decoration: none;
 }
-.v8-ui.v8-ui .clinic-list-page :is(button.record-list-link, button.record-refresh, .record-empty button.quiet, button.record-filter-chip, .record-pending-shortcut, .cl-alert .btn, .cl-more .btn):focus-visible {
+.v8-ui.v8-ui .clinic-list-page :is(button.record-list-link, button.record-refresh, .record-empty button.quiet, button.record-filter-chip, button.record-more-filters-btn, .record-pending-shortcut, .cl-alert .btn, .cl-more .btn):focus-visible {
     outline: var(--ui-focus-width) solid var(--ui-focus);
     outline-offset: var(--ui-focus-offset);
 }
@@ -277,7 +307,8 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
 
 @media (min-width: 1200px) {
     .v8-ui .content:has(> .clinic-list-page) { --list-inset: var(--ui-space-8); }
-    .v8-ui .clinic-list-page .record-filter-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .v8-ui .clinic-list-page #crv-role-filters.record-filter-grid { grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr) auto; }
+    .v8-ui .clinic-list-page .record-more-filters-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .v8-ui .clinic-list-page .worklist-filter-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media (min-width: 1800px) {

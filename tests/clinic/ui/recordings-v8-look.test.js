@@ -271,4 +271,38 @@ describe('recordings design package CC-05a', () => {
         expect(css).toMatch(/\.record-processing\.is-active \{[^}]*var\(--ui-info\)/);
         expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     });
+
+    it('gives Suche the primary width and moves secondary criteria into Weitere Filter without locking (DM-11, Befund 4)', async () => {
+        expect(tpl).toContain('data-testid="more-filters-toggle"');
+        expect(tpl).toContain('data-testid="more-filters-panel"');
+        expect(tpl).toContain('data-testid="more-filters-count"');
+        expect(tpl).toContain('v-show="moreFiltersOpen"');
+        expect(tpl.indexOf('data-testid="filter-status"')).toBeLessThan(tpl.indexOf('data-testid="more-filters-toggle"'));
+        expect(tpl.indexOf('data-testid="more-filters-panel"')).toBeLessThan(tpl.indexOf('data-testid="filter-period"'));
+        expect(css).toMatch(/#crv-role-filters\.record-filter-grid \{ grid-template-columns: minmax\(0, 2\.4fr\) minmax\(0, 1fr\) auto; \}/);
+
+        const mounted = [];
+        const watchers = [];
+        const vue = {
+            ref: (v) => ({ value: v }), reactive: (o) => o,
+            watch: (source, cb) => watchers.push({ source, cb }),
+            onMounted: (fn) => mounted.push(fn), onBeforeUnmount: () => {}, nextTick: () => Promise.resolve(),
+        };
+        const emptySetup = RecordingsView.setup({ client: mk([item(1)]), currentUser: user, vue, memory: createRecordingsMemory(), autoStart: false }, { emit: vi.fn() });
+        expect(emptySetup.moreFiltersOpen.value).toBe(false);
+        expect(emptySetup.secondaryFilterCount()).toBe(0);
+
+        const memory = createRecordingsMemory();
+        memory.snapshot = {
+            accountId: String(user.id), rows: [toViewRow(item(1), user.id)], nextCursor: null,
+            filters: { author_id: '', pool_id: '2', status: '', from: '', to: '', recording_type: 'bericht' },
+            draft: { author_id: '', pool_id: '2', status: '', from: '', to: '', recording_type: 'bericht' },
+            query: '', period: 'all', scrollTop: 0, options: { authors: [], pools: [['2', 'Radiologie']] },
+        };
+        const activeSetup = RecordingsView.setup({ client: mk([item(1)]), currentUser: user, vue, memory, autoStart: true }, { emit: vi.fn() });
+        await mounted[0]();
+        for (const w of watchers) w.cb(w.source());
+        expect(activeSetup.moreFiltersOpen.value).toBe(true);
+        expect(activeSetup.secondaryFilterCount()).toBe(2);
+    });
 });

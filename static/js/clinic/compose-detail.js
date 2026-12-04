@@ -723,7 +723,7 @@ const DetailBody = {
           </ul>
         </section>
 
-        <section v-if="!c.sentReport()" class="panel v8-hosted" :aria-label="TEXT.actions" data-testid="actions">
+        <section v-if="!c.sentReport()" class="v8-hosted" :aria-label="TEXT.actions" data-testid="actions">
           <h2 class="cl-sr-only">{{ TEXT.actions }}</h2>
           <p v-if="c.leaseBlocksOpen()" role="note" class="hint m-0">{{ TEXT.openBlocked }}</p>
           <component :is="parts.Lease" v-if="leaseState" :state="leaseState" :run="leaseRun" :inert="leaseActionBusy" />
