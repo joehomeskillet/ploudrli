@@ -39,11 +39,10 @@
       "raw-font-size": 1
     },
     "static/css/phone.css": {
-      "raw-hex": 7,
       "raw-color-fn": 11,
-      "raw-spacing": 92,
-      "raw-font-size": 58,
-      "raw-radius": 10
+      "raw-spacing": 44,
+      "raw-font-size": 13,
+      "raw-radius": 1
     },
     "static/css/primitives.css": {
       "raw-color-fn": 44,
