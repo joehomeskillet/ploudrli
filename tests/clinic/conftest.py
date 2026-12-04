@@ -169,13 +169,14 @@ _ORIGINAL_TABLE = "clinic_original_version"
 _ORIGINAL_TRIGGERS = ("clinic_original_immutable", "clinic_original_no_delete")
 _TRANSCRIPT_TABLE = "clinic_transcript_revision"
 _TRANSCRIPT_TRIGGERS = ("clinic_transcript_immutable", "clinic_transcript_no_delete")
+_GUARDED_TABLES = (_ORIGINAL_TABLE, _TRANSCRIPT_TABLE, "clinic_archive_event", *APPEND_ONLY_TABLES)
 
 
 def _guarded_tables():
     present = set(inspect(db.engine).get_table_names())
     return [
         name
-        for name in (_ORIGINAL_TABLE, _TRANSCRIPT_TABLE, "clinic_archive_event", *APPEND_ONLY_TABLES)
+        for name in _GUARDED_TABLES
         if name in present
     ]
 
@@ -190,12 +191,35 @@ def _clinic_tables_children_first():
     return list(reversed(sort_tables(own)))
 
 
+def _purge_sqlite_without_rebuilding_guards(conn, tables):
+    # An unchanged schema version means the guards installed by the last purge
+    # still apply. If the test changed any DDL, use the full reset to restore them.
+    schema_version = conn.exec_driver_sql("PRAGMA main.schema_version").scalar_one()
+    if conn.info.get("clinic_guard_schema_version") != schema_version:
+        return False
+
+    format_table = conn.dialect.identifier_preparer.format_table
+    occupied = set(conn.exec_driver_sql(
+        " UNION ALL ".join(f"SELECT ? WHERE EXISTS (SELECT 1 FROM {format_table(table)})" for table in tables),
+        tuple(table.name for table in tables),
+    ).scalars())
+    if not occupied.isdisjoint(_GUARDED_TABLES):
+        return False
+    for table in tables:
+        if table.name in occupied:
+            conn.execute(table.delete())
+    return True
+
+
 def _purge_clinic_rows():
     db.session.rollback()
     tables = _clinic_tables_children_first()
-    dialect = db.engine.dialect.name
-    with db.engine.begin() as conn:
+    engine = db.engine
+    dialect = engine.dialect.name
+    with engine.begin() as conn:
         if dialect == "sqlite":
+            if _purge_sqlite_without_rebuilding_guards(conn, tables):
+                return
             for trigger in (
                 *_ORIGINAL_TRIGGERS,
                 *_TRANSCRIPT_TRIGGERS,
@@ -214,8 +238,10 @@ def _purge_clinic_rows():
             for table_name in _guarded_tables():
                 conn.execute(text("ALTER TABLE " + table_name + " ENABLE TRIGGER USER"))
     if dialect == "sqlite":
-        install_clinic_guards(db.engine)
-        install_append_only_guards(db.engine)
+        install_clinic_guards(engine)
+        install_append_only_guards(engine)
+        with engine.connect() as conn:
+            conn.info["clinic_guard_schema_version"] = conn.exec_driver_sql("PRAGMA main.schema_version").scalar_one()
 
 
 def _purge_upstream_dependents(user_ids, recording_ids):
