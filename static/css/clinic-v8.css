@@ -1199,6 +1199,8 @@
 :where(.v8-ui) :where(.v8-page,.cadm,.v8-chrome) :where(button,a.button,.button),
 :where(.v8-ui) :where(.v8-page,.cadm) :where(details:not(.recorder-settings,.session-files)>summary){min-height:var(--v8-action-min,44px)}
 :where(.v8-ui) :where(.icon-button,.btn--icon){min-width:var(--v8-action-min,44px)}
+/* Device names open the row. They stay flat like other record titles (DM-06). */
+.v8-ui .clinic-devices-view button.quiet{border-color:transparent;background-color:transparent;background-image:none;box-shadow:none}
 @media(pointer:coarse){
   :where(.v8-ui){--v8-action-min:var(--ui-touch-min)}
 }

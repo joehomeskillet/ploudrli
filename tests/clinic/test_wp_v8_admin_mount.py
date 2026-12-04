@@ -33,6 +33,7 @@ V8_PAGES = {
     "commands-templates": ("Befehle und Vorlagen", "Befehle und Vorlagen"),
     "asr-profiles": ("Sprachprofile", "Sprachprofile"),
     "import": ("Import", "Import"),
+    "devices": ("Diktiergeräte", "Diktiergeräte"),
     "jobs": ("Verarbeitung", "Verarbeitung"),
     "activity": ("Diktatverlauf und Statistik", "Aktivität und Audit"),
 }
@@ -90,7 +91,8 @@ def test_users_and_asr_profiles_load_real_data_through_the_admin_client(live_ser
 
     # The admin routes are reached at their real roots, never below the clinic API root.
     assert any(c == 200 and "/admin/users?" in u for c, u in statuses)
-    assert not any("/api/clinic/v1/admin/" in url for url in requests), requests
+    unexpected = [url for url in requests if "/api/clinic/v1/admin/" in url and "/api/clinic/v1/admin/devices" not in url]
+    assert not unexpected, unexpected
     assert not js_errors, js_errors
 
 
@@ -124,7 +126,7 @@ def test_render_always_carries_the_v8_modules(tmp_path, clinic):
     html = _render(tmp_path, clinic)["/admin"]
     assert 'id="clinic-admin-root"' in html
     for module in ("compose-admin-pools", "compose-authors", "compose-users", "compose-vocabulary",
-                   "compose-commands-templates", "compose-asr-profiles", "compose-import", "compose-jobs",
+                   "compose-commands-templates", "compose-asr-profiles", "compose-import", "compose-devices", "compose-jobs",
                    "compose-activity"):
         assert f"/static/js/clinic/{module}.js" in html, module
 
