@@ -591,12 +591,14 @@ def test_t_017_two_writers_conflict_takeover_and_stale_save_never_overwrites(bro
         assert refused.status in (409, 423), refused.text()
         assert a.request.get(path + "/leases").json()["holder_user_id"] == held_a["holder_user_id"]
 
-        # Takeover is an explicit, confirmed action.
-        questions = []
-        b.once("dialog", lambda dialog: (questions.append(dialog.message), dialog.accept()))
+        # Takeover is an explicit, confirmed action; the question is the app's own dialog
+        # (dialog standard, owner 2026-12-04), no longer the browser's confirm().
+        question = b.locator("dialog[data-app-dialog]")
         with b.expect_response(lambda r: r.url == path + "/leases/takeover") as taken:
-            b.get_by_role("button", name="Übernehmen", exact=True).click()
-        assert questions == ["Die Bearbeitung von der anderen Person übernehmen?"]
+            b.get_by_test_id("lease-bar").get_by_role("button", name="Übernehmen", exact=True).click()
+            expect(question.locator(".app-dialog__message")).to_have_text("Die Bearbeitung von der anderen Person übernehmen?")
+            question.locator("[data-app-dialog-confirm]").click()
+        expect(question).to_have_count(0)
         assert taken.value.json()["generation"] == held_a["generation"] + 1
         expect(b.get_by_test_id("text")).to_be_editable()
         b.get_by_test_id("text").fill("Fassung B nach Übernahme.")

@@ -96,6 +96,8 @@ describe('worklist filters ui', () => {
         expect(c.state.limitReached).toBe(true);
         await c.select(null);
         c.state.draft.name = 'Neu';
+        c.addCondition();
+        c.state.draft.conditions[0].value = 'pending';
         expect(await c.save(false)).toBe(false);
         expect(c.state.error).toBe('limit_reached');
         expect(calls).toHaveLength(1);
@@ -105,6 +107,8 @@ describe('worklist filters ui', () => {
         const { c } = make([ok({ items: [] }), bad('UNKNOWN', 'CAPABILITY_UNAVAILABLE')]);
         await c.load();
         c.state.draft.name = 'A';
+        c.addCondition();
+        c.state.draft.conditions[0].value = 'pending';
         expect(await c.save(false)).toBe(false);
         expect(c.state.message).toBe(LABELS.errors.limit_reached);
     });
@@ -283,5 +287,46 @@ describe('worklist filters ui: grouped filters and active criteria (DM-11)', () 
         await WorklistFiltersPanel.methods.removeChip.call(self, 'filter');
         expect(calls).toEqual([['setQuery', ''], ['select', null]]);
         expect(focus).toHaveBeenCalledTimes(2);
+    });
+
+    it('unifies Erweiterte Filter without Filterregeln and guides missing name or condition on Save (f2-01/f2-04)', async () => {
+        expect(t).not.toContain('Filterregeln');
+        expect(t).toContain('{{ labels.filter }}');
+        expect(t).toContain('data-testid="wf-name-error"');
+        expect(t).toContain('data-testid="wf-conditions-error"');
+        expect(t).toContain('data-testid="wf-value-error"');
+        expect(t).toContain(':disabled="s.busy || !s.specLoaded"');
+
+        const { c, calls } = make([ok({ items: [] })]);
+        await c.load();
+        const focused = [];
+        const self = {
+            controller: c,
+            s: c.state,
+            get nameError() { return WorklistFiltersPanel.computed.nameError.call(this); },
+            get invalidConditionIndex() { return WorklistFiltersPanel.computed.invalidConditionIndex.call(this); },
+            $nextTick: async () => {},
+            $el: { querySelector: (sel) => ({ focus: () => focused.push(sel) }) },
+        };
+
+        // Missing name: refuses without request and focuses #wf-name.
+        expect(await WorklistFiltersPanel.methods.saveDraft.call(self, false)).toBe(false);
+        expect(c.state.error).toBe('name_required');
+        expect(focused.at(-1)).toBe('#wf-name');
+
+        // Name given, 0 conditions: refuses without silent save and focuses add-condition.
+        c.state.draft.name = 'Mein Filter';
+        expect(await WorklistFiltersPanel.methods.saveDraft.call(self, false)).toBe(false);
+        expect(c.state.error).toBe('condition_required');
+        expect(focused.at(-1)).toBe('[data-testid="add-condition"]');
+
+        // Condition added with empty value: clears condition_required, then focuses #wf-v0 on save.
+        c.addCondition();
+        expect(c.state.error).toBeNull();
+        expect(await WorklistFiltersPanel.methods.saveDraft.call(self, false)).toBe(false);
+        expect(c.state.error).toBe('bad_value');
+        expect(self.invalidConditionIndex).toBe(0);
+        expect(focused.at(-1)).toBe('#wf-v0');
+        expect(calls).toHaveLength(1);
     });
 });

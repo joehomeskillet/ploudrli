@@ -1,8 +1,8 @@
-# CC-07 – Abschlussbericht Design-Auftrag (Entwurf)
+# CC-07 – Abschlussbericht Design-Auftrag
 
-**Stand:** 4. Dezember 2026 · **Manifest:** 1.1 («flach») · **Basis:** `48448559e` (`integrate/batch-20261204g`) · **Status:** Entwurf. Keine Produktiv- oder Release-Freigabe.
+**Stand:** 4. Dezember 2026, nachgeführt auf `f943a2a85` (`fork/dev`, Integration Batch 8) · **Manifest:** 1.1 («flach») · **Status:** Nachführung. Keine Produktiv- oder Release-Freigabe.
 
-Quellen sind Commits, `docs/design/`, `scripts/design/`, `clinic-spec/` und die Arbeitsberichte in den lokalen Worktrees (`.wp/`, nicht eingecheckt). Zahlen aus früheren Läufen gelten für den dort genannten Stand.
+Quellen sind Commits, `docs/design/`, `scripts/design/`, `clinic-spec/` und die Arbeitsberichte in den lokalen Worktrees (`.wp/`, nicht eingecheckt). Zahlen aus früheren Läufen gelten für den dort genannten Stand. Was auf einem anderen Branch liegt und noch nicht in `fork/dev` ist, steht ausdrücklich als solches.
 
 ## 1. Ergebnis je Auftrag
 
@@ -13,8 +13,9 @@ Quellen sind Commits, `docs/design/`, `scripts/design/`, `clinic-spec/` und die 
 | CC-03 Tokens und Komponenten | Token-Ergänzungen (CC-03a); flache Reiter, freistehendes Logo, flaches Konto, Verwaltungs-Reiter (CC-03b bis d). | `95662dedc` feat(design): Overlay-Tokens fuer Geometrie und Typografie (CC-03a); `1cf68a3ee` feat(design): flat components and seven desktop states (CC-03b..d, CC-05a..f) |
 | CC-04 Gates | `design:tokens`, `design:lint`, `test:design`, gerenderter Audit mit Gegenbeispielen. | `b806df832`, `22f566aa7` |
 | CC-05 Desktop-Ansichten | Flache Zeilentitel, eine Hauptaktion je Kontext, Schriftboden 14 px, Fokusring 3 px; leere Rubriken zeigen «In der Quelle nicht genannt». | `1cf68a3ee` |
-| CC-06 Review und Polish | Runde 1 erledigt: Review durch agy am Code-Diff mit 3 Befunden (Diktatleiste, Checkbox-Spalte, Filtereditor), dazu Polish und Korrekturen. Runde 2 und 3 offen. | `cd8279d9f` fix(design): Filter-Chip, Select-Kontrast, Sortierung und Status-Punkt; `a05c0d99d` fix(design): Diktatleiste umbrechen, Checkbox-Spalte und Filtereditor in schmalen Fenstern; `98d80bb02` fix(design): Browser-Regressionen und veraltete Prüfungen korrigieren |
+| CC-06 Review und Polish | Runde 1 erledigt: Review durch agy am Code-Diff mit 3 Befunden (Diktatleiste, Checkbox-Spalte, Filtereditor), dazu Polish und Korrekturen. Runde 2: Bericht und Fixes auf `dev`. Runde 3: Bericht und Fixes liegen vor, aber noch nicht auf `dev` (Abschnitt 5). | Runde 1: `cd8279d9f`, `a05c0d99d`, `98d80bb02`. Runde 2: `9d7d45505`, `7f1d1a266`. Runde 3: `9b402906c`, `1e2fdc8ef`, `0237f3457` (nur Integration Batch 9) |
 | Integration Batch 6 | Design-Branch zusammengeführt, Handy-Rekorder bei grosser Schrift scrollbar. | `3c522c801` Merge branch 'feat/design-manifest-v1' into integrate/batch-20261204f; `9d247b605` fix(clinic): Handy-Rekorder bei grosser Schrift scrollbar halten |
+| Integration Batch 8 | Token-Pakete und der CSS-Abbau sind auf `dev` (`f943a2a85`). | `48aeb021a` integrate: refresh the clinic-spec build manifest for batch 8; `1644022a5`, `100908174`, `54b9f93cb`, `f943a2a85` (Abschnitt 4) |
 
 ## 2. Prüfungen mit tatsächlichem Ergebnis
 
@@ -36,7 +37,9 @@ Quellen sind Commits, `docs/design/`, `scripts/design/`, `clinic-spec/` und die 
 | Batch 6 | Pytest der berührten Testdateien / Paketvalidator | 109 bestanden / passed, 2197 Prüfungen |
 | Batch 6 | `design:lint --base=fork/dev` (`9757885eb`) | rot, 253 Befunde auf dem gesamten Integrationsdiff |
 
-### 2.2 Für diesen Bericht ausgeführt (Basis `48448559e`)
+### 2.2 Für den Entwurf ausgeführt (Basis `48448559e`)
+
+Diese Läufe gehören zum Entwurf und wurden für diese Nachführung nicht wiederholt.
 
 | Befehl | Ergebnis |
 |---|---|
@@ -49,7 +52,7 @@ Quellen sind Commits, `docs/design/`, `scripts/design/`, `clinic-spec/` und die 
 
 Nicht ausgeführt: volle Pytest-Suite, serielle Klinik-Suite, Release-Runner, Staging-Abnahme.
 
-Batch 7: Gate 3 meldete laut Korrekturauftrag `6 failed, 13564 passed`. Auf `integrate/batch-20261204g` liegt danach `920df0d54` (Arbeitsliste und Freigabe-Regeln). Dieser Commit ist nicht in der Basis dieses Berichts; ein grünes Gate dazu ist hier nicht belegt.
+Batch 7: Gate 3 meldete laut Korrekturauftrag `6 failed, 13564 passed`. Auf `integrate/batch-20261204g` liegt danach `920df0d54` (Arbeitsliste und Freigabe-Regeln). Dieser Commit ist inzwischen in `fork/dev`; ein grünes Gate dazu ist hier nicht belegt.
 
 ## 3. Freigaben und Entscheide
 
@@ -66,6 +69,7 @@ Batch 7: Gate 3 meldete laut Korrekturauftrag `6 failed, 13564 passed`. Auf `int
 | Wortschatz-Hinweis statt Fenster | `2b0d240a1` feat(clinic): Wortvorschläge als Hinweis statt Fenster nach dem Beenden |
 | OpenCloud-Speichern vor der Freigabe erlaubt, mit Hinweis | `06abc88df` fix(clinic): OpenCloud-Speichern vor der Freigabe nur kennzeichnen |
 | «Nicht künstlich einsperren»: informieren statt sperren | Grundsatz im Auftrag zum OpenCloud-Paket; fachlich verlangte Bindungen und Rechte bleiben |
+| Dialogstandard OpenCloud | Auftrag auf `feat/dialog-standard-opencloud`; der Branch hat noch keinen eigenen Commit über `f943a2a85` hinaus |
 
 Die UX-Entscheide stützen sich auf den Persona-Lauf `clinic-spec/evidence/persona/2026-12-04-b6/`. Er ist ein Ersatzlauf mit Claude, kein Test mit echten Personen. Aus demselben Lauf: `b45d1eade` fix(clinic): Rückfrage vor neuem Einmalcode, Zeilenknopf «Neues Passwort». Weitere Korrekturen danach: `58a8cd03e` (Statusspalte), `b141ef721` (Handy-Konto rund), `183c8b274` (Kontozeilen-Knöpfe).
 
@@ -89,54 +93,82 @@ Spätere Anpassungen an Browser- und Specificity-Tests in `98d80bb02` (Beschrift
 
 ## 4. Designschuld
 
-### 4.1 Zähler der Basis (`scripts/design/token-baseline.json`)
+### 4.1 Zähler auf `fork/dev` (`scripts/design/token-baseline.json`, `f943a2a85`)
 
-Gezählt werden Zeilen je Datei und Regel. Die Zahlen dürfen nur sinken. `design:tokens` meldet auf `48448559e` bereits 9 Verbesserungen, die Datei zeigt also Obergrenzen.
+Gezählt werden Zeilen je Datei und Regel. Die Zahlen dürfen nur sinken. Die Summe der Datei ist 1750, gerechnet aus den fünf Rohwertarten je Datei. Der Entwurf nannte die Obergrenze 3201 bei Einführung von CC-04. `1644022a5` schreibt die Basis nach Batch 8 neu und nennt im Betreff 1811; die Datei auf `dev` liegt danach tiefer, weil `54b9f93cb` und `f943a2a85` die Zeile für `clinic-v8.css` nochmals gesenkt beziehungsweise um 1 Abstand erhöht haben.
 
 | Datei (`static/css/`) | Hex | Farbfunktion | Radius | Abstand | Schrift | Summe |
 |---|---:|---:|---:|---:|---:|---:|
-| `styles.css` | 399 | 128 | 94 | 254 | 108 | 983 |
-| `clinic-v8.css` | 87 | 5 | 96 | 337 | 201 | 726 |
-| `themes/workspace.css` | 71 | 40 | 12 | 141 | 52 | 316 |
-| `themes/focus.css` | 49 | 7 | 34 | 89 | 36 | 215 |
-| `themes/classic.css` | 52 | 24 | 31 | 59 | 47 | 213 |
-| `themes/cards.css` | 44 | 39 | 5 | 82 | 16 | 186 |
-| `phone.css` | 7 | 11 | 10 | 92 | 58 | 178 |
-| `themes/desk.css` | 33 | 5 | 12 | 39 | 52 | 141 |
-| `primitives.css` | 4 | 44 | 9 | 22 | 26 | 105 |
-| `queue.css` | 0 | 3 | 5 | 33 | 23 | 64 |
-| `clinic-login.css` | 0 | 2 | 0 | 20 | 6 | 28 |
-| `clinic-lists.css` | 0 | 1 | 4 | 7 | 3 | 15 |
-| `clinic-errors.css` | 0 | 4 | 0 | 2 | 6 | 12 |
-| `loading.css` | 7 | 2 | 0 | 2 | 1 | 12 |
-| `clinic-admin.css` | 0 | 1 | 0 | 5 | 1 | 7 |
-| **Total** | **753** | **316** | **312** | **1184** | **636** | **3201** |
+| `styles.css` | 326 | 78 | 52 | 157 | 58 | 671 |
+| `clinic-v8.css` | 0 | 5 | 4 | 170 | 31 | 210 |
+| `themes/workspace.css` | 71 | 37 | 4 | 42 | 10 | 164 |
+| `themes/focus.css` | 49 | 7 | 16 | 52 | 23 | 147 |
+| `themes/classic.css` | 52 | 24 | 11 | 28 | 22 | 137 |
+| `themes/cards.css` | 40 | 32 | 4 | 33 | 3 | 112 |
+| `primitives.css` | 4 | 27 | 3 | 19 | 23 | 76 |
+| `themes/desk.css` | 31 | 5 | 4 | 12 | 21 | 73 |
+| `phone.css` | 0 | 11 | 1 | 44 | 13 | 69 |
+| `queue.css` | 0 | 3 | 5 | 20 | 15 | 43 |
+| `clinic-login.css` | 0 | 2 | 0 | 10 | 2 | 14 |
+| `clinic-errors.css` | 0 | 4 | 0 | 2 | 5 | 11 |
+| `loading.css` | 6 | 2 | 0 | 2 | 0 | 10 |
+| `clinic-lists.css` | 0 | 1 | 1 | 4 | 1 | 7 |
+| `clinic-admin.css` | 0 | 1 | 0 | 4 | 1 | 6 |
+| **Total** | **579** | **239** | **105** | **599** | **228** | **1750** |
 
 CSS, das als Zeichenkette in JS-Modulen steht, erfasst der Token-Check nicht.
 
-### 4.2 Laufende Token-Pakete
+### 4.2 Abbau seit dem Entwurf
 
-Keines ist in der Basis enthalten. Neue Zählerstände werden erst nach der Integration geführt.
-
-| Paket / Branch | Stand |
+| Beleg | Stand |
 |---|---|
-| `chore/legacy-css-ballast` (DEBT-LEGACY-CSS) | in Arbeit, Gates im Bericht noch nicht eingetragen |
-| `chore/tokens-primitives` | in Arbeit |
-| `chore/tokens-v8-part-a` | in Arbeit |
-| `chore/tokens-hosted-css` (DEBT-HOSTED-CSS) | in Arbeit |
-| `chore/tokens-v8-part-b` | in Arbeit: Commit `7fe988a5d` gemeldet, nicht integriert |
-| `chore/tokens-login-lists-admin` | in Arbeit: Commit `5dcd14067` gemeldet, nicht integriert |
-| `chore/tokens-phone-css` | in Arbeit: Commit `72833b17a` gemeldet, nicht integriert |
+| `100908174` fix(clinic): entferne ungenutzte Speakr-CSS-Regeln | 3881 Zeilen gelöscht, 268 hinzugefügt, in `styles.css`, den fünf Theme-Dateien und `queue.css` |
+| `1644022a5`, `54b9f93cb`, `4bcb7c283`, `5ec766ce7`, `5dcd14067`, `72833b17a` | Rohwerte auf Tokens; alle sechs Commits sind in `fork/dev` |
+| `54b9f93cb` fix(clinic): Design-Lint für Batch 8 bereinigen | Commit auf `dev`; der letzte ausgeführte Lint mit 0 Befunden im Bericht ist der Lauf gegen `a44401a91` (Abschnitt 2.2). Ein neuer Lauf für `f943a2a85` fehlt hier |
+| Token-Pakete aus dem Entwurf | nicht mehr «in Arbeit»: ihre Commits liegen auf `dev` |
 
-## 5. Offene Punkte
+## 5. CC-06 Runde 2 und Runde 3
+
+### 5.1 Runde 2
+
+Bericht: `clinic-spec/evidence/design/cc06-round2.md`, Commit `9d7d45505`, auf `dev`. Geprüft wurde der gerenderte Stand `a44401a91`. Fünf Befunde: 1 Blocker (zwei dominante Bordeaux-/Rosé-Aktionen in der Diktatansicht), 3 Major (Konto im mobilen Recorder als Rechteckkasten, Karte in Karte, sechs gleich breite Filter), 1 Minor (Arbeitslistentabelle).
+
+Fixes: `7f1d1a266` fix(clinic): Befunde 1, 3, 4 und 5 aus CC-06 Runde 2 beheben, Branch `fix/cc06-round2`, auf `dev`. Befund 2 (rundes Handy-Konto) war schon in `b141ef721` behoben. Die Runde-3-Prüfung bestätigt die Wirkung (Abschnitt 5.2).
+
+### 5.2 Runde 3
+
+Bericht: `clinic-spec/evidence/design/cc06-round3.md` auf Branch `docs/cc06-review-r3`, Commit `9b402906c`. Geprüft wurde `f943a2a85`. **Designurteil FAIL.** Fünf neue Befunde, darunter ein Blocker. Von den fünf Befunden aus Runde 2 sind vier behoben und einer teilweise behoben. Mit Runde 3 endet der vereinbarte Reviewzyklus; die Designabnahme bleibt offen. Die Datei ist nicht auf `dev`.
+
+Neue Befunde:
+
+| Nr. | Schwere | Befund |
+|---|---|---|
+| 1 | Blocker | Aktive Sammelausgabe im Dunkelmodus kaum lesbar: weisse Schrift auf fast weisser Füllung, gemessen 1,08:1 (DM-18) |
+| 2 | Major | Versandhinweis läuft bei 200 % Schrift über die Aufnahmekarte (DM-17) |
+| 3 | Major | Benutzerverwaltung hebt «Neue Aufnahme» statt der Kontoaktion hervor (DM-06, DM-08) |
+| 4 | Major | «Aufnahme starten» kündigt den Start schon in der Vorbereitung an (DM-14) |
+| 5 | Minor | Der Arbeitsstand «Zu schreiben» wechselt die Farbe zwischen den Ansichten (DM-08) |
+
+Runde 2 aus Sicht dieses Berichts: Befunde 1 bis 4 behoben, Befund 5 teilweise (Titel und Kennung bündig, Dauer rechtsbündig, «Diktiert von» und «Erstellt» einzeilig; «Vorschau» und «Kennung» weiter unter dem Titel, Zeile rund 191 px).
+
+Fixes, noch nicht auf `dev`:
+
+| Branch | Commit | Deckt laut Commit und Test |
+|---|---|---|
+| `fix/cc06-round3-a` | `1e2fdc8ef` fix(clinic): behebe die Designbefunde aus CC-06 Runde 3 | Befund 3 (Kontoaktion einzig im Markenakzent), Befund 4 («Neue Aufnahme» bis zur Vorbereitung, «Aufnahme starten» erst am Mikrofon), Befund 5 (eine Farbe für «Zu schreiben») und den offenen Rest von Runde 2 Befund 5 (Aktionen neben dem Titel, kurze Zuständigkeit einzeilig, Zeile höchstens 156 px). Der Blocker Kontrast ist in diesem Commit nicht durch einen eigenen Test belegt |
+| `fix/cc06-round3-b` | `0237f3457` fix(mobile): keep the dispatch hint inside the purpose cards at 200 % type (CC-06 R3 finding 2) | Befund 2, mit Browsertest gegen den Kartenrand |
+
+Beide Commits sind Vorfahren von `integrate/batch-20261204i` (`ecf32cdc4` im Worktree `integrate-b9`). `fork/dev` ist `f943a2a85`; Batch 9 ist noch nicht nach `dev` integriert.
+
+## 6. Offene Punkte
 
 | Punkt | Stand |
 |---|---|
-| CC-06 Runde 2 (gerenderter Stand, höchstens 5 Befunde) | Auftrag auf `docs/cc06-review-r2` erteilt, noch kein Ergebnis-Commit |
-| CC-06 Runde 3 | offen; Rahmen: höchstens 3 Runden |
-| Echte Geräteabnahme iPhone M1 bis M6 (`UX-HANDY-A1` bis `A4` in `clinic-spec/planning/backlog.json`) | offen, nicht ausgeführt |
-| Alte Lint-Befunde | Vor der Integration 211 gegen die damalige Basis `fork/dev` (192 gegen `15a1f75df`, 253 auf dem Integrationsdiff Batch 6). Heute 0 gegen `fork/dev` = `a44401a91`, weil der Lint nur neu hinzugefügte Zeilen prüft. Die Altlast ist damit nicht behoben; sie wird über die Token-Pakete abgebaut. |
-| Karten-Umbruch der Arbeitsliste (aus `a05c0d99d`) | Kopfzeile zweizeilig mit ungleich breiten Flächen, Titel und Mikrofon-Symbol versetzt; bei 1024 und 900 px steht «In Arbeitsliste anzeigen» auf eigener Zeile. Spätere Behebung nicht belegt. |
+| CC-06 Runde 3 | Bericht `FAIL` und beide Fix-Branches liegen vor, Integration Batch 9 noch nicht auf `dev` (Abschnitt 5.2). Der Blocker Kontrast hat in `1e2fdc8ef` keinen eigenen Testbeleg |
+| Echte Geräteabnahme iPhone M1 bis M6 | offen, nicht ausgeführt. `UX-HANDY-A1` bis `UX-HANDY-A4` in `clinic-spec/planning/backlog.json` stehen auf `not_started`; dieser Bericht setzt sie nicht auf `passed` |
+| Admin-Blueprints | Neuer Owner-Auftrag, in Arbeit auf `feat/admin-blueprints`: `70086f328` docs(admin): Bestand gegen Admin-Blueprints abgleichen (AWP-01), Datei `docs/design/admin/IST_ABGLEICH.md`, keine Produktänderung, nicht auf `dev` |
+| Design-Lint auf `f943a2a85` | nicht neu ausgeführt. Der belegte Lauf mit 0 Befunden gilt für `a44401a91` (Abschnitt 2.2). Der Lint prüft nur neu hinzugefügte Zeilen; die Altlast von 1750 Rohwerten bleibt |
+| Karten-Umbruch der Arbeitsliste (aus `a05c0d99d`) | Kopfzeile zweizeilig mit ungleich breiten Flächen, Titel und Mikrofon-Symbol versetzt; bei 1024 und 900 px steht «In Arbeitsliste anzeigen» auf eigener Zeile. Spätere Behebung nicht belegt |
 | Handy bei 200 % Schrift und 320 × 640 | Hauptaktion nicht im ersten Bild, durch Scrollen erreichbar (Batch 6) |
-| Integration Batch 7 | grünes Gate noch zu belegen (Abschnitt 2.2) |
-| Staging-Abnahme der Basis `48448559e` | nicht belegt |
+| Staging-Abnahme der Basis `f943a2a85` | nicht belegt |
+| Volle Pytest-Suite, serielle Klinik-Suite, Release-Runner | nicht ausgeführt |

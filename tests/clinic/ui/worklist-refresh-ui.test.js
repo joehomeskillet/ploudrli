@@ -7,6 +7,7 @@ import {
     ClinicWorklistRefresh,
     fetchRecordingChanges,
     formatLastUpdate,
+    startWorklistBadge,
     useWorklistRefresh,
 } from '../../../static/js/clinic/worklist-refresh-ui.js';
 import { ROLE_STAFF } from '../../../static/js/clinic/worklist-ui.js';
@@ -39,6 +40,43 @@ describe('worklist-refresh-ui', () => {
     it('formats the last-update state in German', () => {
         expect(formatLastUpdate(null)).toBe('Noch nicht aktualisiert');
         expect(formatLastUpdate(new Date(2026, 0, 1, 9, 5, 7))).toBe('Zuletzt aktualisiert: 09:05:07');
+    });
+
+    it('updates the numeric badge, clears at zero and ignores answers after logout', async () => {
+        const late = deferred();
+        const client = mockClient();
+        client.request
+            .mockResolvedValueOnce({ outcome: 'ok', data: { count: 25 } })
+            .mockResolvedValueOnce({ outcome: 'ok', data: { count: 0 } })
+            .mockReturnValueOnce(late.promise);
+        const badge = { setAppBadge: vi.fn(), clearAppBadge: vi.fn() };
+        const session = startWorklistBadge({ client, navigator: badge, intervalMs: 1000 });
+
+        await vi.advanceTimersByTimeAsync(0);
+        expect(client.request.mock.calls[0][0]).toBe('/worklist/open-count');
+        expect(badge.setAppBadge).toHaveBeenCalledWith(25);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(badge.clearAppBadge).toHaveBeenCalledTimes(1);
+        await vi.advanceTimersByTimeAsync(1000);
+        await session.logout();
+        late.resolve({ outcome: 'ok', data: { count: 4 } });
+        await vi.advanceTimersByTimeAsync(10000);
+        expect(client.request).toHaveBeenCalledTimes(3);
+        expect(badge.clearAppBadge).toHaveBeenCalledTimes(2);
+        expect(badge.setAppBadge).toHaveBeenCalledTimes(1);
+    });
+
+    it('clears the badge on session loss and skips unsupported browsers', async () => {
+        const client = mockClient(async () => ({ outcome: 'permission', status: 401 }));
+        const badge = { setAppBadge: vi.fn(), clearAppBadge: vi.fn().mockRejectedValue(new Error('unavailable')) };
+        startWorklistBadge({ client, navigator: {} });
+        expect(client.request).not.toHaveBeenCalled();
+
+        startWorklistBadge({ client, navigator: badge, intervalMs: 1000 });
+        await vi.advanceTimersByTimeAsync(10000);
+        expect(client.request).toHaveBeenCalledTimes(1);
+        expect(badge.setAppBadge).not.toHaveBeenCalled();
+        expect(badge.clearAppBadge).toHaveBeenCalledTimes(1);
     });
 
     it('manual refresh reloads rows and shows the update time', async () => {

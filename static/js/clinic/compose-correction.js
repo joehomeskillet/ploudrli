@@ -52,6 +52,7 @@ import { createVocabularyStore, useVocabularyEntryDialog, VOCABULARY_ENTRY_DIALO
 import { FinishOptions } from './finish-options-ui.js';
 import { createWorkflowActions } from './workflow-actions-ui.js';
 import { showToast } from '../modules/utils/toast.js';
+import { confirmDialog } from '../modules/utils/dialogs.js';
 
 export const COMPOSE_CORRECTION_VERSION = 1;
 
@@ -99,7 +100,10 @@ export function resolveClinicOpenTarget(payload, context) {
         && !(ctx.view === 'clinic-recording' && isAuthor)) {
         return { surface: 'details', dictationId: id, openMode: null };
     }
-    return { surface: 'correction', dictationId: id, openMode: typistOpenMode(payload, mode) };
+    const openMode = typistOpenMode(payload, mode);
+    // Keep correction tools available after an explicit lease acquisition.
+    return { surface: 'correction', dictationId: id,
+        openMode: openMode === 'correction' && payload.readOnly === true ? 'correction-read' : openMode };
 }
 
 function typistOpenMode(payload, mode) {
@@ -218,6 +222,8 @@ export const TEXT = Object.freeze({
     reviewDraft: 'Geänderte Stelle zuerst speichern.',
     lease: 'Bearbeitungsstatus',
     save: 'Speichern',
+    // Plain name for the vocabulary proposal. The action still marks the selection for later review.
+    proposeWord: 'Wort merken',
     saveSection: 'Speicherstand',
     resume: 'Zur gespeicherten Position springen',
     mode: 'Korrekturmodus',
@@ -918,7 +924,11 @@ export function createCorrectionViewController(options) {
             if (!format) throw new Error('Wählen Sie eine Datei mit der Endung .sdict, .rtf oder .txt.');
             const replacement = format === 'sdict' ? 'Text und Ton' : 'den Text (der bisherige Ton bleibt)';
             const warning = editor.dirty.value ? ' Nicht gespeicherte Änderungen gehen verloren.' : '';
-            if (!(opts.confirm || globalThis.confirm)('Diese Datei ersetzt ' + replacement + ' im offenen Diktat.' + warning + ' Datei öffnen?')) {
+            const ask = opts.confirm || ((message) => confirmDialog({
+                title: 'Datei öffnen', message, confirmLabel: 'Datei öffnen', cancelLabel: 'Abbrechen', danger: !!warning,
+                initialFocus: 'cancel',     // the file replaces the open text
+            }));
+            if (!await ask('Diese Datei ersetzt ' + replacement + ' im offenen Diktat.' + warning + ' Datei öffnen?')) {
                 return 'Öffnen abgebrochen.';
             }
             const version = await sessionVersion();
@@ -1503,6 +1513,7 @@ const LOCAL_CSS = `
 .v8-ui .editor-page .shortcut-list dd{min-width:0}
 .v8-ui .editor-page .shortcut-popover .popover-heading button{min-width:var(--ui-touch-min);min-height:var(--ui-touch-min)}
 .v8-ui .editor-page .live-inline-status .button{min-height:32px;padding:5px var(--ui-space-3);font-size:var(--ui-label-min)}
+.v8-ui .editor-page .live-inline-status :is([data-action="acquire"],[data-testid="take-and-write"]){font-size:var(--ui-font-control-scalable)}
 .v8-ui .editor-page .vocab-hint{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ui-space-2);padding:var(--ui-space-2) var(--ui-space-4);border-bottom:1px solid var(--line);background:var(--surface);color:var(--v8-text);font-size:var(--ui-font-control-scalable)}
 .v8-ui .editor-page .vocab-hint .button{min-height:var(--ui-touch-min);min-width:var(--ui-touch-min);border-color:var(--ui-input-border-strong);font-size:inherit}
 .v8-ui .editor-page .vocab-hint .button:focus-visible{outline:var(--ui-focus-width) solid var(--ui-focus);outline-offset:var(--ui-focus-offset)}
@@ -2495,14 +2506,14 @@ export const CorrectionBody = {
                       @sent="onReportSent" @again="leaveSentReport(true)" @overview="leaveSentReport(false)" @later="sendLater" />
   <p v-if="closeMessage" role="alert" class="note editor-close-error" :style="box('error')">{{ closeMessage }}</p>
   <p class="sr-only" id="ccv-keys">{{ TEXT.keys }}</p>
-  <dialog ref="reloadDialog" class="v8-page pool-dialog" aria-labelledby="ccv-reload-title"
-          aria-describedby="ccv-reload-message" style="background:var(--surface)" @close="finishReloadPrompt" @keydown.stop>
-    <h2 id="ccv-reload-title" class="mb-2 font-semibold text-lg">Text neu laden?</h2>
-    <p id="ccv-reload-message">Wenn Sie neu laden, wird Ihr Text durch den zuletzt gespeicherten Stand ersetzt.</p>
-    <form method="dialog" class="mt-4 flex flex-wrap gap-2">
-      <button type="submit" value="cancel" class="button primary focus-visible:!outline-ui-text" style="min-height:48px" autofocus>Weiter bearbeiten</button>
-      <button type="submit" value="reload" class="button focus-visible:!outline-ui-text" style="min-height:48px">Änderungen verwerfen und neu laden</button>
-    </form>
+  <dialog ref="reloadDialog" class="clinic-dialog" aria-labelledby="ccv-reload-title"
+          aria-describedby="ccv-reload-message" @close="finishReloadPrompt" @keydown.stop>
+    <header class="clinic-dialog__head"><div class="clinic-dialog__titles"><h2 id="ccv-reload-title" class="clinic-dialog__title">Text neu laden?</h2></div></header>
+    <div class="clinic-dialog__body"><p id="ccv-reload-message">Wenn Sie neu laden, wird Ihr Text durch den zuletzt gespeicherten Stand ersetzt.</p></div>
+    <form method="dialog" class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+      <button type="submit" value="reload" class="button danger">Änderungen verwerfen und neu laden</button>
+      <button type="submit" value="cancel" class="button accent" autofocus>Weiter bearbeiten</button>
+    </div></form>
   </dialog>
   <p v-if="reloadBusy || reloadMessage" role="status" data-testid="reload-status" class="note">{{ reloadBusy ? 'Aktueller Text wird geladen …' : reloadMessage }}</p>
 
@@ -2546,7 +2557,7 @@ export const CorrectionBody = {
 
     <div v-if="openMode !== 'player' && ready && canEdit" class="correction-vocabulary">
       <button type="button" class="button secondary" :style="FOCUS" :aria-disabled="vocabularyPending"
-              data-testid="propose-vocabulary" @click="proposeVocabulary">Vokabular vormerken</button>
+              data-testid="propose-vocabulary" @click="proposeVocabulary">{{ TEXT.proposeWord }}</button>
       <span role="status" :data-testid="vocabularyFeedback && !vocabularyFeedback.error ? 'vocabulary-feedback' : null">{{ vocabularyPending ? 'Die Stelle wird vorgemerkt …' : vocabularyFeedback && !vocabularyFeedback.error ? vocabularyFeedback.message : '' }}</span>
       <span role="alert" :data-testid="vocabularyFeedback?.error ? 'vocabulary-feedback' : null">{{ vocabularyFeedback?.error ? vocabularyFeedback.message : '' }}</span>
     </div>
@@ -2647,7 +2658,7 @@ export const CorrectionBody = {
         <div class="editorbar symbol-toolbar" role="toolbar" :aria-label="TEXT.toolbar" data-testid="toolbar">
           <div class="toolbar-group">
             <span class="tool-wrap" v-tip="{ label: TEXT.undo, keys: undoKeys() }"><button type="button" class="icon-button" :style="FOCUS" :aria-label="TEXT.undo"
-                    :aria-disabled="historyState.canUndo ? null : 'true'" data-tool="undo" @click="historyAction('undo')"><UiIcon name="undo" /></button></span>
+                    :aria-disabled="historyState.canUndo ? null : 'true'" data-tool="undo" @click="historyAction('undo')"><UiIcon name="undo" /><span class="tool-caption">{{ TEXT.undo }}</span></button></span>
             <span class="tool-wrap" v-tip="{ label: TEXT.redo, keys: redoKeys() }"><button type="button" class="icon-button" :style="FOCUS" :aria-label="TEXT.redo"
                     :aria-disabled="historyState.canRedo ? null : 'true'" data-tool="redo" @click="historyAction('redo')"><UiIcon name="redo" /></button></span>
           </div>
@@ -2701,7 +2712,7 @@ export const CorrectionBody = {
                     :aria-expanded="String(shortcutsOpen)" data-tool="shortcuts" @click="shortcutsOpen = !shortcutsOpen; closeChoice(undefined, true)"><UiIcon name="keyboard" /></button></span>
             <span class="tool-wrap" v-tip="{ label: TEXT.save, keys: 'Strg/Cmd+S' }"><button type="button" class="icon-button save-button" :class="{ 'has-changes': dirty }" :style="FOCUS"
                     :aria-label="dirty ? TEXT.saveDirty : TEXT.save"
-                    :disabled="saveState === 'saving' || saveState === 'saved' || Boolean(fileAction)" data-testid="save" @click="c.save()"><UiIcon name="save" /></button></span>
+                    :disabled="saveState === 'saving' || saveState === 'saved' || Boolean(fileAction)" data-testid="save" @click="c.save()"><UiIcon name="save" /><span class="tool-caption">{{ TEXT.save }}</span></button></span>
           </div>
         </div>
 

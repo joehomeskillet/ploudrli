@@ -73,7 +73,7 @@ HELP_LOOK = """() => {
     const lum = (c) => { const [r, g, b] = c.slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
     const contrast = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
     const style = (el) => getComputedStyle(el);
-    const panel = document.querySelector('[data-app-dialog] .modal-panel');
+    const panel = document.querySelector('dialog[data-app-dialog]');
     const surface = over(rgba(style(panel).backgroundColor), [255, 255, 255, 255]);
     const help = document.querySelector('[data-shortcut-help]');
     const key = help.querySelector('kbd');
@@ -88,7 +88,7 @@ HELP_LOOK = """() => {
         keyBorder: parseFloat(style(key).borderTopWidth),
         panel: { left: box.left, top: box.top, right: box.right, bottom: box.bottom },
         columns: new Set([...help.querySelectorAll('[data-shortcut-group]')].map((g) => Math.round(g.getBoundingClientRect().left))).size,
-        sideways: help.closest('.modal-body').scrollWidth - help.closest('.modal-body').clientWidth,
+        sideways: help.closest('.clinic-dialog__body').scrollWidth - help.closest('.clinic-dialog__body').clientWidth,
     };
 }"""
 

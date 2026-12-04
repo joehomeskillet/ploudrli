@@ -19,9 +19,9 @@ from src.clinic.acceptance_policy import AcceptanceLedger, PolicyError, SCOPE_DI
 from src.clinic.asr_silence import NO_SPEECH
 from src.clinic.config import client_profile
 from src.clinic.original_audio_output import export_allowed
-from src.clinic.models import ClinicDictation, ClinicOriginal
+from src.clinic.models import ClinicContextRevision, ClinicDictation, ClinicOriginal
 from src.clinic.pools import ClinicAuthorPool, ClinicPoolRoute, ClinicStaffPool
-from src.clinic.routes_workflow import PERM_SKIP_ASR, recipient_audience
+from src.clinic.routes_workflow import PERM_METADATA, PERM_SKIP_ASR, recipient_audience
 from src.clinic.web_ingest import recognition_disabled, source_recording_link
 from src.clinic.worklist_entries import stamp
 from src.database import db
@@ -63,9 +63,22 @@ _ACTIONS = {
 _REQUIRED_TARGET = {'submit': workflow.TO_ACCEPT, 'release': workflow.DONE}
 
 
+def _release_missing(head, audio_id: str | None, context_id: str | None, trusted_context) -> list[str]:
+    """Codes of the versions finalize would refuse to bind (clinic-spec 6); empty means complete."""
+    missing = []
+    if audio_id is None:
+        missing.append('audio')
+    if head is None or head.kind != revisions.KIND_HUMAN:
+        missing.append('reviewed_text')
+    context = None if context_id is None else db.session.get(ClinicContextRevision, context_id)
+    if context is None or (trusted_context is not None and trusted_context(context) is not True):
+        missing.append('case_context')
+    return missing
+
+
 def _capabilities(user: User, dictation: ClinicDictation, flow, snap: dict,
                   authorize: Callable[[User, str, ClinicDictation], bool], acceptance_policy=None,
-                  *, include_delete_request: bool = False) -> dict:
+                  *, include_delete_request: bool = False, trusted_context=None) -> dict:
     """Allowed workflow actions, their target status and the revision binding for the caller."""
     if flow is None:
         return dict(allowed_actions=[], transitions={}, binding={})
@@ -100,7 +113,14 @@ def _capabilities(user: User, dictation: ClinicDictation, flow, snap: dict,
             original_version_id=audio_id,
             transcript_revision_id=head.id, context_revision_id=snap['current_context_revision_id'],
             document_type='report', mode='PLATFORM_REVIEWED_KIS_DRAFT', text_sha256=head.normalised_text_hash)
-    return dict(allowed_actions=allowed, transitions=transitions, binding=binding)
+    extra = {}
+    if 'release' in allowed:
+        extra['release_missing'] = _release_missing(head, audio_id, snap['current_context_revision_id'],
+                                                    trusted_context)
+        # Same rights as POST .../context (routes_context).
+        extra['can_capture_context'] = (authorize(user, 'history', dictation) is True
+                                        and authorize(user, PERM_METADATA, dictation) is True)
+    return dict(allowed_actions=allowed, transitions=transitions, binding=binding, **extra)
 
 
 def _person(user_id: int | None) -> dict | None:
@@ -127,6 +147,7 @@ def create_blueprint(
     dictation_snapshot: Callable[[ClinicDictation], dict],
     acceptance_policy=None,
     include_delete_request: bool = False,
+    trusted_context: Callable[[ClinicContextRevision], bool] | None = None,
 ) -> Blueprint:
     """Mount with the trusted session channel and the current object policy.
 
@@ -278,7 +299,7 @@ def create_blueprint(
             **draft_fields,
             **deletion_extra,
             **_capabilities(current_user, dictation, flow, snap, authorize, acceptance_policy,
-                            include_delete_request=include_delete_request),
+                            include_delete_request=include_delete_request, trusted_context=trusted_context),
         )
 
     @bp.get('/api/clinic/v1/dictations/<uuid:dictation_id>/review')
@@ -292,7 +313,7 @@ def create_blueprint(
             abort(404)
         snap = dictation_snapshot(dictation)
         capabilities = _capabilities(current_user, dictation, flow, snap, authorize, acceptance_policy,
-                                     include_delete_request=include_delete_request)
+                                     include_delete_request=include_delete_request, trusted_context=trusted_context)
         binding = capabilities.pop('binding')
         audit.record('recording.content.read', recording_id=dictation.recording_id,
                      actor_kind='session', actor_user_id=current_user.id, details={'part': 'review'})

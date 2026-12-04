@@ -1,3 +1,9 @@
+/** Label for the saved dispatch target shown in details and assignment. */
+export function routingTargetName(target, poolNames = []) {
+    if (target?.mode === 'all_eligible') return poolNames.join(', ') || 'Sekretariat';
+    return typeof target?.label === 'string' ? target.label : '';
+}
+
 /** W13: only the server's candidate response authorizes the assignment UI. */
 export function createAssignment({ client, dictationId, currentUser = {}, reactive = (v) => v, onAssigned = () => {} }) {
     const state = reactive({ allowed: false, candidates: [], query: '', selected: '', busy: false, error: '', message: '', etag: null, target: '' });
@@ -15,7 +21,9 @@ export function createAssignment({ client, dictationId, currentUser = {}, reacti
             state.allowed = candidates.status === 200 && candidates.outcome === 'ok' && Array.isArray(candidates.data);
             state.candidates = state.allowed ? candidates.data : [];
             state.etag = detail.outcome === 'ok' ? detail.data?.etag : null;
-            state.target = detail.outcome === 'ok' && detail.data?.routing_target?.label ? detail.data.routing_target.label : '';
+            const data = detail.outcome === 'ok' ? detail.data : null;
+            const pools = Array.isArray(data?.staff_pools) ? data.staff_pools.map((p) => p.name).filter(Boolean) : [];
+            state.target = routingTargetName(data?.routing_target, pools);
         } catch {
             if (seen === generation) state.error = 'Die Zuweisung konnte nicht geladen werden.';
         }
@@ -86,28 +94,32 @@ export const AssignmentPanel = {
   <button v-if="c.canClaim()" type="button" class="secondary" :disabled="c.state.busy || !c.state.etag" @click="submit(currentUser.id)">Für mich übernehmen</button>
   <p v-if="c.state.error" role="alert">{{ c.state.error }}</p>
   <button v-if="c.state.error && !c.state.allowed" type="button" class="secondary" @click="c.load()">Neu laden</button>
-  <dialog ref="dialog" class="pool-dialog panel" :aria-labelledby="'assign-title-' + dictationId" @keydown.esc.stop.prevent="dialog.close()" @keydown.tab="keepFocus">
+  <dialog ref="dialog" class="clinic-dialog" :aria-labelledby="'assign-title-' + dictationId" @keydown.esc.stop.prevent="dialog.close()" @keydown.tab="keepFocus">
     <form @submit.prevent="submit()">
-      <div class="pool-dialog-head"><div><h2 :id="'assign-title-' + dictationId">Diktat zuweisen</h2></div></div>
-      <p class="pool-dialog-record">{{ label }}</p>
-      <p class="pool-dialog-author">Diktiert von: <strong>{{ author }}</strong></p>
-      <div style="margin-bottom: 12px">
-        <label class="pool-choice-label" :for="'assign-search-' + dictationId">Schreibkraft suchen</label>
-        <input :id="'assign-search-' + dictationId" class="input" type="search" autofocus autocomplete="off" :value="c.state.query" :disabled="c.state.busy" @input="c.search($event.target.value)">
+      <header class="clinic-dialog__head"><div class="clinic-dialog__titles"><h2 class="clinic-dialog__title" :id="'assign-title-' + dictationId">Diktat zuweisen</h2>
+        <p class="clinic-dialog__subtitle">{{ label }}</p></div></header>
+      <div class="clinic-dialog__body">
+        <p>Diktiert von: <strong>{{ author }}</strong></p>
+        <div class="clinic-dialog__field">
+          <label class="pool-choice-label" :for="'assign-search-' + dictationId">Schreibkraft suchen</label>
+          <input :id="'assign-search-' + dictationId" class="input" type="search" autofocus autocomplete="off" :value="c.state.query" :disabled="c.state.busy" @input="c.search($event.target.value)">
+        </div>
+        <div class="clinic-dialog__field">
+          <label class="pool-choice-label" :for="'assign-choice-' + dictationId">Schreibkraft</label>
+          <select :id="'assign-choice-' + dictationId" class="select" v-model="c.state.selected" :disabled="c.state.busy" required>
+            <option value="" disabled>Bitte auswählen</option>
+            <option v-for="person in c.choices()" :key="person.id" :value="String(person.id)">{{ person.display_name }}</option>
+          </select>
+        </div>
+        <p v-if="!c.choices().length" role="status" class="pool-dialog-hint">Keine passende Schreibkraft gefunden.</p>
+        <p v-if="!c.state.etag" class="clinic-dialog__banner">Bitte den aktuellen Stand neu laden.</p>
+        <p v-if="c.state.error" role="alert">{{ c.state.error }}</p>
       </div>
-      <label class="pool-choice-label" :for="'assign-choice-' + dictationId">Schreibkraft</label>
-      <select :id="'assign-choice-' + dictationId" class="select" v-model="c.state.selected" :disabled="c.state.busy" required>
-        <option value="" disabled>Bitte auswählen</option>
-        <option v-for="person in c.choices()" :key="person.id" :value="String(person.id)">{{ person.display_name }}</option>
-      </select>
-      <p v-if="!c.choices().length" role="status" class="pool-dialog-hint">Keine passende Schreibkraft gefunden.</p>
-      <p v-if="!c.state.etag" class="pool-dialog-hint">Bitte den aktuellen Stand neu laden.</p>
-      <p v-if="c.state.error" role="alert">{{ c.state.error }}</p>
-      <button v-if="!c.state.etag" type="button" class="secondary" @click="c.load()">Neu laden</button>
-      <div class="pool-dialog-actions">
-        <button type="button" class="secondary" @click="dialog.close()">Abbrechen</button>
-        <button type="submit" class="primary" :disabled="!c.state.allowed || !c.state.selected || !c.state.etag || c.state.busy">{{ c.state.busy ? 'Wird zugewiesen …' : 'Zuweisen' }}</button>
-      </div>
+      <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+        <button v-if="!c.state.etag" type="button" class="button" @click="c.load()">Neu laden</button>
+        <button type="button" class="button" @click="dialog.close()">Abbrechen</button>
+        <button type="submit" class="button accent" :disabled="!c.state.allowed || !c.state.selected || !c.state.etag || c.state.busy">{{ c.state.busy ? 'Wird zugewiesen …' : 'Zuweisen' }}</button>
+      </div></footer>
     </form>
   </dialog>
 </section>`,

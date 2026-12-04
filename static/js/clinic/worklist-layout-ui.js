@@ -8,6 +8,7 @@
  */
 
 import { FOCUS_INDICATOR } from './tokens.js';
+import { confirmDialog } from '../modules/utils/dialogs.js';
 
 export const LAYOUT_PATH = '/worklist/layout';
 export const MIN_WIDTH = 40;
@@ -463,8 +464,11 @@ export function WorklistLayoutControls(Vue) {
                 };
             }
             function toggle() { fitPanel(); open.value = !open.value; }
-            function restore() {
-                if (props.layout.canSave() && globalThis.confirm(LABELS.confirmRestore)) return props.layout.restoreDefaults();
+            async function restore() {
+                if (props.layout.canSave() && await confirmDialog({
+                    title: LABELS.restore, message: LABELS.confirmRestore,
+                    confirmLabel: 'Wiederherstellen', cancelLabel: 'Abbrechen', initialFocus: 'cancel',
+                })) return props.layout.restoreDefaults();
             }
             Vue.onMounted(() => globalThis.addEventListener('resize', fitPanel));
             Vue.onUnmounted(() => globalThis.removeEventListener('resize', fitPanel));

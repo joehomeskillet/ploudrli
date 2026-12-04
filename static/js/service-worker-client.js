@@ -180,7 +180,8 @@
         // Of localStorage only the entry that names files of the account;
         // preferences of the interface stay.
         try { root.localStorage.removeItem(SLICED_UPLOADS_KEY); } catch (e) { /* unavailable */ }
-        const results = await Promise.allSettled([clearDatabases(), tellWorker()]);
+        const clearBadge = Promise.resolve().then(() => root.navigator?.clearAppBadge?.()).catch(() => {});
+        const results = await Promise.allSettled([clearDatabases(), tellWorker(), clearBadge]);
         // After the worker, so that nothing it was storing is left behind.
         await clearCaches().catch(() => {});
         return results.every((r) => r.status === 'fulfilled');

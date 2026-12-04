@@ -1239,21 +1239,159 @@ html.dark .modal-overlay {
     justify-content: space-between;
 }
 
+/* ---- Dialog standard -------------------------------------------------------
+ * Owner 2026-12-04: every popup looks like the OpenCloud save dialog. A native
+ * <dialog class="clinic-dialog"> opened with showModal(), so it lies in the top
+ * layer above the page and above any other open dialog:
+ *
+ *   <dialog class="clinic-dialog" aria-labelledby="t">
+ *     <header class="clinic-dialog__head">
+ *       <div class="clinic-dialog__titles"><h2 id="t" class="clinic-dialog__title">…</h2>
+ *         <p class="clinic-dialog__subtitle">…</p></div>
+ *       <button class="button clinic-dialog__close" aria-label="Dialog schliessen">…</button>   (optional)
+ *     </header>
+ *     <div class="clinic-dialog__body"> text, <p class="clinic-dialog__banner">hint</p>, fields </div>
+ *     <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+ *       <button class="button">Abbrechen</button><button class="button accent">Main action</button>
+ *     </div></footer>
+ *   </dialog>
+ *
+ * Cancel comes first, the one main action last and filled (right on a wide
+ * screen, below on a phone). The rules use the theme tokens only, so the
+ * dialog looks the same on every page, light and dark, with or without .v8-ui.
+ * static/js/app-dialog.js builds its confirm, message and input dialogs from
+ * it; clinic-lists.css adds only the content of the OpenCloud dialog. */
+dialog.clinic-dialog:not([open]) { display: none; }
+dialog.clinic-dialog[open] {
+    width: min(var(--clinic-dialog-width, 640px), calc(100% - var(--sp-4)));
+    max-width: 100%;
+    max-height: calc(100vh - var(--sp-4));
+    max-height: calc(100dvh - var(--sp-4));
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding: 0;
+    margin: auto;
+    overflow-y: auto;
+    overflow-x: hidden;
+    border: var(--border-hairline) solid var(--ui-border);
+    border-radius: var(--radius-lg);
+    background: var(--ui-surface);
+    color: var(--ui-text);
+    box-shadow: var(--ui-shadow);
+    font-size: var(--fs-body);
+    line-height: var(--lh-base);
+    text-align: start;
+}
+dialog.clinic-dialog.clinic-dialog--wide { --clinic-dialog-width: 760px; }
+dialog.clinic-dialog::backdrop { background: var(--brand-dark); opacity: .52; }
+/* A form around head, body and foot (submit with Enter) does not change the layout. */
+dialog.clinic-dialog > form:not(.clinic-dialog__foot) { display: contents; }
+.clinic-dialog__head, .clinic-dialog__body, .clinic-dialog__foot { padding: var(--sp-5); flex: none; }
+.clinic-dialog__head { display: flex; align-items: flex-start; gap: var(--sp-4); }
+.clinic-dialog__titles { flex: 1; min-width: 0; }
+dialog.clinic-dialog .clinic-dialog__title {
+    margin: 0;
+    color: inherit;
+    font-size: var(--fs-heading);
+    font-weight: var(--ui-weight-semibold, 600);
+    line-height: var(--lh-tight);
+    letter-spacing: normal;
+    overflow-wrap: anywhere;
+}
+dialog.clinic-dialog .clinic-dialog__subtitle {
+    margin: var(--sp-1) 0 0;
+    color: var(--ui-text-muted);
+    font-size: var(--fs-body);
+    overflow-wrap: anywhere;
+}
+.clinic-dialog__body {
+    display: grid;
+    gap: var(--sp-5);
+    min-height: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    scroll-padding-bottom: var(--sp-4);
+}
+dialog.clinic-dialog .clinic-dialog__body > p { margin: 0; }
+/* A label with its field; the field at least 48 px high with a visible border. */
+.clinic-dialog__field { display: grid; gap: var(--sp-2); min-width: 0; }
+dialog.clinic-dialog .clinic-dialog__field > :is(label, span) { font-size: var(--fs-body); font-weight: var(--ui-weight-semibold, 600); }
+dialog.clinic-dialog .clinic-dialog__field :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+    min-height: var(--ui-touch-min);
+    border-color: var(--ui-text-muted);
+}
+dialog.clinic-dialog .clinic-dialog__banner {
+    margin: 0;
+    padding: var(--sp-3);
+    border: var(--border-hairline) solid var(--ui-border);
+    border-radius: var(--radius-md);
+    background: var(--ui-warning-bg);
+    color: var(--ui-warning);
+}
+.clinic-dialog__foot {
+    display: grid;
+    gap: var(--sp-4);
+    border-top: var(--border-hairline) solid var(--ui-border);
+    background: var(--ui-hover);
+}
+dialog.clinic-dialog .clinic-dialog__foot > p { margin: 0; }
+.clinic-dialog__actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+    min-width: 0;
+}
+.clinic-dialog__actions--start { justify-content: flex-start; }
+/* Buttons: boxed, at least 48 px high, the main action filled in the brand accent. */
+dialog.clinic-dialog .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--sp-2);
+    min-height: var(--ui-touch-min);
+    padding: var(--sp-2) var(--sp-3);
+    border: var(--border-hairline) solid var(--ui-border);
+    border-radius: var(--ui-radius-sm);
+    background: var(--ui-surface);
+    color: var(--ui-text);
+    font: inherit;
+    font-weight: var(--ui-weight-semibold, 600);
+    text-decoration: none;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+dialog.clinic-dialog .button:hover:not(:disabled) { background: var(--ui-hover); color: var(--ui-text); }
+dialog.clinic-dialog .button.accent { background: var(--brand-accent); border-color: var(--brand-accent); color: var(--ui-on-accent); }
+dialog.clinic-dialog .button.accent:hover:not(:disabled) { background: var(--v8-accent-hover, var(--brand-accent)); color: var(--ui-on-accent); }
+dialog.clinic-dialog .button:disabled { cursor: default; opacity: .5; }
+dialog.clinic-dialog .button[hidden] { display: none; }
+/* A destructive choice beside the main action: boxed, in the danger colour. */
+dialog.clinic-dialog .button.danger:not(.accent) { color: var(--ui-danger); }
+dialog.clinic-dialog .clinic-dialog__error { margin: 0; color: var(--ui-danger); overflow-wrap: anywhere; }
+dialog.clinic-dialog .clinic-dialog__close { flex: none; width: var(--ui-touch-min); padding: 0; }
+dialog.clinic-dialog :is(button, a, input, select, textarea, summary):focus-visible {
+    outline: var(--ui-focus-width, 3px) solid var(--border-focus);
+    outline-offset: var(--ui-focus-offset, 3px);
+}
+@media (max-width: 30rem) {
+    .clinic-dialog__head, .clinic-dialog__body, .clinic-dialog__foot { padding: var(--sp-4); }
+    .clinic-dialog__body, .clinic-dialog__foot { gap: var(--sp-4); }
+    .clinic-dialog__actions { align-items: stretch; }
+    dialog.clinic-dialog .clinic-dialog__actions > .button { width: 100%; }
+}
+
 /* The app's own confirm, message and input dialogs (static/js/app-dialog.js),
-   in place of the browser's. Above the other dialogs and their popovers,
-   under the toasts. */
-.modal-overlay.app-dialog { z-index: 200; }
+   in place of the browser's, in the dialog standard above. */
 .app-dialog__message {
     margin: 0;
-    color: var(--text-primary);
     white-space: pre-line;
     overflow-wrap: anywhere;
 }
 .app-dialog__input { margin-top: var(--sp-3); }
-.app-dialog .modal-footer .btn { min-width: 5rem; justify-content: center; }
-@media (max-width: 640px) {
-    .app-dialog .modal-footer .btn { flex: 1 1 0; min-height: 44px; }
-}
 
 /* A key, as in the keyboard shortcuts help and beside a menu entry. */
 .kbd {

@@ -42,6 +42,10 @@ The allowlist excludes transcripts, summaries, notes, titles, filenames, search 
 | `recording.archived`, `recording.unarchived` | A recording archive transition, including its rule and scope |
 | `recording.reprocessed`, `recording.job.canceled` | Requested processing or cancellation |
 | `admin.user.*`, `admin.setting.changed` | Account and setting administration; the registry also contains historical upstream operations |
+| `admin.device.changed`, `admin.device.assigned`, `admin.device.secret_set`, `admin.device.job_created` | Dictation device administration: device/profile/station changes, user assignments, encryption secret updates (never the secret value) and device jobs |
+| `admin.device.changed` details | `fields` names what changed; `device_id`, `profile_id`, `station_id` and `job_id` name the object. A replaced or cancelled job has its own `job_cancelled` row, a claim withdrawn by a key rotation `job_reopened`, and a write whose outcome is open `job_unknown` |
+| `admin.device.job_created` details | `device_id`, `job_id`, `kind`, `desired_revision` and `trigger`: `manual` (requested by an administrator) or `auto` (created by the server, for example the fresh state read after `job_unknown`) |
+| `admin.firmware.package_changed` | Firmware package uploaded, approved or withdrawn (`device_type`, `version`, `status`) |
 | `clinic.kis.case_handoff` | The KIS opened Speakr with a case ID in the URL. One row per hand-off; `outcome` is `success` for a valid case ID and `denied` for a malformed or rejected one. The case ID is not recorded, and nothing is written back to the KIS |
 | `audit.viewed`, `audit.exported`, `audit.write_failed` | Access to the log and evidence of writer failures |
 

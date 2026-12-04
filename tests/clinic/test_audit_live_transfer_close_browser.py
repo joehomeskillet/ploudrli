@@ -6,7 +6,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urljoin, urlsplit
 import wave
 
-from playwright.sync_api import Dialog, Page, Response, Route, expect, sync_playwright
+from playwright.sync_api import Page, Response, Route, expect, sync_playwright
 import pytest
 
 
@@ -146,11 +146,9 @@ def _capture(page: Page, support, label: str) -> None:
 
 def _copy_with_receipt(page: Page, choice: str) -> None:
     page.get_by_label('Nach dem Kopieren').select_option(choice)
-    with page.expect_event('dialog') as confirmed, page.expect_response(_prepared) as prepare, \
-            page.expect_response(_reported) as report:
-        page.once('dialog', _accept_confirm)
+    with page.expect_response(_prepared) as prepare, page.expect_response(_reported) as report:
         page.get_by_role('button', name='Text kopieren', exact=True).click()
-    assert confirmed.value.type == 'confirm'
+        _answer(page, True)
     start, done = prepare.value, report.value
     assert start.ok and done.ok
     assert parse_qs(urlsplit(start.url).query)['format'] == ['plain']
@@ -165,9 +163,12 @@ def _copy_with_receipt(page: Page, choice: str) -> None:
     assert 'text/html' not in start.json()
 
 
-def _accept_confirm(dialog: Dialog) -> None:
-    assert dialog.type == 'confirm'
-    dialog.accept()
+def _answer(page: Page, yes: bool) -> None:
+    # The question is the app's own confirm dialog (dialog standard, owner 2026-12-04), no longer the browser's confirm()
+    question = page.locator('dialog[data-app-dialog="confirm"]')
+    expect(question).to_be_visible()
+    question.locator('[data-app-dialog-confirm]' if yes else '[data-app-dialog-cancel]').click()
+    expect(question).to_have_count(0)
 
 
 def _prepared(response: Response) -> bool:
@@ -204,10 +205,8 @@ def test_live_copy_clear_and_close_preserve_saved_originals(live_shell) -> None:
     page.evaluate("navigator.clipboard.writeText('Unveränderte Zwischenablage')")
     after.select_option('clear')
     expect(copy).to_be_enabled()
-    with page.expect_event('dialog') as declined:
-        page.once('dialog', lambda dialog: dialog.dismiss())
-        copy.click()
-    assert declined.value.type == 'confirm'
+    copy.click()
+    _answer(page, False)
     expect(row).to_be_visible()
     assert page.evaluate('navigator.clipboard.readText()') == 'Unveränderte Zwischenablage'
     assert not requests
@@ -220,8 +219,8 @@ def test_live_copy_clear_and_close_preserve_saved_originals(live_shell) -> None:
         };
     }""")
     with page.expect_response(_reported) as denied:
-        page.once('dialog', _accept_confirm)
         copy.click()
+        _answer(page, True)
     assert denied.value.json()['status'] == 'failed'
     expect(view.get_by_text('Der Browser hat den Zugriff auf die Zwischenablage verweigert.')).to_be_visible()
     expect(row).to_be_visible()
@@ -290,10 +289,9 @@ def test_unconfirmed_live_copy_does_not_clear_or_close(live_shell, receipt_fault
             route.fulfill(response=result, json={'status': 'succeeded', 'generation': generation + 1})
 
     page.route(f'{endpoint}/clipboard/*/outcome?*', withhold_confirmation, times=1)
-    with page.expect_event('dialog') as confirmed, page.expect_response(_reported) as initial:
-        page.once('dialog', _accept_confirm)
+    with page.expect_response(_reported) as initial:
         copy.click()
-    assert confirmed.value.type == 'confirm'
+        _answer(page, True)
     expect(view.get_by_role('button', name='Ergebnis erneut melden', exact=True)).to_be_visible()
     expect(row).to_be_visible()
     expect(page.get_by_test_id('clinic-live-picker')).to_have_count(0)

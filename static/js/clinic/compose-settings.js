@@ -33,6 +33,7 @@ import {
 } from './pedal-ui.js';
 import { getPedalWebHid } from './pedal-webhid.js';
 import { createSampleRecorder, createVoiceConsentController } from './voice-consent-ui.js';
+import { confirmDialog } from '../modules/utils/dialogs.js';
 
 const WORKSTATION_PATH = /^\/preferences\/workstations\/[^/]+$/;
 const EDITOR_WORKSTATION_FIELDS = ['audio_player_position', 'keyboard_shortcuts', 'show_timestamps_simple_view', 'editor_autosave'];
@@ -589,7 +590,10 @@ function createKeyBindingsSettingsComponent(Vue, client, accountId) {
                 const prompt = action == null
                     ? 'Alle Tastenkürzel auf die Standardwerte zurücksetzen?'
                     : `Tastenkürzel für «${ACTION_LABELS[action]}» auf den Standardwert zurücksetzen?`;
-                if (!globalThis.confirm(prompt)) return;
+                if (!await confirmDialog({
+                    title: 'Tastenkürzel zurücksetzen', message: prompt, confirmLabel: 'Zurücksetzen', cancelLabel: 'Abbrechen',
+                    initialFocus: 'cancel',
+                })) return;
                 if (await reset(action)) {
                     if (editing.value !== null && (action == null || editing.value === action)) {
                         draft.value = state.bindings[editing.value] ?? '';
@@ -845,7 +849,11 @@ function useSummaryTemplates(Vue, client) {
 
     async function request(method = 'GET') {
         if (busy.value) return;
-        if (method === 'DELETE' && !globalThis.confirm('Eigene Vorlage entfernen und wieder die Klinik-Vorlage verwenden?')) return;
+        if (method === 'DELETE' && !await confirmDialog({
+            title: 'Klinik-Vorlage verwenden',
+            message: 'Eigene Vorlage entfernen und wieder die Klinik-Vorlage verwenden?',
+            confirmLabel: 'Eigene Vorlage entfernen', cancelLabel: 'Abbrechen', danger: true,
+        })) return;
         const seen = epoch;
         const type = kind.value;
         busy.value = true;

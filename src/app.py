@@ -1062,7 +1062,7 @@ def register_clinic_worklist(flask_app):
         authorize=lambda user, action, dictation: may(user.id, action, dictation),
         dictation_snapshot=worklist_entries.dictation_snapshot,
         acceptance_policy=lambda row: ledger.current(SCOPE_DICTATION, row.id),
-        include_delete_request=True))
+        include_delete_request=True, trusted_context=context_is_trusted))
     flask_app.register_blueprint(routes_templates.blueprint)
     flask_app.register_blueprint(routes_categories.blueprint)
     flask_app.register_blueprint(routes_regex.RegexApi(
@@ -1310,8 +1310,8 @@ def register_clinic_operations(flask_app):
     import secrets
 
     from src.clinic import (
-        routes_agent, routes_agent_admin, routes_batch_import, routes_import_sources_web, routes_jobs, routes_recordings,
-        routes_statistics, routes_training, startup,
+        routes_agent, routes_agent_admin, routes_batch_import, routes_device_admin, routes_device_service,
+        routes_import_sources_web, routes_jobs, routes_recordings, routes_statistics, routes_training, startup,
     )
     from src.clinic.agent_channel import ChannelPolicy
     from src.clinic.author_aliases import resolve_stored_author
@@ -1345,7 +1345,12 @@ def register_clinic_operations(flask_app):
     flask_app.register_blueprint(routes_training.blueprint)
     flask_app.register_blueprint(agent_bp)
     csrf.exempt(agent_bp)
+    device_service_bp = routes_device_service.create_blueprint(
+        proxy_secret or secrets.token_bytes(routes_agent.MIN_PROXY_SECRET_BYTES))
+    flask_app.register_blueprint(device_service_bp)
+    csrf.exempt(device_service_bp)
     flask_app.register_blueprint(routes_agent_admin.create_blueprint(master_secret))
+    flask_app.register_blueprint(routes_device_admin.create_blueprint(master_secret))
     flask_app.register_blueprint(routes_batch_import.create_blueprint(startup.originals_root(flask_app)))
 
     # --- v8-120: browser import reads ---
