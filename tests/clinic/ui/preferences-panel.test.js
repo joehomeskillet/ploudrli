@@ -298,6 +298,25 @@ describe('central preferences component', () => {
         ]);
     });
 
+    it('keeps the open setting when a switch is declined and keeps the draft on a conflict', async () => {
+        const { b } = await mountCentral({
+            'PUT /preferences/presets/priority': () => bad('conflict', 'conflict', 409, 'Konflikt'),
+        });
+        b.select('priority');
+        b.draftValue.value = 128;
+        vi.stubGlobal('window', { confirm: vi.fn(() => false) });
+        try {
+            await b.select('with_approval');
+            expect(b.key.value).toBe('priority');
+            expect(b.draftValue.value).toBe(128);
+            expect(await b.save()).toBe(false);
+            expect(b.draftValue.value).toBe(128);
+            expect(b.error.value).toContain('bleibt erhalten');
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
     it('removes a workflow override without touching workstation locks', async () => {
         const { b, client } = await mountCentral({
             'GET /preferences/central': () => ok({ ...structuredClone(central), presets: { with_approval: { value: true, is_locked: false } } }),

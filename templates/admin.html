@@ -526,9 +526,10 @@
                     </div>
 
                     <!-- Model catalogue settings stay read-only here and in the API. -->
-                    <details class="border-t border-[var(--border-primary)] pt-4">
-                        <summary class="btn btn--ghost cadm-disclosure text-base font-semibold">Weitere Einstellungen</summary>
-                        <div v-for='setting in displayedSettings.filter(s => !{{ clinic_hidden_settings | tojson }}.includes(s.key))'
+                    <p class="t-meta">Jede Schaltfläche speichert nur diese eine Einstellung. Die Modelle für die Aufnahme oben sind nur zum Lesen.</p>
+                    <section v-for="group in settingGroups" :key="group.id" class="cadm-section settings-group" :aria-labelledby="'settings-group-' + group.id">
+                        <h2 class="text-base font-semibold" :id="'settings-group-' + group.id" v-text="group.label"></h2>
+                        <div v-for="setting in group.items"
                              :key="setting.id" class="py-3 border-b border-[var(--border-primary)]">
                             <div class="flex justify-between items-start gap-2">
                                 <div class="flex-grow min-w-0">
@@ -577,7 +578,8 @@
                                 </div>
                             </div>
                         </div>
-                        
+                    </section>
+
                         <div v-if="settings.length === 0" class="text-center py-8">
                             <div v-if="isLoadingSettings">
                                 <i class="fas fa-spinner fa-spin mr-2"></i> ${ t('adminDashboard.loadingSettings') }
@@ -586,7 +588,6 @@
                                 ${ t('adminDashboard.noSettingsFound') }
                             </div>
                         </div>
-                    </details>
                   </div><!-- /.tab-scroll -->
 
                 </div>
@@ -829,6 +830,7 @@
                 </div>
 
                 <div v-if="editingSetting" class="modal-body space-y-4">
+                    <p class="text-sm text-[var(--text-muted)]">Gespeichert wird nur diese Einstellung.</p>
 
                     <p v-if='({{ clinic_setting_help | tojson }})[editingSetting.key]' class="text-sm text-[var(--text-muted)]"
                        v-text='({{ clinic_setting_help | tojson }})[editingSetting.key]'></p>
@@ -982,8 +984,19 @@
     </div>
 
     <script>
-        const { createApp, ref, computed, onMounted, watch, nextTick } = Vue
+        const { createApp, ref, computed, onMounted, onBeforeUnmount, watch, nextTick } = Vue
         const clinicSystemSections = {{ clinic_system_sections | tojson }};
+        window.__ploudrliConfirmAdminLeave = () => {
+            const ask = window.__ploudrliAdminLeave || window.__ploudrliFormLeave;
+            if (typeof ask !== 'function') return Promise.resolve(true);
+            if (!window.__ploudrliAdminLeavePending) {
+                const pending = Promise.resolve().then(() => ask()).finally(() => {
+                    if (window.__ploudrliAdminLeavePending === pending) window.__ploudrliAdminLeavePending = null;
+                });
+                window.__ploudrliAdminLeavePending = pending;
+            }
+            return window.__ploudrliAdminLeavePending;
+        };
         
         // Initialize i18n before Vue app creation
         initializeI18n().then(() => {
@@ -1001,21 +1014,51 @@
                 
                 // State
                 const activeTab = ref('mounting');
+                const onLeaveSettings = (event) => {
+                    if (!showEditSettingModal.value) return;
+                    event.preventDefault();
+                    event.returnValue = '';
+                };
+                const leaveSettings = async () => {
+                    if (showEditSettingModal.value) {
+                        const discard = await window.confirmDialog({
+                            title: 'Ungespeicherte Änderungen',
+                            message: 'Diese Einstellung ist noch nicht gespeichert. Wenn Sie fortfahren, geht die Eingabe verloren.',
+                            confirmLabel: 'Änderungen verwerfen', cancelLabel: 'Weiter bearbeiten', danger: true,
+                        });
+                        if (!discard) return false;
+                    }
+                    return typeof window.__ploudrliFormLeave === 'function' ? window.__ploudrliFormLeave() : true;
+                };
+                window.__ploudrliAdminLeave = leaveSettings;
                 onMounted(() => {
-                    const tabFromHash = () => {
+                    window.addEventListener('beforeunload', onLeaveSettings);
+                    const tabFromHash = async () => {
                         const path = window.location.hash.split('?')[0];
                         const section = clinicSystemSections[path];
+                        const next = section?.tab || 'clinic';
+                        if (activeTab.value !== 'mounting' && next !== activeTab.value && !(await window.__ploudrliConfirmAdminLeave())) {
+                            if (activeTab.value !== 'clinic') {
+                                const current = Object.entries(clinicSystemSections).find(([, item]) => item.tab === activeTab.value);
+                                if (current && path !== current[0]) window.history.pushState(null, '', current[0]);
+                            }
+                            return;
+                        }
                         if (section?.tab === 'audit') {
                             const account = new URLSearchParams(window.location.hash.split('?')[1]).get('konto');
                             auditFilters.value = { ...emptyAuditFilters(), user: /^\d+$/.test(account || '') ? account : '' };
                         }
-                        activeTab.value = section?.tab || 'clinic';
+                        activeTab.value = next;
                     };
                     window.addEventListener('clinic-admin-panelchange', tabFromHash);
                     // The inner navigation signals after its permission check and portal mount.
                     window.addEventListener('hashchange', () => {
                         if (activeTab.value !== 'mounting') tabFromHash();
                     });
+                });
+                onBeforeUnmount(() => {
+                    window.removeEventListener('beforeunload', onLeaveSettings);
+                    if (window.__ploudrliAdminLeave === leaveSettings) delete window.__ploudrliAdminLeave;
                 });
                 const stats = ref({
                     total_users: 0,
@@ -1061,6 +1104,29 @@
                 const displayedSettings = computed(() =>
                     (settings.value || []).filter(s => !HIDDEN_SETTING_KEYS.has(s.key)).slice().sort((a, b) => String(a.key).localeCompare(String(b.key)))
                 );
+                const CLINIC_HIDDEN_SETTINGS = new Set({{ clinic_hidden_settings | tojson }});
+                const SETTING_GROUPS = [
+                    { id: 'login', label: 'Anmeldevorgaben', keys: ['login_max_failed_attempts', 'login_lockout_minutes', 'session_idle_timeout_minutes'] },
+                    { id: 'retention', label: 'Aufbewahrung', keys: ['audit_log_retention_days', 'recording_tombstone_days', 'video_retention', 'default_storage_quota_mb'] },
+                    { id: 'files', label: 'Aufnahme und Dateien', keys: ['max_file_size_mb', 'max_audio_only_video_size_mb', 'max_concurrent_uploads', 'asr_async_jobs', 'asr_timeout_seconds', 'video_passthrough_asr', 'transcript_length_limit', 'users_can_delete', 'auto_export_delete_with_recording'] },
+                    { id: 'notices', label: 'Hinweise', keys: ['recording_disclaimer', 'upload_disclaimer', 'custom_banner', 'help_center_label', 'help_center_url'] },
+                    { id: 'appearance', label: 'Darstellung', keys: ['default_ui_theme', 'default_color_scheme', 'default_audio_player_position', 'default_timezone'] },
+                    { id: 'protocol', label: 'Protokoll', keys: ['audit_log_enabled', 'audit_log_record_views', 'audit_log_store_ip'] },
+                    { id: 'rights', label: 'Rechte', keys: ['permission_create_groups', 'user_search_scope'] },
+                    { id: 'summary', label: 'Zusammenfassung', keys: ['disable_auto_summarization', 'disable_auto_translation'] },
+                ];
+                const settingGroups = computed(() => {
+                    const rows = displayedSettings.value.filter(row => !CLINIC_HIDDEN_SETTINGS.has(row.key));
+                    const used = new Set();
+                    const groups = SETTING_GROUPS.map(group => {
+                        const items = rows.filter(row => group.keys.includes(row.key));
+                        items.forEach(row => used.add(row.key));
+                        return { id: group.id, label: group.label, items };
+                    }).filter(group => group.items.length);
+                    const rest = rows.filter(row => !used.has(row.key));
+                    if (rest.length) groups.push({ id: 'other', label: 'Weitere vorhandene Einstellungen', items: rest });
+                    return groups;
+                });
                 const visibleTranscriptionModels = ref([]); // [{value, label}, ...]
                 const transcriptionDefaultModel = ref(null);
                 const loadVisibleTranscriptionModels = async () => {
@@ -1797,7 +1863,7 @@
                     setStatsDays, refreshStats,
                     formatCompact, formatUsageCost, formatModelCost, formatSeconds, formatDay,
                     formatDate, formatRelativeTime, formatFileSize, formatNumber,
-                    settings, displayedSettings, isLoadingSettings, refreshSettings,
+                    settings, displayedSettings, settingGroups, isLoadingSettings, refreshSettings,
                     visibleTranscriptionModels, transcriptionDefaultModel,
                     showEditSettingModal, editingSetting, settingNewValue, timezoneOptions,
                     settingUseNoLimit, settingTimeoutMinutes, settingTimeoutSeconds, settingError,
@@ -1981,9 +2047,10 @@
         import { registerJobsView } from "{{ url_for('static', filename='js/clinic/compose-jobs.js', v=app_version) }}";
         import { registerActivityView } from "{{ url_for('static', filename='js/clinic/compose-activity.js', v=app_version) }}";
         import { useAcceptancePolicyEditor } from "{{ url_for('static', filename='js/clinic/acceptance-policy-ui.js', v=app_version) }}";
+        import { confirmDialog } from "{{ url_for('static', filename='js/modules/utils/dialogs.js', v=app_version) }}";
         import { ADMIN_NAV_GROUPS, adminGroupOf, matchAdminTargets, createAdminShellComponents } from "{{ url_for('static', filename='js/clinic/admin-shell.js', v=app_version) }}";
 
-        const { createApp, ref, computed, markRaw, onMounted, watch } = window.Vue;
+        const { createApp, ref, computed, markRaw, onMounted, onBeforeUnmount, watch } = window.Vue;
         const root = document.getElementById('clinic-admin-root');
         const team = root.dataset.mode === 'team';
         const userId = Number(root.dataset.userId);
@@ -2158,9 +2225,30 @@
                 const opened = ref(false);
                 const note = ref('');
                 const noteKind = ref('info');
+                const baseline = ref('');
+                function policySnapshot() {
+                    const state = editor.state;
+                    return JSON.stringify({
+                        required: !!state.required,
+                        approvers: state.approvers.slice(),
+                        pools: state.approverPoolIds.slice(),
+                        deny: state.denyUserIds.slice(),
+                    });
+                }
+                const dirty = computed(() => opened.value && policySnapshot() !== baseline.value);
+                function remember() { baseline.value = policySnapshot(); }
                 function say(text, kind) { note.value = text; noteKind.value = kind || 'info'; }
+                async function discardDraft() {
+                    if (!dirty.value) return true;
+                    return !!(await confirmDialog({
+                        title: 'Ungespeicherte Änderungen',
+                        message: 'Die Änderungen an diesem Diktat sind noch nicht gespeichert. Wenn Sie fortfahren, gehen sie verloren.',
+                        confirmLabel: 'Änderungen verwerfen', cancelLabel: 'Weiter bearbeiten', danger: true,
+                    }));
+                }
                 async function open() {
                     if (editor.state.status === 'processing') return;
+                    if (!(await discardDraft())) return;
                     const id = draft.value.trim();
                     opened.value = false;
                     approverDraft.value = '';
@@ -2169,7 +2257,7 @@
                     if (!id) { say('Bitte eine Diktat-ID eingeben.', 'warn'); return; }
                     editor.reset();
                     const res = await editor.load(id);
-                    if (res.ok) { opened.value = true; return; }
+                    if (res.ok) { opened.value = true; remember(); return; }
                     say(res.code === 'permission' ? res.message : 'Die Richtlinie dieses Diktats konnte nicht geladen werden.', 'error');
                 }
                 function addApprover() {
@@ -2200,14 +2288,40 @@
                 }
                 async function save() {
                     const res = await editor.save();
-                    say(res.ok ? 'Gespeichert. Version ' + editor.state.version + '.' : res.message, res.ok ? 'ok' : 'error');
+                    if (res.ok) { remember(); say('Gespeichert. Version ' + editor.state.version + '.', 'ok'); return; }
+                    if (res.code === 'stale_version') {
+                        say('Jemand hat die Abnahme inzwischen geändert. Ihre Fassung wurde nicht gespeichert. Bitte den aktuellen Stand laden.', 'error');
+                        return;
+                    }
+                    say(res.unclear ? 'Speicherstatus nicht bestätigt. Bitte den aktuellen Stand prüfen, bevor Sie erneut speichern.' : res.message, 'error');
                 }
-                return { editor, draft, approverDraft, scopes, scopeDrafts, opened, note, noteKind,
-                    open, addApprover, removeApprover, addScope, removeScope, save };
+                async function reloadCurrent() {
+                    if (editor.state.status === 'processing' || !editor.state.dictationId) return;
+                    if (!(await discardDraft())) return;
+                    const res = await editor.load(editor.state.dictationId);
+                    if (res.ok) { remember(); say(''); return; }
+                    say('Die Richtlinie dieses Diktats konnte nicht geladen werden.', 'error');
+                }
+                function onLeave(event) {
+                    if (!dirty.value) return;
+                    event.preventDefault();
+                    event.returnValue = '';
+                }
+                onMounted(() => {
+                    window.addEventListener('beforeunload', onLeave);
+                    window.__ploudrliFormLeave = discardDraft;
+                });
+                onBeforeUnmount(() => {
+                    window.removeEventListener('beforeunload', onLeave);
+                    if (window.__ploudrliFormLeave === discardDraft) delete window.__ploudrliFormLeave;
+                });
+                return { editor, draft, approverDraft, scopes, scopeDrafts, opened, note, noteKind, dirty,
+                    open, addApprover, removeApprover, addScope, removeScope, save, reloadCurrent };
             },
             template: `
 <div class="acc-host" data-testid="clinic-acceptance">
   <admin-page-header title="Abnahme je Diktat" title-id="acc-title" lead="Legt je Diktat fest, ob eine Freigabe erforderlich ist und wer freigeben darf."></admin-page-header>
+  <p class="t-meta">Gilt nur für dieses Diktat.</p>
   <form class="acc-form" @submit.prevent="open">
     <label for="acc-dictation" class="t-label">Diktat-ID</label>
     <input id="acc-dictation" class="field field--sm acc-id" type="text" autocomplete="off" spellcheck="false" v-model="draft">
@@ -2220,6 +2334,7 @@
       <h4 class="t-subhead" id="acc-card-title">Pflichtfreigabe</h4>
       <span class="chip-meta" data-testid="acc-version" v-text="'Version ' + editor.state.version"></span>
     </div>
+    <p class="t-meta" data-testid="acc-dictation-id">Diktat-ID: <span v-text="editor.state.dictationId"></span></p>
     <label class="acc-check"><input type="checkbox" data-testid="acc-required" :checked="editor.state.required" @change="editor.setRequired($event.target.checked)"> Freigabe erforderlich</label>
     <fieldset class="acc-approvers">
       <legend class="t-label">Berechtigte Freigebende</legend>
@@ -2253,7 +2368,8 @@
       </form>
     </fieldset>
     <div class="acc-actions">
-      <button type="button" class="btn btn--primary" data-testid="acc-save" :disabled="editor.state.status === 'processing' || editor.state.stale" @click="save">Speichern</button>
+      <button type="button" class="btn btn--primary" data-testid="acc-save" :disabled="editor.state.status === 'processing' || editor.state.stale || !dirty" @click="save">Speichern</button>
+      <button v-if="editor.state.stale" type="button" class="btn btn--ghost" data-testid="acc-reload" @click="reloadCurrent">Aktuellen Stand laden</button>
       <p v-if="note" role="status" class="acc-note" :data-kind="noteKind" data-testid="acc-note" v-text="note"></p>
     </div>
     <h4 class="t-subhead acc-decisions-title">Entscheidungen</h4>
@@ -2357,7 +2473,8 @@
                 const notifyShell = () => {
                     if (!probing.value) window.dispatchEvent(new Event('clinic-admin-panelchange'));
                 };
-                const open = (id) => {
+                const open = async (id) => {
+                    if (id !== activeId.value && !(await window.__ploudrliConfirmAdminLeave())) return;
                     activeId.value = id;
                     systemSection.value = null;
                     const slug = SLUG_BY_ID[id];
@@ -2366,10 +2483,22 @@
                     }
                     notifyShell();
                 };
-                const syncNavigation = () => {
+                const syncNavigation = async () => {
                     redirectLegacyHash();
-                    activeId.value = selectedId();
-                    systemSection.value = systemPage();
+                    const nextId = selectedId();
+                    const nextSystem = systemPage() || null;
+                    const sameId = nextId === activeId.value;
+                    const sameSystem = !!nextSystem === !!systemSection.value
+                        && (!nextSystem || nextSystem.tab === systemSection.value.tab);
+                    if ((!sameId || !sameSystem) && !(await window.__ploudrliConfirmAdminLeave())) {
+                        const slug = activeId.value && SLUG_BY_ID[activeId.value];
+                        const hash = slug ? '#/' + slug
+                            : (systemSection.value && SYSTEM_HASH_BY_TAB[systemSection.value.tab]) || '#/benutzer';
+                        if (window.location.hash.split('?')[0] !== hash) window.history.pushState(null, '', hash);
+                        return;
+                    }
+                    activeId.value = nextId;
+                    systemSection.value = nextSystem;
                     notifyShell();
                 };
                 window.addEventListener('popstate', syncNavigation);
@@ -2515,7 +2644,7 @@
         <section v-if="selected" class="cadm-main" data-testid="clinic-admin-view" :data-admin-view="viewName" :aria-label="selected.label">
           <div v-if="active" :key="active.id" :data-testid="viewTestId">
             <component v-if="active.id === 'preferences'" :is="CentralPreferences"></component>
-            <component :is="active.comp" v-bind="active.props" @open-accounts="open('users')"></component>
+            <component v-else :is="active.comp" v-bind="active.props" @open-accounts="open('users')"></component>
           </div>
           <p v-else-if="deniedIds.includes(selected.id)" role="status" class="banner banner--warn" data-testid="clinic-admin-denied">
             <span>«<strong v-text="selected.label"></strong>» ist für dieses Konto nicht freigegeben.</span>

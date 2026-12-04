@@ -675,6 +675,7 @@ const CENTRAL_TEMPLATE = `
 <section v-if="!denied" class="mb-6 border-b border-ui-border pb-6" aria-labelledby="clinic-central-title" data-testid="clinic-central-preferences">
   <h1 class="t-heading mb-4">Vorgaben</h1>
   <h2 id="clinic-central-title" class="t-subhead mb-3">Zentrale Vorgaben</h2>
+  <p class="hint mb-3">Jede Schaltfläche speichert nur die ausgewählte Einstellung. Persönliche Werte stehen hier nicht.</p>
   <p v-if="error" role="alert" class="banner banner--danger mb-3">{{ error }}</p>
   <p v-if="notice" role="status" class="banner banner--success mb-3">{{ notice }}</p>
   <p v-if="!data && busy" role="status">Zentrale Vorgaben werden geladen …</p>
@@ -693,6 +694,8 @@ const CENTRAL_TEMPLATE = `
         </select>
       </div>
       <div v-if="field" :key="key" class="space-y-3">
+        <h3 class="t-subhead">{{ isPreset ? 'Diktatablauf' : 'Arbeitsplatz' }}</h3>
+        <p class="hint">{{ isPreset ? 'Gilt für neue Diktate der Einrichtung.' : 'Gilt für die Arbeitsplätze der Einrichtung.' }}</p>
         <p class="hint" role="status">{{ currentStatus }}</p>
         <div>
           <label for="clinic-central-value" class="block text-sm font-medium mb-1">Neuer Wert</label>
@@ -706,7 +709,7 @@ const CENTRAL_TEMPLATE = `
           <input type="checkbox" v-model="draftLocked"> Persönliche Änderungen sperren
         </label>
         <div class="actions">
-          <button type="submit" class="btn btn--primary min-h-12 !bg-brand-primary !text-[color:var(--v8-on-ink,var(--ui-surface))] hover:!bg-brand-accent dark:hover:!bg-brand-primary" :disabled="busy">{{ isPreset ? 'Vorgabe speichern' : 'Wert festlegen und sperren' }}</button>
+          <button type="submit" class="btn btn--primary min-h-12 !bg-brand-primary hover:!bg-brand-accent dark:hover:!bg-brand-primary" :disabled="busy || !dirty">{{ isPreset ? 'Vorgabe speichern' : 'Wert festlegen und sperren' }}</button>
           <button v-if="hasOverride" type="button" class="btn btn--ghost min-h-12" :disabled="busy" @click="remove">
             {{ isPreset ? 'Vorgabe entfernen' : 'Sperre aufheben' }}
           </button>
@@ -751,8 +754,14 @@ export function createCentralPreferencesComponent(Vue, client) {
                 if (!hasOverride.value) return `Standardwert: ${value}`;
                 return locked.value ? `Gesperrter Wert: ${value}` : `Änderbare Vorgabe: ${value}`;
             });
+            const dirty = Vue.computed(() => Boolean(field.value) && (draftValue.value !== current.value
+                || (isPreset.value && draftLocked.value !== locked.value)));
 
-            function select(id) {
+            async function select(id) {
+                if (id !== key.value && dirty.value) {
+                    const ask = typeof window !== 'undefined' && typeof window.confirm === 'function' ? window.confirm : null;
+                    if (!ask || !ask('Die Änderungen an dieser Vorgabe sind noch nicht gespeichert. Wenn Sie wechseln, gehen sie verloren.')) return;
+                }
                 key.value = id;
                 draftValue.value = current.value;
                 draftLocked.value = locked.value;
@@ -794,7 +803,12 @@ export function createCentralPreferencesComponent(Vue, client) {
                 try {
                     const result = await client.request(path, removing ? { method } : { method, body });
                     if (result.outcome !== 'ok') {
-                        error.value = result.message || 'Die Änderung konnte nicht gespeichert werden.';
+                        const unclear = result.outcome === 'UNKNOWN' || result.status == null || result.status === 408;
+                        error.value = result.outcome === 'conflict'
+                            ? 'Die Vorgabe konnte nicht gespeichert werden. Ihre Eingabe bleibt erhalten. Bitte laden Sie den aktuellen Stand und prüfen Sie ihn.'
+                            : unclear
+                                ? 'Speicherstatus nicht bestätigt. Bitte den aktuellen Stand prüfen, bevor Sie erneut speichern.'
+                                : (result.message || 'Die Änderung konnte nicht gespeichert werden.');
                         return false;
                     }
                     if (removing) delete values.value[id];
@@ -809,9 +823,30 @@ export function createCentralPreferencesComponent(Vue, client) {
                     busy.value = false;
                 }
             }
-            Vue.onMounted(load);
+            const onLeave = (event) => {
+                if (!dirty.value) return;
+                event.preventDefault();
+                event.returnValue = '';
+            };
+            const leavePage = () => {
+                if (!dirty.value) return true;
+                const ask = typeof window !== 'undefined' && typeof window.confirm === 'function' ? window.confirm : null;
+                return !!(ask && ask('Die Änderungen an dieser Vorgabe sind noch nicht gespeichert. Wenn Sie fortfahren, gehen sie verloren.'));
+            };
+            Vue.onMounted(() => {
+                if (typeof window !== 'undefined') {
+                    window.addEventListener('beforeunload', onLeave);
+                    window.__ploudrliFormLeave = leavePage;
+                }
+                return load();
+            });
+            Vue.onBeforeUnmount(() => {
+                if (typeof window === 'undefined') return;
+                window.removeEventListener('beforeunload', onLeave);
+                if (window.__ploudrliFormLeave === leavePage) delete window.__ploudrliFormLeave;
+            });
             return { data, denied, busy, error, notice, key, field, options, workstationFields, presetFields,
-                isPreset, hasOverride, currentStatus, draftValue, draftLocked, select, load,
+                isPreset, hasOverride, currentStatus, dirty, draftValue, draftLocked, select, load,
                 save: () => change('PUT'), remove: () => change('DELETE') };
         },
     };

@@ -226,7 +226,9 @@ export function createAcceptancePolicyEditor(options) {
             return refuse('audit_unavailable');
         }
         setStatus(result.outcome === 'permission' ? 'warning' : 'error');
-        return refuse(result.outcome === 'permission' ? 'permission' : 'failure');
+        if (result.outcome === 'permission') return refuse('permission');
+        const unclear = result.outcome === 'UNKNOWN' || result.status == null || result.status === 408;
+        return Object.assign(refuse('failure'), unclear ? { unclear: true } : {});
     }
 
     /** Keyboard handler for a participant row. */
