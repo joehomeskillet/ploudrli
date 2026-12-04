@@ -98,7 +98,7 @@ MOUNT_SAVED = """async (responses) => {
     const app = createApp(defineComponent({ components: { SavedSummary }, setup: () => ({ client }),
         template: `<div class="recorder-complete"><h1>Aufnahme gespeichert</h1>
                    <SavedSummary :client="client" dictation-id="dict-1" />
-                   <div class="recorder-complete-actions recorder-review-bar">
+                   <div class="recorder-complete-actions">
                      <button type="button" class="button recorder-primary">Weitere Aufnahme starten</button>
                    </div></div>` }));
     app.mount(host);

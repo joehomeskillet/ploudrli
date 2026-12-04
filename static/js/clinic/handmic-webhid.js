@@ -179,7 +179,12 @@ const CONNECTION_MESSAGES = {
     error: 'Verbindung fehlgeschlagen. Versuchen Sie es erneut oder verwenden Sie die Tastatur.',
 };
 
-export function createHandmicView(hid, { feedback, onCommand, onChange, disconnectedMessage }) {
+const TOUCH_CONNECTION_MESSAGES = {
+    unsupported: 'Dieses Handmikrofon wird nicht unterstützt.',
+    error: 'Verbindung fehlgeschlagen. Versuchen Sie es erneut.',
+};
+
+export function createHandmicView(hid, { feedback, onCommand, onChange, disconnectedMessage, usesTouch }) {
     let connection = { status: 'disconnected', ledAvailable: false };
     let buttons = [];
     let slide = null;
@@ -217,14 +222,17 @@ export function createHandmicView(hid, { feedback, onCommand, onChange, disconne
     function model() {
         const state = feedback();
         const status = connection.status;
+        const touch = usesTouch?.();
+        const connectionMessage = (touch ? TOUCH_CONNECTION_MESSAGES[status] : null) ?? CONNECTION_MESSAGES[status];
         const detail = status === 'connected'
             ? (connection.ledAvailable ? '' : ' Keine Rückmeldung am Gerät möglich.')
-            : hid ? CONNECTION_MESSAGES[status] : 'Handmikrofon hier nicht verfügbar. Verwenden Sie die Tastatur.';
+            : hid ? connectionMessage : 'Handmikrofon hier nicht verfügbar. Verwenden Sie die Tastatur.';
+        const showMessage = !touch || (hid && status !== 'disconnected');
         return {
             available: Boolean(hid),
             canPair: status !== 'connected' && status !== 'pairing',
-            message: hid && status === 'disconnected' && disconnectedMessage
-                ? disconnectedMessage : [state.message, detail.trim()].filter(Boolean).join(' '),
+            message: showMessage ? (hid && status === 'disconnected' && disconnectedMessage
+                ? disconnectedMessage : [state.message, detail.trim()].filter(Boolean).join(' ')) : '',
         };
     }
 

@@ -330,7 +330,7 @@ export function createRecordingViewController(options) {
     const notifyUi = () => { for (const listener of listeners) listener(); };
     const handmic = createHandmicView(opts.hid, {
         feedback: handmicFeedback, onCommand: onHandmicCommand, onChange: notifyUi,
-        disconnectedMessage: 'Kein Handmikrofon verbunden.',
+        disconnectedMessage: 'Kein Handmikrofon verbunden.', usesTouch: opts.usesTouch,
     });
     const notify = () => {
         handmic.sync();
@@ -1441,8 +1441,8 @@ export function createRecordingViewController(options) {
     function mobileStatus() {
         if (privateTake()) return 'Nur für Sie sichtbar';
         if (submission === 'submitted') return 'Ans Sekretariat gesendet';
-        if (mobileBusy()) return 'Wird ans Sekretariat gesendet …';
-        if (mobileDelivery === 'missing') return 'Noch nicht gesendet: kein Sekretariat hinterlegt.';
+        if (takeSecretariat === null || mobileDelivery === 'missing') return 'Noch nicht gesendet: kein Sekretariat hinterlegt.';
+        if (mobileBusy()) return 'Versand ans Sekretariat ausstehend';
         if (pendingSend || submission === 'notDraft') return 'Versand ans Sekretariat nicht bestätigt.';
         return 'Noch nicht gesendet: ' + (submitError || 'Das Sekretariat konnte nicht bestätigt werden.');
     }
@@ -1472,6 +1472,7 @@ export function createRecordingViewController(options) {
         const oneButtonRecording = opts.oneButton && s.recordingType === REPORT && state.mode === 'record' && allowed();
         const saved = oneButtonRecording && created() ? s.receipt : null;
         const saveConfirmed = Boolean(created() && allowed() && (!resumedDraftId || draft?.etag));
+        const deliveryStatus = saveConfirmed && mobileDelivery !== null ? mobileStatus() : '';
         const useRecognition = receipt()?.use_speech_recognition ?? draft?.useSpeechRecognition ?? s.useSpeechRecognition
             ?? (created() && !clientUploadId ? null : recognitionRequired() || useSpeechRecognition);
         const asrStatus = takeTextState ?? draft?.asrStatus;
@@ -1515,7 +1516,7 @@ export function createRecordingViewController(options) {
             duration: formatRecordingDuration(draft?.duration ?? receipt()?.audio_duration ?? takeDuration),
             saveConfirmed,
             savedRouting: privateTake() ? 'Nur für mich sichtbar · nicht gesendet'
-                : submission === 'submitted' ? 'Beim Sekretariat eingegangen' : 'Versand ans Sekretariat ausstehend',
+                : submission === 'submitted' ? 'Beim Sekretariat eingegangen' : deliveryStatus || 'Versand ans Sekretariat ausstehend',
             savedText: useRecognition === false || asrStatus === 'SKIPPED' ? 'Keine automatische Textumwandlung'
                 : asrStatus === 'SUCCEEDED' ? 'Text erstellt'
                 : asrStatus === 'FAILED' ? 'Text konnte nicht erstellt werden · Aufnahme gespeichert'
@@ -1525,7 +1526,7 @@ export function createRecordingViewController(options) {
                 : !starting && !s.recordingType && routing ? '' : NO_SECRETARIAT,
             saveStatus: phase() === 'sending' ? 'Wird gespeichert …' : '',
             mobileCompletion: saveConfirmed && mobileDelivery !== null,
-            mobileStatus: saveConfirmed && mobileDelivery !== null ? mobileStatus() : '',
+            mobileStatus: deliveryStatus,
             mobileSendDefault: Boolean(phone() && resumedDraftId && canConfirm() && sendPreview.default_version > 0),
             canStartAnother: saveConfirmed && !mobileBusy() && (!pendingSend || mobileDelivery !== null),
             capturePhase: phase(),
@@ -1869,24 +1870,22 @@ const RECORDER_REVIEW = `
     <h1 id="crv-title" ref="reviewHeading" tabindex="-1" data-testid="send-receipt">Aufnahme gespeichert</h1>
     <p class="recorder-routing" role="status" data-testid="saved-routing">
       <template v-if="m.privateTake">${LOCK_ICON}</template>
+      <i v-else-if="m.mobileCompletion && m.phase !== 'submitted'" class="fas fa-file-alt" aria-hidden="true"></i>
       <template v-else>${ENVELOPE_ICON}</template>
       {{ m.savedRouting }}
     </p>
+    <p v-if="m.phase === 'submitted' && m.confirmedTarget" data-testid="saved-destination">Versandziel: {{ m.confirmedTarget }}</p>
     <p v-if="m.savedText" role="status" data-testid="saved-text">{{ m.savedText }}</p>
     <p v-if="m.textPending" class="hint">${BACKGROUND_TRANSCRIPTION_HINT}</p>
-    <p v-if="reviewDuration" data-testid="receipt-duration">Dauer {{ reviewDuration }}</p>
+    <p v-if="reviewDuration" data-testid="receipt-duration">Aufnahmedauer {{ reviewDuration }}</p>
     <p v-if="recorderOnly && m.privateTake">Sie finden die Aufnahme am Computer unter «Aufnahmen».</p>
     <p v-else-if="recorderOnly && m.phase === 'submitted'">Sie finden den Bericht am Computer unter «Aufnahmen».</p>
-    <template v-else-if="recorderOnly && m.canStartAnother">
-      <p>{{ m.mobileStatus }}</p>
-      <p>Sie finden den Entwurf am Computer unter «Aufnahmen».</p>
-    </template>
+    <p v-else-if="recorderOnly && m.canStartAnother">Sie finden den Entwurf am Computer unter «Aufnahmen».</p>
     <template v-else-if="!m.privateTake && m.mobileCompletion">
-      <p v-if="m.phase !== 'submitted'" data-testid="mobile-status">{{ m.mobileStatus }}</p>
       <p>Sie finden den {{ m.phase === 'submitted' ? 'Bericht' : 'Entwurf' }} unter «Aufnahmen».</p>
     </template>
     <SavedSummary v-if="client && m.created && (recorderOnly || !m.privateTake)" :key="m.created.dictationId" :client="client" :dictation-id="m.created.dictationId" />
-    <div v-if="recorderOnly || !m.privateTake" class="recorder-complete-actions recorder-review-bar">
+    <div v-if="recorderOnly || !m.privateTake" class="recorder-complete-actions">
       <button type="button" class="button recorder-primary" data-testid="another" :disabled="!m.canStartAnother" @click="c.another()">Weitere Aufnahme starten</button>
     </div>
     <div class="recorder-complete-progress" aria-hidden="true"></div>
@@ -1895,7 +1894,7 @@ const RECORDER_REVIEW = `
   <template v-else>
     <div class="recorder-review-content" :data-testid="m.created ? 'created' : undefined">
       <h1 id="crv-title" ref="reviewHeading" tabindex="-1">Aufnahme beendet</h1>
-      <p v-if="reviewDuration" class="recorder-review-duration" data-testid="receipt-duration">Dauer {{ reviewDuration }}</p>
+      <p v-if="reviewDuration" class="recorder-review-duration" data-testid="receipt-duration">Aufnahmedauer {{ reviewDuration }}</p>
       <audio v-if="reviewAudio && m.authorized" :key="reviewAudio" :ref="bindReview" controls controlslist="nodownload" preload="metadata"
              :src="reviewAudio" aria-label="Aufnahme anhören" @contextmenu.prevent @loadedmetadata="loadReview"
              @durationchange="c.machine.syncPlayback()" @seeked="finishDurationProbe" @play="c.machine.syncPlayback()"
@@ -1905,7 +1904,7 @@ const RECORDER_REVIEW = `
       <p v-if="reviewStatus" role="status" data-testid="status">{{ reviewStatus + (m.uploadPercent === null ? '' : ' ' + m.uploadPercent + ' %') }}</p>
       <p v-if="m.slowUpload" role="status" data-testid="upload-slow">{{ m.slowUpload }}</p>
       <details v-if="m.authorized && (reviewAudio || m.handmic.available || m.canOpenLocal || m.canSaveLocal)" class="recorder-settings recorder-review-details">
-        <summary>Weitere Einstellungen</summary>
+        <summary class="button">Weitere Einstellungen</summary>
         <div v-if="reviewAudio" class="field">
           <label for="crv-output">Wiedergabegerät</label>
           <select id="crv-output" data-testid="rec-output" :value="outputId" :disabled="!outputSupported" @change="chooseOutputFromSelect">
@@ -2067,9 +2066,13 @@ export const RECORDING_TEMPLATE = `
         </div>
         <template v-else-if="recorderScreen">
           <div class="recorder-capture-summary">
-            <output class="recorder-elapsed" aria-label="Aufnahmedauer" aria-live="off" data-testid="elapsed">{{ elapsed }}</output>
+            <label class="recorder-capture-time">
+              <span>Aufnahmedauer</span>
+              <output class="recorder-elapsed" aria-live="off" data-testid="elapsed">{{ elapsed }}</output>
+            </label>
             <div v-if="selectedType" class="recorder-capture-choices">
-              <p data-testid="recording-type">{{ selectedType.label }} · {{ m.privateTake ? 'Nur für mich' : m.mobileDestination }}</p>
+              <p data-testid="recording-type">{{ selectedType.label }}<template v-if="m.privateTake"> · Nur für mich</template></p>
+              <p v-if="!m.privateTake && m.mobileDestination">{{ m.mobileDestination }}</p>
               <p data-testid="capture-recognition">Automatische Textumwandlung: {{ m.useSpeechRecognition ? 'Ja' : 'Nein' }}</p>
             </div>
           </div>
@@ -2099,7 +2102,7 @@ export const RECORDING_TEMPLATE = `
         ${LOCAL_RECORDING_ACTIONS}
         <details v-if="microphone && m.canSwitchMicrophone" class="recorder-settings"
              style="display: grid; gap: var(--ui-space-2); width: 100%; max-width: 20rem; margin: var(--ui-space-4) auto 0; text-align: left">
-          <summary>Mikrofon wechseln</summary>
+          <summary class="button">Mikrofon wechseln</summary>
           <div class="field">
             <label for="crv-active-microphone">Mikrofon</label>
             <select id="crv-active-microphone" ref="microphonePicker"
@@ -2123,7 +2126,7 @@ export const RECORDING_TEMPLATE = `
           </div>
         </details>
         <details v-if="!preparingRecording" class="recorder-settings">
-          <summary>Aufnahmeeinstellungen</summary>
+          <summary class="button">Aufnahmeeinstellungen</summary>
           <div class="recorder-settings-fields">
             ${VOX_SETTING}
           </div>
@@ -2220,10 +2223,10 @@ export const RECORDING_TEMPLATE = `
           </template>
         </fieldset>
       </div>
-    <div v-if="m.mode === 'record'" style="margin-block-start: var(--ui-space-3); font-size: .875rem">
+    <div v-if="m.mode === 'record' && (m.handmic.message || (!m.created && m.handmic.available))" style="margin-block-start: var(--ui-space-3); font-size: .875rem">
       <button v-if="!m.created && m.handmic.available" type="button" class="button quiet" style="${TOUCH}" data-testid="handmic-pair"
               :disabled="!m.authorized || !m.handmic.canPair" @click="c.handmic.pair()">{{ c.text.pairHandmic }}</button>
-      <p role="status" aria-live="polite" data-testid="handmic-status" style="margin: 0">{{ m.handmic.message }}</p>
+      <p v-if="m.handmic.message" role="status" aria-live="polite" data-testid="handmic-status" style="margin: 0">{{ m.handmic.message }}</p>
     </div>
     <div v-if="m.canSaveRecording" style="margin-top: var(--ui-space-3)">
       <button type="button" class="button" style="${TOUCH}; width: 100%" data-testid="rec-save-draft" @click="c.saveRecording()">
@@ -2265,6 +2268,7 @@ export const RecordingView = {
         const history = globalThis.window?.history;
         const mediaRecorderOnly = V.ref(false);
         const matchMedia = globalThis.window?.matchMedia?.bind(globalThis.window);
+        const coarsePointer = matchMedia?.('(pointer: coarse)');
         const stopWatchingDisplay = matchMedia && watchRecorderOnly(matchMedia, (only) => { mediaRecorderOnly.value = only; });
         const recorderOnly = V.computed(() => props.recorderOnly || mediaRecorderOnly.value);
         const accountId = props.currentUser.id;
@@ -2277,6 +2281,7 @@ export const RecordingView = {
             player: props.player,
             authorized,
             hid: globalThis.navigator?.hid,
+            usesTouch: () => coarsePointer?.matches,
             focusedRecordingType: () => root.value?.querySelector('[data-recording-type]:focus:enabled')?.dataset.recordingType,
             microphone: props.microphone,
             recorderOnly: () => recorderOnly.value,
@@ -2314,6 +2319,7 @@ export const RecordingView = {
                 recordingType: model.recordingType,
             });
         });
+        coarsePointer?.addEventListener('change', c.handmic.sync);
         V.watch?.(() => props.active, (active) => {
             if (active === false) c.machine.pauseActiveMedia(c.machine.getState().phase);
             c.handmic.sync();
@@ -2382,12 +2388,15 @@ export const RecordingView = {
         const canRetake = V.computed(() => m.value.authorized && (m.value.created ? m.value.canLeaveReview
             : ['review', 'failed'].includes(m.value.capturePhase)));
         const reviewStatus = V.computed(() => {
-            const { message, capturePhase, created, draft, privateTake, phase, routing, retryingTake } = m.value;
+            const { message, capturePhase, created, draft, privateTake, phase, routing, retryingTake, sendPreview, targetLabel } = m.value;
             if (retryingTake || message === TEXT.sent || message === TEXT.takeSendUnconfirmed
                 || (capturePhase === 'sending' && message !== TEXT.sendingBytes && message !== TEXT.awaitingReceipt)) return '';
             if (message) return message;
             if (routing && !privateTake) return TEXT[routing];
             if (created && draft?.fields && !draft.canSend && phase !== 'notDraft') return 'Sie können diesen Entwurf nicht senden.';
+            if (recorderOnly.value && sendPreview && !targetLabel) {
+                return 'Kein Sekretariat hinterlegt. Die Aufnahme bleibt als Entwurf gespeichert.';
+            }
             return '';
         });
         const recorderTitle = V.computed(() => {
@@ -2611,6 +2620,7 @@ export const RecordingView = {
             off();
             recordLevel.stop();
             stopWatchingDisplay?.();
+            coarsePointer?.removeEventListener('change', c.handmic.sync);
             doc?.removeEventListener('keydown', onKeydown);
             doc?.defaultView?.removeEventListener('online', recheckRouting);
             return c.dispose();
