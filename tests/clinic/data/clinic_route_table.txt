@@ -98,6 +98,7 @@ clinic_audio.edit POST /api/clinic/v1/dictations/<uuid:dictation_id>/audio-edits
 clinic_audio.get_current GET /api/clinic/v1/dictations/<uuid:dictation_id>/audio-revisions/current {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 clinic_audio.peaks GET /api/clinic/v1/dictations/<uuid:dictation_id>/audio-revisions/<uuid:revision_id>/peaks {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 clinic_audio.upload_segment POST /api/clinic/v1/dictations/<uuid:dictation_id>/audio-segments {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
+clinic_batch_import.upload POST /api/clinic/v1/imports/batch {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 clinic_bundle.export GET /api/clinic/v1/bundles/<dictation_id>/export {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 clinic_bundle.import_session POST /api/clinic/v1/bundles/<dictation_id>/import {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 clinic_case.view GET /fall {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}

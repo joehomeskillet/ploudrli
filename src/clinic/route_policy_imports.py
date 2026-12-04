@@ -22,6 +22,7 @@ AUTH: tuple[str, ...] = (
     'clinic_recordings.trash_recording',
     'clinic_recordings.restore_recording',
     'clinic_offline.capability',
+    'clinic_batch_import.upload',
     'clinic_imports_web.intents',
     'clinic_imports_web.create_intents',
     'clinic_imports_web.device_send',
