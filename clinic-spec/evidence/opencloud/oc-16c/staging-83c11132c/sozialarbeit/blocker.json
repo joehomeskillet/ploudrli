@@ -1,0 +1,51 @@
+{
+  "at_utc": "2026-12-04T13:23:17.471377+00:00",
+  "route": "Aufnahmen",
+  "screens": [
+    {
+      "file": "eigener-einstieg-leer-1440x900.png",
+      "sha256": "1c429d78561f870278a82c4ba857e79e8566eb8aed3dee009ab9d88ac8c5a480",
+      "width": 1440,
+      "height": 900,
+      "viewport_overflow": false,
+      "scope": "Leerer eigener Einstieg"
+    },
+    {
+      "file": "eigener-einstieg-leer-390x844.png",
+      "sha256": "58f81504480fe9348555af8e42d13a804844567f545e0debdc26f1eee0e960e3",
+      "width": 390,
+      "height": 844,
+      "viewport_overflow": false,
+      "scope": "Leerer eigener Einstieg"
+    }
+  ],
+  "read_statuses": {},
+  "blocked_opencloud_mutation_attempts": 0,
+  "phase": "own_view",
+  "visible_candidates": {
+    "1440": {
+      "rows": 0,
+      "synthetic_markers": 0
+    },
+    "390": {
+      "rows": 0,
+      "synthetic_markers": 0
+    }
+  },
+  "viewport_notes": {
+    "1440": "Kein eindeutig synthetischer Eintrag in der Rollenansicht",
+    "390": "Kein eindeutig synthetischer Eintrag in der Rollenansicht"
+  },
+  "mobile_retry_utc": "2026-12-04T13:24:41.294695+00:00",
+  "staging_revision": "83c11132c175d26e2f5b8098be33bc5a28a64d80",
+  "own_view_host": "speakr.joelduss.xyz",
+  "historical_raw": "../../archiv-2026-12-03/sozialarbeit/raw.json",
+  "current_panel": {
+    "status": "blocked",
+    "reason": "Keine aktuelle eigene synthetische Aufnahme eines geöffneten Speicherdialogs für diese Rolle."
+  },
+  "ui_product_wp": [
+    "OC-16b"
+  ],
+  "blocker_screenshot_retry_utc": "2026-12-04T13:32:33.759320+00:00"
+}

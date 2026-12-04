@@ -1,0 +1,27 @@
+{
+  "persona": "marketing_ci_ux",
+  "group": "Klinik Services",
+  "status": "blocked",
+  "scope": "Öffentliche Staging-Anmeldung ohne Konto, Desktop und Mobil",
+  "runner": {
+    "exit_code": 2,
+    "result": "TypeError",
+    "reported_runtime_seconds": 482,
+    "source_report": "versuch-report.md",
+    "source_raw": "versuch-raw.json"
+  },
+  "separate_same_route_probe": {
+    "at_utc": "2026-12-04T13:30:40.384974+00:00",
+    "model": "gpt-6.2-sol",
+    "transport": "same local panel proxy",
+    "request": "small text probe",
+    "read_timeout_seconds": 25,
+    "http_status": 429,
+    "has_completion": false,
+    "quota_or_billing_marker": true
+  },
+  "images": {
+    "marketing-1440x900.png": "4f91639c0348feab522efad995f3b2ee5b8c597c717d11d6ca4e24a8ab9dbe85",
+    "marketing-390x844.png": "3b115116caaf0e6f9cbf2875302dc2b2f557018be47b8a9309c43f4e7398e82e"
+  }
+}

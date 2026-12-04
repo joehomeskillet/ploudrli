@@ -1,0 +1,16 @@
+{
+  "results": {
+    "schreibkraft_ambulant": {
+      "name": "Monika Steiner",
+      "text": "1. WALKTHROUGH: Auf Screen 1 öffne ich die Karte «TESTDATEN Dokument schreibkraft-ambulant», weil «Text erstellt» und «In Bearbeitung» sichtbar sind; ich diktiere nichts. Auf Screen 2 prüfe ich «TESTDATEN – KEINE ECHTEN PATIENTENDATEN» und Fall 00050009 und starte die freiwillige Ablage über «In OpenCloud speichern...». Auf Screen 3 ist «Test p-schreibkraft-ambi» die persönliche Ablage und «Team Ambulanz» die gemeinsame; ich prüfe Dateiname «Bericht 03.12.2026 07-17.md» und «Markdown (.md)», «Speichern» ist noch blass, Zielordner sagt «Bitte wählen Sie einen Arbeitsbereich». Auf Screen 4 kontrolliere ich den Zielordner «Fremdfreigabe Schreibdienst Ambulanz» und den Satz zu den Zugriffsrechten; bei Irrtum «Abbrechen», sonst «Speichern». Ein Mobilbild liegt nicht vor.\n\n2. CONFUSION: «Persönliche Ablage», «Gemeinsame Ablage» und «Freigegeben» stehen da, aber nicht, wer die Fremdfreigabe sieht. «Dieser Ordner enthält keine weiteren Unterordner» hilft mir nicht weiter. Es fehlt jedes Bild für Erfolg, Fehler oder Überschreiben.\n\n3. UNKNOWN WORDS: Screen 2: «OpenCloud», «Markdown». Screen 3 und 4: «Fremdfreigabe», «Arbeitsbereiche».\n\n4. UNSURE MOMENT: Auf Screen 4, direkt vor dem dunklen «Speichern», weil kein Unterordner und keine Bestätigung sichtbar sind.\n\n5. FEARS: Ich fürchte, die Kopie landet in der falschen Freigabe. «Abbrechen» würde ich vorher nutzen. Einen Löschen-Knopf sehe ich nicht.\n\n6. BLOCKERS: Ohne sichtbare Erfolgsmeldung und ohne klare Angabe, wer den Ordner sieht, würde ich aufhören.\n\n7. PROPOSALS: Vor dem Speichern Empfänger und Pfad in einem Satz zeigen. «Speichern» erst nach gewähltem Bereich deutlich aktivieren. Danach Erfolg oder Fehler anzeigen.\n\n8. LAIEN: Screen 1: 7/10. Screen 2: 8/10. Screen 3: 6/10. Screen 4: 7/10.\n\n9. SCORE: 6/10, weil der Ablauf verständlich ist, die letzte Ablage aber ohne Rückmeldung unsicher bleibt."
+    }
+  },
+  "stats": {
+    "input_tokens": 16097,
+    "output_tokens": 4600,
+    "total_tokens": 20697,
+    "model_calls": 1,
+    "cached_calls": 1
+  },
+  "subject": "Eigener Ploudrli-Zugang und freiwillige Dokumentablage"
+}

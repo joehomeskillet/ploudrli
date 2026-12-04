@@ -1,0 +1,16 @@
+{
+  "results": {
+    "chefarzt": {
+      "name": "Dr. Markus Brunner",
+      "text": "1. WALKTHROUGH: Bild 1: Ich erkenne mein Konto an «von TEST p-chefarzt» und am Hinweis Testdaten. Ich tippe nur «In OpenCloud speichern...»; Word oder Markdown lade ich nicht. Bild 2: Klinik, Team Ambulanz und Team Hauptklinik sind gemeinsame Ablage, «Test p-chefarzt» ist persönliche Ablage. Name und Format lasse ich, ich wähle erst einen Bereich. Bild 3: Ich bin bei Team Ambulanz / Allgemein, sehe «Unterlagen», prüfe Dateiname, Markdown und Zielordner. Bild 4, Mobil: gleicher Zielort «Team Ambulanz / Allgemein». Ein Versehen nehme ich mit «Abbrechen» zurück, bevor ich «Speichern» tippe.\n2. CONFUSION: «Unterlagen» ist da, der Zielordner sagt nur «Team Ambulanz / Allgemein». Auf Bild 2 ist «Test p-chefarzt» markiert, darunter steht trotzdem «Bitte wählen Sie einen Arbeitsbereich.»\n3. UNKNOWN WORDS: Bild 1: «OpenCloud», «Markdown». Bild 2 bis 4: «Arbeitsbereiche».\n4. UNSURE MOMENT: Bild 3 und 4. Ich weiss nicht, ob die Kopie in «Allgemein» oder in «Unterlagen» landet.\n5. FEARS: Die Kopie käme in die gemeinsame Teamablage. Sichtbar steht: «Für die Kopie gelten die Zugriffsrechte dieses Ordners.» Löschen oder Überschreiben sehe ich nicht.\n6. BLOCKERS: Kein Bild für Erfolg, Fehler oder Überschreiben. Ohne klare Bestätigung des endgültigen Pfads höre ich auf.\n7. PROPOSALS: Zielordner vollständig zeigen, inklusive «Unterlagen». Persönliche und gemeinsame Ablage farblich trennen. Vor dem Speichern in eine gemeinsame Ablage eine kurze Bestätigung.\n8. LAIEN: Screen 1: 8/10. Screen 2: 5/10. Screen 3: 4/10. Screen 4: 5/10.\n9. SCORE: 5/10. Der Einstieg ist klar, der genaue Speicherort nicht. So lege ich keinen Bericht ab."
+    }
+  },
+  "stats": {
+    "input_tokens": 16237,
+    "output_tokens": 3903,
+    "total_tokens": 20140,
+    "model_calls": 2,
+    "cached_calls": 0
+  },
+  "subject": "Eigener Ploudrli-Zugang und freiwillige Dokumentablage"
+}

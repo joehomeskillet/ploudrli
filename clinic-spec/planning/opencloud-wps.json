@@ -347,7 +347,7 @@
         "OC-16b"
       ],
       "minutes": 45,
-      "status": "Live-Walkthrough nach Staging-Gates offen",
+      "status": "Teilbelegt. 12 archivierte Bildantworten (48b9b53d2). Aktueller Staging-Speicherdialog (83c11132c) und separater Markenlauf blockiert.",
       "model": "Günstiges Coding-Modell geeignet",
       "implementation_inputs": "scripts/persona_panel/{persona_panel.py,capture.py}; tests/clinic/test_persona_panel_capture.py; eigener Staging-Capture aus OC-16b; clinic-spec/planning/OpenCloud_Gestaltungsvorlagen.md",
       "deliverable": "Alle zwölf vorhandenen Rollen den eigenen synthetischen Ploudrli-Dialog beurteilen lassen. Ansichten 390×844 und 1440×900. Automatische Own-View nur auf speakr.joelduss.xyz; Schreibdienst auf die Arbeitsliste führen. Für den geöffneten Dialog pro Rolle die zulässigen, vorab geprüften eigenen Staging-Screens aus OC-16b an den Bildmodus des Runners übergeben. Keycloak-/OpenCloud-Weiterleitungen separat technisch prüfen. Die fachlichen Gruppen gemäss Ploudrli-Personagruppen.md unterscheiden (17 Versorgung und Patientendokumentation, 15 Klinik Services, eine SAHAG-Persona). Den ergänzenden Marken- und Bedienreview mit Vera Aeschlimann (marketing_ci_ux) separat ausführen. Synthetische Staging-Aufnahmen bereitstellen; klinische oder administrative Zugänge sind dafür nicht erforderlich. Fragen zur eigenen Diktataufnahme nur klinischen Personen mit passender Tätigkeit stellen. Alle anderen ausschliesslich zu den für sie relevanten Themen befragen, etwa Dokumentbearbeitung, Ablage oder Gestaltung.",

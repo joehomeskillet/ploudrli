@@ -1,0 +1,296 @@
+{
+  "archiv": "Ploudrli-OpenCloud-Personatest.zip",
+  "archiv_sha256": "1ceb86e291b2d01ecd369ae68c87e51c8622f7e9a28185602717d49f6b2fd956",
+  "quelle": "https://speakr.joelduss.xyz",
+  "revision": "48b9b53d26fdb3818916ff3b78bdbee3a783d086",
+  "aufgenommen_utc": "2026-12-03T10:26:54.629520+00:00",
+  "rollen": {
+    "arzt_ambulant": {
+      "view": "saved_document_popup",
+      "bilder": {
+        "dokument.png": {
+          "width": 1062,
+          "height": 222,
+          "sha256": "3fbad8943d5841ced92e36a51c4297230159a62916c8a0cfffe29149bfd2bb5e"
+        },
+        "vaults.png": {
+          "width": 672,
+          "height": 612,
+          "sha256": "f3c652164ea7d408caaab8a35143eed55758462b45502b09a7ce7b05d4f2b10a"
+        },
+        "ziel-desktop.png": {
+          "width": 672,
+          "height": 590,
+          "sha256": "39ff8fc68ce75860f86f6630b4d5d36cc68674c5582268bdcd4751198d06a59b"
+        },
+        "ziel-mobil.png": {
+          "width": 370,
+          "height": 720,
+          "sha256": "ac4aa3f36d6736240f8bc681b4ee5ef9cdab6e4b3b5d85e91b405d37827fe0fa"
+        }
+      },
+      "antwort": true
+    },
+    "assistenzaerztin": {
+      "view": "saved_document_popup",
+      "bilder": {
+        "dokument.png": {
+          "width": 1062,
+          "height": 222,
+          "sha256": "b3bd416a7b4c8a50fd6c3c4c42cc99c057153d66f682a0dc0ca3c43391280cd4"
+        },
+        "vaults.png": {
+          "width": 672,
+          "height": 672,
+          "sha256": "399949409ba6b86c21d754cebc6bbb9e68982cb901d5e2a4233756ab9feb8e41"
+        },
+        "ziel-desktop.png": {
+          "width": 672,
+          "height": 694,
+          "sha256": "61b6c8a7a70868f18019317619c1d008eb570022fef57fbd62639186252e3e01"
+        },
+        "ziel-mobil.png": {
+          "width": 370,
+          "height": 800,
+          "sha256": "69010c3c1fee986b9e4a8b5e855936daac546538ec56d64b9e2ed0f5982ce869"
+        }
+      },
+      "antwort": true
+    },
+    "chefarzt": {
+      "view": "saved_document_popup",
+      "bilder": {
+        "dokument.png": {
+          "width": 1062,
+          "height": 222,
+          "sha256": "ac753d00cf03a387c4de3e67bd5811f9aa0d4fc0ac25ecf5b0e187e2d2b1ef83"
+        },
+        "vaults.png": {
+          "width": 672,
+          "height": 732,
+          "sha256": "27a89d24d42969a10e619bb4dbdc83f9e610b2d209c863e1bb399c73482a570f"
+        },
+        "ziel-desktop.png": {
+          "width": 672,
+          "height": 590,
+          "sha256": "d4d9310aadfc004759ff1cbf66fba6a38a2df545e92d82510f7f6c32e8d75273"
+        },
+        "ziel-mobil.png": {
+          "width": 370,
+          "height": 720,
+          "sha256": "2348db1ce3f8af9f48399d55cc45513799c4467dac48d8db8db91a7409dfee55"
+        }
+      },
+      "antwort": true
+    },
+    "datenschutz": {
+      "view": "own_account_no_clinical_source",
+      "bilder": {
+        "konto.png": {
+          "width": 672,
+          "height": 234,
+          "sha256": "70c06767e9a2d38809ede6f3fe1fe24f76e77906e91da8b700f5088796596b43"
+        }
+      },
+      "antwort": true
+    },
+    "klinik_it": {
+      "view": "own_account_no_clinical_source",
+      "bilder": {
+        "konto.png": {
+          "width": 672,
+          "height": 234,
+          "sha256": "380a534ad04baaa69c640039c0b14b7d6b6c382bf584ca727dcb837425cca83c"
+        }
+      },
+      "antwort": true
+    },
+    "leitung_schreibdienst": {
+      "view": "saved_document_popup",
+      "bilder": {
+        "zugeteilter-auftrag.png": {
+          "width": 1376,
+          "height": 80,
+          "sha256": "10e063f5b1eb83b30a50c97fb0bbbb9d99d5ffa2c8b8cab40c97ff50bdd03a82"
+        },
+        "dokument.png": {
+          "width": 1062,
+          "height": 222,
+          "sha256": "3acb5a48fd4d3871cfc4bf3bc8aaea308461c70c0aaf010259d6d9baa5ad21fc"
+        },
+        "vaults.png": {
+          "width": 672,
+          "height": 732,
+          "sha256": "332d51fa387689a4f80b43e73fa5a430b67a196b5762fe3bcc6f25a2f4eeca93"
+        },
+        "ziel-desktop.png": {
+          "width": 672,
+          "height": 590,
+          "sha256": "1352524ed61796341eb0c1533a40562889eb005867fac8d7e5dc2e1addfc85b6"
+        }
+      },
+      "antwort": true
+    },
+    "pflege": {
+      "view": "saved_document_popup",
+      "bilder": {
+        "dokument.png": {
+          "width": 1062,
+          "height": 222,
+          "sha256": "3d750d98ae8d5be0caa409b875d22577d5e721896f56b0dbdb4f39c8437e70f7"
+        },
+        "vaults.png": {
+          "width": 672,
+          "height": 672,
+          "sha256": "c8ffe20a94a269572b1fede8aac32a3f6dbb40170b2789db0a50f88e0fdc37f6"
+        },
+        "ziel-desktop.png": {
+          "width": 672,
+          "height": 574,
+          "sha256": "52435846abd2f56a66e47ab95a4c0f9a7713301f36efdae43de511270cac51b4"
+        },
+        "ziel-mobil.png": {
+          "width": 370,
+          "height": 704,
+          "sha256": "92be9e156cffa0542b32623effebd52862f0b10108b1c97d8772ddaf35c8b0fc"
+        }
+      },
+      "antwort": true
+    },
+    "psychologe": {
+      "view": "saved_document_popup",
+      "bilder": {
+        "dokument.png": {
+          "width": 1062,
+          "height": 222,
+          "sha256": "1bf7a18ddda5bc29edebdcd94700d6389cdf4bdacbaa3963997a8f229a613c55"
+        },
+        "vaults.png": {
+          "width": 672,
+          "height": 672,
+          "sha256": "7727998f05a8592dc662b0675e734a4b7cd6e1c790eb532f13d842ad7e39a06f"
+        },
+        "ziel-desktop.png": {
+          "width": 672,
+          "height": 574,
+          "sha256": "4295faa3ac6f99ad0f6e23f9dbd543aebd6910779b29436252267bb41a3e57d9"
+        },
+        "ziel-mobil.png": {
+          "width": 370,
+          "height": 648,
+          "sha256": "5ae8f06dadbb440bc5a1f91be12ed07e925a43017e17ed0ea763444cec42954a"
+        }
+      },
+      "antwort": true
+    },
+    "psychologe_ambulant": {
+      "view": "saved_document_popup",
+      "bilder": {
+        "dokument.png": {
+          "width": 1062,
+          "height": 222,
+          "sha256": "472e60f2820cf3642ff596e144b8f830a7893b1f38102f6b0759a90cb5912f76"
+        },
+        "vaults.png": {
+          "width": 672,
+          "height": 612,
+          "sha256": "100a4768d5d518655704b3faea5d26b88b29acf927fe8cce4bb788ba7959aef0"
+        },
+        "ziel-desktop.png": {
+          "width": 672,
+          "height": 590,
+          "sha256": "b878c283a72929e15ac3f59956cdf25c77178e7e2f558fa4559210b5db55f1b4"
+        },
+        "ziel-mobil.png": {
+          "width": 370,
+          "height": 720,
+          "sha256": "04b1957430fbcf874d4fe18fcde89f0127d357614fc72280951f28d79784107e"
+        }
+      },
+      "antwort": true
+    },
+    "schreibkraft": {
+      "view": "saved_document_popup",
+      "bilder": {
+        "zugeteilter-auftrag.png": {
+          "width": 1376,
+          "height": 80,
+          "sha256": "a00bca6802602ded45dd71b086bced926b6c63426d69adcf2c521a54a456d8cd"
+        },
+        "dokument.png": {
+          "width": 1062,
+          "height": 222,
+          "sha256": "52f504f81821963e802204648c9c6442cde33c6f11df3bb60af1645a0272d752"
+        },
+        "vaults.png": {
+          "width": 672,
+          "height": 672,
+          "sha256": "34fe54ed2bfdd6c1818291ce8001790034e1a6646798ce5c7c6ae2011a3662a1"
+        },
+        "ziel-desktop.png": {
+          "width": 672,
+          "height": 574,
+          "sha256": "f1fda4448f0bc5182fd0a3438ea2140584bab02a1bd1b077909a447870815050"
+        },
+        "dateiname-fehlt.png": {
+          "width": 672,
+          "height": 656,
+          "sha256": "0f3186f425e80bbea9d727f284bde39aea19bc76113f9616ecccebe41133f767"
+        }
+      },
+      "antwort": true
+    },
+    "schreibkraft_ambulant": {
+      "view": "saved_document_popup",
+      "bilder": {
+        "zugeteilter-auftrag.png": {
+          "width": 1376,
+          "height": 80,
+          "sha256": "1ca312683b8daf81f0116814cd304729ee2fee51bf2ca25590450714b7cc45a2"
+        },
+        "dokument.png": {
+          "width": 1062,
+          "height": 222,
+          "sha256": "0319d03bbd0148c0d386c5ced2d125b487cabe52b104efff36c13eefa39650d5"
+        },
+        "vaults.png": {
+          "width": 672,
+          "height": 672,
+          "sha256": "986b41fe7e7f94ef5fa13e128d85f1de2f814d4e866da64e50e09d62df1500ef"
+        },
+        "ziel-desktop.png": {
+          "width": 672,
+          "height": 574,
+          "sha256": "c75b021ddd5f0c9f6885b040ddd2304c54426219bbec2e8c93a27e683da488a7"
+        }
+      },
+      "antwort": true
+    },
+    "sozialarbeit": {
+      "view": "saved_document_popup",
+      "bilder": {
+        "dokument.png": {
+          "width": 1062,
+          "height": 222,
+          "sha256": "3d590b78b4bfbb7c25cbf4ae39e202fe7f6be4dbbaed407b4db24bd83de701b1"
+        },
+        "vaults.png": {
+          "width": 672,
+          "height": 672,
+          "sha256": "f90359520871a30a4f00e69baeab4797fefcee3aae46797d3c786676938e1ae9"
+        },
+        "ziel-desktop.png": {
+          "width": 672,
+          "height": 574,
+          "sha256": "56e796792a3609f6367360bc2157f408b67adb0ae5aa00f6a975b1f8ceccc0cf"
+        },
+        "ziel-mobil.png": {
+          "width": 370,
+          "height": 704,
+          "sha256": "d8fffd7edb65009e23fa3b6ce51870857d06760db028e14c3fdc78e57142f172"
+        }
+      },
+      "antwort": true
+    }
+  }
+}

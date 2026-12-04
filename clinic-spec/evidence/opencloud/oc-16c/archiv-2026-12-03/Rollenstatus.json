@@ -1,0 +1,85 @@
+{
+  "tokens": 251154,
+  "roles": {
+    "assistenzaerztin": {
+      "status": "responded",
+      "tokens": 23316,
+      "cap": 10000,
+      "exit": 2
+    },
+    "psychologe_ambulant": {
+      "status": "responded",
+      "tokens": 21287,
+      "cap": 7336,
+      "exit": 2
+    },
+    "schreibkraft": {
+      "status": "responded",
+      "tokens": 17955,
+      "runner_tokens": 23461,
+      "cap": 9800,
+      "exit": 2
+    },
+    "pflege": {
+      "status": "responded",
+      "tokens": 15830,
+      "runner_tokens": 21450,
+      "cap": 9800,
+      "exit": 2
+    },
+    "datenschutz": {
+      "status": "responded",
+      "tokens": 16901,
+      "runner_tokens": 16901,
+      "cap": 9800,
+      "exit": 2
+    },
+    "chefarzt": {
+      "status": "responded",
+      "tokens": 20140,
+      "runner_tokens": 20140,
+      "cap": 9800,
+      "exit": 2
+    },
+    "arzt_ambulant": {
+      "status": "responded",
+      "tokens": 21230,
+      "cap": 10000,
+      "exit": 2
+    },
+    "psychologe": {
+      "status": "responded",
+      "tokens": 21290,
+      "cap": 7754,
+      "exit": 2
+    },
+    "schreibkraft_ambulant": {
+      "status": "responded",
+      "tokens": 16004,
+      "runner_tokens": 20697,
+      "cap": 9800,
+      "exit": 2
+    },
+    "sozialarbeit": {
+      "status": "responded",
+      "tokens": 16388,
+      "runner_tokens": 23399,
+      "cap": 9800,
+      "exit": 2
+    },
+    "klinik_it": {
+      "status": "responded",
+      "tokens": 16284,
+      "runner_tokens": 16284,
+      "cap": 9800,
+      "exit": 2
+    },
+    "leitung_schreibdienst": {
+      "status": "responded",
+      "tokens": 21699,
+      "runner_tokens": 21699,
+      "cap": 9800,
+      "exit": 2
+    }
+  }
+}
