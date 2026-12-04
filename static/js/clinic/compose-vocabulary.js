@@ -22,10 +22,10 @@
  * addition list per author pool by authorized pool writers; the server decides every scope.
  */
 
-import { AdminPageHeader } from './admin-shell.js';
 import { createVocabularyComponent } from './vocabulary-ui.js';
 import { createPronunciationHintsComponent } from './voice-commands-ui.js';
 import { createPanels } from './compose-resources.js';
+import { adminListComponents } from './admin-list.js';
 import { surfaceFor } from './tokens.js';
 
 export const TABS = Object.freeze([
@@ -324,18 +324,21 @@ function box(kind) {
 }
 
 export const VOCABULARY_VIEW_TEMPLATE = `
-<section class="v8-page clinic-vocabulary-view" data-testid="clinic-vocabulary-view" aria-labelledby="cvv-title">
+<section class="v8-page v8-admin-page clinic-vocabulary-view cadm-list" data-admin-blueprint="ABP-01" data-testid="clinic-vocabulary-view" aria-labelledby="cvv-title">
   <admin-page-header title="${TEXT.title}" title-id="cvv-title">
     <template #details>
       <p v-if="state.status === 'loading'" class="subline" role="status">${TEXT.loading}</p>
     </template>
     <template #actions>
-      <button v-if="state.status === 'error'" type="button" class="small" @click="load()">${TEXT.retry}</button>
+      <button v-if="state.active === 'words' && words?.canAdd" ref="addWord" type="button" class="btn btn--primary"
+        aria-haspopup="dialog" @click="words.openEntry()">Wort hinzufügen</button>
     </template>
   </admin-page-header>
   <p v-if="state.status === 'denied'" role="alert" class="note burgundy" :style="errorStyle">${TEXT.denied}</p>
   <p v-else-if="state.status === 'forbidden'" role="alert" data-testid="forbidden" class="note burgundy" :style="errorStyle">${TEXT.forbidden}</p>
-  <p v-else-if="state.status === 'error'" role="alert" data-testid="load-error" class="note burgundy" :style="errorStyle">${TEXT.failed} {{ state.message }}</p>
+  <admin-list-state v-else-if="state.status === 'error'" state="error" data-testid="load-error" :text="'${TEXT.failed} ' + state.message">
+    <button type="button" class="btn btn--ghost" @click="load()">${TEXT.retry}</button>
+  </admin-list-state>
   <template v-else-if="state.status !== 'loading'">
     <div class="tabs" role="tablist" style="flex-wrap:wrap" aria-label="${TEXT.tablist}" @keydown="onKey">
       <button v-for="t in tabs" :key="t.id" type="button" role="tab" :id="'cvv-tab-' + t.id"
@@ -343,12 +346,10 @@ export const VOCABULARY_VIEW_TEMPLATE = `
         :tabindex="state.active === t.id ? 0 : -1" @click="select(t.id)">{{ t.label }}</button>
     </div>
     <div role="tabpanel" :id="'cvv-panel-' + state.active" :aria-labelledby="'cvv-tab-' + state.active">
-      <div class="panel" style="overflow-x:auto">
-        <component :is="activeComponent" v-bind="activeProps" :key="state.epoch + ':' + state.active">
-          <template #empty="{ scope, query }"><span data-testid="empty">{{ query.q
-            ? 'Keine passenden Wörter für diese Suche.'
-            : scope.kind === 'pool' ? 'Keine passenden Wörter in diesem Autorenpool.' : text.empty }}</span></template>
-        </component>
+      <div class="panel cadm-list-panel">
+        <keep-alive :key="state.epoch">
+          <component :is="activeComponent" v-bind="activeProps" :key="state.active" ref="words"></component>
+        </keep-alive>
       </div>
       <div v-if="state.active === 'proposals'" class="mt-4 border-t border-ui-border pt-4" style="min-width:0;overflow-x:auto" data-testid="caution-panel">
         <component :is="cautionComponent" :key="state.epoch + ':caution'" />
@@ -359,12 +360,12 @@ export const VOCABULARY_VIEW_TEMPLATE = `
 
 export const VocabularyView = {
     name: 'ClinicVocabularyView',
-    components: { AdminPageHeader },
     props: {
         client: { type: Object, required: true },
         currentUser: { type: Object, default: null },
         vue: { type: Object, default: null },
     },
+    components: adminListComponents(globalThis.Vue || {}),
     template: VOCABULARY_VIEW_TEMPLATE,
     setup(props) {
         const Vue = props.vue || globalThis.Vue;
@@ -376,9 +377,13 @@ export const VocabularyView = {
         });
         const panels = createPanels(Vue);
         const components = {};
+        const words = Vue.ref(null);
+        const addWord = Vue.ref(null);
         // Built on first use, so only visited children are ever created.
         const build = {
-            words: () => createVocabularyComponent(Vue, props.client, () => ctrl.state.userId),
+            words: () => createVocabularyComponent(Vue, props.client, () => ctrl.state.userId, {
+                adminLayout: true, restoreAddFocus: () => addWord.value?.focus(),
+            }),
             proposals: () => panels.review,
             pronunciation: () => createPronunciationHintsComponent(Vue),
             engine: () => panels.asr,
@@ -412,7 +417,7 @@ export const VocabularyView = {
         }
         return {
             state: ctrl.state, text: TEXT, tabs: TABS, select: ctrl.select, load: ctrl.load, onKey,
-            activeComponent, activeProps, cautionComponent, errorStyle: box('error'),
+            activeComponent, activeProps, cautionComponent, words, addWord, errorStyle: box('error'),
         };
     },
 };

@@ -29,7 +29,7 @@
  * package passes a userClient that reaches it, as for accounts-ui.js.
  */
 
-import { AdminPageHeader } from './admin-shell.js';
+import { adminListComponents } from './admin-list.js';
 import { createPoolsStore } from './pools-ui.js';
 import { createAccountsAdmin } from './accounts-ui.js';
 import { surfaceFor } from './tokens.js';
@@ -513,10 +513,12 @@ const ICONS = Object.freeze({
 });
 
 export const ADMIN_POOLS_TEMPLATE = `
-<section class="clinic-admin-pools-view v8-page v8-admin-page" data-testid="clinic-admin-pools-view" aria-labelledby="cap-title" @keydown="c.onKey($event)">
+<section class="clinic-admin-pools-view v8-page v8-admin-page cadm-list" data-admin-blueprint="ABP-01" data-testid="clinic-admin-pools-view" aria-labelledby="cap-title" @keydown="c.onKey($event)">
   <admin-page-header :title="c.text.title" title-id="cap-title">
-    <template v-if="c.state.status === 'ready'" #actions>
-      <button type="button" :class="{ primary: !c.state.createOpen }" data-testid="create-open" :aria-expanded="c.state.createOpen ? 'true' : 'false'" @click="c.state.createOpen = !c.state.createOpen">{{ c.text.create }}</button>
+    <template #actions>
+      <button v-if="c.state.status === 'ready'" type="button" class="btn"
+        :class="c.state.createOpen ? 'btn--ghost' : 'btn--primary'" data-testid="create-open"
+        :aria-expanded="c.state.createOpen" @click="c.state.createOpen = !c.state.createOpen; $nextTick(() => $refs.createName?.focus())">{{ c.text.create }}</button>
     </template>
   </admin-page-header>
   <p v-if="c.state.status === 'loading' || c.state.status === 'idle'" role="status" aria-live="polite" class="hint" data-testid="loading-state">{{ c.text.loading }}</p>
@@ -535,7 +537,7 @@ export const ADMIN_POOLS_TEMPLATE = `
       <form @submit.prevent="c.create()">
         <div class="field">
           <label for="cap-create-name">{{ c.text.createName }}</label>
-          <input id="cap-create-name" type="text" maxlength="100" autocomplete="off" v-model="c.state.createName">
+          <input id="cap-create-name" ref="createName" type="text" maxlength="100" autocomplete="off" v-model="c.state.createName">
         </div>
         <div class="actions">
           <button type="button" @click="c.state.createOpen = false">{{ c.text.cancel }}</button>
@@ -544,7 +546,7 @@ export const ADMIN_POOLS_TEMPLATE = `
       </form>
     </section>
     <section class="cadm-section" :aria-label="c.text.listLabel">
-      <div class="filterbar">
+      <div class="filterbar cadm-list-filters">
         <div class="field search">
           <label for="cap-filter">{{ c.text.search }}</label>
           <input id="cap-filter" type="search" autocomplete="off" :placeholder="c.text.searchPlaceholder" v-model="c.state.filter" data-testid="pool-filter">
@@ -553,10 +555,10 @@ export const ADMIN_POOLS_TEMPLATE = `
       </div>
       <p class="result-count" aria-live="polite" data-testid="pool-count">{{ c.countText() }}</p>
       <p v-if="!c.selected() && c.visibleRows().length" class="hint" data-testid="detail-panel">{{ c.text.noSelection }}</p>
-      <p v-if="!c.rows().length" class="empty" data-testid="empty-state">{{ c.text.empty }}</p>
-      <p v-else-if="!c.visibleRows().length" class="empty" data-testid="filter-empty">{{ c.text.filterEmpty }}</p>
+      <p v-if="!c.rows().length" class="empty" data-list-state="empty" data-testid="empty-state">{{ c.text.empty }}</p>
+      <admin-list-state v-else-if="!c.visibleRows().length" state="no-results" data-testid="filter-empty" :text="c.text.filterEmpty"></admin-list-state>
       <div v-else class="table-wrap cap-list">
-        <table role="table" :aria-label="c.text.listLabel" data-testid="pool-list">
+        <table class="cadm-list-table" role="table" :aria-label="c.text.listLabel" data-testid="pool-list">
           <thead role="rowgroup"><tr role="row">
             <th role="columnheader" scope="col">{{ c.text.colPool }}</th><th role="columnheader" scope="col">{{ c.text.members }}</th>
             <th role="columnheader" scope="col">{{ c.text.colStatus }}</th><th role="columnheader" scope="col">{{ c.text.colAction }}</th>
@@ -683,13 +685,13 @@ export const ADMIN_POOLS_TEMPLATE = `
 
 export const AdminPoolsView = {
     name: 'ClinicAdminPoolsView',
-    components: { AdminPageHeader },
     props: {
         client: { type: Object, required: true },
         userClient: { type: Object, default: null },
         currentUser: { type: Object, default: null },
         vue: { type: Object, default: null },
     },
+    components: adminListComponents(globalThis.Vue || {}),
     template: ADMIN_POOLS_TEMPLATE,
     setup(props) {
         const V = props.vue || globalThis.Vue;

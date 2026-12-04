@@ -21,6 +21,320 @@
     "dark"
   ],
   "views": {
+    "admin-liste-wortschatz": {
+      "type": "app",
+      "page": "P12",
+      "role": "admin",
+      "scope": "[data-admin-blueprint='ABP-01']",
+      "readySelector": "[data-testid=clinic-v8-nav]",
+      "viewports": [
+        "desktop-1440"
+      ],
+      "steps": [
+        {
+          "fill": "#clinic-admin-nav-search",
+          "value": "Wortschatz"
+        },
+        {
+          "click": "[data-testid=clinic-v8-panel-vocabulary]"
+        },
+        {
+          "wait": "[data-admin-blueprint='ABP-01'] .pagehead button[aria-haspopup=dialog]"
+        }
+      ],
+      "inventory": [
+        {
+          "selector": "button:not(.tabs [role=tab]),summary,a.button",
+          "kind": "operation",
+          "appearance": "button",
+          "evidence": "ABP-01: Seitenaktion, Zeilenaktion oder aufgeklappter Abschnitt der gerenderten Verwaltungsliste."
+        },
+        {
+          "selector": "input:not([type=hidden]),select,textarea",
+          "kind": "field",
+          "appearance": "field",
+          "optional": true,
+          "evidence": "ABP-01: beschriftete Filter und Eingaben im aktuellen Listenbereich."
+        },
+        {
+          "selector": ".tabs [role=tab]",
+          "kind": "navigation",
+          "appearance": "tab",
+          "evidence": "ABP-01: Unteransichten innerhalb desselben Admin-Ziels."
+        }
+      ]
+    },
+    "admin-liste-benutzer": {
+      "type": "app",
+      "page": "P12",
+      "role": "admin",
+      "scope": "[data-admin-blueprint='ABP-01']",
+      "readySelector": "[data-testid=clinic-v8-nav]",
+      "viewports": [
+        "desktop-1440"
+      ],
+      "steps": [
+        {
+          "fill": "#clinic-admin-nav-search",
+          "value": "Benutzer"
+        },
+        {
+          "click": "[data-testid=clinic-v8-panel-users]"
+        },
+        {
+          "wait": "[data-admin-blueprint='ABP-01'] .cadm-account-table"
+        }
+      ],
+      "inventory": [
+        {
+          "selector": "button:not(.tabs button),summary,a.button",
+          "kind": "operation",
+          "appearance": "button",
+          "evidence": "ABP-01: Seitenaktion, Zeilenaktion oder aufgeklappter Abschnitt der gerenderten Verwaltungsliste."
+        },
+        {
+          "selector": "input:not([type=hidden]),select,textarea",
+          "kind": "field",
+          "appearance": "field",
+          "optional": true,
+          "evidence": "ABP-01: beschriftete Filter und Eingaben im aktuellen Listenbereich."
+        },
+        {
+          "selector": ".tabs button",
+          "kind": "navigation",
+          "appearance": "tab",
+          "evidence": "ABP-01: Unteransichten innerhalb desselben Admin-Ziels."
+        }
+      ]
+    },
+    "admin-liste-sekretariate": {
+      "type": "app",
+      "page": "P12",
+      "role": "admin",
+      "scope": "[data-admin-blueprint='ABP-01']",
+      "readySelector": "[data-testid=clinic-v8-nav]",
+      "viewports": [
+        "desktop-1440"
+      ],
+      "steps": [
+        {
+          "fill": "#clinic-admin-nav-search",
+          "value": "Sekretariate"
+        },
+        {
+          "click": "[data-testid=clinic-v8-panel-admin-pools]"
+        },
+        {
+          "wait": "[data-admin-blueprint='ABP-01'] [data-testid=pool-list]"
+        }
+      ],
+      "inventory": [
+        {
+          "selector": "button,summary,a.button",
+          "kind": "operation",
+          "appearance": "button",
+          "evidence": "ABP-01: Seitenaktion, Zeilenaktion oder aufgeklappter Abschnitt der gerenderten Verwaltungsliste."
+        },
+        {
+          "selector": "input:not([type=hidden]),select,textarea",
+          "kind": "field",
+          "appearance": "field",
+          "optional": true,
+          "evidence": "ABP-01: beschriftete Filter und Eingaben im aktuellen Listenbereich."
+        }
+      ]
+    },
+    "admin-liste-diktierende": {
+      "type": "app",
+      "page": "P12",
+      "role": "admin",
+      "scope": "[data-admin-blueprint='ABP-01']",
+      "readySelector": "[data-testid=clinic-v8-nav]",
+      "viewports": [
+        "desktop-1440"
+      ],
+      "steps": [
+        {
+          "fill": "#clinic-admin-nav-search",
+          "value": "Diktierende"
+        },
+        {
+          "click": "[data-testid=clinic-v8-panel-authors]"
+        },
+        {
+          "wait": "[data-admin-blueprint='ABP-01'] #authors-search"
+        }
+      ],
+      "inventory": [
+        {
+          "selector": "button,summary,a.button",
+          "kind": "operation",
+          "appearance": "button",
+          "evidence": "ABP-01: Seitenaktion, Zeilenaktion oder aufgeklappter Abschnitt der gerenderten Verwaltungsliste."
+        },
+        {
+          "selector": "input:not([type=hidden]),select,textarea,.authors-table-wrap",
+          "kind": "field",
+          "appearance": "field",
+          "optional": true,
+          "evidence": "ABP-01: beschriftete Filter und Eingaben im aktuellen Listenbereich."
+        }
+      ]
+    },
+    "admin-liste-kategorien": {
+      "type": "app",
+      "page": "P12",
+      "role": "admin",
+      "scope": "[data-admin-blueprint='ABP-01']",
+      "readySelector": "[data-testid=clinic-v8-nav]",
+      "viewports": [
+        "desktop-1440"
+      ],
+      "steps": [
+        {
+          "fill": "#clinic-admin-nav-search",
+          "value": "Kategorien"
+        },
+        {
+          "click": "[data-testid=clinic-panel-categories]"
+        },
+        {
+          "wait": "[data-admin-blueprint='ABP-01'] #cat-search"
+        }
+      ],
+      "inventory": [
+        {
+          "selector": "button,summary,a.button",
+          "kind": "operation",
+          "appearance": "button",
+          "evidence": "ABP-01: Seitenaktion, Zeilenaktion oder aufgeklappter Abschnitt der gerenderten Verwaltungsliste."
+        },
+        {
+          "selector": "input:not([type=hidden]),select,textarea",
+          "kind": "field",
+          "appearance": "field",
+          "optional": true,
+          "evidence": "ABP-01: beschriftete Filter und Eingaben im aktuellen Listenbereich."
+        }
+      ]
+    },
+    "admin-liste-spalten": {
+      "type": "app",
+      "page": "P12",
+      "role": "admin",
+      "scope": "[data-admin-blueprint='ABP-01']",
+      "readySelector": "[data-testid=clinic-v8-nav]",
+      "viewports": [
+        "desktop-1440"
+      ],
+      "steps": [
+        {
+          "fill": "#clinic-admin-nav-search",
+          "value": "Spalten"
+        },
+        {
+          "click": "[data-testid=clinic-panel-columns]"
+        },
+        {
+          "wait": "[data-admin-blueprint='ABP-01'] #col-search"
+        }
+      ],
+      "inventory": [
+        {
+          "selector": "button,summary,a.button",
+          "kind": "operation",
+          "appearance": "button",
+          "evidence": "ABP-01: Seitenaktion, Zeilenaktion oder aufgeklappter Abschnitt der gerenderten Verwaltungsliste."
+        },
+        {
+          "selector": "input:not([type=hidden]),select,textarea",
+          "kind": "field",
+          "appearance": "field",
+          "optional": true,
+          "evidence": "ABP-01: beschriftete Filter und Eingaben im aktuellen Listenbereich."
+        }
+      ]
+    },
+    "admin-liste-ressourcen": {
+      "type": "app",
+      "page": "P12",
+      "role": "admin",
+      "scope": "[data-admin-blueprint='ABP-01']",
+      "readySelector": "[data-testid=clinic-v8-nav]",
+      "viewports": [
+        "desktop-1440"
+      ],
+      "steps": [
+        {
+          "fill": "#clinic-admin-nav-search",
+          "value": "Befehle und Vorlagen"
+        },
+        {
+          "click": "[data-testid=clinic-v8-panel-commands-templates]"
+        },
+        {
+          "wait": "[data-admin-blueprint='ABP-01'] #cct-search"
+        }
+      ],
+      "inventory": [
+        {
+          "selector": "button:not(.tabs [role=tab]),summary,a.button",
+          "kind": "operation",
+          "appearance": "button",
+          "evidence": "ABP-01: Seitenaktion, Zeilenaktion oder aufgeklappter Abschnitt der gerenderten Verwaltungsliste."
+        },
+        {
+          "selector": "input:not([type=hidden]),select,textarea",
+          "kind": "field",
+          "appearance": "field",
+          "optional": true,
+          "evidence": "ABP-01: beschriftete Filter und Eingaben im aktuellen Listenbereich."
+        },
+        {
+          "selector": ".tabs [role=tab]",
+          "kind": "navigation",
+          "appearance": "tab",
+          "evidence": "ABP-01: Unteransichten innerhalb desselben Admin-Ziels."
+        }
+      ]
+    },
+    "admin-liste-sprachprofile": {
+      "type": "app",
+      "page": "P12",
+      "role": "admin",
+      "scope": "[data-admin-blueprint='ABP-01']",
+      "readySelector": "[data-testid=clinic-v8-nav]",
+      "viewports": [
+        "desktop-1440"
+      ],
+      "steps": [
+        {
+          "fill": "#clinic-admin-nav-search",
+          "value": "Sprachprofile"
+        },
+        {
+          "click": "[data-testid=clinic-v8-panel-asr-profiles]"
+        },
+        {
+          "wait": "[data-admin-blueprint='ABP-01'] #res-asr-wait:enabled"
+        }
+      ],
+      "inventory": [
+        {
+          "selector": "button,summary,a.button",
+          "kind": "operation",
+          "appearance": "button",
+          "evidence": "ABP-01: Seitenaktion, Zeilenaktion oder aufgeklappter Abschnitt der gerenderten Verwaltungsliste."
+        },
+        {
+          "selector": "input:not([type=hidden]),select,textarea",
+          "kind": "field",
+          "appearance": "field",
+          "optional": true,
+          "evidence": "ABP-01: beschriftete Filter und Eingaben im aktuellen Listenbereich."
+        }
+      ]
+    },
     "login": {
       "type": "app",
       "page": "P20",

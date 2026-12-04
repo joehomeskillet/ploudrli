@@ -16,7 +16,7 @@
  * Status colours come from tokens.js only.
  */
 
-import { AdminPageHeader } from './admin-shell.js';
+import { adminListComponents, useAdminListSearch } from './admin-list.js';
 import { createClinicApiClient } from './api-client.js';
 import { surfaceFor } from './tokens.js';
 
@@ -363,31 +363,57 @@ export function useColumnsEditor(vue, options) {
 export function columnsComponent(vue, options) {
     return {
         name: 'ClinicColumns',
-        components: { AdminPageHeader },
+        components: adminListComponents(vue),
         setup() {
             const editor = useColumnsEditor(vue, options);
-            editor.load();
+            const loadState = vue.ref('loading');
+            const createOpen = vue.ref(false);
+            const { query, matches } = useAdminListSearch(vue);
+            const visible = vue.computed(() => editor.state.fields.filter((row) => matches(row.label, row.name)));
             const draft = vue.reactive({ name: '', label: '', displayType: 'string', xmlPath: '', displayFormat: '' });
             const feedback = vue.reactive({ message: '', ok: false });
+            async function load() {
+                loadState.value = 'loading';
+                const result = await editor.load();
+                loadState.value = result.ok ? '' : result.code === 'permission' ? 'denied' : 'error';
+                if (!result.ok) feedback.message = result.message;
+            }
+            void load();
             async function submit() {
                 const result = await editor.create(draft);
                 feedback.ok = !!result.ok;
                 feedback.message = result.ok ? 'Die Spalte wurde angelegt.' : result.message;
-                if (result.ok) Object.assign(draft, { name: '', label: '', displayType: 'string', xmlPath: '', displayFormat: '' });
+                if (result.ok) {
+                    Object.assign(draft, { name: '', label: '', displayType: 'string', xmlPath: '', displayFormat: '' });
+                    createOpen.value = false;
+                    vue.nextTick(() => document.getElementById('col-create')?.focus());
+                }
             }
-            return { editor, draft, feedback, submit };
+            async function save(name) {
+                const result = await editor.save(name);
+                feedback.ok = result.ok;
+                feedback.message = result.ok ? 'Die Spalte wurde gespeichert.' : result.message;
+            }
+            return { editor, draft, feedback, submit, load, loadState, createOpen, query, visible, save };
         },
         template: `
-<section role="region" aria-labelledby="clinic-col-title" :aria-busy="editor.state.status === 'processing'" class="v8-page v8-admin-page">
-  <admin-page-header title="${LABELS.title}" title-id="clinic-col-title"></admin-page-header>
-  <div>
-    <p v-if="editor.state.status === 'processing'" role="status" class="text-sm text-[var(--text-muted)]">Spalten werden geladen.</p>
-    <p v-else-if="editor.state.loaded && !editor.state.fields.length" role="status" class="empty">Keine Spalten vorhanden.</p>
-    <form class="mb-4 space-y-3" aria-label="${LABELS.create}" @submit.prevent="submit">
+<section role="region" aria-labelledby="clinic-col-title" :aria-busy="editor.state.status === 'processing'"
+  class="v8-page v8-admin-page cadm-list" data-admin-blueprint="ABP-01">
+  <admin-page-header title="${LABELS.title}" title-id="clinic-col-title">
+    <template #actions>
+      <button v-if="!loadState" id="col-create" type="button" class="btn btn--ghost" :aria-expanded="createOpen"
+        @click="createOpen = !createOpen; $nextTick(() => $refs.newName?.focus())">${LABELS.create}</button>
+    </template>
+  </admin-page-header>
+  <admin-list-state v-if="loadState" :state="loadState" :text="loadState === 'loading' ? 'Spalten werden geladen.' : feedback.message || 'Spalten konnten nicht geladen werden.'">
+    <button v-if="loadState === 'error'" type="button" class="btn btn--ghost" @click="load">Erneut laden</button>
+  </admin-list-state>
+  <div v-show="!loadState" class="stack">
+    <form v-if="createOpen" class="space-y-3" aria-label="${LABELS.create}" @submit.prevent="submit">
       <div class="grid gap-3 sm:grid-cols-3">
         <label>
           <span class="mb-1 block text-sm font-medium text-ui-text">${LABELS.name}</span>
-          <input type="text" class="field font-mono" v-model="draft.name" maxlength="64" required>
+          <input ref="newName" type="text" class="field font-mono" v-model="draft.name" maxlength="64" required>
         </label>
         <label>
           <span class="mb-1 block text-sm font-medium text-ui-text">${LABELS.label}</span>
@@ -414,10 +440,22 @@ export function columnsComponent(vue, options) {
         </div>
       </details>
       <button type="submit" class="btn btn--primary" :disabled="editor.state.status === 'processing'">${LABELS.add}</button>
-      <p v-if="feedback.message" role="status" class="basis-full text-sm" :class="feedback.ok ? 'text-[var(--text-muted)]' : 'text-[var(--danger)]'">{{ feedback.message }}</p>
     </form>
-    <ul v-if="editor.state.fields.length" role="list" aria-label="${LABELS.list}" class="grid gap-3">
-      <li v-for="row in editor.state.fields" :key="row.name" class="space-y-3 border-t border-ui-border py-3" @keydown.enter.prevent="editor.save(row.name)" @keydown.esc="editor.revert(row.name)">
+    <p v-if="feedback.message" :role="feedback.ok ? 'status' : 'alert'" class="hint">{{ feedback.message }}</p>
+    <div class="cadm-list-filters">
+      <label for="col-search" class="field search">Spalten suchen<input id="col-search" type="search" v-model="query"></label>
+      <button v-if="query" type="button" class="btn btn--ghost" @click="query = ''">Filter zurücksetzen</button>
+    </div>
+    <p v-if="editor.state.fields.length" role="status" class="hint">{{ visible.length }} von {{ editor.state.fields.length }} Spalten</p>
+    <admin-list-state v-if="!editor.state.fields.length" state="empty" text="Noch keine Spalten vorhanden."></admin-list-state>
+    <admin-list-state v-else-if="!visible.length" state="no-results" text="Keine Spalten für diese Suche."></admin-list-state>
+    <ul v-if="editor.state.fields.length" role="list" aria-label="${LABELS.list}" class="cadm-rows cadm-rows--plain">
+      <li v-for="row in editor.state.fields" v-show="visible.includes(row)" :key="row.name" class="block">
+        <details class="cadm-list-item">
+          <summary class="btn btn--ghost">{{ row.label || row.name }}</summary>
+          <admin-list-state v-if="!row.available || !row.readable || !row.active" state="read-only" text="Diese Spalte kann nicht bearbeitet werden."></admin-list-state>
+          <fieldset class="stack" :disabled="!row.available || !row.readable || !row.active || row.stale || editor.state.status === 'processing'"
+            @keydown.enter="if ($event.target.tagName === 'INPUT') { $event.preventDefault(); save(row.name); }" @keydown.esc="editor.revert(row.name)">
         <div class="grid gap-3 sm:grid-cols-2">
           <label>
             <span class="mb-1 block text-sm font-medium text-ui-text">${LABELS.label}</span>
@@ -444,7 +482,10 @@ export function columnsComponent(vue, options) {
             </label>
           </div>
         </details>
-        <button type="button" class="btn btn--ghost" :disabled="!row.available || !row.readable || !row.active || row.stale" @click="editor.save(row.name)">${LABELS.save}</button>
+        <button type="button" class="btn btn--ghost" @click="save(row.name)">${LABELS.save}</button>
+          </fieldset>
+          <p v-if="row.stale" role="alert" class="hint">Diese Spalte wurde inzwischen geändert.</p>
+        </details>
       </li>
     </ul>
   </div>

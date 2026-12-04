@@ -1,8 +1,13 @@
+import { readFileSync } from 'node:fs';
+import { adminListComponents } from '../../../static/js/clinic/admin-list.js';
 import { describe, expect, it } from 'vitest';
 import { AdminPageHeader } from '../../../static/js/clinic/admin-shell.js';
 import { VocabularyView, VOCABULARY_VIEW_TEMPLATE } from '../../../static/js/clinic/compose-vocabulary.js';
 import { COMMANDS_TEMPLATES_TEMPLATE, CommandsTemplatesView } from '../../../static/js/clinic/compose-commands-templates.js';
 import { AsrProfilesView, createSections, createTrainingController } from '../../../static/js/clinic/compose-asr-profiles.js';
+
+const head = adminListComponents({}).AdminPageHeader.template;
+const css = readFileSync(new URL('../../../static/css/clinic-admin.css', import.meta.url), 'utf8');
 
 describe('V8 prototype structure of the content Verwaltung pages', () => {
     it.each([
@@ -21,34 +26,43 @@ describe('V8 prototype structure of the content Verwaltung pages', () => {
         else expect(template).toMatch(/<template #details>[\s\S]*?class="subline"[\s\S]*?<\/template>/);
         expect(template).not.toContain('class="eyebrow"');
         expect(template).not.toMatch(/<h1\b/);
+        if (view !== AsrProfilesView) {
+            expect(template).toMatch(/<p v-if="state\.status === 'loading'"[^>]*role="status"/);
+        }
+        expect(template + head).not.toContain('class="eyebrow"');
+        expect((template + head).match(/<h1[ >]/g)).toHaveLength(1);
     });
 
     it('uses the prototype tab bar and panel card, keeping tab roles', () => {
         for (const template of [VOCABULARY_VIEW_TEMPLATE, COMMANDS_TEMPLATES_TEMPLATE]) {
             expect(template).toContain('class="tabs" role="tablist"');
             expect(template).toContain('role="tab"');
-            expect(template).toContain('class="panel"');
+            expect(template).toContain('class="panel cadm-list-panel"');
         }
     });
 
     it('keeps the reload control in the head actions of the commands view', () => {
         expect(COMMANDS_TEMPLATES_TEMPLATE).toMatch(/<template #actions>\s*<button[^>]*data-testid="reload"/);
+        expect(COMMANDS_TEMPLATES_TEMPLATE).toMatch(/<template #actions>[\s\S]*data-testid="reload"[\s\S]*<\/template>/);
     });
 
     it.each([VOCABULARY_VIEW_TEMPLATE, COMMANDS_TEMPLATES_TEMPLATE])('scrolls wide tab content inside its panel', (template) => {
-        expect(template).toMatch(/<div class="panel" style="overflow-x:auto"[^>]*>\s*<component :is=/);
+        expect(template).toMatch(/<div[^>]*class="panel cadm-list-panel"[^>]*>\s*(?:<keep-alive[^>]*>\s*)?<component/);
+        expect(css).toMatch(/\.cadm-list-panel\s*\{[^}]*overflow-x:\s*auto/);
     });
 
     it('lets the warning note colour the unavailable Bausteine message', () => {
         const vue = {
             reactive: (state) => state, computed: (get) => ({ get value() { return get(); } }),
+            markRaw: (value) => value, ref: (value) => ({ value }),
             watch() {}, onMounted() {}, onBeforeUnmount() {},
         };
         const view = CommandsTemplatesView.setup({ currentUser: { id: 1 }, client: { switchContext() {} }, vue });
         view.choose('blocks');
         expect(view.state.status).toBe('unavailable');
-        expect(view.noteClass.value).toBe('warning');
-        expect(view.messageStyle.value).toBeNull();
+        const note = COMMANDS_TEMPLATES_TEMPLATE.match(/<p v-else-if="state\.status === 'unavailable'"[^>]*>/)[0];
+        expect(note).toContain('class="note warning"');
+        expect(note).not.toContain(':style=');
     });
 
     it('moves the active training chip with the checked radio', () => {

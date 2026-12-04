@@ -18,7 +18,7 @@
  * rules and default staff pool, resource references per pool, device mapping (P09).
  */
 
-import { AdminPageHeader } from './admin-shell.js';
+import { adminListComponents } from './admin-list.js';
 import { createAccountsAdmin } from './accounts-ui.js';
 import { createPoolsComponent, createPoolsStore } from './pools-ui.js';
 import { surfaceFor } from './tokens.js';
@@ -315,10 +315,13 @@ const ICONS = Object.freeze({
 });
 
 export const AUTHORS_TEMPLATE = `
-<section class="clinic-authors-view v8-page v8-admin-page" data-testid="clinic-authors-view" aria-labelledby="authors-title">
+<section class="clinic-authors-view v8-page v8-admin-page cadm-list" data-admin-blueprint="ABP-01" data-testid="clinic-authors-view" aria-labelledby="authors-title">
   <admin-page-header :title="labels.title" title-id="authors-title">
     <template #actions>
-      <button type="button" :disabled="state.status === 'loading'" @click="controller.load()">{{ labels.reload }}</button>
+      <button v-if="state.status === 'ready'" type="button" class="btn btn--ghost"
+        :aria-expanded="showCreate" aria-controls="authors-create"
+        @click="showCreate = !showCreate; $nextTick(() => $refs.createName?.focus())">{{ labels.createAction }}</button>
+      <button type="button" class="btn btn--ghost" :disabled="state.status === 'loading'" @click="controller.load()">{{ labels.reload }}</button>
     </template>
   </admin-page-header>
   <p v-if="state.status === 'loading'" role="status" aria-live="polite" class="hint">{{ labels.loading }}</p>
@@ -326,11 +329,11 @@ export const AUTHORS_TEMPLATE = `
   <p v-if="state.status === 'error'" role="alert" class="note burgundy">{{ state.message }}
     <button type="button" class="small" @click="controller.retry()">{{ labels.retry }}</button></p>
   <template v-if="state.status === 'ready'">
-    <section class="cadm-section mb-4" data-testid="author-pool-create" :aria-label="labels.createTitle">
+    <section v-if="showCreate" id="authors-create" class="cadm-section mb-4" data-testid="author-pool-create" :aria-label="labels.createTitle">
       <form class="filterbar" @submit.prevent="controller.createPool()">
         <div class="field search">
           <label for="authors-create-name">{{ labels.createName }}</label>
-          <input id="authors-create-name" type="text" autocomplete="off" v-model="state.createName" :aria-invalid="state.createFailed && !!state.createMessage ? 'true' : 'false'" aria-describedby="authors-create-message">
+          <input id="authors-create-name" ref="createName" type="text" autocomplete="off" v-model="state.createName" :aria-invalid="state.createFailed && !!state.createMessage ? 'true' : 'false'" aria-describedby="authors-create-message">
         </div>
         <button type="submit" class="primary" :disabled="state.createBusy">{{ labels.createAction }}</button>
       </form>
@@ -339,7 +342,7 @@ export const AUTHORS_TEMPLATE = `
     <section class="cadm-section" :aria-label="labels.list">
       <p v-if="!state.rows.length" role="status" aria-live="polite" class="empty">{{ labels.empty }}</p>
       <template v-else>
-        <div class="filterbar">
+        <div class="filterbar cadm-list-filters">
           <div class="field search">
             <label for="authors-search">{{ labels.search }}</label>
             <input id="authors-search" type="search" autocomplete="off" :placeholder="labels.searchPlaceholder" v-model="state.query">
@@ -354,9 +357,9 @@ export const AUTHORS_TEMPLATE = `
           <span class="tool-wrap"><button type="button" class="icon-button" :aria-label="labels.resetFilter" :title="labels.resetFilter" @click="controller.resetFilter()">${ICONS.restart}</button></span>
         </div>
         <p class="result-count" aria-live="polite">{{ controller.visible().length }} von {{ state.rows.length }} {{ labels.list }}</p>
-        <p v-if="!controller.visible().length" class="empty">{{ labels.filterEmpty }}</p>
+        <admin-list-state v-if="!controller.visible().length" state="no-results" :text="labels.filterEmpty"></admin-list-state>
         <div v-else class="table-wrap cadm-tablewrap--stack authors-table-wrap" role="region" :aria-label="labels.list" tabindex="0">
-          <table class="cadm-table--stack" role="table" :aria-label="labels.list">
+          <table class="cadm-table--stack cadm-list-table" role="table" :aria-label="labels.list">
             <thead role="rowgroup"><tr role="row">
               <th scope="col" role="columnheader">{{ labels.columns.name }}</th><th scope="col" role="columnheader">{{ labels.columns.authorPools }}</th>
               <th scope="col" role="columnheader">{{ labels.columns.staffPools }}</th><th scope="col" role="columnheader">{{ labels.columns.role }}</th>
@@ -435,12 +438,12 @@ export const AUTHORS_TEMPLATE = `
 
 export const AuthorsView = {
     name: 'ClinicAuthorsView',
-    components: { AdminPageHeader },
     props: {
         client: { type: Object, required: true },
         currentUser: { type: Object, default: null },
         vue: { type: Object, default: null },
     },
+    components: adminListComponents(globalThis.Vue || {}),
     template: AUTHORS_TEMPLATE,
     setup(props) {
         const Vue = props.vue || globalThis.Vue;
@@ -453,7 +456,7 @@ export const AuthorsView = {
         }
         Vue.onMounted(() => controller.load());
         return {
-            state: controller.state, controller, labels: LABELS, poolsComponent, openPoolCard,
+            state: controller.state, controller, labels: LABELS, poolsComponent, openPoolCard, showCreate: Vue.ref(false),
             errorStyle: style('error'), surfaceStyle,
         };
     },

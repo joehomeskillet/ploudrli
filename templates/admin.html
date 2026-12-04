@@ -2373,6 +2373,8 @@
                     return 'clinic-admin-' + suffix;
                 });
                 const active = computed(() => shown.value.concat(shownV8.value, shownPolicy.value).find((d) => d.id === activeId.value) || null);
+                const listIds = new Set(['users', 'admin-pools', 'authors', 'categories', 'columns', 'vocabulary', 'commands-templates', 'asr-profiles']);
+                const isAdminList = computed(() => listIds.has(active.value?.id));
                 const viewTestId = computed(() => (active.value && active.value.policy ? 'clinic-policy-view-' : active.value && active.value.v8 ? 'clinic-v8-view-' : 'clinic-view-') + (active.value ? active.value.id : ''));
                 const targets = computed(() => shown.value.concat(shownV8.value, shownPolicy.value, systemDefs));
                 const openTarget = (id) => {
@@ -2400,7 +2402,7 @@
                     window.Vue.nextTick(notifyShell);
                 }
                 onMounted(probe);
-                return { team, CentralPreferences, withheld, probing, active, viewTestId, selected, viewName, deniedIds,
+                return { team, CentralPreferences, isAdminList, withheld, probing, active, viewTestId, selected, viewName, deniedIds,
                     open, openTarget, sectionLabel, currentId, targets, statisticsDenied: STATISTICS_DENIED };
             },
             template: `
@@ -2408,17 +2410,22 @@
              :probing="probing" :withheld="withheld" @open="openTarget">
       <div :data-testid="active && active.id === 'users' ? 'clinic-view-accounts' : null">
         <div v-if="!team" id="clinic-admin-system-content"></div>
-        <section v-if="selected" class="cadm-main" data-testid="clinic-admin-view" :data-admin-view="viewName" :aria-label="selected.label">
-          <div v-if="active" :key="active.id" :data-testid="viewTestId">
+        <section v-show="selected" class="cadm-main" data-testid="clinic-admin-view" :data-admin-view="viewName" :aria-label="selected?.label">
+          <div v-show="isAdminList" :data-testid="isAdminList ? viewTestId : null">
+            <keep-alive>
+              <component v-if="isAdminList" :is="active.comp" :key="active.id" v-bind="active.props"></component>
+            </keep-alive>
+          </div>
+          <div v-if="active && !isAdminList" :key="active.id" :data-testid="viewTestId">
             <component v-if="active.id === 'preferences'" :is="CentralPreferences"></component>
             <component :is="active.comp" v-bind="active.props" @open-accounts="open('users')"></component>
           </div>
-          <template v-else-if="deniedIds.includes(selected.id)">
+          <template v-else-if="!active && selected && deniedIds.includes(selected.id)">
             <admin-page-header :title="selected.label"></admin-page-header>
             <admin-status kind="warn" data-testid="clinic-admin-denied"
                           :text="selected.id === 'activity' ? statisticsDenied : '«' + selected.label + '» ist für dieses Konto nicht freigegeben.'"></admin-status>
           </template>
-          <p v-else role="status" class="cadm-state">Die Verfügbarkeit dieser Seite konnte nicht geprüft werden.</p>
+          <p v-else-if="!active && selected" role="status" class="cadm-state">Die Verfügbarkeit dieser Seite konnte nicht geprüft werden.</p>
         </section>
       </div>
 </admin-shell>`,

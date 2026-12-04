@@ -10,7 +10,7 @@
  * written to browser storage. Status colours come from tokens.js only.
  */
 
-import { AdminPageHeader } from './admin-shell.js';
+import { adminListComponents, useAdminListSearch } from './admin-list.js';
 import { createClinicApiClient } from './api-client.js';
 import { surfaceFor } from './tokens.js';
 
@@ -239,21 +239,34 @@ export function useCategoriesEditor(vue, options) {
 export function categoriesComponent(vue, options) {
     return {
         name: 'ClinicCategories',
-        components: { AdminPageHeader },
+        components: adminListComponents(vue),
         setup() {
             const editor = useCategoriesEditor(vue, options);
             const canManage = options?.canManage === true;
             const name = vue.ref('');
+            const createOpen = vue.ref(false);
+            const loadState = vue.ref('loading');
+            const { query, matches } = useAdminListSearch(vue);
+            const visible = vue.computed(() => editor.state.sets.filter((row) => row.id === null || matches(row.name, ...row.categories)));
             const feedback = vue.ref('');
             const report = (result, success = '') => { feedback.value = result.ok ? success : result.message; };
-            const load = async () => report(await editor.load());
+            const load = async () => {
+                loadState.value = 'loading';
+                const result = await editor.load();
+                loadState.value = result.ok ? '' : result.code === 'permission' ? 'denied' : 'error';
+                report(result);
+            };
             void load();
             return {
-                editor, canManage, name, feedback, report, load,
+                editor, canManage, name, feedback, report, load, loadState, createOpen, query, visible,
                 create() {
                     const result = editor.createSet(name.value);
                     report(result);
-                    if (result.ok) name.value = '';
+                    if (result.ok) {
+                        name.value = '';
+                        createOpen.value = false;
+                        vue.nextTick(() => document.getElementById('cat-draft')?.focus());
+                    }
                 },
                 add(row, input) {
                     const result = editor.addCategory(row.id, input.value);
@@ -268,21 +281,40 @@ export function categoriesComponent(vue, options) {
             };
         },
         template: `
-<section role="region" aria-labelledby="clinic-cat-title" :aria-busy="editor.state.status === 'processing'" class="v8-page v8-admin-page">
-  <admin-page-header title="${LABELS.title}" title-id="clinic-cat-title"></admin-page-header>
-  <div class="stack">
-    <form v-if="canManage && editor.state.loaded && !editor.state.sets.some(row => row.id === null)" @submit.prevent="create" class="field">
+<section role="region" aria-labelledby="clinic-cat-title" :aria-busy="editor.state.status === 'processing'"
+  class="v8-page v8-admin-page cadm-list" data-admin-blueprint="ABP-01">
+  <admin-page-header title="${LABELS.title}" title-id="clinic-cat-title">
+    <template #actions>
+      <button v-if="canManage && !loadState && !editor.state.sets.some(row => row.id === null)" type="button" class="btn"
+        :class="createOpen ? 'btn--ghost' : 'btn--primary'" :aria-expanded="createOpen"
+        @click="createOpen = !createOpen; $nextTick(() => $refs.newName?.focus())">Gruppe anlegen</button>
+    </template>
+  </admin-page-header>
+  <admin-list-state v-if="loadState" :state="loadState" :text="loadState === 'loading' ? 'Kategorien werden geladen.' : feedback || 'Kategorien konnten nicht geladen werden.'">
+    <button v-if="loadState === 'error'" type="button" class="btn btn--ghost" @click="load">Erneut laden</button>
+  </admin-list-state>
+  <div v-show="!loadState" class="stack">
+    <form v-if="createOpen" @submit.prevent="create" class="field">
       <label for="clinic-cat-name">Name der Gruppe</label>
       <div class="actions">
-        <input id="clinic-cat-name" v-model="name" type="text" maxlength="128" required style="flex: 1 1 14rem; min-width: 0" :disabled="editor.state.status === 'processing'">
-        <button type="submit" class="button primary" :disabled="editor.state.status === 'processing'">Gruppe anlegen</button>
+        <input id="clinic-cat-name" ref="newName" v-model="name" type="text" maxlength="128" required :disabled="editor.state.status === 'processing'">
+        <button type="submit" class="button primary" :disabled="editor.state.status === 'processing'">Kategorien erfassen</button>
       </div>
     </form>
-    <p role="status" class="muted">{{ editor.state.status === 'processing' ? (editor.state.loaded ? 'Bitte warten …' : 'Kategorien werden geladen.') : feedback }}</p>
-    <p v-if="editor.state.loaded && !editor.state.sets.length" class="empty">Keine Kategorien vorhanden.</p>
-    <button v-if="(!editor.state.loaded && feedback) || editor.state.sets.some(row => row.stale)" type="button" class="button" :disabled="editor.state.status === 'processing'" @click="load">Kategorien neu laden</button>
-    <fieldset v-for="row in editor.state.sets" :key="row.id" class="min-w-0 border-b border-ui-border pb-4" :disabled="!canManage || row.stale || editor.state.status === 'processing'">
-      <legend class="px-1 text-sm font-semibold break-words">{{ row.name }}</legend>
+    <admin-list-state v-if="!canManage" state="read-only" text="Sie können die Kategorien ansehen."></admin-list-state>
+    <div class="cadm-list-filters">
+      <label for="cat-search" class="field search">Kategorien suchen<input id="cat-search" type="search" v-model="query"></label>
+      <button v-if="query" type="button" class="btn btn--ghost" @click="query = ''">Filter zurücksetzen</button>
+    </div>
+    <p v-if="editor.state.sets.length" role="status" class="hint">{{ visible.length }} von {{ editor.state.sets.length }} Gruppen</p>
+    <admin-list-state v-if="!editor.state.sets.length" state="empty" text="Noch keine Kategoriegruppen vorhanden."></admin-list-state>
+    <admin-list-state v-else-if="!visible.length" state="no-results" text="Keine Kategoriegruppen für diese Suche."></admin-list-state>
+    <p v-if="feedback || editor.state.status === 'processing'" :role="editor.state.status === 'error' ? 'alert' : 'status'" class="hint">{{ editor.state.status === 'processing' ? 'Bitte warten …' : feedback }}</p>
+    <button v-if="editor.state.sets.some(row => row.stale)" type="button" class="button" :disabled="editor.state.status === 'processing'" @click="load">Kategorien neu laden</button>
+    <details v-for="row in editor.state.sets" v-show="visible.includes(row)" :key="row.id" class="cadm-list-item" :open="row.id === null || undefined">
+      <summary :id="row.id === null ? 'cat-draft' : null" class="btn btn--ghost">{{ row.name }}</summary>
+      <fieldset class="min-w-0" :disabled="!canManage || row.stale || editor.state.status === 'processing'">
+      <legend class="sr-only">{{ row.name }}</legend>
       <label class="inline-label"><input type="checkbox" :checked="row.required" @change="toggle(row, $event.target)"> ${LABELS.required}</label>
       <ul v-if="row.categories.length" role="list" aria-label="${LABELS.list}" class="my-3 space-y-1">
         <li v-for="cat in row.categories" :key="cat" class="actions justify-between">
@@ -300,10 +332,11 @@ export function categoriesComponent(vue, options) {
           <button v-if="row.id === null" type="button" class="button quiet" @click="report(editor.cancelCreate())">Verwerfen</button>
         </div>
       </template>
-    </fieldset>
+      </fieldset>
+    </details>
   </div>
-  <details v-if="editor.state.sets.length" class="mt-4">
-    <summary class="cursor-pointer font-semibold">${LABELS.preview}</summary>
+  <details v-if="!loadState && editor.state.sets.length" class="mt-4">
+    <summary class="btn btn--ghost">${LABELS.preview}</summary>
     <ul role="list" class="mt-2 space-y-1 text-sm">
       <li v-for="item in editor.preview()" :key="item.setId" :aria-label="item.ariaLabel" class="actions"><span class="min-w-0 break-words">{{ item.label }}</span> <span v-if="item.required" class="muted">${LABELS.required}</span></li>
     </ul>

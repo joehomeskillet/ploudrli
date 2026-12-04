@@ -187,8 +187,8 @@
           "evidence": null
         },
         "access-denied": {
-          "status": "not_run",
-          "evidence": null
+          "status": "passed",
+          "evidence": "evidence/AWP-04.md"
         },
         "read-only": {
           "status": "not_run",
@@ -203,8 +203,8 @@
           "evidence": null
         },
         "data": {
-          "status": "not_run",
-          "evidence": null
+          "status": "passed",
+          "evidence": "evidence/AWP-04.md"
         },
         "empty": {
           "status": "not_run",
@@ -239,8 +239,8 @@
           "evidenceTask": "Kontoneuanlage/Einzelkonto-Editor — Ausstehenden Request anzeigen und Doppelauslösung innerhalb dieser Operation verhindern."
         },
         "account-saved": {
-          "status": "not_run",
-          "evidence": null,
+          "status": "passed",
+          "evidence": "evidence/AWP-04.md",
           "evidenceTask": "Kontoneuanlage/Einzelkonto-Editor — Erfolg erst nach bestätigter Antwort anzeigen; nur die betreffende Speichergrenze aktualisieren."
         },
         "account-save-error": {
@@ -519,7 +519,7 @@
           "evidenceTask": "Statistikfreigabe entziehen — Eigenen Versionsvertrag der Statistikfreigabe erhalten."
         }
       },
-      "implementationStatus": "planned",
+      "implementationStatus": "implemented",
       "featureInventory": [
         "Kontenliste",
         "Konto anlegen und bearbeiten",
@@ -593,16 +593,16 @@
           "evidence": null
         },
         "data": {
-          "status": "not_run",
-          "evidence": null
+          "status": "passed",
+          "evidence": "evidence/AWP-04.md"
         },
         "empty": {
           "status": "not_run",
           "evidence": null
         },
         "no-results": {
-          "status": "not_run",
-          "evidence": null
+          "status": "passed",
+          "evidence": "evidence/AWP-04.md"
         },
         "busy": {
           "status": "not_run",
@@ -629,8 +629,8 @@
           "evidenceTask": "Anlage sowie bestehende Name-/Gültigkeits-Einzeländerungen eines staff-Pools — Ausstehenden Request anzeigen und Doppelauslösung innerhalb dieser Operation verhindern."
         },
         "staff-pool-saved": {
-          "status": "not_run",
-          "evidence": null,
+          "status": "passed",
+          "evidence": "evidence/AWP-04.md",
           "evidenceTask": "Anlage sowie bestehende Name-/Gültigkeits-Einzeländerungen eines staff-Pools — Erfolg erst nach bestätigter Antwort anzeigen; nur die betreffende Speichergrenze aktualisieren."
         },
         "staff-pool-save-error": {
@@ -769,7 +769,7 @@
           "evidenceTask": "Entfernen eines konkreten Mitglieds bestätigen; Bestätigung ersetzt weder Mitgliedschaftsrevision noch eigene Leitungsrollenoperation."
         }
       },
-      "implementationStatus": "planned",
+      "implementationStatus": "implemented",
       "featureInventory": [
         "Schreibpools",
         "Mitglieder",
@@ -814,8 +814,8 @@
           "evidence": null
         },
         "access-denied": {
-          "status": "not_run",
-          "evidence": null
+          "status": "passed",
+          "evidence": "evidence/AWP-04.md"
         },
         "read-only": {
           "status": "not_run",
@@ -830,8 +830,8 @@
           "evidence": null
         },
         "data": {
-          "status": "not_run",
-          "evidence": null
+          "status": "passed",
+          "evidence": "evidence/AWP-04.md"
         },
         "empty": {
           "status": "not_run",
@@ -951,7 +951,7 @@
           "evidenceTask": "Entfernen eines Mitglieds ausdrücklich bestätigen; lesende Diktierendenliste nicht zu einem zweiten Kontoeditor umdeuten."
         }
       },
-      "implementationStatus": "planned",
+      "implementationStatus": "implemented",
       "featureInventory": [
         "Diktierende",
         "Autorenressourcenpools",
@@ -1190,20 +1190,20 @@
           "evidence": null
         },
         "keyboard": {
-          "status": "not_run",
-          "evidence": null
+          "status": "passed",
+          "evidence": "evidence/AWP-04.md"
         },
         "data": {
-          "status": "not_run",
-          "evidence": null
+          "status": "passed",
+          "evidence": "evidence/AWP-04.md"
         },
         "empty": {
-          "status": "not_run",
-          "evidence": null
+          "status": "passed",
+          "evidence": "evidence/AWP-04.md"
         },
         "no-results": {
-          "status": "not_run",
-          "evidence": null
+          "status": "passed",
+          "evidence": "evidence/AWP-04.md"
         },
         "busy": {
           "status": "not_run",
@@ -1230,8 +1230,8 @@
           "evidenceTask": "Gesamte Kategoriegruppe mit Kategorien/Pflichtstatus/Zielfeld/Scope — Ausstehenden Request anzeigen und Doppelauslösung innerhalb dieser Operation verhindern."
         },
         "category-group-saved": {
-          "status": "not_run",
-          "evidence": null,
+          "status": "passed",
+          "evidence": "evidence/AWP-04.md",
           "evidenceTask": "Gesamte Kategoriegruppe mit Kategorien/Pflichtstatus/Zielfeld/Scope — Erfolg erst nach bestätigter Antwort anzeigen; nur die betreffende Speichergrenze aktualisieren."
         },
         "category-group-save-error": {
@@ -1255,7 +1255,7 @@
           "evidenceTask": "Kategorie hinzufügen/entfernen verändert nur den Gruppenentwurf; Vorschau fürs Senden speichert nichts. Pflichtgruppe ohne zulässige Kategorie sowie Duplikate/leere Werte prüfen."
         }
       },
-      "implementationStatus": "planned",
+      "implementationStatus": "implemented",
       "featureInventory": [
         "Liste",
         "bestehende Kategorieverwaltung",
@@ -1487,12 +1487,12 @@
           "evidence": null
         },
         "data": {
-          "status": "not_run",
-          "evidence": null
+          "status": "passed",
+          "evidence": "evidence/AWP-04.md"
         },
         "empty": {
-          "status": "not_run",
-          "evidence": null
+          "status": "passed",
+          "evidence": "evidence/AWP-04.md"
         },
         "no-results": {
           "status": "not_run",
@@ -1523,8 +1523,8 @@
           "evidenceTask": "Ein vorhandenes oder neues Metadatenfeld — Ausstehenden Request anzeigen und Doppelauslösung innerhalb dieser Operation verhindern."
         },
         "metadata-field-saved": {
-          "status": "not_run",
-          "evidence": null,
+          "status": "passed",
+          "evidence": "evidence/AWP-04.md",
           "evidenceTask": "Ein vorhandenes oder neues Metadatenfeld — Erfolg erst nach bestätigter Antwort anzeigen; nur die betreffende Speichergrenze aktualisieren."
         },
         "metadata-field-save-error": {
@@ -1548,7 +1548,7 @@
           "evidenceTask": "Enter speichert nur das betroffene Feld; Escape setzt dessen Entwurf zurück. Feldgrenzen und lokale escaped Vorschau erhalten."
         }
       },
-      "implementationStatus": "planned",
+      "implementationStatus": "implemented",
       "featureInventory": [
         "Metadatenfelder",
         "Spaltenkonfiguration",
@@ -1696,8 +1696,8 @@
           "evidence": null
         },
         "load-error": {
-          "status": "not_run",
-          "evidence": null
+          "status": "passed",
+          "evidence": "evidence/AWP-04.md"
         },
         "access-denied": {
           "status": "not_run",
@@ -1708,24 +1708,24 @@
           "evidence": null
         },
         "long-content": {
-          "status": "not_run",
-          "evidence": null
+          "status": "passed",
+          "evidence": "evidence/AWP-04.md"
         },
         "keyboard": {
-          "status": "not_run",
-          "evidence": null
+          "status": "passed",
+          "evidence": "evidence/AWP-04.md"
         },
         "data": {
-          "status": "not_run",
-          "evidence": null
+          "status": "passed",
+          "evidence": "evidence/AWP-04.md"
         },
         "empty": {
-          "status": "not_run",
-          "evidence": null
+          "status": "passed",
+          "evidence": "evidence/AWP-04.md"
         },
         "no-results": {
-          "status": "not_run",
-          "evidence": null
+          "status": "passed",
+          "evidence": "evidence/AWP-04.md"
         },
         "busy": {
           "status": "not_run",
@@ -1752,8 +1752,8 @@
           "evidenceTask": "Worteintrag im ausgewählten user-/pool-Scope; vorhandene Read/Write/Propose-Fähigkeiten auseinanderhalten — Ausstehenden Request anzeigen und Doppelauslösung innerhalb dieser Operation verhindern."
         },
         "vocabulary-entry-saved": {
-          "status": "not_run",
-          "evidence": null,
+          "status": "passed",
+          "evidence": "evidence/AWP-04.md",
           "evidenceTask": "Worteintrag im ausgewählten user-/pool-Scope; vorhandene Read/Write/Propose-Fähigkeiten auseinanderhalten — Erfolg erst nach bestätigter Antwort anzeigen; nur die betreffende Speichergrenze aktualisieren."
         },
         "vocabulary-entry-save-error": {
@@ -2062,7 +2062,7 @@
           "evidenceTask": "Gemountete ASR-Profilauswahl innerhalb Wortschatz — Bestehende ASR-Auswahlrevision erhalten; keinen zweiten Modellstore anlegen. Fremden Stand nicht still überschreiben; eigenen Entwurf erhalten und Neuladen bewusst bestätigen."
         }
       },
-      "implementationStatus": "planned",
+      "implementationStatus": "implemented",
       "featureInventory": [
         "Wortliste und Geltungsbereich",
         "Wörter",
@@ -2136,8 +2136,8 @@
           "evidence": null
         },
         "empty": {
-          "status": "not_run",
-          "evidence": null
+          "status": "passed",
+          "evidence": "evidence/AWP-04.md"
         },
         "no-results": {
           "status": "not_run",
@@ -2288,7 +2288,7 @@
           "evidenceTask": "Nicht angebundene Baustein-Unteransicht ehrlich zeigen; vorhandene Backendroute nicht als bereits gemountete UI behaupten."
         }
       },
-      "implementationStatus": "planned",
+      "implementationStatus": "implemented",
       "featureInventory": [
         "Befehle",
         "Ressourcen-Vorlagen",
@@ -2509,8 +2509,8 @@
           "evidence": null
         },
         "access-denied": {
-          "status": "not_run",
-          "evidence": null
+          "status": "passed",
+          "evidence": "evidence/AWP-04.md"
         },
         "read-only": {
           "status": "not_run",
@@ -2525,12 +2525,12 @@
           "evidence": null
         },
         "data": {
-          "status": "not_run",
-          "evidence": null
+          "status": "passed",
+          "evidence": "evidence/AWP-04.md"
         },
         "empty": {
-          "status": "not_run",
-          "evidence": null
+          "status": "passed",
+          "evidence": "evidence/AWP-04.md"
         },
         "no-results": {
           "status": "not_run",
@@ -2561,8 +2561,8 @@
           "evidenceTask": "ASR-Profilauswahl des berechtigten Kontexts — Ausstehenden Request anzeigen und Doppelauslösung innerhalb dieser Operation verhindern."
         },
         "asr-selection-saved": {
-          "status": "not_run",
-          "evidence": null,
+          "status": "passed",
+          "evidence": "evidence/AWP-04.md",
           "evidenceTask": "ASR-Profilauswahl des berechtigten Kontexts — Erfolg erst nach bestätigter Antwort anzeigen; nur die betreffende Speichergrenze aktualisieren."
         },
         "asr-selection-save-error": {
@@ -2706,7 +2706,7 @@
           "evidenceTask": "Konkreten laufenden Trainingsauftrag nur bei vorhandener Capability abbrechen — Unbestätigten Ausgang nach Kommunikationsabbruch prüfen; vorhandenen Abgleich-/Idempotenzvertrag erhalten, nicht blind wiederholen."
         }
       },
-      "implementationStatus": "planned",
+      "implementationStatus": "implemented",
       "featureInventory": [
         "Sprachprofile",
         "vorhandene Trainingsplanung",

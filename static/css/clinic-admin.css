@@ -513,6 +513,47 @@
 .clinic-directory-review dialog > * + * { margin-block-start: var(--sp-3); }
 .cadm-errors { list-style: none; margin: 0; flex-direction: column; align-items: flex-start; gap: var(--sp-1); }
 .cadm-subtitle .pill-status { margin-left: var(--sp-2); vertical-align: middle; }
+.cadm-list { min-width: 0; }
+.cadm-list-panel { min-width: 0; overflow-x: auto; }
+.cadm-list .cadm-list-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: var(--sp-3);
+}
+.cadm-list-filters > .field {
+    flex: 1 1 11rem;
+    min-width: 0;
+    margin: 0;
+}
+.cadm-list-filters > .search { flex-grow: 2; }
+.cadm-list-filters :is(input, select) { width: 100%; min-width: 0; }
+.cadm-list-filter-details > .cadm-list-filters { margin-top: var(--sp-3); }
+.cadm-list-state {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--sp-3);
+    padding-block: var(--sp-3);
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
+}
+.cadm-list-state > p { margin: 0; }
+.cadm-list-state[data-list-state="error"], .cadm-list-state[data-list-state="denied"] { color: var(--text-danger-strong); }
+.cadm-list-table { width: 100%; border-collapse: collapse; }
+.cadm-list .cadm-list-table :is(td, th) { white-space: normal; overflow-wrap: anywhere; }
+.cadm-list :is(.cadm-list-table, .cadm-list-filters, .cadm-list-state) :is(button, summary),
+.cadm-list .cadm-pagehead .btn { min-block-size: var(--ui-control-min); min-inline-size: var(--ui-control-min); }
+.cadm-list .cadm-list-table .actions { display: flex; flex-wrap: wrap; }
+.cadm-list .cadm-list-table :is(button, summary) { max-width: 100%; }
+.cadm-list-item { border-block-start: var(--border-hairline) solid var(--border-primary); padding-block: var(--sp-3); }
+.cadm-list-item > summary { max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
+.cadm-list-item > :not(summary) { margin-top: var(--sp-3); }
+@media (pointer: coarse) {
+    .cadm-list :is(.cadm-list-table, .cadm-list-filters, .cadm-list-state) :is(button, summary),
+    .cadm-list .cadm-pagehead .btn { min-block-size: var(--ui-touch-min); min-inline-size: var(--ui-touch-min); }
+}
+
 .cadm-empty {
     padding: var(--sp-6) var(--sp-4);
     text-align: center;
@@ -579,6 +620,7 @@
     box-shadow: none;
 }
 .cadm .v8-admin-page .head-actions .primary,
+.cadm .cadm-list .cadm-pagehead .btn--primary,
 .cadm .v8-admin-page .cadm-form__actions .btn--primary {
     background: var(--ink);
     color: var(--v8-on-ink, var(--text-button));
@@ -588,6 +630,7 @@
     min-height: var(--v8-action-min, 44px);
 }
 .cadm .v8-admin-page .head-actions .primary:hover,
+.cadm .cadm-list .cadm-pagehead .btn--primary:hover,
 .cadm .v8-admin-page .cadm-form__actions .btn--primary:hover { background: var(--brand2); }
 /* Owner design «flach» (2026-12-04): tabs are page navigation, flat text with an underline. */
 .cadm .clinic-users-view .tabs {
@@ -838,16 +881,7 @@
 .cadm .command-catalog table { width: 100%; }
 .cadm .command-catalog :is(th, td) { text-align: start; white-space: normal; overflow-wrap: anywhere; }
 .cadm .command-catalog th[scope="row"] { width: 50%; }
-.cadm .command-catalog .command-phrase {
-    background: transparent;
-    color: var(--v8-text);
-    padding: var(--sp-2) 0;
-    border: 0;
-    font-weight: 600;
-    text-align: start;
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-}
+.cadm .command-catalog .command-phrase { text-align: start; }
 .cadm .command-description { background: var(--v8-s1); }
 .cadm .command-editor > summary {
     cursor: pointer;
