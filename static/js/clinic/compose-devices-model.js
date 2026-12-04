@@ -351,17 +351,27 @@ export const DEVICES_TEMPLATE = `
       </section>
     </template>
   </template>
-  <dialog ref="dlg" class="panel oc-save-dialog" data-testid="device-dialog" aria-labelledby="device-dialog-title" @cancel.prevent="c.closeDialog">
-    <h2 id="device-dialog-title">{{ c.state.dialog && c.state.dialog.title }}</h2>
-    <p>{{ c.state.dialog && c.state.dialog.text }}</p>
-    <label v-if="c.state.dialog && c.state.dialog.type === 'label'" class="field">Bezeichnung
-      <input v-model="c.state.labelDraft" type="text" data-testid="device-label" autocomplete="off">
-    </label>
-    <p v-if="c.state.formError && c.state.dialog" class="note warning" role="alert">{{ c.state.formError }}</p>
-    <div class="actions">
-      <button type="button" class="button primary" data-testid="device-dialog-confirm" :disabled="c.state.busy" @click="c.confirmDialog()">{{ c.state.dialog && c.state.dialog.confirm }}</button>
-      <button type="button" class="button" data-testid="device-dialog-cancel" @click="c.closeDialog()">Abbrechen</button>
-    </div>
+  <dialog ref="dlg" class="clinic-dialog" data-testid="device-dialog" aria-labelledby="device-dialog-title" @cancel.prevent="c.closeDialog">
+    <header class="clinic-dialog__head">
+      <div class="clinic-dialog__titles"><h2 id="device-dialog-title" class="clinic-dialog__title">{{ c.state.dialog && c.state.dialog.title }}</h2></div>
+      <button type="button" class="button clinic-dialog__close" aria-label="Dialog schliessen" @click="c.closeDialog()"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+    </header>
+    <form :aria-busy="c.state.busy" @submit.prevent="c.confirmDialog()">
+      <div class="clinic-dialog__body">
+        <p>{{ c.state.dialog && c.state.dialog.text }}</p>
+        <div v-if="c.state.dialog && c.state.dialog.type === 'label'" class="clinic-dialog__field">
+          <label for="device-dialog-label">Bezeichnung</label>
+          <input id="device-dialog-label" class="input" v-model="c.state.labelDraft" type="text" data-testid="device-label" autofocus autocomplete="off">
+        </div>
+        <p v-if="c.state.formError && c.state.dialog" class="clinic-dialog__error" role="alert">{{ c.state.formError }}</p>
+      </div>
+      <footer class="clinic-dialog__foot">
+        <div class="clinic-dialog__actions">
+          <button type="button" class="button" data-testid="device-dialog-cancel" @click="c.closeDialog()">Abbrechen</button>
+          <button type="submit" class="button accent" data-testid="device-dialog-confirm" :autofocus="!!c.state.dialog && c.state.dialog.type !== 'label'" :disabled="c.state.busy">{{ c.state.dialog && c.state.dialog.confirm }}</button>
+        </div>
+      </footer>
+    </form>
   </dialog>
 </section>
 `;

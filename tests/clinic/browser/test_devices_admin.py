@@ -256,9 +256,17 @@ def test_devices_admin_lists_filters_and_confirms_assignment(app_base):
             expect(dialog).to_be_visible()
             expect(dialog).to_contain_text("keine zusätzlichen Rechte")
             expect(dialog).to_contain_text("Benno Beispiel")
+            # No field in this harmless save dialog: the focus starts on its main action
+            expect(dialog.get_by_test_id("device-dialog-confirm")).to_be_focused()
+            _shot(page, "devices-zuordnung-dialog-1440.png")
             dialog.get_by_test_id("device-dialog-cancel").click()
             expect(dialog).to_be_hidden()
             assert captured == []
+            page.get_by_test_id("device-rename").click()
+            expect(dialog.get_by_test_id("device-label")).to_be_focused()
+            _shot(page, "devices-bezeichnung-dialog-1440.png")
+            page.keyboard.press("Escape")
+            expect(dialog).to_be_hidden()
             page.get_by_test_id("device-tab-history").click()
             expect(page.get_by_test_id("device-job")).to_contain_text("übertragen")
             page.get_by_test_id("device-tab-settings").click()

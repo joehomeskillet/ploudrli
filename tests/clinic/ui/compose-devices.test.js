@@ -228,7 +228,8 @@ describe('device admin view contract', () => {
         expect(filterDevices([matching, mismatch], '', true)).toEqual([mismatch]);
         expect(authorMismatchText(mismatch)).toBe('Das Gerät meldet «CD». Zugeordnet ist «AB».');
         expect(authorMismatchText(device({ author_mismatch: true, reported_author: 'CD' }))).toContain('kein Kürzel');
-        expect(DEVICES_TEMPLATE).toContain('class="panel oc-save-dialog"');
+        expect(DEVICES_TEMPLATE).toContain('<dialog ref="dlg" class="clinic-dialog"');
+        expect(DEVICES_TEMPLATE).not.toContain('oc-save-dialog');
         expect(DEVICES_TEMPLATE).not.toMatch(/PIN|pin_lock|Einstellungen übertragen/);
         expect(source()).not.toMatch(/PIN|pin_lock/);
         expect(DEVICES_TEMPLATE).not.toContain('role="tab"');
