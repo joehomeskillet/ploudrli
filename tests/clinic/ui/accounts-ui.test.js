@@ -218,6 +218,7 @@ describe('accounts admin', () => {
                 message: 'Neuen Einmalcode für «user2» ausstellen? Die Person wird abgemeldet und muss ein neues Passwort setzen.',
                 confirmLabel: 'Einmalcode ausstellen',
                 cancelLabel: 'Abbrechen',
+                initialFocus: 'cancel',
             });
             expect(writes()).toEqual([]);
 

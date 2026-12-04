@@ -247,7 +247,7 @@ export function createLeaseController(options) {
         const canAsk = typeof globalThis.confirmDialog === 'function' || typeof globalThis.confirm === 'function';
         if (canAsk && !await confirmDialog({
             title: 'Bearbeitung übernehmen', message: 'Die Bearbeitung von der anderen Person übernehmen?',
-            confirmLabel: 'Übernehmen', cancelLabel: 'Abbrechen',
+            confirmLabel: 'Übernehmen', cancelLabel: 'Abbrechen', initialFocus: 'cancel',
         })) return snapshot();
         // The lease may have changed while the question was open
         if (disposed || status !== 'foreign') return snapshot();

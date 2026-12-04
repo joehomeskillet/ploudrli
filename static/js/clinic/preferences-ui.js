@@ -791,6 +791,7 @@ export function createCentralPreferencesComponent(Vue, client) {
                         ? `Vorgabe für «${field.value.label}» entfernen?`
                         : `Sperre für «${field.value.label}» aufheben?`,
                     confirmLabel: isPreset.value ? 'Vorgabe entfernen' : 'Sperre aufheben', cancelLabel: 'Abbrechen',
+                    initialFocus: 'cancel',
                 }))) return false;
                 const id = key.value;
                 const value = id === 'typist' && draftValue.value === '' ? null : draftValue.value;

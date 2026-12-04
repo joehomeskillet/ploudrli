@@ -13,13 +13,18 @@ component with simulated OpenCloud replies. For every dialog the test checks
 - the buttons: boxed .button, at least 48 px high, at most one filled main
   action in the foot, and that one last in its row;
 - focus: inside the dialog when it opens, a visible focus ring on Tab;
+- the first focus: on the safe choice (Cancel, Keep editing) in a dialog that
+  discards, deletes or signs out, so that Enter does not do it (owner
+  2026-12-04); in a harmless dialog on its field, title or main action;
 - Escape: closes the dialog without calling its main action, and the focus
   goes back to the button that opened it;
 - no horizontal overflow on a phone (390 x 844 at 100 % and 200 % text, 320 x 640).
 
 The app's own confirm dialog (static/js/app-dialog.js, in place of the
 browser's confirm()) is checked the same way, and as a running dialog: Tab
-stays inside, Escape answers no, the main action answers yes.
+stays inside, Escape answers no, the main action answers yes, a danger
+question and a question with a serious consequence start on Cancel, a
+harmless one on its main action.
 
 With DIALOG_STANDARD_SHOTS=<directory> the dialogs are photographed at
 1440 x 900 light and dark, beside the OpenCloud dialog, and on the phone sizes.
@@ -434,6 +439,94 @@ def test_focus_ring_and_escape(page, name):
     assert not page.errors, page.errors
 
 
+# Where the focus is when a dialog opens. A dialog that discards, deletes or
+# signs out starts on its safe choice. Directory and Finish set the focus to
+# their title in code, which this page does not run; their own browser tests
+# check it in the app (test_adm_directory_confirmation.py, test_wfb_finish_dialog.py).
+START_FOCUS = {
+    "opencloud": "title", "assign": "field", "archive": "field", "correction-reload": "button:Weiter bearbeiten",
+    "vocabulary-entry": "field", "vocabulary-delete": "button:Abbrechen", "import-cleanup": "button:Abbrechen",
+    "directory": None, "finish": None, "live-draft": "button:Abbrechen", "metadata": "field",
+    "vocabulary-review": "title", "user-switch": "button:Abbrechen", "departure": "button:Weiter bearbeiten",
+}
+DESTRUCTIVE = ["correction-reload", "vocabulary-delete", "import-cleanup", "live-draft", "user-switch", "departure"]
+FOCUSED = """() => { const a = document.activeElement; if (!a || !a.closest('dialog[open]')) return null;
+    if (a.matches('.clinic-dialog__title, h2, h3')) return 'title';
+    if (a.matches('input, textarea, select')) return 'field';
+    return a.tagName === 'BUTTON' ? 'button:' + a.textContent.trim() : a.tagName.toLowerCase(); }"""
+
+
+def test_every_dialog_has_a_first_focus():
+    assert sorted(START_FOCUS) == sorted(NAMES) and set(DESTRUCTIVE) <= set(START_FOCUS)
+
+
+@pytest.mark.parametrize("name", [name for name in NAMES if START_FOCUS[name]])
+def test_first_focus(page, name):
+    _open(page, name)
+    expect(page.locator("#stage dialog[open]")).to_have_count(1)
+    page.wait_for_function("() => !!document.activeElement.closest('#stage dialog[open]')")
+    assert page.evaluate(FOCUSED) == START_FOCUS[name], name
+    assert not page.errors, page.errors
+
+
+@pytest.mark.parametrize("name", DESTRUCTIVE)
+def test_enter_on_the_first_focus_keeps_everything(page, name):
+    dialog = _open(page, name).element_handle()
+    page.wait_for_function("() => !!document.activeElement.closest('#stage dialog[open]')")
+    start = page.evaluate(FOCUSED)
+    assert start in ("button:Abbrechen", "button:Weiter bearbeiten"), (name, start)
+    page.keyboard.press("Enter")
+    # The safe choice closes the dialog; nothing is discarded, deleted or saved
+    page.wait_for_function("dialog => !dialog.open", arg=dialog)
+    assert page.evaluate("window.harness.calls") == [], name
+    assert dialog.evaluate("dialog => dialog.returnValue") in ("", "cancel"), name
+    assert not page.errors, page.errors
+
+
+def test_the_apps_confirm_dialog_starts_on_the_safe_choice(page):
+    """Danger and serious questions start on Cancel; Enter there and Escape answer no."""
+    page.evaluate("""() => { window.answers = []; window.ask = (options) => { document.getElementById('trigger').onclick = () =>
+        window.confirmDialog(options).then((yes) => window.answers.push(yes)); }; }""")
+    trigger = page.locator("#trigger")
+    question = page.locator("dialog[data-app-dialog]")
+    cases = [
+        # (options, role, first focus, answer to Enter on the first focus)
+        ({"title": "Änderungen verwerfen?", "message": "Ihre Änderungen gehen verloren.", "confirmLabel": "Änderungen verwerfen",
+          "cancelLabel": "Zurück zur Vorlage", "danger": True}, "alertdialog", "Zurück zur Vorlage", False),
+        ({"title": "Neues Passwort", "message": "Neuen Einmalcode für «Synthetisch» ausstellen? Die Person wird abgemeldet.",
+          "confirmLabel": "Einmalcode ausstellen", "cancelLabel": "Abbrechen", "initialFocus": "cancel"},
+         "dialog", "Abbrechen", False),
+        ({"title": "Bearbeitung übernehmen", "message": "Die Bearbeitung von der anderen Person übernehmen?",
+          "confirmLabel": "Übernehmen", "cancelLabel": "Abbrechen", "initialFocus": "cancel"}, "dialog", "Abbrechen", False),
+        ({"title": "Text kopieren", "message": "Text kopieren und die Ansicht leeren?", "confirmLabel": "Kopieren",
+          "cancelLabel": "Abbrechen"}, "dialog", "Kopieren", True),
+    ]
+    for options, role, first, answer in cases:
+        page.evaluate("options => window.ask(options)", options)
+        trigger.click()
+        expect(question).to_be_visible()
+        assert question.get_attribute("role") == role, options["title"]
+        assert page.evaluate("document.activeElement.textContent.trim()") == first, options["title"]
+        assert all(b["height"] >= 48 for b in _measure(question)["buttons"]), options["title"]
+        page.keyboard.press("Enter")
+        expect(question).to_have_count(0)
+        assert page.evaluate("document.activeElement.id") == "trigger"
+        trigger.click()
+        expect(question).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(question).to_have_count(0)
+        assert page.evaluate("window.answers.splice(0)") == [answer, False], options["title"]
+    # The page under the dialog cannot take the focus from the first focus
+    page.evaluate("options => window.ask(options)", cases[1][0])
+    trigger.click()
+    expect(question).to_be_visible()
+    page.evaluate("document.getElementById('trigger').focus()")
+    assert page.evaluate("document.activeElement.hasAttribute('data-app-dialog-cancel')")
+    page.keyboard.press("Escape")
+    expect(question).to_have_count(0)
+    assert not page.errors, page.errors
+
+
 @pytest.mark.parametrize("size", [(390, 844, "100%"), (390, 844, "200%"), (320, 640, "100%")],
                          ids=["390x844", "390x844-200", "320x640"])
 def test_dialogs_fit_a_phone(page, size):
@@ -471,14 +564,16 @@ def test_the_apps_confirm_dialog_is_the_standard(page):
         assert question.get_attribute("role") == "alertdialog" and question.get_attribute("aria-modal") == "true"
         assert [b["text"] for b in seen["buttons"]] == ["Weiter bearbeiten", "Verwerfen"] and seen["lastIsAccent"]
         assert all(b["boxed"] and b["height"] >= 48 for b in seen["buttons"])
-        # The main action has the focus; Tab stays inside
+        # A danger question starts on the safe choice; Tab stays inside
+        assert page.evaluate("document.activeElement.hasAttribute('data-app-dialog-cancel')")
+        page.keyboard.press("Tab")
         assert page.evaluate("document.activeElement.hasAttribute('data-app-dialog-confirm')")
+        ring = page.evaluate("parseFloat(getComputedStyle(document.activeElement).outlineWidth)")
+        assert ring >= 2
         page.keyboard.press("Tab")
         assert page.evaluate("document.activeElement.hasAttribute('data-app-dialog-cancel')")
         ring = page.evaluate("parseFloat(getComputedStyle(document.activeElement).outlineWidth)")
         assert ring >= 2
-        page.keyboard.press("Tab")
-        assert page.evaluate("document.activeElement.hasAttribute('data-app-dialog-confirm')")
         _shot(page, f"app-confirm-1440x900-{'dark' if dark else 'light'}")
         # Escape answers no and gives the focus back
         page.keyboard.press("Escape")

@@ -95,16 +95,17 @@ def test_a_delete_question_on_the_account_page_asks_in_the_apps_dialog(page):
     assert confirm.inner_text().strip() == dialog_label(page, "common.delete") and "accent" in confirm.get_attribute("class")
     assert question.get_attribute("data-danger") is not None and question.get_attribute("role") == "alertdialog"
     assert page.locator(CANCEL).inner_text().strip() == dialog_label(page, "common.cancel")
-    assert page.evaluate("() => document.activeElement.hasAttribute('data-app-dialog-confirm')")
+    # A danger question starts on Cancel (owner 2026-12-04), so that Enter does not delete
+    assert page.evaluate("() => document.activeElement.hasAttribute('data-app-dialog-cancel')")
     if SHOTS:
         page.wait_for_timeout(300)      # the dialog fades in
         os.makedirs(SHOTS, exist_ok=True)
         page.screenshot(path=os.path.join(SHOTS, "app-dialog-test-account.png"))
     # Tab stays inside
     page.keyboard.press("Tab")
-    assert page.evaluate("() => document.activeElement.hasAttribute('data-app-dialog-cancel')")
-    page.keyboard.press("Tab")
     assert page.evaluate("() => document.activeElement.hasAttribute('data-app-dialog-confirm')")
+    page.keyboard.press("Tab")
+    assert page.evaluate("() => document.activeElement.hasAttribute('data-app-dialog-cancel')")
 
     # Cancel, Esc and a click beside the panel answer no; the focus returns to the button
     page.locator(CANCEL).click()

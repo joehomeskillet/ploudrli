@@ -592,6 +592,7 @@ function createKeyBindingsSettingsComponent(Vue, client, accountId) {
                     : `Tastenkürzel für «${ACTION_LABELS[action]}» auf den Standardwert zurücksetzen?`;
                 if (!await confirmDialog({
                     title: 'Tastenkürzel zurücksetzen', message: prompt, confirmLabel: 'Zurücksetzen', cancelLabel: 'Abbrechen',
+                    initialFocus: 'cancel',
                 })) return;
                 if (await reset(action)) {
                     if (editing.value !== null && (action == null || editing.value === action)) {

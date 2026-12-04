@@ -467,7 +467,7 @@ export function WorklistLayoutControls(Vue) {
             async function restore() {
                 if (props.layout.canSave() && await confirmDialog({
                     title: LABELS.restore, message: LABELS.confirmRestore,
-                    confirmLabel: 'Wiederherstellen', cancelLabel: 'Abbrechen',
+                    confirmLabel: 'Wiederherstellen', cancelLabel: 'Abbrechen', initialFocus: 'cancel',
                 })) return props.layout.restoreDefaults();
             }
             Vue.onMounted(() => globalThis.addEventListener('resize', fitPanel));

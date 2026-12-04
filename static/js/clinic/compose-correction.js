@@ -921,6 +921,7 @@ export function createCorrectionViewController(options) {
             const warning = editor.dirty.value ? ' Nicht gespeicherte Änderungen gehen verloren.' : '';
             const ask = opts.confirm || ((message) => confirmDialog({
                 title: 'Datei öffnen', message, confirmLabel: 'Datei öffnen', cancelLabel: 'Abbrechen', danger: !!warning,
+                initialFocus: 'cancel',     // the file replaces the open text
             }));
             if (!await ask('Diese Datei ersetzt ' + replacement + ' im offenen Diktat.' + warning + ' Datei öffnen?')) {
                 return 'Öffnen abgebrochen.';

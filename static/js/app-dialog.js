@@ -4,7 +4,7 @@
  * Vue app and the standalone pages (account, admin, group management, share,
  * account) use the same dialog. It sets
  *
- *   window.confirmDialog({ title?, message, confirmLabel?, cancelLabel?, danger? })
+ *   window.confirmDialog({ title?, message, confirmLabel?, cancelLabel?, danger?, initialFocus? })
  *       -> Promise<boolean>         true when confirmed
  *   window.alertDialog({ title?, message, confirmLabel?, content?, size? })
  *       -> Promise<void>            resolved when closed
@@ -13,6 +13,11 @@
  *
  * Each also takes the message alone as a string. A destructive confirmation
  * passes `danger: true` and names its action on the button (Delete, Discard).
+ * The focus then starts on Cancel, so that Enter does not discard, delete or
+ * disable anything (owner 2026-12-04). A confirmation with a serious
+ * consequence that is not a danger question (issue a one-time code, take over
+ * the editing from another person) passes `initialFocus: 'cancel'` for the
+ * same. A harmless confirmation starts on its main action.
  * A message dialog may show an element in place of the message (`content`,
  * with a title) in a wider panel (`size`: 'md' or 'lg'); the keyboard
  * shortcuts help is one.
@@ -53,13 +58,17 @@
 
     /**
      * What a dialog shows: { kind, title, message, confirmLabel, cancelLabel,
-     * danger, value, placeholder, content, size }. `options` is an object or
-     * the message. A message dialog has no cancel button (cancelLabel is '');
-     * only a message dialog has `content` and a size other than 'sm'.
+     * danger, value, placeholder, content, size, initialFocus }. `options` is
+     * an object or the message. A message dialog has no cancel button
+     * (cancelLabel is ''); only a message dialog has `content` and a size
+     * other than 'sm'. `initialFocus` is where the focus starts: 'input' in an
+     * input dialog, 'cancel' in a danger question or when asked for, else
+     * 'confirm'.
      */
     function dialogSpec(kind, options, t = translate) {
         const given = options && typeof options === 'object' ? options : { message: options };
         const type = kind === 'alert' || kind === 'prompt' ? kind : 'confirm';
+        const safeStart = type === 'confirm' && (!!given.danger || given.initialFocus === 'cancel');
         return {
             kind: type,
             title: text(given.title),
@@ -71,6 +80,7 @@
             placeholder: type === 'prompt' ? text(given.placeholder) : '',
             content: type === 'alert' && given.content && typeof given.content === 'object' ? given.content : null,
             size: type === 'alert' && (given.size === 'md' || given.size === 'lg') ? given.size : 'sm',
+            initialFocus: type === 'prompt' ? 'input' : safeStart ? 'cancel' : 'confirm',
         };
     }
 
@@ -175,6 +185,8 @@
         panel.appendChild(footer);
 
         const before = document.activeElement;
+        // Where the focus starts, and where it goes back to when it leaves the dialog
+        const start = input || (spec.initialFocus === 'cancel' && cancel) || confirm;
         let done = false;
 
         const controls = () => Array.from(panel.querySelectorAll(FOCUSABLE)).filter((node) => node.getClientRects().length);
@@ -220,7 +232,7 @@
         function onFocusIn(event) {
             if (!panel.contains(event.target)) {
                 event.stopPropagation();
-                (input || confirm).focus();
+                start.focus();
             }
         }
 
@@ -245,12 +257,8 @@
         if (typeof panel.showModal === 'function') panel.showModal();
         else panel.setAttribute('open', '');
         open = { close, spec };
-        if (input) {
-            input.focus();
-            input.select();
-        } else {
-            confirm.focus();
-        }
+        start.focus();
+        if (input) input.select();
     }
 
     function next() {
