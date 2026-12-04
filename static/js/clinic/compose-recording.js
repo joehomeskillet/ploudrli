@@ -1441,8 +1441,8 @@ export function createRecordingViewController(options) {
     function mobileStatus() {
         if (privateTake()) return 'Nur für Sie sichtbar';
         if (submission === 'submitted') return 'Ans Sekretariat gesendet';
-        if (mobileBusy()) return 'Wird ans Sekretariat gesendet …';
-        if (mobileDelivery === 'missing') return 'Noch nicht gesendet: kein Sekretariat hinterlegt.';
+        if (takeSecretariat === null || mobileDelivery === 'missing') return 'Noch nicht gesendet: kein Sekretariat hinterlegt.';
+        if (mobileBusy()) return 'Versand ans Sekretariat ausstehend';
         if (pendingSend || submission === 'notDraft') return 'Versand ans Sekretariat nicht bestätigt.';
         return 'Noch nicht gesendet: ' + (submitError || 'Das Sekretariat konnte nicht bestätigt werden.');
     }
