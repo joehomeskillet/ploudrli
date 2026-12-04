@@ -4,7 +4,9 @@
  * Lists the output targets of one dictation, requests the export of the
  * released transcript revision and shows the result per target. Clipboard
  * copy is the existing clipboard-ui module; nothing of it is re-implemented.
- * The view only offers file exports and clipboard copy.
+ * The view only offers file exports and clipboard copy. Beside the copy
+ * buttons it tells the user to click in the open document and press Ctrl+V.
+ * That sentence does not insert into Word or Writer and is not a success state.
  *
  * Contract (package v8-14, P-063, P-071, P-190, src/clinic/routes_output.py, src/clinic/routes_templates.py):
  *   GET  /dictations/{id}/output-targets?file_formats=all  -> { released_revision_id, targets: [{ id, channel, available, reason, status?, job_id? }] }
@@ -48,6 +50,7 @@ export const TEXT = Object.freeze({
     withoutRelease: 'Ohne Freigabe',
     workingCopyHint: 'Kopieren gibt den Text nicht frei.',
     releasedCopy: 'Freigegebene Version',
+    pasteHint: 'Danach im geöffneten Dokument an die gewünschte Stelle klicken und Strg+V drücken.',
     loading: 'Laden …',
     loadFailed: 'Die Ausgabeziele konnten nicht geladen werden.',
     reload: 'Erneut laden',
@@ -163,6 +166,7 @@ const LOCAL_CSS = `
 .v8-ui .clinic-output-view :is(button,.button){max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.25}
 .v8-ui .clinic-output-view [data-target] strong{line-height:1.25}
 .v8-ui .clinic-output-view [data-testid=unavailable]{white-space:normal}
+.v8-ui .clinic-output-view .out-paste-hint{margin:var(--sp-2) 0 0;max-width:65ch;overflow-wrap:anywhere;font-size:var(--ui-font-body);font-weight:400}
 .v8-ui .clinic-output-view .out-template-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:8px;margin-top:8px;min-width:0}
 .v8-ui .clinic-output-view .out-template-fields .field{margin:0;min-width:0}
 .v8-ui .clinic-output-view .out-template-fields select{padding-inline:.5rem 1.5rem;background-size:1rem 1rem;text-overflow:ellipsis}
@@ -807,6 +811,7 @@ export const OutputView = {
                        :key="JSON.stringify([c.clipboardTarget.value.revisionId, c.clipboardTarget.value.binding])"
                        :client="client" :dictation-id="dictationId"
                        :revision-id="c.clipboardTarget.value.revisionId" :binding="c.clipboardTarget.value.binding" />
+        <p class="out-paste-hint" data-testid="paste-hint">{{ TEXT.pasteHint }}</p>
       </section>
       <section class="panel" aria-labelledby="out-targets" style="min-width: 0">
         <h2 id="out-targets">{{ TEXT.targets }}</h2>
