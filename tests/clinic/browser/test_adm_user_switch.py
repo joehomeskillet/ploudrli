@@ -35,7 +35,7 @@ def browser():
 
 def open_switch(page):
     page.locator('[data-user-menu-toggle]').click()
-    page.get_by_role('menuitem', name='Benutzer wechseln').click()
+    page.get_by_role('menuitem', name='Abmelden', exact=True).click()
     dialog = page.get_by_role('dialog', name='Benutzer wechseln')
     expect(dialog.get_by_role('button', name='Abbrechen')).to_be_focused()
     expect(page.locator('[data-user-menu-dropdown]')).to_be_hidden()

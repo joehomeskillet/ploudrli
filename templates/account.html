@@ -1,6 +1,6 @@
 {% from 'components/brand-lockup.html' import brand_lockup -%}
 <!DOCTYPE html>
-<html lang="{{ user_language or 'en' }}" class="h-full">
+<html lang="{{ user_language or 'de-CH' }}" class="h-full">
 <head>
     <meta charset="UTF-8">
     {% include 'includes/theme_account.html' %}
@@ -42,7 +42,7 @@
         }
 
         // Translate title / aria-label attributes marked with
-        // data-i18n-title / data-i18n-aria-label. The English attribute
+        // data-i18n-title / data-i18n-aria-label. The original attribute
         // stays when a key is missing.
         function applyI18nAttributes() {
             [['data-i18n-title', 'title'], ['data-i18n-aria-label', 'aria-label']].forEach(([attr, target]) => {
@@ -322,10 +322,10 @@
                      buttons that appear when scrollable; wheel-over-tabs
                      also maps to horizontal scroll. -->
                 <div class="tabs-scroller flex-shrink-0" data-tabs-scroller>
-                    <button type="button" class="tabs-scroller__nav tabs-scroller__nav--left" aria-label="Scroll left" data-i18n-aria-label="account.scrollTabsLeft">
+                    <button type="button" class="tabs-scroller__nav tabs-scroller__nav--left" aria-label="Nach links scrollen" data-i18n-aria-label="account.scrollTabsLeft">
                         <i class="fas fa-chevron-left"></i>
                     </button>
-                <nav class="tabs px-3 sm:px-4" aria-label="Tabs" data-i18n-aria-label="account.tabsLabel" id="tabs-container">
+                <nav class="tabs px-3 sm:px-4" aria-label="Registerkarten" data-i18n-aria-label="account.tabsLabel" id="tabs-container">
                     <button type="button" id="tab-account" class="tab is-active" aria-controls="content-account" aria-pressed="true">
                         <i class="fas fa-user-circle" aria-hidden="true"></i><span>Konto</span>
                     </button>
@@ -336,7 +336,7 @@
                         <i class="fas fa-info-circle" aria-hidden="true"></i><span data-i18n="accountTabs.about">Über</span>
                     </button>
                 </nav>
-                    <button type="button" class="tabs-scroller__nav tabs-scroller__nav--right" aria-label="Scroll right" data-i18n-aria-label="account.scrollTabsRight">
+                    <button type="button" class="tabs-scroller__nav tabs-scroller__nav--right" aria-label="Nach rechts scrollen" data-i18n-aria-label="account.scrollTabsRight">
                         <i class="fas fa-chevron-right"></i>
                     </button>
                 </div>
@@ -474,37 +474,37 @@
                                 <h2 class="min-w-0">{{ brand_lockup('full') }}</h2>
                                 <span class="inline-flex items-center px-2.5 py-1 bg-[var(--bg-tertiary)] text-[var(--text-secondary)] rounded-md text-xs font-mono border border-[var(--border-primary)]">
                                     <i class="fas fa-tag mr-1.5 text-[var(--text-muted)]"></i>
-                                    <span id="system-version" data-i18n="common.loading">Loading…</span>
+                                    <span id="system-version" data-i18n="common.loading">Lädt…</span>
                                 </span>
                             </div>
 
                             <!-- System Configuration -->
                             <section class="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg p-5" aria-labelledby="account-system-title">
-                                <header><h3 id="account-system-title" class="text-sm font-semibold text-[var(--text-secondary)] mb-4" data-i18n="aboutPage.systemConfiguration">System configuration</h3></header>
+                                <header><h3 id="account-system-title" class="text-sm font-semibold text-[var(--text-secondary)] mb-4" data-i18n="aboutPage.systemConfiguration">Systemkonfiguration</h3></header>
                                 <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
                                     <div>
-                                        <h4 class="text-sm font-medium text-[var(--text-primary)] mb-2" data-i18n="aboutPage.largeLanguageModel">Large language model</h4>
+                                        <h4 class="text-sm font-medium text-[var(--text-primary)] mb-2" data-i18n="aboutPage.largeLanguageModel">Grosses Sprachmodell</h4>
                                         <dl class="text-xs space-y-1">
                                             <div class="flex items-baseline gap-2">
-                                                <dt class="text-[var(--text-muted)] flex-shrink-0" data-i18n="aboutPage.model">Model:</dt>
-                                                <dd id="llm-model" data-i18n="common.loading" class="font-mono text-[var(--text-primary)] break-all">Loading…</dd>
+                                                <dt class="text-[var(--text-muted)] flex-shrink-0" data-i18n="aboutPage.model">Modell</dt>
+                                                <dd id="llm-model" data-i18n="common.loading" class="font-mono text-[var(--text-primary)] break-all">Lädt…</dd>
                                             </div>
                                             <div class="flex items-baseline gap-2">
-                                                <dt class="text-[var(--text-muted)] flex-shrink-0" data-i18n="aboutPage.endpoint">Endpoint:</dt>
-                                                <dd id="llm-endpoint" data-i18n="common.loading" class="font-mono text-[var(--text-muted)] break-all">Loading…</dd>
+                                                <dt class="text-[var(--text-muted)] flex-shrink-0" data-i18n="aboutPage.endpoint">Endpunkt</dt>
+                                                <dd id="llm-endpoint" data-i18n="common.loading" class="font-mono text-[var(--text-muted)] break-all">Lädt…</dd>
                                             </div>
                                         </dl>
                                     </div>
                                     <div>
-                                        <h4 class="text-sm font-medium text-[var(--text-primary)] mb-2" data-i18n="aboutPage.speechRecognition">Speech recognition</h4>
+                                        <h4 class="text-sm font-medium text-[var(--text-primary)] mb-2" data-i18n="aboutPage.speechRecognition">Spracherkennung</h4>
                                         <dl class="text-xs space-y-1">
                                             <div class="flex items-baseline gap-2">
-                                                <dt class="text-[var(--text-muted)] flex-shrink-0" data-i18n="aboutPage.model">Model:</dt>
-                                                <dd id="transcription-model" data-i18n="common.loading" class="font-mono text-[var(--text-primary)] break-all">Loading…</dd>
+                                                <dt class="text-[var(--text-muted)] flex-shrink-0" data-i18n="aboutPage.model">Modell</dt>
+                                                <dd id="transcription-model" data-i18n="common.loading" class="font-mono text-[var(--text-primary)] break-all">Lädt…</dd>
                                             </div>
                                             <div class="flex items-baseline gap-2">
-                                                <dt class="text-[var(--text-muted)] flex-shrink-0" data-i18n="aboutPage.endpoint">Endpoint:</dt>
-                                                <dd id="transcription-endpoint" data-i18n="common.loading" class="font-mono text-[var(--text-muted)] break-all">Loading…</dd>
+                                                <dt class="text-[var(--text-muted)] flex-shrink-0" data-i18n="aboutPage.endpoint">Endpunkt</dt>
+                                                <dd id="transcription-endpoint" data-i18n="common.loading" class="font-mono text-[var(--text-muted)] break-all">Lädt…</dd>
                                             </div>
                                         </dl>
                                     </div>
@@ -561,29 +561,29 @@
         <div class="modal-panel modal-panel--sm">
             <form id="changePasswordForm" method="POST" action="{{ url_for('auth.change_password') }}" style="display: contents;">
                 <div class="modal-header">
-                    <h3 id="change-password-title" class="modal-title" data-i18n="account.changePassword">Change password</h3>
-                    <button type="button" id="closeModalBtn" class="modal-close !min-h-12 !min-w-12" title="Close" data-i18n-title="common.close"><i class="fas fa-times" aria-hidden="true"></i></button>
+                    <h3 id="change-password-title" class="modal-title" data-i18n="account.changePassword">Passwort ändern</h3>
+                    <button type="button" id="closeModalBtn" class="modal-close !min-h-12 !min-w-12" title="Schliessen" data-i18n-title="common.close"><i class="fas fa-times" aria-hidden="true"></i></button>
                 </div>
                 <div class="modal-body space-y-4">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
                     <div>
-                        <label for="current_password" class="block text-sm font-medium text-[var(--text-secondary)] mb-1" data-i18n="changePasswordModal.currentPassword">Current password</label>
+                        <label for="current_password" class="block text-sm font-medium text-[var(--text-secondary)] mb-1" data-i18n="changePasswordModal.currentPassword">Aktuelles Passwort</label>
                         <input type="password" id="current_password" name="current_password" autocomplete="current-password" required autofocus class="field !min-h-12">
                     </div>
                     <div>
-                        <label for="new_password" class="block text-sm font-medium text-[var(--text-secondary)] mb-1" data-i18n="changePasswordModal.newPassword">New password</label>
+                        <label for="new_password" class="block text-sm font-medium text-[var(--text-secondary)] mb-1" data-i18n="changePasswordModal.newPassword">Neues Passwort</label>
                         <input type="password" id="new_password" name="new_password" autocomplete="new-password" required minlength="{{ password_min_chars }}" aria-describedby="new-password-requirement" class="field !min-h-12">
                         <p id="new-password-requirement" class="t-meta mt-1">{{ password_min_chars }}–{{ password_max_chars }} Zeichen.</p>
                     </div>
                     <div>
-                        <label for="confirm_password" class="block text-sm font-medium text-[var(--text-secondary)] mb-1" data-i18n="changePasswordModal.confirmPassword">Confirm new password</label>
+                        <label for="confirm_password" class="block text-sm font-medium text-[var(--text-secondary)] mb-1" data-i18n="changePasswordModal.confirmPassword">Neues Passwort bestätigen</label>
                         <input type="password" id="confirm_password" name="confirm_password" autocomplete="new-password" required aria-describedby="password-mismatch" class="field !min-h-12">
-                        <p id="password-mismatch" class="t-meta mt-1 text-[var(--text-danger)]" role="alert" hidden data-i18n="account.passwordMismatch">New password and confirmation do not match.</p>
+                        <p id="password-mismatch" class="t-meta mt-1 text-[var(--text-danger)]" role="alert" hidden data-i18n="account.passwordMismatch">Das neue Passwort und die Bestätigung stimmen nicht überein.</p>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" id="cancelBtn" class="btn btn--ghost !min-h-12" data-i18n="common.cancel">Cancel</button>
-                    <button type="submit" class="btn btn--primary !min-h-12" data-i18n="account.changePassword">Change password</button>
+                    <button type="button" id="cancelBtn" class="btn btn--ghost !min-h-12" data-i18n="common.cancel">Abbrechen</button>
+                    <button type="submit" class="btn btn--primary !min-h-12" data-i18n="account.changePassword">Passwort ändern</button>
                 </div>
             </form>
         </div>
