@@ -806,6 +806,10 @@ from src.api.recording_sessions import recording_sessions_bp
 
 # Database initialization (extracted to src/init_db.py)
 from src.init_db import initialize_database
+from src.clinic.startup import require_resolved_pins
+# The production profile starts only with every image and model pin resolved (T-057).
+# Checked first, so a refused start neither changes the database nor loads a connector.
+require_resolved_pins()
 with app.app_context():
     from src.models.system import register_system_setting_cache_invalidation
     register_system_setting_cache_invalidation()

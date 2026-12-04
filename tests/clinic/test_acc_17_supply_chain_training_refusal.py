@@ -289,8 +289,6 @@ def test_t_057_source_offer_identifies_this_fork_commit(local_user):
     assert source[1] in (f"{FORK_URL}/tree/{commit}", f"{FORK_URL}/commit/{commit}"), source[1]
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="src/app.py and initialize_config start production even with unresolved artifact pins")
 def test_t_057_production_rejects_unresolved_artifact_pins_at_startup(tmp_path):
     child = _boot_production(tmp_path, "openai_whisper")
     status = next((line for line in child.stdout.splitlines() if line.startswith("LOGIN_STATUS ")), None)
