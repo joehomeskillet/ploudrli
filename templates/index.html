@@ -361,10 +361,6 @@
                         <template #chrome="{ showTabs }">
                             {{ dictation_chrome('clinic-dictation-back', 'closeClinicDictationView', 'showTabs') }}
                         </template>
-                        <template #report-output>
-                            <button type="button" class="button !min-h-12" data-testid="clinic-dictation-link-output"
-                                    @click="openClinicDictationView('clinic-output')">Ausgabe</button>
-                        </template>
                         <template #recording-worklist>
                             <teleport v-if="clinicRecordingWorklist?.available" to="#clinic-dictation-chrome">
                                 <a href="#/arbeitsliste" class="button !min-h-12 whitespace-nowrap"

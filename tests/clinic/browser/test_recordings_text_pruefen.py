@@ -320,8 +320,8 @@ def test_sent_report_cards_without_taking_lease(browser, sent_app):
                 details = page.get_by_test_id('clinic-detail-view')
                 expect(page).to_have_url(base + '/#/diktat/details')
                 expect(page.get_by_test_id('clinic-correction-view')).to_have_count(0)
-                expect(page.get_by_test_id('clinic-dictation-nav')).to_be_hidden()
-                expect(page.get_by_test_id('clinic-dictation-nav')).to_have_count(0)
+                # FX-DETAIL-VIEW: a sent report keeps the same dictation tabs as every other report.
+                expect(page.get_by_test_id('clinic-dictation-nav')).to_be_visible()
                 expect(details.get_by_test_id('actions')).to_have_count(0)
                 expect(details.get_by_test_id('full-dictation-id')).to_have_count(0)
                 expect(details.get_by_test_id('routing-target')).to_have_text('Schreibdienst V860')
@@ -341,8 +341,9 @@ def test_sent_report_cards_without_taking_lease(browser, sent_app):
                     download_button.click()
                 assert event.value.path().read_text() == 'Anamnese Husten seit drei Tagen.'
                 expect(text.get_by_role('status')).to_have_text('Der Text wurde als Datei bereitgestellt.')
-                details.get_by_role('button', name='Diktatdetails', exact=True).click()
-                expect(details.get_by_test_id('metadata').get_by_role('heading')).to_be_focused()
+                # FX-DETAIL-VIEW: the tab «Diktatdetails» replaces the second button of the same name.
+                expect(page.get_by_test_id('clinic-dictation-link-detail')).to_have_attribute('aria-current', 'page')
+                expect(details.get_by_role('button', name='Diktatdetails', exact=True)).to_have_count(0)
                 expect(page).to_have_url(base + '/#/diktat/details')
                 assert page.request.get(path + '/leases').json() == lease
                 assert not writes
