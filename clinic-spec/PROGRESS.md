@@ -11,6 +11,112 @@ venv/bin/python scripts/clinic_tco_report.py pfad/zur/kostenvorlage.json
 Unbekannte Pflichtpositionen bleiben `null`. Der Bericht nennt die fehlenden Felder je Szenario. `0` steht für ausdrücklich bestätigte Nullkosten. Die Rechnung verwendet einmalige Kosten, monatliche Kosten und anteilige Jahreskosten über den gemeinsamen Zeitraum. Arbeitsstunden und genehmigter Stundensatz bleiben Pflichtangaben. Sind die Personalkosten bereits erfasst, benennt `labor_input.included_in_cost_items` die betroffenen Felder als `Gruppe.Position`. Das Skript zählt den Stundenbetrag dann kein zweites Mal.
 
 Für Testdaten auf oberster Ebene `"synthetic": true` setzen. Der Bericht kennzeichnet die Testkosten und gibt vollständige Summen als CHF-Dezimaltext mit zwei Nachkommastellen aus. Unvollständige Berichte haben `status` gleich `unvollständig` und `total_chf` gleich `null` für die betroffenen Szenarien. Fehlerhafte Eingaben brechen mit Exit-Code 2 ab. Echte Kosteneingaben und die Budgetfreigabe stehen aus. [Abnahmetest GRK-T-05](../tests/clinic/test_d_grk_t_05.py)
+## 2026-12-04
+
+### Stand und Geltung
+
+Dieser Eintrag trennt zwei Stände. Der Stand `probe/b2-plus` (Commit `b1ff67e24`) wird beim Schreiben nach `dev` integriert. Der Abschluss dieser Integration ist hier nicht belegt. Weitere Arbeitspakete liegen auf eigenen Branches und sind weder integriert noch gemeinsam geprüft. Für beide Stände ist hier keine Staging-Abnahme belegt.
+
+Alle Nachweise stammen aus lokalen Läufen mit synthetischen Konten und Daten. Die Zahlen gelten für den jeweiligen Paketstand. `tests/acceptance.json` bleibt bei 247 Tests `not_run` und 5 `passed`; ein grüner Pytest-Knoten ändert diesen Status nicht. Dieser Eintrag ist keine Produktivfreigabe und behauptet keine 1:1-Parität. Die 13 offenen Webkonflikte (WG) bleiben offen.
+
+Gates der Integrationsstapel nach dem Arbeitsstand von 08:07 UTC: Stapel 1 (`6ef965f9e`) meldete in der vollen Suite 13’214 bestanden, 135 übersprungen und 12 erwartete Fehler sowie 3236 Frontendtests; ein Ergebnis der seriellen Klinik-Suite ist dort nicht eingetragen. Für Stapel 2 (`263e65339`) waren 3239 Frontendtests grün, volle und serielle Suite liefen noch. Korrekturen aus Stapel 2 liegen auf `fix/fx-b2-session`, `fix/fx-b2-ui` und `fix/fx-b2-ingest` und sind in `probe/b2-plus` nicht enthalten. Für `b1ff67e24` ist kein voller Suitenlauf belegt.
+
+### Abnahmewelle in Software (in `probe/b2-plus`)
+
+| Paket | Umfang | Belegtes Ergebnis |
+|---|---|---|
+| ACC-01 | T-009, T-071, WB-006: lokale Abläufe ohne Identitätsanbieter | 3 bestanden |
+| ACC-02 | T-073, T-074, T-078, T-079: Erstkonto, letzter Admin, Passwort | 11 bestanden |
+| ACC-03 | T-075 bis T-077: Aktivierung, Reset, Richtliniensperren | 6 bestanden |
+| ACC-04 | T-080, T-081, T-093, T-094: Sitzungssicherheit | 9 Tests der Paketdatei grün, zusätzlich sieben rote Befundproben ausserhalb des Commits. Korrekturen mit eigenen Tests; die Paketdatei bestand danach erneut mit 9 Tests |
+| ACC-05 | ACL und Pools | 8 bestanden, 4 erwartete Fehler (Befunde X4-002 und T-092) |
+| ACC-06 | T-039, T-058, X4-012, T-060: Angriffsschutz und PIN-Vorrang | 16 bestanden, 5 erwartete Fehler (T-060, offen) |
+| ACC-07 | T-020, T-061, T-062, X-002, X-009, X4-007: Freigabebindung und Revisionen | 9 bestanden |
+| ACC-08 | T-016, T-017, T-036, T-054, X-006: Ausfälle und Bearbeitungssperre | Zuerst 5 bestanden, 1 Befund; nach der Korrektur 6 bestanden |
+| ACC-09 | Exportintegrität im Browser | 5 bestanden, 2 erwartete Fehler (X4-015 und WB-014, Korrekturen auf Branches) |
+| ACC-10 | T-012, T-013, T-069, X4-011, X4-019, WB-001: Pool, Fall, Statistik | 6 bestanden |
+| ACC-11 | Importidentität und Aufnahmeende | Zuerst 4 Befunde; nach der Korrektur bestanden 21 gezielte Tests, davon die unveränderte Abnahmedatei |
+| ACC-12 | Importagent: Wiederanlauf und Grenzen | 9 bestanden, 1 erwarteter Fehler (T-068, danach korrigiert: 116 gezielte Tests bestanden) |
+| ACC-14 | X4-005, X4-008, X4-024, WB-008, WB-009, WB-015: Offline-Profil, Live-Fencing, Textanker | 6 bestanden; zusätzlicher Befund zu X4-024, danach korrigiert |
+| ACC-17 | T-035, T-056, T-057, T-059, T-098, X4-021, X4-022, WB-018: Lieferkette, Startsperren, Trainingssperre | Zuerst 14 bestanden, 4 erwartete Fehler; die vier Markierungen sind nach den Korrekturen entfernt |
+| ACC-18 | GRK-T-02, -04, -06, -08, -09: Freigabesperren | 9 bestanden; GRK-T-04, -06, -08, -09 im Softwareteil bestanden, GRK-T-02 mit zwei Befunden `failed` |
+
+Die Zeilen nennen Softwarebelege. Wo eine Abnahme Philips, Entra, KIS, Pedal, Office, ein echtes Handy oder PostgreSQL im Betrieb verlangt, bleibt dieser Teil offen. Zu GRK-T-02 betreffen die Korrekturen aus ACC-11 den Widerruf des Aufnahmeendes und das Simulator-Ende im Produktionsprofil; die beiden Proben aus ACC-18 wurden danach nicht belegt wiederholt. Ausserdem wertet der Paketvalidator den Inhalt von `planning/blockers.json` nicht aus (offene Härtungslücke).
+
+### Gefundene und behobene Produktbefunde (in `probe/b2-plus`)
+
+| Befund | Korrektur | Nachweis des Korrekturpakets |
+|---|---|---|
+| X4-002: Fallansicht ignorierte ausdrückliche Sichtbereiche | `1d4510206` | 608 bestanden, 2 erwartete Fehler |
+| T-036/X-006: Absturz zwischen Speichern und Erkennungsauftrag | `aca2a72c3`, `b1ff67e24` | 138 gezielte Python- und Browsertests bestanden |
+| T-064/WB-010: Abschluss ohne Manifestprüfung, gekürzte Datei erhielt Quittung | `ca5499b34`, `b1ff67e24` | 12 Fälle zu T-064/WB-010 bestanden, 258 gezielte Tests bestanden. Der Wiederholungs- und Stitch-Weg hat offene Reviewbefunde (siehe unten) |
+| ORIG-BYTES: umgewandelte Bytes als Original gespeichert | `ca5499b34` | in denselben Läufen belegt |
+| T-068: Agent brach nach unklarem Abschluss ab | `66524c0fb` | 116 bestanden |
+| T-056: Dev-Mock scheiterte an komprimierten WAV-Uploads | `240b8a3ff` | Paket ACC17-Korrektur, siehe unten |
+| T-057: Quelllink ohne Commitbindung (AGPL §13); offene Pins sperrten `production` nicht | `31b736251`, `63a8d5fab` | Paket ACC17-Korrektur |
+| X4-021: Originalartefakte nicht vom Docker-Buildkontext ausgeschlossen | `4ea0e0288` | Paket ACC17-Korrektur |
+| T-020-extra: zweite Freigabe bei wartendem Abschlussauftrag mit HTTP 500 | `c054418d6` | 241 bestanden |
+| X4-024: `.sdict`-Roundtrip verlor Audioanker | `72f0eb086` | 5 und 240 bestanden; weiterer Lauf 54 bestanden, 7 erwartete Fehler |
+| T-080, T-093, T-094: fremde Proxy-Header, fehlendes `no-store`, Sitzungsgrenzen, Abmelden ohne Serverwirkung | `464b7c168`, `510be47b3`, `f71ff819f`, `7540d746e` | 1463 bestanden, 3 übersprungen; ACC-04 9 bestanden |
+| T-081: laufender Audiostream nach Kontodeaktivierung | `184ffdb42` | 757 bestanden |
+| T-004, T-006, X-001, T-063: Folgefassung, Instruktionsaudio, Widerruf, Simulator-Ende im Produktionsprofil | `15a4923a6` | 21 und 588 bestanden; 36 auf PostgreSQL 16 |
+
+Paket ACC17-Korrektur: gezielte Läufe mit 99 bestandenen Tests und 1 erwarteten Fehler sowie 240, 222 und 61 bestandenen Tests. T-006 bedeutet nur, dass Instruktionsaudio sichtbar als nicht unterstützt gilt; es wird nicht importiert.
+
+Bewusste Abweichung T-092: Ein Site-Admin ohne Fachrolle kann fremdes Audio und Transkript öffnen. Das folgt dem Owner-Entscheid W12 vom 18.11.2026; die Zugriffe werden wie andere protokolliert. Es ist kein behobener Befund.
+
+Die Sitzungshärtung hat Betriebsfolgen: Staging braucht `TRUSTED_PROXIES` mit der Adresse des Reverse-Proxys, und angemeldete Personen müssen sich nach dem Einspielen neu anmelden.
+
+### Oberfläche (in `probe/b2-plus`)
+
+- Knöpfe, Reiter, Aufklapper, Admin-Aktionen und Hauptaktionen nach der Knopfregel: nach `a98b8159b` 8812 Klinik-Tests bestanden (29 übersprungen) und 3208 Frontendtests. Die weiteren Pakete zu Admin-Knöpfen, Hauptaktion und Aufklappern belegen 3201 bis 3203 Frontendtests und gezielte Python-Tests.
+- Handyaufnahme: Entwürfe, Versandstatus, Einstellknöpfe, fehlendes Sekretariat, leere Sitzungsrubriken und die iOS-Bildschirmwarnung sind korrigiert; je nach Teilpaket bis 3207 Frontendtests, im ersten Teilpaket 198 Python- und Browsertests. Die Prüfungen M3 bis M5 und alle weiteren M-Prüfungen auf echtem iPhone bleiben offen.
+- OpenCloud-Speicherdialog: siehe den eigenen Abschnitt weiter unten.
+- Audit-Schreiber: `flush` unterbricht die Wartezeit nach einem Fehler (`8eaba5911`).
+
+### Pakete auf eigenen Branches (noch nicht integriert)
+
+| Branch | Umfang | Belegt | Offen |
+|---|---|---|---|
+| `fix/x4-015-file-export-unknown` | X4-015: Datei-Export antwortet 409, solange ein Ausgabeversuch unklar ist | 744 bestanden, 9 übersprungen, 1 erwarteter Fehler; 3202 Frontendtests | Markierungen in ACC-09 beim Zusammenführen mit WB-014 abgleichen |
+| `fix/recorder-browser-stop` | WB-005: vom Browser beendete Aufnahme gilt nicht mehr als laufend | 177 gezielte und 3239 Frontendtests | Browserfall aus ACC-13 mit dieser Korrektur nicht belegt wiederholt |
+| `fix/ui-fix-08` | Knopfregel für Kopfzeile, Menü, Reiter, Aufklapper | 3238 Frontendtests; 436 bestanden, 2 Fehler durch eine Log-Option, deren Datei ohne die Option mit 33 Tests bestand | «Datei» bleibt ein als Knopf gestalteter Link |
+| `fix/ui-fix-04` | Benutzermenü und deutsche Konto-Rückfalltexte | 161 und 5 bestanden; 3236 Frontendtests | – |
+| `fix/ui-fix-03` | Listenaktionen als Rahmenknöpfe | 117 gezielte und 3237 Frontendtests | – |
+| `fix/audio-german-fallbacks` | deutsche Rückfalltexte der Aufnahme; enthält auch WB-005 | 81 bestanden; 3243 Frontendtests | – |
+| `test/wp-acc-13` | T-055, T-064, WB-005, WB-007, WB-010 | Ursprünglich 12 bestanden, 7 rot. Mit der Chunk-Korrektur 18 bestanden, 1 rot (WB-005) | Erst zusammen mit der WB-005-Korrektur integrieren und neu fahren |
+| `test/wp-acc-15` | T-053, T-082 bis T-087: Entra-Verknüpfung | 9 bestanden | echter Entra-Tenant |
+| `test/wp-acc-16` | T-088 bis T-091, T-095, T-097, X4-017, X4-018 | 8 bestanden | echter Entra-Tenant, Windows-Domäne, lokale Windows-Konten (WG-ADM-009) |
+| `feat/wb014-save-picker` | WB-014: Speicherdialog des Browsers | 79 bestanden, 1 erwarteter Fehler; 5 Browserabläufe; 3242 Frontendtests | Dateidialog nur simuliert |
+| `feat/d-t031-audit-append-only` | T-031: Auditprotokoll nur ergänzbar | 9 Tests auf SQLite, 3 auf PostgreSQL 16 | Voller Lauf vor der Korrektur mit 21 Fehlern; die betroffenen Dateien bestanden danach mit 116 Tests, kein neuer voller Lauf. Eigentümer-Skript erst nach geprüfter Datenbanksicherung auf Staging anwenden |
+| `feat/d-grk-t03-benchmark-runner` | GRK-T-03: lokaler ASR-Messlauf mit gesperrten Grenzwerten | 29 bestanden | keine freigegebenen Grenzwerte, kein freigegebener Testsatz |
+| `feat/d-grk-t05-tco-check` | GRK-T-05: unvollständige Kostensummen gesperrt | 4 bestanden | echte Kosten und Budgetfreigabe |
+| `feat/wg-docx-format` | freigegebene Textformatierung in DOCX-Vorlagen | 43 bestanden; 3240 Frontendtests | Schrift, Grösse, Ausrichtung und Abstand werden nicht übernommen |
+| `feat/wg-pwa-job-nachweis` | Serverauftrag läuft nach Schliessen des Tabs weiter | 16 bestanden | WG-OPS-004; installierte App am Arbeitsplatz |
+| `feat/wg-original-speichern` | Originalaufnahme am Diktat herunterladen | 20 bestanden | WG-EXP-009 |
+| `feat/wg-tasten-live` | Tastenkürzel «Bindung lösen» im Live-Diktat | auf `92d17244d` 89 bestanden, 1 Fehler in der Aktionsliste; Liste in `607e1cb9f` ergänzt | Nachlauf nicht belegt; WG zu PAR-LIVE-006 und PAR-OPS-003 |
+| `feat/wg-firmware-anzeige` | Vergleich nennt «Gleich», «Älter», «Neuer», «Unbekannt» | 48 gezielte Frontendtests, 5 Browser- und 14 API-Tests | `test_p09_firmware` erwartet noch «Aktuell»; WG-IMP-010 |
+| `feat/par-imp-007-name` | Dateiname bleibt beim Stapelimport erhalten | 137 bestanden | Gesamtfunktion Stapelimport |
+| `feat/par-imp-007-amr` | AMR nur bei passendem Dateikopf | 51 bestanden | Gesamtfunktion Stapelimport |
+| `feat/par-cor-005` | Rücksprung um Wörter nur mit belegten Ankern | 60 bestanden, 1 übersprungen; 3245 Frontendtests | physisches Pedal, Referenzvergleich, Persona-Panel |
+| `feat/par-live-005` | Live-Ausgabe kopiert nur Text | 5 Browsertests; 3240 Frontendtests | bei 390 × 844 und 200 % Schrift liegt «Text kopieren» teilweise unter dem ersten Bildschirm |
+| `feat/acc-evidence-tool` | Abnahmebelege per Skript erzeugen | 5 bestanden | noch nicht gegen das echte `acceptance.json` ausgeführt |
+| `docs/handbook-20261204` | Handbuch Deutsch und Englisch | `mkdocs build --strict` erfolgreich; 3240 Frontendtests | – |
+| `docs/lab-protocols-20261204` | 174 Laborprüfpunkte in neun Blöcken | Paketvalidator bestanden; kein Punkt angekreuzt | alle Laborprüfungen |
+
+Die Pakete liefen ohne gemeinsamen vollen Suitenlauf. Wo keine Prüfung auf echtem Gerät genannt ist, wurde keine ausgeführt.
+
+### Offene Grenzen
+
+- Reviewbefunde zur Upload-Integrität auf `b1ff67e24`, drei als schwer eingestuft und mit lokalen Proben belegt: Ein wiederholter Abschluss vergleicht nur die gespeicherte Manifest-Angabe statt der Stücke; der Zusammenbau schreibt ersetzte Bytes und löscht die angenommene Prüfsumme; eine Aufnahme ohne Manifest wird vor dem Speichern um führende Bytes gekürzt. Eine Korrektur auf `fix/chunk-review-findings` ist hier nicht bewertet.
+- Laborlücken: echtes iPhone (M-Prüfungen), Philips-Geräte und Importagent am Gerät, Pedal und Mikrofone, Entra-Tenant, Windows-Domäne, KIS, Word und Writer, Referenzvergleich mit DNS Comfort, ASR-Qualität und Betrieb vor Ort.
+- Weblücken: Die 13 WG bleiben `open`. Der AD-Abgleich braucht lesenden Zugriff auf eine Testdomäne, die Philips-Schreibwege brauchen einen geprüften Gerätevertrag, PAR-EXP-010 braucht eine ausdrückliche Entscheidung im Verhältnis zu OSD-Q-10 und OSD-Q-13.
+
+### Fragen an den Owner
+
+- T-060: Welche Admin-Einstellungen erhalten eine feste Klinik-Obergrenze? Kandidaten sind `user_search_scope=everyone`, `enable_auto_deletion`, `global_retention_days`, `auto_export_delete_with_recording` und `opencloud_enabled`.
+- PAR-COR-001: Soll eine Schreibkraft eine DOCX-Datei von der Festplatte in den Schreibplatz laden? Empfehlung: nein, weil OSD-Q-13 den Dokumentimport ausschliesst.
+- PAR-WF-012, PAR-WF-014, PAR-ADM-010, PAR-EXP-008, PAR-OPS-010: Diese Zeilen stehen im Fragenregister ohne ausformulierte Frage. Die Planung baut dazu nichts, weil Owner-Entscheide vorliegen: KIS-Nachtrag (OSD-Q-05) und Postversand (OSD-Q-07) bleiben als Teilklauseln offen; Windows-SSO (OSD-Q-15), Kopie des geschriebenen Dokuments (OSD-Q-10) sowie Citrix und RDP (OSD-Q-21) sind als ganze Zeilen gestrichen. Die zugehörigen Verhaltenstests werden nicht `passed`.
 
 ## OpenCloud – Desktop-Speicherdialog
 
