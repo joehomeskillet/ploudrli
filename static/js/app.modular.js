@@ -6,7 +6,6 @@ import { resolveInitialSort } from './modules/utils/sort-preference.js';
 import { useUpload } from './modules/composables/upload.js';
 import { clinicRecordingFormats, useAudio } from './modules/composables/audio.js';
 import { useRecorderOnly, useUI } from './modules/composables/ui.js';
-import { createAdminShellComponents, STATISTICS_DENIED } from './clinic/admin-shell.js';
 import { useUiTheme } from './modules/composables/ui-theme.js';
 import { useModals } from './modules/composables/modals.js';
 import { useReprocess } from './modules/composables/reprocess.js';
@@ -336,7 +335,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 { registerSettingsView }, { registerOfflineView }, { createTooltip }, { getUploadCsrfToken },
                 { registerAdminPoolsView }, { registerAuthorsView }, { registerUsersView }, { registerVocabularyView },
                 { registerCommandsTemplatesView }, { registerAsrProfilesView }, { createClinicRecorder, postClinicUpload },
-                { createManagedRecorderDrafts }, { registerLiveDraftPicker }] = await Promise.all([
+                { createManagedRecorderDrafts }, { registerLiveDraftPicker }, adminShell] = await Promise.all([
                 import('./clinic/compose-recording.js'),
                 import('./clinic/compose-live.js'),
                 import('./clinic/compose-archive.js'),
@@ -355,6 +354,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 import('./clinic/recorder-phases-ui.js'),
                 import('./clinic/managed-recorder-drafts.js'),
                 import('./clinic/live-drafts-ui.js'),
+                import('./clinic/admin-shell.js'),
             ]);
             clinicMenu = {
                 register: [registerRecordingView, registerLiveView, registerLiveDraftPicker, registerArchiveView, registerImportView, registerSettingsView, registerOfflineView,
@@ -364,6 +364,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 createClinicRecorder,
                 postClinicUpload,
                 createManagedRecorderDrafts,
+                adminShell,
             };
         } catch (error) {
             console.error('[Clinic] Menu views could not be loaded:', error);
@@ -5560,7 +5561,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 // end V8 menu views (v8-71)
                 // V8 Verwaltung views (v8-114)
                 clinicAdminView, clinicAdminAllowed, clinicAdminAccess, clinicAdminProps, clinicAdminTargets,
-                openClinicAdminTarget, statisticsDenied: STATISTICS_DENIED
+                openClinicAdminTarget, statisticsDenied: clinicMenu?.adminShell.STATISTICS_DENIED
                 // end V8 Verwaltung views (v8-114)
             };
         },
@@ -5599,7 +5600,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // V8 menu views (v8-71)
     if (clinicMenu) {
         clinicMenu.register.forEach((register) => register(app));
-        const shell = createAdminShellComponents(Vue);
+        const shell = clinicMenu.adminShell.createAdminShellComponents(Vue);
         app.component('admin-shell', shell.AdminShell);
         app.component('admin-page-header', shell.AdminPageHeader);
         app.component('admin-status', shell.AdminStatus);
