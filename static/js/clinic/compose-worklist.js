@@ -784,6 +784,7 @@ export function createWorklistViewController(options) {
             let mode = getOpenMode(target, user.role);
             if (mode === 'player' && target.source_kind === 'document') mode = 'correction';
             const payload = { dictationId: activatedId.value, mode };
+            if (row) payload.readOnly = true;
             if (mode === 'author_case' && target.author_user_id != null) {
                 payload.author_user_id = target.author_user_id;
             }

@@ -523,7 +523,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                 if (!detail && (hash === editorHash || hash.startsWith(editorHash + '/'))) {
                     const id = hash.slice(editorHash.length + 1).toLowerCase();
                     if (!dictationUuid.test(id)) return { view: 'clinic-editor-route-error', hash };
-                    const mode = state.dictationId === id && state.openMode === 'player' ? 'player' : 'correction';
+                    const mode = state.dictationId === id && ['player', 'correction-read'].includes(state.openMode)
+                        ? state.openMode : 'correction';
                     return { view: 'clinic-correction', id, origin, mode };
                 }
                 const view = hash === '#/aufnahme' ? 'clinic-recording'
@@ -615,7 +616,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                         return;
                     }
                 }
-                let openMode = target.openMode === 'player' ? 'player' : 'correction';
+                let openMode = target.openMode || 'correction';
                 if (view === 'clinic-worklist' && !locked) {
                     const lease = await clinicWorklist.client.request(path + '/leases');
                     if (!isCurrent()) return;

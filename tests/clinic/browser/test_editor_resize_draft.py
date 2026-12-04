@@ -85,6 +85,9 @@ def _open_editor(page, editable=True, expected_text=None, worklist=False):
     else:
         expect(text).to_have_value(expected_text)
     if editable:
+        if worklist:
+            expect(text).not_to_be_editable()
+            page.get_by_role("button", name="Übernehmen und bearbeiten", exact=True).click()
         expect(text).to_be_editable()
     return dictation
 
