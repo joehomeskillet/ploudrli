@@ -2000,13 +2000,24 @@ export const CorrectionBody = {
         }
         const setRunRoot = (node) => { runRoot.value = node; };
         const onTextInput = (event) => { c.onInput(event); tb.notifyChange(); };
+        // Same `finish` chord as recording send. Here it opens Fertigstellen, unless this view is still sending the recording.
+        function finishCommand() {
+            if (reportSend.value?.canSend()) return reportSend.value.sendReviewed;
+            if (props.openMode === 'player' || !finishWorkflow.state.allowed.includes('release')) return null;
+            return () => {
+                if (c.fileAction.value || c.reloadBusy.value || reloadDialog.value?.open) return;
+                finishOptions.value?.open();
+            };
+        }
         const onSectionKeydown = (event) => {
             if (event.defaultPrevented || !event.currentTarget.ownerDocument.hasFocus()) return;
             if (event.isComposing || event.keyCode === 229 || entryModal.entryDialog.value?.contains(event.target)) return;
-            if (props.active && !event.target?.closest?.('dialog[open]') && reportSend.value?.canSend() && dispatchBinding(event, event.currentTarget,
-                keyBindings.bindings, { finish: reportSend.value.sendReviewed })) {
-                event.stopPropagation();
-                return;
+            if (props.active && !event.target?.closest?.('dialog[open]')) {
+                const finish = finishCommand();
+                if (finish && dispatchBinding(event, event.currentTarget, keyBindings.bindings, { finish })) {
+                    event.stopPropagation();
+                    return;
+                }
             }
             if (event.key === 'F5' && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
                 onFinishKeydown(event);

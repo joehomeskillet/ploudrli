@@ -503,6 +503,7 @@ const KEY_BINDINGS_TEMPLATE = `
                     @click="restore(action)">Zurücksetzen</button>
           </div>
         </div>
+        <p v-if="places[action]" class="hint">{{ places[action] }}</p>
         <p v-if="state.error && state.errorAction === action" :id="'clinic-shortcut-error-' + action" class="${NOTE_BURGUNDY}" role="alert">{{ state.error }}</p>
         <p role="status" :class="{ 'note': state.notice && state.noticeAction === action }">{{ state.noticeAction === action ? state.notice : '' }}</p>
         <form v-if="editing === action" :id="'clinic-shortcut-form-' + action" class="mt-3" @submit.prevent="save(action)">
@@ -529,6 +530,14 @@ const KEY_BINDINGS_TEMPLATE = `
   <p class="text-status" :class="{ 'note': state.notice && state.noticeAction == null }" role="status">{{ state.noticeAction == null ? state.notice : '' }}</p>
 </section>`;
 
+const ACTION_LABELS = Object.freeze({
+    ...KEY_BINDING_LABELS,
+    finish: 'Aufnahme senden oder Fertigstellen öffnen',
+});
+const ACTION_PLACES = Object.freeze({
+    finish: 'Beim Aufnehmen sendet das Kürzel die Aufnahme. Beim Korrigieren und Prüfen öffnet es Fertigstellen.',
+});
+
 function createKeyBindingsSettingsComponent(Vue, client, accountId) {
     return {
         template: KEY_BINDINGS_TEMPLATE,
@@ -539,7 +548,7 @@ function createKeyBindingsSettingsComponent(Vue, client, accountId) {
             const capturing = Vue.ref(false);
             const panel = Vue.ref(null);
             const isCustomized = (action) => state.bindings[action] !== state.defaults[action];
-            const hasOverrides = Vue.computed(() => Object.keys(KEY_BINDING_LABELS).some(isCustomized));
+            const hasOverrides = Vue.computed(() => Object.keys(ACTION_LABELS).some(isCustomized));
             const focus = (id) => Vue.nextTick(() => panel.value?.querySelector(`#${id}`)?.focus());
 
             function edit(action) {
@@ -579,7 +588,7 @@ function createKeyBindingsSettingsComponent(Vue, client, accountId) {
                 if (state.busy) return;
                 const prompt = action == null
                     ? 'Alle Tastenkürzel auf die Standardwerte zurücksetzen?'
-                    : `Tastenkürzel für «${KEY_BINDING_LABELS[action]}» auf den Standardwert zurücksetzen?`;
+                    : `Tastenkürzel für «${ACTION_LABELS[action]}» auf den Standardwert zurücksetzen?`;
                 if (!globalThis.confirm(prompt)) return;
                 if (await reset(action)) {
                     if (editing.value !== null && (action == null || editing.value === action)) {
@@ -590,7 +599,7 @@ function createKeyBindingsSettingsComponent(Vue, client, accountId) {
             }
 
             return {
-                state, load, actionLabels: KEY_BINDING_LABELS, scope: KEY_BINDING_SCOPE,
+                state, load, actionLabels: ACTION_LABELS, places: ACTION_PLACES, scope: KEY_BINDING_SCOPE,
                 panel, editing, draft, capturing, hasOverrides, isCustomized, edit, toggleCapture, capture, save, restore, displayChord,
             };
         },
