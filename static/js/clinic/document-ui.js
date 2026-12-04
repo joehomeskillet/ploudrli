@@ -197,6 +197,7 @@ export const DictationDocument = {
         const cloudDialog = ref(null);
         const cloudReady = ref(false);
         const editor = ref(null);
+        const editDialog = ref(null);
         async function openCloud(button) {
             if (data.value?.may_export === false) return;
             cloudReady.value = true;
@@ -216,8 +217,13 @@ export const DictationDocument = {
             return parts.join(' ') + ' · Vorlage Version ' + doc.value.template_version;
         });
 
-        // True while «Word herunterladen» and «Weitere Formate» are on screen (not while editing or filling).
-        const exportsShown = computed(() => Boolean(data.value && doc.value && !editing.value && !pending(status.value)));
+        // The document and its download group stay in place behind the editor.
+        const exportsShown = computed(() => Boolean(data.value && doc.value && !pending(status.value)));
+        watch(editing, (open) => {
+            const dialog = editDialog.value;
+            if (open && dialog && !dialog.open) dialog.showModal();
+            else if (!open && dialog?.open) dialog.close();
+        }, { flush: 'post' });
         watch(dirty, (value) => emit('dirty', value));
         watch(doc, (value) => emit('has-document', Boolean(value)), { immediate: true });
         watch(exportsShown, (value) => emit('exports-shown', value), { immediate: true });
@@ -261,6 +267,7 @@ export const DictationDocument = {
         }
 
         async function cancel() {
+            if (busy.value) return;
             if (!(await confirmLeave())) return;
             editing.value = false;
             conflict.value = false;
@@ -360,7 +367,7 @@ export const DictationDocument = {
             window.removeEventListener('beforeunload', onUnload);
             emit('dirty', false);
         });
-        return { data, doc, status, loading, loadError, busy, editing, draft, actionError, conflict, notice, label, title,
+        return { data, doc, status, loading, loadError, busy, editing, editDialog, draft, actionError, conflict, notice, label, title,
             headings, dirty, wordHref, basis, cloudDialog, cloudReady, cloudFilename, editor, openCloud, load, edit, cancel, save, reload, generate, downloadMarkdown,
             applyFormat, onEditorKeydown, confirmLeave, pending, NO_PATIENT_DATA, LOCAL_AI, isNote: computed(() => props.recordingType === 'notiz') };
     },
@@ -376,10 +383,11 @@ export const DictationDocument = {
   </div>
   <template v-else-if="data">
     <p v-if="notice" role="status" class="hint" data-testid="document-notice">{{ notice }}</p>
-    <p v-if="actionError" role="alert" data-testid="document-error">{{ actionError }}</p>
-    <button v-if="conflict" type="button" class="button !min-h-12" @click="reload()">Neu laden</button>
+    <p v-if="actionError && !editing" role="alert" data-testid="document-error">{{ actionError }}</p>
 
-    <template v-if="editing">
+    <dialog ref="editDialog" class="clinic-dialog clinic-dialog--wide" aria-labelledby="cdoc-edit-title" @cancel.prevent="cancel()">
+      <header class="clinic-dialog__head"><h2 id="cdoc-edit-title" class="clinic-dialog__title">{{ doc ? 'Dokument bearbeiten' : 'Ausfüllen' }}</h2></header>
+      <div v-if="editing" class="clinic-dialog__body">
       <div class="grid gap-4 lg:grid-cols-2">
         <div class="space-y-2 min-w-0">
           <label for="cdoc-markdown" class="font-semibold">Text des Dokuments</label>
@@ -389,7 +397,7 @@ export const DictationDocument = {
             <button type="button" class="button !min-h-12" data-testid="document-format-bold" :disabled="busy" aria-keyshortcuts="Control+B" @mousedown.prevent @click="applyFormat('bold')">Fett</button>
           </div>
           <p id="cdoc-help" class="hint">Die Knöpfe setzen eine Überschrift, eine Aufzählung oder fetten Text an die gewählte Stelle.</p>
-          <textarea id="cdoc-markdown" ref="editor" :value="draft" @input="draft = $event.target.value" @keydown="onEditorKeydown" aria-describedby="cdoc-help" rows="14" spellcheck="true"
+          <textarea id="cdoc-markdown" ref="editor" autofocus :value="draft" @input="draft = $event.target.value" @keydown="onEditorKeydown" aria-describedby="cdoc-help" rows="14" spellcheck="true"
                     class="w-full font-mono" data-testid="document-textarea"></textarea>
         </div>
         <div class="space-y-2 min-w-0" aria-labelledby="cdoc-preview-title" role="region">
@@ -397,15 +405,18 @@ export const DictationDocument = {
           <div data-testid="document-preview" style="max-inline-size: var(--ui-read-max); font-size: var(--ui-font-body)"><SummaryText :text="draft" cls="clinic-document-text" /></div>
         </div>
       </div>
-      <div class="flex flex-wrap gap-3">
-        <button type="button" class="button primary !min-h-12" :disabled="busy" @click="save()">Speichern</button>
-        <button type="button" class="button !min-h-12" :disabled="busy" @click="cancel()">Abbrechen</button>
+      <p v-if="actionError" class="clinic-dialog__error" role="alert" data-testid="document-error">{{ actionError }}</p>
+      <button v-if="conflict" type="button" class="button" @click="reload()">Neu laden</button>
+      </div>
+      <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+        <button type="button" class="button" :disabled="busy" @click="cancel()">Abbrechen</button>
         <button v-if="doc && !readOnly" type="button" class="button !min-h-12" :disabled="busy || data.may_export === false"
                 @click="openCloud($event.currentTarget)">In OpenCloud speichern…</button>
-      </div>
-    </template>
+        <button type="button" class="button accent" :disabled="busy" @click="save()">Speichern</button>
+      </div></footer>
+    </dialog>
 
-    <template v-else-if="pending(status)">
+    <template v-if="pending(status)">
       <p role="status">Das Dokument wird erstellt … Das dauert bis zu 2 Minuten.</p>
     </template>
 
@@ -426,13 +437,19 @@ export const DictationDocument = {
           <button v-if="!readOnly && status === 'stale' && data.may_generate" type="button" class="button !min-h-12" :disabled="busy"
                   @click="generate()">Neu ausfüllen</button>
         </div>
-        <details v-if="!readOnly || $slots['more-formats']" class="w-fit max-w-full" data-testid="document-more-formats">
-          <summary class="button !min-h-12">Weitere Formate</summary>
-          <div class="flex flex-wrap gap-3 mt-3">
+        <template v-if="!readOnly || $slots['more-formats']">
+          <button type="button" class="button !min-h-12" aria-haspopup="dialog" @click="$refs.formats.showModal()">Weitere Formate</button>
+          <dialog ref="formats" class="clinic-dialog" aria-labelledby="cdoc-formats-title" data-testid="document-more-formats">
+          <header class="clinic-dialog__head"><h2 id="cdoc-formats-title" class="clinic-dialog__title">Weitere Formate</h2></header>
+          <div class="clinic-dialog__body clinic-dialog__actions clinic-dialog__actions--start">
             <slot name="more-formats" />
             <button v-if="!readOnly" type="button" class="button !min-h-12" @click="downloadMarkdown()">Markdown herunterladen</button>
           </div>
-        </details>
+          <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+            <button type="button" class="button" autofocus @click="$refs.formats.close()">Schliessen</button>
+          </div></footer>
+          </dialog>
+        </template>
       </div>
     </template>
 

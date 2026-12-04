@@ -23,7 +23,10 @@ function insert(item, parent, before) {
     parent.children.splice(index, 0, item);
 }
 const renderer = Vue.createRenderer({
-    createElement: (tag) => ({ ...node(), tag }),
+    createElement: (tag) => ({
+        ...node(), tag,
+        ...(tag === 'dialog' ? { open: false, showModal() { this.open = true; }, close() { this.open = false; } } : {}),
+    }),
     createText: node,
     createComment: () => node(),
     setText: (item, text) => { item.text = text; },
@@ -328,7 +331,7 @@ describe('cards instead of tabs', () => {
             expect(button('Aufzählung')).toBeDefined();
             expect(button('Fett').props['aria-keyshortcuts']).toBe('Control+B');
             expect(button('Überschrift').props.class).not.toContain('primary');
-            expect(button('Speichern').props.class).toContain('primary');
+            expect(button('Speichern').props.class).toContain('accent');
             expect(textOf(root)).toContain('Die Knöpfe setzen eine Überschrift, eine Aufzählung oder fetten Text an die gewählte Stelle.');
             expect(textOf(root)).not.toContain('## Überschrift, - Aufzählung');
         } finally {

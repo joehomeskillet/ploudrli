@@ -364,7 +364,8 @@ export function createWorkflowActions(options) {
 }
 
 // Vue template for the panel. Native buttons, labelled controls, live region.
-export const WORKFLOW_ACTIONS_TEMPLATE = `
+function workflowActionsTemplate(modal) {
+    return `
 <section class="clinic-workflow-actions v8-page panel stack" aria-labelledby="wf-actions-title">
   <h2 id="wf-actions-title" >Aktionen</h2>
   <div class="actions">
@@ -387,9 +388,13 @@ export const WORKFLOW_ACTIONS_TEMPLATE = `
       <span v-if="a.target" :id="'wf-target-' + a.id" class="sr-only">Ziel: {{ a.target }}</span>
     </template>
   </div>
-  <form v-if="wf.state.confirming" role="alertdialog" aria-labelledby="wf-confirm-text" class="note stack"
+  ${modal ? `<dialog ref="dialog" class="clinic-dialog" role="alertdialog" aria-labelledby="wf-confirm-text"
+          @cancel.prevent="!wf.state.busy && wf.cancel()">
+    <header class="clinic-dialog__head"><h2 id="wf-confirm-text" class="clinic-dialog__title">{{ wf.confirmText(wf.state.confirming) }}</h2></header>
+    <form @submit.prevent="wf.confirm()">
+    <div class="clinic-dialog__body">` : `<form v-if="wf.state.confirming" role="alertdialog" aria-labelledby="wf-confirm-text" class="note stack"
         @submit.prevent="wf.confirm()" @keydown.esc="wf.cancel()">
-    <p id="wf-confirm-text">{{ wf.confirmText(wf.state.confirming) }}</p>
+    <p id="wf-confirm-text">{{ wf.confirmText(wf.state.confirming) }}</p>`}
     <label v-if="wf.state.confirming === 'reject' || wf.state.confirming === 'reopen'" class="field">Begründung
       <textarea v-model="wf.state.reason" rows="3" maxlength="2000" required></textarea>
     </label>
@@ -397,11 +402,19 @@ export const WORKFLOW_ACTIONS_TEMPLATE = `
       <label class="inline-label"><input type="checkbox" v-model="wf.state.confirmedContent"> Inhalt geprüft</label>
       <label class="inline-label"><input type="checkbox" v-model="wf.state.confirmedContext"> Kontext geprüft</label>
     </template>
-    <div class="actions">
+    ${modal ? `<p class="clinic-dialog__error" role="alert">{{ wf.state.error }}</p>
+    </div><footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+    <button type="button" class="button" autofocus :disabled="wf.state.busy" @click="wf.cancel()">Abbrechen</button>
+    <button type="submit" class="button accent" :disabled="wf.state.busy">{{ wf.confirmButtonLabel(wf.state.confirming) }}</button>
+    </div></footer></form></dialog>` : `<div class="actions">
     <button type="submit" class="button" style="min-height: 3rem; min-width: 3rem" :disabled="wf.state.busy">{{ wf.confirmButtonLabel(wf.state.confirming) }}</button>
     <button type="button" class="button" style="min-height: 3rem; min-width: 3rem" @click="wf.cancel()">Abbrechen</button>
     </div>
-  </form>
+  </form>`}
   <p v-if="wf.state.notice && !wf.state.deletionRequested" role="status" aria-live="polite" class="note" data-testid="wf-notice">{{ wf.state.notice }}</p>
-  <p role="status" aria-live="polite" class="hint" style="color: var(--text-danger-strong)">{{ wf.state.error }}<span v-if="wf.state.stale"> Bitte neu laden.</span></p>
+  <p role="status" aria-live="polite" class="hint text-ui-danger">${modal ? '{{ wf.state.confirming ? "" : wf.state.error }}' : '{{ wf.state.error }}'}<span v-if="wf.state.stale"> Bitte neu laden.</span></p>
 </section>`;
+}
+
+export const WORKFLOW_ACTIONS_TEMPLATE = workflowActionsTemplate(false);
+export const WORKFLOW_ACTIONS_DIALOG_TEMPLATE = workflowActionsTemplate(true);

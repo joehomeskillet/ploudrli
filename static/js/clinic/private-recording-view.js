@@ -1,5 +1,5 @@
 import { getUploadCsrfToken } from '../modules/csrf.js';
-import { confirmDialog } from '../modules/utils/dialogs.js';
+import { alertDialog, confirmDialog } from '../modules/utils/dialogs.js';
 import { formatRecordingTime } from './compose-detail.js';
 import { readAudioRevision } from './correction-editor-ui.js';
 import { DictationProtectionComponent } from './dictation-protection-ui.js';
@@ -164,6 +164,9 @@ export const PrivateRecordingView = {
         V.onMounted(controller.load);
         V.onBeforeUnmount(controller.dispose);
         const doc = V.ref(null);
+        V.watch(() => state.startError || state.trashError, (message) => {
+            if (message) void alertDialog(message);
+        });
         async function trash() {
             if (await controller.trash()) emit('back');
         }
@@ -185,10 +188,16 @@ export const PrivateRecordingView = {
               {{ type }}
             </span>
             <span><i class="fa-solid fa-lock" aria-hidden="true"></i> Nur für mich</span>
-            <details>
-              <summary>Wer hat Zugriff?</summary>
-              <p>In Ploudrli können nur Sie diese Aufnahme anhören und den Text lesen. Das Sekretariat erhält keinen Zugriff. Die Aufnahme erscheint nicht in der Arbeitsliste.</p>
-            </details>
+            <button type="button" class="button !min-h-12" aria-haspopup="dialog" @click="$refs.access.showModal()">Wer hat Zugriff?</button>
+            <dialog ref="access" class="clinic-dialog" aria-labelledby="private-access-title">
+              <header class="clinic-dialog__head"><h2 id="private-access-title" class="clinic-dialog__title">Wer hat Zugriff?</h2></header>
+              <div class="clinic-dialog__body">
+                <p>In Ploudrli können nur Sie diese Aufnahme anhören und den Text lesen. Das Sekretariat erhält keinen Zugriff. Die Aufnahme erscheint nicht in der Arbeitsliste.</p>
+              </div>
+              <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+                <button type="button" class="button" autofocus @click="$refs.access.close()">Schliessen</button>
+              </div></footer>
+            </dialog>
             <span>{{ date }}<template v-if="duration"> · {{ duration }}</template></span>
           </div>
         </header>
@@ -218,7 +227,6 @@ export const PrivateRecordingView = {
                           @click="controller.createText()">Text jetzt erstellen</button>
                 </template>
                 <p v-if="state.processing" class="hint">${BACKGROUND_TRANSCRIPTION_HINT}</p>
-                <p v-if="state.startError && !state.text && !state.processing" role="alert">{{ state.startError }}</p>
                 <!-- Persona f1-08: with a saved document, «Text herunterladen» sits under «Weitere Formate» next to Word. -->
                 <template v-if="!state.exportsShown">
                   <button class="button !min-h-12" :class="{ primary: !state.hasDocument }" type="button" :disabled="!state.text"
@@ -240,7 +248,6 @@ export const PrivateRecordingView = {
           </div>
           <button class="button !min-h-12" type="button" :disabled="state.starting || state.trashing"
                   @click="trash">Aufnahme löschen</button>
-          <p v-if="state.trashError" role="alert">{{ state.trashError }}</p>
         </template>
       </section>`,
 };

@@ -95,12 +95,13 @@ def test_befund4_recordings_search_width_and_more_filters(browser, app_base, rol
 
         more_btn = listing.get_by_test_id("more-filters-toggle")
         expect(more_btn).to_be_visible()
-        expect(more_btn).to_have_attribute("aria-expanded", "false")
+        modal = listing.locator("dialog.clinic-dialog:modal")
+        expect(modal).to_have_count(0)
         for secondary in ("filter-period", "filter-type", "filter-pool", "filter-author"):
             expect(listing.get_by_test_id(secondary)).not_to_be_visible()
 
         more_btn.click()
-        expect(more_btn).to_have_attribute("aria-expanded", "true")
+        expect(modal).to_have_accessible_name("Weitere Filter")
         for secondary in ("filter-period", "filter-type", "filter-pool", "filter-author"):
             ctrl = listing.get_by_test_id(secondary)
             expect(ctrl).to_be_visible()
@@ -112,8 +113,9 @@ def test_befund4_recordings_search_width_and_more_filters(browser, app_base, rol
         expect(listing.get_by_test_id("remove-filter")).to_have_count(1)
 
         # User can still close "Weitere Filter" while a secondary filter is active (not locked).
-        more_btn.click()
-        expect(more_btn).to_have_attribute("aria-expanded", "false")
+        page.keyboard.press("Escape")
+        expect(modal).to_have_count(0)
+        expect(more_btn).to_be_focused()
         expect(listing.get_by_test_id("more-filters-count")).to_be_visible()
         expect(listing.get_by_test_id("remove-filter")).to_be_visible()
 

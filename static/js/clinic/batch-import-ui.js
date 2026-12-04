@@ -110,12 +110,13 @@ export const BatchImportPanel = {
         const vue = globalThis.Vue;
         const c = createBatchImportController({ client: props.client, desktop: true });
         const picker = vue.ref(null);
+        const dialog = vue.ref(null);
         const m = vue.reactive(c.model());
         const refresh = () => Object.assign(m, c.model());
         vue.watch(() => m.open, (open) => emit('open-change', open));
         vue.onBeforeUnmount(() => emit('open-change', false));
         return {
-            c, m, picker, refresh,
+            c, m, picker, dialog, refresh,
             pick({ target }) {
                 c.choose(target.files);
                 target.value = '';
@@ -126,10 +127,14 @@ export const BatchImportPanel = {
                 refresh();
             },
             close() {
-                if (c.hide()) refresh();
+                if (!c.hide()) return;
+                dialog.value.close();
+                refresh();
             },
             open() {
-                if (c.show()) refresh();
+                if (!c.show()) return;
+                refresh();
+                dialog.value.showModal();
             },
             browse() {
                 picker.value?.click();
@@ -138,9 +143,10 @@ export const BatchImportPanel = {
     },
     template: `
 <div data-testid="batch-import">
-  <button v-if="!m.open" type="button" class="button" style="${BTN}" data-testid="files-select" @click="open">Dateien auswählen</button>
-  <div v-else style="display:grid;gap:var(--ui-space-3);min-width:0">
-    <h2 style="margin:0;font-size:1.25rem">Mehrere Audiodateien</h2>
+  <button type="button" class="button !min-h-12" aria-haspopup="dialog" data-testid="files-select" @click="open">Dateien auswählen</button>
+  <dialog ref="dialog" class="clinic-dialog" aria-labelledby="batch-import-title" @cancel.prevent="close">
+    <header class="clinic-dialog__head"><h2 id="batch-import-title" class="clinic-dialog__title">Mehrere Audiodateien</h2></header>
+    <div class="clinic-dialog__body">
     <p style="margin:0">Nur Tonaufnahmen. Dokumente und Bilder werden nicht übernommen.</p>
     <input ref="picker" type="file" multiple accept="audio/*,.wav,.mp3,.m4a,.ogg,.opus,.flac,.dss,.ds2,.amr" hidden
            data-testid="batch-picker" aria-label="Audiodateien auswählen" @change="pick" />
@@ -155,12 +161,13 @@ export const BatchImportPanel = {
       </li>
     </ul>
     <p v-if="m.notice" role="alert" data-testid="batch-notice" style="margin:0">{{ m.notice }}</p>
-    <div class="actions">
-      <button type="button" class="button" style="${BTN}" data-testid="batch-browse" @click="browse">Audiodateien wählen</button>
-      <button type="button" class="button primary" style="${BTN}" data-testid="batch-upload"
-              :disabled="!m.canUpload" @click="send">Hochladen</button>
-      <button type="button" class="button quiet" style="${BTN}" data-testid="batch-close" :disabled="m.busy" @click="close">Schliessen</button>
     </div>
-  </div>
+    <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+      <button type="button" class="button" data-testid="batch-close" :disabled="m.busy" @click="close">Schliessen</button>
+      <button type="button" class="button" autofocus data-testid="batch-browse" @click="browse">Audiodateien wählen</button>
+      <button type="button" class="button accent" data-testid="batch-upload"
+              :disabled="!m.canUpload" @click="send">Hochladen</button>
+    </div></footer>
+  </dialog>
 </div>`,
 };

@@ -194,6 +194,7 @@
 .v8-ui .recorder-setup-settings .recorder-settings{border-block-start:1px solid var(--line)}
 .v8-ui .recorder-setup-settings .recorder-settings>summary{display:list-item;padding:var(--ui-space-3);color:var(--v8-text);font-weight:var(--ui-weight-semibold)}
 .v8-ui .recorder-settings-summary{display:block;font-size:var(--ui-font-control-scalable);font-weight:400;color:var(--ui-text-muted)}
+.v8-ui .button.recorder-popup-trigger{display:inline-flex;flex-direction:column;align-items:flex-start;max-inline-size:100%;min-inline-size:0;white-space:normal;overflow-wrap:anywhere;text-align:start}
 .v8-ui .recorder-setup-settings .recorder-settings-fields{justify-items:stretch}
 .v8-ui .recorder-setup-settings .field select,.v8-ui #crv-active-microphone{min-block-size:48px}
 .v8-ui .recorder-device-in-use{min-inline-size:0;text-align:start;color:var(--ui-text-muted);overflow-wrap:anywhere}
