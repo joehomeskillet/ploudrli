@@ -1,0 +1,94 @@
+{
+  "display": ":100",
+  "libreoffice": "LibreOffice 26.2.7.3 620(Build:3)",
+  "profile": "terminate_after_init exit 0 stderr ''",
+  "before_screenshot": "wrote writer-window-before.png 50495 bytes",
+  "html_fragment": "<h1>Synthetische Überschrift</h1><p>Ein <strong>fetter</strong> Satz im Absatz.</p><ul><li>Erster Listenpunkt</li><li>Zweiter Listenpunkt</li></ul><p>Weiterer Absatz nach der Liste.</p>",
+  "plain": "Synthetische Überschrift\nEin fetter Satz im Absatz.\nErster Listenpunkt\nZweiter Listenpunkt\nWeiterer Absatz nach der Liste.",
+  "word_binary": null,
+  "word_status": "not_run",
+  "word_reason": "Kein Microsoft Word (WINWORD.EXE) auf diesem Rechner. Wine ist vorhanden, enthält aber kein Word.",
+  "attempts": [
+    {
+      "label": "fragment",
+      "mime": "text/html",
+      "screenshot": "wrote writer-window-fragment.png 68609 bytes",
+      "flag": "fragment",
+      "macro_error": "",
+      "exit": 0,
+      "stderr": "",
+      "stdout": "",
+      "odt_exists": true,
+      "pdf_exists": true
+    }
+  ],
+  "fragment_observation": {
+    "heading_markup": true,
+    "bold_markup": true,
+    "list_markup": true,
+    "heading_text": true,
+    "bold_word": true,
+    "list_first": true,
+    "list_second": true,
+    "paragraph_text": true,
+    "before_kept": true,
+    "after_kept": true,
+    "header_kept": true,
+    "footer_kept": true,
+    "bookmark_kept": true
+  },
+  "wrapped_observation": null,
+  "files": [
+    {
+      "name": "template.odt",
+      "sha256": "5852819361cd9d21d91c45be27b8e5c38626d01b806163b92e8164d7a42f1ce4",
+      "bytes": 3182
+    },
+    {
+      "name": "template.docx",
+      "sha256": "1d47c514532ebea6e9a8950d03a96cbd9abdbbfb4a6ce56e530025a68e4bfa53",
+      "bytes": 3322
+    },
+    {
+      "name": "paste-fragment.html",
+      "sha256": "2fbaff60e3067c0e36c1a4d4945088858617ea9120121184491854bfc03716f3",
+      "bytes": 186
+    },
+    {
+      "name": "paste.txt",
+      "sha256": "99fffa3f4b6c8e89e6dc0dbe24875dd43a5f6ffe6dad92e08a0e0d339870c25f",
+      "bytes": 123
+    },
+    {
+      "name": "writer-window-before.png",
+      "sha256": "9b9ee70f42fdc34a7a8c216f0ced0318c964f62d7f88d6a767df4d30d77de659",
+      "bytes": 50495
+    },
+    {
+      "name": "writer-window-fragment.png",
+      "sha256": "af378d1898026cd0fa310a7f1e39cfd28e24a26babb938928f72eca72b8e1f3f",
+      "bytes": 68609
+    },
+    {
+      "name": "writer-after.odt",
+      "sha256": "1079701880d0867c6133fa6ec6adec70edd523f8505e53d4d63f5539b1b473fe",
+      "bytes": 12464
+    },
+    {
+      "name": "writer-after.pdf",
+      "sha256": "e86736262e1808cfd55306879d2511e6144a78ee8f9a4f30786ec25e4044427c",
+      "bytes": 30890
+    },
+    {
+      "name": "writer-page-1.png",
+      "sha256": "d45e86ec15ad8145af5a752ad493f104b8ef31bbbd8849f0a890a2422a077fa8",
+      "bytes": 41949
+    }
+  ],
+  "bt_exp_004": "not_run",
+  "bt_exp_005": "not_run",
+  "gaps_remain_open": [
+    "WG-EXP-004",
+    "WG-EXP-005"
+  ]
+}

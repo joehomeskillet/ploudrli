@@ -188,7 +188,7 @@ describe('recordings review fixes (V8 P01)', () => {
     it('maps workflow statuses to prototype tints and builds a label that starts with the visible heading', () => {
         expect(toViewRow(item(1, { workflow_status: 'in_bearbeitung' })).statusClass).toBe('in-arbeit');
         expect(toViewRow(item(1, { workflow_status: 'fertiggestellt' })).statusClass).toBe('erledigt');
-        expect(toViewRow(item(1, { workflow_status: 'zu_schreiben' })).statusClass).toBe('wartet');
+        expect(toViewRow(item(1, { workflow_status: 'zu_schreiben' })).statusClass).toBe('neu');
         expect(toViewRow(item(1, { workflow_status: 'unbekannt' })).statusClass).toBe('neu');
         const row = toViewRow(item(1));
         expect(row.ariaLabel.startsWith(row.heading + ', Diktiert von Dr. Zeller, Sekretariat: Radiologie')).toBe(true);

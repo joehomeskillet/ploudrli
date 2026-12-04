@@ -1062,7 +1062,7 @@ def register_clinic_worklist(flask_app):
         authorize=lambda user, action, dictation: may(user.id, action, dictation),
         dictation_snapshot=worklist_entries.dictation_snapshot,
         acceptance_policy=lambda row: ledger.current(SCOPE_DICTATION, row.id),
-        include_delete_request=True))
+        include_delete_request=True, trusted_context=context_is_trusted))
     flask_app.register_blueprint(routes_templates.blueprint)
     flask_app.register_blueprint(routes_categories.blueprint)
     flask_app.register_blueprint(routes_regex.RegexApi(
@@ -1148,7 +1148,8 @@ def register_clinic_identity(flask_app):
                        own_author_id=user_id if author_pools else None)
 
     flask_app.extensions[directory_provider.PROVIDER_EXTENSION] = directory_provider.select_provider(
-        os.environ.get("CLINIC_DIRECTORY_PROVIDER"), os.environ.get("CLINIC_DIRECTORY_SNAPSHOT_FILE"))
+        os.environ.get("CLINIC_DIRECTORY_PROVIDER"), os.environ.get("CLINIC_DIRECTORY_SNAPSHOT_FILE"),
+        os.environ.get("CLINIC_DIRECTORY_GROUPS_FILE"))
     flask_app.register_blueprint(routes_directory.blueprint)
     flask_app.register_blueprint(routes_admin_dictations.blueprint)
     flask_app.register_blueprint(routes_pools.blueprint)
@@ -1311,7 +1312,7 @@ def register_clinic_operations(flask_app):
     import secrets
 
     from src.clinic import (
-        routes_agent, routes_agent_admin, routes_batch_import, routes_device_service,
+        routes_agent, routes_agent_admin, routes_batch_import, routes_device_admin, routes_device_service,
         routes_import_sources_web, routes_jobs, routes_recordings,
         routes_statistics, routes_training, startup,
     )
@@ -1356,6 +1357,7 @@ def register_clinic_operations(flask_app):
     # The IP-wide default limits do not fit station polling; the blueprint keeps its own budget per station.
     limiter.exempt(device_bp)
     flask_app.register_blueprint(routes_agent_admin.create_blueprint(master_secret))
+    flask_app.register_blueprint(routes_device_admin.create_blueprint(master_secret))
     flask_app.register_blueprint(routes_batch_import.create_blueprint(startup.originals_root(flask_app)))
 
     # --- v8-120: browser import reads ---

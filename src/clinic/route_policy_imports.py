@@ -22,6 +22,7 @@ PUBLIC: tuple[str, ...] = (
     'clinic_device_service.write_permit',
     'clinic_device_service.result',
     'clinic_device_service.firmware',
+    'clinic_device_service.download_firmware',
 )
 
 AUTH: tuple[str, ...] = (
@@ -49,6 +50,9 @@ AUTH: tuple[str, ...] = (
     'clinic_imports_web.update_source',
     'clinic_imports_web.create_source',
     'clinic_imports_web.delete_source',
+    'clinic_device_admin.list_devices',
+    'clinic_device_admin.get_device',
+    'clinic_device_admin.list_device_states',
 )
 
 ADMIN: tuple[str, ...] = (
@@ -58,4 +62,21 @@ ADMIN: tuple[str, ...] = (
     'clinic_agent_admin.set_enabled',
     'clinic_agent_admin.rotate_key',
     'clinic_imports_web.update_firmware',
+    'clinic_device_admin.update_device',
+    'clinic_device_admin.set_assignments',
+    'clinic_device_admin.set_secret',
+    'clinic_device_admin.list_profiles',
+    'clinic_device_admin.create_profile',
+    'clinic_device_admin.update_profile',
+    'clinic_device_admin.create_job',
+    'clinic_device_admin.cancel_job',
+    'clinic_device_admin.list_stations',
+    'clinic_device_admin.register_station',
+    'clinic_device_admin.update_station',
+    'clinic_device_admin.rotate_station_key',
+    'clinic_device_admin.list_firmware_packages',
+    'clinic_device_admin.get_firmware_package',
+    'clinic_device_admin.upload_firmware_package',
+    'clinic_device_admin.approve_firmware_package',
+    'clinic_device_admin.withdraw_firmware_package',
 )

@@ -200,4 +200,5 @@ def test_public_routes_are_the_minimal_set():
         # The device service authenticates by proxy secret and station certificate, not by a browser session.
         'clinic_device_service.states', 'clinic_device_service.jobs', 'clinic_device_service.claim',
         'clinic_device_service.write_permit', 'clinic_device_service.result', 'clinic_device_service.firmware',
+        'clinic_device_service.download_firmware',
     }

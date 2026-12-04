@@ -954,6 +954,18 @@ describe('compose-output', () => {
         expect(c.previousDownloads.value.docx).toBeUndefined();
     });
 
+    it('explains the paste step beside the formatted copy action', () => {
+        expect(TEXT.pasteHint).toBe(
+            'Danach im geöffneten Dokument an die gewünschte Stelle klicken und Strg+V drücken.');
+        expect(TEXT.pasteHint).not.toMatch(/ß/);
+        const template = OutputView.template;
+        const copyAt = template.indexOf('<ClipboardCopy');
+        const hintAt = template.indexOf('TEXT.pasteHint');
+        expect(copyAt).toBeGreaterThan(template.indexOf('id="out-clip"'));
+        expect(hintAt).toBeGreaterThan(copyAt);
+        expect(template).toContain('data-testid="paste-hint"');
+    });
+
     it('declares Vorlage, Ausgabemodus and German alert markup in OutputView', () => {
         expect(TEXT.modeFormatted).toBe('Mit Formatierung');
         for (const snippet of [

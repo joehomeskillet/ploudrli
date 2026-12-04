@@ -33,12 +33,15 @@ import time
 import uuid
 from collections import deque
 from functools import lru_cache
+from io import BytesIO
 from pathlib import Path
 
-from flask import Blueprint, Response, current_app, g, jsonify, request
+from flask import Blueprint, Response, current_app, g, jsonify, request, send_file
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from werkzeug.exceptions import RequestedRangeNotSatisfiable
 
 from src.clinic import device_management as dm
+from src.clinic import firmware_catalog
 from src.clinic.agent_channel import stamp
 from src.clinic.device_import_guard import lock_import_root
 from src.database import db
@@ -497,9 +500,6 @@ def _file_identity(stream):
 def _firmware_file(package, root):
     folder = (Path(root) / 'device-firmware').resolve()
     path = (folder / package.sha256).resolve()
-    relative = str(package.storage_ref).replace('\\', '/')
-    if relative not in (package.sha256, f'device-firmware/{package.sha256}'):
-        raise _Refusal(404, 'not_found')
     if path.parent != folder or not path.is_file():
         raise _Refusal(404, 'not_found')
     with path.open('rb') as stream:
@@ -784,11 +784,12 @@ def create_blueprint(proxy_secret, master_secret, *, firmware_root) -> Blueprint
         return _ok({'status': job.status})
 
     @bp.get('/firmware/<package_id>')
+    @bp.get('/firmware/<uuid:package_id>', endpoint='download_firmware')
     @handled
     def firmware(package_id):
         station = g.device_station
-        package = db.session.get(dm.ClinicFirmwarePackage, _token(package_id))
-        if package is None or package.status != 'approved':
+        package = db.session.get(dm.ClinicFirmwarePackage, _token(str(package_id)))
+        if package is None:
             raise _Refusal(404, 'not_found')
         if not station.firmware_allowed:
             raise _Refusal(403, 'forbidden')
@@ -796,28 +797,45 @@ def create_blueprint(proxy_secret, master_secret, *, firmware_root) -> Blueprint
         ids = [row.id for row in dm.ClinicDeviceJob.query.filter_by(
             firmware_package_id=package.id, kind='update_firmware', station_id=station.id, status='CLAIMED')]
         for job_id in ids:
-            # Under the device lock and read-only: a download never moves a lease (H2).
+            # Check the current claim under the device lock, including on retries.
             job, device = _locked(job_id)
-            if (job.status == 'CLAIMED' and job.station_id == station.id
-                    and dm.aware(job.claimed_at) <= now < dm.aware(job.lease_until)
-                    and job.lease_key_version in (None, station.key_version)
-                    and dm.station_bound(device.id, station.id) and dm.present_at(device.id, station.id, now)
+            if (job.status != 'CLAIMED' or job.station_id != station.id
+                    or job.lease_key_version not in (None, station.key_version)
+                    or not dm.station_bound(device.id, station.id)):
+                continue
+            if now >= min(dm.aware(job.lease_until), dm.aware(job.expires_at)):
+                _settle(device.id, now)
+                continue
+            if (dm.aware(job.claimed_at) <= now and dm.present_at(device.id, station.id, now)
                     and _import_status(device, now) == 'closed'):
                 break
         else:
             raise _Refusal(403, 'forbidden')
+        db.session.refresh(package, with_for_update=True)
+        dm._firmware(device, package.id)
         if not firmware_slots.acquire(blocking=False):
             raise _Refusal(503, 'busy')
         try:
-            data, status, content_range = _firmware_file(package, firmware_root)
+            relative = package.storage_ref.replace('\\', '/')
+            if relative in (package.sha256, f'device-firmware/{package.sha256}'):
+                data, status, content_range = _firmware_file(package, firmware_root)
+                response = Response(data, status=status, mimetype='application/octet-stream')
+                if content_range:
+                    response.headers['Content-Range'] = content_range
+            else:
+                data, modified = firmware_catalog.read_package_blob(package)
+                try:
+                    response = send_file(BytesIO(data), mimetype='application/octet-stream', conditional=True,
+                                         download_name=f'{package.sha256}.bin', etag=package.sha256,
+                                         last_modified=modified)
+                except RequestedRangeNotSatisfiable:
+                    response = _problem(416, 'invalid')
+                    response.headers['Content-Range'] = f'bytes */{len(data)}'
         finally:
             firmware_slots.release()
-        response = Response(data, status=status, mimetype='application/octet-stream')
         response.headers['Cache-Control'] = 'no-store'
         response.headers['X-Content-SHA256'] = package.sha256
         response.headers['Accept-Ranges'] = 'bytes'
-        if content_range:
-            response.headers['Content-Range'] = content_range
         return response
 
     return bp

@@ -8,8 +8,8 @@
   "files": [
     {
       "path": "CLAUDE.md",
-      "bytes": 8423,
-      "sha256": "3d90e9dad1e9db018deca58f025dda79c3bf806052ea23e1317837fbc69b397c"
+      "bytes": 8979,
+      "sha256": "839a68c58e3aca7ec71518b112e63573ae5fea49f16dcf8a9af86f347152c1e1"
     },
     {
       "path": "GESAMTDOSSIER_V4.md",
@@ -18,8 +18,8 @@
     },
     {
       "path": "PROGRESS.md",
-      "bytes": 49445,
-      "sha256": "4abba6c068d9edfca88657782a8e830891b450ec83010cebdf3bc52f21aca309"
+      "bytes": 50029,
+      "sha256": "bc01bb9cf21e81f9400a8dcdd3d5b0af185c3f4c0daa4fce56179c5b0b8602c8"
     },
     {
       "path": "README.md",
@@ -148,8 +148,8 @@
     },
     {
       "path": "docs/04_Geraete_BYOD.md",
-      "bytes": 3408,
-      "sha256": "723dd170fc6099253a41b6f9588fdb28e63d6e60f4714ccba6ab7f1fdfee6671"
+      "bytes": 3839,
+      "sha256": "cee64777ce927d5174e288bbebf67fd614b11dde80d1a2d3b0981ebd73fed941"
     },
     {
       "path": "docs/05_Identity_KIS.md",
@@ -183,13 +183,13 @@
     },
     {
       "path": "docs/11_Paritaet_und_Webgrenze.md",
-      "bytes": 5168,
-      "sha256": "22ddfc74a3f433d9ae678e625ef6642fb5feb55fb6d617cefcbc9c4608c4855c"
+      "bytes": 5539,
+      "sha256": "faf281b36014c842cea2bdef7c97869870718e99b01b37de6e8ae6a8d01c0827"
     },
     {
       "path": "docs/12_Webclient_und_Importagent.md",
-      "bytes": 3022,
-      "sha256": "8425c9cca74e36c5f4f9a266956286993ed062cb54de36d073dbdedac96779d7"
+      "bytes": 3199,
+      "sha256": "6cd9e8d093765956804ff3d8024d33583ceb151ea6bfc4e282301b0dbcfbeb0c"
     },
     {
       "path": "docs/13_Audio_Live_Editor.md",
@@ -755,6 +755,11 @@
       "path": "evidence/design/cc06-round2.md",
       "bytes": 13997,
       "sha256": "83b197adb0447c1ea5f69e87df7e74e727e0edfad57dffa24beff6512628cfa1"
+    },
+    {
+      "path": "evidence/design/cc06-round3.md",
+      "bytes": 11654,
+      "sha256": "4c53f040a0b47b6c3c4b152f59e525669d893c03576b54eace47114fbb98fcce"
     },
     {
       "path": "evidence/dns-functional-handoff.json",
@@ -1582,6 +1587,11 @@
       "sha256": "b034eea32fb6d89c11d745b39bb5da7a1bea8a412415d7f06cf241820b4df0d2"
     },
     {
+      "path": "evidence/persona/2026-12-04-b8/persona.md",
+      "bytes": 14918,
+      "sha256": "07d97f725fb298c427f4adf5f7c39212d9ab9c4b1cd2723cc38636c15eae9392"
+    },
+    {
       "path": "evidence/persona/2026-12-04/persona.md",
       "bytes": 11126,
       "sha256": "1c49bae0b084eef56597dbeb4209d36ac5ed4dcf277c4a6ec8c0037bcedeb8d7"
@@ -1693,8 +1703,8 @@
     },
     {
       "path": "planning/backlog.json",
-      "bytes": 31587,
-      "sha256": "f0eb32a047a54badc3811797b07678d3fac2551d9fcaad6d827f6ba8c31c2c67"
+      "bytes": 36080,
+      "sha256": "9381dd03a4c58654515c43561f0408313658c9927db14834ad6c0aacdc455a18"
     },
     {
       "path": "planning/blockers.json",
@@ -1703,8 +1713,13 @@
     },
     {
       "path": "planning/conflicts-resolved.json",
-      "bytes": 8647,
-      "sha256": "f6203f18a3f0b7ce668a9d19a6dedada1c18a6754cc0700d0e5ff2c51c2bc433"
+      "bytes": 9877,
+      "sha256": "1f84797bf3a8e3dea52028bd39546be098fd4fed07b24b26d8b6e67bfcfe4126"
+    },
+    {
+      "path": "planning/device-management-plan.md",
+      "bytes": 64040,
+      "sha256": "e9cccd72fe6542b5bbd050fc61291a6db6f1570140476c1e7539f7fcf1f51528"
     },
     {
       "path": "planning/opencloud-wps.json",
@@ -1723,8 +1738,8 @@
     },
     {
       "path": "planning/parity-matrix.json",
-      "bytes": 236220,
-      "sha256": "ee2b1f9bfde56e69603e704b1f2575b81efd338b46e944810111a2e07fdac035"
+      "bytes": 236607,
+      "sha256": "a273d82ea75cbfdb53fa4ce148ac3913c97c6541f3678cd371b94eb25b9c788e"
     },
     {
       "path": "planning/personas/klinik-services/buchhaltung.agent.json",
@@ -1843,8 +1858,13 @@
     },
     {
       "path": "planning/web-parity-gaps.json",
-      "bytes": 8724,
-      "sha256": "bd22586192553b09028f59fbc88a13ec775a295d0b53ff3b99dc6bfb3299d7bf"
+      "bytes": 9095,
+      "sha256": "c09f052bf13ae6a2247b9b89c4134ca4764dd56b99fdb5a5de11e014cadf7c05"
+    },
+    {
+      "path": "planning/wg-alternatives-plan.md",
+      "bytes": 41926,
+      "sha256": "7f8369f0f7ffbb69fddbeef6332f722650fbc438a0a2c6d7c67a4bbbeef6bb2a"
     },
     {
       "path": "scripts/Initialize-SuedhangWorkspace.ps1",

@@ -13,6 +13,17 @@ function fixture(result = ok({ etag: '"d:2"' })) {
 }
 
 describe('W13 assignment', () => {
+    it('shows the secretariat for an all-eligible target even when an account name has parentheses', async () => {
+        const { c, client } = fixture();
+        const routing_target = { mode: 'all_eligible', label: 'Alle berechtigten Schreibkräfte (Mira (QA), Noah)' };
+        for (const [staff_pools, label] of [[[{ name: 'Sekretariat Nord (Bern)' }], 'Sekretariat Nord (Bern)'], [[], 'Sekretariat']]) {
+            client.request.mockImplementation(async (path) => path.endsWith('/candidates')
+                ? ok(candidates) : ok({ routing_target, staff_pools }));
+            await c.load();
+            expect(c.state.target).toBe(label);
+        }
+    });
+
     it('uses real routes, server ETag and one typed recipient; only confirms after success', async () => {
         const { c, client, onAssigned } = fixture();
         expect(c.state.allowed).toBe(false);

@@ -15,6 +15,20 @@ Bei unterstützten Einstellungen überschreibt ein Datenbankwert den Rückfallwe
 
 Änderungen protokollieren den Einstellungsschlüssel; nur eine Positivliste von Einstellungen protokolliert alte und neue Werte. Änderungen an Auditeinstellungen werden auch bei ausgeschaltetem allgemeinem Auditschalter erfasst. Erwarten Sie im Auditprotokoll keine Geheimnisse oder vollständigen Einstellungsinhalte.
 
+## Browser-App beim Anmelden bei Windows starten
+
+Die IT installiert Ploudrli im verwalteten Edge-Profil der Klinikgeräte. Falls die Installation ebenfalls per Richtlinie verteilt wird, verwenden Sie `WebAppInstallForceList` mit der HTTPS-Klinikadresse und `default_launch_container: "window"`. Tragen Sie für den Start bei der Windows-Anmeldung in der Edge-Richtlinie `WebAppSettings` die Kennung der installierten App ein. Ersetzen Sie die Beispieladresse durch die Klinikadresse. Das App-Manifest verwendet die relative Kennung `com.speakr.app`.
+
+```json
+[{"manifest_id":"https://ploudrli.example.org/com.speakr.app","run_on_os_login":"run_windowed"}]
+```
+
+Prüfen Sie auf einem verwalteten Testgerät unter `edge://policy`, ob die Richtlinie im vorgesehenen Profil angewendet wird. Melden Sie sich bei Windows ab und wieder an. Edge soll das Ploudrli-Fenster öffnen. Prüfen Sie mit einem synthetischen Konto, dass am installierten App-Symbol nur die Zahl der offenen eigenen oder persönlich zugeteilten Einträge erscheint und dass die Zahl nach dem Abmelden aus Ploudrli verschwindet. Unterstützung und Darstellung des Zählers hängen vom Browser und von Windows ab.
+
+Das ist die Webalternative zu WG-OPS-004. Der Browser öffnet das Fenster. Auf Geräte mit installiertem Import-Agent wendet die IT zusätzlich den Starttyp des bestehenden Windows-Dienstes an. Dieser holt freigegebene Diktatdateien ab und nutzt dafür die HTTPS-REST-Schnittstelle des Servers.
+
+[Edge-Richtlinie für den Anmeldestart](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/WebAppSettings) · [Edge-Richtlinie für die Installation](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-browser-policies/webappinstallforcelist)
+
 ## Uploads, Speicher und Hinweise
 
 | Einstellung | Standard | Wirkung |

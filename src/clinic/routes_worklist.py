@@ -235,6 +235,12 @@ def create_blueprint(
         response.headers['Cache-Control'] = 'private, no-store'
         return response
 
+    @blueprint.get('/open-count')
+    def open_count():
+        from .worklist_entries import count_open_entries
+
+        return jsonify(count=count_open_entries(current_user.id))
+
     @blueprint.get('/rows')
     def rows():
         from .case_handoff import VIEW_HEADER, case_reference

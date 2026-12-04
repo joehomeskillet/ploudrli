@@ -53,6 +53,8 @@ def test_playback_highlights_both_lines(firstword_scene):
             view = open_editor(page, did)
             field = view.get_by_test_id("text")
             expect(field).to_have_value("Anamnese beginnt\nTherapie folgt")
+            expect(field).not_to_be_editable()
+            view.get_by_role("button", name="Übernehmen und bearbeiten", exact=True).click()
             expect(field).to_be_editable()
             expect(view.get_by_test_id("correction-document")).to_have_count(0)
             alignment = view.get_by_test_id("alignment")

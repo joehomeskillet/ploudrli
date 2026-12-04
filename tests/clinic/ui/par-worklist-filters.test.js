@@ -96,12 +96,16 @@ describe('PAR-WF-003 filter limit', () => {
         const { c, store, posts } = make(MAX_FILTERS - 1);
         await c.load();
         c.state.draft.name = 'F20';
+        c.addCondition();
+        c.state.draft.conditions[0].value = 'pending';
         expect(await c.save(false)).toBe(true);
         expect(c.state.filters).toHaveLength(MAX_FILTERS);
         const before = JSON.stringify([...store.values()]);
 
         await c.select(null);
         c.state.draft.name = 'F21';
+        c.addCondition();
+        c.state.draft.conditions[0].value = 'pending';
         expect(await c.save(false)).toBe(false);
         expect(c.state.error).toBe('limit_reached');
         expect(c.state.message).toBe('Es sind höchstens 20 Filter möglich.');

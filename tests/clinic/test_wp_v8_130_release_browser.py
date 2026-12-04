@@ -141,7 +141,8 @@ def _capture(page, focus, dest, state, *, modal=False):
 
 
 def _check_review_step(page, review, state, expected, *, focus_step=None):
-    primary = review.locator('button.primary:visible:enabled')
+    # In a dialog the main action is the filled .accent button of the dialog standard (owner 2026-12-04)
+    primary = review.locator('button:is(.primary, .accent):visible:enabled')
     if expected:
         expect(primary).to_have_count(1)
         expect(primary).to_have_text(expected)

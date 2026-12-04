@@ -10,6 +10,7 @@ AUTH: tuple[str, ...] = (
     # Handlers enforce object access. W13 assignment checks site admin or routed pool
     # lead status and pool grants directly, including explicit reassign denies.
     'clinic_worklist.rows',
+    'clinic_worklist.open_count',
     'clinic_worklist.own_filters',
     'clinic_worklist.own_filter',
     'clinic_worklist.create_filter',

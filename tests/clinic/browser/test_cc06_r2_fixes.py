@@ -25,7 +25,7 @@ def test_befund1_and_3_dictation_header_secondary_and_flat_actions(browser, app_
         context.add_init_script(theme_init_script(theme))
         page = context.new_page()
 
-        # In Aufnahmen / Arbeitsliste (author), "Aufnahme starten" is primary; in #/live, header "+ Neue Aufnahme" is primary.
+        # In Aufnahmen / Arbeitsliste (author), "Neue Aufnahme" is primary; in #/live it is in the header.
         page.goto(app_base + "/#/live")
         _wait_loading_overlay_gone(page)
         expect(page.get_by_test_id("clinic-live-picker")).to_be_visible()

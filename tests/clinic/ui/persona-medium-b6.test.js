@@ -88,13 +88,15 @@ describe('f1-06 Ausgabe without a released version', () => {
         try {
             await vi.waitFor(() => expect(byTestId('not-released')).toHaveLength(1));
             const note = byTestId('not-released')[0];
-            expect(textOf(note)).toBe('Dateien gibt es erst, wenn der Text unter «Prüfen und Freigeben» freigegeben ist.');
+            expect(textOf(note)).toBe('Den vorhandenen Arbeitsstand können Sie in den Diktatdetails als Textdatei herunterladen, offizielle Ausgabedateien erst nach der Freigabe unter «Prüfen und Freigeben».');
             expect(note.props.id).toBe('out-not-released');
             expect(textOf(root).split(REASONS.not_released)).toHaveLength(1);
             expect(textOf(root)).not.toContain('Keine freigegebene Version');
             // The one different reason is still shown at its row.
             const unavailable = byTestId('unavailable');
             expect(unavailable.map(textOf)).toEqual([REASONS.forbidden]);
+            expect(findAll(root, (item) => item.tag === 'th').map(textOf)).toEqual(
+                [OUTPUT_TEXT.colTarget, OUTPUT_TEXT.colStatus, OUTPUT_TEXT.colAction]);
             const rows = findAll(root, (item) => item.tag === 'tr' && item.props['data-target']);
             expect(rows.map((row) => row.props['data-target'])).toEqual(['txt', 'docx', 'rtf', 'odt', 'pdf']);
             const buttons = rows.map((row) => findAll(row, (item) => item.tag === 'button')[0]);
@@ -125,6 +127,42 @@ describe('f1-06 Ausgabe without a released version', () => {
                 Array(4).fill([true, 'out-not-released']));
         } finally {
             app.unmount();
+        }
+    });
+
+    it('adapts subline to actual clipboard availability and hides an empty Status column (persona f1-04)', async () => {
+        const noClipTargets = ['txt', 'docx'].map((id) => ({ id, channel: 'file', available: false, reason: 'not_released' }));
+        const root = node();
+        const app = renderer.createApp(compiled(OutputView), { client: client(noClipTargets), dictationId: 'd-1', vue: Vue });
+        app.mount(root);
+        try {
+            await vi.waitFor(() => expect(findAll(root, (item) => item.props['data-testid'] === 'not-released')).toHaveLength(1));
+            const subline = findAll(root, (item) => item.props.class === 'subline')[0];
+            expect(textOf(subline)).toBe(OUTPUT_TEXT.sublineFiles);
+            expect(textOf(subline)).not.toContain('Text kopieren');
+            const headers = findAll(root, (item) => item.tag === 'th').map(textOf);
+            expect(headers).toEqual([OUTPUT_TEXT.colTarget, OUTPUT_TEXT.colAction]);
+        } finally {
+            app.unmount();
+        }
+
+        const withClip = [
+            ...noClipTargets,
+            { id: 'clipboard', channel: 'clipboard', available: true, reason: null, revision_id: 'r-clip', binding: 'working_copy' },
+        ];
+        const root2 = node();
+        const OutputWithStubClip = {
+            ...compiled(OutputView),
+            components: { ClipboardCopy: { render: compile('<div data-testid="stub-clipboard" />') } },
+        };
+        const app2 = renderer.createApp(OutputWithStubClip, { client: client(withClip), dictationId: 'd-1', vue: Vue });
+        app2.mount(root2);
+        try {
+            await vi.waitFor(() => expect(findAll(root2, (item) => item.props['data-testid'] === 'not-released')).toHaveLength(1));
+            const subline2 = findAll(root2, (item) => item.props.class === 'subline')[0];
+            expect(textOf(subline2)).toBe(OUTPUT_TEXT.subline);
+        } finally {
+            app2.unmount();
         }
     });
 });

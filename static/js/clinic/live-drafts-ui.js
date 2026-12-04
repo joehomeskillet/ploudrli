@@ -521,20 +521,22 @@ const LiveDraftPicker = {
                           style="display: block; width: calc(100% - 32px); margin: 0 16px 12px; font-size: 16px; border-color: var(--v8-text-2)"></textarea>
             </template>
         </clinic-live-view>
-        <dialog ref="dialog" class="panel" aria-labelledby="clinic-live-dialog-title" style="width: min(460px, calc(100% - 32px)); max-height: calc(100% - 32px); color: var(--v8-text)"
+        <dialog ref="dialog" class="clinic-dialog" aria-labelledby="clinic-live-dialog-title"
                 @cancel.prevent="!busy && closeDialog(true)">
-            <div class="dialoghead"><h2 id="clinic-live-dialog-title">{{ mode === 'dirty' ? 'Ungesicherte Änderungen' : 'Entwurf verwerfen?' }}</h2></div>
-            <p v-if="mode === 'dirty'" style="overflow-wrap: anywhere">Möchten Sie die Änderungen an «{{ active?.title }}» speichern?</p>
-            <p v-else style="overflow-wrap: anywhere">«{{ active?.title }}» wird aus Ihrer Entwurfsliste entfernt. Die Originalaufnahme bleibt erhalten.</p>
-            <p v-if="error" role="alert" style="color: var(--text-danger-strong)">{{ error }}</p>
-            <div class="actions">
-                <button ref="cancelButton" type="button" class="button" :style="minTarget" :disabled="busy" @click="closeDialog(true)">Abbrechen</button>
-                <template v-if="mode === 'dirty'">
-                    <button type="button" class="button" :style="dangerTarget" :disabled="busy" @click="mode = 'discard'; cancelButton.focus()">Verwerfen</button>
-                    <button type="button" class="button primary" :style="minTarget" :disabled="busy" @click="saveAndLeave">Speichern</button>
-                </template>
-                <button v-else type="button" class="button" :style="dangerTarget" :disabled="busy" @click="discardAndLeave">Entwurf verwerfen</button>
+            <header class="clinic-dialog__head"><div class="clinic-dialog__titles"><h2 class="clinic-dialog__title" id="clinic-live-dialog-title">{{ mode === 'dirty' ? 'Ungesicherte Änderungen' : 'Entwurf verwerfen?' }}</h2></div></header>
+            <div class="clinic-dialog__body">
+                <p v-if="mode === 'dirty'">Möchten Sie die Änderungen an «{{ active?.title }}» speichern?</p>
+                <p v-else>«{{ active?.title }}» wird aus Ihrer Entwurfsliste entfernt. Die Originalaufnahme bleibt erhalten.</p>
+                <p v-if="error" role="alert" class="clinic-dialog__error">{{ error }}</p>
             </div>
+            <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+                <button ref="cancelButton" type="button" class="button" :disabled="busy" @click="closeDialog(true)">Abbrechen</button>
+                <template v-if="mode === 'dirty'">
+                    <button type="button" class="button danger" :disabled="busy" @click="mode = 'discard'; cancelButton.focus()">Verwerfen</button>
+                    <button type="button" class="button accent" :disabled="busy" @click="saveAndLeave">Speichern</button>
+                </template>
+                <button v-else type="button" class="button accent" :disabled="busy" @click="discardAndLeave">Entwurf verwerfen</button>
+            </div></footer>
         </dialog>
     </div>`,
 };

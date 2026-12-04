@@ -397,19 +397,21 @@ const ArchiveResumeAction = {
     template: `
 <div style="margin-top: var(--sp-2)">
   <button v-if="!submitted" type="button" class="button small" style="${TARGET}; white-space: nowrap" :disabled="disabled" data-testid="archive-reopen" @click="start">Wiederherstellen</button>
-  <dialog ref="dialog" class="panel" style="background: var(--surface); margin: auto" aria-label="Diktat wiederherstellen" @cancel.prevent="close">
-    <div class="dialoghead"><h2 style="${H2}">Diktat wiederherstellen?</h2></div>
-    <p>Das Diktat kommt aus dem Archiv zurück in die Arbeitsliste und kann wieder bearbeitet werden. Bisherige Freigaben bleiben erhalten.</p>
+  <dialog ref="dialog" class="clinic-dialog" aria-label="Diktat wiederherstellen" @cancel.prevent="close">
     <form :aria-busy="state.busy" @submit.prevent="confirm">
-      <label style="${FIELD}; margin-top: var(--sp-3)">
-        <span style="${LABEL}">Warum soll das Diktat wiederhergestellt werden?</span>
+    <header class="clinic-dialog__head"><div class="clinic-dialog__titles"><h2 class="clinic-dialog__title">Diktat wiederherstellen?</h2></div></header>
+    <div class="clinic-dialog__body">
+    <p>Das Diktat kommt aus dem Archiv zurück in die Arbeitsliste und kann wieder bearbeitet werden. Bisherige Freigaben bleiben erhalten.</p>
+      <label class="clinic-dialog__field">
+        <span>Warum soll das Diktat wiederhergestellt werden?</span>
         <textarea v-model="state.reason" style="${INPUT}" data-testid="archive-reopen-reason" rows="3" maxlength="2000" autofocus required :readonly="state.busy || state.stale"></textarea>
       </label>
       <p v-if="error || state.error" class="note warning" role="alert">{{ error || state.error }}</p>
-      <div class="actions">
-        <button type="button" class="button" style="${TARGET}" :disabled="state.busy" @click="close">{{ state.stale ? 'Schliessen und Liste neu laden' : 'Abbrechen' }}</button>
-        <button type="submit" class="button primary" style="${TARGET}" :disabled="state.busy || state.stale" data-testid="archive-reopen-confirm">{{ state.busy ? 'Bitte warten …' : 'Wiederherstellen' }}</button>
-      </div>
+    </div>
+      <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+        <button type="button" class="button" :disabled="state.busy" @click="close">{{ state.stale ? 'Schliessen und Liste neu laden' : 'Abbrechen' }}</button>
+        <button type="submit" class="button accent" :disabled="state.busy || state.stale" data-testid="archive-reopen-confirm">{{ state.busy ? 'Bitte warten …' : 'Wiederherstellen' }}</button>
+      </div></footer>
     </form>
   </dialog>
 </div>`,

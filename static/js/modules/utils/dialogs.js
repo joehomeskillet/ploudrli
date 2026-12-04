@@ -8,8 +8,10 @@
  */
 
 const messageOf = (options) => (options && typeof options === 'object' ? options.message : options);
-const own = (name) => (typeof window !== 'undefined' && typeof window[name] === 'function' ? window[name] : null);
-const native = (name) => (typeof window !== 'undefined' && typeof window[name] === 'function' ? window[name].bind(window) : null);
+// The page; outside a browser (unit tests) the global object
+const scope = () => (typeof window !== 'undefined' ? window : globalThis);
+const own = (name) => (typeof scope()[name] === 'function' ? scope()[name] : null);
+const native = (name) => (typeof scope()[name] === 'function' ? scope()[name].bind(scope()) : null);
 
 /** { title?, message, confirmLabel?, cancelLabel?, danger? } or the message. Resolves to true when confirmed. */
 export function confirmDialog(options) {

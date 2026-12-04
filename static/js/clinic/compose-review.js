@@ -46,6 +46,7 @@ import { FinishOptions } from './finish-options-ui.js';
 import { dispatchBinding, useKeyBindings } from './key-bindings-ui.js';
 import { createAcceptancePolicyEditor } from './acceptance-policy-ui.js';
 import { ACTIONS, createWorkflowActions } from './workflow-actions-ui.js';
+import { createContextBinding } from './context-bind-ui.js';
 
 export const COMPOSE_REVIEW_VERSION = 1;
 
@@ -117,6 +118,12 @@ export const TEXT = Object.freeze({
     unconfirmed: 'Inhalt und Kontext müssen bestätigt werden.',
     contentChecked: 'Inhalt geprüft',
     contextChecked: 'Kontext geprüft',
+    captureContext: 'Fall-Kontext erfassen',
+    contextNotAllowed: 'Sie dürfen den Fall-Kontext nicht erfassen. Das erledigt eine Person, die Angaben zu diesem Diktat ändern darf. Fragen Sie Ihre Teamleitung.',
+    contextUnavailable: 'Der Fall-Kontext kann hier zurzeit nicht erfasst werden. Bitte melden Sie sich bei der Administration.',
+    contextNeedsStart: 'Wählen Sie dafür zuerst «Prüfung beginnen».',
+    audioHelp: 'Die Aufnahme kann hier nicht ergänzt werden. Bitte melden Sie sich bei der Administration.',
+    textHelp: 'Wählen Sie «Zur Korrektur», prüfen Sie den Text und speichern Sie ihn.',
     confirm: 'Bestätigen',
     cancel: 'Abbrechen',
     evidence: 'Fassungen und bisherige Entscheidungen',
@@ -183,6 +190,7 @@ export function toWorkflowRow(dictationId, data) {
             acceptanceRuleId: b.acceptance_rule_id,
             release: b.release || {},
         },
+        releaseMissing: d.release_missing,
     };
 }
 
@@ -231,6 +239,12 @@ export function createReviewViewController(options) {
     const editor = useCorrectionEditor({ client: scoped, dictationId, currentUser: user, vue: V || undefined });
     const seek = (seconds) => { if (audioEl.value) audioEl.value.currentTime = seconds; };
     const alignment = useCorrectionAlignment({ editor, client: scoped, dictationId, seek, vue: V || undefined });
+
+    const contextBinding = createContextBinding({
+        client: scoped, dictationId, reactive,
+        canWrite: () => status.value === 'ready' && editor.lease.value.writable === true && !isNewer() && isOnline(),
+        onBound: () => load(),
+    });
 
     // --- derived state --------------------------------------------------------
     const markers = () => {
@@ -327,6 +341,7 @@ export function createReviewViewController(options) {
         status.value = 'loading';
         error.value = '';
         cancel();
+        contextBinding.reset();
         const [res, acc, markerRes] = await Promise.all([
             scoped.request(path + '/review'),
             scoped.request(path + '/acceptance-state'),
@@ -363,7 +378,9 @@ export function createReviewViewController(options) {
         // The review binds the revision the server names; a different text head is a newer revision.
         newer.value = bound && head && bound !== head ? { revisionId: head } : null;
         wf.load(toWorkflowRow(dictationId, data));
-        await Promise.all([alignment.refresh(), policy.load(dictationId)]);
+        // The existing capture offers itself only where the server has it (GET context).
+        await Promise.all([alignment.refresh(), policy.load(dictationId),
+            wf.releaseMissing().includes('case_context') && data.can_capture_context === true ? contextBinding.load() : null]);
         if (disposed) return fail('cancelled', '');
         status.value = 'ready';
         return { ok: true };
@@ -504,6 +521,7 @@ export function createReviewViewController(options) {
         unbindAudio();
         audioEl.value = null;
         alignment.dispose();
+        contextBinding.dispose();
         if (editor.lease.value.writable) void editor.release();
         editor.dispose();
         wf.cancel();
@@ -519,7 +537,7 @@ export function createReviewViewController(options) {
     }
 
     return {
-        vue: V, api, editor, alignment, wf, policy,
+        vue: V, api, editor, alignment, wf, policy, contextBinding,
         status, review, reviewed, acceptance, newer, confirming, reason, contentChecked, contextChecked, error, reasonInvalid, audioEl,
         dictationId, markers, isNewer, blockedReason, actions, acceptanceView, readOnly, revisionSummary, confirmText,
         start, load, checkNewer, request, confirm, confirmMarker, markerBusy, cancel, bindAudio, close, correct, dispose,
@@ -528,7 +546,7 @@ export function createReviewViewController(options) {
 }
 
 /** Presentation of the available actions. The controller still decides whether each command may run. */
-export function reviewProgress({ actions, lease, review, acceptance, policy, confirming, newer, offline }) {
+export function reviewProgress({ actions, lease, review, acceptance, policy, confirming, newer, offline, capture = false }) {
     const accept = actions.find((action) => action.id === 'accept');
     const release = actions.find((action) => action.id === 'release');
     const needsLease = actions.some((action) => ['accept', 'reject', 'release'].includes(action.id));
@@ -549,6 +567,7 @@ export function reviewProgress({ actions, lease, review, acceptance, policy, con
         : canBegin && !offline ? 'begin'
         : accept && !accept.disabled ? 'accept'
         : release && !releaseWhy ? 'release'
+        : capture && lease.writable && !offline ? 'context'
         : null;
     return {
         accept, release, primary, canBegin, started, accepted, finished,
@@ -617,7 +636,25 @@ const ReviewBody = {
             actions: actions.value, lease: c.editor.lease.value, review: c.review.value,
             acceptance: c.acceptanceView(), policy: c.policy.state, confirming: c.confirming.value,
             newer: c.isNewer(), offline: !online.value,
+            capture: c.wf.releaseMissing().includes('case_context') && c.contextBinding.state.available,
         }));
+        const contextDialog = V.ref(null);
+        let contextButton = null;
+        function openContext(event) {
+            contextButton = event.currentTarget;
+            contextDialog.value.showModal();
+        }
+        function closeContext() {
+            if (c.contextBinding.state.busy) return;
+            contextDialog.value?.close();
+            contextButton?.focus();
+        }
+        async function bindContext() {
+            if (!await c.contextBinding.bind()) return;
+            // Reloading the review state has replaced the dialog; continue at the next step.
+            await V.nextTick();
+            panel.value?.querySelector('button.primary:not(:disabled)')?.focus();
+        }
         const panel = V.ref(null);
         const reloadButton = V.ref(null);
         const confirmHeading = V.ref(null);
@@ -684,6 +721,7 @@ const ReviewBody = {
         };
         return {
             c, FOCUS, styleFor, TEXT, EFFECT, wf: c.wf, finishWorkflow, onFinishKeydown, onViewKeydown,
+            contextDialog, openContext, closeContext, bindContext, binding: c.contextBinding,
             actions, progress, panel, reloadButton, confirmHeading, beginReview, openDecision, closeDecision, confirmDecision,
             setFinishOptions: (view) => { finishOptions = view; },
             status: c.status, review: c.review, newer: c.newer, confirming: c.confirming, reason: c.reason, error: c.error,
@@ -796,6 +834,19 @@ const ReviewBody = {
               <p v-if="progress.finished"><span class="review-step-check" aria-hidden="true">✓ </span>Das Diktat ist fertiggestellt.</p>
               <p v-else-if="!progress.release || progress.release.disabled || !lease.writable" id="crv-why-release">{{ progress.releaseWhy }}</p>
               <p v-else>Bestätigen Sie im nächsten Fenster den Inhalt und den Fallkontext.</p>
+              <p v-if="wf.releaseMissing().includes('audio')" class="hint">{{ TEXT.audioHelp }}</p>
+              <p v-if="wf.releaseMissing().includes('reviewed_text')" class="hint">{{ TEXT.textHelp }}</p>
+              <template v-if="wf.releaseMissing().includes('case_context')">
+                <p v-if="review.can_capture_context !== true" class="hint" data-testid="context-help">{{ TEXT.contextNotAllowed }}</p>
+                <p v-else-if="!binding.state.available" class="hint" data-testid="context-help">{{ TEXT.contextUnavailable }}</p>
+                <template v-else>
+                  <p v-if="!lease.writable" class="hint" id="crv-context-start">{{ TEXT.contextNeedsStart }}</p>
+                  <button type="button" class="button" :class="{primary: progress.primary === 'context'}" data-testid="capture-context"
+                          :disabled="!lease.writable || !!confirming || !!newer" :aria-describedby="!lease.writable ? 'crv-context-start' : null"
+                          @click="openContext">{{ TEXT.captureContext }}</button>
+                </template>
+              </template>
+              <p v-if="binding.state.message && !binding.state.error" role="status">{{ binding.state.message }}</p>
               <FinishOptions v-if="progress.release" :ref="setFinishOptions" :workflow="finishWorkflow" :client="c.client" :vue="vue"
                              :primary="progress.primary === 'release'"
                              :disabled="progress.release.disabled || !lease.writable || !!confirming"
@@ -831,6 +882,32 @@ const ReviewBody = {
           </form>
           <p id="crv-error" role="alert" class="text-status error" data-testid="error">{{ error }}</p>
         </section>
+
+        <dialog ref="contextDialog" class="clinic-dialog" aria-labelledby="crv-context-title" data-testid="context-dialog"
+                @cancel.prevent="closeContext">
+          <header class="clinic-dialog__head">
+            <div class="clinic-dialog__titles"><h2 id="crv-context-title" class="clinic-dialog__title">{{ TEXT.captureContext }}</h2></div>
+            <button type="button" class="button clinic-dialog__close" aria-label="Dialog schliessen" :disabled="binding.state.busy" @click="closeContext"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+          </header>
+          <form :aria-busy="binding.state.busy" @submit.prevent="bindContext">
+            <div class="clinic-dialog__body">
+              <p>Simulation (MockKIS, nur Staging)</p>
+              <div class="clinic-dialog__field">
+                <label for="crv-case">Synthetische Fallnummer</label>
+                <input id="crv-case" class="input" v-model="binding.state.input" type="text" autofocus autocomplete="off"
+                       spellcheck="false" placeholder="SYN-0001" maxlength="12" :disabled="binding.state.busy">
+              </div>
+              <p v-if="binding.state.message && binding.state.error" class="clinic-dialog__error" role="alert">{{ binding.state.message }}</p>
+            </div>
+            <footer class="clinic-dialog__foot">
+              <div class="clinic-dialog__actions">
+                <button type="button" class="button" :disabled="binding.state.busy" @click="closeContext">{{ TEXT.cancel }}</button>
+                <button v-if="binding.state.blocked" type="button" class="button accent" @click="binding.refresh()">{{ TEXT.reload }}</button>
+                <button v-else type="submit" class="button accent" :disabled="binding.state.busy || !binding.writable()">Fallnummer verknüpfen</button>
+              </div>
+            </footer>
+          </form>
+        </dialog>
 
         <details class="panel">
           <summary class="button">{{ TEXT.evidence }}</summary>

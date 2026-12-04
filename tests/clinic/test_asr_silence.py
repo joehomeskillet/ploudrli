@@ -4,6 +4,7 @@ from io import BytesIO
 from pathlib import Path
 from unittest.mock import MagicMock
 from uuid import uuid4
+import subprocess
 import wave
 
 import numpy as np
@@ -27,6 +28,33 @@ SPEECH = 'This is a Speakr self test recording.'
 RATE = 16000
 
 
+def chromium_beep(seconds, rate=48000):
+    # BeepingSource, the microphone behind --use-fake-device-for-media-stream
+    # when no file is given: 20 ms of a 400 Hz square wave, then silence, every
+    # 500 ms. Unsigned 8-bit with the midpoint at 128.
+    count = int(seconds * rate)
+    buffer = np.full(count, 128, dtype=np.uint8)
+    half = rate // 400 // 2
+    start = int(0.500 * rate)
+    while start < count:
+        end = min(count, start + int(0.020 * rate))
+        position = start
+        while position < end:
+            buffer[position:position + half] = 255
+            position += half * 2
+        start += int(0.500 * rate)
+    return ((buffer.astype(np.int32) - 128) * 256).astype('<i2')
+
+
+def webm_opus(wav):
+    encoded = subprocess.run(
+        ['ffmpeg', '-v', 'error', '-f', 'wav', '-i', 'pipe:0', '-c:a', 'libopus',
+         '-b:a', '32k', '-f', 'webm', 'pipe:1'],
+        input=wav, capture_output=True, check=True,
+    )
+    return encoded.stdout
+
+
 def audio_sample(kind):
     if kind in ('speech', 'delayed_speech'):
         # Existing synthetic spoken fixture, copied in memory and reduced by 40 dB.
@@ -47,6 +75,47 @@ def audio_sample(kind):
         wav.setparams((1, 2, RATE, 0, 'NONE', 'not compressed'))
         wav.writeframes(samples.astype('<i2').tobytes())
     return out.getvalue()
+
+
+def _response(text, segments):
+    return MagicMock(provider='openai_whisper', text=text, segments=segments)
+
+
+@pytest.mark.parametrize(('seconds', 'container'), [(8, 'wav'), (8, 'webm'), (25, 'wav'), (25, 'webm')])
+def test_chromium_test_tone_is_not_a_dictation(tmp_path, seconds, container):
+    samples = chromium_beep(seconds)
+    out = BytesIO()
+    with wave.open(out, 'wb') as wav:
+        wav.setparams((1, 2, 48000, 0, 'NONE', 'not compressed'))
+        wav.writeframes(samples.tobytes())
+    payload = webm_opus(out.getvalue()) if container == 'webm' else out.getvalue()
+    path = tmp_path / f'testtone.{container}'
+    path.write_bytes(payload)
+    response = _response(FAREWELL, [])
+
+    discard_non_speech(response, path)
+
+    assert response.no_speech is True
+    assert response.text == ''
+
+
+def test_chromium_test_tone_keeps_other_text_and_real_speech(tmp_path):
+    tone = BytesIO()
+    with wave.open(tone, 'wb') as wav:
+        wav.setparams((1, 2, 48000, 0, 'NONE', 'not compressed'))
+        wav.writeframes(chromium_beep(8).tobytes())
+    tone_path = tmp_path / 'tone.wav'
+    tone_path.write_bytes(tone.getvalue())
+    other = _response('Der Patient schläft ruhig.', [])
+    discard_non_speech(other, tone_path)
+    assert other.text == 'Der Patient schläft ruhig.'
+    assert getattr(other, 'no_speech', False) is not True
+
+    speech_path = tmp_path / 'speech.wav'
+    speech_path.write_bytes(audio_sample('speech'))
+    spoken = _response(FAREWELL, [])
+    discard_non_speech(spoken, speech_path)
+    assert spoken.text == FAREWELL
 
 
 @pytest.mark.parametrize(('kind', 'expected'), [('noise', SPEECH), ('silence', '')])

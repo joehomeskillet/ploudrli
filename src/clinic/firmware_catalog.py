@@ -1,17 +1,28 @@
+import hashlib
+import hmac
 import json
+import os
 import re
+import tempfile
+from datetime import datetime
+from pathlib import Path
 from sqlite3 import Connection
-from typing import cast
+from typing import BinaryIO, cast
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Query
 
 from src.clinic.presets import SYSTEM_SCOPE_ID, ClinicPreset
 from src.database import db
+from src.services.storage import StorageService, get_storage_service
 
 _PREFIX = "firmware:"
 _DEVICE_TYPE = re.compile(r"[A-Z0-9][A-Z0-9._-]*")
 _VERSION = re.compile(r"[0-9]+(?:\.[0-9]+)*")
+_SHA256 = re.compile(r"[0-9a-f]{64}")
+_CHUNK_BYTES = 64 * 1024
+MAX_PACKAGE_BYTES = 64 * 1024 * 1024
+PACKAGE_STATUSES = ("draft", "approved", "withdrawn")
 
 
 class RevisionConflict(Exception):
@@ -106,3 +117,267 @@ def compare(item: dict, targets: dict) -> dict:
         "target_version": target,
         "comparison_status": status,
     }
+
+
+def _clean_text(value: object, what: str, *, max_len: int = 1024) -> str:
+    if not isinstance(value, str):
+        raise _error("invalid", what)
+    cleaned = value.strip()
+    if not 1 <= len(cleaned) <= max_len or not cleaned.isprintable():
+        raise _error("invalid", what)
+    return cleaned
+
+
+def _clean_sha256(value: object) -> str:
+    if not isinstance(value, str):
+        raise _error("invalid", "sha256")
+    cleaned = value.strip().lower()
+    if _SHA256.fullmatch(cleaned) is None:
+        raise _error("invalid", "sha256")
+    return cleaned
+
+
+def _error(code: str, message: str):
+    from src.clinic.device_management import DeviceManagementError
+
+    return DeviceManagementError(code, message)
+
+
+def _package_storage_key(sha256_hex: str) -> str:
+    return f"clinic/firmware/v1/{sha256_hex}"
+
+
+def _verify_stored_blob(local_path: str, expected_size: int, expected_sha256: str) -> bool:
+    hasher = hashlib.sha256()
+    size = 0
+    try:
+        with open(local_path, "rb") as stream:
+            while chunk := stream.read(_CHUNK_BYTES):
+                size += len(chunk)
+                hasher.update(chunk)
+    except OSError:
+        return False
+    return size == expected_size and hmac.compare_digest(hasher.hexdigest(), expected_sha256)
+
+
+def serialize_package(pkg) -> dict:
+    from src.clinic import agent_channel
+
+    return {
+        "package_id": pkg.id,
+        "device_type": pkg.device_type,
+        "version": pkg.version,
+        "sha256": pkg.sha256,
+        "size": pkg.size,
+        "origin": pkg.origin,
+        "status": pkg.status,
+        "uploaded_by": pkg.uploaded_by,
+        "approved_by": pkg.approved_by,
+        "approved_at": agent_channel.stamp(pkg.approved_at) if pkg.approved_at is not None else None,
+        "lab_evidence_ref": pkg.lab_evidence_ref,
+    }
+
+
+def cleanup_unreferenced_storage(storage_ref: str | None, *, storage: StorageService | None = None) -> None:
+    if not storage_ref:
+        return
+    from src.clinic.device_management import ClinicFirmwarePackage
+
+    if ClinicFirmwarePackage.query.filter_by(storage_ref=storage_ref).first() is None:
+        (storage or get_storage_service()).delete(storage_ref, missing_ok=True)
+
+
+def register_package(
+    stream: BinaryIO,
+    *,
+    device_type: object,
+    version: object,
+    origin: object,
+    actor_user_id: int,
+    expected_sha256: object = None,
+    max_bytes: int | None = None,
+    storage: StorageService | None = None,
+):
+    """Stream, hash, validate and store a firmware package as a draft."""
+    from src.clinic.device_management import ClinicFirmwarePackage
+
+    norm_type = normalize_device_type(device_type)
+    norm_version = normalize_version(version)
+    if norm_type is None or norm_version is None:
+        raise _error("invalid", "device_type or version")
+    clean_origin = _clean_text(origin, "origin")
+    clean_expected = _clean_sha256(expected_sha256) if expected_sha256 is not None else None
+    limit = MAX_PACKAGE_BYTES if max_bytes is None else max_bytes
+    if type(limit) is not int or limit <= 0:
+        raise _error("invalid", "max_bytes")
+
+    with tempfile.TemporaryDirectory(prefix="clinic-firmware-") as tmp_dir:
+        tmp_path = Path(tmp_dir) / "package.bin"
+        hasher = hashlib.sha256()
+        size = 0
+        with tmp_path.open("wb") as out:
+            while True:
+                chunk = stream.read(_CHUNK_BYTES)
+                if not chunk:
+                    break
+                if not isinstance(chunk, (bytes, bytearray)):
+                    raise _error("invalid", "binary firmware stream expected")
+                size += len(chunk)
+                if size > limit:
+                    raise _error("payload_too_large", "firmware package exceeds size limit")
+                hasher.update(chunk)
+                out.write(chunk)
+
+        if size <= 0:
+            raise _error("invalid", "empty firmware package")
+        digest = hasher.hexdigest()
+        if clean_expected is not None and not hmac.compare_digest(digest, clean_expected):
+            raise _error("invalid", "sha256 mismatch")
+
+        duplicate = ClinicFirmwarePackage.query.filter(
+            ClinicFirmwarePackage.device_type == norm_type,
+            ClinicFirmwarePackage.version == norm_version,
+            ClinicFirmwarePackage.sha256 == digest,
+            ClinicFirmwarePackage.status != "withdrawn",
+        ).first()
+        if duplicate is not None:
+            raise _error("conflict", "firmware package already registered")
+
+        store = storage or get_storage_service()
+        key = _package_storage_key(digest)
+        existed_before = store.exists(store.build_default_locator(key))
+        stored = store.upload_local_file(
+            str(tmp_path), key, content_type="application/octet-stream", delete_source=True,
+        )
+
+    pkg = ClinicFirmwarePackage(
+        device_type=norm_type,
+        version=norm_version,
+        sha256=digest,
+        size=size,
+        storage_ref=stored.locator,
+        origin=clean_origin,
+        status="draft",
+        uploaded_by=actor_user_id,
+    )
+    db.session.add(pkg)
+    try:
+        db.session.flush()
+    except Exception:
+        if not existed_before:
+            store.delete(stored.locator, missing_ok=True)
+        raise
+    return pkg
+
+
+def list_packages(*, device_type: object = None, status: object = None) -> list:
+    from src.clinic.device_management import ClinicFirmwarePackage
+
+    query = ClinicFirmwarePackage.query
+    if device_type is not None:
+        norm_type = normalize_device_type(device_type)
+        if norm_type is None:
+            raise _error("invalid", "device_type")
+        query = query.filter_by(device_type=norm_type)
+    if status is not None:
+        if status not in PACKAGE_STATUSES:
+            raise _error("invalid", "status")
+        query = query.filter_by(status=status)
+    return query.order_by(
+        ClinicFirmwarePackage.device_type, ClinicFirmwarePackage.version, ClinicFirmwarePackage.id,
+    ).all()
+
+
+def get_package(package_id: str):
+    from src.clinic.device_management import ClinicFirmwarePackage
+
+    return db.session.get(ClinicFirmwarePackage, package_id)
+
+
+def approve_package(
+    package_id: str,
+    *,
+    actor_user_id: int,
+    lab_evidence_ref: object = None,
+    now: datetime | None = None,
+    storage: StorageService | None = None,
+):
+    from src.clinic import agent_channel
+    from src.clinic.device_management import ClinicFirmwarePackage
+
+    pkg = db.session.get(ClinicFirmwarePackage, package_id, with_for_update=True, populate_existing=True)
+    if pkg is None:
+        raise _error("not_found", "firmware package")
+    if pkg.status != "draft":
+        raise _error("conflict", "only draft packages can be approved")
+    clean_lab_ref = _clean_text(lab_evidence_ref, "lab_evidence_ref") if lab_evidence_ref is not None else None
+
+    target = list_targets().get(pkg.device_type)
+    if target is None or target.get("target_version") != pkg.version:
+        raise _error("conflict", "package version does not match catalog target")
+
+    other_approved = ClinicFirmwarePackage.query.filter(
+        ClinicFirmwarePackage.device_type == pkg.device_type,
+        ClinicFirmwarePackage.version == pkg.version,
+        ClinicFirmwarePackage.status == "approved",
+        ClinicFirmwarePackage.id != pkg.id,
+    ).first()
+    if other_approved is not None:
+        raise _error("conflict", "approved package already exists for this version")
+
+    store = storage or get_storage_service()
+    if not store.exists(pkg.storage_ref):
+        raise _error("unavailable", "firmware package missing from storage")
+    with store.materialize(pkg.storage_ref) as materialized:
+        if not _verify_stored_blob(materialized.local_path, pkg.size, pkg.sha256):
+            raise _error("unavailable", "firmware package integrity mismatch")
+
+    pkg.status = "approved"
+    pkg.approved_by = actor_user_id
+    pkg.approved_at = agent_channel.aware(now) or agent_channel.utcnow()
+    if clean_lab_ref is not None:
+        pkg.lab_evidence_ref = clean_lab_ref
+    db.session.flush()
+    return pkg
+
+
+def withdraw_package(package_id: str, *, now: datetime | None = None):
+    from src.clinic import agent_channel
+    from src.clinic.device_management import ClinicDeviceJob, ClinicFirmwarePackage
+
+    moment = agent_channel.aware(now) or agent_channel.utcnow()
+    pkg = db.session.get(ClinicFirmwarePackage, package_id, with_for_update=True, populate_existing=True)
+    if pkg is None:
+        raise _error("not_found", "firmware package")
+    if pkg.status == "withdrawn":
+        raise _error("conflict", "firmware package already withdrawn")
+    pkg.status = "withdrawn"
+    for job in ClinicDeviceJob.query.filter_by(
+        firmware_package_id=pkg.id, kind="update_firmware", status="OPEN",
+    ).all():
+        job.status = "CANCELLED"
+        job.finished_at = moment
+    db.session.flush()
+    return pkg
+
+
+def read_package_blob(package) -> tuple[bytes, float]:
+    """Read and verify the bytes of an already authorized catalog package."""
+    store = get_storage_service()
+    locator = store.parse_locator(package.storage_ref)
+    if (locator is None or locator.scheme not in ("local", "s3")
+            or locator.key != _package_storage_key(package.sha256)
+            or not 0 < package.size <= MAX_PACKAGE_BYTES):
+        raise _error("unavailable", "invalid firmware storage reference")
+    if not store.exists(package.storage_ref):
+        raise _error("unavailable", "firmware package missing from storage")
+    try:
+        with store.materialize(package.storage_ref) as materialized:
+            with open(materialized.local_path, "rb") as stream:
+                modified = os.fstat(stream.fileno()).st_mtime
+                data = stream.read(package.size + 1)
+    except OSError as exc:
+        raise _error("unavailable", "firmware package could not be read") from exc
+    if len(data) != package.size or not hmac.compare_digest(hashlib.sha256(data).hexdigest(), package.sha256):
+        raise _error("unavailable", "firmware package integrity mismatch")
+    return data, modified

@@ -174,6 +174,29 @@ body = {"dictation_id": did, "text": "RR 120", "rules": [{"pattern": "RR", "targ
 out["regex_own"] = ca.post(R, headers=ha, json=body).status_code
 out["regex_foreign"] = cb.post(R, headers=hb, json=body).status_code
 out["regex_no_csrf"] = ca.post(R, json=body).status_code
+
+with app.app_context():
+    for n, (owner, status, kind) in enumerate([
+        ("b", workflow.TO_WRITE, None), ("b", workflow.DRAFT, None),
+        ("a", workflow.DONE, None), ("a", workflow.TO_ARCHIVE, None),
+        ("a", workflow.TO_DELETE, None), ("a", workflow.DRAFT, "notiz"),
+    ]):
+        rec = Recording(user_id=ids[owner], title=f"Badge synthetic {n}", status="COMPLETED")
+        db.session.add(rec)
+        db.session.flush()
+        badge_row = ClinicDictation(recording_id=rec.id, author_user_id=ids[owner], configured_recording_type=kind)
+        db.session.add(badge_row)
+        db.session.flush()
+        db.session.add(workflow.ClinicWorkflowDictation(
+            id=badge_row.id, author_user_id=ids[owner], pool_id=str(uuid.uuid4()), status=status))
+    db.session.commit()
+
+badge_url = W + "/open-count"
+out["badge_anon"] = anon.get(badge_url).status_code
+badge_a = ca.get(badge_url, query_string={"actor": ids["b"], "page_size": 1, "search": "absent"})
+badge_b = cb.get(badge_url, query_string={"actor": ids["a"]})
+out["badge_accounts"] = [(res.status_code, res.json, res.headers.get("Cache-Control"))
+                         for res in (badge_a, badge_b)]
 print("RESULT:" + json.dumps(out))
 '''
 
@@ -218,6 +241,14 @@ def test_anonymous_is_refused_before_any_handler(on):
 def test_worklist_and_history_are_scoped_to_the_actor(on):
     assert on["rows"] == [200, 1, 200, 0]
     assert on["history"] == [200, 404]
+
+
+def test_badge_returns_only_the_signed_in_accounts_open_count(on):
+    assert on["badge_anon"] == 401
+    assert on["badge_accounts"] == [
+        [200, {"count": 1}, "private, no-store"],
+        [200, {"count": 2}, "private, no-store"],
+    ]
 
 
 def test_history_names_receipt_and_failed_delivery_without_text_or_hash(on):
