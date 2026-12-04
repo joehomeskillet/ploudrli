@@ -32,8 +32,17 @@ When Ploudrli needs a new feature or UI pattern, check the sibling project `../f
 
 ## UI rules (owner)
 
-- Every action is visibly a button (border or fill, at least 44 px, 48 px on touch, visible focus). Never style an action as plain text or as a link. Real page navigation may stay a link (owner Q-BUTTONS, 2026-11-30: «alle Knöpfe als Knöpfe, kein Text als Link»).
+- Every operational action (for example start recording, save, assign, filter, delete) is visibly a button (border or fill, at least 44 px, 48 px on touch, visible focus). Never style an operational action as plain text or as a link (owner Q-BUTTONS, 2026-11-30: «alle Knöpfe als Knöpfe, kein Text als Link»).
+- Navigation, brand and account stay flat (owner design correction 2026-12-04, design manifest 1.1, DM-01, DM-06, DM-10, DM-17): the original logo without frame or tile, main tabs as flat text tabs with a bordeaux underline on the active tab, the account as an unboxed avatar, recording titles as unboxed row navigation. Each of them still has a target of at least 44 px (48 px on touch), an accessible name and visible focus. A native `<button>` tag does not make a navigation element a boxed button. Real page navigation may stay a link.
 - One clear primary action per screen; plain Swiss High German with «ss», never «ß».
+
+## Binding design manifest
+
+For every UI, UX, copy, styling or component work package, read `docs/design/DESIGN_MANIFEST.md` (version 1.1, rules DM-01 to DM-22), `docs/design/DESIGN_GOVERNANCE.md` and `docs/design/AGENT_DESIGN_CHECKLIST.md` before implementation. `static/css/tokens.css` is the single implementation source for shared design tokens. Reuse existing clinic components and the original brand assets in `static/img/brand/`; do not create a parallel design system. The entry files `CLAUDE.md`, `GEMINI.md`, `DESIGN.md` and `clinic-spec/START_CLAUDE.md` only point to this file and to `docs/design/`; they carry no design rules of their own.
+
+The manifest refines the owner UI rules above. It does not override `clinic-spec/CLAUDE.md`, permissions, clinical behaviour, source provenance, release gates or the worker contract. Keep all existing features and status mappings unless the owner explicitly changes their scope. Mobile remains the recording companion; desktop remains the writing workplace.
+
+The orchestrator includes the manifest version and the relevant `DM-xx` rule IDs in each delegated UI task and tells running workers about rule changes. Every UI worker adds the report block from `docs/design/AGENT_DESIGN_CHECKLIST.md` (rules applied, affected personas, real verification evidence, remaining design deviations) to its report, before the `WP-REPORT` line. A screenshot or mockup alone is not execution evidence; keep `passed`, `not_run` and `blocked` distinct.
 
 ## Persona panel
 

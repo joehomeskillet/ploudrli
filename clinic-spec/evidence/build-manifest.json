@@ -8,8 +8,8 @@
   "files": [
     {
       "path": "CLAUDE.md",
-      "bytes": 7311,
-      "sha256": "494357ccacf5167d99e94f96ecb703a3acd32a145bb937a68e3383f2b7965c91"
+      "bytes": 8423,
+      "sha256": "3d90e9dad1e9db018deca58f025dda79c3bf806052ea23e1317837fbc69b397c"
     },
     {
       "path": "GESAMTDOSSIER_V4.md",
@@ -28,8 +28,8 @@
     },
     {
       "path": "START_CLAUDE.md",
-      "bytes": 1785,
-      "sha256": "ba839b92aec4d856aca3481ac3c9a1ab0be3fdc545a51e67ab07e21e22a348dc"
+      "bytes": 2526,
+      "sha256": "e97ebd7ada673014f63ab51a05a32f3cfdcc574ff02dd15be4ddb9d84e8e0f01"
     },
     {
       "path": "UEBERGABE_V4.md",

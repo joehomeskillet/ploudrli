@@ -1,0 +1,569 @@
+{
+  "version": 1,
+  "readyForExecution": true,
+  "dataMode": "synthetic",
+  "inventoryEvidence": "Eigenständige HTML-Fixtures in tests/design/fixtures/audit (sauber und Gegenbeispiele); keine echte Ansicht.",
+  "viewports": {
+    "desktop": {
+      "width": 1280,
+      "height": 800,
+      "touch": false
+    },
+    "touch": {
+      "width": 390,
+      "height": 844,
+      "touch": true
+    }
+  },
+  "themes": [
+    "light"
+  ],
+  "views": {
+    "clean": {
+      "type": "static",
+      "file": "tests/design/fixtures/audit/clean.html",
+      "scope": "#app",
+      "readySelector": "#main",
+      "inventory": [
+        {
+          "selector": "a.brand",
+          "kind": "brand",
+          "appearance": "brand",
+          "evidence": "Fixture: Logo-Link"
+        },
+        {
+          "selector": "nav a.nav",
+          "kind": "navigation",
+          "appearance": "plain",
+          "evidence": "Fixture: Hauptnavigation"
+        },
+        {
+          "selector": "[role=tab]",
+          "kind": "navigation",
+          "appearance": "tab",
+          "evidence": "Fixture: Reiter"
+        },
+        {
+          "selector": "button.account",
+          "kind": "account",
+          "appearance": "avatar",
+          "avatarSelector": ".avatar",
+          "evidence": "Fixture: Konto mit Avatar"
+        },
+        {
+          "selector": "button.act",
+          "kind": "operation",
+          "appearance": "button",
+          "evidence": "Fixture: operative Aktionen"
+        },
+        {
+          "selector": "input.field",
+          "kind": "field",
+          "appearance": "field",
+          "evidence": "Fixture: Suchfeld"
+        }
+      ]
+    },
+    "size44-desktop": {
+      "type": "static",
+      "file": "tests/design/fixtures/audit/size44.html",
+      "scope": "#app",
+      "readySelector": "#main",
+      "inventory": [
+        {
+          "selector": "a.brand",
+          "kind": "brand",
+          "appearance": "brand",
+          "evidence": "Fixture: Logo-Link"
+        },
+        {
+          "selector": "nav a.nav",
+          "kind": "navigation",
+          "appearance": "plain",
+          "evidence": "Fixture: Hauptnavigation"
+        },
+        {
+          "selector": "[role=tab]",
+          "kind": "navigation",
+          "appearance": "tab",
+          "evidence": "Fixture: Reiter"
+        },
+        {
+          "selector": "button.account",
+          "kind": "account",
+          "appearance": "avatar",
+          "avatarSelector": ".avatar",
+          "evidence": "Fixture: Konto mit Avatar"
+        },
+        {
+          "selector": "button.act",
+          "kind": "operation",
+          "appearance": "button",
+          "evidence": "Fixture: operative Aktionen"
+        },
+        {
+          "selector": "input.field",
+          "kind": "field",
+          "appearance": "field",
+          "evidence": "Fixture: Suchfeld"
+        }
+      ],
+      "viewports": [
+        "desktop"
+      ]
+    },
+    "size44-touch": {
+      "type": "static",
+      "file": "tests/design/fixtures/audit/size44.html",
+      "scope": "#app",
+      "readySelector": "#main",
+      "inventory": [
+        {
+          "selector": "a.brand",
+          "kind": "brand",
+          "appearance": "brand",
+          "evidence": "Fixture: Logo-Link"
+        },
+        {
+          "selector": "nav a.nav",
+          "kind": "navigation",
+          "appearance": "plain",
+          "evidence": "Fixture: Hauptnavigation"
+        },
+        {
+          "selector": "[role=tab]",
+          "kind": "navigation",
+          "appearance": "tab",
+          "evidence": "Fixture: Reiter"
+        },
+        {
+          "selector": "button.account",
+          "kind": "account",
+          "appearance": "avatar",
+          "avatarSelector": ".avatar",
+          "evidence": "Fixture: Konto mit Avatar"
+        },
+        {
+          "selector": "button.act",
+          "kind": "operation",
+          "appearance": "button",
+          "evidence": "Fixture: operative Aktionen"
+        },
+        {
+          "selector": "input.field",
+          "kind": "field",
+          "appearance": "field",
+          "evidence": "Fixture: Suchfeld"
+        }
+      ],
+      "viewports": [
+        "touch"
+      ]
+    },
+    "bad-small-button": {
+      "type": "static",
+      "file": "tests/design/fixtures/audit/bad-small-button.html",
+      "scope": "#app",
+      "readySelector": "#main",
+      "inventory": [
+        {
+          "selector": "a.brand",
+          "kind": "brand",
+          "appearance": "brand",
+          "evidence": "Fixture: Logo-Link"
+        },
+        {
+          "selector": "nav a.nav",
+          "kind": "navigation",
+          "appearance": "plain",
+          "evidence": "Fixture: Hauptnavigation"
+        },
+        {
+          "selector": "[role=tab]",
+          "kind": "navigation",
+          "appearance": "tab",
+          "evidence": "Fixture: Reiter"
+        },
+        {
+          "selector": "button.account",
+          "kind": "account",
+          "appearance": "avatar",
+          "avatarSelector": ".avatar",
+          "evidence": "Fixture: Konto mit Avatar"
+        },
+        {
+          "selector": "button.act",
+          "kind": "operation",
+          "appearance": "button",
+          "evidence": "Fixture: operative Aktionen"
+        },
+        {
+          "selector": "input.field",
+          "kind": "field",
+          "appearance": "field",
+          "evidence": "Fixture: Suchfeld"
+        }
+      ]
+    },
+    "bad-tab-box": {
+      "type": "static",
+      "file": "tests/design/fixtures/audit/bad-tab-box.html",
+      "scope": "#app",
+      "readySelector": "#main",
+      "inventory": [
+        {
+          "selector": "a.brand",
+          "kind": "brand",
+          "appearance": "brand",
+          "evidence": "Fixture: Logo-Link"
+        },
+        {
+          "selector": "nav a.nav",
+          "kind": "navigation",
+          "appearance": "plain",
+          "evidence": "Fixture: Hauptnavigation"
+        },
+        {
+          "selector": "[role=tab]",
+          "kind": "navigation",
+          "appearance": "tab",
+          "evidence": "Fixture: Reiter"
+        },
+        {
+          "selector": "button.account",
+          "kind": "account",
+          "appearance": "avatar",
+          "avatarSelector": ".avatar",
+          "evidence": "Fixture: Konto mit Avatar"
+        },
+        {
+          "selector": "button.act",
+          "kind": "operation",
+          "appearance": "button",
+          "evidence": "Fixture: operative Aktionen"
+        },
+        {
+          "selector": "input.field",
+          "kind": "field",
+          "appearance": "field",
+          "evidence": "Fixture: Suchfeld"
+        }
+      ]
+    },
+    "bad-no-focus": {
+      "type": "static",
+      "file": "tests/design/fixtures/audit/bad-no-focus.html",
+      "scope": "#app",
+      "readySelector": "#main",
+      "inventory": [
+        {
+          "selector": "a.brand",
+          "kind": "brand",
+          "appearance": "brand",
+          "evidence": "Fixture: Logo-Link"
+        },
+        {
+          "selector": "nav a.nav",
+          "kind": "navigation",
+          "appearance": "plain",
+          "evidence": "Fixture: Hauptnavigation"
+        },
+        {
+          "selector": "[role=tab]",
+          "kind": "navigation",
+          "appearance": "tab",
+          "evidence": "Fixture: Reiter"
+        },
+        {
+          "selector": "button.account",
+          "kind": "account",
+          "appearance": "avatar",
+          "avatarSelector": ".avatar",
+          "evidence": "Fixture: Konto mit Avatar"
+        },
+        {
+          "selector": "button.act",
+          "kind": "operation",
+          "appearance": "button",
+          "evidence": "Fixture: operative Aktionen"
+        },
+        {
+          "selector": "input.field",
+          "kind": "field",
+          "appearance": "field",
+          "evidence": "Fixture: Suchfeld"
+        }
+      ]
+    },
+    "bad-flat-action": {
+      "type": "static",
+      "file": "tests/design/fixtures/audit/bad-flat-action.html",
+      "scope": "#app",
+      "readySelector": "#main",
+      "inventory": [
+        {
+          "selector": "a.brand",
+          "kind": "brand",
+          "appearance": "brand",
+          "evidence": "Fixture: Logo-Link"
+        },
+        {
+          "selector": "nav a.nav",
+          "kind": "navigation",
+          "appearance": "plain",
+          "evidence": "Fixture: Hauptnavigation"
+        },
+        {
+          "selector": "[role=tab]",
+          "kind": "navigation",
+          "appearance": "tab",
+          "evidence": "Fixture: Reiter"
+        },
+        {
+          "selector": "button.account",
+          "kind": "account",
+          "appearance": "avatar",
+          "avatarSelector": ".avatar",
+          "evidence": "Fixture: Konto mit Avatar"
+        },
+        {
+          "selector": "button.act",
+          "kind": "operation",
+          "appearance": "button",
+          "evidence": "Fixture: operative Aktionen"
+        },
+        {
+          "selector": "input.field",
+          "kind": "field",
+          "appearance": "field",
+          "evidence": "Fixture: Suchfeld"
+        }
+      ]
+    },
+    "bad-small-text": {
+      "type": "static",
+      "file": "tests/design/fixtures/audit/bad-small-text.html",
+      "scope": "#app",
+      "readySelector": "#main",
+      "inventory": [
+        {
+          "selector": "a.brand",
+          "kind": "brand",
+          "appearance": "brand",
+          "evidence": "Fixture: Logo-Link"
+        },
+        {
+          "selector": "nav a.nav",
+          "kind": "navigation",
+          "appearance": "plain",
+          "evidence": "Fixture: Hauptnavigation"
+        },
+        {
+          "selector": "[role=tab]",
+          "kind": "navigation",
+          "appearance": "tab",
+          "evidence": "Fixture: Reiter"
+        },
+        {
+          "selector": "button.account",
+          "kind": "account",
+          "appearance": "avatar",
+          "avatarSelector": ".avatar",
+          "evidence": "Fixture: Konto mit Avatar"
+        },
+        {
+          "selector": "button.act",
+          "kind": "operation",
+          "appearance": "button",
+          "evidence": "Fixture: operative Aktionen"
+        },
+        {
+          "selector": "input.field",
+          "kind": "field",
+          "appearance": "field",
+          "evidence": "Fixture: Suchfeld"
+        }
+      ]
+    },
+    "bad-contrast": {
+      "type": "static",
+      "file": "tests/design/fixtures/audit/bad-contrast.html",
+      "scope": "#app",
+      "readySelector": "#main",
+      "inventory": [
+        {
+          "selector": "a.brand",
+          "kind": "brand",
+          "appearance": "brand",
+          "evidence": "Fixture: Logo-Link"
+        },
+        {
+          "selector": "nav a.nav",
+          "kind": "navigation",
+          "appearance": "plain",
+          "evidence": "Fixture: Hauptnavigation"
+        },
+        {
+          "selector": "[role=tab]",
+          "kind": "navigation",
+          "appearance": "tab",
+          "evidence": "Fixture: Reiter"
+        },
+        {
+          "selector": "button.account",
+          "kind": "account",
+          "appearance": "avatar",
+          "avatarSelector": ".avatar",
+          "evidence": "Fixture: Konto mit Avatar"
+        },
+        {
+          "selector": "button.act",
+          "kind": "operation",
+          "appearance": "button",
+          "evidence": "Fixture: operative Aktionen"
+        },
+        {
+          "selector": "input.field",
+          "kind": "field",
+          "appearance": "field",
+          "evidence": "Fixture: Suchfeld"
+        }
+      ]
+    },
+    "bad-unclassified": {
+      "type": "static",
+      "file": "tests/design/fixtures/audit/bad-unclassified.html",
+      "scope": "#app",
+      "readySelector": "#main",
+      "inventory": [
+        {
+          "selector": "a.brand",
+          "kind": "brand",
+          "appearance": "brand",
+          "evidence": "Fixture: Logo-Link"
+        },
+        {
+          "selector": "nav a.nav",
+          "kind": "navigation",
+          "appearance": "plain",
+          "evidence": "Fixture: Hauptnavigation"
+        },
+        {
+          "selector": "[role=tab]",
+          "kind": "navigation",
+          "appearance": "tab",
+          "evidence": "Fixture: Reiter"
+        },
+        {
+          "selector": "button.account",
+          "kind": "account",
+          "appearance": "avatar",
+          "avatarSelector": ".avatar",
+          "evidence": "Fixture: Konto mit Avatar"
+        },
+        {
+          "selector": "button.act",
+          "kind": "operation",
+          "appearance": "button",
+          "evidence": "Fixture: operative Aktionen"
+        },
+        {
+          "selector": "input.field",
+          "kind": "field",
+          "appearance": "field",
+          "evidence": "Fixture: Suchfeld"
+        }
+      ]
+    },
+    "bad-brand-box": {
+      "type": "static",
+      "file": "tests/design/fixtures/audit/bad-brand-box.html",
+      "scope": "#app",
+      "readySelector": "#main",
+      "inventory": [
+        {
+          "selector": "a.brand",
+          "kind": "brand",
+          "appearance": "brand",
+          "evidence": "Fixture: Logo-Link"
+        },
+        {
+          "selector": "nav a.nav",
+          "kind": "navigation",
+          "appearance": "plain",
+          "evidence": "Fixture: Hauptnavigation"
+        },
+        {
+          "selector": "[role=tab]",
+          "kind": "navigation",
+          "appearance": "tab",
+          "evidence": "Fixture: Reiter"
+        },
+        {
+          "selector": "button.account",
+          "kind": "account",
+          "appearance": "avatar",
+          "avatarSelector": ".avatar",
+          "evidence": "Fixture: Konto mit Avatar"
+        },
+        {
+          "selector": "button.act",
+          "kind": "operation",
+          "appearance": "button",
+          "evidence": "Fixture: operative Aktionen"
+        },
+        {
+          "selector": "input.field",
+          "kind": "field",
+          "appearance": "field",
+          "evidence": "Fixture: Suchfeld"
+        }
+      ]
+    },
+    "bad-account-box": {
+      "type": "static",
+      "file": "tests/design/fixtures/audit/bad-account-box.html",
+      "scope": "#app",
+      "readySelector": "#main",
+      "inventory": [
+        {
+          "selector": "a.brand",
+          "kind": "brand",
+          "appearance": "brand",
+          "evidence": "Fixture: Logo-Link"
+        },
+        {
+          "selector": "nav a.nav",
+          "kind": "navigation",
+          "appearance": "plain",
+          "evidence": "Fixture: Hauptnavigation"
+        },
+        {
+          "selector": "[role=tab]",
+          "kind": "navigation",
+          "appearance": "tab",
+          "evidence": "Fixture: Reiter"
+        },
+        {
+          "selector": "button.account",
+          "kind": "account",
+          "appearance": "avatar",
+          "avatarSelector": ".avatar",
+          "evidence": "Fixture: Konto mit Avatar"
+        },
+        {
+          "selector": "button.act",
+          "kind": "operation",
+          "appearance": "button",
+          "evidence": "Fixture: operative Aktionen"
+        },
+        {
+          "selector": "input.field",
+          "kind": "field",
+          "appearance": "field",
+          "evidence": "Fixture: Suchfeld"
+        }
+      ]
+    }
+  }
+}

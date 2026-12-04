@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "readyForExecution": true,
+  "tokenFile": "static/css/tokens.css",
+  "cssRoots": [
+    "static/css"
+  ],
+  "excludes": [
+    "static/css/tailwind.css"
+  ],
+  "baselineFile": "scripts/design/token-baseline.json",
+  "baselineDescription": "Bestehende Abweichungen (Altlast, Stand der Einführung von CC-04): harte Farben, Radien, Abstände, Schriftgrössen und Verweise auf nicht definierte --ui-/--brand-Tokens ausserhalb von static/css/tokens.css, gezählt als Zeilen je Datei und Regel. static/css/tailwind.css ist gebauter Output und ausgenommen. Die Zahlen dürfen nur sinken."
+}

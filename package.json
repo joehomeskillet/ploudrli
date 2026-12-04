@@ -6,7 +6,11 @@
   "description": "Frontend unit tests for Ploudrli (derived from Speakr, AGPL-3.0). The browser modules in static/js are tested with Vitest. Vue components are still rendered server-side by Flask and the vendored Vue is loaded at runtime, so this package.json exists only to host dev-time test tooling.",
   "scripts": {
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:design": "vitest run --config tests/design/vitest.config.mjs",
+    "design:lint": "node scripts/design/design-lint.mjs",
+    "design:tokens": "node scripts/design/design-tokens.mjs",
+    "design:audit": "venv/bin/python scripts/design/design_audit.py"
   },
   "devDependencies": {
     "@vitest/coverage-v8": "^2.1.9",
