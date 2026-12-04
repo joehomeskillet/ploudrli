@@ -13,8 +13,8 @@
 | Nächster / vorheriger Treffer im Suchfeld | Enter / Umschalt+Enter |
 | Vollbildmodus des Editors umschalten | Strg+Umschalt+F |
 
-In den Diktatdetails erreichen Sie die Wiedergabeschaltfläche mit Tab und starten oder pausieren mit Enter. Über die fokussierte Zeitleiste springen Sie im Audio. Einen Kontextdialog schließen Sie mit Escape oder der sichtbaren Schaltfläche. Der Fokus kehrt zum Auslöser zurück. Schreibbefehle benötigen einen bearbeitbaren Schreibplatz. Text-Undo und das Rückgängigmachen eines Audioschnitts sind getrennt.
+In den Diktatdetails erreichen Sie die Wiedergabeschaltfläche mit Tab und starten oder pausieren mit Enter. Über die fokussierte Zeitleiste springen Sie im Audio. Einen Kontextdialog schliessen Sie mit Escape oder der sichtbaren Schaltfläche. Der Fokus kehrt zum Auslöser zurück. Schreibbefehle benötigen einen bearbeitbaren Schreibplatz. Text-Undo und das Rückgängigmachen eines Audioschnitts sind getrennt.
 
-Ein Fußpedal im Tastaturmodus sendet Tasten an den fokussierten Browser. Die Zuordnung finden Sie in den [Arbeitsplatzeinstellungen](settings.md). Systemweite Tastenkürzel in anderen Anwendungen gehören nicht zum Webclient.
+Ein Fusspedal im Tastaturmodus sendet Tasten an den fokussierten Browser. Die Zuordnung finden Sie in den [Arbeitsplatzeinstellungen](settings.md). Systemweite Tastenkürzel in anderen Anwendungen gehören nicht zum Webclient.
 
 [Handbuch der Originalversion](https://github.com/murtaza-nasir/speakr/blob/039a19b1f1c7f0ddaeac0a49b806845626f48a6c/docs/user-guide/keyboard-shortcuts.md)

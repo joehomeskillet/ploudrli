@@ -11,8 +11,9 @@ from flask.sessions import SecureCookieSession, SecureCookieSessionInterface
 from sqlalchemy import delete, select, update
 from sqlalchemy.exc import OperationalError
 
+from src.clinic.session_limits import ABSOLUTE_TIMEOUT_SECONDS
 from src.database import db
-from src.services.session_policy import ABSOLUTE_TIMEOUT_SECONDS, LAST_ACTIVITY_KEY
+from src.services.session_policy import LAST_ACTIVITY_KEY
 
 
 class ClinicBrowserSession(db.Model):

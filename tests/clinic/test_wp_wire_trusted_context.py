@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = r'''
 import json, sys, uuid
 from datetime import datetime, timedelta, timezone
+import tests.released_lock
 from src.app import app, db
 from src.init_db import initialize_database
 from src.models import Recording, User

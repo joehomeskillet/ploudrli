@@ -12,7 +12,7 @@ Spätestens 8 Stunden nach der Anmeldung müssen Sie sich neu anmelden, auch wen
 
 Für sensible Kontoaktionen braucht es eine frische Anmeldung. Liegt die Anmeldung länger als fünf Minuten zurück, melden Sie sich ab und wieder an, bevor Sie zum Beispiel ein Passwort ändern oder einen Einmalcode ausstellen. Die genaue Frist für die Verwaltung steht unter [Benutzerverwaltung](../admin-guide/user-management.md).
 
-Unter **Einstellungen → Herkunft der Werte** sehen Sie, welche Werte persönlich, zentral festgelegt oder zentral begrenzt sind. Unter **Fußpedal (Tastaturmodus)** ordnen Sie eine erkannte Taste einer Wiedergabeaktion zu und stellen die Spulzeiten ein. Prüfen Sie die Belegung zuerst mit einem Testdiktat bei fokussiertem Browser. Eine Meldung zum nicht verfügbaren Speicher bedeutet, dass die Einstellung am Arbeitsplatz nicht gesichert wurde.
+Unter **Einstellungen → Herkunft der Werte** sehen Sie, welche Werte persönlich, zentral festgelegt oder zentral begrenzt sind. Unter **Fusspedal (Tastaturmodus)** ordnen Sie eine erkannte Taste einer Wiedergabeaktion zu und stellen die Spulzeiten ein. Prüfen Sie die Belegung zuerst mit einem Testdiktat bei fokussiertem Browser. Eine Meldung zum nicht verfügbaren Speicher bedeutet, dass die Einstellung am Arbeitsplatz nicht gesichert wurde.
 
 Der Bereich für Stimmprofile zeigt je nach Verfügbarkeit Einwilligung und Verlauf. Prüfen Sie die Einwilligung unabhängig von den Diktatrechten. Persönliche Einstellungen erweitern weder die Sicht auf fremde Pools noch das Freigaberecht und wechseln nicht den Erkennungsdienst. Fehlende Kontorechte klären Sie mit der Verwaltung. [Tastaturbedienung](keyboard-shortcuts.md).
 

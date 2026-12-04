@@ -32,12 +32,12 @@ os.environ["SQLALCHEMY_DATABASE_URI"] = (
 # is the one exception; app subprocesses started by tests inherit this flag.
 os.environ["PLOUDRLI_TEST_SQLITE"] = "1"
 # The real upstream lock still lists open pins, so the production profile does
-# not start. Tests of other production behaviour start with a synthetic lock;
-# the refusal itself is tested with a clean environment.
-os.environ["CLINIC_UPSTREAM_LOCK"] = os.path.join(
-    os.path.dirname(os.path.abspath(__file__)),
-    "tests", "clinic", "data", "upstream-lock.synthetic-resolved.json",
-)
+# not start. Tests of other production behaviour use a released stand-in lock
+# (applied below by tests/released_lock.py); the refusal itself is tested with a
+# clean environment. The stand-in is no evidence for any pin.
+os.environ["PYTEST_UPSTREAM_LOCK"] = os.path.join(_TEST_DIR, "upstream-lock.test.json")
+with open(os.environ["PYTEST_UPSTREAM_LOCK"], "w", encoding="utf-8") as _lock:
+    _lock.write('{"status": "all_pins_recorded"}')
 
 # The app os.makedirs(UPLOAD_FOLDER) at import time; default is /data/uploads
 # which isn't writable in CI / outside Docker. Point it at the temp dir.
@@ -97,6 +97,8 @@ os.environ["DISABLE_VOICE_EMBEDDING_CHECK"] = "true"
 os.environ.setdefault("RATELIMIT_ENABLED", "false")
 
 import pytest  # noqa: E402
+
+import tests.released_lock  # noqa: E402,F401
 
 
 def _lift_audit_triggers():
