@@ -1847,6 +1847,11 @@
       "sha256": "bd22586192553b09028f59fbc88a13ec775a295d0b53ff3b99dc6bfb3299d7bf"
     },
     {
+      "path": "planning/wg-alternatives-plan.md",
+      "bytes": 41926,
+      "sha256": "7f8369f0f7ffbb69fddbeef6332f722650fbc438a0a2c6d7c67a4bbbeef6bb2a"
+    },
+    {
       "path": "scripts/Initialize-SuedhangWorkspace.ps1",
       "bytes": 7988,
       "sha256": "896fc934a23985e6e8a2c63961dcddab37cc0da49719d97fd7ff059b7a69662a"
