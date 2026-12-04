@@ -106,6 +106,7 @@ Die Sitzungshärtung hat Betriebsfolgen: Staging braucht `TRUSTED_PROXIES` mit d
 | `feat/d-grk-t05-tco-check` | GRK-T-05: unvollständige Kostensummen gesperrt | 4 bestanden | echte Kosten und Budgetfreigabe |
 | `feat/wg-docx-format` | freigegebene Textformatierung in DOCX-Vorlagen | 43 bestanden; 3240 Frontendtests | Schrift, Grösse, Ausrichtung und Abstand werden nicht übernommen |
 | `feat/wg-pwa-job-nachweis` | Serverauftrag läuft nach Schliessen des Tabs weiter | 16 bestanden | WG-OPS-004; installierte App am Arbeitsplatz |
+| `feat/wg-wp-09-autostart-badge` | Verwalteter Edge-Anmeldestart und persönlicher Arbeitslistenzähler am App-Symbol | 72 gezielte Python- und 3327 Frontendtests bestanden; 83 Import-Agent-Tests unter Linux bestanden | WG-OPS-004 offen; Windows-Anmeldestart, Dienststart und Anzeige am installierten Symbol im Labor prüfen |
 | `feat/wg-original-speichern` | Originalaufnahme am Diktat herunterladen | 20 bestanden | WG-EXP-009 |
 | `feat/wg-tasten-live` | Tastenkürzel «Bindung lösen» im Live-Diktat | auf `92d17244d` 89 bestanden, 1 Fehler in der Aktionsliste; Liste in `607e1cb9f` ergänzt | Nachlauf nicht belegt; WG zu PAR-LIVE-006 und PAR-OPS-003 |
 | `feat/wg-wp-01-bindung-fokus` | WG-WP-01: Webbindung im Browser | Bei aktivem Tab B speichert nur Entwurf A den synthetischen Audioclip und Text. Tastenkürzel, Neubindung und Schliessen geprüft. | WG-LIVE-006: Bindung an fremde Betriebssystemfenster |

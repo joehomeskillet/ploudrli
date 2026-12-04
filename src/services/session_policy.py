@@ -42,6 +42,7 @@ PASSIVE_PATHS = frozenset({
     '/api/notifications/count',
     '/api/recordings/job-queue-status',
     '/api/csrf-token',
+    '/api/clinic/v1/worklist/open-count',
 })
 
 _https_cookie_warned = False

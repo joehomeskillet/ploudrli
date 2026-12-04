@@ -312,6 +312,25 @@ def _explicit_view_reach(actor: int) -> _ViewReach | None:
                       {pool_id: frozenset(authors) for pool_id, authors in pool_authors.items()})
 
 
+def count_open_entries(actor: int) -> int:
+    """Count only the actor's authored or assigned reports that are still open and visible."""
+    item = workflow.ClinicWorkflowDictation
+    candidates = (
+        db.session.query(Recording.id, Recording.user_id)
+        .join(ClinicDictation, ClinicDictation.recording_id == Recording.id)
+        .join(item, item.id == ClinicDictation.id)
+        .filter(
+            ClinicDictation.is_report,
+            ClinicDictation.private_purge_at.is_(None),
+            or_(ClinicDictation.author_user_id == actor, item.assignee_user_id == actor),
+            item.status.not_in((workflow.DONE, workflow.TO_ARCHIVE, workflow.TO_DELETE)),
+        )
+    )
+    subject = policy.build_subject(actor)
+    return sum(policy.decide(subject, 'view', policy.build_facts(rid, owner)).allowed
+               for rid, owner in candidates)
+
+
 def load_entries(actor: int, *, include_own_private: bool = False,
                  include_unassigned_pool: bool = True,
                  include_explicit_scopes: bool = False) -> list[routes_worklist.WorklistEntry]:
