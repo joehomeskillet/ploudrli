@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
-    OutputView,
+    OutputView, TEXT,
     createOutputViewController,
     registerOutputView,
     targetView,
@@ -581,6 +581,22 @@ describe('compose-output', () => {
                 { ...placement, format: 'docx', template_id: 'tpl-1', text_mode: 'formatted' },
             ]);
         });
+    });
+
+    it('explains an open output in plain language before a new file', async () => {
+        const client = fakeClient({
+            targets: ok(TARGETS('r1')),
+            exportResult: fail('conflict', 409, 'RECONCILE_REQUIRED'),
+        });
+        const c = await loaded(client);
+        await c.exportTo('docx');
+        expect(c.results.value.docx).toMatchObject({
+            phase: 'conflict', tone: 'warning', alert: true, job: null, label: TEXT.reconcileFirst,
+        });
+        expect(c.results.value.docx.label).not.toMatch(/veraltet|UNKNOWN|reconcile/i);
+        expect(c.downloadUrl('docx')).toBeNull();
+        await c.exportTo('docx');
+        expect(posts(client).map((p) => p.options.idempotencyKey)).toEqual(['key-1', 'key-2']);
     });
 
     it('takes a new key after a conflict', async () => {

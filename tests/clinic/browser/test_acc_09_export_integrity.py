@@ -1,9 +1,8 @@
 """Export integrity acceptance in one file (T-021, X4-015, X4-016, WB-013, WB-014, WB-016).
 
 Synthetic dictations, a throwaway Flask process, Chromium and the real SQLite
-file. KIS, Office, Philips, pedals and phones are not mocked. Two product gaps
-stay strict xfails: a clipboard UNKNOWN does not block a new file channel, and
-the output screen never opens a browser save picker.
+file. KIS, Office, Philips, pedals and phones are not mocked. One product gap
+stays a strict xfail: the output screen never opens a browser save picker.
 """
 
 from __future__ import annotations
@@ -427,15 +426,6 @@ def test_wb_013_docx_export_evidence_leaves_wg_exp_004_and_bt_exp_004_open(autho
     assert bench["status"] == "not_run"
 
 
-_FILE_CHANNEL_REASON = (
-    "src/clinic/routes_output.py:555 _file_export does not read the clipboard ledger and does not call "
-    "begin_output (src/clinic/output_attempts.py:142 blocks only callers of begin_output). "
-    "Expected: HTTP 409 reconcile unresolved output before delivery while a clipboard attempt is UNKNOWN. "
-    "Actual: POST docx returns 201 ready."
-)
-
-
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=_FILE_CHANNEL_REASON)
 def test_x4_015_unknown_blocks_a_new_file_channel(author_page, acc09):
     """X4-015 / PAR-EXP-001: an unresolved clipboard attempt must block a new file channel."""
     page, base = author_page, acc09["base"]

@@ -94,6 +94,7 @@ export const TEXT = Object.freeze({
     loadingDetails: 'Vorlagendetails werden geladen …',
     templatesUnavailable: 'Vorlagen konnten nicht geladen werden. Ausgabe ohne Vorlage weiterhin möglich.',
     previousDownload: 'Vorherige Datei öffnen (Stand davor)',
+    reconcileFirst: 'Eine frühere Ausgabe ist noch nicht abgeschlossen. Bitte prüfen Sie diese zuerst. Danach können Sie die Datei erzeugen.',
 });
 
 export const TARGET_LABELS = Object.freeze({
@@ -147,9 +148,17 @@ const TEMPLATE_ERRORS = Object.freeze({
 const LOCAL_CSS_ID = 'clinic-v8-output-local';
 const LOCAL_CSS = `
 .v8-ui .clinic-output-view :is(select,button,.button,input[type="checkbox"]){min-height:48px}
-.v8-ui .clinic-output-view :is(button,.button){white-space:nowrap}
-.v8-ui .clinic-output-view .out-template-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-top:8px;min-width:180px}
+.v8-ui .clinic-output-view :is(button,.button){white-space:normal}
+.v8-ui .clinic-output-view .out-template-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:8px;margin-top:8px;min-width:0}
 .v8-ui .clinic-output-view .out-template-fields .field{margin:0;min-width:0}
+.v8-ui .clinic-output-view .table-wrap{max-width:100%}
+.v8-ui .clinic-output-view .out-alert{margin-top:8px}
+@media (max-width: 480px) {
+  .v8-ui .clinic-output-view .table-wrap :is(table,tbody,tr,td){display:block;width:100%}
+  .v8-ui .clinic-output-view .table-wrap thead{display:none}
+  .v8-ui .clinic-output-view .table-wrap td{border-bottom:0;padding-bottom:0}
+  .v8-ui .clinic-output-view .table-wrap tr{padding-bottom:12px;border-bottom:1px solid var(--line)}
+}
 `;
 
 function ensureLocalCss() {
@@ -554,6 +563,9 @@ export function createOutputViewController(options) {
         if (templateId && res.code === 'EXPORT_REFUSED') {
             return { label: TEMPLATE_ERRORS.refused, surface: 'error', alert: true };
         }
+        if (res.code === 'RECONCILE_REQUIRED') {
+            return { label: TEXT.reconcileFirst, surface: 'warning', alert: true };
+        }
         const f = FAILURES[res.outcome] || FAILURES.UNKNOWN;
         return { label: f.label, surface: f.surface, alert: false };
     }
@@ -796,10 +808,7 @@ export const OutputView = {
                 <td>
                   <span v-if="!t.available" class="tag wait" style="white-space: normal" data-testid="unavailable">{{ t.reason }}</span>
                   <span v-if="c.placementUnconfirmed(t.id)" class="tag wait" role="status" style="white-space: normal">{{ TEXT.placementUnknown }}</span>
-                  <div v-else-if="c.results.value[t.id]?.alert" class="note burgundy" role="alert" data-testid="target-error"
-                       :data-phase="c.results.value[t.id].phase"
-                       :style="{ marginTop: 0, backgroundColor: c.results.value[t.id].surface.background, color: c.results.value[t.id].surface.color, borderColor: c.results.value[t.id].surface.border }">{{ c.results.value[t.id].label }}</div>
-                  <span v-else-if="c.results.value[t.id]" class="tag dot" :class="tagClass(c.results.value[t.id])" role="status" aria-live="polite"
+                  <span v-else-if="c.results.value[t.id] && !c.results.value[t.id].alert" class="tag dot" :class="tagClass(c.results.value[t.id])" role="status" aria-live="polite"
                         style="white-space: normal; overflow-wrap: anywhere" :data-phase="c.results.value[t.id].phase">{{ c.results.value[t.id].label }}</span>
                   <p v-if="!c.destination.value && c.previousDownloads.value[t.id]" class="hint" style="margin: 6px 0 0">
                     <a :href="c.previousDownloads.value[t.id].url" download>{{ c.previousDownloads.value[t.id].label }}</a>
@@ -819,6 +828,10 @@ export const OutputView = {
           </table>
         </div>
         <p v-else-if="c.releasedRevisionId.value" class="empty">{{ TEXT.empty }}</p>
+        <div v-for="t in c.targets.value.filter((x) => x.channel === 'file' && c.results.value[x.id]?.alert)" :key="'alert-' + t.id"
+             class="note burgundy out-alert" role="alert" data-testid="target-error" :data-target="t.id"
+             :data-phase="c.results.value[t.id].phase"
+             :style="{ overflowWrap: 'break-word', backgroundColor: c.results.value[t.id].surface.background, color: c.results.value[t.id].surface.color, borderColor: c.results.value[t.id].surface.border }">{{ c.results.value[t.id].label }}</div>
         <div v-if="c.releasedRevisionId.value && c.targets.value.some((t) => t.id === 'kis')" class="actions" style="margin-top: 14px">
           <label class="actions" style="min-height: 48px; cursor: pointer">
             <input type="checkbox" :checked="c.selected.value.includes('kis')" @change="c.toggleTarget('kis', $event.target.checked)">
