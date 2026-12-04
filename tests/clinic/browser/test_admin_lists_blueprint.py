@@ -27,7 +27,7 @@ def test_admin_vocabulary_create_search_and_retry(browser, app_base, role_states
         expect(search).to_have_value("nicht vorhanden")
         expect(view.get_by_test_id("empty")).to_contain_text("Keine Wörter für diese Filter")
         page.goto(app_base + "/admin#/benutzer")
-        expect(page.get_by_role("heading", name="Benutzer und Rollen")).to_be_visible()
+        expect(page.get_by_role("heading", name="Benutzer", exact=True)).to_be_visible()
         page.go_back()
         expect(search).to_have_value("nicht vorhanden")
         expect(view.get_by_test_id("empty")).to_contain_text("Keine Wörter für diese Filter")

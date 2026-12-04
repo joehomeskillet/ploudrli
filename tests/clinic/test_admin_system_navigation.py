@@ -73,6 +73,28 @@ def test_team_admin_cannot_open_native_system_hash(live_server, browser):
     assert page.request.get(base + "/admin/audit-log").status == 403
 
 
+def test_settings_editor_closes_only_after_discarding_during_navigation(live_server, browser):
+    base, _ = live_server
+    page, errors = _login(browser, base, ADMIN_EMAIL)
+    settings_url = base + "/admin#/system/einstellungen"
+    page.goto(settings_url)
+    page.locator("button").filter(has=page.locator(".fa-edit")).first.click()
+    editor = page.locator(".modal-overlay")
+    value = editor.locator('input[type="number"]').first
+    value.fill("17")
+
+    page.evaluate("window.location.hash = '#/benutzer'")
+    page.get_by_role("button", name="Weiter bearbeiten", exact=True).click()
+    page.wait_for_url(settings_url)
+    expect(value).to_have_value("17")
+
+    page.evaluate("window.location.hash = '#/benutzer'")
+    page.get_by_role("button", name="Änderungen verwerfen", exact=True).click()
+    expect(page.get_by_role("heading", name="Benutzer", exact=True)).to_be_visible()
+    expect(editor).to_be_hidden()
+    assert not errors, errors
+
+
 def test_system_hash_changed_while_capabilities_are_loading(live_server, browser):
     base, _ = live_server
     page, errors = _login(browser, base, ADMIN_EMAIL)

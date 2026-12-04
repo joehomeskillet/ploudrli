@@ -1036,6 +1036,7 @@
                             confirmLabel: 'Änderungen verwerfen', cancelLabel: 'Weiter bearbeiten', danger: true,
                         });
                         if (!discard) return false;
+                        showEditSettingModal.value = false;
                     }
                     return typeof window.__ploudrliFormLeave === 'function' ? window.__ploudrliFormLeave() : true;
                 };
