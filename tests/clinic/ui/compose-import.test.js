@@ -229,8 +229,8 @@ describe('import view composition', () => {
         expect(calls(client, '/imports/firmware')).toEqual([['/imports/firmware', { method: 'GET' }]]);
         expect(c.state.firmware).toEqual({ catalog: FIRMWARE_CATALOG, reports: FIRMWARE_REPORTS });
         expect(FIRMWARE_REPORTS.map((row) => c.firmwareStatusView(row.comparison_status).label))
-            .toEqual(['Aktuell', 'Älter', 'Unbekannt']);
-        expect(c.firmwareStatusView('newer').label).toBe('Aktuell');
+            .toEqual(['Gleich', 'Älter', 'Unbekannt']);
+        expect(c.firmwareStatusView('newer').label).toBe('Neuer');
         expect(c.firmwareStatusView().label).toBe('Unbekannt');
         expect(c.firmwareStatusView('constructor').label).toBe('Unbekannt');
         expect(c.text.firmwareBlocked).toBe('Die Gerätesoftware kann hier nicht aktualisiert werden.');
