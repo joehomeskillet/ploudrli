@@ -71,7 +71,7 @@ describe('device admin helpers', () => {
         const built = settingsFromDraft({ name: 'Station', authors: 'AB, CD', defaultAuthor: 'AB', encryption: true, minutes: 10 });
         expect(built.settings).toEqual({
             author_list: { authors: ['AB', 'CD'], default: 'AB' },
-            recording_encryption: { enabled: true },
+            recording_encryption: { enabled: false },
             power_saving: { standby_after_minutes: 10 },
         });
         expect(settingsFromDraft({ name: '', authors: 'AB', defaultAuthor: '', encryption: false, minutes: 15 }).error).toMatch(/Namen/);
@@ -104,8 +104,9 @@ describe('device admin controller', () => {
             }),
         };
         const adminClient = { request: vi.fn(async () => ok({ users: [
-            { id: 7, username: 'anna', status: 'active' },
-            { id: 9, username: 'weg', status: 'disabled' },
+            { id: 7, username: 'anna', name: 'Anna Beispiel', status: 'active' },
+            { id: 8, username: 'bn', name: 'Benno Beispiel', status: 'active' },
+            { id: 9, username: 'weg', name: 'Gesperrt Beispiel', status: 'disabled' },
         ] })) };
         const c = createDevicesController({ client, adminClient, reactive: (value) => value });
         return { c, requests, adminClient };
@@ -149,10 +150,14 @@ describe('device admin controller', () => {
         });
         await c.load();
         await c.openDevice('known');
-        expect(c.state.users.map((user) => user.username)).toEqual(['anna']);
-        c.toggleUser(7);
+        expect(c.state.users.map((user) => user.id)).toEqual([7, 8]);
+        c.state.userQuery = ' ANNA BEISPIEL ';
+        expect(c.userChoices).toEqual([{ id: 7, name: 'Anna Beispiel' }]);
+        c.state.userChoice = 7;
+        c.chooseUser();
         c.askAssign();
         expect(c.state.dialog.text).toMatch(/keine zusätzlichen Rechte/);
+        expect(c.state.dialog.text).toContain('Anna Beispiel');
         expect(requests.some((call) => (call.opts || {}).method === 'PUT')).toBe(false);
         await c.confirmDialog();
         const put = requests.find((call) => (call.opts || {}).method === 'PUT');
@@ -187,6 +192,26 @@ describe('device admin controller', () => {
         expect(patch.opts.body).toEqual({ profile_id: 'p1' });
         expect(requests.some((call) => String(call.path).includes('/jobs'))).toBe(false);
     });
+
+    it('offers to save an older preset with the fixed encryption setting', async () => {
+        const settings = {
+            author_list: { authors: ['AB'], default: 'AB' },
+            recording_encryption: { enabled: true },
+            power_saving: { standby_after_minutes: 15 },
+        };
+        const detail = device({ device_id: 'known', profile_id: 'p1', desired: { name: 'Station', revision: 2, settings } });
+        const { c, requests } = harness((path) => path === '/admin/clinic/devices' ? list() : ok(detail));
+        await c.load();
+        await c.openDevice('known');
+        expect(c.profileDirty).toBe(true);
+        c.askProfile();
+        await c.confirmDialog();
+        const put = requests.find((call) => call.opts?.method === 'PUT');
+        expect(put.path).toBe('/admin/clinic/devices/profiles/p1');
+        expect(put.opts.body).toEqual({
+            expected_revision: 2, name: 'Station', settings: { ...settings, recording_encryption: { enabled: false } },
+        });
+    });
 });
 
 describe('device admin view contract', () => {
@@ -203,7 +228,8 @@ describe('device admin view contract', () => {
         expect(filterDevices([matching, mismatch], '', true)).toEqual([mismatch]);
         expect(authorMismatchText(mismatch)).toBe('Das Gerät meldet «CD». Zugeordnet ist «AB».');
         expect(authorMismatchText(device({ author_mismatch: true, reported_author: 'CD' }))).toContain('kein Kürzel');
-        expect(DEVICES_TEMPLATE).toContain('class="panel oc-save-dialog"');
+        expect(DEVICES_TEMPLATE).toContain('<dialog ref="dlg" class="clinic-dialog"');
+        expect(DEVICES_TEMPLATE).not.toContain('oc-save-dialog');
         expect(DEVICES_TEMPLATE).not.toMatch(/PIN|pin_lock|Einstellungen übertragen/);
         expect(source()).not.toMatch(/PIN|pin_lock/);
         expect(DEVICES_TEMPLATE).not.toContain('role="tab"');
