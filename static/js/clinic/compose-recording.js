@@ -2325,7 +2325,7 @@ export const RecordingView = {
             player: props.player,
             authorized,
             hid: globalThis.navigator?.hid,
-            usesTouch: () => coarsePointer?.matches,
+            usesTouch: () => Boolean(props.recorderOnly || mediaRecorderOnly.value || coarsePointer?.matches),
             focusedRecordingType: () => root.value?.querySelector('[data-recording-type]:focus:enabled')?.dataset.recordingType,
             microphone: props.microphone,
             recorderOnly: () => recorderOnly.value,
@@ -2361,9 +2361,11 @@ export const RecordingView = {
                 busy: phase === 'sending' || model.mobileCompletion && !model.canStartAnother || model.phase === 'submitting',
                 privateTake: model.privateTake,
                 recordingType: model.recordingType,
+                canSend: stopActionLabel(model) === 'Beenden und senden',
             });
         });
         coarsePointer?.addEventListener('change', c.handmic.sync);
+        V.watch?.(mediaRecorderOnly, () => c.handmic.sync());
         V.watch?.(() => props.active, (active) => {
             if (active === false) c.machine.pauseActiveMedia(c.machine.getState().phase);
             c.handmic.sync();

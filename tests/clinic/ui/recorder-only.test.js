@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { loadOpenRecordings, recorderOnlyView, watchRecorderOnly } from '../../../static/js/clinic/recorder-only.js';
+import {
+    OPEN_LIST_EMPTY, OPEN_LIST_FAILED, OPEN_LIST_LOADING, loadOpenRecordings, openListMessage, recorderOnlyView,
+    watchRecorderOnly,
+} from '../../../static/js/clinic/recorder-only.js';
 
 describe('clinic recorder-only mode', () => {
     it('limits recorder-only mode to narrow viewports and coarse pointers', () => {
@@ -55,8 +58,28 @@ describe('clinic recorder-only mode', () => {
             expect(row.saved).toBe(true);
             expect(row.when).toBe('09:00');
             expect(row.duration).toBe('');
-            expect(row.facts).toBe('Uhrzeit 09:00');
+            expect(row.facts).toBe('Gestartet 08:59 · ' + prefix + ' 09:00');
         });
+
+    it('keeps one clock when the title minute and the list minute match', async () => {
+        const item = { dictation_id: 'mine', dictated_by: { id: 12 }, workflow_status: 'neu_angelegt',
+            recording_type: 'notiz', own_title: 'Diktat 04.12.2026 09:00', day: '2026-12-04',
+            sort_time: '2026-12-04T08:00:00Z', time_source: 'created', duration_ms: 5000 };
+        const request = vi.fn().mockResolvedValue({ outcome: 'ok', data: { items: [item] } });
+        const [row] = await loadOpenRecordings({ request }, 12, () => true);
+        expect(row.when).toBe('09:00');
+        expect(row.facts).toBe('Dauer 00:05');
+    });
+
+    it('shows the loading sentence only while nothing is on screen yet', () => {
+        expect(openListMessage({ phase: 'loading', count: 0, blocked: false })).toBe(OPEN_LIST_LOADING);
+        expect(openListMessage({ phase: 'loading', count: 2, blocked: false })).toBe('');
+        expect(openListMessage({ phase: 'loading', count: 0, blocked: true })).toBe('');
+        expect(openListMessage({ phase: 'ready', count: 0, blocked: false })).toBe(OPEN_LIST_EMPTY);
+        expect(openListMessage({ phase: 'ready', count: 1, blocked: false })).toBe('');
+        expect(openListMessage({ phase: 'ready', count: 0, blocked: true })).toBe('');
+        expect(openListMessage({ phase: 'error', count: 0, blocked: false })).toBe(OPEN_LIST_FAILED);
+    });
 
     it('keeps an open report unsaved and shows clock and duration', async () => {
         const item = { dictation_id: 'mine', dictated_by: { id: 12 }, workflow_status: 'neu_angelegt',

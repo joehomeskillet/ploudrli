@@ -2,6 +2,7 @@
 and the phone saved screen that waits for it."""
 
 import json
+from pathlib import Path
 
 import pytest
 from playwright.sync_api import expect, sync_playwright
@@ -92,15 +93,15 @@ MOUNT_SAVED = """async (responses) => {
     const host = document.createElement('main');
     host.id = 'saved-summary-test';
     host.className = 'v8-ui';
-    host.style.cssText = 'position:fixed;inset:0;z-index:2147483000;overflow:auto;'
-        + 'background:var(--brand-canvas);color:var(--ui-text);padding:var(--ui-space-4)';
+    host.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;overflow:hidden;'
+        + 'background:var(--brand-canvas);color:var(--ui-text)';
     document.body.append(host);
     const app = createApp(defineComponent({ components: { SavedSummary }, setup: () => ({ client }),
-        template: `<div class="recorder-complete"><h1>Aufnahme gespeichert</h1>
+        template: `<section class="clinic-recording-view ploudrli-recorder v8-page"><div class="recorder-complete"><h1>Aufnahme gespeichert</h1>
                    <SavedSummary :client="client" dictation-id="dict-1" />
                    <div class="recorder-complete-actions">
                      <button type="button" class="button recorder-primary">Weitere Aufnahme starten</button>
-                   </div></div>` }));
+                   </div></div></section>` }));
     app.mount(host);
     window.savedFixture = { calls, unmount: () => app.unmount() };
 }"""
@@ -108,7 +109,51 @@ MOUNT_SAVED = """async (responses) => {
 WAITING = {'outcome': 'ok', 'data': {'status': 'waiting_for_transcription', 'text': None, 'may_generate': False}}
 QUEUED = {'outcome': 'ok', 'data': {'status': 'queued', 'text': None, 'may_generate': False}}
 READY = {'outcome': 'ok', 'data': {'status': 'ready', 'may_generate': False,
-                                   'text': '### Anlass\n\n- **Synthetischer** Termin\n\n<em>Nur Text</em>'}}
+                                   'text': '### Anlass\n\n- **Synthetischer** Termin\n\n<em>Nur Text</em>\n\n'
+                                           + '\n\n'.join(
+                                               f'Absatz {number}. Der Text bleibt lesbar und liegt vor der nächsten Aktion.'
+                                               for number in range(1, 41))}}
+
+SHOTS = Path(__file__).resolve().parents[2] / '.wp' / 'shots'
+
+# The follow-up stays in the reading order: no line of the summary intersects the button,
+# the button follows the text, and the shell can scroll it into view.
+SAVED_LAYOUT = """() => {
+    const host = document.getElementById('saved-summary-test');
+    const section = host.querySelector('.ploudrli-recorder');
+    const scroller = [section, host].find((el) => el && el.scrollHeight > el.clientHeight + 2) || section || host;
+    const button = host.querySelector('.recorder-complete-actions button');
+    const actions = host.querySelector('.recorder-complete-actions');
+    const summary = host.querySelector('[data-testid=saved-summary]');
+    const texts = [...summary.querySelectorAll('h2, p, li')];
+    const hits = [];
+    const max = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+    const overlaps = (a, b) => a.bottom > b.top + 1 && a.top < b.bottom - 1 && a.right > b.left + 1 && a.left < b.right - 1;
+    for (const fraction of [0, 0.25, 0.5, 0.75, 1]) {
+        scroller.scrollTop = fraction * max;
+        const box = button.getBoundingClientRect();
+        for (const node of texts) {
+            const rect = node.getBoundingClientRect();
+            if (rect.width < 1 || rect.height < 1) continue;
+            if (overlaps(rect, box)) hits.push((node.textContent || '').slice(0, 48));
+        }
+    }
+    button.scrollIntoView({ block: 'nearest' });
+    const box = button.getBoundingClientRect();
+    const frame = scroller.getBoundingClientRect();
+    button.focus({ focusVisible: true });
+    const focus = getComputedStyle(button);
+    return {
+        hits,
+        height: box.height,
+        position: getComputedStyle(actions).position,
+        overflow: host.scrollWidth <= host.clientWidth + 1 && scroller.scrollWidth <= scroller.clientWidth + 1,
+        buttonAfter: Boolean(summary.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING),
+        reachable: box.height >= 48 && box.top >= frame.top - 1 && box.bottom <= frame.bottom + 1,
+        outline: focus.outlineStyle,
+        outlineWidth: parseFloat(focus.outlineWidth) || 0,
+    };
+}"""
 
 
 def _phone(browser, base):
@@ -142,6 +187,25 @@ def test_phone_saved_screen_waits_for_summary_then_shows_it(live_server):
             assert card.evaluate('e => e.getBoundingClientRect().right <= innerWidth && e.scrollWidth <= e.clientWidth')
             assert page.get_by_role('button', name='Weitere Aufnahme starten').evaluate(
                 'e => e.getBoundingClientRect().height >= 48')
+            SHOTS.mkdir(parents=True, exist_ok=True)
+            for width, height, font, name in (
+                (390, 844, '100%', 'saved-390x844-100.png'),
+                (390, 844, '200%', 'saved-390x844-200.png'),
+                (320, 640, '100%', 'saved-320x640-100.png'),
+                (320, 640, '200%', 'saved-320x640-200.png'),
+                (1440, 900, '100%', 'saved-1440x900-100.png'),
+            ):
+                page.set_viewport_size({'width': width, 'height': height})
+                page.evaluate('(font) => { document.documentElement.style.fontSize = font; }', font)
+                layout = page.evaluate(SAVED_LAYOUT)
+                page.screenshot(path=str(SHOTS / name))
+                assert layout['hits'] == [], (name, layout)
+                assert layout['height'] >= 48, (name, layout)
+                assert layout['position'] not in ('sticky', 'fixed'), (name, layout)
+                assert layout['overflow'], (name, layout)
+                assert layout['buttonAfter'], (name, layout)
+                assert layout['reachable'], (name, layout)
+                assert layout['outline'] != 'none' and layout['outlineWidth'] >= 3, (name, layout)
             page.evaluate('window.savedFixture.unmount()')
             page.clock.run_for(20_000)
             assert len(page.evaluate('window.savedFixture.calls')) == 3

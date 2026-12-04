@@ -244,7 +244,9 @@
                             <p v-if="clinicOffline?.controller.state.drafts.length"
                                role="status" class="mt-2" data-testid="clinic-recovery-notice" v-text="clinicOffline.controller.state.notice"></p>
                             <p v-if="clinicRecoveryMessage" role="status" v-text="clinicRecoveryMessage"></p>
-                            <p v-if="clinicOpenRecordingMessage && ((!clinicRecorderTake && !clinicInterrupted && !clinicOffline?.controller.state.drafts.length) || clinicOpenRecordingMessage !== 'Keine offenen Aufnahmen.')"
+                            <p v-if="clinicOpenRecordingMessage === 'Offene Aufnahmen werden geladen …' && !clinicOpenRecordings.length && !clinicRecorderTake && !clinicInterrupted && !(clinicOffline && clinicOffline.controller.state.drafts.length)"
+                               role="status" class="mt-2">Offene Aufnahmen werden geladen …</p>
+                            <p v-else-if="clinicOpenRecordingMessage && clinicOpenRecordingMessage !== 'Offene Aufnahmen werden geladen …' && ((!clinicRecorderTake && !clinicInterrupted && !clinicOffline?.controller.state.drafts.length) || clinicOpenRecordingMessage !== 'Keine offenen Aufnahmen.')"
                                role="status" class="mt-2" v-text="clinicOpenRecordingMessage"></p>
                             <p v-if="!clinicOpenRecordingMessage && !clinicRecorderTake && !clinicInterrupted && !(clinicOffline && clinicOffline.controller.state.drafts.length) && clinicOpenRecordings && clinicOpenRecordings.length && !clinicOpenRecordings.some(row => !row.saved)"
                                role="status" class="mt-2">Keine offenen Aufnahmen.</p>
