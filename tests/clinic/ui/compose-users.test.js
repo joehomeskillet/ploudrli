@@ -60,7 +60,7 @@ describe('users view composition', () => {
     });
 
     it('has german sections as in the page spec and no tab roles without arrow keys', () => {
-        expect(SECTIONS.map((s) => s.label)).toEqual(['Konten', 'Poolbezüge', 'Fachrechte']);
+        expect(SECTIONS.map((s) => s.label)).toEqual(['Konten', 'Zuordnung zu Sekretariaten', 'Fachrechte']);
         expect(USERS_TEMPLATE).toContain('aria-current');
         expect(USERS_TEMPLATE).not.toContain('role="tab"');
     });

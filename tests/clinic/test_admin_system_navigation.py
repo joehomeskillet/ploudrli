@@ -118,6 +118,27 @@ def test_account_form_has_one_primary_action(live_server, browser):
     users.get_by_role("button", name="Abbrechen", exact=True).click()
     expect(primary).to_have_text(["Konto anlegen"])
 
+def test_new_account_is_its_own_view(live_server, browser):
+    base, _ = live_server
+    page, _ = _login(browser, base, ADMIN_EMAIL)
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.goto(base + "/admin#/benutzer")
+    users = page.get_by_test_id("clinic-users-view")
+    table = users.get_by_role("table", name="Konten", exact=True)
+    expect(table).to_be_visible()
+
+    users.get_by_role("button", name="Konto anlegen", exact=True).click()
+    expect(users.get_by_role("form", name="Neues Konto")).to_be_in_viewport()
+    expect(table).to_be_hidden()
+    expect(users.get_by_role("searchbox")).to_be_hidden()
+    expect(users.get_by_test_id("user-stats")).to_be_hidden()
+
+    users.get_by_role("button", name="Abbrechen", exact=True).click()
+    expect(table).to_be_visible()
+    users.get_by_role("button", name="Bearbeiten: ").first.click()
+    expect(table).to_be_visible()
+
+
 @pytest.mark.parametrize("width,height", [(1440, 900)])
 def test_account_actions_and_active_pool_group_have_clear_context(live_server, browser, width, height):
     base, _ = live_server

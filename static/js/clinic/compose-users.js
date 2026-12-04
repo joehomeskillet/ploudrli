@@ -12,7 +12,7 @@
  * whose request() reaches /admin/users; it defaults to `client`.
  *
  * Sections: Konten (accounts-ui panel, incl. the rule that an admin account gets no
- * recovery code), Poolbezüge (memberships per user, derived from GET /pools via
+ * recovery code), Zuordnung zu Sekretariaten (memberships per user, derived from GET /pools via
  * pools-ui), Fachrechte (grants-ui for the selected user, with the admin client so
  * authors and exclusions are chosen by name). Identity roles confer no
  * dictation access; the server decides every write. A 403 on the account list
@@ -29,11 +29,11 @@ import { surfaceFor } from './tokens.js';
 
 export const SECTIONS = Object.freeze([
     Object.freeze({ id: 'accounts', label: 'Konten' }),
-    Object.freeze({ id: 'pools', label: 'Poolbezüge' }),
+    Object.freeze({ id: 'pools', label: 'Zuordnung zu Sekretariaten' }),
     Object.freeze({ id: 'grants', label: 'Fachrechte' }),
 ]);
 
-const STATISTICS_SECTION = Object.freeze({ id: 'statistics', label: 'Statistikzugriff' });
+const STATISTICS_SECTION = Object.freeze({ id: 'statistics', label: 'Statistik' });
 const ADMIN_SECTIONS = Object.freeze([...SECTIONS, STATISTICS_SECTION]);
 
 export const LABELS = Object.freeze({

@@ -83,7 +83,7 @@ def _open_grants(page, base, account=READER_NAME):
     expect(view.get_by_role("heading", name="Benutzer und Rollen", exact=True)).to_be_visible(
         timeout=support.SHOW_TIMEOUT_MS
     )
-    view.get_by_role("button", name="Statistikzugriff", exact=True).click()
+    view.get_by_role("button", name="Statistik", exact=True).click()
     user_id, = view.locator("#usr-pick").select_option(label=account, timeout=support.SHOW_TIMEOUT_MS)
     panel = view.get_by_test_id("statistics-grants")
     expect(panel).to_be_visible()

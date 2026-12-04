@@ -512,6 +512,12 @@
     color: var(--text-primary);
 }
 .cadm .clinic-users-view .tabs .btn--ghost[aria-current="true"] { border-color: var(--border-accent); }
+/* A new account is its own view: only the form and its messages remain.
+   The edit form is told apart by its note field, which the create form does not have. */
+.cadm .clinic-users-view .cadm-panel:has(#acc-username):not(:has(#acc-account-note)) > :not(.cadm-editor, .banner, .sr-only),
+.cadm .clinic-users-view:has(#acc-username):not(:has(#acc-account-note)) :is(.cadm-login-shortcut, .cadm-account-summary.stats) {
+    display: none;
+}
 .cadm .pagehead .subline, .cadm .v8-admin-page .result-count { color: var(--muted); }
 .cadm .v8-admin-page .filterbar .tool-wrap > .icon-button {
     color: var(--v8-text-2);
