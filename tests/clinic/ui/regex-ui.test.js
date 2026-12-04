@@ -234,4 +234,17 @@ describe('regex ui component', () => {
         expect(component.template).toContain("manageRules ? 'btn--ghost' : 'btn--primary'");
         expect(component.template).toContain("model.state.phase !== 'previewing'");
     });
+
+    it('places the rule form in a dialog with one trigger, cancel logic and kept tabs', () => {
+        const component = createRegexRulesComponent({ reactive: (x) => x });
+        const dialog = component.template.match(/<dialog[\s\S]*?<\/dialog>/)[0];
+        expect(dialog).toContain('class="clinic-dialog clinic-dialog--wide"');
+        expect(dialog).toContain('@cancel.prevent="cancelRuleDialog()"');
+        expect(dialog).toContain('<regex-rule-fields');
+        expect(dialog).toContain('Regel speichern');
+        expect(dialog).toContain('class="button accent"');
+        expect(component.template.split('data-testid="regex-add-rule"')).toHaveLength(2);
+        expect(component.template).toContain('data-testid="regex-views"');
+        expect(component.template).not.toContain('Entwurf verwerfen</button>');
+    });
 });

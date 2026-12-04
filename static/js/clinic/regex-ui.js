@@ -14,6 +14,7 @@
 
 import { surfaceFor } from './tokens.js';
 import { createAdminShellComponents } from './admin-shell.js';
+import { useAdminFormDialog } from './admin-list.js';
 import { confirmDialog } from '../modules/utils/dialogs.js';
 
 const PREVIEW_PATH = '/regex/preview';
@@ -364,6 +365,44 @@ function style(surface) {
     };
 }
 
+const RegexRuleFields = {
+    name: 'RegexRuleFields',
+    props: { model: { type: Object, required: true }, rule: { type: Object, required: true }, i: { type: Number, required: true }, manageRules: Boolean },
+    setup() {
+        return { MANAGE_TEXT, TARGET_LABELS, EDIT_TARGETS };
+    },
+    template: `
+    <div class="regex-rule-fields grid gap-3 sm:grid-cols-2">
+      <label>
+        <span class="mb-1 block text-sm font-medium text-ui-text">{{ model.label('name') }}</span>
+        <input type="text" class="field" maxlength="128" :value="rule.name" @input="model.setRule(i, 'name', $event.target.value)">
+      </label>
+      <label>
+        <span class="mb-1 block text-sm font-medium text-ui-text">{{ manageRules ? 'Suchmuster' : model.label('pattern') }}</span>
+        <input type="text" class="field font-mono" required maxlength="256" spellcheck="false" :aria-invalid="model.state.failure?.ruleKey === rule.key && model.state.failure?.key === 'invalidRule' ? 'true' : null" :aria-describedby="model.state.failure?.ruleKey === rule.key && model.state.failure?.key === 'invalidRule' ? 'clinic-regex-failure' : null" :value="rule.pattern" @input="model.setRule(i, 'pattern', $event.target.value)">
+      </label>
+      <label>
+        <span class="mb-1 block text-sm font-medium text-ui-text">{{ model.label('target') }}</span>
+        <select class="field" required :value="rule.target_field" @change="model.setRule(i, 'target_field', $event.target.value)">
+          <option value="" disabled>Feld auswählen</option>
+          <option v-if="rule.target_field && !EDIT_TARGETS.includes(rule.target_field)" :value="rule.target_field">{{ TARGET_LABELS[rule.target_field] }}</option>
+          <option v-for="target in EDIT_TARGETS" :key="target" :value="target">{{ TARGET_LABELS[target] }}</option>
+        </select>
+      </label>
+      <label>
+        <span class="mb-1 block text-sm font-medium text-ui-text">{{ manageRules ? 'Text einsetzen (optional)' : model.label('replacement') }}</span>
+        <input type="text" class="field font-mono" maxlength="256" :value="rule.replacement" @input="model.setRule(i, 'replacement', $event.target.value)">
+      </label>
+    </div>
+    <details v-if="manageRules" class="mt-3">
+      <summary class="cursor-pointer">{{ MANAGE_TEXT.range }}</summary>
+      <label class="mt-2">
+        <span class="mb-1 block text-sm font-medium text-ui-text">Zeichen ab Textanfang (1 bis 10’000)</span>
+        <input type="number" class="field" min="1" max="10000" step="1" required :value="rule.max_input_length || ''" @input="model.setRule(i, 'max_input_length', $event.target.value)">
+      </label>
+    </details>`,
+};
+
 /**
  * Vue component factory (Vue 3 global build or module passed in).
  * Props: client, dictationId, currentFields, t. Emits "applied" with the server result.
@@ -379,7 +418,7 @@ export function createRegexRulesComponent(Vue) {
             t: { type: Function, default: null },
         },
         emits: ['applied'],
-        components: { AdminPageHeader: createAdminShellComponents(Vue).AdminPageHeader },
+        components: { AdminPageHeader: createAdminShellComponents(Vue).AdminPageHeader, RegexRuleFields },
         setup(props, ctx) {
             const model = createRegexRulesModel(props.client, {
                 get dictationId() { return props.dictationId; },
@@ -419,6 +458,45 @@ export function createRegexRulesComponent(Vue) {
                 const at = model.state.rules.indexOf(rule);
                 if (at >= 0) model.removeRule(at);
             }
+            // Rule form as dialog (Owner 2026-12-04): editKey names the rule shown in the dialog.
+            const editKey = Vue.ref(null);
+            const editIndex = () => model.state.rules.findIndex((rule) => rule.key === editKey.value);
+            const dialogOpen = () => props.manageRules && editKey.value !== null && editIndex() >= 0;
+            const editRule = Vue.computed(() => model.state.rules[editIndex()] || null);
+            async function cancelEdit() {
+                const at = editIndex();
+                if (at < 0) { editKey.value = null; return; }
+                const rule = model.state.rules[at];
+                if (!rule.id) {
+                    await discardDraft(at);
+                    if (editIndex() < 0) editKey.value = null;
+                    return;
+                }
+                if (!model.isSaved(rule)) {
+                    if (!await confirmDialog({
+                        title: 'Änderungen verwerfen', message: 'Die ungespeicherten Änderungen an dieser Regel verwerfen?',
+                        confirmLabel: 'Verwerfen', cancelLabel: 'Abbrechen', danger: true,
+                    })) return;
+                    const now = model.state.rules.indexOf(rule);
+                    const saved = model.state.savedRules.find((entry) => entry.id === rule.id);
+                    if (now >= 0 && saved) model.state.rules[now] = { ...saved, key: rule.key };
+                }
+                editKey.value = null;
+            }
+            const { dialog: ruleDialog, cancel: cancelRuleDialog } = useAdminFormDialog(Vue, dialogOpen, cancelEdit);
+            function onAdd() {
+                const before = model.state.rules.length;
+                model.addRule();
+                if (model.state.rules.length > before) editKey.value = model.state.rules[model.state.rules.length - 1].key;
+            }
+            function openEdit(rule) { editKey.value = rule.key; }
+            async function saveEdit() {
+                const at = editIndex();
+                if (at < 0) return;
+                await model.saveRule(at);
+                const now = model.state.rules.find((rule) => rule.key === editKey.value);
+                if (now && now.id && model.isSaved(now)) editKey.value = null;
+            }
             async function onApply() {
                 const data = await model.apply();
                 if (data !== null) ctx.emit('applied', data);
@@ -426,14 +504,14 @@ export function createRegexRulesComponent(Vue) {
             function onKeydown(event) {
                 if (event.key === 'Escape') model.discard();
             }
-            return { model, style, onApply, onKeydown, discardDraft, view, views: VIEWS, selectView, onTabKey, MANAGE_TEXT, TARGET_LABELS, EDIT_TARGETS };
+            return { model, style, onApply, onKeydown, discardDraft, editKey, editRule, editIndex, ruleDialog, cancelRuleDialog, cancelEdit, onAdd, openEdit, saveEdit, view, views: VIEWS, selectView, onTabKey, MANAGE_TEXT, TARGET_LABELS, EDIT_TARGETS };
         },
         template: `
 <section class="clinic-regex space-y-4" :aria-label="manageRules ? null : model.label('title')" @keydown="onKeydown">
   <admin-page-header v-if="manageRules" title="Regeln" title-id="cadm-rules-title" :lead="MANAGE_TEXT.lead">
     <template v-if="view === 'rules'" #actions>
       <button type="button" class="btn btn--primary" data-testid="regex-add-rule"
-        :disabled="model.busy() || !model.state.rulesLoaded || model.state.rules.length >= 20" @click="model.addRule()">{{ model.label('addRule') }}</button>
+        :disabled="model.busy() || !model.state.rulesLoaded || model.state.rules.length >= 20" aria-haspopup="dialog" @click="onAdd()">{{ model.label('addRule') }}</button>
     </template>
   </admin-page-header>
   <div v-if="manageRules" class="tabs" role="tablist" aria-label="Ansicht der Regeln" data-testid="regex-views" @keydown="onTabKey">
@@ -446,44 +524,21 @@ export function createRegexRulesComponent(Vue) {
   <div v-show="!manageRules || view === 'rules'" class="space-y-4" :id="manageRules ? 'clinic-regex-panel-rules' : null"
     :role="manageRules ? 'tabpanel' : null" :aria-labelledby="manageRules ? 'clinic-regex-tab-rules' : null" data-testid="regex-panel-rules">
   <p v-if="manageRules && model.state.rulesLoaded && !model.state.rules.length" class="text-sm text-ui-text-muted" data-testid="regex-empty">{{ MANAGE_TEXT.empty }}</p>
-  <fieldset v-for="(rule, i) in model.state.rules" :key="rule.key || 0" :disabled="model.busy() || model.state.reloadRequired" class="min-w-0 border-b border-ui-border pb-4">
+  <ul v-if="manageRules && model.state.rules.length" role="list" class="cadm-rows cadm-rows--plain" data-testid="regex-rule-list">
+    <li v-for="(rule, i) in model.state.rules" :key="rule.key" class="flex flex-wrap items-center justify-between gap-2 border-b border-ui-border pb-3">
+      <span class="min-w-0 break-words"><strong>{{ rule.name || model.label('rule') + ' ' + (i + 1) }}</strong>
+        <span class="text-sm text-ui-text-muted">{{ TARGET_LABELS[rule.target_field] || '' }}</span></span>
+      <span class="flex items-center gap-2">
+        <span v-if="!rule.id" class="text-sm text-[var(--text-secondary)]">Entwurf</span>
+        <span v-else-if="model.isSaved(rule)" class="text-sm text-[var(--text-secondary)]">Gespeichert</span>
+        <button type="button" class="btn btn--ghost" :disabled="model.busy() || model.state.reloadRequired" aria-haspopup="dialog" :aria-label="'Regel ' + (rule.name || (i + 1)) + ' bearbeiten'" @click="openEdit(rule)">Bearbeiten</button>
+      </span>
+    </li>
+  </ul>
+  <fieldset v-for="(rule, i) in (manageRules ? [] : model.state.rules)" :key="rule.key || 0" :disabled="model.busy() || model.state.reloadRequired" class="min-w-0 border-b border-ui-border pb-4">
     <legend class="text-sm font-semibold text-ui-text">{{ rule.name || model.label('rule') + ' ' + (i + 1) }}</legend>
-    <div class="regex-rule-fields grid gap-3 sm:grid-cols-2">
-      <label>
-        <span class="mb-1 block text-sm font-medium text-ui-text">{{ model.label('name') }}</span>
-        <input type="text" class="field" maxlength="128" :value="rule.name" @input="model.setRule(i, 'name', $event.target.value)">
-      </label>
-      <label>
-        <span class="mb-1 block text-sm font-medium text-ui-text">{{ manageRules ? 'Suchmuster' : model.label('pattern') }}</span>
-        <input type="text" class="field font-mono" required maxlength="256" spellcheck="false" :aria-invalid="model.state.failure?.ruleKey === rule.key && model.state.failure?.key === 'invalidRule' ? 'true' : null" :aria-describedby="model.state.failure?.ruleKey === rule.key && model.state.failure?.key === 'invalidRule' ? 'clinic-regex-failure' : null" :value="rule.pattern" @input="model.setRule(i, 'pattern', $event.target.value)">
-      </label>
-      <label>
-        <span class="mb-1 block text-sm font-medium text-ui-text">{{ model.label('target') }}</span>
-        <select class="field" required :value="rule.target_field" @change="model.setRule(i, 'target_field', $event.target.value)">
-          <option value="" disabled>Feld auswählen</option>
-          <option v-if="rule.target_field && !EDIT_TARGETS.includes(rule.target_field)" :value="rule.target_field">{{ TARGET_LABELS[rule.target_field] }}</option>
-          <option v-for="target in EDIT_TARGETS" :key="target" :value="target">{{ TARGET_LABELS[target] }}</option>
-        </select>
-      </label>
-      <label>
-        <span class="mb-1 block text-sm font-medium text-ui-text">{{ manageRules ? 'Text einsetzen (optional)' : model.label('replacement') }}</span>
-        <input type="text" class="field font-mono" maxlength="256" :value="rule.replacement" @input="model.setRule(i, 'replacement', $event.target.value)">
-      </label>
-    </div>
-    <details v-if="manageRules" class="mt-3">
-      <summary class="cursor-pointer">{{ MANAGE_TEXT.range }}</summary>
-      <label class="mt-2">
-        <span class="mb-1 block text-sm font-medium text-ui-text">Zeichen ab Textanfang (1 bis 10’000)</span>
-        <input type="number" class="field" min="1" max="10000" step="1" required :value="rule.max_input_length || ''" @input="model.setRule(i, 'max_input_length', $event.target.value)">
-      </label>
-    </details>
-    <div v-if="manageRules" class="mt-3 flex flex-wrap items-center gap-2">
-      <button type="button" class="btn btn--ghost" :disabled="!model.canSave(i)" @click="model.saveRule(i)">Regel speichern</button>
-      <button v-if="!rule.id" type="button" class="btn btn--ghost" @click="discardDraft(i)">Entwurf verwerfen</button>
-      <span v-else-if="model.isSaved(rule)" class="text-sm text-[var(--text-secondary)]">Gespeichert</span>
-    </div>
-    <p v-if="model.state.failure?.ruleKey === rule.key && model.state.lastAction === 'save'" id="clinic-regex-failure" role="alert" :style="style(model.failureSurface())" class="rounded-lg p-3 text-sm">{{ model.state.failure.message }}</p>
-    <button v-if="!manageRules" type="button" class="btn btn--sm btn--ghost mt-3" :disabled="model.state.rules.length < 2" @click="model.removeRule(i)">
+    <regex-rule-fields :model="model" :rule="rule" :i="i" :manage-rules="manageRules"></regex-rule-fields>
+    <button type="button" class="btn btn--sm btn--ghost mt-3" :disabled="model.state.rules.length < 2" @click="model.removeRule(i)">
       {{ model.label('removeRule') }}
     </button>
   </fieldset>
@@ -504,6 +559,22 @@ export function createRegexRulesComponent(Vue) {
   </fieldset>
   <p v-if="manageRules && model.state.stale && !model.state.preview && model.state.phase !== 'previewing'" role="status" class="text-sm text-ui-text-muted" data-testid="regex-stale">{{ MANAGE_TEXT.stale }}</p>
   </div>
+  <dialog v-if="manageRules" ref="ruleDialog" class="clinic-dialog clinic-dialog--wide" aria-labelledby="clinic-regex-dialog-title" data-testid="popup-regex-create"
+    @cancel.prevent="cancelRuleDialog()" @keydown.escape.stop>
+    <div v-if="editRule">
+      <header class="clinic-dialog__head"><h2 id="clinic-regex-dialog-title" class="clinic-dialog__title">{{ editRule.id ? 'Regel bearbeiten' : model.label('addRule') }}</h2></header>
+      <div class="clinic-dialog__body">
+        <fieldset :disabled="model.busy() || model.state.reloadRequired" class="min-w-0 border-0 p-0">
+          <regex-rule-fields :model="model" :rule="editRule" :i="editIndex()" :manage-rules="true"></regex-rule-fields>
+        </fieldset>
+        <p v-if="model.state.failure?.ruleKey === editRule.key && model.state.lastAction === 'save'" id="clinic-regex-failure" role="alert" class="banner banner--danger">{{ model.state.failure.message }}</p>
+      </div>
+      <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+        <button type="button" class="button" @click="cancelEdit()">Abbrechen</button>
+        <button type="button" class="button accent" :disabled="!model.canSave(editIndex())" @click="saveEdit()">Regel speichern</button>
+      </div></footer>
+    </div>
+  </dialog>
   <div role="status" aria-live="polite">
     <p v-if="model.state.phase === 'loading'">Gespeicherte Regeln werden geladen …</p>
     <p v-if="model.state.phase === 'saving'">Regel wird gespeichert …</p>
