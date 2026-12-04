@@ -1,5 +1,17 @@
 # Fortschritt V4
 
+## GRK-T-05 – Gesamtkosten prüfen
+
+Für die Kostenplanung eine Kopie der [JSON-Vorlage](supplements/grok-review/planning/tco-inputs.json) bearbeiten. Das Skript liest die Datei und gibt den Bericht als JSON aus. Die Vorlage bleibt unverändert.
+
+```text
+venv/bin/python scripts/clinic_tco_report.py pfad/zur/kostenvorlage.json
+```
+
+Unbekannte Pflichtpositionen bleiben `null`. Der Bericht nennt die fehlenden Felder je Szenario. `0` steht für ausdrücklich bestätigte Nullkosten. Die Rechnung verwendet einmalige Kosten, monatliche Kosten und anteilige Jahreskosten über den gemeinsamen Zeitraum. Arbeitsstunden und genehmigter Stundensatz bleiben Pflichtangaben. Sind die Personalkosten bereits erfasst, benennt `labor_input.included_in_cost_items` die betroffenen Felder als `Gruppe.Position`. Das Skript zählt den Stundenbetrag dann kein zweites Mal.
+
+Für Testdaten auf oberster Ebene `"synthetic": true` setzen. Der Bericht kennzeichnet die Testkosten und gibt vollständige Summen als CHF-Dezimaltext mit zwei Nachkommastellen aus. Unvollständige Berichte haben `status` gleich `unvollständig` und `total_chf` gleich `null` für die betroffenen Szenarien. Fehlerhafte Eingaben brechen mit Exit-Code 2 ab. Echte Kosteneingaben und die Budgetfreigabe stehen aus. [Abnahmetest GRK-T-05](../tests/clinic/test_d_grk_t_05.py)
+
 ## OpenCloud – Desktop-Speicherdialog
 
 Die Vorlage «Ploudrli OpenCloud Mockups v2» konkretisiert den bestehenden Speicherdialog. Der Ausgangstitel und die Angaben zur gespeicherten Dokumentfassung stammen aus der Dokumentkarte. Die Person wählt einen Arbeitsbereich und einen Ordner und prüft Dateiname und Format vor dem Speichern. Die Bestätigung zeigt die Kopie am gewählten Ziel. Markdown und Word verwenden weiterhin die vorhandenen Exportwege.
