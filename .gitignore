@@ -22,6 +22,7 @@ changes.txt
 !CONTRIBUTING.md
 !.github/CLA-SETUP.md
 !docs/**/*.md
+!clinic-spec/**/*.md
 docker-compose.dev.yml
 docker-compose.lite.yml
 docker-compose.postgres.yml
