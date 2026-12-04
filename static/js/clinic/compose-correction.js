@@ -222,6 +222,8 @@ export const TEXT = Object.freeze({
     reviewDraft: 'Geänderte Stelle zuerst speichern.',
     lease: 'Bearbeitungsstatus',
     save: 'Speichern',
+    // Plain name for the vocabulary proposal. The action still marks the selection for later review.
+    proposeWord: 'Wort merken',
     saveSection: 'Speicherstand',
     resume: 'Zur gespeicherten Position springen',
     mode: 'Korrekturmodus',
@@ -2555,7 +2557,7 @@ export const CorrectionBody = {
 
     <div v-if="openMode !== 'player' && ready && canEdit" class="correction-vocabulary">
       <button type="button" class="button secondary" :style="FOCUS" :aria-disabled="vocabularyPending"
-              data-testid="propose-vocabulary" @click="proposeVocabulary">Vokabular vormerken</button>
+              data-testid="propose-vocabulary" @click="proposeVocabulary">{{ TEXT.proposeWord }}</button>
       <span role="status" :data-testid="vocabularyFeedback && !vocabularyFeedback.error ? 'vocabulary-feedback' : null">{{ vocabularyPending ? 'Die Stelle wird vorgemerkt …' : vocabularyFeedback && !vocabularyFeedback.error ? vocabularyFeedback.message : '' }}</span>
       <span role="alert" :data-testid="vocabularyFeedback?.error ? 'vocabulary-feedback' : null">{{ vocabularyFeedback?.error ? vocabularyFeedback.message : '' }}</span>
     </div>
@@ -2656,7 +2658,7 @@ export const CorrectionBody = {
         <div class="editorbar symbol-toolbar" role="toolbar" :aria-label="TEXT.toolbar" data-testid="toolbar">
           <div class="toolbar-group">
             <span class="tool-wrap" v-tip="{ label: TEXT.undo, keys: undoKeys() }"><button type="button" class="icon-button" :style="FOCUS" :aria-label="TEXT.undo"
-                    :aria-disabled="historyState.canUndo ? null : 'true'" data-tool="undo" @click="historyAction('undo')"><UiIcon name="undo" /></button></span>
+                    :aria-disabled="historyState.canUndo ? null : 'true'" data-tool="undo" @click="historyAction('undo')"><UiIcon name="undo" /><span class="tool-caption">{{ TEXT.undo }}</span></button></span>
             <span class="tool-wrap" v-tip="{ label: TEXT.redo, keys: redoKeys() }"><button type="button" class="icon-button" :style="FOCUS" :aria-label="TEXT.redo"
                     :aria-disabled="historyState.canRedo ? null : 'true'" data-tool="redo" @click="historyAction('redo')"><UiIcon name="redo" /></button></span>
           </div>
@@ -2710,7 +2712,7 @@ export const CorrectionBody = {
                     :aria-expanded="String(shortcutsOpen)" data-tool="shortcuts" @click="shortcutsOpen = !shortcutsOpen; closeChoice(undefined, true)"><UiIcon name="keyboard" /></button></span>
             <span class="tool-wrap" v-tip="{ label: TEXT.save, keys: 'Strg/Cmd+S' }"><button type="button" class="icon-button save-button" :class="{ 'has-changes': dirty }" :style="FOCUS"
                     :aria-label="dirty ? TEXT.saveDirty : TEXT.save"
-                    :disabled="saveState === 'saving' || saveState === 'saved' || Boolean(fileAction)" data-testid="save" @click="c.save()"><UiIcon name="save" /></button></span>
+                    :disabled="saveState === 'saving' || saveState === 'saved' || Boolean(fileAction)" data-testid="save" @click="c.save()"><UiIcon name="save" /><span class="tool-caption">{{ TEXT.save }}</span></button></span>
           </div>
         </div>
 
