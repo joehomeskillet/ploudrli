@@ -406,6 +406,57 @@ describe('review fixes', () => {
     });
 });
 
+describe('reading view of a sent report (FX-DETAIL-VIEW)', () => {
+    const routed = { mode: 'staff_pool', target_ids: ['sp1'], recipient_user_ids: [9], default_version: 1, label: 'Schreibkräfte Nord' };
+    const report = (extra = {}) => detail({ recording_type: 'bericht', routing_target: routed, ...extra });
+    async function readingView(data, extra = {}) {
+        const c = controllerFor(fakeClient({ 'GET /dictations/d1/detail': ok(data) }), extra);
+        await c.start();
+        const selected = c.sentReport();
+        c.dispose();
+        return selected;
+    }
+
+    it('is selected only for the own Bericht with a stored Versandziel at the Sekretariat', async () => {
+        expect(await readingView(report())).toBe(true);
+        expect(await readingView(report({ routing_target: { ...routed, mode: 'all_eligible' } }))).toBe(true);
+        // Same workflow state without a stored Versandziel (older data, device import): full view.
+        expect(await readingView(report({ routing_target: null }))).toBe(false);
+        expect(await readingView(report({ routing_target: { ...routed, mode: 'self_correction' } }))).toBe(false);
+        expect(await readingView(report({ author: { user_id: 8, display_name: 'Dr. Andere' } }))).toBe(false);
+        expect(await readingView(report({ recording_type: 'notiz' }))).toBe(false);
+        expect(await readingView(report(), { returnToEditor: true })).toBe(false);
+    });
+
+    it('switches to the full view of the same dictation without taking a lease', async () => {
+        const client = fakeClient({ 'GET /dictations/d1/detail': ok(report({ allowed_actions: ['archive'] })) });
+        const c = controllerFor(client);
+        await c.start();
+        expect(c.sentReport()).toBe(true);
+        expect(c.canOpenEditor()).toBe(false);
+        expect(c.workflow.visible()).toEqual([]);
+        expect(c.showFullView()).toBe(true);
+        expect(c.sentReport()).toBe(false);
+        expect(c.canOpenEditor()).toBe(true);
+        expect(c.workflow.visible().map((a) => a.id)).toEqual(['archive']);
+        expect(client.calls.filter((call) => call.path.endsWith('/context'))).toHaveLength(1);
+        expect(client.calls.some((call) => call.path.includes('/leases') && call.method !== 'GET')).toBe(false);
+        expect(c.showFullView()).toBe(false);
+        c.dispose();
+    });
+
+    it('keeps the dictation tabs in both views and explains the reading view', () => {
+        const t = DetailView.components.DetailBody.template;
+        expect(t).toContain(`<slot name="chrome" :show-tabs="returnToEditor || status !== 'loading'" />`);
+        expect(t).not.toContain('report-output');
+        expect(t).not.toContain('data-testid="clinic-dictation-link-detail"');
+        expect(TEXT.sentNote).toBe('Bereits gesendet: Das Dokument erstellt das Sekretariat.');
+        expect(TEXT.fullView).toBe('Selbst bearbeiten');
+        expect(t).toMatch(/<p id="cdv-sent-note" class="hint" data-testid="sent-report-note">\{\{ TEXT\.sentNote \}\}<\/p>/);
+        expect(t).toMatch(/class="button !min-h-12" aria-describedby="cdv-sent-note"\s+data-testid="sent-report-full-view"/);
+    });
+});
+
 describe('design package CC-05d', () => {
     const tpl = DetailView.components.DetailBody.template;
 
@@ -432,8 +483,7 @@ describe('design package CC-05d', () => {
         expect(tpl).not.toContain('clinic-dictation-link-detail');
         expect(tpl).not.toContain('showMetadata');
         expect(tpl).not.toMatch(/<button[^>]*>\{\{ TEXT\.title \}\}<\/button>/);
-        // The sent report keeps its download and output actions; an empty action row is not rendered.
-        expect(tpl).toMatch(/v-else-if="status === 'ready' && \(c\.canDownloadOriginal\(\) \|\| c\.data\.value\?\.status_axes\?\.output === 'RELEASED'\)"/);
-        expect(tpl).toContain('name="report-output"');
+        // Render the sent report's action row only when at least one of its buttons can appear.
+        expect(tpl).toContain('<div v-if="leaseState?.mayAcquire !== false || c.canDownloadOriginal()" class="head-actions flex flex-wrap gap-2">');
     });
 });
