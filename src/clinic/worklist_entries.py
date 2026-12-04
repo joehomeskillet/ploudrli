@@ -16,6 +16,9 @@ Each entry also carries the additive role fields `dictated_by`, `staff_pools` an
 * additional reviewers: a case in ``Abzunehmen`` when the current acceptance
   rule allows the actor and the actor has both view and release. A deny on
   the rule or on either action hides the row. This does not widen W13;
+* a verified case view (``include_explicit_scopes``): also dictations an
+  explicit ``pool`` or ``all`` view grant covers. The ordinary worklist does
+  not use this. The live view policy still drops a row the grant does not allow;
 * active site administrators (W12): every dictation. Foreign recordings read
   this way are audit-logged like ``admin_dictation_access`` content opens.
   A revoked administrator gets no extra access.
@@ -45,7 +48,7 @@ from src.clinic.models import (
     ClinicDictation,
     ClinicOriginal,
 )
-from src.clinic.pools import ClinicPoolRoute, ClinicStaffPool, is_routable
+from src.clinic.pools import ClinicGrantAuthor, ClinicPoolRoute, ClinicStaffPool, ClinicVisibilityGrant, is_routable
 from src.clinic.presets import ClinicMetadataField
 from src.clinic.recording_type import PRIVATE_TYPES
 from src.clinic.worklist_layout import WorklistLayoutError
@@ -228,9 +231,96 @@ def _assignee_names(rows: Iterable[workflow.ClinicWorkflowDictation]) -> dict[in
     return names
 
 
+class _ViewReach:
+    """Explicit allow grants of scope pool or all that include view.
+
+    Author rows limit a grant. A deny is not applied here; the live view policy
+    still decides every loaded row, same as the detail API.
+    """
+
+    def __init__(self, sees_all: bool, all_authors: frozenset[int], pools: frozenset[str],
+                 pool_authors: dict[str, frozenset[int]]):
+        self.sees_all = sees_all
+        self.all_authors = all_authors
+        self.pools = pools
+        self.pool_authors = pool_authors
+
+    def covers(self, author_id: int, pool_id: str | None) -> bool:
+        if self.sees_all or author_id in self.all_authors:
+            return True
+        if pool_id is None:
+            return False
+        if pool_id in self.pools:
+            return True
+        return author_id in self.pool_authors.get(pool_id, ())
+
+    def clauses(self):
+        parts = []
+        if self.all_authors:
+            parts.append(ClinicDictation.author_user_id.in_(tuple(self.all_authors)))
+        if self.pools:
+            parts.append(ClinicDictation.pool_id.in_(tuple(self.pools)))
+        for pool_id, authors in self.pool_authors.items():
+            parts.append(and_(ClinicDictation.pool_id == pool_id,
+                              ClinicDictation.author_user_id.in_(tuple(authors))))
+        return parts
+
+
+def _allows_view(grant: ClinicVisibilityGrant) -> bool:
+    # NULL actions on an allow means every ordinary action, including view.
+    named = set(grant.actions.split(",")) if grant.actions else {"view"}
+    return "view" in named
+
+
+def _explicit_view_reach(actor: int) -> _ViewReach | None:
+    """Pool and all view allows for this actor. None when no such grant exists."""
+    grants = [
+        grant for grant in ClinicVisibilityGrant.query.filter_by(user_id=actor, effect="allow")
+        .filter(ClinicVisibilityGrant.scope.in_(("pool", "all")))
+        if _allows_view(grant)
+    ]
+    if not grants:
+        return None
+    limits: dict[str, set[int]] = {}
+    for link in ClinicGrantAuthor.query.filter(ClinicGrantAuthor.grant_id.in_([grant.id for grant in grants])):
+        limits.setdefault(link.grant_id, set()).add(link.author_user_id)
+    sees_all = False
+    all_authors: set[int] = set()
+    pools: set[str] = set()
+    pool_authors: dict[str, set[int]] = {}
+    for grant in grants:
+        authors = limits.get(grant.id) or set()
+        if grant.scope == "all":
+            if authors:
+                all_authors.update(authors)
+            else:
+                sees_all = True
+            continue
+        if not grant.pool_id:
+            continue
+        if authors:
+            pool_authors.setdefault(grant.pool_id, set()).update(authors)
+        else:
+            pools.add(grant.pool_id)
+    for pool_id in pools:
+        pool_authors.pop(pool_id, None)
+    if sees_all:
+        all_authors.clear()
+    if not sees_all and not all_authors and not pools and not pool_authors:
+        return None
+    return _ViewReach(sees_all, frozenset(all_authors), frozenset(pools),
+                      {pool_id: frozenset(authors) for pool_id, authors in pool_authors.items()})
+
+
 def load_entries(actor: int, *, include_own_private: bool = False,
-                 include_unassigned_pool: bool = True) -> list[routes_worklist.WorklistEntry]:
-    """Entries the actor may see (W12/W13); the live view policy still decides every row."""
+                 include_unassigned_pool: bool = True,
+                 include_explicit_scopes: bool = False) -> list[routes_worklist.WorklistEntry]:
+    """Entries the actor may see (W12/W13); the live view policy still decides every row.
+
+    ``include_explicit_scopes`` adds dictations an explicit pool or all view grant
+    covers. Only the verified case view sets it, so the same grant does not fill
+    the ordinary worklist.
+    """
     item = workflow.ClinicWorkflowDictation
     rev_rank_col, anchor_job_rank_col, linked_rank_col = recognition_state.outcome_columns(db.session.get_bind().dialect.name)
     query = (
@@ -252,6 +342,7 @@ def load_entries(actor: int, *, include_own_private: bool = False,
     query = query.filter(types, ClinicDictation.private_purge_at.is_(None))
     admin = _is_active_site_admin(db.session, db.session.get(User, actor))
     review: set[str] = set()
+    reach = _explicit_view_reach(actor) if include_explicit_scopes and not admin else None
     if not admin:
         conditions = [ClinicDictation.author_user_id == actor, item.assignee_user_id == actor]
         led = _led_author_pools(actor)
@@ -266,7 +357,12 @@ def load_entries(actor: int, *, include_own_private: bool = False,
         review = set(_acceptance_ids(actor))
         if review:
             conditions.append(ClinicDictation.id.in_(review))
-        query = query.filter(or_(*conditions))
+        if reach is not None and reach.sees_all:
+            conditions = None
+        elif reach is not None:
+            conditions.extend(reach.clauses())
+        if conditions is not None:
+            query = query.filter(or_(*conditions))
     from src.clinic.dictation_roles import project_roles  # lazy: dictation_roles imports stamp from here
     from src.clinic.routes_dictation_properties import content_unlocked
 
@@ -275,6 +371,7 @@ def load_entries(actor: int, *, include_own_private: bool = False,
     # Scalars describe the actual statement, including when an ORM object is already cached.
     for dictation, row, recording, status, resume, anchor, rev_rank, anchor_job_rank, linked_rank in query:
         if (row is not None and not admin
+                and not (reach is not None and reach.covers(dictation.author_user_id, dictation.pool_id))
                 and actor not in (dictation.author_user_id, row.assignee_user_id)
                 and dictation.id not in review):
             target = workflow.read_routing_target(row)

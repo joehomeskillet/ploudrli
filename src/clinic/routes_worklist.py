@@ -198,7 +198,7 @@ def get_worklist(
 
 
 def create_blueprint(
-    load_entries: Callable[[int], Iterable[WorklistEntry]],
+    load_entries: Callable[..., Iterable[WorklistEntry]],
     filters: WorklistFilterStore, layouts: LayoutStore, *,
     load_case_displays: Callable[..., Mapping] | None = None,
     load_metadata_fields: Callable[[], Sequence[ClinicMetadataField]] = tuple,
@@ -206,7 +206,9 @@ def create_blueprint(
     """Mount with a trusted loader that narrows writer assignments and clarification scope.
 
     The loader binds workflow metadata to its recording and applies live staff
-    routing (including W13). Every candidate still passes the live view policy here.
+    routing (including W13). A verified case view also passes
+    ``include_explicit_scopes`` so an explicit pool or all view grant can meet
+    that case. Every candidate still passes the live view policy here.
     The separate admin overview owns the W12 full-access path.
     """
     blueprint = Blueprint('clinic_worklist', __name__, url_prefix=PREFIX)
@@ -258,7 +260,14 @@ def create_blueprint(
             search = request.args.get('search', '') if dictation_id is None else ''
             marker = request.headers.get(VIEW_HEADER)
             case_ref = case_reference(marker) if marker is not None else None
-            entries = load_entries(actor) if case_ref != '' else ()
+            # Empty marker: same as an unknown case. A real case also admits explicit view grants.
+            # The ordinary list keeps the loader's original signature for existing callers.
+            if case_ref == '':
+                entries = ()
+            elif case_ref is None:
+                entries = load_entries(actor)
+            else:
+                entries = load_entries(actor, include_explicit_scopes=True)
             if dictation_id is not None:
                 entries = (entry for entry in entries if entry.row['dictation_id'] == dictation_id)
             snapshot = get_worklist(
