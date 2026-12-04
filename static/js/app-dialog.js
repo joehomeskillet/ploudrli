@@ -257,7 +257,9 @@
         if (typeof panel.showModal === 'function') panel.showModal();
         else panel.setAttribute('open', '');
         open = { close, spec };
-        start.focus();
+        // AWP-07 N-03: the start control shows its focus ring after a click, too (Chromium ignores focusVisible)
+        start.classList.add('clinic-dialog__start');
+        start.focus({ focusVisible: true });
         if (input) input.select();
     }
 

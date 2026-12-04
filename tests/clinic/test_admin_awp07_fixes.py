@@ -108,3 +108,19 @@ def test_team_page_keeps_the_target_in_the_hash(live_server, browser):
     expect(nav.locator('[aria-current="page"]')).to_have_count(1)
     assert page.evaluate("window.location.hash") != "#/konten"
     assert not errors, errors
+
+
+def test_confirm_dialog_shows_the_focus_of_its_start_control(live_server, browser):
+    base, _ = live_server
+    page, errors = _login(browser, base, ADMIN_EMAIL)
+    page.goto(base + "/admin#/benutzer")
+    users = page.get_by_test_id("clinic-users-view")
+    # A mouse click opens the question, as in the review (AWP-07 N-03); Escape answers no, nothing is changed.
+    users.get_by_role("button", name="Deaktivieren").last.click()
+    question = page.locator("dialog.app-dialog[open]")
+    start = question.get_by_role("button", name="Abbrechen", exact=True)
+    expect(start).to_be_focused()
+    assert start.evaluate("el => getComputedStyle(el).outlineStyle") != "none"
+    page.keyboard.press("Escape")
+    expect(question).to_have_count(0)
+    assert not errors, errors
