@@ -24,13 +24,15 @@ from flask_login import LoginManager, login_user
 from flask_wtf.csrf import CSRFProtect, generate_csrf
 
 from src.app import app, db
-from src.clinic import config, docx_template, odt_export, pools, presets, release, revisions
+from src.clinic import config, docx_template, odt_export, odt_output, parity_receipts
+from src.clinic import pools, presets, release, revisions, richtext
 from src.clinic import routes_output
 from src.clinic.models import (
     ClinicAudioRevision,
     ClinicContextRevision,
     ClinicDictation,
     ClinicOriginal,
+    ClinicRelease,
 )
 from src.models import Recording, User
 
@@ -38,6 +40,10 @@ MARK = "{{DIKTAT}}"
 DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 ODT_MIME = "application/vnd.oasis.opendocument.text"
 BODY = "Befundzeile eins\nBefundzeile zwei"
+PLAIN = (False, False, False)
+MIXED_RUNS = (
+    ("Befund", True, False, False), ("zeile", False, True, False), (" eins", False, False, True),
+)
 
 
 def _suffix() -> str:
@@ -77,12 +83,12 @@ def _docx(*body, header="Kopf der Vorlage", footer="Fuss der Vorlage", bookmark=
     return buffer.getvalue()
 
 
-def _with_macro(payload: bytes) -> bytes:
+def _with_macro(payload: bytes, member="word/vbaProject.bin") -> bytes:
     buffer = io.BytesIO()
     with zipfile.ZipFile(io.BytesIO(payload)) as source, zipfile.ZipFile(buffer, "w") as out:
         for info in source.infolist():
             out.writestr(info, source.read(info))
-        out.writestr("word/vbaProject.bin", b"macro-bytes-not-executed")
+        out.writestr(member, b"macro-bytes-not-executed")
     return buffer.getvalue()
 
 
@@ -99,8 +105,23 @@ def _body_text(payload: bytes) -> str:
     )
 
 
+def _snapshot(revision, version, paragraphs):
+    document = richtext.CanonicalDocument(tuple(
+        richtext.Node(f"p{index}", "paragraph", tuple(
+            richtext.Segment(id=f"s{index}-{offset}", text=text, bold=bold,
+                             italic=italic, underline=underline)
+            for offset, (text, bold, italic, underline) in enumerate(runs)
+        )) for index, runs in enumerate(paragraphs)
+    ))
+    db.session.add(richtext.ClinicRichTextSnapshot(
+        revision_id=revision.id, version=version, payload=document.to_payload(),
+    ))
+    db.session.flush()
+
+
 @pytest.fixture
-def world(monkeypatch):
+def world(monkeypatch, request):
+    binding = getattr(request, "param", None)
     monkeypatch.setenv("CLINIC_MODE", "1")
     flask = Flask(__name__)
     flask.config.update(TESTING=True, SECRET_KEY="synthetic-template-export",
@@ -148,14 +169,30 @@ def world(monkeypatch):
         db.session.add_all([audio, original, context])
         db.session.flush()
         text = revisions.add_human_revision(dictation, None, BODY, author.id, original_version=original)
-        active = release.create_release(
-            dictation, audio, text, context, text.normalised_text_hash, author.id,
-            {"allowed": True}, datetime.now(timezone.utc),
-            document_type="report", release_type="clinical",
-        )
+        if binding in ("pinned", "mismatch"):
+            first = MIXED_RUNS if binding == "pinned" else (("Anderer Text", *PLAIN),)
+            _snapshot(text, 1, (first, (("Befundzeile zwei", *PLAIN),)))
+        if binding in ("legacy", "missing"):
+            evidence = {"allowed": True}
+            if binding == "missing":
+                evidence[release.CLIPBOARD_DOCUMENT_VERSION] = 1
+            active = ClinicRelease(
+                dictation_id=dictation.id, audio_revision_id=audio.id, transcript_revision_id=text.id,
+                context_revision_id=context.id, text_hash=text.normalised_text_hash, actor_user_id=author.id,
+                authorization_decision=json.dumps(evidence), document_type="report", release_type="clinical",
+            )
+            db.session.add(active)
+        else:
+            active = release.create_release(
+                dictation, audio, text, context, text.normalised_text_hash, author.id,
+                {"allowed": True}, datetime.now(timezone.utc),
+                document_type="report", release_type="clinical",
+            )
+        if binding is not None:
+            _snapshot(text, 2, tuple(((line, True, True, True),) for line in BODY.splitlines()))
         db.session.commit()
         yield {"author": author.id, "stranger": stranger.id, "dictation": dictation.id,
-               "revision": text.id, "release": active.id, "flask": flask}
+               "revision": text.id, "release": active.id, "binding": binding, "flask": flask}
 
 
 def _template(world, content, *, mime, mark=MARK, scope="user", scope_id=None, name=None):
@@ -186,6 +223,124 @@ def _post(world, user_id, body, headers=None):
     return client, response
 
 
+def _office_template(fmt, *paragraphs):
+    if fmt == "docx":
+        return _docx(*paragraphs), DOCX_MIME
+    return odt_export.render_odt(paragraphs, title="Vorlage"), ODT_MIME
+
+
+def _office_runs(fmt, payload):
+    if fmt == "odt":
+        return [block.runs for block in odt_output.read_odt(payload)]
+    return [tuple((run.text, bool(run.bold), bool(run.italic), bool(run.underline))
+                  for run in paragraph.runs)
+            for paragraph in Document(io.BytesIO(payload)).paragraphs]
+
+
+@pytest.mark.parametrize("fmt", ["docx", "odt"])
+@pytest.mark.parametrize("world,text_mode", [
+    ("pinned", "formatted"), ("pinned", "plain"), ("legacy", "formatted"),
+], indirect=["world"])
+def test_template_export_keeps_the_released_format_and_download_hash(world, fmt, text_mode):
+    original, mime = _office_template(fmt, "Einleitung", MARK, "Schluss")
+    row = _template(world, original, mime=mime)
+    client, response = _post(world, world["author"], {
+        "format": fmt, "template_id": row.id, "text_mode": text_mode, "release_id": world["release"],
+    })
+    assert response.status_code == 201, response.json
+    job = response.json
+    assert (job["release_id"], job["revision_id"]) == (world["release"], world["revision"])
+    url = f"/api/clinic/v1/dictations/{world['dictation']}/exports/{job['id']}/download"
+    download = client.get(url)
+    assert download.status_code == 200
+    repeated = client.get(url)
+    assert repeated.status_code == 200 and repeated.data == download.data
+    assert hashlib.sha256(download.data).hexdigest() == job["sha256"]
+
+    legacy = world["binding"] == "legacy"
+    flags = (True, False, False) if legacy and fmt == "docx" else PLAIN
+    first = MIXED_RUNS if text_mode == "formatted" and not legacy else (("Befundzeile eins", *flags),)
+    assert _office_runs(fmt, download.data) == [
+        (("Einleitung", *PLAIN),), first, (("Befundzeile zwei", *flags),), (("Schluss", *PLAIN),),
+    ]
+    before, after = _parts(original), _parts(download.data)
+    unchanged = ("word/header1.xml", "word/footer1.xml") if fmt == "docx" else ("styles.xml", "meta.xml")
+    assert all(after[name] == before[name] for name in unchanged)
+
+
+@pytest.mark.parametrize("fmt", ["docx", "odt"])
+@pytest.mark.parametrize("world", ["missing", "mismatch"], indirect=True)
+def test_invalid_bound_format_leaves_no_download_but_plain_export_works(world, fmt):
+    original, mime = _office_template(fmt, MARK)
+    row = _template(world, original, mime=mime)
+    body = {"revision_id": world["revision"], "format": fmt, "template_id": row.id,
+            "manual_name": "Bericht", "browser_download": True}
+    base = f"/api/clinic/v1/dictations/{world['dictation']}"
+    client, headers = _client(world, world["author"])
+    response = client.post(f"{base}/exports", json={**body, "text_mode": "formatted"}, headers=headers)
+    assert response.status_code == 409, response.json
+    job = response.json
+    assert (job["code"], job["reason"], job["target_status"]) == (
+        "EXPORT_REFUSED", "released_format_unavailable", "failed",
+    )
+    assert "sha256" not in job
+    assert client.get(f"{base}/exports/{job['id']}/download").status_code == 404
+    targets = client.get(f"{base}/output-targets?file_formats=all").json["targets"]
+    failed = next(target for target in targets if target["id"] == fmt)
+    assert (failed["status"], failed["job_id"]) == ("failed", job["id"])
+
+    response = client.post(f"{base}/exports", json={**body, "text_mode": "plain"},
+                           headers={**headers, "Idempotency-Key": str(uuid.uuid4())})
+    assert response.status_code == 201, response.json
+    download = client.get(f"{base}/exports/{response.json['id']}/download")
+    assert download.status_code == 200
+    assert _office_runs(fmt, download.data) == [((line, *PLAIN),) for line in BODY.splitlines()]
+
+
+@pytest.mark.parametrize("world", ["pinned"], indirect=True)
+def test_old_formatted_docx_receipt_still_downloads_its_original_bytes(world):
+    original = _docx(MARK)
+    row = _template(world, original, mime=DOCX_MIME)
+    old_bytes = docx_template.insert_into_template(original, MARK, BODY, text_mode="formatted")
+    job_id = str(uuid.uuid4())
+    scope = (world["author"], "file_export", world["dictation"], job_id)
+    db.session.add(parity_receipts.ClinicParityReceipt(
+        scope_key=parity_receipts.scope_key(scope), digest=f"{world['release']}:docx:{row.id}:formatted",
+        result={
+            "id": job_id, "kind": "file", "status": "ready", "format": "docx", "template_id": row.id,
+            "text_mode": "formatted", "dictation_id": world["dictation"], "actor_id": world["author"],
+            "release_id": world["release"], "revision_id": world["revision"], "filename": "Bericht.docx",
+            "sha256": hashlib.sha256(old_bytes).hexdigest(), "mimetype": DOCX_MIME,
+            "stable_docx_zip": True, "renamed": True,
+        },
+    ))
+    db.session.commit()
+    client, _headers = _client(world, world["author"])
+    download = client.get(f"/api/clinic/v1/dictations/{world['dictation']}/exports/{job_id}/download")
+    assert download.status_code == 200
+    assert download.data == old_bytes
+
+
+@pytest.mark.parametrize("world", ["pinned"], indirect=True)
+@pytest.mark.parametrize("fmt", ["docx", "odt"])
+@pytest.mark.parametrize("case,status,code", [
+    ("missing", 422, "TEMPLATE_MARK_ERROR"), ("multiple", 422, "TEMPLATE_MARK_ERROR"),
+    ("macro", 409, "TEMPLATE_MACRO"), ("foreign", 404, "NOT_FOUND"),
+])
+def test_formatted_export_keeps_template_guards(world, fmt, case, status, code):
+    paragraphs = {"missing": ("Ohne Marke",), "multiple": (MARK, MARK)}.get(case, (MARK,))
+    content, mime = _office_template(fmt, *paragraphs)
+    if case == "macro":
+        content = _with_macro(content, "word/vbaProject.bin" if fmt == "docx" else "Basic/Standard.xml")
+    scope_id = world["stranger"] if case == "foreign" else world["author"]
+    row = _template(world, content, mime=mime, scope_id=scope_id)
+    _client, response = _post(world, world["author"], {
+        "format": fmt, "template_id": row.id, "text_mode": "formatted",
+    })
+    assert response.status_code == status and response.json["code"] == code
+    assert "sha256" not in response.json
+
+
 def test_plain_export_without_template_is_unchanged(world):
     _client_unused, response = _post(world, world["author"], {"format": "docx"})
     assert response.status_code == 201
@@ -193,7 +348,8 @@ def test_plain_export_without_template_is_unchanged(world):
     assert "template_id" not in response.json
 
 
-def test_docx_template_can_be_placed_in_an_approved_alias(world, monkeypatch, tmp_path):
+@pytest.mark.parametrize("world,text_mode", [(None, "plain"), ("pinned", "formatted")], indirect=["world"])
+def test_docx_template_can_be_placed_in_an_approved_alias(world, text_mode, monkeypatch, tmp_path):
     root = tmp_path / 'alias'
     root.mkdir()
     for name in (config.CLIENT_CAPABILITIES_FILE, config.DEV_DEFAULTS_FILE):
@@ -204,17 +360,20 @@ def test_docx_template_can_be_placed_in_an_approved_alias(world, monkeypatch, tm
     monkeypatch.setenv('CLINIC_CONFIG_DIR', str(tmp_path))
     row = _template(world, _docx('Einleitung', MARK, 'Schluss'), mime=DOCX_MIME)
     client, response = _post(world, world['author'], {
-        'format': 'docx', 'template_id': row.id, 'text_mode': 'plain',
+        'format': 'docx', 'template_id': row.id, 'text_mode': text_mode,
         'manual_name': 'Bericht', 'destination_alias': 'workflow',
     })
     assert response.status_code == 201, response.json
     assert response.json['destination']['filename'] == 'Bericht.docx'
+    assert response.json['local_save_proven'] is response.json['destination']['local_save_proven'] is False
     placed = (root / 'Bericht.docx').read_bytes()
     job_id = response.json['id']
     download = client.get(f"/api/clinic/v1/dictations/{world['dictation']}/exports/{job_id}/download")
     assert download.status_code == 200
     assert placed == download.data
     assert 'Einleitung' in _body_text(placed) and 'Befundzeile eins' in _body_text(placed)
+    if text_mode == 'formatted':
+        assert _office_runs('docx', placed)[1] == MIXED_RUNS
 
 
 def test_named_docx_download_keeps_template_identity_in_output_targets(world):
