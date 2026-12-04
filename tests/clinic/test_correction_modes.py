@@ -8,7 +8,56 @@ from src.clinic.correction_modes import (
     Action,
     CorrectionModeEngine,
     ModeError,
+    word_rewind_target,
 )
+
+WORDS = [(1000, 1400), (1500, 1900), (2000, 2400), (2500, 2900)]
+
+
+class TestWordBackstep:
+    def test_two_anchored_words_back_land_on_that_word_start(self):
+        engine = CorrectionModeEngine(MODE_STOP_ON_TYPING, rewind_words=2)
+        engine.set_playing(True)
+        engine.on_key(1000, 2700)
+        assert engine.on_tick(2500, 2700, WORDS) == Action("resume", seek_to_ms=2000)
+
+    @pytest.mark.parametrize("gap", [2, 3])
+    def test_missing_anchor_in_the_way_does_not_seek(self, gap):
+        anchors = [None if i == gap else word for i, word in enumerate(WORDS)]
+        engine = CorrectionModeEngine(MODE_STOP_ON_TYPING, rewind_words=2)
+        engine.set_playing(True)
+        engine.on_key(1000, 3000)
+        assert engine.on_tick(2500, 3000, anchors) == Action("resume", seek_to_ms=None)
+
+    @pytest.mark.parametrize(
+        ("anchors", "position", "words", "expected"),
+        [
+            (WORDS, 1700, 5, 0),
+            (WORDS, 500, 2, 0),
+            (WORDS, 0, 2, 0),
+            (WORDS, 2700, 0, None),
+            ([], 2700, 2, None),
+            ([None, None], 2700, 2, None),
+            ([None, (1500, 1900)], 1200, 1, None),
+            ([None, (1500, 1900), (2000, 2400)], 2200, 2, 1500),
+            ([(1000, 1400), None], 1200, 1, 1000),
+            ([(2000, 2400), (1000, 1400)], 3000, 1, None),
+        ],
+    )
+    def test_edges(self, anchors, position, words, expected):
+        assert word_rewind_target(anchors, position, words) == expected
+
+    def test_continue_mode_never_seeks(self):
+        engine = CorrectionModeEngine(MODE_TYPE_WHILE_PLAYING, rewind_words=2)
+        engine.set_playing(True)
+        assert engine.on_key(1000, 2700) == Action("none")
+        assert engine.on_tick(3000, 2700, WORDS) == Action("none")
+
+    @pytest.mark.parametrize("words", [-1, True, 1.5])
+    def test_rejects_invalid_word_count(self, words):
+        with pytest.raises(ModeError) as exc:
+            CorrectionModeEngine(MODE_STOP_ON_TYPING, rewind_words=words)
+        assert exc.value.code == "invalid_rewind"
 
 
 class TestConstructorValidation:
