@@ -82,7 +82,7 @@
           "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Konto-Avatar, keine zweite Box"
         },
         {
-          "selector": "[data-testid=start-recording],button.record-refresh,[data-testid=trash-toggle]",
+          "selector": "[data-testid=start-recording],button.record-refresh,[data-testid=trash-toggle],[data-testid=more-filters-toggle]",
           "kind": "operation",
           "appearance": "button",
           "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Aktionen der Aufnahmen-Ansicht"
@@ -192,7 +192,7 @@
           "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Konto-Avatar, keine zweite Box"
         },
         {
-          "selector": "[data-testid=start-recording],button.record-refresh,[data-testid=trash-toggle]",
+          "selector": "[data-testid=start-recording],button.record-refresh,[data-testid=trash-toggle],[data-testid=more-filters-toggle]",
           "kind": "operation",
           "appearance": "button",
           "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Aktionen der Aufnahmen-Ansicht"
@@ -269,7 +269,7 @@
           "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Konto-Avatar, keine zweite Box"
         },
         {
-          "selector": "[data-testid=start-recording],button.record-refresh,[data-testid=trash-toggle]",
+          "selector": "[data-testid=start-recording],button.record-refresh,[data-testid=trash-toggle],[data-testid=more-filters-toggle]",
           "kind": "operation",
           "appearance": "button",
           "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Aktionen der Aufnahmen-Ansicht"

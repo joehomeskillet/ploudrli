@@ -807,8 +807,6 @@
 }
 .v8-ui .clinic-correction-view .head-actions:has(.dictation-chrome) { order: -1; display: block; margin: 0; }
 .v8-ui [data-testid="clinic-dictation-mount"] .clinic-review-view .head-actions > [data-testid="close"] { display: none; }
-#app.v8-ui:has(.clinic-review-view) [data-testid="nav-clinic-new"].top-action { background: var(--surface); border-color: var(--v8-input-line); color: var(--v8-text); }
-#app.v8-ui:has(.clinic-review-view) [data-testid="nav-clinic-new"].top-action:hover { background: var(--v8-s1); }
 .v8-ui .clinic-review-view { overflow-wrap: anywhere; }
 .v8-ui .clinic-review-view :is(.button, summary) { max-inline-size: 100%; white-space: normal; }
 .v8-ui .clinic-review-view :is(.button, summary):not(.primary) { border-color: var(--v8-input-line); }
@@ -969,6 +967,8 @@
 .v8-ui .top-icon:focus-visible,.v8-ui .topavatar:focus-visible,.v8-ui .top-action:focus-visible{outline:3px solid var(--border-focus);outline-offset:3px}
 .v8-ui .top-action{text-decoration:none;flex:none}
 .v8-ui:is(*,#global-header *) .top-action{color:var(--ui-on-accent)}
+.v8-ui:is(*,#global-header *) .top-action.top-action--secondary{background:var(--surface);border-color:var(--v8-input-line);color:var(--v8-text)}
+.v8-ui:is(*,#global-header *) .top-action.top-action--secondary:hover{background:var(--v8-s1)}
 .v8-ui button.topavatar{display:grid;place-items:center;width:var(--v8-action-min,44px);height:var(--v8-action-min,44px);margin:0;padding:0;border:0;border-radius:50%;background:var(--v8-s2);color:var(--v8-text);font-size:var(--ui-font-control);font-weight:600;cursor:pointer;position:relative;flex:none}
 .v8-ui button.topavatar:hover:not(:disabled){background:var(--line)}
 .v8-ui .v8-userwrap{position:relative;flex:none}

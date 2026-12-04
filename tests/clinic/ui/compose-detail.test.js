@@ -390,9 +390,10 @@ describe('review fixes', () => {
         expect(mark).toMatch(/max-width: 100%/);
     });
 
-    it('shows one visible "Aktionen" heading and styles the hosted lease and workflow parts', () => {
+    it('shows one visible "Aktionen" heading and styles the hosted lease and workflow parts without nested cards (DM-07)', () => {
         const tpl = DetailView.components.DetailBody.template;
-        expect(tpl).toMatch(/class="panel v8-hosted"[^>]*data-testid="actions"/);
+        expect(tpl).toMatch(/class="v8-hosted"[^>]*data-testid="actions"/);
+        expect(tpl).not.toMatch(/class="[^"]*\bpanel\b[^"]*"[^>]*data-testid="actions"/);
         expect(tpl).toMatch(/<h2 class="cl-sr-only">\{\{ TEXT.actions \}\}<\/h2>/);
         expect(HOSTED_CSS).toContain('.clinic-lease');
         expect(HOSTED_CSS).toContain('.clinic-workflow-actions button');
