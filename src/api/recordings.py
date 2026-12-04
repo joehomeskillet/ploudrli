@@ -45,6 +45,7 @@ from src.services.document import (
     new_document, process_markdown_to_docx,
 )
 from src.services.llm import client
+from src.clinic.media_stream import guard_media_response
 from src.utils.mime import served_media_mime, sandbox_media_response
 from src.utils.search import LIKE_ESCAPE, contains_pattern
 from src.services.storage import get_storage_service
@@ -2385,22 +2386,25 @@ def get_audio(recording_id):
             return jsonify(api_error('audio_file_missing')), 404
 
         if download:
-            return sandbox_media_response(send_file(
+            return sandbox_media_response(guard_media_response(send_file(
                 delivery.local_path,
                 as_attachment=True,
                 download_name=download_name,
                 mimetype=serve_mime,
                 conditional=True,
-            ))
+            ), current_user.id))
 
         # DS2/DSS are not browser-playable; downloads still return the original.
         from src.clinic import dictation_playback
         derived = dictation_playback.ensure_playback(delivery.local_path)
         if derived:
-            return sandbox_media_response(send_file(
-                derived, mimetype=dictation_playback.PLAYBACK_MIME, conditional=True))
+            return sandbox_media_response(guard_media_response(send_file(
+                derived, mimetype=dictation_playback.PLAYBACK_MIME, conditional=True),
+                current_user.id))
 
-        return sandbox_media_response(send_file(delivery.local_path, mimetype=serve_mime, conditional=True))
+        return sandbox_media_response(guard_media_response(
+            send_file(delivery.local_path, mimetype=serve_mime, conditional=True),
+            current_user.id))
     except Exception as e:
         current_app.logger.error(f"Error serving audio for recording {recording_id}: {loggable_error(e)}", exc_info=True)
         return jsonify(api_error('unexpected_error')), 500
