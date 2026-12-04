@@ -248,6 +248,7 @@
 .v8-ui .recorder-complete .clinic-saved-summary{font-size:.875rem;hyphens:auto}
 .v8-ui .recorder-check{display:grid;place-items:center;inline-size:5.625rem;block-size:5.625rem;border-radius:50%;background:var(--ui-success-bg);color:var(--ui-success)}
 .v8-ui .recorder-complete-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ui-space-2);inline-size:min(100%,27.5rem);padding-block-end:env(safe-area-inset-bottom)}
+.v8-ui .recorder-complete-actions .button{scroll-margin-block:var(--ui-space-2)}
 .v8-ui .recorder-complete-actions .button,.v8-ui .clinic-report-send .button{min-block-size:48px}
 .v8-ui .recorder-complete-progress{inline-size:100%;block-size:3px;margin-block-start:var(--ui-space-2);background:var(--ui-success)}
 .v8-ui .clinic-report-send{display:grid;gap:var(--ui-space-2);padding:var(--ui-space-4);margin-block:var(--ui-space-4);border:1px solid var(--line);border-radius:var(--ui-radius-sm);background:var(--surface);overflow-wrap:anywhere}
@@ -1095,7 +1096,7 @@
 .v8-ui .topbar.recorder-header{flex-wrap:wrap;gap:var(--ui-space-2);block-size:auto;min-block-size:56px;padding:0 var(--ui-space-4);background:var(--surface);color:var(--v8-text);border-block-end:1px solid var(--line)}
 .v8-ui .recorder-header .brand-link{min-inline-size:0;max-inline-size:100%}
 .v8-ui .recorder-header .brand-link img{max-inline-size:100%;block-size:auto}
-.v8-ui :is(.recorder-home-button,.saved-document-nav){font-size:var(--ui-font-control);min-block-size:var(--ui-touch-min);min-inline-size:var(--ui-touch-min);max-inline-size:100%;white-space:normal;overflow-wrap:anywhere}
+.v8-ui :is(.recorder-home-button,.saved-document-nav){font-size:var(--ui-font-control-scalable);min-block-size:var(--ui-touch-min);min-inline-size:var(--ui-touch-min);max-inline-size:100%;white-space:normal;overflow-wrap:anywhere}
 .v8-ui .recorder-header .recorder-home-link{min-block-size:48px;padding-inline:var(--ui-space-2);border-color:transparent;background:transparent;color:var(--v8-text-2);white-space:nowrap}
 .v8-ui .v8-usermenu{width:300px;max-height:min(80dvh,calc(100dvh - 90px));overflow-y:auto}
 .v8-ui .v8-usermenu .v8-group{margin:6px 10px 2px;font-size:var(--ui-font-meta);font-weight:var(--ui-weight-semibold);letter-spacing:.06em;text-transform:uppercase;color:var(--v8-text-2)}

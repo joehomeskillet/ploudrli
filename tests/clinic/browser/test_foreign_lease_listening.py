@@ -162,7 +162,7 @@ def test_protected_row_opens_unlock_before_checking_lease(browser, app_base, rol
             with page.expect_response(path + "/unlock") as right:
                 unlock.click()
             assert right.value.ok
-            details.get_by_role("button", name="Im Schreibplatz öffnen", exact=True).click()
+            details.get_by_role("button", name="Dokument bearbeiten", exact=True).click()
             expect(page.get_by_test_id("text")).to_have_value("Anamnese Husten seit drei Tagen.")
         finally:
             cleared = owner.request.put(protection, headers=headers, data={"secret": None, "version": enabled.json()["version"]})

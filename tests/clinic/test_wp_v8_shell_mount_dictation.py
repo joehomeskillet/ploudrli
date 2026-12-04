@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 # (link suffix, hash, selector of the module root, German page-level control label)
 VIEWS = [
-    ("detail", "#/diktat/details", "[data-testid=clinic-detail-view]", "Details"),
+    ("detail", "#/diktat/details", "[data-testid=clinic-detail-view]", "Diktatdetails"),
     ("review", "#/diktat/pruefen", "[data-testid=clinic-review-view]", "Prüfen und Freigeben"),
     ("output", "#/diktat/ausgabe", "[data-testid=output-view]", "Ausgabe"),
     ("jobs", "#/diktat/verarbeitung", "[data-testid=clinic-jobs-view]", "Verarbeitung"),

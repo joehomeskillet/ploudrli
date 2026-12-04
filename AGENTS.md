@@ -69,6 +69,11 @@ venv/bin/python -m pytest tests/ -q -n 4 --dist loadfile -p no:cacheprovider --t
 venv/bin/python -m pytest tests/clinic -q -p no:cacheprovider
 venv/bin/python -I clinic-spec/scripts/Verify-SuedhangPackage.py --root clinic-spec
 npm test
+```
+
+Run these design gates in addition to the six release-runner commands.
+
+```
 npm run test:design
 npm run design:tokens
 npm run design:lint -- --base=fork/dev
