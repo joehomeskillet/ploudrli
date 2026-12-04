@@ -104,8 +104,10 @@ function main(argv) {
       fs.readFileSync(file, 'utf8').split(/\r?\n/).forEach((text, i) => scan(file, i + 1, text));
       continue;
     }
+    // Der minimale Diff hält bei grossen Löschungen mehr unveränderte Zeilen im Kontext.
     // -U0: jede Hunk-Kopfzeile nennt die erste neue Zeilennummer, "+"-Zeilen zählen fortlaufend.
-    const diff = git(['diff', '--no-renames', '--no-ext-diff', '--no-color', '--unified=0', mergeBase, '--', file]);
+    const diff = git(['diff', '--no-renames', '--no-ext-diff', '--no-color', '--diff-algorithm=minimal',
+      '--unified=0', mergeBase, '--', file]);
     let newLine = 0, inHunk = false;
     for (const row of diff.split('\n')) {
       const hunk = row.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/);

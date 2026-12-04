@@ -28,6 +28,7 @@
   --ui-shadow: 0 2px 10px #1C3D420A;
   --ui-radius-sm: 8px;
   --ui-radius-md: 12px;
+  --ui-radius-pill: 99px;
   --ui-space-1: 4px;
   --ui-space-2: 8px;
   --ui-space-3: 12px;
@@ -37,6 +38,20 @@
   --ui-space-10: 40px;
   --ui-space-12: 48px;
   --ui-space-16: 64px;
+  /* Existing V8 geometry, in pixels. New layouts use the spacing scale above. */
+  --ui-v8-space-2: 2px;
+  --ui-v8-space-6: 6px;
+  --ui-v8-space-10: 10px;
+  --ui-v8-space-14: 14px;
+  --ui-v8-space-18: 18px;
+  --ui-v8-space-20: 20px;
+  --ui-v8-space-22: 22px;
+  --ui-v8-space-28: 28px;
+  --ui-v8-space-30: 30px;
+  --ui-v8-font-title: 30px;
+  --ui-v8-font-editor-title: 24px;
+  --ui-v8-font-metric: 23px;
+  --ui-v8-font-timer: 38px;
   /* rem twins of the px tokens: these distances and sizes grow with the browser font size. */
   --ui-space-2-scalable: .5rem;
   --ui-space-3-scalable: .75rem;
