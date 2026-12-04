@@ -404,6 +404,8 @@ def run(argv: list[str]) -> int:
 
     support = None
     if app_views:
+        # The script directory is sys.path[0], so the app package is not importable otherwise.
+        sys.path.insert(0, str(ROOT))
         sys.path.insert(0, str(BROWSER_SUPPORT))
         try:
             import v8_browser_support as support  # noqa: PLC0415

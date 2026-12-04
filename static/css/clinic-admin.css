@@ -525,8 +525,8 @@
 }
 /* A new account is its own view: only the form and its messages remain.
    The edit form is told apart by its note field, which the create form does not have. */
-.cadm .clinic-users-view .cadm-panel:has(#acc-username):not(:has(#acc-account-note)) > :not(.cadm-editor, .banner, .sr-only),
-.cadm .clinic-users-view:has(#acc-username):not(:has(#acc-account-note)) :is(.cadm-login-shortcut, .cadm-account-summary.stats) {
+.cadm .clinic-users-view .cadm-panel:has([id="acc-username"]):not(:has([id="acc-account-note"])) > :not(.cadm-editor, .banner, .sr-only),
+.cadm .clinic-users-view:has([id="acc-username"]):not(:has([id="acc-account-note"])) :is(.cadm-login-shortcut, .cadm-account-summary.stats) {
     display: none;
 }
 /* Flat section tabs: text with underline, aria-current carries the state. */
