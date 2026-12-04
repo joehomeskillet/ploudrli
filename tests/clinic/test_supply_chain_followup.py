@@ -15,6 +15,8 @@ import subprocess
 from pathlib import Path, PurePosixPath
 import pytest
 
+from tests.clinic.test_acceptance_evidence_tool import assert_catalog_acceptance_evidence
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SPEC_DIR = REPO_ROOT / "clinic-spec"
 
@@ -274,7 +276,7 @@ def test_acceptance_catalog_and_bt_ops_008_preserved():
     for test_id in ASSIGNED_ACCEPTANCE_TESTS:
         assert test_id in acc_tests
         if test_id != "T-051":
-            assert acc_tests[test_id]["status"] == "not_run"
+            assert_catalog_acceptance_evidence(SPEC_DIR, acc_tests[test_id])
 
     baseline = acc_tests["T-051"]
     assert baseline["status"] == "passed"

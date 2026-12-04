@@ -41,6 +41,26 @@ def _read(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def assert_catalog_acceptance_evidence(spec: Path, row: dict) -> None:
+    test_id, status = row["id"], row["status"]
+    assert status in ("not_run", "passed"), test_id
+    links = row["evidence"]
+    if status == "not_run" and links in ([], None):
+        return
+
+    # The tool puts the evidence for the current status after any earlier runs.
+    assert isinstance(links, list) and links, test_id
+    path = (spec / links[-1]).resolve()
+    evidence_dir = spec.resolve() / "evidence" / "acceptance"
+    assert path.is_relative_to(evidence_dir) and path.is_file(), (test_id, path)
+    evidence = _read(path)
+    assert evidence["test_id"] == test_id
+    assert evidence["status"] == status, test_id
+    if status == "passed":
+        cases = evidence["observations"]["testcases"]
+        assert cases and all(case["outcome"] == "passed" for case in cases), test_id
+
+
 @pytest.fixture
 def repo(tmp_path):
     repo = tmp_path / "repo"
@@ -84,7 +104,19 @@ def _tool(repo, manifest, *extra):
 def test_statuses_evidence_and_only_listed_fields_change(repo, tmp_path):
     real = (ROOT / "clinic-spec" / "tests" / "acceptance.json").read_bytes()
     acceptance_path = repo / "clinic-spec" / "tests" / "acceptance.json"
-    before = _read(acceptance_path)
+    evidence_dir = repo / "clinic-spec" / "evidence" / "acceptance"
+
+    def evidence_snapshot():
+        if not evidence_dir.exists():
+            return None
+        return {
+            path.relative_to(evidence_dir): path.read_bytes() if path.is_file() else None
+            for path in evidence_dir.rglob("*")
+        }
+
+    acceptance_before = acceptance_path.read_bytes()
+    before = json.loads(acceptance_before)
+    evidence_before = evidence_snapshot()
     manifest = _manifest(tmp_path,
                          ("T-001", ["test_green"], None),
                          ("T-002", ["test_green", "test_red"], None),
@@ -93,8 +125,8 @@ def test_statuses_evidence_and_only_listed_fields_change(repo, tmp_path):
     dry = _tool(repo, manifest, "--dry-run")
     assert dry.returncode == 0, dry.stderr
     assert "T-001: status not_run -> passed" in dry.stdout
-    assert _read(acceptance_path) == before
-    assert not (repo / "clinic-spec" / "evidence" / "acceptance").exists()
+    assert acceptance_path.read_bytes() == acceptance_before
+    assert evidence_snapshot() == evidence_before
 
     done = _tool(repo, manifest)
     assert done.returncode == 0, done.stdout + done.stderr
