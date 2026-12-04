@@ -36,6 +36,7 @@ from src.models import ProcessingJob, Recording, User
 from src.services.storage import get_storage_service
 from src.services.storage.locator import local_path_from_key
 from src.services.transcription_defaults import resolve_transcription_params
+from src.utils.titles import TITLE_MAX_LENGTH
 
 logger = logging.getLogger(__name__)
 
@@ -311,6 +312,9 @@ class IngestService:
         size = _checked_size(declared_size)
         origin = _checked_origin(origin)
         origin_ref = _checked_ref(origin_ref)
+        if origin == 'batch' and not batch_import_plan._valid_name(
+                origin_ref, batch_import_plan._display_name(origin_ref)):
+            raise IngestError('invalid', 'origin_ref')
         author_user_id = _checked_author(author_user_id)
         moment = _as_utc(now)
         storage_key = storage_key_for(key)
@@ -472,7 +476,8 @@ def lock_original_key(storage_key: str) -> None:
 
 
 def _queue_import(path: Path, author_user_id: int, size: int, language_id: int | None,
-                  *, title: str | None = None, asr_profile_id: str | None = None) -> str:
+                  *, title: str | None = None, asr_profile_id: str | None = None,
+                  original_filename: str | None = None) -> str:
     """Stage a worker-owned copy. Queue cleanup must never remove the clinic original."""
     try:
         with path.open('rb') as stream:
@@ -487,7 +492,7 @@ def _queue_import(path: Path, author_user_id: int, size: int, language_id: int |
     except Exception as exc:
         raise IngestError('storage_failed', 'could not stage the import for transcription') from exc
     source = Recording(user_id=author_user_id, audio_path=stored.locator, file_size=size,
-                       original_filename=filename, status='QUEUED', processing_source='import',
+                       original_filename=original_filename or filename, status='QUEUED', processing_source='import',
                        is_inbox=False, is_archived=True, title=title, title_source='user' if title else None)
     db.session.add(source)
     db.session.flush()
@@ -515,6 +520,7 @@ def _insert_row(author_user_id, storage_key, digest, size, origin, origin_ref, k
         deletion_exempt=True,
         file_size=size,
     )
+    batch_filename = origin_ref if origin == 'batch' else None
     try:
         if import_path is not None:
             lock_original_key(storage_key)
@@ -527,7 +533,9 @@ def _insert_row(author_user_id, storage_key, digest, size, origin, origin_ref, k
         pool_id = _import_pool(author_user_id, metadata, moment) if metadata is not None else None
         if metadata is not None:
             recording.title = metadata.title
-            recording.title_source = 'user' if metadata.title else None
+        if batch_filename is not None and not (recording.title or '').strip():
+            recording.title = batch_filename[:TITLE_MAX_LENGTH]
+        recording.title_source = 'user' if recording.title else None
         db.session.add(recording)
         db.session.flush()
         dictation = ClinicDictation(
@@ -546,6 +554,7 @@ def _insert_row(author_user_id, storage_key, digest, size, origin, origin_ref, k
             link = _queue_import(
                 import_path, author_user_id, size, language_id, title=recording.title,
                 asr_profile_id=metadata.asr_profile_id if metadata is not None else None,
+                original_filename=batch_filename,
             )
         original = ClinicOriginal(
             dictation_id=dictation.id,
