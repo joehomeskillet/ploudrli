@@ -30,7 +30,7 @@ def _create(page, view, username):
     view.get_by_label("Benutzername", exact=True).fill(username)
     view.get_by_label("E-Mail-Adresse", exact=True).fill(f"{username}@example.invalid")
     with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/admin/users")) as created:
-        view.get_by_role("button", name="Übernehmen", exact=True).click()
+        view.get_by_role("form", name="Neues Konto").get_by_role("button", name="Konto anlegen", exact=True).click()
     return created.value
 
 
@@ -95,6 +95,8 @@ def test_plain_admin_creates_account_and_sees_specific_refusal(browser, tmp_path
             created = _create(page, view, "qa_plain_created")
             assert created.status == 201, created.text()
             expect(view.get_by_role("table")).to_contain_text("qa_plain_created", timeout=support.SHOW_TIMEOUT_MS)
+            expect(view.get_by_role("status").filter(has_text="Konto «qa_plain_created» angelegt.")).to_be_in_viewport()
+            view.get_by_role("button", name="Bearbeiten: qa_plain_created", exact=True).click()
             refused = _refuse_identity_flag(page, view)
             assert refused.status == 403 and refused.json()["code"] == "identity_admin_required"
             alert = view.get_by_role("alert")

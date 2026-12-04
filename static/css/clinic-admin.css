@@ -492,13 +492,27 @@
 }
 .cadm .v8-admin-page .head-actions .primary:hover,
 .cadm .v8-admin-page .cadm-form__actions .btn--primary:hover { background: var(--brand2); }
+/* Owner design «flach» (2026-12-04): tabs are page navigation, flat text with an underline. */
 .cadm .clinic-users-view .tabs {
     flex-wrap: wrap;
     gap: var(--sp-2);
-    border-bottom: 0;
+    border-bottom: var(--border-hairline) solid var(--ui-border);
     overflow: visible;
 }
-.cadm .clinic-users-view :is(.tabs, .head-actions) .btn--ghost {
+.cadm .clinic-users-view .tabs .btn--ghost {
+    border: 0;
+    border-bottom: 3px solid transparent;
+    border-radius: 0;
+    background: transparent;
+    min-height: var(--v8-action-min, 44px);
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.cadm .clinic-users-view .tabs .btn--ghost:hover:not(:disabled) { color: var(--text-primary); border-bottom-color: var(--ui-border); }
+.cadm .clinic-users-view .tabs .btn--ghost[aria-current="true"],
+.cadm .clinic-users-view .tabs .btn--ghost[aria-current="true"]:hover:not(:disabled) { color: var(--text-primary); font-weight: 600; border-bottom-color: var(--brand-accent); }
+.cadm .clinic-users-view .head-actions .btn--ghost {
     border: var(--border-hairline) solid var(--v8-input-line);
     border-radius: var(--radius-md);
     background: transparent;
@@ -506,12 +520,27 @@
     white-space: normal;
     overflow-wrap: anywhere;
 }
-.cadm .clinic-users-view :is(.tabs, .head-actions) .btn--ghost:hover:not(:disabled),
-.cadm .clinic-users-view .tabs .btn--ghost[aria-current="true"] {
+.cadm .clinic-users-view .head-actions .btn--ghost:hover:not(:disabled) {
     background: var(--bg-tertiary);
     color: var(--text-primary);
 }
-.cadm .clinic-users-view .tabs .btn--ghost[aria-current="true"] { border-color: var(--border-accent); }
+/* Row actions carry text: they stay in one line where there is room and wrap instead of being cut off. */
+.cadm .clinic-users-view .cadm-account-table :is(th, td) { padding-inline: var(--sp-2); overflow-wrap: anywhere; }
+.cadm .clinic-users-view .cadm-account-table thead th { overflow-wrap: normal; white-space: normal; }
+.cadm .clinic-users-view .cadm-account-table .cadm-col-actions { width: 22rem; white-space: normal; }
+.cadm .clinic-users-view .cadm-account-table .cadm-actions { flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 1099px) {
+    .cadm .clinic-users-view .cadm-account-table .cadm-col-actions { width: 9rem; }
+    .cadm .clinic-users-view .cadm-account-table .cadm-actions { flex-direction: column; align-items: stretch; }
+    .cadm .clinic-users-view .cadm-account-table thead th { overflow-wrap: anywhere; hyphens: auto; }
+    .cadm .clinic-users-view .cadm-account-table .pill-status { white-space: normal; overflow-wrap: normal; }
+}
+/* A new account is its own view: only the form and its messages remain.
+   The edit form is told apart by its note field, which the create form does not have. */
+.cadm .clinic-users-view .cadm-panel:has(#acc-username):not(:has(#acc-account-note)) > :not(.cadm-editor, .banner, .sr-only),
+.cadm .clinic-users-view:has(#acc-username):not(:has(#acc-account-note)) :is(.cadm-login-shortcut, .cadm-account-summary.stats) {
+    display: none;
+}
 .cadm .pagehead .subline, .cadm .v8-admin-page .result-count { color: var(--muted); }
 .cadm .v8-admin-page .filterbar .tool-wrap > .icon-button {
     color: var(--v8-text-2);
