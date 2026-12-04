@@ -490,6 +490,51 @@ def test_import_inventory_badges_and_visual_matrix(browser, tmp_path, monkeypatc
                     _capture_inventory(page, output, f"import-{size}-{theme}-empty")
 
 
+FIRMWARE_REPORTS = [
+    {"source_id": "Gleicher Rekorder", "device_type": "LFH9600", "firmware_version": "1.10.0",
+     "target_version": "1.10", "comparison_status": "equal"},
+    {"source_id": "Aelterer Rekorder", "device_type": "LFH9620", "firmware_version": "2.0",
+     "target_version": "2.1", "comparison_status": "older"},
+    {"source_id": "Neuerer Rekorder", "device_type": "LFH9600", "firmware_version": "1.11",
+     "target_version": "1.10", "comparison_status": "newer"},
+    {"source_id": "Rekorder ohne Angabe", "device_type": "LFH9600", "firmware_version": None,
+     "target_version": "1.10", "comparison_status": "unknown"},
+]
+FIRMWARE_LABELS = {"equal": "Gleich", "older": "Älter", "newer": "Neuer", "unknown": "Unbekannt"}
+
+
+def test_firmware_comparison_states_are_distinct_plain_text(browser, tmp_path):
+    """Web-Alternative zu PAR-IMP-010: four comparison states stay readable without colour."""
+    catalog = [{"device_type": "LFH9600", "target_version": "1.10", "version": 1},
+               {"device_type": "LFH9620", "target_version": "2.1", "version": 1}]
+    long_source = "Station-Bern-Aussendienst-" + ("sehr-langer-geraetename-" * 6)
+    reports = [{**FIRMWARE_REPORTS[0], "source_id": long_source}, *FIRMWARE_REPORTS[1:]]
+    with support.serve_app(tmp_path, support.SERVER) as base:
+        state = support.login(browser, base, support.ROLES["admin"])
+        with browser.new_context(storage_state=state, viewport={"width": 1440, "height": 900}) as context:
+            context.route("**/api/clinic/v1/imports/firmware*", lambda route: route.fulfill(
+                json={"catalog": catalog, "items": reports}))
+            page = context.new_page()
+            support._open_shell_view(page, base, "#/import")
+            panel = page.get_by_test_id("firmware-panel")
+            expect(panel.get_by_test_id("firmware-blocked")).to_have_text(
+                "Die Gerätesoftware kann hier nicht aktualisiert werden.")
+            expect(panel.get_by_role("row", name="LFH9600 1.10")).to_be_visible()
+            expect(panel.get_by_role("row", name="LFH9620 2.1")).to_be_visible()
+            table = panel.get_by_test_id("firmware-comparison")
+            for item in reports:
+                reported = item["firmware_version"] or "Keine Angabe"
+                row = table.get_by_role("row", name=re.compile(re.escape(item["source_id"])))
+                expect(row).to_contain_text(f"Gemeldet: {reported}")
+                expect(row).to_contain_text(f"Vorgesehen: {item['target_version']}")
+                expect(row.get_by_text(FIRMWARE_LABELS[item["comparison_status"]], exact=True)).to_be_visible()
+            labels = [badge.inner_text() for badge in table.locator("tbody .tag").all()]
+            assert labels == ["Gleich", "Älter", "Neuer", "Unbekannt"]
+            assert len(set(labels)) == 4
+            assert table.evaluate("el => el.scrollWidth <= el.parentElement.clientWidth + 1")
+            assert not support.horizontal_overflow(page)["document"]
+
+
 def _capture_inventory(page, output, stem):
     assert not support.horizontal_overflow(page)["document"]
     if output:

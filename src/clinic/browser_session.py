@@ -6,13 +6,14 @@ from secrets import token_urlsafe
 from sqlite3 import SQLITE_BUSY, SQLITE_LOCKED
 from time import time
 
-from flask import session
+from flask import current_app, session
 from flask.sessions import SecureCookieSession, SecureCookieSessionInterface
 from sqlalchemy import delete, select, update
 from sqlalchemy.exc import OperationalError
 
+from src.clinic.session_limits import ABSOLUTE_TIMEOUT_SECONDS
 from src.database import db
-from src.services.session_policy import ABSOLUTE_TIMEOUT_SECONDS, LAST_ACTIVITY_KEY
+from src.services.session_policy import LAST_ACTIVITY_KEY
 
 
 class ClinicBrowserSession(db.Model):
@@ -30,6 +31,24 @@ class BrowserSession(SecureCookieSession):
 
 def _session_id(reference):
     return sha256(reference.encode()).hexdigest()
+
+
+def server_session_payload(reference: str | None) -> dict | None:
+    """Stored session for this sid, or None when the row is missing or expired.
+
+    Same row and ``expires_at`` test as ``open_session``. Logout deletes the row;
+    an in-flight audio body must see that on its next check.
+    """
+    if not isinstance(reference, str) or len(reference) != 43:
+        return None
+    with db.engine.connect() as conn:
+        payload = conn.scalar(select(ClinicBrowserSession.payload).where(
+            ClinicBrowserSession.id == _session_id(reference),
+            ClinicBrowserSession.expires_at > int(time())))
+    if not isinstance(payload, str) or not payload:
+        return None
+    loaded = current_app.session_interface.serializer.loads(payload)
+    return loaded if isinstance(loaded, dict) else None
 
 
 def _revoke(state):

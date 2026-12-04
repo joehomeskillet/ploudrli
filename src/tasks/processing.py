@@ -1192,7 +1192,8 @@ def transcribe_chunks_with_connector(connector, filepath, filename, mime_type, l
     """
     import tempfile
     import uuid
-    from src.services.transcription import TranscriptionRequest
+    from src.clinic.asr_silence import discard_non_speech
+    from src.services.transcription import TranscriptionRequest, TranscriptionResponse
     from src.services.transcription.provider_tasks import audio_task_key
 
     task_scope = task_scope or f"speakr-call-{uuid.uuid4().hex[:16]}"
@@ -1223,6 +1224,7 @@ def transcribe_chunks_with_connector(connector, filepath, filename, mime_type, l
 
             # Process each chunk
             chunk_results = []
+            no_speech_chunks = 0
             known_speaker_names = None
             known_speaker_refs = None  # Dict of speaker label -> data URL
 
@@ -1286,6 +1288,7 @@ def transcribe_chunks_with_connector(connector, filepath, filename, mime_type, l
                             # Chunks are the long ASR calls: no transaction across them.
                             _end_transaction_before_external_call()
                             response = connector.transcribe(request)
+                            discard_non_speech(response, chunk['path'])
                             if engines is not None:
                                 engines.append(getattr(response, 'engine_actual', None))
 
@@ -1337,6 +1340,7 @@ def transcribe_chunks_with_connector(connector, filepath, filename, mime_type, l
                             'speakers': response.speakers if use_diarization else None
                         }
                         chunk_results.append(chunk_result)
+                        no_speech_chunks += getattr(response, 'no_speech', False) is True
                         if model_refs is not None:
                             model_refs.add(_response_model_ref(response))
                         current_app.logger.info(f"Chunk {i+1} transcribed successfully: {len(response.text)} characters")
@@ -1374,6 +1378,9 @@ def transcribe_chunks_with_connector(connector, filepath, filename, mime_type, l
             # Merge transcriptions
             current_app.logger.info(f"Merging {len(chunk_results)} chunk transcriptions...")
 
+            if no_speech_chunks == len(chunks):
+                return TranscriptionResponse(text='', no_speech=True)
+
             if use_diarization:
                 # For diarized chunks, merge text AND segments with adjusted timestamps
                 merged_text, merged_segments, all_speakers = merge_diarized_chunks(chunk_results)
@@ -1387,7 +1394,6 @@ def transcribe_chunks_with_connector(connector, filepath, filename, mime_type, l
                 current_app.logger.info(f"Merged diarization: {len(merged_segments)} segments, {len(all_speakers)} speakers: {all_speakers}")
 
                 # Return a TranscriptionResponse so segments are preserved
-                from src.services.transcription import TranscriptionResponse
                 return TranscriptionResponse(
                     text=merged_text,
                     segments=merged_segments,
@@ -1654,6 +1660,7 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
     from src.services.transcription import (
         get_connector, get_registry, TranscriptionRequest, TranscriptionCapability
     )
+    from src.clinic.asr_silence import NO_SPEECH, discard_non_speech
     from src.utils.language import normalize_language_code
 
     # Defensive normalization at the connector boundary — guards legacy DB
@@ -1925,6 +1932,7 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
                             )
                             _end_transaction_before_external_call(recording)
                             response = connector.transcribe(request)
+                            discard_non_speech(response, actual_filepath)
                             recognition_result = response
                             ran_engines.append(getattr(response, 'engine_actual', None))
                             model_refs.add(_response_model_ref(response))
@@ -2104,7 +2112,8 @@ def transcribe_with_connector(app_context, recording_id, filepath, original_file
             if not has_asr_text:
                 current_app.logger.warning(
                     f"Transcription for recording {recording_id} returned no text; marking it failed")
-                return _fail_without_retry(recording, EMPTY_TRANSCRIPT_MESSAGE)
+                message = NO_SPEECH if getattr(recognition_result, 'no_speech', False) is True else EMPTY_TRANSCRIPT_MESSAGE
+                return _fail_without_retry(recording, message)
 
             # Calculate and save transcription duration
             transcription_end_time = time.time()

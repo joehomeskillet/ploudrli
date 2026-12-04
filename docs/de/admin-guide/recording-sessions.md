@@ -10,7 +10,7 @@ Der Klinikrekorder hält Audio im Browserspeicher und sendet die fertige Aufnahm
 
 Geben Sie vor einer Mikrofonaufnahme einen Titel ein. Die Bedienung erlaubt Starten, Pausieren, Fortsetzen, Beenden und Abhören. **Entwurf sichern** sendet die fertige Aufnahme an den Server. Eine ausgewählte Audiodatei nutzt denselben Uploadpfad. Die Seite akzeptiert eine nicht leere Audiodatei, einschliesslich unterstützter Diktatdateien mit den Endungen `.ds2` oder `.dss`.
 
-Die Seite sendet einen Multipart-`POST /upload`; sie streamt keine Aufnahmeblöcke und teilt die Datei nicht in Uploadteile. `ENABLE_SERVER_RECORDING_CHUNKS` ändert daran nichts. Jeder Autor benötigt einen zuordenbaren Autorenpool. Ohne einen solchen Pool lehnt der Server den Upload als Klinikdiktat mit `clinic_no_author_pool` ab. Siehe [Pools](group-management.md).
+Die Seite sendet einen Multipart-`POST /upload`; sie streamt keine Aufnahmeblöcke und teilt die Datei nicht in Uploadteile. Vor dem Speichern werden Grösse und SHA-256 geprüft. Das angenommene Original bleibt bytegleich. Siehe [Dateispeicher](storage.md). `ENABLE_SERVER_RECORDING_CHUNKS` ändert daran nichts. Jeder Autor benötigt einen zuordenbaren Autorenpool. Ohne einen solchen Pool lehnt der Server den Upload als Klinikdiktat mit `clinic_no_author_pool` ab. Siehe [Pools](group-management.md).
 
 Warten Sie vor dem Schliessen auf **Gespeichert. Noch nicht an den Schreibdienst gesendet.** und die Diktat-ID. Entwurf sichern und Einreichen sind getrennte Aktionen. **Einreichen** benötigt das Bearbeitungsrecht des Autors, einen Entwurf mit gültiger Audiofassung und die Zuordnung zu einem aktiven Schreibkräfte-Pool. Prüfen Sie das Ergebnis danach über **Zur Arbeitsliste** oder **Öffnen**.
 

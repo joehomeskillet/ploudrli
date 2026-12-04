@@ -83,6 +83,8 @@ The separate read-only list **Modelle für die Aufnahme** in **Systemeinstellung
 
 **KI-Zusammenfassung** is collapsed in **Schreibplatz** and expanded in **Diktatdetails**. Opening it reads the status. The summary is separate from the transcript and never edits or replaces the dictation text.
 
+In the display, empty sections are folded into one line that starts with **Nicht erwähnt:** and lists the section names. If every section was empty, the line is «In der Aufnahme wurden zu diesen Rubriken keine Angaben erkannt.» The stored summary, text revision, audio and document downloads stay unchanged. «Nicht erwähnt» is not a clinical exclusion.
+
 Reading requires **Ansehen**. A manual request additionally requires **Bearbeiten**, a valid session/CSRF token, a usable saved text of at least 10 characters and a ready local text model. Site administration's content access does not itself grant edit permission. The buttons are **Zusammenfassung erstellen** and **Zusammenfassung neu erstellen**.
 
 The model receives the current saved text revision, including saved corrections, cut to `transcript_length_limit` (default 30000 characters; `-1` means no limit). Unsaved edits are not included. The summary uses the [resolved prompt](prompts.md) and the selected **Textmodell**. It follows no redirects and ignores proxy environment variables. Before storing the result, the worker rechecks permissions, account state, local-model availability and the text revision.

@@ -12,7 +12,7 @@
  * whose request() reaches /admin/users; it defaults to `client`.
  *
  * Sections: Konten (accounts-ui panel, incl. the rule that an admin account gets no
- * recovery code), Poolbezüge (memberships per user, derived from GET /pools via
+ * recovery code), Zuordnung zu Sekretariaten (memberships per user, derived from GET /pools via
  * pools-ui), Fachrechte (grants-ui for the selected user, with the admin client so
  * authors and exclusions are chosen by name). Identity roles confer no
  * dictation access; the server decides every write. A 403 on the account list
@@ -29,11 +29,11 @@ import { surfaceFor } from './tokens.js';
 
 export const SECTIONS = Object.freeze([
     Object.freeze({ id: 'accounts', label: 'Konten' }),
-    Object.freeze({ id: 'pools', label: 'Poolbezüge' }),
+    Object.freeze({ id: 'pools', label: 'Zuordnung zu Sekretariaten' }),
     Object.freeze({ id: 'grants', label: 'Fachrechte' }),
 ]);
 
-const STATISTICS_SECTION = Object.freeze({ id: 'statistics', label: 'Statistikzugriff' });
+const STATISTICS_SECTION = Object.freeze({ id: 'statistics', label: 'Statistik' });
 const ADMIN_SECTIONS = Object.freeze([...SECTIONS, STATISTICS_SECTION]);
 
 export const LABELS = Object.freeze({
@@ -186,7 +186,7 @@ export const USERS_TEMPLATE = `
 <div class="clinic-users-view v8-page v8-admin-page" data-testid="clinic-users-view">
   <div class="pagehead">
     <h1>{{ labels.title }}</h1>
-    <div v-if="accounts.loaded && !state.denied && !state.forbidden && state.active !== 'statistics'" class="head-actions">
+    <div v-if="accounts.loaded && !state.denied && !state.forbidden && state.active !== 'statistics' && !(state.active === 'accounts' && accounts.draft?.mode === 'create')" class="head-actions">
       <button type="button" :class="state.active === 'accounts' && accounts.draft ? 'btn btn--ghost' : 'primary'"
         :disabled="accounts.busy" @click="startCreate">Konto anlegen</button>
     </div>
@@ -195,7 +195,7 @@ export const USERS_TEMPLATE = `
   <p v-else-if="state.forbidden" role="alert" class="note burgundy">{{ labels.denied }}</p>
   <template v-else>
     <nav class="tabs" :aria-label="labels.sections">
-      <button v-for="s in sections" :key="s.id" type="button" :id="'usr-sec-' + s.id" class="btn btn--ghost"
+      <button v-for="s in sections" :key="s.id" type="button" :id="'usr-sec-' + s.id" class="cadm-tab"
         :aria-current="state.active === s.id ? 'true' : 'false'"
         @click="select(s.id)">{{ s.label }}</button>
     </nav>

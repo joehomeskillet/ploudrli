@@ -37,6 +37,7 @@ The allowlist excludes transcripts, summaries, notes, titles, filenames, search 
 | `auth.login.succeeded`, `auth.login.failed`, `auth.login.locked`, `auth.logout`, `auth.password.changed` | Local sign-in, lockout, sign-out and password changes |
 | `recording.content.read` | Dictation content or content-bearing metadata was read; `details.part` identifies detail, review, history, context, audio or summary |
 | `recording.media.played`, `recording.media.downloaded` | Playback or a download through the recording media routes |
+| `recording.upload_without_manifest` | A legacy browser recorder upload was accepted without a client manifest containing the byte count and SHA-256 checksum. The `change` event records the recording ID without event-specific details. |
 | `recording.edited` | Changed field names or workflow steps, not their contents |
 | `recording.archived`, `recording.unarchived` | A recording archive transition, including its rule and scope |
 | `recording.reprocessed`, `recording.job.canceled` | Requested processing or cancellation |
@@ -85,11 +86,40 @@ Set these values in **Systemeinstellungen**. Saved settings take precedence over
 | `audit_log_store_ip` | `AUDIT_LOG_STORE_IP` | `full`; `truncated` keeps the IPv4 /24 or IPv6 /48 prefix, `off` omits the address. |
 | `audit_log_record_views` | `AUDIT_LOG_RECORD_VIEWS` | `true`; disabling it drops ordinary recording-view and playback events, not downloads or content-read events. |
 
-## Retention, protection and failures
+## Protection, retention and failures
+
+ORM listeners refuse changes and deletion of audit rows. At every start the app also installs database triggers on `audit_event` that reject `UPDATE`, `DELETE` and, on PostgreSQL, `TRUNCATE`. A trigger alone does not bind the owner of the table, who may drop it. On PostgreSQL, separate the owner as described below. The audit log page states the current level: **Vollständig** (separate owner), **Nur teilweise** (triggers only; also logged as a warning at start) or **Fehlt**. Event-ID gaps alone do not prove deletion, because rollbacks and deduplication can also leave gaps.
+
+### Separate audit owner (PostgreSQL)
+
+`scripts/clinic_audit_owner.py` moves `audit_event`, its ID sequence, its trigger function and the schema to the role `audit_owner`, which cannot sign in. The app login keeps only `SELECT` and `INSERT` on the table. If the app login owns the database, database ownership moves to `audit_owner` as well.
+
+1. Back up the database and verify the backup. Stop the app.
+2. Set `AUDIT_ADMIN_DATABASE_URL` to a superuser connection of the app database. Keep it out of the app configuration.
+3. Dry run: `python scripts/clinic_audit_owner.py --app-role <app login>`. Every statement is printed, then rolled back.
+4. Apply: repeat the command with `--apply`. It refuses, and changes nothing, if the app login could still alter audit rows.
+5. Start the app and check that the audit log page states **Vollständig**.
+
+The app login must be a plain role. If the app still signs in as a superuser (the `POSTGRES_USER` of the official image), pass a new role name as `--app-role` and its password in `AUDIT_APP_PASSWORD`. The script creates the role and moves the application's objects in the schema to it. Then change `SQLALCHEMY_DATABASE_URI` to that login before starting the app.
+
+To undo, stop the app and run the command with `--rollback` (dry run), then `--rollback --apply`. Both directions can be repeated. The roles remain; after returning from a new login, restore the previous database URL.
+
+A later upgrade that has to change the structure of `audit_event` needs the same rollback, one app start, and a new apply.
+
+### Privileged intervention and remaining risk
+
+| Who | Can still do | Required handling |
+|---|---|---|
+| PostgreSQL superuser | Disable triggers, change or delete rows, change ownership | Named persons only, never in the app configuration; two persons for any intervention; record date, reason, statements and persons outside this database |
+| Host or container administrator | Reach the database files, become superuser, replace the volume | Restrict host access; keep independent copies |
+| Backup and restore operator | Replace the history with an older or edited copy | Protect backups and exports separately; record every restore |
+| A compromised app | Add false rows, or stop writing new ones; it cannot change or remove stored rows after separation | Review `AUDIT-FALLBACK` lines and unexpected silence |
+
+Without the separation, the app login itself can drop the triggers. The protection is not a proof against the roles above, and no external tamper-evident copy exists.
+
+### Retention
 
 The daily clinic pruning job deletes no audit rows. It logs `Audit pruning withheld (separate_privileged_retention)` and the number beyond the cutoff. The privileged retention helper only checks a policy and counts eligible rows; it is not a deletion service. Archive and restore events are protected from ordinary pruning even outside clinic mode.
-
-ORM listeners refuse changes and deletion of audit rows. A database-trigger installer exists in `src/clinic/audit_db_guards.py`, but startup does not invoke it. Do not assume protection against raw SQL from that module's presence. Restrict database roles and protect independent exports; a database owner or superuser remains an operational risk. Event-ID gaps alone do not prove deletion, because rollbacks and deduplication can also leave gaps.
 
 If an expected event is missing after refreshing, inspect restricted service logs for `AUDIT-FALLBACK` and subsequent `audit.write_failed` rows. Keep the fallback evidence with the investigation. These records report failed writes; they do not reconstruct the missing database events automatically.
 

@@ -1,0 +1,46 @@
+{
+  "run_id": "ACC-T-059-20261204T110043Z",
+  "test_id": "T-059",
+  "requirement_ids": [
+    "R-049"
+  ],
+  "status": "passed",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "25d0614233dc7fc6a05315ac1624f18f7d84ed28",
+  "build_hash": {
+    "git_tree": "2c03eb63d077b1d945914a62c759b8422c91476a",
+    "stylesheet_sha256": "0df466b9adc9a003335c9e69b4507dd9ea441fa0c9176f23d080a82c218b1c98"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/test_acc_17_supply_chain_training_refusal.py": "0cbcea41497e8f086834db3e8b0d8a2c3d46fb254a4beb2892cee5c41016a1e4"
+  },
+  "expected": "Vorhandene Dienste genutzt; unvermeidbare Forkpatches begründet statt Ersatzsystem.",
+  "actual": "Alle 1 Testfälle bestanden.",
+  "lab_gap": null,
+  "command": "venv/bin/python -m pytest tests/clinic/test_acc_17_supply_chain_training_refusal.py::test_t_059_upload_reuses_recording_queue_and_storage -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "1 passed in 1.76s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_acc_17_supply_chain_training_refusal::test_t_059_upload_reuses_recording_queue_and_storage",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "2fe24a475414c12f5e62563f3cb0ca69a3b24cac0b9730544d2f37d3796701e4",
+    "junit_sha256": "a81024f961e1fc13ece2801845c7d411ce72a05f0f649418f9d451ddea73f6be"
+  },
+  "started_utc": "2026-12-04T11:00:43.378625+00:00",
+  "finished_utc": "2026-12-04T11:00:49.192665+00:00",
+  "scope": "T-059 only, as far as the listed pytest nodes exercise it."
+}

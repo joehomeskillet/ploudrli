@@ -1,0 +1,48 @@
+{
+  "run_id": "ACC-WB-007-20261204T105559Z",
+  "test_id": "WB-007",
+  "requirement_ids": [
+    "R-025"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "25d0614233dc7fc6a05315ac1624f18f7d84ed28",
+  "build_hash": {
+    "git_tree": "2c03eb63d077b1d945914a62c759b8422c91476a",
+    "stylesheet_sha256": "0df466b9adc9a003335c9e69b4507dd9ea441fa0c9176f23d080a82c218b1c98"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/browser/test_acc_13_byod_chunks_storage.py": "4947efb7896c254248d64ee4f834541881a96a509c61ba80f23a8825d833013d"
+  },
+  "expected": [
+    "Kein absichtlicher Audio-/Textcache oder Dokumentdownload; OS-Spuren nicht pauschal ausgeschlossen."
+  ],
+  "actual": "Softwareteil bestanden, Laborlücke: Handy-Viewport in Chromium. Echte iOS-/Android-Spuren gehören zu T-025.",
+  "lab_gap": "Handy-Viewport in Chromium. Echte iOS-/Android-Spuren gehören zu T-025.",
+  "command": "venv/bin/python -m pytest tests/clinic/browser/test_acc_13_byod_chunks_storage.py::test_wb_007_byod_phone_recording_and_sign_out -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "1 passed in 10.52s",
+    "testcases": [
+      {
+        "test": "tests.clinic.browser.test_acc_13_byod_chunks_storage::test_wb_007_byod_phone_recording_and_sign_out",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "49d794c021b0a5f326dea90c730e756a51fc03dbcd0f7842fcdabb54ffd95907",
+    "junit_sha256": "2df1a491100c2fffbcae250aaa453de4cc728430c78d445b96b3b3329e973aee"
+  },
+  "started_utc": "2026-12-04T10:55:59.726245+00:00",
+  "finished_utc": "2026-12-04T10:56:14.591748+00:00",
+  "scope": "WB-007 only, as far as the listed pytest nodes exercise it."
+}

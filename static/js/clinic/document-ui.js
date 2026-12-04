@@ -247,6 +247,7 @@ export const DictationDocument = {
     template: `
 <section class="panel clinic-document space-y-3" data-testid="dictation-document" aria-labelledby="cdoc-title">
   <h2 id="cdoc-title">{{ title }}</h2>
+  <p class="hint" data-testid="document-role">Bearbeitbare Fassung. Der Diktattext (Quelle) und die Zusammenfassung bleiben unverändert.</p>
   <p v-if="isNote" class="hint" role="note" data-testid="document-no-patient-data">{{ NO_PATIENT_DATA }}</p>
   <p v-if="loading" role="status">Dokument wird geladen …</p>
   <div v-else-if="loadError">
@@ -268,7 +269,7 @@ export const DictationDocument = {
         </div>
         <div class="space-y-2 min-w-0" aria-labelledby="cdoc-preview-title" role="region">
           <p id="cdoc-preview-title" class="font-semibold">Vorschau</p>
-          <div class="panel" data-testid="document-preview"><SummaryText :text="draft" cls="clinic-document-text" /></div>
+          <div data-testid="document-preview" style="max-inline-size: var(--ui-read-max); font-size: var(--ui-font-body)"><SummaryText :text="draft" cls="clinic-document-text" /></div>
         </div>
       </div>
       <div class="flex flex-wrap gap-3">
@@ -286,10 +287,13 @@ export const DictationDocument = {
     <template v-else-if="doc">
       <p class="hint" data-testid="document-basis">{{ basis }}</p>
       <p v-if="status === 'stale'" class="note warning" data-testid="document-stale">Der Diktattext wurde seither geändert.</p>
-      <div data-testid="document-view"><SummaryText :text="doc.markdown" cls="clinic-document-text" /></div>
-      <div class="flex flex-wrap gap-3">
-        <a class="button !min-h-12" :class="{ primary: !readOnly }" :href="wordHref" download data-testid="document-word">Word herunterladen</a>
-        <button v-if="!readOnly && data.may_edit" type="button" class="button !min-h-12" :disabled="busy" @click="edit()">Bearbeiten</button>
+      <div data-testid="document-view" style="max-inline-size: var(--ui-read-max); font-size: var(--ui-font-body)"><SummaryText :text="doc.markdown" cls="clinic-document-text" /></div>
+      <div v-if="!readOnly && data.may_edit" class="flex flex-wrap gap-3">
+        <button type="button" class="button primary !min-h-12" :disabled="busy" @click="edit()">Dokument bearbeiten</button>
+      </div>
+      <p id="cdoc-export-title" class="hint">Dokument herunterladen oder speichern</p>
+      <div class="flex flex-wrap gap-3" role="group" aria-labelledby="cdoc-export-title">
+        <a class="button !min-h-12" :class="{ primary: !readOnly && !data.may_edit }" :href="wordHref" download data-testid="document-word">Word herunterladen</a>
         <button v-if="!readOnly" type="button" class="button !min-h-12" @click="downloadMarkdown()">Markdown herunterladen</button>
         <button v-if="!readOnly || exportOnly || data.may_export != null" type="button" class="button !min-h-12"
                 :disabled="busy || data.may_export === false" data-testid="document-opencloud" :aria-describedby="data.may_export === false ? 'oc-source-rights' : null"
@@ -306,7 +310,7 @@ export const DictationDocument = {
       <p v-else-if="data.may_generate">Noch kein Dokument. Die Vorlage «{{ label }}» hat die Abschnitte: {{ headings.join(', ') }}.</p>
       <template v-else>
         <p>Noch kein Dokument. So sieht die Vorlage «{{ label }}» aus:</p>
-        <div class="panel" data-testid="document-template"><SummaryText :text="data.template?.markdown || ''" cls="clinic-document-text" /></div>
+        <div data-testid="document-template" style="max-inline-size: var(--ui-read-max); font-size: var(--ui-font-body)"><SummaryText :text="data.template?.markdown || ''" cls="clinic-document-text" /></div>
       </template>
       <div v-if="!readOnly" class="flex flex-wrap gap-3">
         <button v-if="data.may_generate" type="button" class="button primary !min-h-12" :disabled="busy"

@@ -20,6 +20,7 @@ dropped the rest. These tests use realistic fixtures so that regression
 cannot reappear unnoticed.
 """
 
+import hashlib
 import json
 import os
 import shutil
@@ -35,6 +36,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
 from src.models import User, Recording, RecordingSession
+from src.services import recording_stitch
 from src.services.recording_stitch import (
     stitch_recording_session,
     StitchError,
@@ -353,6 +355,60 @@ def test_stitch_multi_segment_resume_sums_durations_end_to_end():
         db.session.delete(user)
         db.session.commit()
     shutil.rmtree(upload_folder, ignore_errors=True)
+
+
+@_needs_webm
+@pytest.mark.parametrize('changed', ['before_write', 'after_write', None])
+def test_stitch_checks_manifest_before_and_after_writing(tmp_path, monkeypatch, changed):
+    source = tmp_path / 'source.webm'
+    _generate_webm(str(source))
+    original = source.read_bytes()
+    digest = hashlib.sha256(original).hexdigest()
+
+    with app.app_context():
+        monkeypatch.setitem(app.config, 'UPLOAD_FOLDER', str(tmp_path))
+        user = _make_user()
+        recording, session, sess_dir = _plant_session(str(tmp_path), user, chunk_count=2)
+        _split_into_chunks(source, sess_dir, n_parts=2)
+        manifest = json.dumps({'total_chunks': 2, 'total_bytes': len(original), 'sha256': digest})
+        session.finalize_metadata = manifest
+        db.session.commit()
+
+        def change_last_byte(path):
+            with open(path, 'r+b') as stream:
+                stream.seek(-1, os.SEEK_END)
+                byte = stream.read(1)
+                stream.seek(-1, os.SEEK_END)
+                stream.write(bytes([byte[0] ^ 1]))
+
+        if changed == 'before_write':
+            change_last_byte(Path(sess_dir) / 'chunk-000001.bin')
+        elif changed == 'after_write':
+            join = recording_stitch.byte_join
+
+            def corrupt_output(paths, output):
+                join(paths, output)
+                change_last_byte(output)
+
+            monkeypatch.setattr(recording_stitch, 'byte_join', corrupt_output)
+
+        try:
+            if changed:
+                with pytest.raises(StitchError, match='sha256'):
+                    stitch_recording_session(session.id)
+                assert list(tmp_path.glob('*_recording-*')) == []
+                assert recording.audio_path is None
+                assert session.finalize_metadata == manifest
+                assert Path(sess_dir).is_dir()
+            else:
+                _, path, metadata = stitch_recording_session(session.id)
+                assert Path(path).read_bytes() == original
+                assert metadata['sha256'] == digest
+        finally:
+            db.session.delete(session)
+            db.session.delete(recording)
+            db.session.delete(user)
+            db.session.commit()
 
 
 @_needs_webm

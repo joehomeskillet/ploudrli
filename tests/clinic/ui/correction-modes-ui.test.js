@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
     CorrectionModes, DEFAULT_MODE, LABELS, MODES, PREFERENCE_PATH,
-    registerCorrectionModes, useCorrectionModes,
+    registerCorrectionModes, useCorrectionModes, wordAnchorsFrom, wordRewindTarget,
 } from '../../../static/js/clinic/correction-modes-ui.js';
+import { useCorrectionAlignment } from '../../../static/js/clinic/correction-alignment-ui.js';
 
 const ok = (data) => ({ outcome: 'ok', status: 200, data });
 const fail = (outcome, status) => ({ outcome, status, code: null, message: '' });
@@ -207,5 +208,85 @@ describe('correction modes ui', () => {
         const app = { component: vi.fn() };
         expect(registerCorrectionModes(app)).toBe(app);
         expect(app.component).toHaveBeenCalledWith('clinic-correction-modes', CorrectionModes);
+    });
+});
+
+// Real alignment module over stored links; the editor text can be changed like a typist does.
+async function makeAligned(text, links) {
+    const editor = { text: { value: text }, textRevisionId: { value: 't1' }, audio: { value: { status: 'ready', revisionId: 'a1' } } };
+    const client = { request: vi.fn(async (path) => {
+        if (path.endsWith('/correction')) return ok({ text, text_revision_id: 't1', links });
+        if (path.endsWith('/audio-revisions/current')) return ok({ revision_id: 'a1' });
+        return fail('UNKNOWN', 500);
+    }) };
+    const alignment = useCorrectionAlignment({ editor, client, dictationId: 'd' });
+    await alignment.refresh({ readOnly: true });
+    return { editor, alignment };
+}
+
+const link = (id, start, end, from) => ({
+    id, text_start: start, text_end: end, audio_start_ms: from, audio_end_ms: from + 400, granularity: 'word',
+});
+const TEXT = 'eins zwei drei vier.';
+const LINKS = [link('a', 0, 4, 1000), link('b', 5, 9, 1500), link('c', 10, 14, 2000), link('d', 15, 19, 2500)];
+
+describe('backstep by anchored words', () => {
+    async function paused(links = LINKS, position = 2.7) {
+        const aligned = await makeAligned(TEXT, links);
+        const made = make({ alignment: aligned.alignment, position });
+        made.modes.setBackstepUnit('words');
+        return { ...aligned, ...made };
+    }
+
+    it('lands on the start of the word two anchored words back, also after the typed word lost its anchor', async () => {
+        const { modes, editor, audio, clock } = await paused();
+        expect(modes.onKey()).toEqual({ kind: 'pause' });
+        editor.text.value = 'eins zwei drei vierx.';
+        clock.t = 2000;
+        expect(modes.tick()).toEqual({ kind: 'resume', seekToMs: 2000 });
+        expect(audio.state.log).toEqual(['pause', 'seek 2', 'play']);
+    });
+
+    it('does not seek or estimate across a gap, and says so', async () => {
+        const { modes, audio, clock } = await paused(LINKS.filter((l) => l.id !== 'c'));
+        modes.onKey();
+        clock.t = 2000;
+        expect(modes.tick()).toEqual({ kind: 'resume', seekToMs: null });
+        expect(audio.seek).not.toHaveBeenCalled();
+        expect(audio.state.playing).toBe(true);
+        expect(modes.announcement.value).toBe(LABELS.noWordAnchor);
+    });
+
+    it('stays at 0 before the audio start and never seeks in continue mode', async () => {
+        const early = await paused(LINKS, 1.2);
+        early.modes.onKey();
+        early.clock.t = 2000;
+        expect(early.modes.tick()).toEqual({ kind: 'resume', seekToMs: 0 });
+        const running = await paused();
+        await running.modes.setMode('type_while_playing');
+        expect(running.modes.onKey()).toEqual({ kind: 'none' });
+        running.clock.t = 2000;
+        expect(running.modes.tick()).toEqual({ kind: 'none' });
+        expect(running.audio.seek).not.toHaveBeenCalled();
+    });
+
+    it('treats coarse segment links and stale links as gaps', async () => {
+        const { alignment, editor } = await makeAligned(TEXT, [{ ...LINKS[0], text_end: 9, granularity: 'segment' }, LINKS[2]]);
+        expect(wordAnchorsFrom(alignment)).toEqual([null, { startMs: 2000, endMs: 2400 }, null]);
+        editor.textRevisionId.value = 't2';
+        expect(wordRewindTarget(wordAnchorsFrom(alignment), 2700, 1)).toBeNull();
+        expect(wordAnchorsFrom(null)).toEqual([]);
+    });
+
+    it('keeps seconds and words as separate amounts and restores an invalid entry', () => {
+        const { modes } = make();
+        const field = (value, valid = true) => ({ type: 'change', target: { value: String(value), valueAsNumber: value, validity: { valid } } });
+        modes.setBackstepUnit('words');
+        modes.setBackstepAmount(field(4));
+        const bad = field(-1, false);
+        modes.setBackstepAmount(bad);
+        expect(bad.target.value).toBe('4');
+        modes.setBackstepUnit('bogus');
+        expect([modes.backstepUnit.value, modes.backstepWords.value, modes.backstepSeconds.value]).toEqual(['words', 4, 2]);
     });
 });

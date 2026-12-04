@@ -204,6 +204,7 @@ def _close_finished(page: Page, dialog: Locator, mount: str) -> None:
 def test_finish_dialog(browser: Browser, staging: str, mount: str, output: bool) -> None:
     with browser.new_context(storage_state=_author_state(browser, staging)) as ctx:
         page = ctx.new_page()
+        page.add_init_script("window.showSaveFilePicker = undefined")
         path = _open(page, staging, mount)
         dialog = _open_dialog(page, mount, path)
         before = ctx.request.get(path + "/detail").json()
@@ -296,6 +297,265 @@ def _capture(page: Page, name: str) -> None:
         return '<!doctype html>\\n' + copy.outerHTML;
     }""", support.ROOT.as_uri())
     (out / f"{name}.html").write_text(html, encoding="utf-8")
+
+
+PLAY = "Alt+Shift+P"
+FINISH = "Alt+Shift+K"
+PLAY_LABEL = "Wiedergabe / Pause"
+FINISH_LABEL = "Aufnahme senden oder Fertigstellen öffnen"
+FINISH_PLACES = (
+    "Beim Aufnehmen sendet das Kürzel die Aufnahme. "
+    "Beim Korrigieren und Prüfen öffnet es Fertigstellen."
+)
+SHOTS = (
+    ("1440x900", 1440, 900, ""),
+    ("390x844", 390, 844, ""),
+    ("390x844-200", 390, 844, "200%"),
+    ("320x640", 320, 640, ""),
+)
+
+
+def _shortcuts(page: Page, base: str) -> Locator:
+    page.goto(base + "/#/einstellungen")
+    support._wait_loading_overlay_gone(page)
+    expect(page.get_by_role("heading", name="Einstellungen", exact=True)).to_be_visible()
+    page.get_by_test_id("settings-toggle-shortcuts").click()
+    panel = page.get_by_test_id("clinic-settings-key-bindings")
+    expect(panel).to_be_visible()
+    expect(panel.get_by_text(FINISH_LABEL, exact=True)).to_be_visible()
+    expect(panel.get_by_text(FINISH_PLACES, exact=True)).to_be_visible()
+    return panel
+
+
+def _row(panel: Locator, label: str) -> Locator:
+    return panel.get_by_role("listitem").filter(has_text=label)
+
+
+def _save_chord(page: Page, row: Locator, label: str, chord: str) -> None:
+    row.get_by_role("button", name=f"{label}: Kürzel ändern").click()
+    field = row.get_by_role("textbox")
+    field.fill(chord)
+    expect(field).to_have_value(chord)
+    with page.expect_response(lambda r: r.url.endswith("/preferences/key-bindings") and r.request.method == "PUT") as saved:
+        row.get_by_role("button", name="Speichern", exact=True).click()
+    assert saved.value.ok, saved.value.text()
+    expect(row.locator("p[role=status]").first).to_have_text("Tastenkürzel gespeichert.")
+    expect(row.locator("kbd")).to_be_visible()
+
+
+def _shot(page: Page, name: str) -> None:
+    out = support.ROOT / ".wp" / "shots"
+    out.mkdir(parents=True, exist_ok=True)
+    page.evaluate("document.fonts.ready")
+    page.screenshot(path=out / f"{name}.png", animations="disabled")
+    overflow = page.evaluate(
+        "() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1")
+    assert overflow is False, name
+
+
+def _shoot(page: Page, stem: str) -> None:
+    for name, width, height, font in SHOTS:
+        page.set_viewport_size({"width": width, "height": height})
+        page.evaluate("(size) => { document.documentElement.style.fontSize = size; }", font)
+        if stem == "shortcuts" and width >= 768:
+            row = page.get_by_role("listitem").filter(has_text=FINISH_LABEL)
+            if row.count() and row.first.is_visible():
+                row.first.scroll_into_view_if_needed()
+        _shot(page, f"{stem}-{name}")
+    page.evaluate("() => { document.documentElement.style.fontSize = ''; }")
+    page.set_viewport_size({"width": 1440, "height": 900})
+
+
+def _arm_playback(page: Page) -> None:
+    page.evaluate("""() => {
+        window.__played = 0;
+        if (window.__playPatched) return;
+        window.__playPatched = true;
+        const play = HTMLMediaElement.prototype.play;
+        HTMLMediaElement.prototype.play = function () {
+            window.__played += 1;
+            return play.apply(this, arguments);
+        };
+    }""")
+
+
+def _expect_play(page: Page, chord: str) -> None:
+    before = page.evaluate("() => window.__played")
+    page.keyboard.press(chord)
+    page.wait_for_function("(before) => window.__played > before", arg=before, timeout=support.SHOW_TIMEOUT_MS)
+
+
+def _expect_no_play(page: Page, chord: str) -> None:
+    before = page.evaluate("() => window.__played")
+    page.keyboard.press(chord)
+    page.wait_for_timeout(300)
+    assert page.evaluate("() => window.__played") == before
+
+
+def _focus_view(view: Locator) -> None:
+    heading = view.get_by_role("heading").first
+    heading.click()
+    expect(heading).to_be_visible()
+
+
+def _dialog_closed(page: Page) -> None:
+    dialog = page.get_by_role("dialog", name=TITLE, exact=True)
+    if dialog.is_visible():
+        dialog.get_by_role("button", name="Abbrechen", exact=True).click()
+    expect(dialog).not_to_be_visible()
+
+
+def _dispatch_default_finish(page: Page) -> None:
+    """Alt+Shift+Enter as an untrusted keydown. page.keyboard.press would focus the page."""
+    page.evaluate("""() => {
+        const view = document.querySelector('[data-testid="clinic-correction-view"]');
+        const target = view.querySelector('[data-testid="text"]') || view;
+        target.dispatchEvent(new KeyboardEvent('keydown', {
+            key: 'Enter', code: 'Enter', altKey: true, shiftKey: true,
+            bubbles: true, cancelable: true,
+        }));
+    }""")
+
+
+def _open_with_chord(page: Page, view: Locator) -> Locator:
+    """Wait until the saved finish chord, not the default, opens the dialog."""
+    dialog = page.get_by_role("dialog", name=TITLE, exact=True)
+    _focus_view(view)
+    for _ in range(20):
+        page.keyboard.press("Alt+Shift+Enter")
+        if dialog.is_visible():
+            _dialog_closed(page)
+            page.wait_for_timeout(200)
+            continue
+        page.keyboard.press(FINISH)
+        expect(dialog).to_be_visible()
+        return dialog
+    raise AssertionError("the saved finish chord did not replace the default")
+
+
+def test_finish_binding_opens_the_dialog_for_the_focused_editor(browser: Browser, staging: str) -> None:
+    releases: list[str] = []
+    with browser.new_context(storage_state=_author_state(browser, staging),
+                             viewport={"width": 1440, "height": 900}) as ctx:
+        page = ctx.new_page()
+        page.on("request", lambda req: releases.append(req.url)
+                if req.method == "POST" and req.url.endswith("/releases") else None)
+        panel = _shortcuts(page, staging)
+        _save_chord(page, _row(panel, PLAY_LABEL), PLAY_LABEL, PLAY)
+        _save_chord(page, _row(panel, FINISH_LABEL), FINISH_LABEL, FINISH)
+        page.reload()
+        support._wait_loading_overlay_gone(page)
+        page.get_by_test_id("settings-toggle-shortcuts").click()
+        panel = page.get_by_test_id("clinic-settings-key-bindings")
+        expect(_row(panel, PLAY_LABEL).locator("kbd")).to_have_text("Alt+Umschalt+P")
+        expect(_row(panel, FINISH_LABEL).locator("kbd")).to_have_text("Alt+Umschalt+K")
+        _shoot(page, "shortcuts")
+
+        path = _open(page, staging, "correction")
+        view = page.get_by_test_id("clinic-correction-view")
+        expect(view.get_by_role("button", name=TITLE, exact=True)).to_be_enabled()
+        view.get_by_test_id("text").focus()
+        expect(view.get_by_test_id("play-toggle")).to_be_enabled()
+        # The synthetic original has no decodable bytes; count play() calls instead of currentTime.
+        _arm_playback(page)
+        _expect_play(page, PLAY)
+        _expect_no_play(page, "Alt+Shift+Space")
+
+        dialog = _open_with_chord(page, view)
+        expect(dialog.get_by_role("heading", name=TITLE)).to_be_focused()
+        no_output = dialog.get_by_role("button", name="Ohne Ausgabe fertigstellen")
+        choose_output = dialog.get_by_role("button", name="Fertigstellen und Ausgabe wählen")
+        expect(no_output).to_be_disabled()
+        expect(choose_output).to_be_disabled()
+        dialog.get_by_role("checkbox", name="Inhalt geprüft").check()
+        expect(no_output).to_be_disabled()
+        expect(choose_output).to_be_disabled()
+        _shoot(page, "finish-dialog")
+        _dialog_closed(page)
+        assert path + "/releases" not in releases
+
+        _open(page, staging, "review")
+        review = page.get_by_test_id("clinic-review-view")
+        expect(review).to_have_attribute("aria-busy", "false", timeout=support.SHOW_TIMEOUT_MS)
+        expect(review.get_by_role("button", name=TITLE, exact=True)).to_be_disabled()
+        _focus_view(review)
+        for chord in (FINISH, "Alt+Shift+Enter", "F5"):
+            page.keyboard.press(chord)
+            expect(page.get_by_role("dialog", name=TITLE, exact=True)).not_to_be_visible()
+        _open_dialog(page, "review", path)
+        _dialog_closed(page)
+        dialog = _open_with_chord(page, review)
+        expect(dialog.get_by_role("heading", name=TITLE)).to_be_focused()
+        expect(dialog.get_by_role("button", name="Ohne Ausgabe fertigstellen")).to_be_disabled()
+        _dialog_closed(page)
+
+        panel = _shortcuts(page, staging)
+        finish_row = _row(panel, FINISH_LABEL)
+
+        def accept_finish_only(dialog_box):
+            assert dialog_box.message == (
+                "Tastenkürzel für «Aufnahme senden oder Fertigstellen öffnen» "
+                "auf den Standardwert zurücksetzen?"
+            )
+            dialog_box.accept()
+
+        page.once("dialog", accept_finish_only)
+        finish_row.get_by_role("button", name=f"{FINISH_LABEL}: auf Standard zurücksetzen").click()
+        expect(finish_row.get_by_role("status")).to_have_text("Tastenkürzel zurückgesetzt.")
+        expect(finish_row.locator("kbd")).to_have_text("Alt+Umschalt+Eingabe")
+        expect(_row(panel, PLAY_LABEL).locator("kbd")).to_have_text("Alt+Umschalt+P")
+        page.reload()
+        support._wait_loading_overlay_gone(page)
+        page.get_by_test_id("settings-toggle-shortcuts").click()
+        panel = page.get_by_test_id("clinic-settings-key-bindings")
+        expect(_row(panel, FINISH_LABEL).locator("kbd")).to_have_text("Alt+Umschalt+Eingabe")
+        expect(_row(panel, PLAY_LABEL).locator("kbd")).to_have_text("Alt+Umschalt+P")
+
+        _open(page, staging, "correction")
+        view = page.get_by_test_id("clinic-correction-view")
+        expect(view.get_by_role("button", name=TITLE, exact=True)).to_be_enabled()
+        view.get_by_test_id("text").focus()
+        expect(view.get_by_test_id("play-toggle")).to_be_enabled()
+        _arm_playback(page)
+        page.keyboard.press(FINISH)
+        expect(page.get_by_role("dialog", name=TITLE, exact=True)).not_to_be_visible()
+        _expect_no_play(page, FINISH)
+        _expect_play(page, PLAY)
+        page.keyboard.press("Alt+Shift+Enter")
+        dialog = page.get_by_role("dialog", name=TITLE, exact=True)
+        expect(dialog).to_be_visible()
+        expect(dialog.get_by_role("heading", name=TITLE)).to_be_focused()
+        expect(dialog.get_by_role("checkbox", name="Inhalt geprüft")).not_to_be_checked()
+        expect(dialog.get_by_role("checkbox", name="Fallkontext geprüft")).not_to_be_checked()
+        _dialog_closed(page)
+
+        # Chrome 156 headless keeps hasFocus() true after bringToFront, a second
+        # context, and Emulation.setFocusEmulationEnabled {enabled:false}. The views
+        # stop on that check, so the page reports itself unfocused for this chord.
+        page.evaluate("() => { document.hasFocus = () => false; }")
+        assert page.evaluate("() => document.hasFocus()") is False
+        _dispatch_default_finish(page)
+        expect(page.get_by_role("dialog", name=TITLE, exact=True)).not_to_be_visible()
+        page.evaluate("() => { delete document.hasFocus; }")
+        assert page.evaluate("() => document.hasFocus()") is True
+        _dispatch_default_finish(page)
+        expect(page.get_by_role("dialog", name=TITLE, exact=True)).to_be_visible()
+        _dialog_closed(page)
+        assert path + "/releases" not in releases
+
+    with browser.new_context(storage_state=support.login(browser, staging, support.ROLES["lead"]),
+                             viewport={"width": 1440, "height": 900}) as lead_ctx:
+        lead = lead_ctx.new_page()
+        did = path.rstrip("/").rsplit("/", 1)[-1]
+        lead.goto(staging + f"/#/diktat/{did}")
+        support._wait_loading_overlay_gone(lead)
+        reader = lead.get_by_test_id("clinic-correction-view")
+        expect(reader).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
+        expect(reader.get_by_test_id("text")).not_to_be_editable()
+        _focus_view(reader)
+        for chord in ("Alt+Shift+Enter", "F5"):
+            lead.keyboard.press(chord)
+            expect(lead.get_by_role("dialog", name=TITLE, exact=True)).not_to_be_visible()
 
 
 @pytest.mark.skipif(not CAPTURE, reason="set P107_VISUAL=1 to capture evidence")

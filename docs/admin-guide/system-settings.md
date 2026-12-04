@@ -38,13 +38,17 @@ The clinic recorder sends a whole take through `/upload`. Size the proxy for tha
 |---|---|---|
 | `login_max_failed_attempts` | `5` | Wrong-password threshold per account and client address; `0` disables the lock |
 | `login_lockout_minutes` | `15` | Lock duration |
-| `session_idle_timeout_minutes` | `15` | Idle-session timeout in minutes. `0` disables the idle limit. |
+| `session_idle_timeout_minutes` | `15` | Idle-session timeout in minutes. `0` disables only this limit. The 8-hour limit from sign-in still applies. |
 | `default_timezone` | `UTC`, or the legacy `TIMEZONE` value at first start | Fallback timezone |
 | `default_ui_theme` | `cards` | Theme for new accounts |
 | `default_color_scheme` | `emerald` | Color scheme for new accounts |
 | `default_audio_player_position` | `top` | Player position for new accounts |
 
-The idle timeout counts user activity, not the application's excluded background polling requests. Account lock recovery and changes to existing accounts belong in **Benutzer**, under their separate identity-administration checks. The appearance defaults do not rewrite existing accounts. See [User management](user-management.md) and [Sign-in](sso-setup.md).
+The idle timeout counts user activity, not the application's excluded background polling requests. A running recording counts as activity: the browser reports it while capture is running, and a running upload counts when it completes successfully. An open page alone does not count. Separately, every browser session ends at the latest 8 hours after sign-in. **Abmelden** deletes the session on the server. The sign-in cookie alone does not open a session after that.
+
+Sensitive account actions, such as a password change and issuing a one-time code, need a local sign-in from the last five minutes. If it is older, a fresh sign-in is required.
+
+Account lock recovery and changes to existing accounts belong in **Benutzer**, under their separate identity-administration checks. The appearance defaults do not rewrite existing accounts. See [User management](user-management.md) and [Sign-in](sso-setup.md).
 
 ## Speech recognition and summaries
 

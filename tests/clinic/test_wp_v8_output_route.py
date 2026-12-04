@@ -12,6 +12,8 @@ WORKER = r'''
 from datetime import datetime, timezone
 from uuid import uuid4
 
+import tests.released_lock
+
 from src.app import app, db
 from src.clinic import identity, pools, release, revisions
 from src.clinic.models import ClinicAudioRevision, ClinicContextRevision, ClinicDictation, ClinicOriginal

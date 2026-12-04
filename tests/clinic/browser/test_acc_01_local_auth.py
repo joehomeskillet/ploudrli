@@ -231,7 +231,7 @@ def login(page, base, username):
 
 def logout(page, base):
     page.locator("[data-user-menu-toggle]:visible").click()
-    page.get_by_role("menuitem", name="Benutzer wechseln", exact=True).click()
+    page.get_by_role("menuitem", name="Abmelden", exact=True).click()
     with response_at(page, "/logout", "POST") as signed_out:
         page.get_by_role("dialog", name="Benutzer wechseln").get_by_role("button", name="Abmelden", exact=True).click()
     assert signed_out.value.status == 302
@@ -339,7 +339,7 @@ def test_t_009_activate_log_in_send_sign_out_and_disable(local_app, offline_brow
         login(admin, base, ADMIN)
         row = account_row(admin, base, NEW_AUTHOR)
         expect(row.get_by_role("cell", name="Aktivierung ausstehend", exact=True)).to_be_visible()
-        row.get_by_role("button", name=f"Einmalcode ausstellen: {NEW_AUTHOR}").click()
+        row.get_by_role("button", name=f"Passwort: {NEW_AUTHOR}").click()
         code = admin.locator(".cadm-code output").inner_text(timeout=5000)
         assert code.strip()
 
@@ -413,6 +413,7 @@ def test_t_071_local_pool_release_and_txt_export(local_app, offline_browser, tmp
         assert release["payload_sha256"] == sha256(FINAL_TEXT.encode()).hexdigest()
         expect(finish.get_by_role("status").filter(has_text="Das Diktat ist fertiggestellt.")).to_be_visible()
 
+        author.evaluate("window.showSaveFilePicker = undefined")
         author.get_by_test_id("open-link").and_(author.locator(f'[data-id="{did}"]')).click()
         author.get_by_test_id("clinic-dictation-link-output").click()
         txt = author.get_by_test_id("output-view").locator('[data-target="txt"]')

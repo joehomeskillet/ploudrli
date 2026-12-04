@@ -468,7 +468,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 'clinic-activity': '#/diktat/verlauf',
             };
             const CLINIC_DICTATION_LINKS = [
-                { view: 'clinic-detail', label: 'Details' },
+                { view: 'clinic-detail', label: 'Diktatdetails' },
                 { view: 'clinic-review', label: 'Prüfen und Freigeben' },
                 { view: 'clinic-output', label: 'Ausgabe' },
                 { view: 'clinic-jobs', label: 'Verarbeitung' },
@@ -1123,6 +1123,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             // --- Audio Recording State ---
             const isRecording = ref(false);
             const isPaused = ref(false);
+            const iosWakeLockWarning = ref('');
             const mediaRecorder = ref(null);
             const audioChunks = ref([]);
             const audioBlobURL = ref(null);
@@ -2058,7 +2059,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 availableFolders, selectedFolderId, foldersEnabled, filterFolder, includeChildFolders,
 
                 // Audio Recording
-                isRecording, isPaused, mediaRecorder, audioChunks, audioBlobURL, recordingTime, recordingInterval,
+                isRecording, isPaused, iosWakeLockWarning, mediaRecorder, audioChunks, audioBlobURL, recordingTime, recordingInterval,
                 canRecordAudio, canRecordSystemAudio, systemAudioSupported, systemAudioError,
                 recordingNotes, showSystemAudioHelp, showSystemAudioHelpModal, disableAudioProcessing,
                 recordSystemVideo, recordingVideoActive,
@@ -3056,6 +3057,12 @@ document.addEventListener('DOMContentLoaded', async () => {
             const clinicRecoveryMessage = ref('');
             const clinicRecoveryBusy = ref(false);
             const clinicServerRecovery = ref(false);
+            // The clinic recording view handles its own screen. This covers the
+            // server-recovery screen, which is not that view and still says the take is running.
+            audioComposable.onUnexpectedRecordingStop?.(() => {
+                if (!clinicServerRecovery.value) return;
+                clinicRecoveryMessage.value = 'Die Aufnahme wurde unterbrochen. Der bisherige Ton ist noch da. Tippen Sie auf «Senden».';
+            });
             const recorderInUse = computed(() => clinicRecorderTake.value || clinicRecorderBusy.value ||
                 clinicRecoveryBusy.value || (clinicServerRecovery.value && isRecording.value));
             if (clinicWorklist) {
@@ -3086,19 +3093,29 @@ document.addEventListener('DOMContentLoaded', async () => {
                 if (!visible && isRecording.value && !isPaused.value) audioComposable.pauseRecording();
             });
             let openRecordingsRequest = 0;
+            const openListBlocked = () => clinicRecorderTake.value || clinicInterrupted.value
+                || Boolean(clinicOffline.value?.controller.state.drafts.length);
+            const setOpenListMessage = (phase) => {
+                clinicOpenRecordingMessage.value = clinicWorklist.recorderOnlyModule.openListMessage({
+                    phase, count: clinicOpenRecordings.value.length, blocked: openListBlocked(),
+                });
+            };
             watch([() => recorderOnly.value && currentView.value === 'clinic-recorder-home', clinicRecorderBusy], async ([visible, busy]) => {
                 const request = ++openRecordingsRequest;
-                if (!visible || busy) return;
+                if (!visible || busy) {
+                    if (clinicOpenRecordingMessage.value === clinicWorklist.recorderOnlyModule.OPEN_LIST_LOADING) setOpenListMessage('ready');
+                    return;
+                }
                 const isCurrent = () => request === openRecordingsRequest;
-                clinicOpenRecordingMessage.value = 'Offene Aufnahmen werden geladen …';
+                setOpenListMessage('loading');
                 try {
                     const rows = await clinicWorklist.recorderOnlyModule.loadOpenRecordings(
                         clinicWorklist.openRecordingsClient, clinicWorklist.user.id, isCurrent);
-                    if (!rows) return;
+                    if (!isCurrent() || !rows) return;
                     clinicOpenRecordings.value = rows;
-                    clinicOpenRecordingMessage.value = rows.length ? '' : 'Keine offenen Aufnahmen.';
+                    setOpenListMessage('ready');
                 } catch {
-                    if (isCurrent()) clinicOpenRecordingMessage.value = 'Offene Aufnahmen konnten nicht geladen werden.';
+                    if (isCurrent()) setOpenListMessage('error');
                 }
             }, { immediate: true, flush: 'post' });
             const openRecorderOnly = (target = null) => {
@@ -3127,12 +3144,12 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const offline = clinicOffline.value;
                 return offline?.controller.unlock(offline.getWrapped);
             };
-            const updateClinicTake = ({ open, busy, privateTake, recordingType }) => {
+            const updateClinicTake = ({ open, busy, privateTake, recordingType, canSend }) => {
                 const recorderOnlyTake = recorderOnly.value || (clinicCorrectionId.value && !clinicCorrectionVisible.value);
                 if (open && recorderOnlyTake) clinicRecorderTake.value = true;
                 if (!open) clinicRecorderTake.value = false;
                 clinicRecorderType.value = open ? recordingType : null;
-                clinicRecorderCanSend.value = open && !privateTake;
+                clinicRecorderCanSend.value = Boolean(open && canSend);
                 clinicRecorderBusy.value = busy && Boolean(recorderOnlyTake);
             };
             const clinicMicrophone = clinicRecorder ? {

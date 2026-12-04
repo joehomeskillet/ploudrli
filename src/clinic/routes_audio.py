@@ -461,8 +461,11 @@ def create_blueprint(
             except (OSError, ValueError):
                 abort(409)
             extension = {'amr-nb': 'amr', 'amr-wb': 'awb', 'mp4': 'm4a'}.get(container, container or 'bin')
-            response = send_file(copy, as_attachment=True, mimetype=DERIVED_MIME if extension == 'wav' else None,
-                                 download_name=f'diktat-{dictation.id}.{extension}', conditional=False)
+            from src.clinic.media_stream import guard_media_response
+            response = guard_media_response(
+                send_file(copy, as_attachment=True, mimetype=DERIVED_MIME if extension == 'wav' else None,
+                          download_name=f'diktat-{dictation.id}.{extension}', conditional=False),
+                current_user.id)
             if request.method == 'GET':
                 audit.record(
                     'recording.content.read', recording_id=dictation.recording_id, actor_kind='session',

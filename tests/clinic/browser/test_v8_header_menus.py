@@ -83,8 +83,11 @@ def test_header_menus(browser, app_base, role_states, commit, path, role, size, 
         nav = header.get_by_test_id("clinic-primary-nav")
         expect(nav).to_be_visible()
         _contrast(nav.get_by_test_id("nav-recordings"), header)
-        assert header.evaluate(
-            "el => getComputedStyle(el).backgroundColor === getComputedStyle(el.querySelector('.brand-link')).backgroundColor")
+        # Freigabe V1 (owner correction 2026-12-04): the logo is free standing, no fill, border or shadow.
+        assert header.locator(".brand-link").evaluate(
+            "el => { const s = getComputedStyle(el); return s.backgroundColor === 'rgba(0, 0, 0, 0)' && s.borderTopWidth === '0px' && s.boxShadow === 'none'; }")
+        assert header.locator("[data-user-menu-toggle]").evaluate(
+            "el => { const s = getComputedStyle(el); return s.borderTopWidth === '0px' && s.borderRadius === '50%' || parseFloat(s.borderTopLeftRadius) >= 22; }")
         if path != "/":
             expect(nav.locator("[aria-current]")).to_have_count(0)
             expect(nav.get_by_role("link", name="Aufnahmen")).to_have_attribute("href", "/#/aufnahmen")
@@ -189,6 +192,36 @@ def test_header_at_desktop_breakpoint(browser, app_base, role_states, role, them
         page.keyboard.press("Enter")
         expect(page).to_have_url(f"{app_base}/#/offline")
         expect(menu).to_be_hidden()
+
+
+@pytest.mark.parametrize("path", ["/", "/account"])
+def test_header_appearance_controls_are_independent_keyboard_actions(browser, app_base, role_states, path):
+    with browser.new_context(storage_state=role_states["admin"], **support.theme_context_options("light")) as context:
+        context.add_init_script(support.theme_init_script("light"))
+        page = context.new_page()
+        page.goto(app_base + path)
+        support._wait_loading_overlay_gone(page)
+        page.locator("[data-user-menu-toggle]").click()
+        menu = page.locator("[data-user-menu-dropdown]")
+        scheme = menu.get_by_role("menuitem", name="Farbschema", exact=True)
+        toggle = menu.locator("button.v8-theme")
+        modal_title = page.locator(".modal-title").get_by_text("Farbschema", exact=True)
+
+        expect(scheme).to_have_attribute("type", "button")
+        expect(scheme.locator("button")).to_have_count(0)
+        scheme.focus()
+        page.keyboard.press("Tab")
+        expect(toggle).to_be_focused()
+        page.keyboard.press("Space")
+        expect(toggle).to_have_attribute("aria-label", "Heller Modus")
+        assert page.evaluate("document.documentElement.classList.contains('dark')")
+        expect(menu).to_be_visible()
+        expect(modal_title).to_be_hidden()
+
+        page.keyboard.press("Shift+Tab")
+        expect(scheme).to_be_focused()
+        page.keyboard.press("Space")
+        expect(modal_title).to_be_visible()
 
 
 @pytest.fixture(scope="module", params=("rows", "empty"))

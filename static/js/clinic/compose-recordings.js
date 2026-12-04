@@ -261,7 +261,14 @@ export const RecordingsView = {
         }
         const empty = () => c.state.loaded && !c.visibleRows().length && !c.state.error;
         const showFilterReset = () => c.canReset() && !empty();
-        return { c, rowContext, captureReturn, recordingLabel, empty, showFilterReset, jumpToPending, scroller, root, onScroll, t: TEXT, periods: PERIODS,
+        // The removed chip leaves the DOM: keep keyboard focus inside the filter area.
+        async function removeChip(key) {
+            await c.removeCriterion(key);
+            if (typeof V.nextTick === 'function') await V.nextTick();
+            const form = root.value?.querySelector?.('#crv-filters');
+            (form?.querySelector('[data-testid="remove-filter"]') || form?.querySelector('[data-testid="filter-search"]'))?.focus?.();
+        }
+        return { c, removeChip, rowContext, captureReturn, recordingLabel, empty, showFilterReset, jumpToPending, scroller, root, onScroll, t: TEXT, periods: PERIODS,
             types: RECORDING_TYPES, trashOpen, trashItems, trashBusy, trashError, toggleTrash, restore, formatDay };
     },
     template: `
@@ -278,8 +285,7 @@ export const RecordingsView = {
     </a>
   </div>
   <p v-if="c.state.startNotice" class="break-words" role="status" data-testid="start-selection-status">{{ c.state.startNotice }}</p>
-  <button v-if="c.pendingLabel()" type="button" class="btn btn--ghost"
-          style="min-height: 48px; margin-bottom: var(--ui-space-4); white-space: normal"
+  <button v-if="c.pendingLabel()" type="button" class="btn btn--ghost record-pending-shortcut"
           data-testid="pending-shortcut" aria-controls="crv-pending" @click="jumpToPending">
     {{ c.pendingLabel() }} <i class="fa-solid fa-arrow-down" aria-hidden="true"></i>
   </button>
@@ -318,6 +324,12 @@ export const RecordingsView = {
           <option v-for="p in periods" :key="p.key" :value="p.key">{{ p.label }}</option>
         </select>
       </label>
+      <label><span>{{ t.typeLabel }}</span>
+        <select class="record-select" data-testid="filter-type" v-model="c.state.draft.recording_type" @change="c.applyFilters()">
+          <option value="">{{ t.typeAll }}</option>
+          <option v-for="(label, kind) in types" :key="kind" :value="kind">{{ label }}</option>
+        </select>
+      </label>
       <label><span>{{ t.poolId }}</span>
         <input type="text" class="record-select" data-testid="filter-pool" list="crv-pools" autocomplete="off"
                :placeholder="t.poolAny" :value="c.picker.pool" @input="c.pick('pool', $event.target.value)">
@@ -328,28 +340,30 @@ export const RecordingsView = {
                :placeholder="t.authorAny" :value="c.picker.author" @input="c.pick('author', $event.target.value)">
         <datalist id="crv-authors"><option v-for="o in c.options.authors" :key="o.value" :value="o.label"></option></datalist>
       </label>
-      <label><span>{{ t.typeLabel }}</span>
-        <select class="record-select" data-testid="filter-type" v-model="c.state.draft.recording_type" @change="c.applyFilters()">
-          <option value="">{{ t.typeAll }}</option>
-          <option v-for="(label, kind) in types" :key="kind" :value="kind">{{ label }}</option>
-        </select>
-      </label>
     </div>
     <div v-if="c.picker.period === 'custom'" class="record-filter-grid record-date-fields">
       <label><span>{{ t.from }}</span>
-        <input type="date" class="record-select" data-testid="filter-from" v-model="c.state.draft.from">
+        <input type="date" lang="de-CH" class="record-select" data-testid="filter-from" v-model="c.state.draft.from">
       </label>
       <label><span>{{ t.to }}</span>
-        <input type="date" class="record-select" data-testid="filter-to" v-model="c.state.draft.to">
+        <input type="date" lang="de-CH" class="record-select" data-testid="filter-to" v-model="c.state.draft.to">
       </label>
     </div>
+    <ul v-if="c.activeCriteria().length" class="record-active-filters" data-testid="active-filters" :aria-label="t.activeFilters">
+      <li v-for="chip in c.activeCriteria()" :key="chip.key">
+        <button type="button" class="record-filter-chip" data-testid="remove-filter" :data-filter="chip.key"
+                :aria-label="chip.removeLabel" :title="chip.removeLabel" @click="removeChip(chip.key)">
+          <span>{{ chip.label }}</span><span class="cl-sr-only"> entfernen</span><i class="fa-solid fa-xmark" aria-hidden="true"></i>
+        </button>
+      </li>
+    </ul>
     <div class="record-list-actions">
       <div class="record-filter-actions">
         <button v-if="showFilterReset()" type="button" class="button quiet" data-testid="reset" @click="c.resetFilters()">{{ t.resetFilters }}</button>
         <button v-if="c.hasDraftChanges()" type="submit" class="button" data-testid="apply">{{ t.apply }}</button>
       </div>
       <span v-if="c.state.loading && c.state.loaded" role="status">{{ t.refreshing }}</span>
-      <span class="sort-label"><i class="fa-solid fa-arrow-down-wide-short" aria-hidden="true"></i> Neueste zuerst</span>
+      <span class="sort-label" data-testid="recordings-sort">{{ t.sortFixed }}</span>
       <button type="button" class="record-refresh" data-recordings-refresh :aria-label="t.refresh" :title="t.refresh"
               :aria-disabled="c.state.loading || c.state.loadingMore" @click="c.refresh()">
         <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
@@ -358,9 +372,9 @@ export const RecordingsView = {
   </form>
   <div v-if="c.state.denied" role="alert" class="cl-alert" data-testid="denied-state">{{ t.denied }}</div>
   <template v-else>
-    <div v-if="c.state.error" role="alert" class="cl-alert" :style="c.errorStyle" data-testid="load-error">
-      <span><span v-if="c.state.stale">{{ t.stale }} </span>{{ c.state.error }}</span>
-      <button type="button" class="btn btn--ghost btn--sm" style="min-height: 48px" data-recordings-retry
+    <div v-if="c.state.error" role="alert" class="cl-alert" data-testid="load-error">
+      <span>{{ c.state.stale ? t.stale + ' ' : '' }}{{ c.state.error }}</span>
+      <button type="button" class="btn btn--ghost btn--sm" data-recordings-retry
               :aria-disabled="c.state.loading || c.state.loadingMore" @click="c.retry()">{{ t.retry }}</button>
     </div>
     <p v-if="c.searchPartial() && c.visibleRows().length" class="sort-label" data-testid="search-hint">{{ t.searchLoadedHint }}</p>
@@ -377,10 +391,10 @@ export const RecordingsView = {
       <p>{{ t.loading }}</p>
     </div>
     <div v-else-if="empty()" class="record-empty" data-testid="empty-state">
-      <i class="fa-solid fa-magnifying-glass record-empty-icon" aria-hidden="true"></i>
-      <h2 class="font-bold">{{ c.searchPartial() ? t.noMatchLoaded : (c.hasFilters() || c.hasQuery() ? t.noMatch : t.empty) }}</h2>
+      <i class="fa-solid record-empty-icon" :class="c.hasFilters() || c.hasQuery() ? 'fa-magnifying-glass' : 'fa-microphone'" aria-hidden="true"></i>
+      <h2>{{ c.searchPartial() ? t.noMatchLoaded : (c.hasFilters() || c.hasQuery() ? t.noMatch : t.empty) }}</h2>
       <p :data-testid="c.searchPartial() ? 'search-hint' : null">{{ c.searchPartial() ? t.searchLoadedHint : (c.hasFilters() || c.hasQuery() ? t.noMatchHint : t.emptyHint) }}</p>
-      <button v-if="c.canReset()" type="button" class="button quiet" style="min-height: var(--ui-touch-min)" data-testid="reset" @click="c.resetFilters()">{{ t.resetFilters }}</button>
+      <button v-if="c.canReset()" type="button" class="button quiet" data-testid="reset" @click="c.resetFilters()">{{ t.resetFilters }}</button>
     </div>
     <!-- The native row button is the single editor entry point. -->
     <div v-if="c.visibleRows().length" ref="scroller" class="record-timeline" data-testid="scroller">
@@ -404,11 +418,13 @@ export const RecordingsView = {
                 <span class="record-title" :data-testid="r.ownTitle ? 'own-title' : null">{{ recordingLabel(r) }}</span>
                 <span class="record-subtitle" :id="'crv-processing-' + r.key">
                   <RecordingTypeDetails :kind="r.recordingType" />
-                  <i class="fa-regular fa-file-lines" aria-hidden="true"></i>
-                  <span class="cl-sr-only">Spracherkennung: </span>
-                  <span data-testid="recording-text-state">{{ r.processing || r.processingDetail || t.noText }}</span>
-                  <span v-if="r.processingActive && r.processingDetail"
-                        data-testid="recording-transcription-phase"> ({{ r.processingDetail }})</span>
+                  <span class="record-processing" :class="{ 'is-active': r.processingActive }">
+                    <i class="fa-regular" :class="r.processingActive ? 'fa-clock' : 'fa-file-lines'" aria-hidden="true"></i>
+                    <span class="cl-sr-only">Spracherkennung: </span>
+                    <span data-testid="recording-text-state">{{ r.processing || r.processingDetail || t.noText }}</span>
+                    <span v-if="r.processingActive && r.processingDetail"
+                          data-testid="recording-transcription-phase"> ({{ r.processingDetail }})</span>
+                  </span>
                   <span v-if="r.isReport" class="record-tablet-team"><span class="cl-sr-only">{{ t.pool }}: </span>{{ r.poolText }}</span>
                 </span>
               </span>
@@ -428,7 +444,7 @@ export const RecordingsView = {
       </section>
     </div>
     <div v-if="c.state.loaded && c.state.nextCursor" class="cl-more">
-      <button type="button" class="btn btn--ghost" data-testid="load-more" style="min-height: 48px" :aria-disabled="c.state.loading || c.state.loadingMore" @click="c.loadMore()">
+      <button type="button" class="btn btn--ghost" data-testid="load-more" :aria-disabled="c.state.loading || c.state.loadingMore" @click="c.loadMore()">
         {{ c.state.loadingMore ? t.loadingMore : t.loadMore }}
       </button>
     </div>

@@ -12,12 +12,13 @@ from flask import Flask
 from playwright.sync_api import Locator, Page, expect, sync_playwright
 
 import test_wp_mount_correction as mount
+from src.clinic import presets
 from src.clinic.models import ClinicAudioRevision, ClinicContextRevision, ClinicDictation, ClinicRelease
 from src.clinic.output import ClinicOutputReceipt
 from src.clinic.release import create_release
 from src.clinic.revisions import current_revision
 from src.database import db
-from test_wp_mount_correction import live_server as live_server
+from test_wp_template_export_api import MARK, PLAIN, _office_runs, _office_template
 from test_wp_v8_130_release_browser import _capture, _open_output, _output_dom
 
 AUTHOR = 'author213@local.test'
@@ -28,7 +29,7 @@ SUCCESS = 'In die Zwischenablage kopiert.'
 
 
 @pytest.fixture
-def output_scene(request, monkeypatch):
+def output_scene(tmp_path, monkeypatch):
     grant_at = '    rec = Recording('
     seed_at = '    dictation_id = dic.id'
     assert grant_at in mount.SERVER and seed_at in mount.SERVER
@@ -51,7 +52,6 @@ def output_scene(request, monkeypatch):
     ])
     db.session.commit()
 {seed_at}''')
-    monkeypatch.setattr(mount, 'SERVER', server)
     original_env = mount._env
     inspector = Flask(__name__)
 
@@ -62,11 +62,11 @@ def output_scene(request, monkeypatch):
                 'CLINIC_KIS_DELIVERY_ENABLED': 'false', 'TRANSCRIPTION_BASE_URL': 'http://127.0.0.1:9/v1'}
 
     monkeypatch.setattr(mount, '_env', local_profile)
-    base, did = request.getfixturevalue('live_server')
-    db.init_app(inspector)
-    yield base, did, inspector
-    with inspector.app_context():
-        db.engine.dispose()
+    with mount._live_correction_server(tmp_path, server) as (base, did):
+        db.init_app(inspector)
+        yield base, did, inspector
+        with inspector.app_context():
+            db.engine.dispose()
 
 
 def _capture_output(page: Page, output: Locator, state: str) -> None:
@@ -112,13 +112,17 @@ def _confirm_receipts_and_release(inspector: Flask, did: str) -> tuple[str, str]
         assert {r.channel for r in receipts} == {'CLIPBOARD'}
         assert db.session.query(ClinicRelease).filter_by(dictation_id=did).count() == 0
 
-        audio = db.session.query(ClinicAudioRevision).filter_by(dictation_id=did).one()
-        context = db.session.query(ClinicContextRevision).filter_by(dictation_id=did).one()
-        release = create_release(dic, audio, text, context, text.normalised_text_hash, dic.author_user_id,
-                                 {'allowed': True}, datetime.now(timezone.utc),
-                                 document_type='report', release_type='clinical')
-        db.session.commit()
-        return text.id, release.id
+        return _release_dictation(dic, text)
+
+
+def _release_dictation(dic, text) -> tuple[str, str]:
+    audio = db.session.query(ClinicAudioRevision).filter_by(dictation_id=dic.id).one()
+    context = db.session.query(ClinicContextRevision).filter_by(dictation_id=dic.id).one()
+    release = create_release(dic, audio, text, context, text.normalised_text_hash, dic.author_user_id,
+                             {'allowed': True}, datetime.now(timezone.utc),
+                             document_type='report', release_type='clinical')
+    db.session.commit()
+    return text.id, release.id
 
 
 def _download_text(path: Path, fmt: str) -> str:
@@ -147,7 +151,8 @@ def _check_downloads(page: Page, output: Locator, revision_id: str, release_id: 
         assert download.suggested_filename.endswith(f'.{fmt}')
         assert BODY in _download_text(download.path(), fmt)
         for prior in FORMATS[:i + 1]:
-            expect(output.locator(f'[data-target={prior}]').get_by_role('status')).to_have_text('Download gestartet')
+            expect(output.locator(f'[data-target={prior}]').get_by_role('status')).to_have_text(
+                'Download gestartet — der Browser bestätigt das Speichern nicht')
         for untouched in FORMATS[i + 1:]:
             untouched_row = output.locator(f'[data-target={untouched}]')
             expect(untouched_row.get_by_role('button', name='Ausgabe starten')).to_be_enabled()
@@ -160,6 +165,7 @@ def test_p16_working_copy_and_released_downloads(output_scene):
         browser = mount._launch(playwright)
         try:
             typist = mount._login(browser, base, mount.TYPIST)
+            typist.evaluate('window.showSaveFilePicker = undefined')
             empty = _open_output(typist, did)
             expect(typist).to_have_url(re.compile(r'#/diktat/ausgabe$'))
             expect(empty.get_by_test_id('not-released')).to_be_visible()
@@ -171,6 +177,7 @@ def test_p16_working_copy_and_released_downloads(output_scene):
             typist.context.close()
 
             page = mount._login(browser, base, AUTHOR)
+            page.evaluate('window.showSaveFilePicker = undefined')
             page.context.grant_permissions(['clipboard-read', 'clipboard-write'], origin=base)
             output = _open_output(page, did)
             expect(page).to_have_url(re.compile(r'#/diktat/ausgabe$'))
@@ -194,6 +201,150 @@ def test_p16_working_copy_and_released_downloads(output_scene):
             expect(output.get_by_test_id('revision')).to_contain_text(revision_id)
             _check_downloads(page, output, revision_id, release_id)
             _capture_output(page, output, 'rows')
+            assert not page.js_errors, page.js_errors
+        finally:
+            browser.close()
+
+
+def _capture_template_step(page: Page, row: Locator, dest: Path | None, state: str) -> None:
+    if dest is None:
+        return
+    dest.mkdir(parents=True, exist_ok=True)
+    viewport = page.viewport_size
+
+    def capture(target, focus, width, height, percent):
+        target.set_viewport_size({'width': width, 'height': height})
+        anchor = target.locator('#out-alert-' + focus.get_attribute('data-target')) if state == 'fehlende-marke' else focus
+        anchor.evaluate("node => node.scrollIntoView({block: 'center', behavior: 'instant'})")
+        assert target.evaluate('document.documentElement.scrollWidth === innerWidth')
+        assert focus.evaluate('row => row.scrollWidth <= row.clientWidth + 2')
+        target.screenshot(path=dest / f'{state}-{width}x{height}-{percent}.png', animations='disabled')
+
+    capture(page, row, 1440, 900, 100)
+    page.set_viewport_size(viewport)
+    # The app reserves phones for recording. Reflow the rendered output DOM for component-only evidence.
+    preview = page.context.new_page()
+    try:
+        base = page.url.split('#', 1)[0]
+        html = _output_dom(page).replace('<head>', f'<head><base href="{base}">', 1)
+        preview.set_content(html, wait_until='domcontentloaded')
+        focus = preview.locator(f'tr[data-target={row.get_attribute("data-target")}]')
+        values = row.locator('select').evaluate_all('nodes => nodes.map(node => node.value)')
+        focus.evaluate('''(row, values) => row.querySelectorAll('select').forEach((node, i) => node.value = values[i])''',
+                       values, timeout=5000)
+        if state == 'auswahl':
+            focus.get_by_label('Vorlage', exact=True).press('Tab')
+        capture(preview, focus, 390, 844, 100)
+        capture(preview, focus, 320, 640, 100)
+        # The V8 sheet also uses fixed px sizes. Double computed row fonts so the actual controls grow.
+        preview.set_viewport_size({'width': 390, 'height': 844})
+        focus.evaluate('''row => {
+            const alert = document.getElementById('out-alert-' + row.dataset.target);
+            const nodes = [row, ...row.querySelectorAll('*')];
+            if (alert) nodes.push(alert);
+            const sizes = nodes.map(node => parseFloat(getComputedStyle(node).fontSize));
+            nodes.forEach((node, i) => node.style.setProperty('font-size', sizes[i] * 2 + 'px', 'important'));
+        }''')
+        capture(preview, focus, 390, 844, 200)
+    finally:
+        preview.close()
+
+
+def test_p16_template_mode_prepares_distinct_downloads_and_explains_missing_mark(output_scene):
+    base, did, inspector = output_scene
+    artifacts = Path(path) if (path := os.environ.get('WG_EXPORT_ARTIFACTS_DIR')) else None
+    templates = {}
+    with inspector.app_context():
+        dic = db.session.get(ClinicDictation, did)
+        revision_id, release_id = _release_dictation(dic, current_revision(dic))
+        for fmt, name, mark_in_file in (('docx', 'Word-Brief', MARK), ('odt', 'Writer-Brief', MARK),
+                                        ('odt', 'Ohne Textstelle', 'Keine Marke')):
+            content, mime = _office_template(fmt, 'Einleitung', mark_in_file, 'Schluss')
+            template = presets.save_template(name=name, content_bytes=content, mime_type=mime, scope='user',
+                                             scope_id=dic.author_user_id, insertion_mark=MARK, session=db.session)
+            templates[name] = template.id
+        db.session.commit()
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(executable_path=os.environ.get('PLAYWRIGHT_CHROMIUM_EXECUTABLE') or None,
+                                             args=['--no-sandbox'])
+        try:
+            page = mount._login(browser, base, AUTHOR)
+            page.evaluate('window.showSaveFilePicker = undefined')
+            output = _open_output(page, did)
+            downloads = []
+            page.on('download', lambda download: downloads.append(download))
+            files = output.get_by_role('region', name='Ausgabeziele')
+            for fmt, name in (('docx', 'Word-Brief'), ('odt', 'Writer-Brief')):
+                row = output.locator(f'[data-target={fmt}]')
+                template = row.get_by_label('Vorlage', exact=True)
+                mode = row.get_by_label('Ausgabemodus')
+                prepare = row.get_by_role('button', name='Datei vorbereiten')
+                download_link = row.get_by_role('link', name='Herunterladen', exact=True)
+                expect(mode).to_have_count(0)
+                expect(template).to_be_enabled()
+                template.select_option(templates[name])
+                expect(row.get_by_test_id(f'template-mark-{fmt}')).to_contain_text(MARK)
+                template.focus()
+                page.keyboard.press('Tab')
+                expect(mode).to_be_focused()
+                assert mode.evaluate("node => getComputedStyle(node).outlineStyle !== 'none'")
+                expect(mode.locator('option')).to_have_text(['Mit Formatierung', 'Nur Text'])
+
+                for value in ('formatted', 'plain'):
+                    mode.select_option(value)
+                    expect(mode).to_have_accessible_description(re.compile('Übernimmt' if value == 'formatted' else 'ohne seine Formatierung'))
+                    expect(files.locator('.primary')).to_have_count(1)
+                    expect(prepare).to_have_class(re.compile(r'\bprimary\b'))
+                    assert prepare.bounding_box()['height'] >= 48
+                    expect(download_link).to_have_count(0)
+                    if fmt == 'docx' and value == 'formatted':
+                        _capture_template_step(page, row, artifacts, 'auswahl')
+                    before = len(downloads)
+                    with page.expect_response(lambda r: r.url.endswith('/exports') and r.request.method == 'POST') as exported:
+                        prepare.click()
+                    assert exported.value.status == 201, exported.value.text()
+                    assert exported.value.request.post_data_json == {
+                        'format': fmt, 'revision_id': revision_id, 'template_id': templates[name], 'text_mode': value,
+                    }
+                    assert exported.value.json()['release_id'] == release_id
+                    expect(row.get_by_role('status')).to_have_text('Datei vorbereitet')
+                    expect(prepare).to_have_count(0)
+                    expect(download_link).to_have_class(re.compile(r'\bprimary\b'))
+                    assert download_link.bounding_box()['height'] >= 48
+                    if fmt == 'odt' and value == 'formatted':
+                        _capture_template_step(page, row, artifacts, 'bereit')
+                    assert len(downloads) == before
+                    with page.expect_download() as downloaded:
+                        download_link.click()
+                    download = downloaded.value
+                    assert download.suggested_filename.endswith(f'.{fmt}')
+                    rendered = _office_runs(fmt, download.path().read_bytes())
+                    inserted = (('Korrigierter ', *PLAIN), (BOLD, True, False, False), ('.', *PLAIN))
+                    assert rendered == [(('Einleitung', *PLAIN),), inserted if value == 'formatted' else ((BODY, *PLAIN),),
+                                        (('Schluss', *PLAIN),)]
+                    if artifacts:
+                        download.save_as(artifacts / 'documents' / f'{fmt}-{value}.{fmt}')
+                template.select_option('')
+
+            row = output.locator('tr[data-target=odt]')
+            row.get_by_label('Vorlage', exact=True).select_option(templates['Ohne Textstelle'])
+            row.get_by_label('Ausgabemodus').select_option('formatted')
+            with page.expect_response(lambda r: r.url.endswith('/exports') and r.request.method == 'POST') as rejected:
+                row.get_by_role('button', name='Datei vorbereiten').click()
+            assert rejected.value.status == 422, rejected.value.text()
+            assert rejected.value.json()['code'] == 'TEMPLATE_MARK_ERROR'
+            alert = output.get_by_role('alert').and_(output.locator('#out-alert-odt'))
+            expect(alert).to_contain_text('eine andere Vorlage oder «Ohne Vorlage» wählen')
+            expect(row.get_by_role('button', name='Datei vorbereiten')).to_have_accessible_description(
+                re.compile('eine andere Vorlage oder «Ohne Vorlage» wählen'))
+            expect(row.get_by_role('link', name='Herunterladen', exact=True)).to_have_count(0)
+            expect(row.get_by_test_id('template-mark-odt')).to_have_count(0)
+            expect(row.get_by_role('button', name='Datei vorbereiten')).to_be_enabled()
+            _capture_template_step(page, row, artifacts, 'fehlende-marke')
+            page.set_viewport_size({'width': 390, 'height': 844})
+            expect(page.get_by_role('heading', name='Diese Seite ist nur am Computer verfügbar.')).to_be_visible()
+            expect(output).to_have_count(0)
             assert not page.js_errors, page.js_errors
         finally:
             browser.close()

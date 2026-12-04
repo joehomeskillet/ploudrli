@@ -60,9 +60,11 @@ describe('users view composition', () => {
     });
 
     it('has german sections as in the page spec and no tab roles without arrow keys', () => {
-        expect(SECTIONS.map((s) => s.label)).toEqual(['Konten', 'Poolbezüge', 'Fachrechte']);
+        expect(SECTIONS.map((s) => s.label)).toEqual(['Konten', 'Zuordnung zu Sekretariaten', 'Fachrechte']);
         expect(USERS_TEMPLATE).toContain('aria-current');
         expect(USERS_TEMPLATE).not.toContain('role="tab"');
+        expect(USERS_TEMPLATE).toMatch(/<nav class="tabs"[\s\S]*?class="cadm-tab"[\s\S]*?<\/nav>/);
+        expect(USERS_TEMPLATE).not.toMatch(/<nav class="tabs"[\s\S]*?btn--ghost[\s\S]*?<\/nav>/);
     });
 
     it('renders the account list from the real shape and composes the existing account panel', async () => {

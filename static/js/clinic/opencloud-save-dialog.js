@@ -7,7 +7,7 @@ const KINDS = {
     team: ['Gemeinsame Ablage', 'fa-users'], shared: ['Freigegeben', 'fa-share-nodes'],
     share: ['Freigegeben', 'fa-share-nodes'], mountpoint: ['Freigegeben', 'fa-share-nodes'],
 };
-const FORMATS = { md: 'Markdown (.md)', docx: 'Word (.docx)' };
+const FORMATS = { docx: 'Word (.docx)', md: 'Markdown (.md)' };
 const kindLabel = value => Object.hasOwn(KINDS, value) ? KINDS[value][0] : '';
 const kindIcon = value => Object.hasOwn(KINDS, value) ? KINDS[value][1] : 'fa-folder';
 
@@ -55,7 +55,7 @@ export const OpenCloudSaveDialog = {
             if (s.here.canWrite === false) return c.readOnlyText;
             return 'Schreibrechte für diesen Ordner sind nicht angegeben.';
         });
-        const targetDescribedBy = computed(() => (targetHint.value ? uid + '-path ' + uid + '-rights' : uid + '-path'));
+        const targetDescribedBy = computed(() => (targetHint.value ? uid + '-target ' + uid + '-rights' : uid + '-target'));
         const headingText = computed(() => {
             if (s.page === 'saved') return 'Kopie gespeichert';
             if (s.page === 'sending') return 'Kopie wird gespeichert …';
@@ -124,17 +124,8 @@ export const OpenCloudSaveDialog = {
     <template v-if="s.page === 'browse'">
       <section class="oc-place" ref="listing" tabindex="-1" :aria-busy="s.busy ? 'true' : 'false'" :aria-label="listLabel">
         <div class="oc-nav">
-          <div v-if="s.back || s.here" class="oc-actions">
-            <button v-if="s.back" type="button" class="button oc-nav-icon" :disabled="s.busy" aria-label="Zurück" title="Zurück" @click="move(c.back)"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></button>
-            <button v-if="s.here" type="button" class="button oc-nav-icon" :disabled="s.busy" aria-label="Eine Ebene nach oben" title="Eine Ebene nach oben" @click="move(c.up)"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></button>
-          </div>
-          <nav class="oc-path" aria-label="Pfadnavigation">
-            <button type="button" class="button" :disabled="s.busy || !s.here" :aria-current="s.here ? null : 'location'" @click="move(() => c.navigate(null))">Arbeitsbereiche</button>
-            <template v-for="(part, index) in s.trail" :key="part.id">
-              <i class="oc-icon oc-sep fa-solid fa-chevron-right" aria-hidden="true"></i>
-              <button type="button" class="button" :disabled="s.busy || index === s.trail.length - 1" :aria-current="index === s.trail.length - 1 ? 'location' : null" @click="move(() => c.navigate(part.id))">{{ part.label }}</button>
-            </template>
-          </nav>
+          <button v-if="s.here" type="button" class="button" :disabled="s.busy" @click="move(c.up)">Zurück</button>
+          <p class="oc-path" :id="uid + '-path'" data-testid="opencloud-path">{{ currentPath || 'Arbeitsbereiche' }}</p>
         </div>
         <p v-if="s.busy" class="oc-loading" role="status">Ordner werden geladen …</p>
         <p v-else-if="!s.items.length" class="oc-empty">{{ emptyText }}</p>
@@ -152,7 +143,7 @@ export const OpenCloudSaveDialog = {
           <p :id="uid + '-error'" class="oc-field-error" role="alert" v-show="invalid">{{ invalid }}</p></div>
         <div class="oc-field"><label :for="uid + '-format'">Dateiformat</label>
           <select :id="uid + '-format'" :value="s.format" :disabled="s.busy" @change="c.editFormat($event.target.value)" data-testid="opencloud-format">
-            <option value="md">Markdown (.md)</option><option value="docx">Word (.docx)</option></select></div>
+            <option value="docx">Word (.docx)</option><option value="md">Markdown (.md)</option></select></div>
       </div>
       <details v-if="showSource" class="oc-source"><summary>Details zum Ausgangsdokument</summary><p>{{ basis }}</p></details>
     </template>
@@ -176,7 +167,7 @@ export const OpenCloudSaveDialog = {
     <p v-if="dismissLocked" class="oc-lock" role="status">Schliessen ist während des Vorgangs nicht möglich und bricht ihn nicht ab.</p>
     <div v-if="s.page === 'browse'" class="oc-target" aria-live="polite">
       <p class="oc-kicker">{{ s.here ? 'Kopie speichern in' : 'Speicherort' }}</p>
-      <p :id="uid + '-path'" class="oc-target-name" data-testid="opencloud-path">{{ currentPath || 'Wählen Sie einen Arbeitsbereich.' }}</p>
+      <p :id="uid + '-target'" class="oc-target-name">{{ currentPath || 'Wählen Sie einen Arbeitsbereich.' }}</p>
       <p v-if="kindLabel(s.targetKind)" class="oc-target-kind"><i class="oc-icon fa-solid" :class="kindIcon(s.targetKind)" aria-hidden="true"></i>{{ kindLabel(s.targetKind) }}</p>
       <p v-if="targetHint" :id="uid + '-rights'" class="oc-rights">{{ targetHint }}</p>
     </div>

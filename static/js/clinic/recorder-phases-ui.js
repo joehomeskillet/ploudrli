@@ -35,6 +35,13 @@ function reportUpload(event) {
  * the fetch interceptor does. Resolves with the parsed JSON receipt.
  */
 export async function postClinicUpload(body, size, signal) {
+    if (body.has('clinic_take_id')) {
+        signal?.throwIfAborted();
+        const audio = body.get('file');
+        const digest = await globalThis.crypto.subtle.digest('SHA-256', await audio.arrayBuffer());
+        body.set('total_bytes', String(audio.size));
+        body.set('sha256', Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join(''));
+    }
     const post = async (token) => {
         signal?.throwIfAborted();
         const xhr = new XMLHttpRequest();
@@ -164,10 +171,16 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
         const recorder = state.mediaRecorder.value;
         if (!state.isRecording.value || !recorder) return;
         const applyVox = takeVoxEnabled;
-        // MediaRecorder queues the final dataavailable and stop events after stop() returns.
-        const stopped = new Promise(resolve => recorder.addEventListener('stop', resolve, { once: true }));
-        await audio.stopRecording();
-        await stopped;
+        if (recorder.state === 'inactive') {
+            // The browser already stopped the recorder. stop() would throw and the
+            // stop event has already passed, so do not wait for it.
+            await audio.stopRecording();
+        } else {
+            // MediaRecorder queues the final dataavailable and stop events after stop() returns.
+            const stopped = new Promise(resolve => recorder.addEventListener('stop', resolve, { once: true }));
+            await audio.stopRecording();
+            await stopped;
+        }
         if (!applyVox) return;
         const chunks = state.audioChunks.value;
         const originalUrl = state.audioBlobURL.value;
@@ -229,6 +242,9 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
             return peak / 128;
         },
         stopRecording,
+        onUnexpectedRecordingStop(handler) {
+            return audio.onUnexpectedRecordingStop?.(handler);
+        },
         reviewSource: () => state.audioBlobURL.value,
         canUseLocalFiles: () => offlineDrafts()?.canUseLocalFiles === true,
         recordedFile,
@@ -440,6 +456,19 @@ export function createRecorderPhases(options) {
         }
     }
 
+    // The browser ended the take. Audio stays in memory like a normal stop.
+    function noteInterrupted(detail = {}) {
+        if (!authorized()) return denied('unauthorized');
+        if (!['recording', 'paused'].includes(state.phase)) return denied('invalid_phase');
+        if (capturePending) return denied('capture_pending');
+        const hasAudio = detail.hasAudio !== false;
+        set({
+            phase: hasAudio ? 'review' : 'ready',
+            error: hasAudio ? 'recording_interrupted' : 'recording_interrupted_empty',
+        });
+        return { ok: true, hasAudio };
+    }
+
     function setPlayer(element) {
         media = player || element;
         set({});
@@ -610,7 +639,7 @@ export function createRecorderPhases(options) {
             listeners.add(listener);
             return () => listeners.delete(listener);
         },
-        setTitle, start, openFile, restoreTake, pause, resume, stop, rewind, play, send, cancel, reset,
+        setTitle, start, openFile, restoreTake, pause, resume, stop, noteInterrupted, rewind, play, send, cancel, reset,
         beginning: rewind, end, skip, stopPlayback, pauseActiveMedia, isPlaying: playing, setPlayer, syncPlayback, playbackFailed,
         controls, announcement, surface,
     };

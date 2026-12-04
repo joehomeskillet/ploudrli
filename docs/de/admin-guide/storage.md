@@ -56,7 +56,7 @@ Ein Backendwechsel migriert bestehende Dateien nicht. Die Upstream-S3-Migrations
 
 ## Originalintegrität und Revisionen
 
-Der Import schreibt eine temporäre Datei, synchronisiert sie, prüft deklarierte Grösse und SHA-256 und veröffentlicht sie per Hardlink, ohne ein bestehendes Original zu überschreiben. Vor dem Speichern der Quittung prüft er die veröffentlichte Datei erneut. Eine Wiederholung desselben Idempotenzschlüssels mit identischen Bytes verwendet die übernommene Lieferung erneut; abweichender Inhalt wird verweigert.
+Der Import und der Web-Upload schreiben eine temporäre Datei, synchronisieren sie und prüfen die angegebene Grösse und die Prüfsumme SHA-256. Stimmen Grösse oder Prüfsumme nicht, wird die Datei abgelehnt. Die angenommene Datei wird per Hardlink veröffentlicht, ohne ein bestehendes Original zu überschreiben. Vor dem Speichern der Quittung wird die veröffentlichte Datei erneut geprüft. Das Original bleibt bytegleich zur angenommenen Lieferung: spätere Arbeitskopien und Schnitte ersetzen es nicht. Eine Wiederholung desselben Idempotenzschlüssels mit identischen Bytes verwendet die übernommene Lieferung erneut; abweichender Inhalt wird verweigert.
 
 Schlägt die Datenbanktransaktion nach Veröffentlichung fehl, bleibt die Datei für einen erneuten Versuch erhalten. Sie darf nicht allein deshalb entfernt werden, weil noch keine Quittungszeile sichtbar ist. Originaldateinamen in `clinic/originals/v1/` werden aus dem Idempotenzschlüssel gebildet; der Inhaltshash der Datei ist ein eigener Quittungswert.
 

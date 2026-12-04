@@ -59,6 +59,7 @@ Assembly:
 
 import json
 import os
+import shutil
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, NamedTuple, Optional
@@ -367,12 +368,13 @@ class UploadProbe(NamedTuple):
     has_video: bool
 
 
-def probe_upload(*, filepath, original_filename):
+def probe_upload(*, filepath, original_filename, preserve_bytes=False, original_backup=None):
     """Probe the staged upload's codecs with ffprobe.
 
     A probe that fails leaves codec_info None and the FFProbeError in
     probe_error; a .webm, .weba, .mkv or .mka whose header is not at the front is
-    trimmed to it and probed again (#340).
+    trimmed to it and probed again (#340). When supplied, original_backup
+    receives the untouched bytes before the repair is attempted.
     """
     # Probe once and use shared conversion utility
     # Scale timeout based on file size — large files (especially MP4 with moov at end) need more time
@@ -395,7 +397,9 @@ def probe_upload(*, filepath, original_filename):
         # isn't at the front (chunk-order artifact, seen on crash-recovered
         # recordings). If so, trim to the real header and re-probe before we
         # fall through to a conversion that would just fail again.
-        if os.path.splitext(original_filename)[1].lower() in ('.webm', '.weba', '.mkv', '.mka'):
+        if not preserve_bytes and os.path.splitext(original_filename)[1].lower() in ('.webm', '.weba', '.mkv', '.mka'):
+            if original_backup is not None:
+                shutil.copyfile(filepath, original_backup)
             repaired_info = try_repair_malformed_webm(filepath, timeout=probe_timeout)
             if repaired_info is not None:
                 codec_info = repaired_info
@@ -870,6 +874,7 @@ def ingest(
     on_conflict=None,
     source=None,
     enforce_upload_limits=True,
+    original_path=None,
 ):
     """Run an upload through every step above; ``ingest_uploaded_recording`` is its facade.
 
@@ -889,6 +894,7 @@ def ingest(
     from src.clinic import recording_type, web_ingest
 
     filepath = None
+    original_backup = None
     try:
         requested_type = None
         if processing_source == web_ingest.WEB_SOURCE and 'recording_type' in form:
@@ -974,7 +980,8 @@ def ingest(
 
         # An empty part has nothing to decode: refuse it before the probe and
         # the conversion (#482).
-        if os.path.getsize(filepath) == 0:
+        staged_size = os.path.getsize(filepath)
+        if staged_size == 0:
             current_app.logger.info(f"Upload refused for user {owner.id}: the file is empty")
             _discard_staging(filepath)
             return jsonify(api_error('empty_file')), 400
@@ -992,6 +999,10 @@ def ingest(
         )
         file_hash = duplicate.file_hash
         duplicate_warning = duplicate.duplicate_warning
+
+        has_take_manifest = False
+        if take_id:
+            has_take_manifest = web_ingest.verify_take_upload(form, filepath, staged_size, file_hash)
 
         if duplicate.existing and reuse_duplicate:
             return handle_duplicate_replay(
@@ -1038,7 +1049,12 @@ def ingest(
         if dictation.is_dictation:
             upload_probe = UploadProbe(None, None, False)
         else:
-            upload_probe = probe_upload(filepath=filepath, original_filename=original_filename)
+            if processing_source == web_ingest.WEB_SOURCE and not join and original_path is None:
+                original_backup = f'{filepath}.original'
+            upload_probe = probe_upload(filepath=filepath, original_filename=original_filename,
+                                        preserve_bytes=has_take_manifest, original_backup=original_backup)
+            if original_backup and os.path.isfile(original_backup):
+                original_path = original_backup
         codec_info = upload_probe.codec_info
         has_video = upload_probe.has_video
 
@@ -1054,6 +1070,10 @@ def ingest(
                     'code': dictation_upload.FORMAT_MISMATCH,
                 }), 400
 
+        if has_take_manifest and not (codec_info and has_audio_stream(codec_info) and not has_video):
+            _discard_staging(filepath)
+            return jsonify(api_error('audio_decode_failed')), 400
+
         size_recheck = recheck_size_after_probe(
             codec_info=codec_info,
             has_video=has_video,
@@ -1068,7 +1088,7 @@ def ingest(
         if size_recheck.too_large:
             raise RequestEntityTooLarge()
 
-        if dictation.is_dictation or keep_declared_original:
+        if dictation.is_dictation or keep_declared_original or has_take_manifest:
             # Kept as uploaded. A dictation is decoded by the transcription job;
             # a matching negotiated format is already the container it claims.
             conversion = ConversionDecision(
@@ -1091,6 +1111,10 @@ def ingest(
         extracted_audio_limit_mb = conversion.extracted_audio_limit_mb
         conversion_deferred = conversion.conversion_deferred
         if conversion.convert_in_request:
+            # Conversion can also remux the staged recording in place.
+            if recorded_in_app and original_backup is not None and original_path is None:
+                shutil.copyfile(filepath, original_backup)
+                original_path = original_backup
             converted = convert_upload_in_request(
                 filepath,
                 original_filename=original_filename,
@@ -1311,7 +1335,7 @@ def ingest(
                 _discard_staging(filepath)
                 receipt = web_ingest.take_receipt(
                     existing, take_id, file_hash=file_hash, requested_type=requested_type)
-                # End the read-only replay before Flask persists browser activity.
+                # End the read-only replay and release its lock before Flask saves the session.
                 db.session.rollback()
                 return jsonify(receipt), 200
         elif processing_source == web_ingest.WEB_SOURCE and not reuse_duplicate:
@@ -1349,7 +1373,10 @@ def ingest(
             registered = web_ingest.register_upload(
                 owner=owner, recording=recording, storage=storage, form=form, now=now,
                 meeting_date=meeting_date, processing_source=processing_source,
-                requested_type=requested_type, take_id=take_id)
+                requested_type=requested_type, take_id=take_id, original_path=original_path)
+            if not has_take_manifest:
+                from src.services import audit
+                audit.record_in_tx('recording.upload_without_manifest', recording=recording, force=True)
             stored_type = registered.recording_type
             recognize_take = web_ingest.speech_recognition_requested(form, stored_type, browser_take=True)
             if recognize_take:
@@ -1401,7 +1428,8 @@ def ingest(
         use_speech_recognition = None
         registered = web_ingest.register_upload(
             owner=owner, recording=recording, storage=storage, form=form, now=now,
-            meeting_date=meeting_date, processing_source=processing_source, requested_type=requested_type)
+            meeting_date=meeting_date, processing_source=processing_source, requested_type=requested_type,
+            original_path=original_path)
         if isinstance(registered, tuple):
             return registered
         if registered is not None:
@@ -1464,3 +1492,6 @@ def ingest(
         _discard_staging(filepath)
         current_app.logger.error(f"Error during file upload: {loggable_error(e, filepath)}", exc_info=True)
         return jsonify(api_error('unexpected_error_upload')), 500
+    finally:
+        if original_backup is not None:
+            _discard_staging(original_backup)

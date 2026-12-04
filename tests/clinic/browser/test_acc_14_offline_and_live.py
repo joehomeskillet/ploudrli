@@ -444,7 +444,8 @@ def test_x4_024_move_insert_and_sdict_round_trip_keep_utf16_anchors(browser, uni
             document = json.loads(archive.read("text/document.json"))
             bundled = archive.read("audio/a.wav")
         body = unicodedata.normalize("NFC", raw_body)  # anchors count over the NFC transcript, as the API does
-        assert body == "\n".join(order) and raw_body != body
+        # Since the .sdict anchor fix, body.txt is stored in NFC, so the manifest offsets apply to it directly.
+        assert body == "\n".join(order) and raw_body == body
         assert hashlib.sha256(bundled).hexdigest() == manifest["audio_sources"][0]["sha256"]
         assert uni.level(bundled, 0, 2000) == {uni.LEVELS[0]} and uni.level(bundled, 2000, 3000) == {uni.INSERTED}
         run_texts = {run["id"]: unicodedata.normalize("NFC", run["text"])

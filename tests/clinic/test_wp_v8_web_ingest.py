@@ -5,8 +5,12 @@ SHARED-DB: assertions are scoped to the rows the test created.
 """
 from __future__ import annotations
 
+import hashlib
 import io
+import subprocess
 import uuid
+import wave
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -15,7 +19,8 @@ from src.app import app, db
 from src.clinic import policy, recordings_list, worklist_entries, workflow
 from src.clinic.models import ClinicDictation, ClinicOriginal
 from src.clinic.pools import ClinicAuthorPool, ClinicAuthorPoolMember
-from src.models import ClientUpload, ProcessingJob, Recording, User
+from src.models import AuditEvent, ClientUpload, ProcessingJob, Recording, User
+from src.services.storage import get_storage_service
 
 DS2 = b'\x03ds2' + b'\x00' * 2048
 OTHER = b'\x03ds2' + b'\x01' * 2048
@@ -66,6 +71,109 @@ def _post(uid, content=DS2, filename='diktat.ds2', **fields):
 def _dictations(uid):
     with app.app_context():
         return ClinicDictation.query.filter_by(author_user_id=uid).all()
+
+
+def _wav():
+    buf = io.BytesIO()
+    with wave.open(buf, 'wb') as wav:
+        wav.setparams((1, 2, 16000, 0, 'NONE', 'not compressed'))
+        wav.writeframes(b'\x01\x00' * 16000)
+    return buf.getvalue()
+
+
+def test_recorder_upload_checks_manifest_before_issuing_or_replaying_receipt(clinic_on, originals, author):
+    data = _wav()
+    digest = hashlib.sha256(data).hexdigest()
+    fields = dict(from_recorder='true', clinic_take_id=str(uuid.uuid4()), use_speech_recognition='false')
+
+    def upload(**manifest):
+        return _post(author['id'], content=data, filename='take.wav', **fields, **manifest)
+
+    for manifest, status in [
+        ({'total_bytes': len(data)}, 400),
+        ({'total_bytes': [len(data), len(data)], 'sha256': digest}, 400),
+        ({'total_bytes': len(data) + 1, 'sha256': digest}, 409),
+        ({'total_bytes': len(data), 'sha256': '0' * 64}, 409),
+    ]:
+        refused = upload(**manifest)
+        assert refused.status_code == status and 'dictation_id' not in refused.json, refused.json
+    assert _dictations(author['id']) == []
+    saved = upload(total_bytes=len(data), sha256=digest)
+    assert saved.status_code == 202, saved.json
+    original = ClinicOriginal.query.filter_by(dictation_id=saved.json['dictation_id']).one()
+    assert (original.size_bytes, original.content_hash) == (len(data), digest)
+    assert upload(total_bytes=len(data) + 1, sha256=digest).status_code == 409
+    assert upload(total_bytes=len(data), sha256='0' * 64).status_code == 409
+    replayed = upload(total_bytes=len(data), sha256=digest)
+    assert replayed.status_code == 200, replayed.json
+    assert replayed.json == saved.json
+    assert (originals / original.storage_key).read_bytes() == data
+
+    fields['clinic_take_id'] = str(uuid.uuid4())
+    legacy = upload()
+    assert legacy.status_code == 202, legacy.json
+    assert AuditEvent.query.filter_by(event='recording.upload_without_manifest',
+                                      recording_id=legacy.json['id']).count() == 1
+
+
+@pytest.mark.parametrize('suffix, codec_options', [
+    ('webm', ['-c:a', 'libopus']),
+    ('mp3', ['-c:a', 'libmp3lame', '-write_xing', '0']),
+])
+def test_legacy_recorder_upload_keeps_original(clinic_on, originals, author, tmp_path, monkeypatch,
+                                               suffix, codec_options):
+    source = tmp_path / f'take.{suffix}'
+    subprocess.run(
+        ['ffmpeg', '-loglevel', 'error', '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=mono',
+         '-t', '1', *codec_options, str(source)],
+        check=True, capture_output=True,
+    )
+    payload = source.read_bytes()
+    needs_webm_repair = suffix == 'webm'
+    prefix = b'LOST-LEADING-BYTES'.ljust(64, b'\x00') if needs_webm_repair else b''
+    original = prefix + payload
+    monkeypatch.setitem(app.config, 'UPLOAD_FOLDER', str(tmp_path / 'uploads'))
+    monkeypatch.setattr('src.services.recording_ingestion.CONVERT_WORKERS', 1 if needs_webm_repair else 0)
+    fields = dict(from_recorder='true', clinic_take_id=str(uuid.uuid4()), use_speech_recognition='false')
+
+    response = _post(author['id'], content=original, filename=source.name, **fields)
+
+    assert response.status_code == 202, response.json
+    stored = ClinicOriginal.query.filter_by(dictation_id=response.json['dictation_id']).one()
+    assert (originals / stored.storage_key).read_bytes() == original
+    assert stored.size_bytes == len(original)
+    assert stored.content_hash == hashlib.sha256(original).hexdigest()
+    recording = db.session.get(Recording, response.json['id'])
+    with get_storage_service().materialize(recording.audio_path) as repaired:
+        derivative = Path(repaired.local_path).read_bytes()
+    assert derivative != original
+    if needs_webm_repair:
+        assert derivative == payload
+
+
+def test_sliced_upload_keeps_original_when_converted_without_audio_mime(
+        clinic_on, originals, author, tmp_path, monkeypatch):
+    from tests.test_recording_sessions import _login
+
+    monkeypatch.setitem(app.config, 'UPLOAD_FOLDER', str(tmp_path / 'uploads'))
+    monkeypatch.setattr('src.services.recording_ingestion.CONVERT_WORKERS', 0)
+    monkeypatch.setattr('src.utils.audio_conversion.AUDIO_COMPRESS_UPLOADS', True)
+    data = _wav()
+    client = app.test_client()
+    _login(client, db.session.get(User, author['id']))
+    opened = client.post('/upload/session', json={
+        'filename': 'sample.wav', 'mime_type': 'audio/wav', 'total_bytes': len(data),
+    })
+    assert opened.status_code == 201, opened.json
+    session_url = '/upload/session/' + opened.json['session_id']
+    for index, piece in enumerate((data[:500], data[500:]), 1):
+        assert client.post(f'{session_url}/chunks/{index}', data=piece).status_code == 204
+    done = client.post(f'{session_url}/finalize-upload', data={'use_speech_recognition': 'false'})
+    assert done.status_code == 202, done.json
+    assert db.session.get(Recording, done.json['id']).mime_type != 'audio/wav'
+    original = ClinicOriginal.query.filter_by(dictation_id=done.json['dictation_id']).one()
+    assert (original.size_bytes, original.content_hash) == (len(data), hashlib.sha256(data).hexdigest())
+    assert any(path.is_file() and path.read_bytes() == data for path in originals.rglob('*'))
 
 
 def test_upload_creates_one_dictation_for_author_and_pool(clinic_on, originals, author):

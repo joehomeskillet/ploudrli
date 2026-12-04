@@ -1,0 +1,50 @@
+{
+  "run_id": "ACC-X4-008-20261204T105708Z",
+  "test_id": "X4-008",
+  "requirement_ids": [
+    "V4-007",
+    "PAR-LIVE-001",
+    "PAR-LIVE-004"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "25d0614233dc7fc6a05315ac1624f18f7d84ed28",
+  "build_hash": {
+    "git_tree": "2c03eb63d077b1d945914a62c759b8422c91476a",
+    "stylesheet_sha256": "0df466b9adc9a003335c9e69b4507dd9ea441fa0c9176f23d080a82c218b1c98"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/browser/test_acc_14_offline_and_live.py": "f0a66bfd522089c058c84148e689cbcf907510c5c3dcad30fd947a31191da4ce"
+  },
+  "expected": [
+    "Kein Duplikat/Fremddraft; alte Generation darf neue Textrevision nicht überschreiben."
+  ],
+  "actual": "Softwareteil bestanden, Laborlücke: ASR ist ein Loopback-Stub, keine Speaches-Instanz; Audio sind synthetische PCM-Rahmen.",
+  "lab_gap": "ASR ist ein Loopback-Stub, keine Speaches-Instanz; Audio sind synthetische PCM-Rahmen.",
+  "command": "venv/bin/python -m pytest tests/clinic/browser/test_acc_14_offline_and_live.py::test_x4_008_duplicate_late_and_out_of_order_events_stay_in_their_draft -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "1 passed in 11.80s",
+    "testcases": [
+      {
+        "test": "tests.clinic.browser.test_acc_14_offline_and_live::test_x4_008_duplicate_late_and_out_of_order_events_stay_in_their_draft",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "2f49a9ef446805c24af8bef05133ad812bb6e5d56a4c86876b4254f6fc9416a4",
+    "junit_sha256": "b409e7e3b5308b4ef1a52a48e2ad5a10e56bbff7a5b546eba3ed2077b49c2ab7"
+  },
+  "started_utc": "2026-12-04T10:57:08.816043+00:00",
+  "finished_utc": "2026-12-04T10:57:24.777690+00:00",
+  "scope": "X4-008 only, as far as the listed pytest nodes exercise it."
+}

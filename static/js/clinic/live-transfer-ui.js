@@ -26,14 +26,13 @@ const LiveTransferPanel = {
             t.channel === 'file' && FILE_FORMATS.includes(t.id)));
         const clipboard = V.computed(() => output.clipboardCopy());
         const copyState = V.computed(() => clipboard.value?.state.value);
-        const copyFormat = V.ref('plain');
         const afterCopy = V.ref('none');
         const selected = V.ref('txt');
         const supported = capabilities();
         const copyLocked = V.computed(() => Boolean(copyState.value?.busy || copyState.value?.retryFormat
             || copyState.value?.canRetryReport));
         const canFollowUp = V.computed(() => props.transferContext() !== null);
-        const canCopy = V.computed(() => Boolean(clipboard.value) && supported[copyFormat.value]
+        const canCopy = V.computed(() => Boolean(clipboard.value) && supported.plain
             && !copyState.value.busy && (!copyState.value.canRetryReport || copyState.value.retryFormat)
             && (copyState.value.retryFormat || afterCopy.value === 'none' || canFollowUp.value));
         const hasFile = V.computed(() => formats.value.some((file) => file.available));
@@ -61,7 +60,7 @@ const LiveTransferPanel = {
                 if (action !== 'none' && !globalThis.confirm(COPY_CONFIRMATION[action])) return;
                 attempt = { action, context: props.transferContext() };
             }
-            settle(copier, await copier.copy(copyFormat.value));
+            settle(copier, await copier.copy('plain'));
         }
 
         async function retryReport() {
@@ -70,7 +69,7 @@ const LiveTransferPanel = {
         }
 
         void output.load();
-        return { output, formats, clipboard, copyState, copyFormat, afterCopy, selected,
+        return { output, formats, clipboard, copyState, afterCopy, selected,
             supported, copyLocked, canFollowUp, canCopy, copy, retryReport, hasFile, canPrepare,
             touch: TOUCH, selectStyle: SELECT, disabledStyle: DISABLED };
     },
@@ -89,13 +88,6 @@ const LiveTransferPanel = {
     </p>
     <p v-else>In einer anderen Anwendung müssen Sie den Text selbst einfügen oder die Datei selbst öffnen. Ob das gelingt, kann Ploudrli nicht feststellen.</p>
     <div v-if="clipboard" class="actions" style="margin-block:12px; gap:8px 16px">
-        <label for="live-copy-format" style="display:grid; gap:4px; min-width:0">
-          Kopierformat
-          <select id="live-copy-format" v-model="copyFormat" :style="selectStyle" :disabled="copyLocked">
-            <option value="plain" :disabled="!supported.plain">Nur Text</option>
-            <option value="formatted" :disabled="!supported.formatted">Mit Formatierung</option>
-          </select>
-        </label>
         <label for="live-copy-after" style="display:grid; gap:4px; min-width:0">
           Nach dem Kopieren
           <select id="live-copy-after" v-model="afterCopy" :style="selectStyle" :disabled="copyLocked">
@@ -108,12 +100,13 @@ const LiveTransferPanel = {
     <div class="actions" style="margin-block:12px">
       <button type="button" class="button" :class="{ primary: canCopy }" :style="[touch, !canCopy && disabledStyle]"
         :disabled="!canCopy" @click="copy">Text kopieren</button>
+      <p id="live-copy-format">Der Text wird ohne Formatierung kopiert.</p>
       <button v-if="copyState?.canRetryReport" type="button" class="button" :style="touch"
         :disabled="copyState.busy" @click="retryReport">Ergebnis erneut melden</button>
       <button v-if="copyState?.phase === 'stale' && !copyLocked" type="button" class="button" :style="touch"
         @click="output.load()">Freigegebene Fassung neu laden</button>
     </div>
-    <p v-if="clipboard && !supported[copyFormat]">Dieser Browser unterstützt das Kopieren in dieser Form nicht.</p>
+    <p v-if="clipboard && !supported.plain">Dieser Browser unterstützt das Kopieren nicht.</p>
     <p v-if="clipboard && !canFollowUp && afterCopy !== 'none'">Offene Änderungen zuerst speichern und die Aufnahme beenden.</p>
     <p v-if="copyState" role="status">{{ copyState.message }}</p>
     <div class="actions" style="margin-block:12px">

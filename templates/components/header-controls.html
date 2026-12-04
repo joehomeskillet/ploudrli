@@ -41,7 +41,8 @@
         </button>
 
         <div v-show="isUserMenuOpen" data-user-menu-dropdown role="menu" class="v8-usermenu">
-            <button type="button" @click="toggleNotifications" data-notifications-toggle class="v8-item">
+            <button type="button" @click="toggleNotifications" data-notifications-toggle class="v8-item"
+                    style="min-height:var(--v8-action-min,44px); border:1px solid var(--v8-input-line)">
                 <i class="fas fa-bell" aria-hidden="true"></i><span v-text="t('nav.notifications')"></span>
                 <span v-if="unreadCount > 0" class="v8-badge" style="position: static; margin-left: auto"
                       v-text="unreadCount > 9 ? '9+' : unreadCount"></span>
@@ -55,7 +56,7 @@
                         <a v-if="notificationLink(n)" :href="notificationLink(n)" data-notification-open style="padding: 0; min-height: 0" v-text="t('notifications.view')"></a>
                     </div>
                     <button type="button" class="v8-notification-dismiss" @click.stop="dismissNotification(n.id)" :title="t('notifications.dismiss')"
-                            style="border: 0; background: transparent; cursor: pointer; padding: 0">
+                            style="min-width:var(--v8-action-min,44px); min-height:var(--v8-action-min,44px); border:1px solid var(--v8-input-line); border-radius:var(--ui-radius-sm); background:transparent; cursor:pointer; padding:0">
                         <i class="fas fa-xmark" aria-hidden="true"></i>
                     </button>
                 </div>
@@ -89,7 +90,8 @@
                 <hr>
             </div>
             {% if current_user.keyboard_shortcuts is not sameas false %}
-            <button type="button" data-shortcuts-help @click="isUserMenuOpen = false; openShortcutsHelp()" class="v8-item hidden md:flex">
+            <button type="button" data-shortcuts-help @click="isUserMenuOpen = false; openShortcutsHelp()" class="v8-item hidden md:flex"
+                    style="min-height:var(--v8-action-min,44px); border:1px solid var(--v8-input-line)">
                 <i class="fas fa-keyboard" aria-hidden="true"></i><span style="flex: 1" v-text="t('shortcuts.title')"></span><kbd class="kbd" aria-hidden="true">?</kbd>
             </button>
             {% endif %}
@@ -100,9 +102,13 @@
             </a>
             {% endif %}
             <hr>
-            <div @click="openColorSchemeModal" class="v8-item" role="menuitem" tabindex="0" @keydown.enter="openColorSchemeModal">
-                <i class="fas fa-palette" aria-hidden="true"></i><span v-text="t('modal.colorScheme')"></span>
-                <button type="button" @click.stop="toggleDarkMode" class="v8-theme"
+            <div class="flex gap-2" role="group" aria-label="Darstellung">
+                <button type="button" @click="openColorSchemeModal" class="v8-item" role="menuitem"
+                        style="min-height:var(--v8-action-min,44px); border:1px solid var(--v8-input-line)">
+                    <i class="fas fa-palette" aria-hidden="true"></i><span v-text="t('modal.colorScheme')"></span>
+                </button>
+                <button type="button" @click="toggleDarkMode" class="v8-theme"
+                        style="flex:none; align-items:center; min-width:var(--v8-action-min,44px); min-height:var(--v8-action-min,44px); border-color:var(--v8-input-line)"
                         :title="isDarkMode ? t('nav.lightMode') : t('nav.darkMode')" :aria-label="isDarkMode ? t('nav.lightMode') : t('nav.darkMode')">
                     <span :class="{ on: !isDarkMode }"><i class="fas fa-sun" aria-hidden="true" style="width: auto; color: inherit"></i></span>
                     <span :class="{ on: isDarkMode }"><i class="fas fa-moon" aria-hidden="true" style="width: auto; color: inherit"></i></span>
@@ -110,11 +116,13 @@
             </div>
             <hr>
             {% if request.endpoint == 'recordings.index' or clinic_case_marker %}
-            <button type="submit" form="clinic-sign-out" class="v8-item" role="menuitem" style="min-height:48px"><i class="fas fa-sign-out-alt" aria-hidden="true"></i><span>Benutzer wechseln</span></button>
+            <button type="submit" form="clinic-sign-out" class="v8-item" role="menuitem"
+                    style="min-height:var(--ui-touch-min); border:1px solid var(--v8-input-line)"><i class="fas fa-sign-out-alt" aria-hidden="true"></i><span>Abmelden</span></button>
             {% else %}
             <form method="POST" action="/logout" style="margin: 0">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit" class="v8-item" role="menuitem"><i class="fas fa-sign-out-alt" aria-hidden="true"></i><span>Abmelden</span></button>
+                <button type="submit" class="v8-item" role="menuitem"
+                        style="min-height:var(--ui-touch-min); border:1px solid var(--v8-input-line)"><i class="fas fa-sign-out-alt" aria-hidden="true"></i><span>Abmelden</span></button>
             </form>
             {% endif %}
         </div>

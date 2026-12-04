@@ -109,3 +109,18 @@ def test_error_messages_are_german_in_clinic_mode(clinic_on):
 def test_error_messages_are_german_without_clinic_mode(clinic_off):
     with app.test_request_context('/'):
         assert api_error('recording_not_found') == api_error('recording_not_found', 'de')
+
+
+def test_signed_in_pages_fall_back_to_swiss_german():
+    """A missing account language must not leave English in the page language
+    or in the account texts shown before translations load."""
+    index = open('templates/index.html', encoding='utf-8').read()
+    account = open('templates/account.html', encoding='utf-8').read()
+    header = open('templates/components/header-controls.html', encoding='utf-8').read()
+    assert "user_language or 'de-CH'" in index
+    assert "user_language or 'de-CH'" in account
+    assert 'Loading…' not in account and 'Change password' not in account
+    assert '>Abmelden</span>' in header
+    admin = open('templates/admin.html', encoding='utf-8').read()
+    assert "if (!localModels()) cards.push(" in admin
+    assert "'CHF '" in admin and "'USD '" not in admin

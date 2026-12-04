@@ -1,6 +1,6 @@
 {
   "aboutPage": {
-    "endpoint": "Endpunkt",
+    "endpoint": "Adresse",
     "largeLanguageModel": "Grosses Sprachmodell",
     "model": "Modell",
     "speechRecognition": "Spracherkennung",

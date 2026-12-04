@@ -17,7 +17,7 @@ Die Stapelerkennung nach der Aufnahme ist verfügbar. Für durchgängiges Live-D
 
 Weitere Grenzen, auch zur realen KIS-Zustellung, stehen im [Funktionsvergleich](roadmap.md). Die [Galerie](screenshots.md) zeigt die Bedienoberfläche.
 
-**Videodateien im gemeinsamen Importpfad.** Die übernommene Einstellung `VIDEO_PASSTHROUGH_ASR` ist standardmäßig ausgeschaltet. Aktiviert überträgt der gemeinsame Videoimport den ursprünglichen Videocontainer an den gewählten ASR-Dienst. Reine Audio-APIs können ihn abweisen. Die Klinikauswahl für Diktate nimmt Audiodateien an. Prüfen Sie den privaten Dienst und sein Eingabeformat vor einer Aktivierung.
+**Videodateien im gemeinsamen Importpfad.** Die übernommene Einstellung `VIDEO_PASSTHROUGH_ASR` ist standardmässig ausgeschaltet. Aktiviert überträgt der gemeinsame Videoimport den ursprünglichen Videocontainer an den gewählten ASR-Dienst. Reine Audio-APIs können ihn abweisen. Die Klinikauswahl für Diktate nimmt Audiodateien an. Prüfen Sie den privaten Dienst und sein Eingabeformat vor einer Aktivierung.
 
 ## Verwandte Upstream-Funktionen
 

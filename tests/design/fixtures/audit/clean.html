@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<title>Design-Gate Fixture</title>
+<style>
+  /* Fixture des Design-Gates: bewusst eigenständig, nur synthetischer Inhalt. */
+  :root { --t: 48px; }
+  body { margin: 0; font: 16px/1.4 Inter, 'Segoe UI', system-ui, sans-serif; color: #183237; background: #ffffff; }
+  header { display: flex; align-items: center; gap: 16px; padding: 8px 16px; }
+  nav { display: flex; gap: 8px; flex: 1; }
+  a, button, input { font: inherit; color: inherit; }
+  .brand { display: inline-flex; align-items: center; min-height: var(--t); min-width: var(--t); padding: 0 8px; text-decoration: none; color: #183237; }
+  .nav { display: inline-flex; align-items: center; min-height: var(--t); min-width: var(--t); padding: 0 12px; text-decoration: none; color: #183237; }
+  .account { display: inline-flex; align-items: center; justify-content: center; min-height: var(--t); min-width: var(--t); padding: 0; border: 0; background: transparent; cursor: pointer; }
+  .avatar { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; background: #1C3D42; color: #ffffff; font-size: 14px; }
+  main { padding: 16px; }
+  .tabs { display: flex; gap: 8px; border-bottom: 1px solid #D5DDDA; margin-bottom: 16px; }
+  .tab { min-height: var(--t); min-width: var(--t); padding: 0 16px; border: 0; border-bottom: 3px solid transparent; background: transparent; color: #183237; cursor: pointer; }
+  .tab[aria-selected="true"] { border-bottom-color: #7A1C3E; font-weight: 600; }
+  .act { min-height: var(--t); min-width: var(--t); padding: 0 16px; border-radius: 8px; cursor: pointer; }
+  .primary { background: #1C3D42; color: #ffffff; border: 1px solid #1C3D42; }
+  .secondary { background: #ffffff; color: #183237; border: 1px solid #53666A; }
+  .field { min-height: var(--t); padding: 0 12px; border: 1px solid #53666A; border-radius: 8px; background: #ffffff; }
+  a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid #7A1C3E; outline-offset: 2px; }
+
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <a class="brand" id="brand" href="#start">Ploudrli</a>
+    <nav aria-label="Hauptnavigation">
+      <a class="nav" href="#aufnahmen">Aufnahmen</a>
+      <a class="nav" href="#arbeitsliste">Arbeitsliste</a>
+    </nav>
+    <button type="button" class="account" aria-label="Konto"><span class="avatar" aria-hidden="true">SY</span></button>
+  </header>
+  <main id="main">
+    <div class="tabs" role="tablist" aria-label="Ansicht">
+      <button type="button" role="tab" class="tab" aria-selected="true">Text</button>
+      <button type="button" role="tab" class="tab" aria-selected="false">Quelle</button>
+    </div>
+    <p><label>Suche <input type="search" class="field" value="Synthetisch"></label></p>
+    <p>
+      <button type="button" class="act primary">Speichern</button>
+      <button type="button" class="act secondary">Abbrechen</button>
+
+    </p>
+  </main>
+</div>
+</body>
+</html>

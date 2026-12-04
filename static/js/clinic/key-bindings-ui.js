@@ -26,6 +26,7 @@ export const KEY_BINDING_LABELS = Object.freeze({
     next_marker: 'Nächste Audiomarke',
     previous_marker: 'Vorherige Audiomarke',
     finish: 'Aufnahme senden',
+    release_binding: 'Bindung lösen (Live-Diktat)',
 });
 
 const DEFAULTS = Object.freeze({
@@ -34,6 +35,7 @@ const DEFAULTS = Object.freeze({
     speed_up: 'Alt+Shift+ArrowUp', speed_down: 'Alt+Shift+ArrowDown',
     undo: 'Alt+Shift+Z', redo: 'Alt+Shift+Y', insert_marker: 'Alt+Shift+M',
     next_marker: 'Alt+Shift+PageDown', previous_marker: 'Alt+Shift+PageUp', finish: 'Alt+Shift+Enter',
+    release_binding: 'Alt+Shift+L',
 });
 const ENDPOINT = '/preferences/key-bindings';
 const MODIFIERS = ['Ctrl', 'Alt', 'Shift', 'Meta'];

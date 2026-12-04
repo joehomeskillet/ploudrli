@@ -12,7 +12,7 @@ Die [Konnektorschnittstelle](https://github.com/joehomeskillet/speakr/blob/main/
 
 ## Weiteren lokalen Konnektor implementieren
 
-Erweitern Sie `BaseTranscriptionConnector` im Konnektorpaket. Übersetzen Sie Anfrage und Antwort, liefern Sie ein `TranscriptionResponse` und melden Sie ausschließlich tatsächlich gelieferte Eigenschaften. Registrieren Sie den Konnektor mit Konfigurationsprüfung in der [Registry](https://github.com/joehomeskillet/speakr/blob/main/src/services/transcription/registry.py). Prüfen Sie die Dienstadresse über die vorhandene Lokalitätsprüfung vor der Audioübertragung. Unterscheiden Sie wiederholbare Transportfehler, nicht unterstützte Funktionen und dauerhaft fehlerhafte Konfiguration.
+Erweitern Sie `BaseTranscriptionConnector` im Konnektorpaket. Übersetzen Sie Anfrage und Antwort, liefern Sie ein `TranscriptionResponse` und melden Sie ausschliesslich tatsächlich gelieferte Eigenschaften. Registrieren Sie den Konnektor mit Konfigurationsprüfung in der [Registry](https://github.com/joehomeskillet/speakr/blob/main/src/services/transcription/registry.py). Prüfen Sie die Dienstadresse über die vorhandene Lokalitätsprüfung vor der Audioübertragung. Unterscheiden Sie wiederholbare Transportfehler, nicht unterstützte Funktionen und dauerhaft fehlerhafte Konfiguration.
 
 Prüfen Sie mit synthetischem Ton Upload, erneute Erkennung und Wiederholung. Kontrollieren Sie fehlende Wörter, Zeiteinheiten, Sprache und Sprecherfelder anhand einer tatsächlichen Engineantwort. Führen Sie in der Testumgebung `python -m pytest tests/test_connector_architecture.py tests/clinic/test_gpu_connector_everywhere.py` aus. Zugangsdaten, Audiodaten und Transkripttexte gehören nicht ins Diagnoseprotokoll.
 

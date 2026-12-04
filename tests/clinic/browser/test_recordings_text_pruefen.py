@@ -145,7 +145,7 @@ def _check_view_only_correction(browser, app_base):
         expect(text).not_to_be_editable()
         expect(page.locator('[data-action="acquire"]')).to_have_count(0)
         details_button = page.get_by_role('navigation', name='Diktat', exact=True).get_by_role(
-            'button', name='Details', exact=True)
+            'button', name='Diktatdetails', exact=True)
         expect(details_button).to_be_visible()
         details_button.click()
         expect(page).to_have_url(app_base + '/#/diktat/details')
@@ -341,7 +341,7 @@ def test_sent_report_cards_without_taking_lease(browser, sent_app):
                     download_button.click()
                 assert event.value.path().read_text() == 'Anamnese Husten seit drei Tagen.'
                 expect(text.get_by_role('status')).to_have_text('Der Text wurde als Datei bereitgestellt.')
-                details.get_by_role('button', name='Details', exact=True).click()
+                details.get_by_role('button', name='Diktatdetails', exact=True).click()
                 expect(details.get_by_test_id('metadata').get_by_role('heading')).to_be_focused()
                 expect(page).to_have_url(base + '/#/diktat/details')
                 assert page.request.get(path + '/leases').json() == lease

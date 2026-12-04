@@ -4,6 +4,7 @@ import {
     MAX_FILTERS,
     OPERATORS,
     WorklistFiltersPanel,
+    describeCondition,
     createWorklistFilters,
     draftToSpec,
     validateCondition,
@@ -218,10 +219,69 @@ describe('worklist filters ui', () => {
         expect(t).not.toMatch(/<div[^>]*@click/);
         expect(t).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
         expect(t).not.toMatch(/class="[^"]*\[/);
-        const data = WorklistFiltersPanel.data();
         expect(t).toContain('!s.specLoaded');
-        expect(data.boxStyle).toContain('var(--border-primary)');
-        expect(data.errorStyle).toContain('var(--bg-danger-light)');
+        // DD-13: styling comes from shared classes (token based), never from inline styles.
+        expect(t).not.toMatch(/\sstyle=/);
+        expect(t).not.toMatch(/:style=/);
+        expect(t).toContain('class="cl-alert"');
+        const data = WorklistFiltersPanel.data();
+        expect(data).not.toHaveProperty('boxStyle');
+        expect(data).not.toHaveProperty('errorStyle');
         expect(Object.keys(LABELS.errors)).toEqual(expect.arrayContaining(['limit_reached', 'conflict', 'permission', 'network']));
+    });
+});
+
+describe('worklist filters ui: grouped filters and active criteria (DM-11)', () => {
+    const t = WorklistFiltersPanel.template;
+    const state = (extra) => ({
+        filters: [{ id: 'f1', name: 'Pool A offen', version: 1, spec: { all: [
+            { field: 'pool', op: 'eq', value: 'Pool A' }, { field: 'status', op: 'in', value: ['open', 'new'] },
+            { field: 'deadline', op: 'is_null', value: true },
+        ], any: [] } }],
+        selectedId: 'f1', query: ' Muster ', draft: { name: '', conditions: [] }, ...extra,
+    });
+    const ctx = (s) => {
+        const self = { s, labels: LABELS };
+        for (const key of ['selectedFilter', 'criteria', 'chips']) Object.defineProperty(self, key, { get: () => WorklistFiltersPanel.computed[key].call(self) });
+        return self;
+    };
+
+    it('keeps search, status slot, saved filters and the rule editor, grouped', () => {
+        expect(t).toContain('role="group" :aria-label="labels.directGroup"');
+        for (const part of ['id="wf-search"', '<slot name="status">', 'id="wf-select"', 'data-testid="filter-toggle"', 'id="wf-editor"']) expect(t).toContain(part);
+        expect(t.indexOf('id="wf-editor"')).toBeGreaterThan(t.indexOf('data-testid="active-filters"'));
+        expect(LABELS.filter).toBe('Erweiterte Filter');
+    });
+
+    it('lists the search and the saved filter as individually removable chips while the editor is closed', () => {
+        const self = ctx(state());
+        expect(self.chips.map((c) => c.key)).toEqual(['query', 'filter']);
+        expect(self.chips[0].label).toBe('Suche: Muster');
+        expect(self.chips[1].removeLabel).toBe('Gespeicherter Filter: Pool A offen entfernen');
+        expect(t).toContain('data-testid="remove-filter"');
+        expect(t).toContain('class="cl-sr-only"> entfernen</span>');
+        expect(ctx(state({ selectedId: null, query: '' })).chips).toEqual([]);
+    });
+
+    it('shows the real criteria of the saved filter, including the team', () => {
+        expect(ctx(state()).criteria).toEqual([
+            'Gruppe der Diktierenden ist gleich Pool A', 'Status ist eines von open, new', 'Frist ist leer',
+        ]);
+        expect(describeCondition({ field: 'deadline', op: 'is_null', value: false })).toBe('Frist ist nicht leer');
+        expect(ctx(state({ selectedId: null })).criteria).toEqual([]);
+    });
+
+    it('removes a chip without touching the saved filters and returns focus to the search field', async () => {
+        const calls = [];
+        const focus = vi.fn();
+        const self = {
+            controller: { setQuery: (q) => calls.push(['setQuery', q]), select: async (id) => { calls.push(['select', id]); } },
+            $nextTick: async () => {},
+            $el: { querySelector: (sel) => (sel === '#wf-search' ? { focus } : null) },
+        };
+        await WorklistFiltersPanel.methods.removeChip.call(self, 'query');
+        await WorklistFiltersPanel.methods.removeChip.call(self, 'filter');
+        expect(calls).toEqual([['setQuery', ''], ['select', null]]);
+        expect(focus).toHaveBeenCalledTimes(2);
     });
 });

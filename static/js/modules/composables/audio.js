@@ -71,7 +71,7 @@ export function useAudio(state, utils) {
         showRecordingDisclaimerModal, pendingRecordingMode, currentView, showUploadModal, showSystemAudioHelp, disableAudioProcessing,
         recordSystemVideo, recordingVideoActive, videoRetentionEnabled,
         inputAudioDevices, selectedMicDeviceId, selectedSecondaryDeviceId, clinicRecordingMime,
-        isDarkMode, wakeLock, animationFrameId,
+        isDarkMode, wakeLock, iosWakeLockWarning, animationFrameId,
         activeStreams, visualizer, micVisualizer, systemVisualizer, canRecordAudio,
         canRecordSystemAudio, systemAudioSupported, systemAudioError, globalError,
         selectedTagIds, selectedFolderId, asrLanguage, asrMinSpeakers, asrMaxSpeakers, asrInitialPrompt, asrHotwords, asrTranscriptionModel, uploadQueue,
@@ -321,18 +321,23 @@ export function useAudio(state, utils) {
     let silentAudio = null;
     let wakeLockGeneration = 0;
     let dismissIosWakeLockToast = null;
+    // True only while stopRecording asked the recorder to stop. A browser-ended
+    // take (track ended, device removed) fires onstop without this flag.
+    let userStopRequested = false;
+    const unexpectedStopHandlers = new Set();
 
-    const clearIosWakeLockToast = () => {
+    const clearIosWakeLockWarning = () => {
+        if (iosWakeLockWarning) iosWakeLockWarning.value = '';
         if (typeof dismissIosWakeLockToast === 'function') {
             dismissIosWakeLockToast();
         }
         dismissIosWakeLockToast = null;
     };
 
-    // Bind wake-lock outcomes and the iOS warning toast to the active recording take.
+    // Bind wake-lock outcomes and the iOS warning to the active recording take.
     const invalidateWakeLock = () => {
         wakeLockGeneration += 1;
-        clearIosWakeLockToast();
+        clearIosWakeLockWarning();
     };
 
     // Create silent audio using data URL (1 second of silence)
@@ -348,23 +353,35 @@ export function useAudio(state, utils) {
     };
 
     // Start iOS wake lock (play silent audio)
-    const startiOSWakeLock = async (token = wakeLockGeneration) => {
+    const startiOSWakeLock = async (token) => {
+        const recorder = mediaRecorder.value;
+        // MediaRecorder becomes inactive before its stop event clears isRecording.
+        const isActiveTake = () => token === wakeLockGeneration && isRecording.value
+            && recorder && recorder.state !== 'inactive';
+        if (!isActiveTake()) return false;
+
         try {
             const audio = createSilentAudio();
             await audio.play();
-            if (token !== wakeLockGeneration || !isRecording.value) {
+            if (!isActiveTake()) {
                 if (!isRecording.value) stopiOSWakeLock();
                 return false;
             }
-            clearIosWakeLockToast();
+            clearIosWakeLockWarning();
             console.log('[iOS Wake Lock] Silent audio playing to prevent sleep');
             return true;
         } catch (error) {
             console.warn('[iOS Wake Lock] Failed to start silent audio:', error);
-            if (token !== wakeLockGeneration || !isRecording.value) return false;
-            clearIosWakeLockToast();
-            const dismiss = showToast((utils.t && utils.t('toasts.iosWakeLockUnreliable')) || 'The screen may lock on iOS. Keep it on while you record.', 'warning');
-            if (typeof dismiss === 'function') dismissIosWakeLockToast = dismiss;
+            if (!isActiveTake()) return false;
+            const message = (utils.t && utils.t('toasts.iosWakeLockUnreliable'))
+                || 'Unter iOS kann sich der Bildschirm sperren. Lassen Sie ihn während der Aufnahme an.';
+            if (iosWakeLockWarning && clinicInput) {
+                iosWakeLockWarning.value = message;
+            } else {
+                clearIosWakeLockWarning();
+                const dismiss = showToast(message, 'warning');
+                if (typeof dismiss === 'function') dismissIosWakeLockToast = dismiss;
+            }
             return false;
         }
     };
@@ -406,7 +423,7 @@ export function useAudio(state, utils) {
             } else {
                 console.warn('[WakeLock] Wake Lock API not supported');
                 if (!quiet && token === wakeLockGeneration && isRecording.value) {
-                    showToast((utils.t && utils.t('toasts.screenMaySleep')) || 'Screen may sleep during recording', 'info');
+                    showToast((utils.t && utils.t('toasts.screenMaySleep')) || 'Der Bildschirm kann während der Aufnahme in den Ruhezustand wechseln', 'info');
                 }
                 return false;
             }
@@ -414,9 +431,9 @@ export function useAudio(state, utils) {
             console.warn('[WakeLock] Could not acquire:', err.message);
             if (quiet || token !== wakeLockGeneration || !isRecording.value) return false;
             if (err.name === 'NotAllowedError') {
-                showToast((utils.t && utils.t('toasts.wakeLockPermissionDenied')) || 'Screen lock permission denied', 'warning');
+                showToast((utils.t && utils.t('toasts.wakeLockPermissionDenied')) || 'Berechtigung zum Wachhalten des Bildschirms verweigert', 'warning');
             } else if (err.name === 'NotSupportedError') {
-                showToast((utils.t && utils.t('toasts.wakeLockUnsupported')) || 'Wake lock not supported on this device', 'info');
+                showToast((utils.t && utils.t('toasts.wakeLockUnsupported')) || 'Wachhalten des Bildschirms wird auf diesem Gerät nicht unterstützt', 'info');
             }
             return false;
         }
@@ -466,7 +483,7 @@ export function useAudio(state, utils) {
             const quiet = isClinicRecordingView();
             const acquired = await acquireWakeLock(quiet);
             if (acquired && !quiet && token === wakeLockGeneration && isRecording.value) {
-                showToast((utils.t && utils.t('toasts.recordingResumedScreenAwake')) || 'Recording resumed. The screen stays on.', 'success');
+                showToast((utils.t && utils.t('toasts.recordingResumedScreenAwake')) || 'Aufnahme fortgesetzt. Der Bildschirm bleibt an.', 'success');
             }
         } else if (document.visibilityState === 'hidden' && isRecording.value) {
             console.log('[Visibility] Page hidden, wake lock may be released by browser');
@@ -481,7 +498,7 @@ export function useAudio(state, utils) {
 
     const showSelectedMicrophoneUnavailable = () => {
         const message = (utils.t && utils.t('recording.selectedMicUnavailable'))
-            || 'The selected microphone is no longer available. Using the system default.';
+            || 'Das ausgewählte Mikrofon ist nicht mehr verfügbar. Der Systemstandard wird verwendet.';
         showToast(message, 'fa-exclamation-triangle');
     };
 
@@ -489,7 +506,7 @@ export function useAudio(state, utils) {
         if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
             showToast(
                 (utils.t && utils.t('recording.micPermissionUnavailable'))
-                    || 'Microphone access works only over HTTPS.',
+                    || 'Mikrofonzugriff funktioniert nur über HTTPS.',
                 'error'
             );
             return;
@@ -504,8 +521,8 @@ export function useAudio(state, utils) {
             showToast(
                 (utils.t && utils.t(denied ? 'recording.microphonePermissionDenied' : 'recording.micPermissionFailed'))
                     || (denied
-                        ? 'Microphone access was denied. Allow it in your browser settings and try again.'
-                        : 'Couldn\'t access the microphone. Check that it is connected and not in use.'),
+                        ? 'Der Mikrofonzugriff wurde verweigert. Erlauben Sie ihn in den Browsereinstellungen und versuchen Sie es erneut.'
+                        : 'Auf das Mikrofon konnte nicht zugegriffen werden. Prüfen Sie, ob es verbunden und nicht anderweitig belegt ist.'),
                 'error'
             );
         } finally {
@@ -570,7 +587,7 @@ export function useAudio(state, utils) {
                         // Open the platform-aware help modal so the user
                         // gets per-OS guidance instead of a bare toast.
                         if (showSystemAudioHelp) showSystemAudioHelp.value = true;
-                        showToast((utils.t && utils.t('toasts.noAudioTrackSeeHelp')) || 'No audio came through. See the help guide for setup on your system.', 'fa-exclamation-triangle');
+                        showToast((utils.t && utils.t('toasts.noAudioTrackSeeHelp')) || 'Es kam kein Audio an. Die Hilfe beschreibt die Einrichtung für Ihr System.', 'fa-exclamation-triangle');
                         return;
                     }
 
@@ -579,9 +596,9 @@ export function useAudio(state, utils) {
                 } catch (error) {
                     console.error('[Recording] Failed to get display media:', error);
                     if (error.name === 'NotAllowedError') {
-                        showToast((utils.t && utils.t('toasts.screenShareCancelled')) || 'Screen sharing was canceled', 'error');
+                        showToast((utils.t && utils.t('toasts.screenShareCancelled')) || 'Bildschirmfreigabe wurde abgebrochen', 'error');
                     } else {
-                        showToast((utils.t && utils.t('toasts.captureFailed', { error: error.message })) || `Failed to capture: ${error.message}`, 'error');
+                        showToast((utils.t && utils.t('toasts.captureFailed', { error: error.message })) || `Aufnahme nicht möglich: ${error.message}`, 'error');
                     }
                     return;
                 }
@@ -642,7 +659,7 @@ export function useAudio(state, utils) {
             if (!usage.quota_bytes || usage.used_bytes < usage.quota_bytes) return true;
             const message = (utils.t && utils.t('storageQuota.recordingBlocked', {
                 used: formatFileSize(usage.used_bytes), quota: formatFileSize(usage.quota_bytes),
-            })) || 'Your storage is full. Delete recordings or remove their audio before recording again.';
+            })) || 'Der Speicher ist voll. Löschen Sie Aufnahmen oder deren Audio, um wieder aufzunehmen.';
             setGlobalError(message);
             return false;
         } catch (e) {
@@ -665,7 +682,7 @@ export function useAudio(state, utils) {
                 clinicMime = clinicRecordingMime?.value || formats[0]?.mimeType;
                 // a format chosen on another device (e.g. WebM on the desktop) falls back to one this browser records
                 if (!formats.some(format => format.mimeType === clinicMime)) clinicMime = formats[0]?.mimeType;
-                if (!clinicMime) throw new Error('Unsupported clinic recording format');
+                if (!clinicMime) throw new Error('Dieses Aufnahmeformat wird nicht unterstützt.');
             }
             recordingMode.value = mode;
             recordingVideoActive.value = false;
@@ -697,7 +714,7 @@ export function useAudio(state, utils) {
 
             if (mode === 'microphone') {
                 if (!canRecordAudio.value) {
-                    throw new Error((utils.t && utils.t('recording.micPermissionUnavailable')) || 'Microphone recording is not available. Make sure you are using HTTPS.');
+                    throw new Error((utils.t && utils.t('recording.micPermissionUnavailable')) || 'Mikrofonzugriff funktioniert nur über HTTPS.');
                 }
                 // When the user is routing system audio in via a
                 // monitor source / virtual audio device, the default
@@ -800,7 +817,7 @@ export function useAudio(state, utils) {
                             refreshAudioDeviceLists();
                         }
                         if (utils.showToast) utils.showToast(
-                            (utils.t && utils.t('toasts.secondaryInputUnavailable')) || 'Second input unavailable. Recording the main input only.',
+                            (utils.t && utils.t('toasts.secondaryInputUnavailable')) || 'Zweiter Eingang nicht verfügbar. Nur der Haupteingang wird aufgenommen.',
                             'fa-exclamation-triangle'
                         );
                     }
@@ -845,7 +862,7 @@ export function useAudio(state, utils) {
 
             } else if (mode === 'system') {
                 if (!canRecordSystemAudio.value) {
-                    throw new Error((utils.t && utils.t('errors.systemAudioUnavailableHttps')) || 'Recording system audio works only over HTTPS.');
+                    throw new Error((utils.t && utils.t('errors.systemAudioUnavailableHttps')) || 'Die Aufnahme von Systemaudio funktioniert nur über HTTPS.');
                 }
                 // Use pre-obtained display stream (required for Firefox user gesture)
                 // or get it now for browsers that don't require immediate call
@@ -878,10 +895,9 @@ export function useAudio(state, utils) {
                     if (showSystemAudioHelp) showSystemAudioHelp.value = true;
                     throw new Error(
                         (utils.t && utils.t('errors.noAudioTrackInScreenShare')) ||
-                        'No audio track came through with the screen share. ' +
-                        'Make sure you ticked "Share system audio" / "Share tab audio" ' +
-                        'in the share dialog. The help guide that just opened has ' +
-                        'platform-specific instructions.'
+                        'Die Bildschirmfreigabe enthält kein Audio. ' +
+                        'Aktivieren Sie beim Freigeben «Systemaudio teilen» oder «Tab-Audio teilen». ' +
+                        'Die soeben geöffnete Hilfe enthält Schritte für jedes System.'
                     );
                 }
 
@@ -907,7 +923,7 @@ export function useAudio(state, utils) {
 
             } else if (mode === 'both') {
                 if (!canRecordAudio.value || !canRecordSystemAudio.value) {
-                    throw new Error((utils.t && utils.t('errors.recordingUnavailableHttps')) || 'Recording works only over HTTPS.');
+                    throw new Error((utils.t && utils.t('errors.recordingUnavailableHttps')) || 'Die Aufnahme funktioniert nur über HTTPS.');
                 }
                 // Honour the chosen primary input and the processing flag
                 // here too. Display capture was already acquired first in
@@ -954,10 +970,9 @@ export function useAudio(state, utils) {
                     if (showSystemAudioHelp) showSystemAudioHelp.value = true;
                     throw new Error(
                         (utils.t && utils.t('errors.noAudioTrackInScreenShare')) ||
-                        'No audio track came through with the screen share. ' +
-                        'Make sure you ticked "Share system audio" / "Share tab audio" ' +
-                        'in the share dialog. The help guide that just opened has ' +
-                        'platform-specific instructions.'
+                        'Die Bildschirmfreigabe enthält kein Audio. ' +
+                        'Aktivieren Sie beim Freigeben «Systemaudio teilen» oder «Tab-Audio teilen». ' +
+                        'Die soeben geöffnete Hilfe enthält Schritte für jedes System.'
                     );
                 }
 
@@ -1005,7 +1020,7 @@ export function useAudio(state, utils) {
                 console.warn('[Recording] No supported video container; falling back to audio-only');
                 showToast(
                     (utils.t && utils.t('toasts.videoRecordingUnsupported'))
-                        || 'This browser can\'t record video. Recording audio only.',
+                        || 'Dieser Browser kann kein Video aufnehmen. Es wird nur Audio aufgenommen.',
                     'fa-exclamation-triangle'
                 );
                 capturedVideoTrack.stop();
@@ -1124,9 +1139,22 @@ export function useAudio(state, utils) {
             };
 
             recorder.onstop = () => {
+                const unexpected = isRecording.value && !userStopRequested;
+                if (audioBlobURL.value) URL.revokeObjectURL(audioBlobURL.value);
                 const blob = new Blob(audioChunks.value, { type: mimeType });
                 audioBlobURL.value = URL.createObjectURL(blob);
                 stopSizeMonitoring();
+                if (!unexpected) return;
+                // The browser ended the take. Keep the chunks and tell the UI once
+                // the same teardown as «Aufnahme beenden» has released the wake lock.
+                void endLiveRecording().then(() => {
+                    const hasAudio = audioChunks.value.some((chunk) => chunk && chunk.size > 0);
+                    for (const handler of unexpectedStopHandlers) {
+                        try { handler({ hasAudio }); } catch (e) {
+                            console.warn('[Recording] unexpected-stop handler failed:', e);
+                        }
+                    }
+                });
             };
 
             mediaRecorder.value = recorder;
@@ -1136,6 +1164,7 @@ export function useAudio(state, utils) {
             recorder.start(_recordingChunkMs());
             clinicElapsedMs = recordingTime.value * 1000;
             clinicActiveSince = performance.now();
+            userStopRequested = false;
             isRecording.value = true;
             invalidateWakeLock();
             // Switch to recording view immediately so pending wake-lock/notification awaits don't block Safari rendering
@@ -1174,7 +1203,7 @@ export function useAudio(state, utils) {
                     const minutesLeft = Math.max(1, Math.round((recordingMaxSeconds - elapsedSeconds) / 60));
                     showToast(
                         (utils.t && utils.t('toasts.recordingMaxDurationApproaching', { minutes: minutesLeft }))
-                            || `Recording will stop automatically in about ${minutesLeft} minutes (maximum duration reached).`,
+                            || `Die Aufnahme stoppt in etwa ${minutesLeft} Minuten bei der Höchstdauer.`,
                         'fa-exclamation-triangle',
                         7000
                     );
@@ -1183,7 +1212,7 @@ export function useAudio(state, utils) {
                     stopRecording();
                     showToast(
                         (utils.t && utils.t('toasts.recordingMaxDurationReached'))
-                            || `Recording reached the maximum duration (${(recordingMaxSeconds / 3600).toFixed(1)}h) and was stopped automatically.`,
+                            || 'Aufnahme bei der Höchstdauer gestoppt.',
                         'fa-stop-circle',
                         7000
                     );
@@ -1206,7 +1235,7 @@ export function useAudio(state, utils) {
 
         } catch (error) {
             console.error('Recording error:', error);
-            if (!clinicTake) setGlobalError((utils.t && utils.t('errors.startRecordingFailed', { error: error.message })) || `Failed to start recording: ${error.message}`);
+            if (!clinicTake) setGlobalError((utils.t && utils.t('errors.startRecordingFailed', { error: error.message })) || `Aufnahme konnte nicht gestartet werden: ${error.message}`);
 
             // Clean up any started streams
             if (activeStreams.value.length > 0) {
@@ -1250,7 +1279,7 @@ export function useAudio(state, utils) {
             animationFrameId.value = null;
         }
         if (!isClinicRecordingView() && !state.recorderOnly?.value) showToast(
-            (utils.t && utils.t('toasts.recordingPaused')) || 'Recording paused',
+            (utils.t && utils.t('toasts.recordingPaused')) || 'Aufnahme pausiert',
             'fa-circle-pause',
             3000
         );
@@ -1272,57 +1301,78 @@ export function useAudio(state, utils) {
         if (isPaused) isPaused.value = false;
         drawVisualizers();  // restart the level meter
         if (!isClinicRecordingView() && !state.recorderOnly?.value) showToast(
-            (utils.t && utils.t('toasts.recordingResumed')) || 'Recording resumed',
+            (utils.t && utils.t('toasts.recordingResumed')) || 'Aufnahme fortgesetzt',
             'fa-circle-play',
             3000
         );
     };
 
+    // Shared teardown after the MediaRecorder is inactive. Does not call stop()
+    // and does not drop chunks or the blob URL.
+    const endLiveRecording = async () => {
+        if (clinicActiveSince !== null) updateClinicElapsed(true);
+        isRecording.value = false;
+        invalidateWakeLock();
+        if (isPaused) isPaused.value = false;
+        _detachVideoPreview();
+
+        // Clear the recording timer
+        if (recordingInterval.value) {
+            clearInterval(recordingInterval.value);
+            recordingInterval.value = null;
+        }
+
+        stopSizeMonitoring();
+        cancelAnimationFrame(animationFrameId.value);
+        animationFrameId.value = null;
+
+        // Stop all active media streams (mic, screen share, etc.)
+        if (activeStreams.value.length > 0) {
+            activeStreams.value.forEach(stream => {
+                stream.getTracks().forEach(track => track.stop());
+            });
+            activeStreams.value = [];
+        }
+
+        // Close the AudioContext so repeated record→stop cycles don't
+        // exhaust the browser's context pool.
+        _releaseAudioContext();
+
+        // Release wake lock. invalidateWakeLock above drops in-flight acquires
+        // for this take; releaseWakeLock bumps the generation again.
+        await releaseWakeLock();
+
+        // Hide recording notification
+        await hideRecordingNotification();
+    };
+
     // Stop recording
     const stopRecording = async () => {
         if (mediaRecorder.value && isRecording.value) {
-            mediaRecorder.value.stop();
-            if (clinicActiveSince !== null) updateClinicElapsed(true);
-            isRecording.value = false;
-            invalidateWakeLock();
-            if (isPaused) isPaused.value = false;
-            _detachVideoPreview();
-
-            // Clear the recording timer
-            if (recordingInterval.value) {
-                clearInterval(recordingInterval.value);
-                recordingInterval.value = null;
+            userStopRequested = true;
+            try {
+                if (mediaRecorder.value.state !== 'inactive') mediaRecorder.value.stop();
+            } catch (e) {
+                console.warn('[Recording] stop() failed:', e);
             }
-
-            stopSizeMonitoring();
-            cancelAnimationFrame(animationFrameId.value);
-            animationFrameId.value = null;
-
-            // Stop all active media streams (mic, screen share, etc.)
-            if (activeStreams.value.length > 0) {
-                activeStreams.value.forEach(stream => {
-                    stream.getTracks().forEach(track => track.stop());
-                });
-                activeStreams.value = [];
+            try {
+                await endLiveRecording();
+            } finally {
+                userStopRequested = false;
             }
-
-            // Close the AudioContext so repeated record→stop cycles don't
-            // exhaust the browser's context pool.
-            _releaseAudioContext();
-
-            // Release wake lock
-            await releaseWakeLock();
-
-            // Hide recording notification
-            await hideRecordingNotification();
         }
+    };
+
+    const onUnexpectedRecordingStop = (handler) => {
+        unexpectedStopHandlers.add(handler);
+        return () => unexpectedStopHandlers.delete(handler);
     };
 
     // Upload recorded audio (inner implementation — call uploadRecordedAudio,
     // which adds the re-entrancy guard and button state around this).
     const _uploadRecordedAudioInner = async (opts = {}) => {
         if (!audioBlobURL.value) {
-            setGlobalError((utils.t && utils.t('errors.noRecordedAudioToUpload')) || 'No recorded audio to upload.');
+            setGlobalError((utils.t && utils.t('errors.noRecordedAudioToUpload')) || 'Kein aufgenommenes Audio zum Hochladen.');
             return;
         }
         // Optional merge intent: when present, the server routes the stitched
@@ -1368,7 +1418,7 @@ export function useAudio(state, utils) {
                     metadata.merge_intent = mergeIntent;
                 }
                 const result = await ServerSessions.finalizeSession(serverSessionId, metadata);
-                showToast?.((utils.t && utils.t('toasts.recordingFinalized')) || 'Recording uploaded', 'fa-cloud-upload-alt');
+                showToast?.((utils.t && utils.t('toasts.recordingFinalized')) || 'Aufnahme hochgeladen', 'fa-cloud-upload-alt');
 
                 // Tear down local state the same way the legacy path does.
                 if (audioBlobURL.value) URL.revokeObjectURL(audioBlobURL.value);
@@ -1401,7 +1451,7 @@ export function useAudio(state, utils) {
                 return result;
             } catch (e) {
                 console.error('[Recording] finalize failed; falling back to single-shot upload:', e);
-                setGlobalError((utils.t && utils.t('errors.recordingFinalizeFallback')) || `Server-side stitch failed (${e.message}); uploading as a single file instead.`);
+                setGlobalError((utils.t && utils.t('errors.recordingFinalizeFallback')) || 'Die Teile der Aufnahme konnten nicht zusammengeführt werden. Sie wird als eine Datei hochgeladen.');
                 // Fall through to the legacy upload path below.
             }
         }
@@ -1513,7 +1563,7 @@ export function useAudio(state, utils) {
     const mergeRecordedWithExisting = async () => {
         const t = (k, p) => (utils.t ? utils.t(k, p) : k);
         if (!audioBlobURL.value) {
-            setGlobalError(t('mergeRecordings.noClip') || 'No recorded audio to merge.');
+            setGlobalError(t('mergeRecordings.noClip') || 'Keine aufgenommene Audiodatei zum Zusammenführen.');
             return;
         }
         if (!serverSessionId) {
@@ -1714,7 +1764,7 @@ export function useAudio(state, utils) {
             fileSizeWarningShown.value = true;
             showToast(
                 (utils.t && utils.t('toasts.recordingSizeSoftWarning', { size: formatFileSize(totalSize) }))
-                    || `Recording is ${formatFileSize(totalSize)}. Consider stopping when convenient.`,
+                    || `Die Aufnahme hat ${formatFileSize(totalSize)}. Stoppen Sie sie bald, wenn möglich.`,
                 'fa-exclamation-triangle',
                 5000
             );
@@ -1723,7 +1773,7 @@ export function useAudio(state, utils) {
         if (sizeMB > maxRecordingMB.value) {
             stopRecording();
             showToast(
-                (utils.t && utils.t('toasts.recordingAutoStoppedAtSize', { size: formatFileSize(totalSize) })) || `Recording automatically stopped at ${formatFileSize(totalSize)}`,
+                (utils.t && utils.t('toasts.recordingAutoStoppedAtSize', { size: formatFileSize(totalSize) })) || `Aufnahme bei ${formatFileSize(totalSize)} gestoppt`,
                 'fa-stop-circle',
                 7000
             );
@@ -1809,6 +1859,7 @@ export function useAudio(state, utils) {
         pauseRecording,
         resumeRecording,
         stopRecording,
+        onUnexpectedRecordingStop,
         clearRecording: () => clearRecording(RecordingDB.clearRecordingSessionIfStartedAt),
         discardRecording,
         normalizeLiveMediaDuration,

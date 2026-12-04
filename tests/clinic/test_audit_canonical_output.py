@@ -346,11 +346,7 @@ def test_live_output_is_bound_to_an_active_release(output_case, client_for, worl
         replace(snapshot.nodes[0].runs[0], text='Späterer Arbeitsstand'),)),))
     db.session.add(ClinicRichTextSnapshot(revision_id=revision_id, version=3, payload=modified.to_payload()))
     db.session.commit()
-    copied = owner.get(clipboard, query_string=query, headers=key)
-    assert copied.status_code == 200
-    assert copied.json['text/plain'] == 'Befund & Verlauf'
-    assert 'text/html' not in copied.json
-
+    # File export precedes the clipboard claim. An open UNKNOWN attempt blocks a new file.
     payload = {'revision_id': revision_id, 'release_id': released.id, 'format': 'txt'}
     assert other.post(base + '/exports', json=payload, headers=other_csrf | key).status_code == 404
     assert owner.post(base + '/exports', json=payload | {'release_id': wrong_id}, headers=csrf | key).status_code == 409
@@ -371,6 +367,11 @@ def test_live_output_is_bound_to_an_active_release(output_case, client_for, worl
         assert owner.get(download).status_code == 200
         replay = owner.post(base + '/exports', json=payload, headers=csrf | key)
         assert replay.status_code == 200 and replay.json['id'] == rendered.json['id']
+
+    copied = owner.get(clipboard, query_string=query, headers=key)
+    assert copied.status_code == 200
+    assert copied.json['text/plain'] == 'Befund & Verlauf'
+    assert 'text/html' not in copied.json
 
     revisions.add_human_revision(dictation, head, 'Neuer Text', world['user_a'],
                                  original_version=db.session.get(ClinicOriginal, head.original_version_id))

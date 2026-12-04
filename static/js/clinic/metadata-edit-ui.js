@@ -183,7 +183,7 @@ export const MetadataEdit = {
         </select>
       </label>
       <div v-if="editable('deadline_date')" class="field-grid">
-        <label class="field"><span>Frist</span><input v-model="editor.state.draft.deadline_date" type="date" :disabled="editor.state.busy">
+        <label class="field"><span>Frist</span><input v-model="editor.state.draft.deadline_date" type="date" lang="de-CH" :disabled="editor.state.busy">
           <small v-if="editor.state.draft.deadline_date" aria-hidden="true">{{ formatDate(editor.state.draft.deadline_date) }}</small>
         </label>
         <label class="field"><span>Uhrzeit (optional)</span><input v-model="editor.state.draft.deadline_time" type="time" step="1"

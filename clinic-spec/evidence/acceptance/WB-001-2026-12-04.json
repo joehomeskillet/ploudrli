@@ -1,0 +1,48 @@
+{
+  "run_id": "ACC-WB-001-20261204T105230Z",
+  "test_id": "WB-001",
+  "requirement_ids": [
+    "V4-013"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "25d0614233dc7fc6a05315ac1624f18f7d84ed28",
+  "build_hash": {
+    "git_tree": "2c03eb63d077b1d945914a62c759b8422c91476a",
+    "stylesheet_sha256": "0df466b9adc9a003335c9e69b4507dd9ea441fa0c9176f23d080a82c218b1c98"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/browser/test_acc_10_workflow_context_stats.py": "3a2aa07bdb7bca2d55ccca243f0102cf01afcdc525bf6d695ece31274c0e394e"
+  },
+  "expected": [
+    "Alle Fachaktionen im Web; nur Serverdienste und optional Import-Agent für USB nötig."
+  ],
+  "actual": "Softwareteil bestanden, Laborlücke: kein physisches Mikrofon und kein iPhone; Fake-Capture im echten Chromium",
+  "lab_gap": "kein physisches Mikrofon und kein iPhone; Fake-Capture im echten Chromium",
+  "command": "venv/bin/python -m pytest tests/clinic/browser/test_acc_10_workflow_context_stats.py::test_wb_001_fresh_browser_records_cuts_corrects_and_downloads -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "1 passed in 29.47s",
+    "testcases": [
+      {
+        "test": "tests.clinic.browser.test_acc_10_workflow_context_stats::test_wb_001_fresh_browser_records_cuts_corrects_and_downloads",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "ee19145b24741324366a1c8d23bbfc1f69ff7d4aa8d2b7edb30ee19de0b8ba8c",
+    "junit_sha256": "75d1b06d83a738b64310c8f52952328769b609d012989eb9152e6be67d2f6970"
+  },
+  "started_utc": "2026-12-04T10:52:30.603797+00:00",
+  "finished_utc": "2026-12-04T10:53:04.345829+00:00",
+  "scope": "WB-001 only, as far as the listed pytest nodes exercise it."
+}

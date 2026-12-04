@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { cellText, formatDateTime, WorklistView } from '../../../static/js/clinic/compose-worklist.js';
+import { cellText, formatDateTime, HOSTED_CSS, WorklistView } from '../../../static/js/clinic/compose-worklist.js';
 import { RecordingsView } from '../../../static/js/clinic/compose-recordings.js';
 import { WorklistFiltersPanel } from '../../../static/js/clinic/worklist-filters-ui.js';
 import { WorklistLayoutControls } from '../../../static/js/clinic/worklist-layout-ui.js';
@@ -47,6 +47,39 @@ describe('worklist list visuals', () => {
         const css = readFileSync('static/css/clinic-lists.css', 'utf8');
         expect(css).toMatch(/\.cl-body\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
         expect(css).toMatch(/\.cl-detail \.clinic-lease\s*\{[^}]*padding:/);
+    });
+
+    it('draws filter, refresh, preview and identifier actions as framed buttons', () => {
+        const css = readFileSync('static/css/clinic-lists.css', 'utf8');
+        const list = css.match(/\.v8-ui\.v8-ui \.clinic-list-page :is\(button\.record-list-link[\s\S]*?\n\}/);
+        expect(list).not.toBeNull();
+        expect(list[0]).toContain('border: 1px solid var(--line)');
+        expect(list[0]).toContain('background: var(--surface)');
+        expect(list[0]).toContain('border-radius: 8px');
+        expect(list[0]).toContain('padding: 0 12px');
+        expect(list[0]).toContain('text-decoration: none');
+        expect(list[0]).toContain('min-height: var(--ui-touch-min)');
+        expect(list[0]).not.toContain('underline');
+        const summary = css.match(/\.cl-id-disclosure > summary \{[\s\S]*?\n\}/);
+        expect(summary[0]).toContain('border: 1px solid var(--line)');
+        expect(summary[0]).toContain('min-height: var(--ui-touch-min)');
+        expect(summary[0]).not.toContain('underline');
+        const hosted = HOSTED_CSS.split('\n');
+        const buttons = hosted.filter((line) => /:is\(\.cl-preview,\.cl-id-disclosure>summary\)\{box-sizing/.test(line)).join('\n');
+        expect(buttons).toContain('border:1px solid var(--line)');
+        expect(buttons).toContain('background:var(--surface)');
+        expect(buttons).toContain('text-decoration:none');
+        expect(buttons).toContain('min-height:48px');
+        expect(buttons).not.toContain('text-decoration:underline');
+        expect(buttons).not.toContain('border:0');
+        // V1: the row title is flat text (DM-06); preview and identifier stay labelled buttons.
+        const title = hosted.filter((line) => /\.cl-open-title\{box-sizing/.test(line)).join('\n');
+        expect(title).toContain('border:0');
+        expect(title).toContain('background:transparent');
+        expect(title).toContain('min-height:48px');
+        expect(title).not.toContain('text-decoration:underline');
+        expect(HOSTED_CSS).toMatch(/\.cl-open-title:hover\{background:var\(--ui-hover\)\}/);
+        expect(HOSTED_CSS).toMatch(/\.worktable :is\(\[data-row\],\.cl-open-title,\.cl-preview,\.cl-id-disclosure>summary\):focus-visible/);
     });
 
     it('uses tokens only in the list stylesheet and the templates', () => {

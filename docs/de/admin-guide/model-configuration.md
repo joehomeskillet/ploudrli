@@ -83,6 +83,8 @@ Die separate Leseliste **Modelle für die Aufnahme** unter **Systemeinstellungen
 
 **KI-Zusammenfassung** ist im **Schreibplatz** eingeklappt und in den **Diktatdetails** ausgeklappt. Das Öffnen liest den Status. Die Zusammenfassung ist vom Transkript getrennt und bearbeitet oder ersetzt den Diktattext nie.
 
+In der Anzeige werden leere Rubriken zusammengefasst. Statt jeder leeren Überschrift erscheint **Nicht erwähnt:** mit den Rubriknamen. Waren alle Rubriken leer, steht «In der Aufnahme wurden zu diesen Rubriken keine Angaben erkannt.» Gespeicherte Zusammenfassung, Textrevision, Audio und Dokumentdownloads bleiben unverändert. «Nicht erwähnt» ist kein klinischer Ausschluss.
+
 Lesen erfordert **Ansehen**. Eine manuelle Anforderung benötigt zusätzlich **Bearbeiten**, eine gültige Sitzung samt CSRF-Token, einen verwendbaren gespeicherten Text mit mindestens 10 Zeichen und ein bereites lokales Textmodell. Der Inhaltszugriff der Standortadministration gewährt allein kein Bearbeitungsrecht. Die Schaltflächen heissen **Zusammenfassung erstellen** und **Zusammenfassung neu erstellen**.
 
 Das Modell erhält die aktuelle gespeicherte Textrevision einschliesslich gespeicherter Korrekturen, begrenzt auf `transcript_length_limit` (Standard 30000 Zeichen; `-1` bedeutet unbegrenzt). Ungespeicherte Änderungen sind nicht enthalten. Die Zusammenfassung nutzt den [aufgelösten Prompt](prompts.md) und das gewählte **Textmodell**. Sie folgt keinen Weiterleitungen und ignoriert Proxy-Umgebungsvariablen. Vor dem Speichern prüft der Worker Rechte, Kontostatus, lokale Modellverfügbarkeit und Textrevision erneut.

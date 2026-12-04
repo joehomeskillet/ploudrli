@@ -32,12 +32,12 @@ os.environ["SQLALCHEMY_DATABASE_URI"] = (
 # is the one exception; app subprocesses started by tests inherit this flag.
 os.environ["PLOUDRLI_TEST_SQLITE"] = "1"
 # The real upstream lock still lists open pins, so the production profile does
-# not start. Tests of other production behaviour start with a synthetic lock;
-# the refusal itself is tested with a clean environment.
-os.environ["CLINIC_UPSTREAM_LOCK"] = os.path.join(
-    os.path.dirname(os.path.abspath(__file__)),
-    "tests", "clinic", "data", "upstream-lock.synthetic-resolved.json",
-)
+# not start. Tests of other production behaviour use a released stand-in lock
+# (applied below by tests/released_lock.py); the refusal itself is tested with a
+# clean environment. The stand-in is no evidence for any pin.
+os.environ["PYTEST_UPSTREAM_LOCK"] = os.path.join(_TEST_DIR, "upstream-lock.test.json")
+with open(os.environ["PYTEST_UPSTREAM_LOCK"], "w", encoding="utf-8") as _lock:
+    _lock.write('{"status": "all_pins_recorded"}')
 
 # The app os.makedirs(UPLOAD_FOLDER) at import time; default is /data/uploads
 # which isn't writable in CI / outside Docker. Point it at the temp dir.
@@ -98,6 +98,30 @@ os.environ.setdefault("RATELIMIT_ENABLED", "false")
 
 import pytest  # noqa: E402
 
+import tests.released_lock  # noqa: E402,F401
+
+
+def _lift_audit_triggers():
+    """App start protects audit_event with triggers. Many tests clear that table
+    between cases, so the throwaway test database runs without them; the trigger
+    tests install them themselves. The PostgreSQL role proof keeps them."""
+    if os.environ.get("CLINIC_AUDIT_DB_PROOF") == "1":
+        return
+    from src.clinic.append_only_guards import APPEND_ONLY_TABLES
+    from src.clinic.audit_db_guards import AUDIT_TABLE, remove_audit_db_guards
+
+    if AUDIT_TABLE in APPEND_ONLY_TABLES:
+        from src.app import app, db
+
+        with app.app_context():
+            remove_audit_db_guards(db.engine)
+
+
+@pytest.fixture(autouse=True)
+def _audit_rows_removable():
+    # A module fixture may have run initialize_database() again.
+    _lift_audit_triggers()
+
 
 @pytest.fixture(scope="module", autouse=True)
 def _reset_audit_settings_after_module(request):
@@ -153,6 +177,8 @@ def _initialize_test_database():
                 dbapi_connection.execute('PRAGMA synchronous=OFF')
 
             db.engine.dispose()
+
+    _lift_audit_triggers()
 
     yield
 

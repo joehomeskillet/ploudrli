@@ -43,6 +43,7 @@ import { FOCUS_INDICATOR, surfaceFor } from './tokens.js';
 import { useCorrectionEditor } from './correction-editor-ui.js';
 import { useCorrectionAlignment } from './correction-alignment-ui.js';
 import { FinishOptions } from './finish-options-ui.js';
+import { dispatchBinding, useKeyBindings } from './key-bindings-ui.js';
 import { createAcceptancePolicyEditor } from './acceptance-policy-ui.js';
 import { ACTIONS, createWorkflowActions } from './workflow-actions-ui.js';
 
@@ -566,10 +567,24 @@ const ReviewBody = {
         if (typeof V.onBeforeUnmount === 'function') V.onBeforeUnmount(() => c.dispose());
         const a = c.alignment;
         let finishOptions = null;
+        const { state: keyBindings } = useKeyBindings(V, c.client, () => props.currentUser.id);
         const onFinishKeydown = (event) => {
             event.stopPropagation();
             finishOptions?.onKeydown(event);
             event.preventDefault();
+        };
+        const onViewKeydown = (event) => {
+            const doc = event.currentTarget?.ownerDocument;
+            if (!doc?.hasFocus?.()) return;
+            if (event.key === 'F5' && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+                onFinishKeydown(event);
+                return;
+            }
+            // The chord only opens the dialog. Release still needs both confirmations; F5 stays the fixed path.
+            if (event.target?.closest?.('dialog[open], [role="alertdialog"]')) return;
+            if (dispatchBinding(event, event.currentTarget, keyBindings.bindings, {
+                finish: () => { finishOptions?.open(); },
+            })) event.stopPropagation();
         };
         const finishWorkflow = {
             ...c.wf,
@@ -589,7 +604,7 @@ const ReviewBody = {
             return {};
         };
         return {
-            c, FOCUS, short: (v) => (typeof v === 'string' && v.length > 13 ? v.slice(0, 8) + '…' : v), box, styleFor, TEXT, wf: c.wf, finishWorkflow, onFinishKeydown,
+            c, FOCUS, short: (v) => (typeof v === 'string' && v.length > 13 ? v.slice(0, 8) + '…' : v), box, styleFor, TEXT, wf: c.wf, finishWorkflow, onFinishKeydown, onViewKeydown,
             setFinishOptions: (view) => { finishOptions = view; },
             toneBox: (tone) => box({ success: 'success', warn: 'warning', danger: 'error', info: 'pending' }[tone] || 'normal'),
             status: c.status, review: c.review, newer: c.newer, confirming: c.confirming, reason: c.reason, error: c.error,
@@ -602,7 +617,7 @@ const ReviewBody = {
     },
     template: `
 <section class="clinic-review-view v8-page" data-testid="clinic-review-view" aria-labelledby="crv-title" :aria-busy="status === 'loading' ? 'true' : 'false'"
-         @keydown.f5.exact.capture="onFinishKeydown">
+         @keydown.capture="onViewKeydown">
   <nav class="breadcrumb" aria-label="Pfad"><span>Ploudrli</span><span aria-hidden="true">›</span><span>Arbeitsliste</span></nav>
   <div class="pagehead">
     <h1 id="crv-title" style="${H1}">{{ TEXT.title }}</h1>
@@ -619,9 +634,9 @@ const ReviewBody = {
   </div>
   <p v-if="status === 'none'" class="empty" role="note" data-testid="no-review">{{ TEXT.noReview }}</p>
   <p v-if="status === 'denied'" role="alert" class="note warning" data-testid="denied">{{ TEXT.denied }}</p>
-  <div v-if="status === 'error'" role="alert" class="note burgundy" data-testid="load-error">
-    {{ TEXT.failed }}
-    <button type="button" class="button small" style="margin-left: 8px" :style="FOCUS" @click="c.load()">{{ TEXT.retry }}</button>
+  <div v-if="status === 'error'" role="alert" class="cl-alert" data-testid="load-error">
+    <span>{{ TEXT.failed }}</span>
+    <button type="button" class="button primary" :style="FOCUS" @click="c.load()">{{ TEXT.retry }}</button>
   </div>
 
   <template v-if="status === 'ready'">

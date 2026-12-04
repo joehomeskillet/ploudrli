@@ -10,7 +10,7 @@ Open **Neue Aufnahme** (New recording), at `/#/neu`. **Diktiert von** (Dictated 
 
 For microphone recording, enter a title before starting. The controls allow starting, pausing, continuing, stopping and listening back. **Entwurf sichern** (Save draft) sends the finished take to the server. A selected audio file uses the same upload path. The page accepts a non-empty audio file, including supported dictation files with `.ds2` or `.dss` extensions.
 
-The page sends one multipart `POST /upload`; it does not stream recording chunks or split the file into upload slices. `ENABLE_SERVER_RECORDING_CHUNKS` does not change this. Each author needs a routable author pool. Without one, the server refuses the upload as a clinic dictation with `clinic_no_author_pool`. See [Pools](group-management.md).
+The page sends one multipart `POST /upload`; it does not stream recording chunks or split the file into upload slices. Size and SHA-256 are checked before the file is stored. The accepted original stays byte-for-byte unchanged. See [File storage](storage.md). `ENABLE_SERVER_RECORDING_CHUNKS` does not change this. Each author needs a routable author pool. Without one, the server refuses the upload as a clinic dictation with `clinic_no_author_pool`. See [Pools](group-management.md).
 
 Wait for **Gespeichert. Noch nicht an den Schreibdienst gesendet.** and the dictation ID before closing the page. Saving a draft and submitting it are separate actions. **Einreichen** (Submit) needs the author's edit right, a draft with a valid audio revision and routing to an active staff pool. After submission, use **Zur Arbeitsliste** or **Öffnen** to check the result.
 

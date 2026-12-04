@@ -222,7 +222,7 @@ export function DictationPropertiesComponent(Vue) {
     <p role="alert">{{ model.state.errors['category:' + set.setId] }}</p>
   </template>
   <label>{{ text.deadlineDate }}
-    <input type="date" v-model="model.state.fields.deadlineDate"
+    <input type="date" lang="de-CH" v-model="model.state.fields.deadlineDate"
            :aria-invalid="!!model.state.errors.deadlineDate" aria-describedby="dp-deadline">
   </label>
   <label>{{ text.deadlineTime }}

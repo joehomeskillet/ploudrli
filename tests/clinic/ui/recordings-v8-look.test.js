@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { RecordingTypeDetails, RecordingsView } from '../../../static/js/clinic/compose-recordings.js';
 import {
@@ -215,5 +216,59 @@ describe('recordings review fixes (V8 P01)', () => {
         expect(s.c.scrollTop()).toBe(500);
         unmounted[0]();
         expect(host.removeEventListener).toHaveBeenCalledWith('scroll', listener);
+    });
+});
+
+describe('recordings design package CC-05a', () => {
+    const tpl = RecordingsView.template;
+    const css = readFileSync('static/css/clinic-lists.css', 'utf8');
+    const mk = (rows) => ({ request: vi.fn(async () => ({ outcome: 'ok', data: { items: rows, next_cursor: null } })) });
+    const user = { id: 1, role: 'typist' };
+
+    it('orders the six filters by use without removing one', () => {
+        const order = ['search', 'status', 'period', 'type', 'pool', 'author']
+            .map((name) => tpl.indexOf('data-testid="filter-' + name + '"'));
+        expect(order.every((at) => at > 0)).toBe(true);
+        expect([...order].sort((a, b) => a - b)).toEqual(order);
+    });
+
+    it('lists applied criteria as removable chips and removes them one by one', async () => {
+        const client = mk([item(1)]);
+        const c = createRecordingsController({ client, currentUser: user, memory: createRecordingsMemory() });
+        await c.start();
+        expect(c.activeCriteria()).toEqual([]);
+        c.state.draft.status = 'zu_schreiben';
+        c.setPeriod('week');
+        await c.applyFilters();
+        c.state.query = 'zeller';
+        expect(c.activeCriteria().map((chip) => chip.key)).toEqual(['query', 'status', 'period']);
+        expect(c.activeCriteria()[2]).toMatchObject({ label: 'Zeitraum: Letzte 7 Tage', removeLabel: 'Zeitraum: Letzte 7 Tage entfernen' });
+        c.state.draft.recording_type = 'bericht'; // unapplied draft edit stays untouched
+        await c.removeCriterion('period');
+        expect(c.state.filters).toMatchObject({ status: 'zu_schreiben', from: '', to: '', recording_type: '' });
+        expect(c.state.draft.recording_type).toBe('bericht');
+        expect(c.picker.period).toBe('all');
+        expect(client.request.mock.calls.at(-1)[0]).toContain('status=zu_schreiben');
+        expect(client.request.mock.calls.at(-1)[0]).not.toContain('from=');
+        await c.removeCriterion('query');
+        expect(c.state.query).toBe('');
+        expect(c.activeCriteria().map((chip) => chip.key)).toEqual(['status']);
+        expect(tpl).toContain('data-testid="remove-filter"');
+        expect(tpl).toContain('class="cl-sr-only"> entfernen</span>');
+        expect(tpl).toContain('data-testid="recordings-sort">{{ t.sortFixed }}');
+        expect(tpl).toContain('@click="removeChip(chip.key)"');
+    });
+
+    it('renders flat rows, one error banner and one empty component without inline styles', () => {
+        expect(tpl).not.toMatch(/style="/);
+        expect(tpl).not.toContain('errorStyle');
+        expect(tpl).toContain('class="cl-alert" data-testid="load-error"');
+        expect(tpl).toContain('data-recordings-retry');
+        expect(css).toMatch(/\.recording-row \{[^}]*min-height: var\(--ui-row-min\)/);
+        expect(css).toMatch(/\.cl-alert \{[^}]*var\(--ui-danger-bg\)/);
+        expect(css).toMatch(/\.record-title \{[^}]*font-weight: var\(--ui-weight-semibold\)/);
+        expect(css.slice(0, css.indexOf('.cl-title:focus')).match(/font-weight:\s*(650|700)/)).toBeNull();
+        expect(css).toMatch(/\.record-processing\.is-active \{[^}]*var\(--ui-info\)/);
+        expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     });
 });

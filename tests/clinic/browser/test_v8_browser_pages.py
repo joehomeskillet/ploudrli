@@ -92,7 +92,7 @@ def test_p09_firmware(browser, firmware_base, firmware_admin, size, theme, axe_j
             expect(catalog.get_by_role("row", name="LFH9600 1.10")).to_be_visible()
             expect(catalog.get_by_role("row", name="LFH9620 2.1")).to_be_visible()
             comparison = panel.get_by_test_id("firmware-comparison")
-            expect(comparison.get_by_role("row", name="Recorder 1 LFH9600 Gemeldet: 1.10.0 Vorgesehen: 1.10 Aktuell")).to_be_visible()
+            expect(comparison.get_by_role("row", name="Recorder 1 LFH9600 Gemeldet: 1.10.0 Vorgesehen: 1.10 Gleich")).to_be_visible()
             expect(comparison.get_by_role("row", name="Recorder 2 LFH9620 Gemeldet: 2.0 Vorgesehen: 2.1 Älter")).to_be_visible()
             expect(comparison.get_by_role("row", name="Recorder 3 LFH9600 Gemeldet: Keine Angabe Vorgesehen: 1.10 Unbekannt")).to_be_visible()
         else:

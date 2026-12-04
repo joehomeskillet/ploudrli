@@ -5,8 +5,9 @@ default. Grok additions, retained V2 invariants and the original PAR/BT
 identifiers must all be present. Original BT given/when/then text is compared
 with the DNS catalog and is not rewritten.
 
-Acceptance rows stay not_run. This module does not execute the BT-ADM-001 UI
-lab, a Windows SSO session (BT-ADM-010) or a real Entra tenant.
+Acceptance rows reflect the evidence recorded in the catalog. This module does
+not execute the BT-ADM-001 UI lab, a Windows SSO session (BT-ADM-010) or a real
+Entra tenant.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from src.clinic.entra import (
     EntraDisabled,
     begin_authorization,
 )
+from tests.clinic.test_acceptance_evidence_tool import assert_catalog_acceptance_evidence
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = ROOT / "clinic-spec"
@@ -214,8 +216,7 @@ def test_grok_v2_invariants_and_original_identifiers_are_present():
     assert {test_id for test_id in acceptance if test_id.startswith("BT-")} == set(original)
     assert set(GROK_TESTS) <= set(acceptance)
     for test_id in ("T-098", "BT-ADM-001", "BT-ADM-010", *GROK_TESTS):
-        assert acceptance[test_id]["status"] == "not_run"
-        assert acceptance[test_id]["evidence"] in ([], None)
+        assert_catalog_acceptance_evidence(SPEC, acceptance[test_id])
 
     for test_id, original_row in original.items():
         current = acceptance[test_id]

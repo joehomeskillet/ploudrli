@@ -1,6 +1,6 @@
 /** Local state for the «Speichern unter» dialog. All resources come from the clinic API. */
 const CONNECTION = '/opencloud/connection';
-const REAUTH = 'Verbinden Sie Ihr persönliches OpenCloud-Konto, um Ihre Ablagen zu sehen.';
+const REAUTH = 'Verbinden Sie Ihr persönliches OpenCloud-Konto, um Ihre Ablagen zu sehen. Sie melden sich einmal an und kommen hierher zurück.';
 const SOURCE = 'Die gespeicherte Fassung hat sich geändert. Öffnen Sie das Dokument erneut.';
 const READONLY = 'Sie können diesen Ordner ansehen. Wählen Sie zum Speichern einen beschreibbaren Ordner.';
 
@@ -12,6 +12,10 @@ export function nameError(name, format) {
     if (!name.toLowerCase().endsWith('.' + format) || name.length <= format.length + 1)
         return 'Der Dateiname braucht einen Namen vor der Endung .' + format + '.';
     return '';
+}
+
+function wordName(name) {
+    return typeof name === 'string' && name.toLowerCase().endsWith('.md') ? name.slice(0, -3) + '.docx' : name;
 }
 
 function webLink(value) {
@@ -31,7 +35,7 @@ export function openCloudSave({ state, request, source, uuid = () => crypto.rand
     let failedNav = null;
     const labels = new Map();
     const rootKinds = new Map();
-    const defaults = () => ({ page: 'loading', busy: false, message: '', format: 'md', filename: '',
+    const defaults = () => ({ page: 'loading', busy: false, message: '', format: 'docx', filename: '',
         here: null, trail: [], items: [], back: false, location: null, attemptedLocation: null, nameConflicts: new Set(),
         targetKind: null, targetRejected: false,
         savedName: '', savedPath: '', savedKind: null, savedFormat: '', openUrl: '', canRepeat: false });
@@ -179,7 +183,7 @@ export function openCloudSave({ state, request, source, uuid = () => crypto.rand
             show('checking', 'Der Speicherstatus ist offen. Prüfen Sie, ob die Datei in OpenCloud angekommen ist.');
             return;
         }
-        state.filename = doc.filename;
+        state.filename = wordName(doc.filename);
         if (doc.dirty) return show('dirty', 'Das Dokument enthält ungespeicherte Änderungen. Speichern Sie Ihre Bearbeitung zuerst.');
         if (!version) return show('changed', SOURCE);
         return checkConnection();

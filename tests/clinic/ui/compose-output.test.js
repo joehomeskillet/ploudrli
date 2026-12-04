@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
     OutputView,
+    TEXT,
     createOutputViewController,
     registerOutputView,
     targetView,
@@ -219,6 +220,52 @@ describe('compose-output', () => {
         expect(c.canExport('rtf')).toBe(false);
         await c.exportTo('rtf');
         expect(posts(client).map(({ options }) => options.body.format)).toEqual(['rtf', 'docx']);
+    });
+
+    it.each([true, false])('confirms a device save only if close succeeds (%s)', async (canClose) => {
+        const client = fakeClient({ targets: ok(TARGETS('r1')), exportResult: ok(job(), 201) });
+        const c = await loaded(client);
+        await c.exportTo('docx');
+        let resolveClose;
+        let rejectClose;
+        const write = vi.fn();
+        const close = vi.fn(() => new Promise((resolve, reject) => {
+            resolveClose = resolve;
+            rejectClose = reject;
+        }));
+        const abort = vi.fn(async () => {});
+        const picker = vi.fn(async () => ({ createWritable: async () => ({ write, close, abort }) }));
+        const blob = new Blob(['release']);
+        const headers = new Headers({ 'Content-Disposition': 'attachment; filename="x.docx"' });
+        const fetch = vi.fn(async () => ({ ok: true, headers, blob: async () => blob }));
+        vi.stubGlobal('showSaveFilePicker', picker);
+        vi.stubGlobal('fetch', fetch);
+
+        try {
+            const saving = c.saveOnDevice('docx');
+            expect(picker).toHaveBeenCalledWith({ suggestedName: 'x.docx' });
+            expect(fetch).not.toHaveBeenCalled();
+            await c.saveOnDevice('docx');
+            await vi.waitFor(() => expect(close).toHaveBeenCalledTimes(1));
+            expect(picker).toHaveBeenCalledTimes(1);
+            expect(fetch).toHaveBeenCalledWith('/api/clinic/v1/dictations/d1/exports/j1/download', {
+                mode: 'same-origin', cache: 'no-store', redirect: 'error',
+            });
+            expect(write).toHaveBeenCalledTimes(1);
+            expect(write).toHaveBeenCalledWith(blob);
+            expect(c.results.value.docx.label).not.toBe('Auf dem Gerät gespeichert');
+
+            if (canClose) resolveClose();
+            else rejectClose(new DOMException('permission revoked', 'NotAllowedError'));
+            await saving;
+            expect(c.results.value.docx.label).toBe(canClose ? 'Auf dem Gerät gespeichert'
+                : 'An diesem Ort darf die Datei nicht gespeichert werden. Wählen Sie einen anderen Ordner.');
+            expect(abort).toHaveBeenCalledTimes(canClose ? 0 : 1);
+            expect(c.downloadUrl('docx')).toBe('/api/clinic/v1/dictations/d1/exports/j1/download');
+            expect(posts(client)).toHaveLength(1);
+        } finally {
+            vi.unstubAllGlobals();
+        }
     });
 
     it('offers an existing ready file job without starting it again', async () => {
@@ -583,6 +630,22 @@ describe('compose-output', () => {
         });
     });
 
+    it('explains an open output in plain language before a new file', async () => {
+        const client = fakeClient({
+            targets: ok(TARGETS('r1')),
+            exportResult: fail('conflict', 409, 'RECONCILE_REQUIRED'),
+        });
+        const c = await loaded(client);
+        await c.exportTo('docx');
+        expect(c.results.value.docx).toMatchObject({
+            phase: 'conflict', tone: 'warning', alert: true, job: null, label: TEXT.reconcileFirst,
+        });
+        expect(c.results.value.docx.label).not.toMatch(/veraltet|UNKNOWN|reconcile/i);
+        expect(c.downloadUrl('docx')).toBeNull();
+        await c.exportTo('docx');
+        expect(posts(client).map((p) => p.options.idempotencyKey)).toEqual(['key-1', 'key-2']);
+    });
+
     it('takes a new key after a conflict', async () => {
         const client = fakeClient({ targets: ok(TARGETS('r1')), exportResult: fail('conflict', 409, 'NOT_RELEASED') });
         const c = await loaded(client);
@@ -753,7 +816,8 @@ describe('compose-output', () => {
                     failOnce = false;
                     return fail('network', null);
                 }
-                return ok(job({ id: 'job-' + body.format + '-' + body.text_mode, format: body.format }), 201);
+                return ok(job({ id: 'job-' + body.format + '-' + body.text_mode, format: body.format,
+                    template_id: body.template_id }), 201);
             },
         });
         const c = await loaded(client, { includeAllFileFormats: true, includeTemplates: true });
@@ -772,6 +836,11 @@ describe('compose-output', () => {
 
         await c.setTemplate('odt', 'tpl-odt-1');
         await c.exportTo('odt');
+        c.setTextMode('odt', 'formatted');
+        expect(c.downloadUrl('odt')).toBeNull();
+        await c.exportTo('odt');
+        expect(c.results.value.odt.label).toBe('Datei vorbereitet');
+        expect(c.downloadUrl('odt')).toBe('/api/clinic/v1/dictations/d1/exports/job-odt-formatted/download');
 
         const sent = posts(client);
         expect(sent.map((p) => p.options.body)).toEqual([
@@ -779,9 +848,11 @@ describe('compose-output', () => {
             { revision_id: 'r1', format: 'docx', template_id: 'tpl-docx-1', text_mode: 'formatted' },
             { revision_id: 'r1', format: 'docx', template_id: 'tpl-docx-1', text_mode: 'plain' },
             { revision_id: 'r1', format: 'odt', template_id: 'tpl-odt-1', text_mode: 'plain' },
+            { revision_id: 'r1', format: 'odt', template_id: 'tpl-odt-1', text_mode: 'formatted' },
         ]);
         expect(sent[0].options.idempotencyKey).toBe(sent[1].options.idempotencyKey);
         expect(sent[2].options.idempotencyKey).not.toBe(sent[0].options.idempotencyKey);
+        expect(sent[4].options.idempotencyKey).not.toBe(sent[3].options.idempotencyKey);
     });
 
     it('reports 422 template mark errors and 409 macro errors in German without claiming success', async () => {
@@ -844,7 +915,7 @@ describe('compose-output', () => {
         c.setTextMode('odt', 'formatted');
         await c.exportTo('odt');
         expect(c.results.value.odt).toMatchObject({ phase: 'validation', tone: 'error', alert: true });
-        expect(c.results.value.odt.label).toContain('Nur Text');
+        expect(c.results.value.odt.label).toContain('eine andere Vorlage oder «Ohne Vorlage» wählen');
         expect(c.downloadUrl('odt')).toBeNull();
 
         // A distinct key was used after each failure/correction.
@@ -884,6 +955,7 @@ describe('compose-output', () => {
     });
 
     it('declares Vorlage, Ausgabemodus and German alert markup in OutputView', () => {
+        expect(TEXT.modeFormatted).toBe('Mit Formatierung');
         for (const snippet of [
             'TEXT.template', 'TEXT.noTemplate', 'TEXT.textMode', 'TEXT.modeFormatted', 'TEXT.modePlain',
             'role="alert"', 'note burgundy', 'template-select-', 'mode-select-',

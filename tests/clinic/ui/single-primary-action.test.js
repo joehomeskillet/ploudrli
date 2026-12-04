@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import OtherServices from '../../../static/js/clinic/admin-other-services.js';
 import KeycloakAdmin from '../../../static/js/clinic/admin-keycloak.js';
 import RecordingTemplates from '../../../static/js/clinic/admin-recording-templates.js';
+import { WorklistView } from '../../../static/js/clinic/compose-worklist.js';
 
 const source = (name) => readFileSync(new URL('../../../static/js/clinic/' + name, import.meta.url), 'utf8');
 
@@ -52,6 +53,15 @@ describe('Eine Hauptaktion pro Bildschirm', () => {
         expect(leads()).toEqual([false, true]);
         keycloak.discard();
         expect(leads()).toEqual([true, false]);
+    });
+
+    it('macht in der Arbeitsliste je Kontext nur eine Aktion dominant (Fehlerfall: Wiederholung)', () => {
+        const tpl = WorklistView.template;
+        expect(tpl).toContain(`class="button" :class="{ primary: !c.loadFailed.value && !c.previewId.value }"`);
+        expect(tpl).toMatch(/<button type="button" class="btn primary cl-load-action" @click="c\.reload\(\)">/);
+        expect(tpl).toContain(`:class="c.loadFailed.value ? 'secondary' : 'primary'" data-testid="open-dictation"`);
+        expect(tpl).not.toMatch(/'btn primary'/);
+        expect(tpl.match(/class="btn primary/g)).toHaveLength(1);
     });
 
     it('führt «Speichern» im Live-Entwurf und bei der Gesamtanweisung nur als Nebenaktion', () => {

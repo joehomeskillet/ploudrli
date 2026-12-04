@@ -15,6 +15,7 @@ import sys
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 from typing import Callable
 
@@ -67,10 +68,12 @@ from src.init_db import initialize_database
 from src.models import Group, GroupMembership, Recording, User
 
 port, password, emails = int(sys.argv[1]), sys.argv[2], json.loads(sys.argv[3])
+seed_password_hashes = json.loads(sys.argv[4])
 
 
 def user(name, email, admin=False):
-    row = User(username=name, email=email, password=identity.hash_password(password), is_admin=admin)
+    password_hash = seed_password_hashes.get(email) or identity.hash_password(password)
+    row = User(username=name, email=email, password=password_hash, is_admin=admin)
     db.session.add(row)
     db.session.flush()
     db.session.add(identity.ClinicAccountPolicy(user_id=row.id, status="active", login_policy="local_only"))
@@ -118,6 +121,14 @@ server.serve_forever()
 '''
 
 
+@cache
+def _seed_password_hashes() -> str:
+    """Hash each fixed synthetic account once per pytest worker."""
+    from src.clinic.identity import hash_password
+
+    return json.dumps({email: hash_password(PASSWORD) for email in ROLES.values()})
+
+
 @contextmanager
 def serve_app(tmp: Path, source: str):
     """Run this scenario's isolated browser server with its own seed and database."""
@@ -130,7 +141,7 @@ def serve_app(tmp: Path, source: str):
     log = tmp / "server.log"  # a file, not a pipe: nobody drains a pipe while the browser runs
     with open(log, "w") as out:
         proc = subprocess.Popen([sys.executable, "-c", source, str(port), PASSWORD,
-                                 json.dumps(ROLES)], cwd=root, env=server_env(tmp),
+                                 json.dumps(ROLES), _seed_password_hashes()], cwd=root, env=server_env(tmp),
                                 stdout=out, stderr=subprocess.STDOUT, text=True)
         try:
             deadline = time.time() + 180

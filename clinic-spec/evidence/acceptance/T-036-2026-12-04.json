@@ -1,0 +1,51 @@
+{
+  "run_id": "ACC-T-036-20261204T104641Z",
+  "test_id": "T-036",
+  "requirement_ids": [
+    "R-036"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "25d0614233dc7fc6a05315ac1624f18f7d84ed28",
+  "build_hash": {
+    "git_tree": "2c03eb63d077b1d945914a62c759b8422c91476a",
+    "stylesheet_sha256": "0df466b9adc9a003335c9e69b4507dd9ea441fa0c9176f23d080a82c218b1c98"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/browser/test_acc_08_resilience_lease.py": "a1bcd6cc23309aab04114ed8176807e3050bdbe5bfb34f6a6aa443effce724e7"
+  },
+  "expected": "Crash an jeder kritischen Persistenzgrenze führt weder zu still verlorenen Aufträgen noch zu unzulässigen Doppelaktionen.",
+  "actual": "Softwareteil bestanden, Laborlücke: Prozessabsturz per os._exit auf SQLite; Stromausfall, PostgreSQL und Netzspeicher nicht geprüft.",
+  "lab_gap": "Prozessabsturz per os._exit auf SQLite; Stromausfall, PostgreSQL und Netzspeicher nicht geprüft.",
+  "command": "venv/bin/python -m pytest tests/clinic/browser/test_acc_08_resilience_lease.py::test_t_036_crash_chain_upload_claim_save_release_loses_and_doubles_nothing tests/clinic/browser/test_acc_08_resilience_lease.py::test_t_036_x_006_upload_crash_between_commit_and_job_still_gets_recognised -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "2 passed in 55.78s",
+    "testcases": [
+      {
+        "test": "tests.clinic.browser.test_acc_08_resilience_lease::test_t_036_crash_chain_upload_claim_save_release_loses_and_doubles_nothing",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.browser.test_acc_08_resilience_lease::test_t_036_x_006_upload_crash_between_commit_and_job_still_gets_recognised",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "ae81e01a94512de658e15226a365b8c778aa66a5b31f640f79961b894104abf4",
+    "junit_sha256": "bcb9b7e9ad66eafe2d4e2ef6fadc8f8f7fd89a0881534e65c82839fba4d11647"
+  },
+  "started_utc": "2026-12-04T10:46:41.818215+00:00",
+  "finished_utc": "2026-12-04T10:47:42.040219+00:00",
+  "scope": "T-036 only, as far as the listed pytest nodes exercise it."
+}

@@ -53,10 +53,14 @@ from src.clinic.output import (
     CHANNEL_TEXT, FORMAT_PLAIN, ClinicOutputReceipt, OutputNameContext, OutputNameError,
     OutputReceiptError, expand_filename, record_output,
 )
-from src.clinic.output_attempts import OutputAttemptError, OutputSource, bind_output_source
+from src.clinic.clipboard_ledger import AuditClipboardLedger
+from src.clinic.output_attempts import (
+    UNKNOWN, OutputAttemptError, OutputSource, begin_output, bind_output_source, freeze_output_attempts,
+)
 from src.clinic.output_destinations import (
     KIND_NAMED, KIND_WORKFLOW, POLICIES, ApprovedAlias, PlaceRequest, place_export,
 )
+from src.clinic.richtext import SCHEMA_VERSION, CanonicalDocument, Node, Segment
 from src.database import db
 from src.models import Recording, User
 from src.services import audit
@@ -145,7 +149,8 @@ def _clipboard_target(dictation, can_export, active, *, include_binding):
 
 def _job_view(job: dict) -> dict:
     return {key: value for key, value in job.items()
-            if key not in ('actor_id', 'request', 'stable_docx_zip', 'renamed', 'placement_only')}
+            if key not in ('actor_id', 'request', 'stable_docx_zip', 'renamed', 'placement_only',
+                           'pinned_template_format')}
 
 
 def file_formats() -> dict:
@@ -220,7 +225,7 @@ def _job_template(template: dict | None) -> dict:
     """Fields a later download needs to reproduce the same bytes."""
     if template is None:
         return {}
-    return {'template_id': template['id'], 'text_mode': template['text_mode']}
+    return {'template_id': template['id'], 'text_mode': template['text_mode'], 'pinned_template_format': True}
 
 
 def _failed_file_job(job_id, fmt, dictation_id, release_id, revision_id, actor_id, reason,
@@ -313,17 +318,22 @@ def _template_row(template: dict) -> presets.ClinicTemplate:
     return row
 
 
-def _render_with_template(active: ClinicRelease, fmt: str, template: dict):
-    """Insert the released revision body into the permitted template, unchanged."""
+def _render_with_template(active: ClinicRelease, fmt: str, template: dict, *, use_release_format: bool = True):
+    """Insert the released text or its bound format into the permitted template."""
     row = _template_row(template)
     source = export_service._resolve(active, allow_draft=False)
-    text = source.body
+    text_mode = template['text_mode']
+    document = None
     try:
+        if text_mode == 'formatted' and use_release_format:
+            _, document = release.released_document(active)
         if fmt == 'docx':
             content = docx_template.insert_into_template(
-                bytes(row.content_bytes), row.insertion_mark, text, text_mode=template['text_mode'])
+                bytes(row.content_bytes), row.insertion_mark, source.body, text_mode=text_mode, document=document)
         else:
-            content = _odt_from_template(active, row, text, template['text_mode'])
+            content = _odt_from_template(active, row, source.body, document)
+    except release.ReleaseError as exc:
+        raise _TemplateExportError('released_format_unavailable') from exc
     except docx_template.TemplateMarkError as exc:
         code = 'TEMPLATE_MACRO' if exc.code == 'macro' else 'TEMPLATE_MARK_ERROR'
         raise _TemplateExportError(code) from exc
@@ -353,29 +363,16 @@ def _render_with_template(active: ClinicRelease, fmt: str, template: dict):
     )
 
 
-def _odt_from_template(active: ClinicRelease, row, text: str, text_mode: str) -> bytes:
-    """ODT through ``odt_output.render_odt_output``. It has no formatted switch.
-
-    A formatted request is a mark error rather than a guess. This does not drive
-    Writer, so WG-EXP-005 stays open.
-    """
-    if text_mode != 'plain':
-        raise odt_output.OdtOutputError('mark_not_found')
-    from src.clinic.output_attempts import OutputSource
-    from src.clinic.revisions import text_hash
-    from src.clinic.rich_text_doc import Node, to_plain_text
-    from src.clinic.richtext import SCHEMA_VERSION, CanonicalDocument, Segment
-
-    lines = text.split('\n') if text else ['']
-    nodes = tuple(
-        Node(f'p{index}', 'paragraph', (Segment(id=f's{index}', text=line),))
-        for index, line in enumerate(lines)
-    )
-    document = CanonicalDocument(nodes)
+def _odt_from_template(active: ClinicRelease, row, text: str, document: CanonicalDocument | None) -> bytes:
+    """Use the canonical ODT renderer for both bound formatting and plain text."""
+    if document is None:
+        document = CanonicalDocument(tuple(
+            Node(f'p{index}', 'paragraph', (Segment(id=f's{index}', text=line),))
+            for index, line in enumerate(text.split('\n'))
+        ))
     source = OutputSource(
         active.dictation_id, active.audio_revision_id, active.transcript_revision_id,
-        active.context_revision_id, 'template-export', text_hash(to_plain_text(document)),
-        'template-export', True,
+        active.context_revision_id, 'template-export', active.text_hash, 'template-export', True,
     )
     produced = odt_output.render_odt_output(
         document, template=bytes(row.content_bytes), template_hash=row.content_hash,
@@ -552,8 +549,40 @@ def create_blueprint(
             return rendered
         return _place_file_export(dictation, active, body, rendered)
 
+    def _refuse_unresolved_output(
+        dictation: ClinicDictation, active: ClinicRelease, fmt: str, request_key: str,
+    ) -> Response | None:
+        """Refuse a new file while any output attempt of this dictation is UNKNOWN.
+
+        `begin_output` is the same guard the other channels use. The clipboard
+        ledger is the live record of those attempts. A file claim is not stored:
+        the render finishes in this request, and a stored UNKNOWN would block
+        the next delivery after a successful file.
+        """
+        attempts = AuditClipboardLedger().attempts_for(dictation.id)
+        if not any(row.status == UNKNOWN and row.source.dictation_id == dictation.id
+                   for row in attempts.values()):
+            return None
+        detail = 'reconcile unresolved output before delivery'
+        try:
+            source = output_source(dictation)
+            attempt, = freeze_output_attempts(
+                dictation, source, source, actor_user_id=current_user.id, request_id=request_key,
+                allowed=True, mode='accepted', release_id=active.id,
+                targets={('file', fmt): {'format': fmt}},
+            )
+            begin_output({**attempts, attempt.idempotency_key: attempt}, attempt.idempotency_key,
+                         dictation, source, allowed=True)
+        except OutputAttemptError:
+            return _problem(409, 'RECONCILE_REQUIRED', detail=detail)
+        # begin_output must not open a claim while an attempt is still UNKNOWN.
+        return _problem(409, 'RECONCILE_REQUIRED', detail=detail)
+
     def _file_export(dictation: ClinicDictation, active: ClinicRelease, fmt: str, key: str,
                      body: dict, filename: str | None, template: dict | None = None) -> Response:
+        blocked = _refuse_unresolved_output(dictation, active, fmt, key)
+        if blocked is not None:
+            return blocked
         actor_id = current_user.id
         dictation_id = dictation.id
         release_id = active.id
@@ -691,8 +720,10 @@ def create_blueprint(
             abort(404)
         try:
             template = _template_of_job(job)
-            rendered = (_render_with_template(active, job['format'], template) if template is not None
-                        else file_formats()[job['format']](active))
+            # Older formatted DOCX receipts hash the legacy render of the released body.
+            rendered = (_render_with_template(active, job['format'], template,
+                                              use_release_format=job.get('pinned_template_format') is True)
+                        if template is not None else file_formats()[job['format']](active))
         except (_TemplateExportError, export_service.ExportRefused):
             abort(404)
         if (rendered.sha256 != job.get('sha256')

@@ -329,6 +329,9 @@ def _run_migrations(app, engine):
         src.clinic.models.install_clinic_guards(engine)
         src.clinic.append_only_guards.install_append_only_guards(engine)
 
+    with _migration_section(app, failures, "audit protection"):
+        src.clinic.startup.protect_audit_log(app, engine)
+
     with _migration_section(app, failures, "drop Speakr-only tables"):
         from src.clinic import migration_drop_speakr_tables
         dropped = migration_drop_speakr_tables.upgrade(engine)

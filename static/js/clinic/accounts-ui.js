@@ -41,7 +41,10 @@ export const LABELS = Object.freeze({
     edit: 'Bearbeiten',
     disable: 'Deaktivieren',
     reactivate: 'Reaktivieren',
-    recovery: 'Einmalcode ausstellen',
+    recovery: 'Passwort',
+    recoveryHint: 'Einmalcode für das Passwort ausstellen',
+    created: (username) => `Konto «${username}» angelegt. Nächster Schritt: In der Zeile von «${username}» «Passwort» wählen `
+        + 'und den Einmalcode der Person weitergeben. Damit aktiviert sie ihr Konto auf der Anmeldeseite mit «Konto aktivieren».',
     recoveryCode: 'Dieser Einmalcode wird nur einmal angezeigt.',
     dismissCode: 'Code ausblenden',
     username: 'Benutzername',
@@ -171,6 +174,7 @@ export function createAccountsAdmin(options) {
         error: null,
         message: '',
         recoveryCode: null,
+        notice: '', // next step after an account was created
     });
 
     function fail(key) {
@@ -260,6 +264,7 @@ export function createAccountsAdmin(options) {
 
     function startCreate() {
         clearMessage();
+        state.notice = '';
         state.recoveryCode = null;
         state.base = null;
         state.draft = { mode: 'create', id: null, version: null, username: '', email: '', name: '' };
@@ -269,6 +274,7 @@ export function createAccountsAdmin(options) {
         const row = account(id);
         if (!row || state.busy) return false;
         clearMessage();
+        state.notice = '';
         state.recoveryCode = null;
         state.base = { ...row };
         state.draft = { mode: 'edit', ...row };
@@ -280,6 +286,7 @@ export function createAccountsAdmin(options) {
         state.draft = null;
         state.base = null;
         state.recoveryCode = null;
+        state.notice = '';
         clearMessage();
     }
 
@@ -356,8 +363,10 @@ export function createAccountsAdmin(options) {
 
     /** OK: save and close; stays open when saving fails. */
     async function confirm() {
+        const created = state.draft?.mode === 'create' ? state.draft.username.trim() : '';
         const saved = await save();
         if (saved) cancel();
+        if (saved && created) state.notice = LABELS.created(created);
         return saved;
     }
 
@@ -387,6 +396,7 @@ export function createAccountsAdmin(options) {
         const row = account(id);
         if (!row) return false;
         state.recoveryCode = null;
+        state.notice = '';
         if (row.is_admin) return fail('admin_recovery_forbidden');
         state.busy = true;
         clearMessage();
@@ -446,6 +456,9 @@ export const AccountsAdminPanel = {
         rows() { return this.s.table.users; },
     },
     watch: {
+        's.notice'(notice) {
+            if (notice) this.$nextTick(() => this.$refs.notice?.focus());
+        },
         's.draft'(draft) {
             if (draft || !this.opener) return;
             const opener = this.opener;
@@ -506,6 +519,7 @@ export const AccountsAdminPanel = {
     <span>{{ s.message }}</span>
     <button type="button" class="btn btn--sm btn--ghost" v-if="s.error === 'network' || s.error === 'UNKNOWN'" @click="controller.load()">{{ labels.reload }}</button>
   </div>
+  <div v-if="s.notice" ref="notice" tabindex="-1" role="status" class="banner banner--success">{{ s.notice }}</div>
   <div v-if="s.recoveryCode" role="status" class="cadm-code">
     <p>{{ labels.recoveryCode }}</p>
     <output><code>{{ s.recoveryCode }}</code></output>
@@ -561,10 +575,10 @@ export const AccountsAdminPanel = {
           <td :id="'acc-' + a.id + '-policy'" :data-label="labels.loginPolicy">{{ policyLabel(a.login_policy) }}</td>
           <td :id="'acc-' + a.id + '-actions'" class="cadm-col-actions">
             <span class="cadm-actions">
-              <button type="button" class="btn btn--sm btn--ghost btn--icon" :disabled="s.busy" :title="labels.edit" :aria-label="labels.edit + ': ' + a.username" @click="openEditor($event, a.id)"><i class="fas fa-edit" aria-hidden="true"></i></button>
-              <button type="button" class="btn btn--sm btn--ghost btn--icon" v-if="a.status === 'active'" :disabled="s.busy" :title="labels.disable" :aria-label="labels.disable + ': ' + a.username" @click="changeStatus(a.id, 'disabled')"><i class="fas fa-user-slash" aria-hidden="true"></i></button>
-              <button type="button" class="btn btn--sm btn--ghost btn--icon" v-if="a.status === 'disabled'" :disabled="s.busy" :title="labels.reactivate" :aria-label="labels.reactivate + ': ' + a.username" @click="changeStatus(a.id, 'active')"><i class="fas fa-user-check" aria-hidden="true"></i></button>
-              <button type="button" class="btn btn--sm btn--ghost btn--icon" :disabled="s.busy" :title="labels.recovery" :aria-label="labels.recovery + ': ' + a.username" @click="controller.issueRecovery(a.id)"><i class="fas fa-key" aria-hidden="true"></i></button>
+              <button type="button" class="btn btn--sm btn--ghost" :disabled="s.busy" :title="labels.edit" :aria-label="labels.edit + ': ' + a.username" @click="openEditor($event, a.id)">{{ labels.edit }}</button>
+              <button type="button" class="btn btn--sm btn--ghost" v-if="a.status === 'active'" :disabled="s.busy" :title="labels.disable" :aria-label="labels.disable + ': ' + a.username" @click="changeStatus(a.id, 'disabled')">{{ labels.disable }}</button>
+              <button type="button" class="btn btn--sm btn--ghost" v-if="a.status === 'disabled'" :disabled="s.busy" :title="labels.reactivate" :aria-label="labels.reactivate + ': ' + a.username" @click="changeStatus(a.id, 'active')">{{ labels.reactivate }}</button>
+              <button type="button" class="btn btn--sm btn--ghost" :disabled="s.busy" :title="labels.recoveryHint" :aria-label="labels.recovery + ': ' + a.username" @click="controller.issueRecovery(a.id)">{{ labels.recovery }}</button>
             </span>
           </td>
         </tr>
@@ -631,8 +645,8 @@ export const AccountsAdminPanel = {
         </div>
       </details>
       <div class="cadm-form__actions">
-        <button type="submit" class="btn btn--primary" :disabled="s.busy">{{ embedded ? 'Speichern und schliessen' : labels.ok }}</button>
-        <button type="button" class="btn btn--ghost" :disabled="s.busy" @click="controller.apply()">{{ labels.apply }}</button>
+        <button type="submit" class="btn btn--primary" :disabled="s.busy">{{ s.draft.mode === 'create' ? labels.create : embedded ? 'Speichern und schliessen' : labels.ok }}</button>
+        <button v-if="s.draft.mode === 'edit'" type="button" class="btn btn--ghost" :disabled="s.busy" @click="controller.apply()">{{ labels.apply }}</button>
         <button type="button" class="btn btn--quiet" @click="controller.cancel()">{{ labels.cancel }}</button>
       </div>
     </div>

@@ -4,6 +4,9 @@ The :func:`stitch_recording_session` function is called from the
 ``stitch`` job_queue dispatch. It
 
 1. Reads the session row + on-disk chunks.
+   With a byte manifest, verifies the chunks, writes a raw byte join and
+   checks its digest before publishing it. The assembly below handles
+   sessions without a byte manifest.
 2. Partitions the chunks into *segments*. A segment is the output of one
    continuous ``MediaRecorder`` instance: its first chunk carries the
    container initialization header (WebM/Matroska EBML, or fMP4 ftyp) and
@@ -40,6 +43,7 @@ upload_file uses) and the session to ``failed`` so the user can see what
 happened.
 """
 
+import hashlib
 import json
 import logging
 import os
@@ -48,10 +52,13 @@ import subprocess
 from datetime import datetime
 from pathlib import Path
 from typing import Tuple
+from uuid import uuid4
 
+from src.clinic.recorder_chunks import ChunkError, ChunkManifest
 from src.database import db
 from src.models import RecordingSession, Recording
 from src.utils.ffmpeg_utils import decode_ffmpeg_output
+from src.utils.file_hash import compute_file_sha256
 
 
 logger = logging.getLogger(__name__)
@@ -77,6 +84,22 @@ def session_chunk_paths(session_dir: str) -> list:
         if e.startswith('chunk-') and e.endswith('.bin')
     )
     return [os.path.join(session_dir, e) for e in entries]
+
+
+def verify_recording_chunks(manifest: ChunkManifest, paths: list[str]) -> None:
+    """Check the ordered files against the accepted count, size and digest."""
+    if not paths or any(os.path.basename(path) != f'chunk-{i:06d}.bin' for i, path in enumerate(paths, 1)):
+        raise ChunkError('incomplete')
+
+    def digest():
+        checksum = hashlib.sha256()
+        for path in paths:
+            with open(path, 'rb') as chunk:
+                for block in iter(lambda: chunk.read(1024 * 1024), b''):
+                    checksum.update(block)
+        return checksum.hexdigest()
+
+    manifest.verify(len(paths), sum(os.path.getsize(path) for path in paths), digest)
 
 
 def _mime_to_extension(mime_type: str) -> str:
@@ -136,6 +159,29 @@ def byte_join(chunk_paths: list, output_path: str) -> None:
         for p in chunk_paths:
             with open(p, 'rb') as src:
                 shutil.copyfileobj(src, out, length=1024 * 1024)
+
+
+def _stitch_with_manifest(manifest: ChunkManifest, paths: list[str], output_path: str) -> None:
+    try:
+        verify_recording_chunks(manifest, paths)
+    except (ChunkError, OSError) as error:
+        raise StitchError('Recording chunks do not match the accepted size or sha256') from error
+
+    # Remuxing can change the bytes. Publish only the verified byte join.
+    staged = Path(f'{output_path}.{uuid4().hex}.tmp')
+    try:
+        byte_join(paths, str(staged))
+        if (staged.stat().st_size != manifest.total_bytes
+                or compute_file_sha256(staged, chunk_size=1024 * 1024) != manifest.sha256):
+            raise StitchError('Stitched output does not match the accepted size or sha256')
+        staged.replace(output_path)
+    except OSError as error:
+        raise StitchError('Could not verify or write the stitched recording') from error
+    finally:
+        try:
+            staged.unlink(missing_ok=True)
+        except OSError as error:
+            logger.warning('Could not remove temporary stitch file %s: %s', staged, error)
 
 
 def _remux_copy(src_path: str, output_path: str) -> None:
@@ -330,12 +376,25 @@ def stitch_recording_session(session_id: str) -> Tuple[int, str, dict]:
     if not chunk_paths:
         raise StitchError(f'session {session_id} has no chunks on disk')
 
+    # The finalize data binds the input and also drives the title and ASR options.
+    try:
+        metadata = json.loads(session.finalize_metadata or '{}') or {}
+    except json.JSONDecodeError:
+        metadata = {}
+    try:
+        manifest = ChunkManifest.from_metadata(metadata)
+    except ChunkError as error:
+        raise StitchError('Invalid saved recording manifest') from error
+
     extension = _mime_to_extension(session.mime_type)
     timestamp = datetime.utcnow().strftime('%Y%m%d%H%M%S')
     final_filename = f'{timestamp}_recording-{session_id[:8]}.{extension}'
     final_path = os.path.join(upload_folder, final_filename)
 
-    _assemble_session_audio(chunk_paths, final_path, session.mime_type)
+    if manifest is not None:
+        _stitch_with_manifest(manifest, chunk_paths, final_path)
+    else:
+        _assemble_session_audio(chunk_paths, final_path, session.mime_type)
 
     file_size = os.path.getsize(final_path)
 
@@ -365,15 +424,15 @@ def stitch_recording_session(session_id: str) -> Tuple[int, str, dict]:
             'been killed mid-write or run out of disk space'
         )
 
-    # Old sessions can still contain video chunks. Extract before finalizing
-    # the recording, even if its next job is a merge rather than transcription.
+    # Sessions without a manifest can still contain video chunks. Extract audio
+    # before finalizing, including when the next job is a merge.
     from src.services.upload_conversion import ConversionFailed, stored_audio_mime
     from src.utils.audio_conversion import convert_if_needed
     from src.utils.ffmpeg_utils import FFmpegError
 
     source_path = final_path
     try:
-        if probe.get('has_video'):
+        if manifest is None and probe.get('has_video'):
             final_path = convert_if_needed(source_path, codec_info=probe, delete_original=False).output_path
         mime_type = stored_audio_mime(final_path, codec_info=probe if final_path == source_path else None)
     except (ConversionFailed, FFmpegError) as exc:
@@ -384,15 +443,6 @@ def stitch_recording_session(session_id: str) -> Tuple[int, str, dict]:
         Path(source_path).unlink()
         final_filename = os.path.basename(final_path)
         file_size = os.path.getsize(final_path)
-
-    # Parse the user's finalize metadata up front: it drives both the title
-    # and the downstream transcribe-job options (tags, ASR settings, etc.).
-    metadata = {}
-    if session.finalize_metadata:
-        try:
-            metadata = json.loads(session.finalize_metadata) or {}
-        except json.JSONDecodeError:
-            metadata = {}
 
     # Update the recording row in place. Resolve the title through the SAME
     # shared helper as drag-drop upload and the PWA share target

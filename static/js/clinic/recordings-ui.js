@@ -119,6 +119,10 @@ export const TEXT = Object.freeze({
     apply: 'Filter anwenden',
     reset: 'Zurücksetzen',
     resetFilters: 'Filter zurücksetzen',
+    activeFilters: 'Aktive Filter',
+    removeFilter: '{label} entfernen',
+    searchChip: 'Suche',
+    sortFixed: 'Sortierung: Neueste zuerst',
     filters: 'Filter',
     authorId: 'Diktiert von',
     poolId: 'Sekretariat',
@@ -629,6 +633,44 @@ export function createRecordingsController(options) {
         return load();
     }
 
+    const criterionKeys = { status: ['status'], period: ['from', 'to'], recording_type: ['recording_type'], pool_id: ['pool_id'], author_id: ['author_id'] };
+    /** Applied criteria (search text and server filters), each removable on its own. */
+    function activeCriteria() {
+        const chips = [];
+        const add = (key, name, value) => chips.push({
+            key, label: name + ': ' + value, removeLabel: TEXT.removeFilter.replace('{label}', name + ': ' + value),
+        });
+        const query = String(state.query || '').trim();
+        if (query) add('query', TEXT.searchChip, query);
+        const f = state.filters;
+        if (f.status) add('status', TEXT.statusLabel, ACTIVE_STATUS_LABELS[f.status] || f.status);
+        if (f.from || f.to) {
+            const key = periodOf(f.from, f.to);
+            add('period', TEXT.periodLabel, key === 'custom' ? [f.from, f.to].filter(Boolean).join(' – ') : PERIODS.find((p) => p.key === key).label);
+        }
+        if (f.recording_type) add('recording_type', TEXT.typeLabel, RECORDING_TYPES[f.recording_type] || f.recording_type);
+        if (f.pool_id) add('pool_id', TEXT.poolId, textOf('pool', f.pool_id));
+        if (f.author_id) add('author_id', TEXT.authorId, textOf('author', f.author_id));
+        return chips;
+    }
+
+    /** Removes one applied criterion; other unapplied draft edits stay untouched. */
+    function removeCriterion(key) {
+        if (key === 'query') {
+            state.query = '';
+            persist();
+            return null;
+        }
+        const keys = criterionKeys[key];
+        if (!keys) return null;
+        state.startNotice = '';
+        for (const k of keys) state.draft[k] = '';
+        state.filters = { ...state.filters, ...Object.fromEntries(keys.map((k) => [k, ''])) };
+        refreshPickers(picker.period === 'custom' && !keys.includes('from'));
+        Object.assign(state, { loaded: false, nextCursor: null, rows: [], stale: false, error: null });
+        return load();
+    }
+
     function resetFilters() {
         state.query = '';
         state.draft = { ...emptyFilters() };
@@ -767,7 +809,7 @@ export function createRecordingsController(options) {
         state, start, refreshIfChanged, refresh,
         retry: () => state.error && !state.loading && !state.loadingMore && retryOperation(), load, loadMore,
         applyFilters, resetFilters, setScroll, open, dispose, options: optionState, picker, pick, setPeriod, visibleRows,
-        hasDraftChanges, canReset,
+        hasDraftChanges, canReset, activeCriteria, removeCriterion,
         activeFilterCount: () => FILTER_KEYS.filter((k) => String(state.filters[k] || '').trim() !== '').length,
         countLabel: () => {
             if (!state.loaded || (state.error && !state.rows.length)) return '';
@@ -784,9 +826,5 @@ export function createRecordingsController(options) {
         searchPartial: () => String(state.query || '').trim() !== '' && Boolean(state.nextCursor),
         scrollTop: () => scrollTop, hasFilters, groups, pendingLabel,
         text: TEXT, statusOptions: ACTIVE_STATUS_LABELS,
-        errorStyle: (() => {
-            const s = surfaceFor('normal');
-            return { background: s.background, color: s.color, border: '1px solid ' + s.border };
-        })(),
     };
 }

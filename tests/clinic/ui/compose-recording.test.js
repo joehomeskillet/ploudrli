@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createClinicRecorder, UPLOAD_PROGRESS } from '../../../static/js/clinic/recorder-phases-ui.js';
 import {
     RECORDING_TEMPLATE, RECORDING_TYPES, RecordingView, ReportSend, TEXT, createRecordingViewController, isAudioFile, receiptDictationId,
-    registerRecordingView,
+    registerRecordingView, secretariatName, stopActionLabel,
 } from '../../../static/js/clinic/compose-recording.js';
 import { acquireMicrophoneStream } from '../../../static/js/modules/composables/audio.js';
 import { CorrectionBody, resolveClinicOpenTarget } from '../../../static/js/clinic/compose-correction.js';
@@ -46,6 +46,34 @@ async function toReview(c, type = 'bericht') {
 }
 
 const serviceAudience = [{ name: 'Schreibkraft', teams: ['Sekretariat Bern'], audio: true, text: false }];
+
+describe('stop and secretariat labels', () => {
+    it('names the stop consequence and hides trailing account names', () => {
+        const sends = 'Geht nach dem Speichern automatisch an: Alle berechtigten Schreibkräfte (lead-v860, typist-v860)';
+        expect(stopActionLabel({ privateTake: true, mobileDestination: sends })).toBe('Beenden und speichern');
+        expect(stopActionLabel({ privateTake: false, mobileDestination: sends })).toBe('Beenden und senden');
+        expect(stopActionLabel({
+            privateTake: false,
+            mobileDestination: 'Kein Sekretariat hinterlegt – wird nur als Entwurf gespeichert. Nichts wird gesendet.',
+        })).toBe('Beenden und speichern');
+        expect(stopActionLabel({})).toBe('Aufnahme beenden');
+        expect(secretariatName(sends)).toBe('Geht nach dem Speichern automatisch an: Alle berechtigten Schreibkräfte');
+        expect(secretariatName('Schreibdienst V860')).toBe('Schreibdienst V860');
+        expect(RECORDING_TEMPLATE).toContain("recorderOnly ? 'geht ans Sekretariat' : 'Ans Sekretariat'");
+        expect(RECORDING_TEMPLATE).toContain('{{ stopLabel }}');
+        expect(source()).toContain("canSend: stopActionLabel(model) === 'Beenden und senden'");
+        const home = readFileSync(new URL('../../../templates/index.html', import.meta.url), 'utf8');
+        const openers = [...home.matchAll(/<button v-if="row\.canSend"[\s\S]*?<\/button>/g)].map(([button]) => button);
+        expect(openers).toHaveLength(2);
+        for (const button of openers) {
+            expect(button).toContain('>Aufnahme öffnen</button>');
+            expect(button).toContain('openRecorderOnly({ id: row.id })');
+            expect(button).not.toContain('/send');
+        }
+        expect(home).toContain('v-if="!clinicServerRecovery && (!clinicRecorderTake || clinicRecorderCanSend)"');
+        expect(home).toContain("clinicOpenRecordingMessage === 'Offene Aufnahmen werden geladen …' && !clinicOpenRecordings.length && !clinicRecorderTake && !clinicInterrupted && !(clinicOffline && clinicOffline.controller.state.drafts.length)");
+    });
+});
 
 function reportClient({ defaultLabel = 'Sekretariat Bern', defaultVersion = 1, send } = {}) {
     return {
@@ -1586,6 +1614,18 @@ describe('no browser storage', () => {
     });
 });
 
+function installDisplay({ narrow, coarse }) {
+    const query = (matches) => Object.assign(new EventTarget(), { matches });
+    const queries = {
+        '(width < 768px)': query(narrow),
+        '(pointer: coarse)': query(coarse),
+    };
+    vi.stubGlobal('window', {
+        history: { state: null, replaceState() {} },
+        matchMedia(spec) { return queries[spec]; },
+    });
+}
+
 function fakeVue() {
     const hooks = { mount: [], unmount: [] };
     return {
@@ -1602,13 +1642,36 @@ function fakeVue() {
 }
 
 describe('view registration and setup', () => {
+    it('hides the keyboard hint on a narrow screen even with a fine pointer', async () => {
+        installDisplay({ narrow: true, coarse: false });
+        const vue = fakeVue();
+        const view = RecordingView.setup({ currentUser: { id: 2 }, recorder: recorder(), uploadFile: vi.fn(), vue }, {});
+        try {
+            expect(view.m.value.handmic.message).toBe('');
+        } finally {
+            for (const unmount of vue.hooks.unmount) await unmount();
+        }
+    });
+
+    it('keeps the keyboard hint on a wide screen with a fine pointer', async () => {
+        installDisplay({ narrow: false, coarse: false });
+        const vue = fakeVue();
+        const view = RecordingView.setup({ currentUser: { id: 2 }, recorder: recorder(), uploadFile: vi.fn(), vue }, {});
+        try {
+            expect(view.m.value.handmic.message).toBe(
+                'Handmikrofon inaktiv. Handmikrofon hier nicht verfügbar. Verwenden Sie die Tastatur.');
+        } finally {
+            for (const unmount of vue.hooks.unmount) await unmount();
+        }
+    });
+
     it('registers the component with its props and events', () => {
         const app = { component: vi.fn() };
         registerRecordingView(app);
         expect(app.component).toHaveBeenCalledWith('clinic-recording-view', RecordingView);
         expect(Object.keys(RecordingView.props)).toEqual([
             'client', 'currentUser', 'recorder', 'uploadFile', 'player', 'authorized', 'vue', 'microphone',
-            'recorderOnly', 'active', 'target',
+            'iosWakeLockWarning', 'recorderOnly', 'active', 'target',
         ]);
         expect(RecordingView.emits).toEqual(['open', 'worklist', 'overview', 'take']);
     });

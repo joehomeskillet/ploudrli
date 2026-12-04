@@ -2,7 +2,7 @@
 
 [English](../../user-guide/companion-apps.md) · Deutsch
 
-Öffnen Sie auf Telefon oder Tablet die HTTPS-Adresse Ihrer Klinik direkt im unterstützten Browser. Wählen Sie **Neue Aufnahme**. Nutzen Sie **Aufnehmen** mit erteilter Mikrofonfreigabe oder **Datei hochladen** für eine vorhandene zugelassene Audiodatei. Sichern Sie den Entwurf und prüfen Sie die Bestätigung, bevor Sie ihn an den Schreibdienst einreichen.
+Öffnen Sie auf Telefon oder Tablet die HTTPS-Adresse Ihrer Klinik direkt im unterstützten Browser. Wählen Sie **Neue Aufnahme**. Nutzen Sie **Aufnehmen** mit erteilter Mikrofonfreigabe oder **Datei hochladen** für eine vorhandene zugelassene Audiodatei. Sichern Sie den Entwurf und prüfen Sie die Bestätigung, bevor Sie ihn an den Schreibdienst einreichen. Dauer, Versandstatus und eine Unterbrechung durch den Browser stehen unter [Aufnehmen](recording.md#auf-dem-handy-aufnehmen).
 
 Für ein zugelassenes Diktiergerät öffnen berechtigte Personen **Verwaltung & Seiten → Dateien und Geräteimport**. Der separate Windows-Importer liest genehmigte Quellen und überträgt Dateien über einen registrierten Importkanal. Das Gerät oder ein Importeintrag allein belegt die diktierende Person nicht. Einen ungeklärten Import melden Sie der zuständigen Stelle.
 
@@ -25,6 +25,14 @@ Für den reinen Dialogtest genügt ein eigener Ordner. Wird der Agent als Dienst
 Beim Speichern wird keine Verbindung aufgebaut. Der Importdienst übernimmt die Adresse bei seinem nächsten Start. Die Einstellung wird als `import-server.json` neben der EXE gespeichert. Zum erneuten Öffnen des Dialogs können Sie in PowerShell `.\Speakr-Import-win-x64-preview.exe --configure` aufrufen.
 
 Die Adresse lässt sich auch vor der Registrierung eingeben. Nach einer neuen Stationszuordnung muss das Ziel erneut bestätigt werden. Die zuständige Stelle muss den Agenten registrieren, sein Clientzertifikat bereitstellen und die vorgesehenen Quellen freigeben.
+
+## Was der Import anzeigt
+
+Unter **Dateien auf Geräten** gilt:
+
+- **Separate Instruktionen.** Gesprochene Anweisungen neben dem Diktat übernimmt Ploudrli nicht. Steht die Meldung «Separate Instruktionen (gesprochene Anweisungen neben dem Diktat): nicht unterstützt.», geben Sie Anweisungen auf anderem Weg weiter, zum Beispiel im Titel oder an den Schreibdienst.
+- **Folgediktat.** Hat sich eine bereits übernommene Datei geändert, nennt die Zeile das frühere Diktat: «Geänderte Datei. Es gibt ein früheres Diktat vom …». **Früheres Diktat öffnen** führt zu diesem Vorgänger. Das neue Diktat ersetzt das frühere nicht.
+- **Aufnahmeende entfernt.** War das Ende der Aufnahme am Gerät gesetzt und wurde es wieder entfernt, steht der Zeitpunkt und: «Das Aufnahmeende wurde wieder entfernt. Die Datei wird nicht mehr automatisch übernommen.» Die Datei bleibt in der Liste. Sie wird nicht mehr von selbst als fertiges Diktat übernommen.
 
 Die von der Originalversion aufgeführten mobilen Begleitapps sind eigenständige Projekte. Für den Klinikablauf genügt der Browser. Der Windows-Importer ist auf den Dateiimport beschränkt. Aufnahme, Wiedergabe, Textkorrektur und Prüfung erfolgen im Webclient.
 

@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import hashlib
 import unicodedata
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
 PHASES = ("TITLE", "RECORDING", "SENDING")
@@ -56,6 +56,52 @@ def _is_mp4(data: bytes) -> bool:
     return len(data) >= 8 and data[4:8] == b"ftyp"
 
 
+def _ebml_size(stream) -> int | None:
+    first = stream.read(1)
+    if not first or not first[0]:
+        return None
+    width = 9 - first[0].bit_length()
+    rest = stream.read(width - 1)
+    if len(rest) != width - 1:
+        return None
+    mask = (1 << (7 * width)) - 1
+    size = int.from_bytes(first + rest, 'big') & mask
+    return size if size != mask else None
+
+
+def legacy_take_is_truncated(path: str, size: int) -> bool:
+    """Detect missing bytes from container framing when a client sends no manifest."""
+    with open(path, 'rb') as stream:
+        header = stream.read(12)
+        if _is_wav(header):
+            declared = int.from_bytes(header[4:8], 'little')
+            return declared != 0xffffffff and declared + 8 > size
+        if _is_webm(header):
+            stream.seek(4)
+            header_size = _ebml_size(stream)
+            if header_size is None:
+                return False
+            stream.seek(header_size, 1)
+            if stream.read(4) != b'\x18\x53\x80\x67':  # Segment
+                return False
+            segment_size = _ebml_size(stream)
+            # Live MediaRecorder WebM can have an unknown segment length.
+            return segment_size is not None and stream.tell() + segment_size > size
+        if _is_ogg(header):
+            stream.seek(0)
+            end_of_stream = False
+            while stream.tell() < size:
+                page = stream.read(27)
+                if len(page) != 27 or not _is_ogg(page):
+                    return True
+                lacing = stream.read(page[26])
+                if len(lacing) != page[26] or stream.seek(sum(lacing), 1) > size:
+                    return True
+                end_of_stream = bool(page[5] & 4)
+            return not end_of_stream
+    return False
+
+
 _HEADER_CHECKS = {
     "audio/webm": _is_webm,
     "audio/ogg": _is_ogg,
@@ -82,6 +128,32 @@ class ChunkResult:
     next_sequence: int
     remaining_bytes: int
     limit_reached: bool
+
+
+@dataclass(frozen=True)
+class ChunkManifest:
+    total_chunks: int
+    total_bytes: int
+    sha256: str
+
+    @classmethod
+    def parse(cls, total_chunks, total_bytes, sha256):
+        return cls(_require_int(total_chunks, "bad_count", minimum=0),
+                   _require_int(total_bytes, "bad_bytes", minimum=0),
+                   _require_digest(sha256))
+
+    @classmethod
+    def from_metadata(cls, metadata: Mapping) -> ChunkManifest | None:
+        fields = ('total_chunks', 'total_bytes', 'sha256')
+        if not any(field in metadata for field in fields):
+            return None
+        return cls.parse(*(metadata.get(field) for field in fields))
+
+    def verify(self, chunks: int, size: int, digest: Callable[[], str]) -> None:
+        if chunks != self.total_chunks or size != self.total_bytes:
+            raise ChunkError("incomplete", f"stored {chunks} chunks / {size} bytes")
+        if digest() != self.sha256:
+            raise ChunkError("digest_mismatch", "sha256 of the concatenation differs")
 
 
 def next_phase(current: str, event: str) -> str:
@@ -150,7 +222,7 @@ class ChunkSession:
         self._total_bytes = 0
         self._total_duration_ms = 0
         self._final_bytes: bytes | None = None
-        self._final_args: tuple[int, int, str] | None = None
+        self._final_manifest: ChunkManifest | None = None
 
     def accept(
         self,
@@ -189,26 +261,22 @@ class ChunkSession:
         second call with different arguments raises the code the first
         verification would have used for that difference.
         """
-        total_chunks = _require_int(total_chunks, "bad_count", minimum=0)
-        total_bytes = _require_int(total_bytes, "bad_bytes", minimum=0)
-        digest = _require_digest(sha256)
-        if self._final_args is not None:
-            if (total_chunks, total_bytes, digest) == self._final_args:
-                return self._final_bytes
-            if (total_chunks, total_bytes) != self._final_args[:2]:
-                raise ChunkError("incomplete", "finalize arguments differ from the first call")
-            raise ChunkError("digest_mismatch", "finalize digest differs from the first call")
-        if len(self._chunks) != total_chunks or self._total_bytes != total_bytes:
-            raise ChunkError(
-                "incomplete",
-                f"stored {len(self._chunks)} chunks / {self._total_bytes} bytes",
-            )
-        concat = b"".join(self._chunks)
-        if hashlib.sha256(concat).hexdigest() != digest:
-            raise ChunkError("digest_mismatch", "sha256 of the concatenation differs")
-        self._final_bytes = concat
-        self._final_args = (total_chunks, total_bytes, digest)
-        return concat
+        manifest = ChunkManifest.parse(total_chunks, total_bytes, sha256)
+        if self._final_manifest is not None:
+            saved = self._final_manifest
+            manifest.verify(saved.total_chunks, saved.total_bytes, lambda: saved.sha256)
+            return self._final_bytes
+
+        def hash_chunks():
+            digest = hashlib.sha256()
+            for chunk in self._chunks:
+                digest.update(chunk)
+            return digest.hexdigest()
+
+        manifest.verify(len(self._chunks), self._total_bytes, hash_chunks)
+        self._final_bytes = b"".join(self._chunks)
+        self._final_manifest = manifest
+        return self._final_bytes
 
     def _repeat(self, sequence: int, data: bytes) -> ChunkResult:
         if self._chunks[sequence] != data:

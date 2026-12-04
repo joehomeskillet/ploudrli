@@ -70,11 +70,19 @@ describe('freiwilliger OpenCloud-Export', () => {
         expect(t.state.page).toBe('changed');
         expect(t.request).toHaveBeenCalledTimes(3);
     });
+    it('wählt Word voraus und übernimmt einen Markdown-Vorschlag als .docx', async () => {
+        const t = setup();
+        await browse(t);
+        expect(t.state).toMatchObject({ format: 'docx', filename: 'Bericht.docx' });
+        t.state.filename = 'Notiz.docx';
+        t.c.editFormat('md');
+        expect(t.state).toMatchObject({ format: 'md', filename: 'Notiz.md' });
+    });
     it('sendet bei Doppelklick genau die bestätigte Version und das gewählte Format einmal', async () => {
         const t = setup();
         await browse(t);
-        t.state.filename = 'Fall 00142.md';
-        t.c.editFormat('docx');
+        expect(t.state).toMatchObject({ format: 'docx', filename: 'Bericht.docx' });
+        t.state.filename = 'Fall 00142.docx';
         let finish;
         t.request.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
         const first = t.c.save();
@@ -143,10 +151,11 @@ describe('freiwilliger OpenCloud-Export', () => {
     it('öffnet OIDC nur auf Klick, erhält die Auswahl und prüft nach der Rückkehr lesend', async () => {
         const t = setup();
         await browse(t);
-        t.state.filename = 'Wunsch.md';
+        t.state.filename = 'Wunsch.docx';
         t.request.mockResolvedValueOnce({ status: 401, code: 'CLOUD_REAUTH' });
         await t.c.save();
         expect(t.state.page).toBe('connect');
+        expect(t.state.message).toMatch(/Sie melden sich einmal an und kommen hierher zurück/);
         const popup = { closed: false, location: {}, close: vi.fn(), focus: vi.fn() };
         t.openWindow.mockReturnValueOnce(null).mockReturnValueOnce(popup);
         await t.c.connect();
@@ -158,7 +167,7 @@ describe('freiwilliger OpenCloud-Export', () => {
         expect(t.request).toHaveBeenCalledTimes(5);
         t.request.mockResolvedValueOnce(allowed).mockResolvedValueOnce(folder(['a']));
         await t.c.loginReturn(popup);
-        expect(t.state).toMatchObject({ page: 'browse', location: 'a', filename: 'Wunsch.md' });
+        expect(t.state).toMatchObject({ page: 'browse', location: 'a', filename: 'Wunsch.docx', format: 'docx' });
         expect(t.request.mock.calls.slice(-2).every(([, o]) => !o)).toBe(true);
     });
     it.each(['../a.md', 'a/b.md', 'a.docx', '.md', 'a .md ', 'a'.repeat(256) + '.md'])('weist %s als Markdown-Dateiname ab', name => {
@@ -246,7 +255,7 @@ describe('freiwilliger OpenCloud-Export', () => {
             trail: [{ id: 'p1', label: 'Privat' }], here: { id: 'p1', label: 'Privat', canWrite: true }, items: [], cursor: null,
         }));
         await t.c.navigate('p1');
-        t.c.editFormat('docx');
+        expect(t.state.format).toBe('docx');
         let finishPost;
         t.request.mockImplementationOnce(() => new Promise(r => { finishPost = r; }));
         const saving = t.c.save();
@@ -282,10 +291,10 @@ describe('freiwilliger OpenCloud-Export', () => {
         expect(t.state.page).toBe('browse');
         expect(t.c.canSave()).toBe(false);
         expect(t.c.hasNameConflict()).toBe(true);
-        t.state.filename = 'Bericht-neu.md';
+        t.state.filename = 'Bericht-neu.docx';
         expect(t.c.hasNameConflict()).toBe(false);
         expect(t.c.canSave()).toBe(true);
-        t.state.filename = 'Bericht.md';
+        t.state.filename = 'Bericht.docx';
         expect(t.c.canSave()).toBe(false);
         t.request.mockResolvedValueOnce(folder(['b']));
         await t.c.navigate('b');
@@ -297,14 +306,14 @@ describe('freiwilliger OpenCloud-Export', () => {
     it('unterscheidet read_only/target_unavailable von generischem 403 und erlaubt explizite Navigation', async () => {
         const t = setup();
         await browse(t, 'a');
-        t.state.filename = 'Entwurf.md';
+        t.state.filename = 'Entwurf.docx';
         t.request.mockResolvedValueOnce({ outcome: 'error', status: 403, code: 'READ_ONLY' });
         await t.c.save();
-        expect(t.state).toMatchObject({ page: 'unavailable', targetRejected: true, filename: 'Entwurf.md', format: 'md', openUrl: '' });
+        expect(t.state).toMatchObject({ page: 'unavailable', targetRejected: true, filename: 'Entwurf.docx', format: 'docx', openUrl: '' });
         expect(t.c.canSave()).toBe(false);
         t.request.mockResolvedValueOnce(folder(['b']));
         await t.c.navigate('b');
-        expect(t.state).toMatchObject({ page: 'browse', location: 'b', targetRejected: false, filename: 'Entwurf.md', format: 'md' });
+        expect(t.state).toMatchObject({ page: 'browse', location: 'b', targetRejected: false, filename: 'Entwurf.docx', format: 'docx' });
         t.request.mockResolvedValueOnce({ outcome: 'error', status: 403 });
         await t.c.save();
         expect(t.state).toMatchObject({ page: 'unavailable', targetRejected: false, openUrl: '' });

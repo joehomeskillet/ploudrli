@@ -2,7 +2,7 @@
 
 English · [Deutsch](../de/user-guide/companion-apps.md)
 
-On a phone or tablet, open the clinic's HTTPS address directly in its supported browser. Choose **Neue Aufnahme**. Use **Aufnehmen** if the browser has microphone permission, or **Datei hochladen** for an existing permitted audio file. Save the draft and check the receipt before submitting it to the writing service.
+On a phone or tablet, open the clinic's HTTPS address directly in its supported browser. Choose **Neue Aufnahme**. Use **Aufnehmen** if the browser has microphone permission, or **Datei hochladen** for an existing permitted audio file. Save the draft and check the receipt before submitting it to the writing service. Length, send status and a browser interruption are described under [Recording](recording.md#record-on-a-phone).
 
 For an approved dictation recorder, select **Verwaltung & Seiten → Dateien und Geräteimport** if your role permits it. The separate Windows importer reads approved sources and sends files through a registered import channel. A device or import entry does not identify the dictating person by itself. Report an unassigned import to the responsible operator.
 
@@ -25,6 +25,14 @@ For a dialog-only test, use a separate portable folder. When running the agent a
 Saving the address does not open a connection. The import service reads it at its next start. The setting is saved as `import-server.json` next to the executable. To reopen the dialog from PowerShell, run `.\Speakr-Import-win-x64-preview.exe --configure`.
 
 You can enter the address before registration. Confirm the destination again if the workstation is assigned a new identity. Before a transfer can succeed, your operator must register the agent, provide its client certificate and approve its source folders or devices.
+
+## What the import list shows
+
+Under **Dateien auf Geräten** (files on devices):
+
+- **Separate instructions.** Spoken instructions beside the dictation are not taken over. If you see «Separate Instruktionen (gesprochene Anweisungen neben dem Diktat): nicht unterstützt.», pass the instructions another way, for example in the title or to the writing service.
+- **Follow-up dictation.** When an already imported file has changed, the row names the earlier dictation: «Geänderte Datei. Es gibt ein früheres Diktat vom …». **Früheres Diktat öffnen** opens that predecessor. The new dictation does not replace the earlier one.
+- **End of recording removed.** If the device had marked the end of the recording and that mark was removed, the row shows the time and: «Das Aufnahmeende wurde wieder entfernt. Die Datei wird nicht mehr automatisch übernommen.» The file stays in the list. It is no longer taken over by itself as a finished dictation.
 
 The independent mobile companion apps listed by upstream are separate projects. The clinic browser workflow does not require them. The Windows importer is dedicated to file import. Audio capture, playback, text correction and review belong in the browser.
 

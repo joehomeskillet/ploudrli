@@ -81,7 +81,7 @@ def test_defaults_cover_every_action_with_unique_valid_chords() -> None:
     assert ACTIONS == (
         "record_toggle", "play_pause", "stop", "rewind", "forward", "speed_up",
         "speed_down", "undo", "redo", "insert_marker", "next_marker",
-        "previous_marker", "finish",
+        "previous_marker", "finish", "release_binding",
     )
     assert set(DEFAULTS) == set(ACTIONS)
     assert len(set(DEFAULTS.values())) == len(ACTIONS)
