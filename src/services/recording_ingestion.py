@@ -59,6 +59,7 @@ Assembly:
 
 import json
 import os
+import shutil
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, NamedTuple, Optional
@@ -367,12 +368,13 @@ class UploadProbe(NamedTuple):
     has_video: bool
 
 
-def probe_upload(*, filepath, original_filename, preserve_bytes=False):
+def probe_upload(*, filepath, original_filename, preserve_bytes=False, original_backup=None):
     """Probe the staged upload's codecs with ffprobe.
 
     A probe that fails leaves codec_info None and the FFProbeError in
     probe_error; a .webm, .weba, .mkv or .mka whose header is not at the front is
-    trimmed to it and probed again (#340).
+    trimmed to it and probed again (#340). When supplied, original_backup
+    receives the untouched bytes before the repair is attempted.
     """
     # Probe once and use shared conversion utility
     # Scale timeout based on file size — large files (especially MP4 with moov at end) need more time
@@ -396,6 +398,8 @@ def probe_upload(*, filepath, original_filename, preserve_bytes=False):
         # recordings). If so, trim to the real header and re-probe before we
         # fall through to a conversion that would just fail again.
         if not preserve_bytes and os.path.splitext(original_filename)[1].lower() in ('.webm', '.weba', '.mkv', '.mka'):
+            if original_backup is not None:
+                shutil.copyfile(filepath, original_backup)
             repaired_info = try_repair_malformed_webm(filepath, timeout=probe_timeout)
             if repaired_info is not None:
                 codec_info = repaired_info
@@ -890,6 +894,7 @@ def ingest(
     from src.clinic import recording_type, web_ingest
 
     filepath = None
+    original_backup = None
     try:
         requested_type = None
         if processing_source == web_ingest.WEB_SOURCE and 'recording_type' in form:
@@ -1044,8 +1049,12 @@ def ingest(
         if dictation.is_dictation:
             upload_probe = UploadProbe(None, None, False)
         else:
+            if processing_source == web_ingest.WEB_SOURCE and not join and original_path is None:
+                original_backup = f'{filepath}.original'
             upload_probe = probe_upload(filepath=filepath, original_filename=original_filename,
-                                        preserve_bytes=has_take_manifest)
+                                        preserve_bytes=has_take_manifest, original_backup=original_backup)
+            if original_backup and os.path.isfile(original_backup):
+                original_path = original_backup
         codec_info = upload_probe.codec_info
         has_video = upload_probe.has_video
 
@@ -1102,6 +1111,10 @@ def ingest(
         extracted_audio_limit_mb = conversion.extracted_audio_limit_mb
         conversion_deferred = conversion.conversion_deferred
         if conversion.convert_in_request:
+            # Conversion can also remux the staged recording in place.
+            if recorded_in_app and original_backup is not None and original_path is None:
+                shutil.copyfile(filepath, original_backup)
+                original_path = original_backup
             converted = convert_upload_in_request(
                 filepath,
                 original_filename=original_filename,
@@ -1479,3 +1492,6 @@ def ingest(
         _discard_staging(filepath)
         current_app.logger.error(f"Error during file upload: {loggable_error(e, filepath)}", exc_info=True)
         return jsonify(api_error('unexpected_error_upload')), 500
+    finally:
+        if original_backup is not None:
+            _discard_staging(original_backup)
