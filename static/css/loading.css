@@ -34,7 +34,7 @@
 
 .app-loading-text {
     color: var(--text-muted, #a0a0b0);
-    font-size: 14px;
+    font-size: var(--ui-font-control);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     letter-spacing: 0.5px;
 }
@@ -70,7 +70,7 @@ body.app-loading > *:not(.app-loading-overlay) {
 
 /* Light mode if explicitly set */
 body.light .app-loading-overlay {
-    background: #ffffff;
+    background: var(--ui-surface);
 }
 
 body.light .app-loading-spinner {

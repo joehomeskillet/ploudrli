@@ -11,7 +11,7 @@
     },
     "static/css/clinic-errors.css": {
       "raw-color-fn": 4,
-      "raw-font-size": 6,
+      "raw-font-size": 5,
       "raw-spacing": 2
     },
     "static/css/clinic-lists.css": {
@@ -33,10 +33,9 @@
       "raw-font-size": 201
     },
     "static/css/loading.css": {
-      "raw-hex": 7,
+      "raw-hex": 6,
       "raw-spacing": 2,
-      "raw-color-fn": 2,
-      "raw-font-size": 1
+      "raw-color-fn": 2
     },
     "static/css/phone.css": {
       "raw-hex": 7,
@@ -46,11 +45,11 @@
       "raw-radius": 10
     },
     "static/css/primitives.css": {
-      "raw-color-fn": 44,
-      "raw-radius": 9,
-      "raw-font-size": 26,
+      "raw-color-fn": 27,
+      "raw-radius": 3,
+      "raw-font-size": 23,
       "raw-hex": 4,
-      "raw-spacing": 22
+      "raw-spacing": 19
     },
     "static/css/queue.css": {
       "raw-color-fn": 3,
