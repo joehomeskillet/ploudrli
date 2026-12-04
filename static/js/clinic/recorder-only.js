@@ -1,11 +1,30 @@
 import { formatAudioDuration } from './worklist-ui.js';
 
-function openRecordingFacts(item, time) {
+const LIST_TIME_SOURCE = { recorded: 'Aufgenommen', created: 'Erstellt', imported: 'Importiert' };
+
+function openRecordingFacts(item, time, title) {
     const when = time && time !== '–' ? time : '';
     const ms = Number(item.duration_ms);
     const duration = Number.isFinite(ms) ? formatAudioDuration(Math.round(ms / 1000)) : '';
-    const facts = [when ? 'Uhrzeit ' + when : '', duration ? 'Dauer ' + duration : ''].filter(Boolean).join(' · ');
+    const titleClock = typeof title === 'string' ? (title.match(/(?:^|\s)(\d{2}:\d{2})\s*$/) || [])[1] : '';
+    // The title clock and the list time are the same minute, or two different moments.
+    // One clock stays once. Two clocks are named so 18:37 and 18:38 are not a contradiction.
+    let clock = when ? 'Uhrzeit ' + when : '';
+    if (when && titleClock === when) clock = '';
+    else if (when && titleClock) clock = 'Gestartet ' + titleClock + ' · ' + (LIST_TIME_SOURCE[item.time_source] || 'Uhrzeit') + ' ' + when;
+    const facts = [clock, duration ? 'Dauer ' + duration : ''].filter(Boolean).join(' · ');
     return { when, duration, facts };
+}
+
+export const OPEN_LIST_LOADING = 'Offene Aufnahmen werden geladen …';
+export const OPEN_LIST_EMPTY = 'Keine offenen Aufnahmen.';
+export const OPEN_LIST_FAILED = 'Offene Aufnahmen konnten nicht geladen werden.';
+
+export function openListMessage({ phase, count, blocked }) {
+    if (phase === 'error') return OPEN_LIST_FAILED;
+    if (phase === 'loading') return count || blocked ? '' : OPEN_LIST_LOADING;
+    if (!count && !blocked) return OPEN_LIST_EMPTY;
+    return '';
 }
 
 export function watchRecorderOnly(matchMedia, update) {
@@ -50,13 +69,15 @@ export async function loadOpenRecordings(client, userId, isCurrent) {
                 if (!Object.hasOwn(RECORDING_TYPES, recordingType)) return;
                 const day = formatDay(item.day);
                 const time = formatTime(item.sort_time);
-                const source = { recorded: 'Aufgenommen', created: 'Erstellt', imported: 'Importiert' }[item.time_source];
+                const source = LIST_TIME_SOURCE[item.time_source];
                 const stamp = time === '–' ? day : day + ' um ' + time;
                 const label = source ? source + ': ' + stamp : stamp;
-                const facts = openRecordingFacts(item, time);
+                const title = isPrivateRecordingType(recordingType)
+                    ? (item.own_title || RECORDING_TYPES[recordingType]) : '';
+                const facts = openRecordingFacts(item, time, title);
                 if (isPrivateRecordingType(recordingType)) {
                     rows.set(item.dictation_id, { id: item.dictation_id, recordingType,
-                        title: item.own_title || RECORDING_TYPES[recordingType], label, canSend: false,
+                        title, label, canSend: false,
                         saved: true, ...facts });
                     return;
                 }

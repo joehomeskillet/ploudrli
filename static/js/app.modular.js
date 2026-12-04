@@ -3092,19 +3092,29 @@ document.addEventListener('DOMContentLoaded', async () => {
                 if (!visible && isRecording.value && !isPaused.value) audioComposable.pauseRecording();
             });
             let openRecordingsRequest = 0;
+            const openListBlocked = () => clinicRecorderTake.value || clinicInterrupted.value
+                || Boolean(clinicOffline.value?.controller.state.drafts.length);
+            const setOpenListMessage = (phase) => {
+                clinicOpenRecordingMessage.value = clinicWorklist.recorderOnlyModule.openListMessage({
+                    phase, count: clinicOpenRecordings.value.length, blocked: openListBlocked(),
+                });
+            };
             watch([() => recorderOnly.value && currentView.value === 'clinic-recorder-home', clinicRecorderBusy], async ([visible, busy]) => {
                 const request = ++openRecordingsRequest;
-                if (!visible || busy) return;
+                if (!visible || busy) {
+                    if (clinicOpenRecordingMessage.value === clinicWorklist.recorderOnlyModule.OPEN_LIST_LOADING) setOpenListMessage('ready');
+                    return;
+                }
                 const isCurrent = () => request === openRecordingsRequest;
-                clinicOpenRecordingMessage.value = 'Offene Aufnahmen werden geladen …';
+                setOpenListMessage('loading');
                 try {
                     const rows = await clinicWorklist.recorderOnlyModule.loadOpenRecordings(
                         clinicWorklist.openRecordingsClient, clinicWorklist.user.id, isCurrent);
-                    if (!rows) return;
+                    if (!isCurrent() || !rows) return;
                     clinicOpenRecordings.value = rows;
-                    clinicOpenRecordingMessage.value = rows.length ? '' : 'Keine offenen Aufnahmen.';
+                    setOpenListMessage('ready');
                 } catch {
-                    if (isCurrent()) clinicOpenRecordingMessage.value = 'Offene Aufnahmen konnten nicht geladen werden.';
+                    if (isCurrent()) setOpenListMessage('error');
                 }
             }, { immediate: true, flush: 'post' });
             const openRecorderOnly = (target = null) => {
@@ -3133,12 +3143,12 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const offline = clinicOffline.value;
                 return offline?.controller.unlock(offline.getWrapped);
             };
-            const updateClinicTake = ({ open, busy, privateTake, recordingType }) => {
+            const updateClinicTake = ({ open, busy, privateTake, recordingType, canSend }) => {
                 const recorderOnlyTake = recorderOnly.value || (clinicCorrectionId.value && !clinicCorrectionVisible.value);
                 if (open && recorderOnlyTake) clinicRecorderTake.value = true;
                 if (!open) clinicRecorderTake.value = false;
                 clinicRecorderType.value = open ? recordingType : null;
-                clinicRecorderCanSend.value = open && !privateTake;
+                clinicRecorderCanSend.value = Boolean(open && canSend);
                 clinicRecorderBusy.value = busy && Boolean(recorderOnlyTake);
             };
             const clinicMicrophone = clinicRecorder ? {
