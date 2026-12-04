@@ -73,9 +73,9 @@ def _clean_uuid(value: object, what: str) -> str:
         raise dm.DeviceManagementError("invalid", what) from None
 
 
-def _audit_tx(event_name: str, **details) -> None:
+def _audit_tx(event_name: str, *, outcome: str = "success", **details) -> None:
     event = audit.record_in_tx(
-        event_name, actor_kind="session", actor_user_id=current_user.id, force=True, details=details,
+        event_name, actor_kind="session", actor_user_id=current_user.id, force=True, outcome=outcome, details=details,
     )
     if event is None:
         db.session.rollback()
@@ -307,13 +307,9 @@ def create_blueprint(master_secret: bytes) -> Blueprint:
             expected = body["expected_revision"]
             if type(expected) is not int or expected < 0:
                 return _error(400, "invalid")
-            existing = db.session.get(dm.ClinicDeviceSecret, device_id)
-            if (existing.revision if existing else 0) != expected:
-                return _error(409, "revision_conflict")
-        revision = dm.set_encryption_password(device_id, body["password"], current_user.id)
-        _audit_tx('admin.device.secret_set', device_id=device_id, kind="encryption")
+        _audit_tx('admin.device.secret_set', outcome="denied", device_id=device_id, kind="encryption")
         db.session.commit()
-        return jsonify(device_id=device_id, kind="encryption", secret_set=True, revision=revision)
+        return _error(403, "recording_encryption_disabled")
 
     @bp.get("/profiles")
     def list_profiles():

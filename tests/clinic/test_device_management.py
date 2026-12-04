@@ -3,7 +3,6 @@ import hmac
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from cryptography.fernet import Fernet
 from sqlalchemy import inspect
 from sqlalchemy.exc import IntegrityError
 
@@ -85,7 +84,7 @@ def test_additive_migration_and_machine_fingerprint_separation(dm):
     create_clinic_tables()
     create_clinic_tables()
     assert {"clinic_device", "clinic_device_station", "clinic_device_profile", "clinic_device_assignment",
-            "clinic_device_job", "clinic_firmware_package", "clinic_device_state", "clinic_device_secret"} <= set(
+            "clinic_device_job", "clinic_firmware_package", "clinic_device_state", "clinic_device_station_binding"} <= set(
         inspect(db.engine).get_table_names()
     )
     db.session.add(ClinicAgent(display_name="import", allowed_sources="[]", credential_fingerprint="a" * 64))
@@ -177,21 +176,16 @@ def test_lease_releases_job_and_rejects_old_result(dm, device):
     assert dm.finish_job(job.id, station.id, "claim-3", "result-3", "refused", now=now).status == "FAILED"
 
 
-def test_encryption_password_is_bound_and_stored_as_ciphertext(dm, device, people, monkeypatch, tmp_path):
+def test_encryption_on_and_password_fields_are_rejected(dm, device):
     row, _ = device
-    password = "SYNTH-encryption-password"
-    old_key = Fernet.generate_key()
-    key_file = tmp_path / "device-keys"
-    key_file.write_bytes(old_key)
-    monkeypatch.setenv("PLOUDRLI_DEVICE_SECRET_KEY_FILE", str(key_file))
-    assert dm.set_encryption_password(row.id, password, people[2], now=NOW) == 1
-    saved = db.session.get(dm.ClinicDeviceSecret, row.id)
-    assert password.encode() not in saved.ciphertext
-    key_file.write_bytes(Fernet.generate_key() + b"\n" + old_key)
-    assert dm.get_encryption_password(row.id) == password
-    saved.revision += 1
-    with pytest.raises(dm.DeviceManagementError, match="secret"):
-        dm.get_encryption_password(row.id)
+    on = {"recording_encryption": {"enabled": True}}
+    off = {"recording_encryption": {"enabled": False}}
+    with pytest.raises(dm.DeviceManagementError, match="recording_encryption"):
+        dm.enqueue_job(row.id, "apply_settings", desired_revision=1, expected_settings=on, now=NOW)
+    with pytest.raises(dm.DeviceManagementError, match="recording_encryption"):
+        dm.validate_settings({"recording_encryption": {"enabled": False, "password": "synthetic"}})
+    assert dm.validate_settings(on, reported=True) == on
+    assert dm.enqueue_job(row.id, "apply_settings", desired_revision=1, expected_settings=off, now=NOW).expected_settings == off
 
 
 def test_assignment_history_and_author_list(dm, device, people):

@@ -119,4 +119,6 @@ public static class JobOutcomes
     public const string Refused = "refused";
     public const string Failed = "failed";
     public const string Unknown = "unknown";
+    /// <summary>Client only, never sent: the server reports an open or unknown import; try again next cycle.</summary>
+    public const string Deferred = "deferred";
 }
