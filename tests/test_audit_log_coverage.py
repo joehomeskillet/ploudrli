@@ -406,3 +406,69 @@ def test_no_marker_reaches_a_row_or_a_fallback_line(created, tmp_path, monkeypat
     SystemSetting.set_setting('help_center_label', None, None, None)
     db.session.commit()
     assert AuditEvent.query.filter(AuditEvent.id > start).count() == len(rows)
+
+
+def test_device_admin_markers_never_reach_audit_rows_or_fallback(created, tmp_path, monkeypatch, caplog):
+    from cryptography.fernet import Fernet
+    from src.clinic import device_management as dm
+    from src.clinic.identity import ClinicAccountPolicy
+    from tests.clinic.clinic_support import csrf_header
+
+    key_file = tmp_path / 'device-keys'
+    key_file.write_bytes(Fernet.generate_key())
+    monkeypatch.setenv('PLOUDRLI_DEVICE_SECRET_KEY_FILE', str(key_file))
+
+    owner = make_user(created, prefix='dmown', is_admin=True)
+    assignee = make_user(created, prefix='dmasg')
+    db.session.add_all([
+        ClinicAccountPolicy(user_id=owner.id, status='active'),
+        ClinicAccountPolicy(user_id=assignee.id, status='active'),
+    ])
+    station = dm.ClinicDeviceStation(display_name=f'{MARK}-st', credential_fingerprint='33' * 32)
+    db.session.add(station)
+    db.session.flush()
+    device, _ = dm.record_state(
+        station.id, device_type='DPM8000', serial='SYNTH-AUD-1', adapter='simulator',
+        settings={}, capabilities={'power_saving': True},
+    )
+    db.session.commit()
+
+    client = client_for(owner)
+    headers = csrf_header(client)
+    base = f'/api/clinic/v1/admin/devices/{device.id}'
+    secret_pw = f'{MARK}-SecretPw!'
+    secrets = [MARK, secret_pw]
+    start = max_id()
+
+    try:
+        prof = client.post('/api/clinic/v1/admin/devices/profiles', headers=headers, json={
+            'name': f'{MARK} profile', 'device_type': 'DPM8000',
+            'settings': {'power_saving': {'standby_after_minutes': 5}},
+        })
+        assert prof.status_code == 201
+        profile_id = prof.get_json()['profile_id']
+        assert client.patch(f'/api/clinic/v1/admin/devices/stations/{station.id}', headers=headers, json={
+            'display_name': f'{MARK} station',
+        }).status_code == 200
+        assert client.patch(base, headers=headers, json={'label': f'{MARK} label', 'profile_id': profile_id}).status_code == 200
+        assert client.put(f'{base}/assignments', headers=headers, json={'kind': 'personal', 'user_ids': [assignee.id]}).status_code == 200
+        assert client.put(f'{base}/secret', headers=headers, json={'kind': 'encryption', 'password': secret_pw}).status_code == 200
+        job = client.post(f'{base}/jobs', headers=headers, json={'kind': 'apply_settings'})
+        assert job.status_code == 201
+        assert client.post(f"{base}/jobs/{job.get_json()['job_id']}/cancel", headers=headers).status_code == 200
+
+        rows = rows_after(start)
+        assert {'admin.device.changed', 'admin.device.assigned',
+                'admin.device.secret_set', 'admin.device.job_created'} <= {r.event for r in rows}
+        dump = json.dumps([dict(row.to_dict(), dedup_key=row.dedup_key) for row in rows])
+        for secret in secrets:
+            assert secret not in dump
+        str_values = [v for row in rows for v in (row.details or {}).values() if isinstance(v, str)]
+        assert all(re.fullmatch(r'[a-z0-9_.\- ]{1,40}', value) for value in str_values), str_values
+    finally:
+        db.session.rollback()
+        for model in (dm.ClinicDeviceJob, dm.ClinicDeviceSecret, dm.ClinicDeviceAssignment,
+                      dm.ClinicDeviceState, dm.ClinicDevice, dm.ClinicDeviceProfile, dm.ClinicDeviceStation):
+            model.query.delete(synchronize_session=False)
+        ClinicAccountPolicy.query.filter(ClinicAccountPolicy.user_id.in_([owner.id, assignee.id])).delete(synchronize_session=False)
+        db.session.commit()

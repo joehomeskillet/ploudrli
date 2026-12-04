@@ -1,0 +1,473 @@
+"""Browser-session administration and team-lead read view for Philips dictation devices."""
+
+from __future__ import annotations
+
+from uuid import UUID
+
+from flask import Blueprint, abort, current_app, jsonify, request, session
+from flask_login import current_user
+from flask_wtf.csrf import CSRFError, ValidationError, validate_csrf
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+
+from src.clinic import agent_channel, firmware_catalog, worklist_entries
+from src.clinic import device_admin_view as views
+from src.clinic import device_management as dm
+from src.clinic.admin_dictation_access import _is_active_site_admin
+from src.clinic.identity import ClinicAccountPolicy
+from src.database import db
+from src.services import audit
+
+PREFIX = "/api/clinic/v1/admin/devices"
+MAX_BODY_BYTES = 16 * 1024
+_READ_ENDPOINTS = frozenset({
+    "clinic_device_admin.list_devices",
+    "clinic_device_admin.get_device",
+    "clinic_device_admin.list_device_states",
+})
+_DEVICE_PATCH_FIELDS = frozenset({"label", "status", "profile_id", "import_root_id"})
+_STATION_PATCH_FIELDS = frozenset({"display_name", "enabled", "firmware_allowed"})
+_JOB_SETTINGS_FIELDS = frozenset({
+    "kind", "expected_revision", "settings", "desired_revision", "derive_author_list", "default_author",
+})
+_ERROR_STATUS = {
+    "invalid": 400, "forbidden": 403, "firmware_blocked": 403, "not_found": 404,
+    "conflict": 409, "revision_conflict": 409, "credential_already_registered": 409,
+    "unavailable": 503, "dependency_unavailable": 503,
+}
+
+
+def _error(status: int, code: str):
+    return jsonify(error=code.replace("_", " "), code=code), status
+
+
+def _body(*, allow_empty: bool = False) -> dict:
+    request.max_content_length = min(request.max_content_length or MAX_BODY_BYTES, MAX_BODY_BYTES)
+    raw = request.get_data()
+    if len(raw) > MAX_BODY_BYTES:
+        abort(413)
+    if allow_empty and not raw.strip():
+        return {}
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        raise dm.DeviceManagementError("invalid", "json object expected")
+    return body
+
+
+def _clean_text(value: object, what: str, max_len: int = 120) -> str:
+    if not isinstance(value, str):
+        raise dm.DeviceManagementError("invalid", what)
+    cleaned = value.strip()
+    if not 1 <= len(cleaned) <= max_len or not cleaned.isprintable():
+        raise dm.DeviceManagementError("invalid", what)
+    return cleaned
+
+
+def _clean_uuid(value: object, what: str) -> str:
+    if not isinstance(value, str):
+        raise dm.DeviceManagementError("invalid", what)
+    try:
+        return str(UUID(value))
+    except ValueError:
+        raise dm.DeviceManagementError("invalid", what) from None
+
+
+def _audit_tx(event_name: str, **details) -> None:
+    event = audit.record_in_tx(
+        event_name, actor_kind="session", actor_user_id=current_user.id, force=True, details=details,
+    )
+    if event is None:
+        db.session.rollback()
+        raise dm.DeviceManagementError("dependency_unavailable", "audit unavailable")
+
+
+def _require_visible_device(device_id: str) -> tuple[dm.ClinicDevice, bool]:
+    device = db.session.get(dm.ClinicDevice, device_id)
+    if device is None:
+        raise dm.DeviceManagementError("not_found", "device")
+    if _is_active_site_admin(db.session, current_user):
+        return device, False
+    visible_authors = views.visible_author_ids(current_user.id)
+    if not any(row.user_id in visible_authors for row in dm._assignments(device_id)):
+        raise dm.DeviceManagementError("forbidden", "device outside led pools")
+    return device, True
+
+
+def create_blueprint(master_secret: bytes) -> Blueprint:
+    bp = Blueprint("clinic_device_admin", __name__, url_prefix=PREFIX)
+
+    def _require_master_secret() -> bytes:
+        if not isinstance(master_secret, bytes) or len(master_secret) < 32:
+            raise dm.DeviceManagementError("dependency_unavailable", "master secret unavailable")
+        return master_secret
+
+    @bp.before_request
+    def require_access():
+        if not (current_user.is_authenticated and current_user.is_active
+                and session.get("_user_id") == current_user.get_id()):
+            return _error(401, "unauthenticated")
+        account = db.session.get(ClinicAccountPolicy, current_user.id)
+        if account is None or account.status != "active":
+            return _error(403, "forbidden")
+        if not _is_active_site_admin(db.session, current_user):
+            if request.endpoint not in _READ_ENDPOINTS or not worklist_entries._led_author_pools(current_user.id):
+                return _error(403, "forbidden")
+        if request.method in {"POST", "PUT", "PATCH", "DELETE"} and current_app.config.get("WTF_CSRF_ENABLED", True):
+            try:
+                validate_csrf(request.headers.get("X-CSRFToken") or request.headers.get("X-CSRF-Token"))
+            except ValidationError:
+                return _error(403, "csrf_failed")
+        return None
+
+    @bp.after_request
+    def prevent_caching(response):
+        response.cache_control.no_store = True
+        return response
+
+    @bp.errorhandler(413)
+    def too_large(_exc):
+        return _error(413, "payload_too_large")
+
+    @bp.errorhandler(CSRFError)
+    def csrf_failed(_exc):
+        return _error(403, "csrf_failed")
+
+    @bp.errorhandler(dm.DeviceManagementError)
+    def domain_error(exc):
+        return _error(_ERROR_STATUS.get(exc.code, 400), exc.code)
+
+    @bp.errorhandler(agent_channel.AgentChannelError)
+    def channel_error(exc):
+        return _error(_ERROR_STATUS.get(exc.code, 400), exc.code)
+
+    @bp.errorhandler(SQLAlchemyError)
+    def database_error(_exc):
+        db.session.rollback()
+        current_app.logger.error("Device administration: database error")
+        return _error(503, "dependency_unavailable")
+
+    @bp.get("")
+    def list_devices():
+        is_admin = _is_active_site_admin(db.session, current_user)
+        query = dm.ClinicDevice.query.order_by(dm.ClinicDevice.last_seen_at.desc(), dm.ClinicDevice.id)
+        if is_admin:
+            devices = query.all()
+        else:
+            authors = views.visible_author_ids(current_user.id)
+            visible_ids = {
+                did for (did,) in db.session.query(dm.ClinicDeviceAssignment.device_id).filter(
+                    dm.ClinicDeviceAssignment.valid_to.is_(None), dm.ClinicDeviceAssignment.user_id.in_(authors),
+                ).all()
+            } if authors else set()
+            devices = query.filter(dm.ClinicDevice.id.in_(visible_ids)).all() if visible_ids else []
+        items = views.build_device_items(devices, read_only=not is_admin)
+        return jsonify(items=items, count=len(items), read_only=not is_admin)
+
+    @bp.get("/<uuid:device_id>")
+    def get_device(device_id):
+        device, read_only = _require_visible_device(str(device_id))
+        return jsonify(views.build_device_detail(device, read_only=read_only))
+
+    @bp.get("/<uuid:device_id>/states")
+    def list_device_states(device_id):
+        device_id = str(device_id)
+        _require_visible_device(device_id)
+        try:
+            limit = int(request.args.get("limit", 20))
+        except ValueError:
+            raise dm.DeviceManagementError("invalid", "limit") from None
+        if not 1 <= limit <= 100:
+            raise dm.DeviceManagementError("invalid", "limit")
+        rows = dm.ClinicDeviceState.query.filter_by(device_id=device_id).order_by(
+            dm.ClinicDeviceState.reported_at.desc(), dm.ClinicDeviceState.id.desc()).limit(limit).all()
+        items = [views.serialize_state(row) for row in rows]
+        return jsonify(items=items, count=len(items))
+
+    @bp.patch("/<uuid:device_id>")
+    def update_device(device_id):
+        device_id = str(device_id)
+        body = _body()
+        if not body or body.keys() - _DEVICE_PATCH_FIELDS:
+            return _error(400, "invalid")
+        device = dm._lock_device(device_id)
+        changed: list[str] = []
+        if "label" in body:
+            label = None if body["label"] is None else _clean_text(body["label"], "label")
+            if device.label != label:
+                device.label = label
+                changed.append("label")
+        if "status" in body:
+            if body["status"] not in ("active", "retired", "lost"):
+                return _error(400, "invalid")
+            if device.status != body["status"]:
+                device.status = body["status"]
+                changed.append("status")
+        if "profile_id" in body:
+            pid = None if body["profile_id"] is None else _clean_uuid(body["profile_id"], "profile_id")
+            if pid is not None:
+                profile = db.session.get(dm.ClinicDeviceProfile, pid)
+                if profile is None:
+                    return _error(404, "not_found")
+                if profile.device_type != device.device_type:
+                    return _error(400, "invalid")
+            if device.profile_id != pid:
+                device.profile_id = pid
+                changed.append("profile_id")
+        if "import_root_id" in body:
+            rid = None if body["import_root_id"] is None else agent_channel.clean_id(body["import_root_id"], "import_root_id")
+            if rid is not None and len(rid) > 128:
+                return _error(400, "invalid")
+            if device.import_root_id != rid:
+                device.import_root_id = rid
+                changed.append("import_root_id")
+        if changed:
+            _audit_tx('admin.device.changed', fields=sorted(changed))
+        db.session.commit()
+        return jsonify(views.build_device_items([device], read_only=False)[0])
+
+    @bp.put("/<uuid:device_id>/assignments")
+    def set_assignments(device_id):
+        device_id = str(device_id)
+        body = _body()
+        if body.keys() != {"kind", "user_ids"} or not isinstance(body["user_ids"], list):
+            return _error(400, "invalid")
+        kind, user_ids = body["kind"], body["user_ids"]
+        if user_ids and any(
+            r.status != "active"
+            for r in ClinicAccountPolicy.query.filter(ClinicAccountPolicy.user_id.in_(user_ids)).all()
+        ):
+            return _error(400, "invalid")
+        dm._lock_device(device_id)
+        old_ids = sorted(row.user_id for row in dm._assignments(device_id))
+        new_ids = sorted(user_ids)
+        rows = dm.replace_assignments(device_id, user_ids, kind, current_user.id)
+        _audit_tx(
+            'admin.device.assigned', device_id=device_id, kind=kind,
+            old=old_ids if len(old_ids) <= 20 else len(old_ids),
+            new=new_ids if len(new_ids) <= 20 else len(new_ids),
+        )
+        db.session.commit()
+        names = views.user_names({row.user_id for row in rows})
+        return jsonify(device_id=device_id, kind=kind, assignments=views.serialize_assignments(rows, names))
+
+    @bp.put("/<uuid:device_id>/secret")
+    def set_secret(device_id):
+        device_id = str(device_id)
+        body = _body()
+        if body.keys() - {"kind", "password", "expected_revision"} or {"kind", "password"} - body.keys():
+            return _error(400, "invalid")
+        if body["kind"] != "encryption":
+            return _error(400, "invalid")
+        dm._lock_device(device_id)
+        if "expected_revision" in body:
+            expected = body["expected_revision"]
+            if type(expected) is not int or expected < 0:
+                return _error(400, "invalid")
+            existing = db.session.get(dm.ClinicDeviceSecret, device_id)
+            if (existing.revision if existing else 0) != expected:
+                return _error(409, "revision_conflict")
+        revision = dm.set_encryption_password(device_id, body["password"], current_user.id)
+        _audit_tx('admin.device.secret_set', device_id=device_id, kind="encryption")
+        db.session.commit()
+        return jsonify(device_id=device_id, kind="encryption", secret_set=True, revision=revision)
+
+    @bp.get("/profiles")
+    def list_profiles():
+        rows = dm.ClinicDeviceProfile.query.order_by(
+            dm.ClinicDeviceProfile.device_type, dm.ClinicDeviceProfile.name, dm.ClinicDeviceProfile.id).all()
+        items = [views.serialize_profile(row) for row in rows]
+        return jsonify(items=items, count=len(items))
+
+    @bp.post("/profiles")
+    def create_profile():
+        body = _body()
+        if body.keys() != {"name", "device_type", "settings"}:
+            return _error(400, "invalid")
+        device_type = firmware_catalog.normalize_device_type(body["device_type"])
+        if device_type is None:
+            return _error(400, "invalid")
+        profile = dm.ClinicDeviceProfile(
+            name=_clean_text(body["name"], "profile name"), device_type=device_type,
+            settings=dm.validate_settings(body["settings"]), revision=1, updated_by=current_user.id,
+        )
+        db.session.add(profile)
+        db.session.flush()
+        _audit_tx('admin.device.changed', fields=["profile_created"])
+        db.session.commit()
+        return jsonify(views.serialize_profile(profile)), 201
+
+    @bp.put("/profiles/<uuid:profile_id>")
+    def update_profile(profile_id):
+        profile_id = str(profile_id)
+        body = _body()
+        if body.keys() - {"expected_revision", "name", "settings"} or "expected_revision" not in body or not (
+            body.keys() & {"name", "settings"}
+        ):
+            return _error(400, "invalid")
+        expected_revision = body["expected_revision"]
+        if type(expected_revision) is not int or expected_revision < 1:
+            return _error(400, "invalid")
+        if db.session.get(dm.ClinicDeviceProfile, profile_id) is None:
+            return _error(404, "not_found")
+        updates: dict = {
+            dm.ClinicDeviceProfile.revision: dm.ClinicDeviceProfile.revision + 1,
+            dm.ClinicDeviceProfile.updated_by: current_user.id,
+            dm.ClinicDeviceProfile.updated_at: dm.utcnow(),
+        }
+        changed: list[str] = []
+        if "name" in body:
+            updates[dm.ClinicDeviceProfile.name] = _clean_text(body["name"], "profile name")
+            changed.append("profile_name")
+        if "settings" in body:
+            updates[dm.ClinicDeviceProfile.settings] = dm.validate_settings(body["settings"])
+            changed.append("profile_settings")
+        if dm.ClinicDeviceProfile.query.filter_by(id=profile_id, revision=expected_revision).update(
+            updates, synchronize_session=False,
+        ) != 1:
+            db.session.rollback()
+            return _error(409, "revision_conflict")
+        _audit_tx('admin.device.changed', fields=sorted(changed))
+        db.session.commit()
+        return jsonify(views.serialize_profile(db.session.get(dm.ClinicDeviceProfile, profile_id, populate_existing=True)))
+
+    @bp.post("/<uuid:device_id>/jobs")
+    def create_job(device_id):
+        device_id = str(device_id)
+        body = _body()
+        kind = body.get("kind")
+        if kind == "update_firmware":
+            return _error(403, "firmware_blocked")
+        if kind not in ("read_state", "apply_settings"):
+            return _error(400, "invalid")
+        device = dm._lock_device(device_id)
+        existing_live = dm._jobs(device_id).filter_by(kind=kind).filter(dm._LIVE).one_or_none()
+        existing_id = existing_live.id if existing_live else None
+        if kind == "read_state":
+            if body.keys() != {"kind"}:
+                return _error(400, "invalid")
+            job = dm.enqueue_job(device_id, "read_state", created_by=current_user.id)
+        else:
+            if body.keys() - _JOB_SETTINGS_FIELDS:
+                return _error(400, "invalid")
+            profile = db.session.get(dm.ClinicDeviceProfile, device.profile_id) if device.profile_id else None
+            if "expected_revision" in body:
+                expected_rev = body["expected_revision"]
+                if type(expected_rev) is not int or expected_rev < 1:
+                    return _error(400, "invalid")
+                if profile is None or profile.revision != expected_rev:
+                    return _error(409, "revision_conflict")
+            settings = body["settings"] if "settings" in body else (dict(profile.settings) if profile else None)
+            desired = body["desired_revision"] if "desired_revision" in body else (profile.revision if profile else None)
+            if settings is None or type(desired) is not int or desired <= 0:
+                return _error(400, "invalid")
+            if body.get("derive_author_list") is True:
+                default_author = body.get("default_author")
+                if default_author is not None and not isinstance(default_author, str):
+                    return _error(400, "invalid")
+                settings = {**settings, "author_list": dm.derive_author_list(device_id, default=default_author)}
+            elif "derive_author_list" in body and type(body["derive_author_list"]) is not bool:
+                return _error(400, "invalid")
+            dm.validate_settings(settings)
+            job = dm.enqueue_job(device_id, "apply_settings", desired_revision=desired,
+                                 expected_settings=settings, created_by=current_user.id)
+        created_new = job.id != existing_id
+        if created_new:
+            _audit_tx('admin.device.job_created', device_id=device_id, kind=job.kind,
+                      desired_revision=job.desired_revision)
+        db.session.commit()
+        return jsonify(views.serialize_job(job)), (201 if created_new else 200)
+
+    @bp.post("/<uuid:device_id>/jobs/<uuid:job_id>/cancel")
+    def cancel_job(device_id, job_id):
+        device_id, job_id = str(device_id), str(job_id)
+        _body(allow_empty=True)
+        now = dm.utcnow()
+        job, _ = dm._locked_job(job_id)
+        if job.device_id != device_id:
+            return _error(404, "not_found")
+        dm._refresh_job(job, now)
+        if job.status not in ("OPEN", "CLAIMED"):
+            db.session.rollback()
+            return _error(409, "conflict")
+        job.status, job.finished_at = "CANCELLED", now
+        _audit_tx('admin.device.changed', fields=["job_cancelled"])
+        db.session.commit()
+        return jsonify(views.serialize_job(job))
+
+    @bp.get("/stations")
+    def list_stations():
+        rows = dm.ClinicDeviceStation.query.order_by(
+            dm.ClinicDeviceStation.display_name, dm.ClinicDeviceStation.id).all()
+        items = [views.serialize_station(row) for row in rows]
+        return jsonify(items=items, count=len(items))
+
+    @bp.post("/stations")
+    def register_station():
+        secret = _require_master_secret()
+        body = _body()
+        if body.keys() - {"display_name", "credential_fingerprint", "firmware_allowed"} or {
+            "display_name", "credential_fingerprint",
+        } - body.keys():
+            return _error(400, "invalid")
+        firmware_allowed = body.get("firmware_allowed", False)
+        if type(firmware_allowed) is not bool:
+            return _error(400, "invalid")
+        station = dm.ClinicDeviceStation(
+            display_name=_clean_text(body["display_name"], "display_name"),
+            credential_fingerprint=agent_channel._fingerprint(body["credential_fingerprint"]),
+            firmware_allowed=firmware_allowed,
+        )
+        db.session.add(station)
+        try:
+            db.session.flush()
+        except IntegrityError:
+            db.session.rollback()
+            return _error(409, "credential_already_registered")
+        key_hex = dm.derive_station_key(secret, station.id, station.key_version).hex()
+        _audit_tx('admin.device.changed', fields=["station_registered"])
+        db.session.commit()
+        return jsonify({**views.serialize_station(station), "signing_key_hex": key_hex}), 201
+
+    @bp.patch("/stations/<uuid:station_id>")
+    def update_station(station_id):
+        body = _body()
+        if not body or body.keys() - _STATION_PATCH_FIELDS:
+            return _error(400, "invalid")
+        station = db.session.get(dm.ClinicDeviceStation, str(station_id), with_for_update=True, populate_existing=True)
+        if station is None:
+            return _error(404, "not_found")
+        changed: list[str] = []
+        if "display_name" in body:
+            name = _clean_text(body["display_name"], "display_name")
+            if station.display_name != name:
+                station.display_name = name
+                changed.append("station_display_name")
+        for field in ("enabled", "firmware_allowed"):
+            if field in body:
+                if type(body[field]) is not bool:
+                    return _error(400, "invalid")
+                if getattr(station, field) != body[field]:
+                    setattr(station, field, body[field])
+                    changed.append(f"station_{field}")
+        if changed:
+            _audit_tx('admin.device.changed', fields=sorted(changed))
+        db.session.commit()
+        return jsonify(views.serialize_station(station))
+
+    @bp.post("/stations/<uuid:station_id>/rotate-key")
+    def rotate_station_key(station_id):
+        secret = _require_master_secret()
+        _body(allow_empty=True)
+        station_id = str(station_id)
+        station = db.session.get(dm.ClinicDeviceStation, station_id, with_for_update=True, populate_existing=True)
+        if station is None:
+            return _error(404, "not_found")
+        station.key_version += 1
+        for job in dm.ClinicDeviceJob.query.filter_by(station_id=station_id, status="CLAIMED").all():
+            job.status = "OPEN"
+            job.claimed_at = job.lease_until = job.before_state_id = None
+        key_hex = dm.derive_station_key(secret, station.id, station.key_version).hex()
+        _audit_tx('admin.device.changed', fields=["station_signing_key"])
+        db.session.commit()
+        return jsonify(station_id=station.id, key_version=station.key_version, signing_key_hex=key_hex)
+
+    return bp
