@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from src.clinic.decoder import detect_container
 
 KIND_AUDIO = "audio"
-AUDIO_EXTENSIONS = (".wav", ".mp3", ".m4a", ".ogg", ".opus", ".flac", ".dss", ".ds2")
+AUDIO_EXTENSIONS = (".wav", ".mp3", ".m4a", ".ogg", ".opus", ".flac", ".dss", ".ds2", ".amr")
 
 _SHA256 = re.compile(r"[0-9a-fA-F]{64}")
 _DECODER_EXTENSIONS = (".wav", ".mp3", ".dss", ".ds2")
@@ -97,6 +97,9 @@ def _valid_name(name: str, display_name: str) -> bool:
 
 
 def _matches(extension: str, head: bytes) -> bool:
+    # NB and WB share the .amr name; the header, not the extension, distinguishes them.
+    if extension == ".amr":
+        return detect_container(head) in {"amr-nb", "amr-wb"}
     if extension in _DECODER_EXTENSIONS:
         return detect_container(head) == extension[1:]
     if extension == ".m4a":

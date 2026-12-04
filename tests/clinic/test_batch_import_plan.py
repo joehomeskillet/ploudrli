@@ -32,6 +32,8 @@ def _item(name: str, data: bytes, *, uppercase_digest: bool = False) -> BatchIte
         ("diktat.opus", b"OggS"),
         ("diktat.opus", b"\x1a\x45\xdf\xa3"),
         ("diktat.flac", b"fLaC"),
+        ("diktat.amr", b"#!AMR\n"),
+        ("Diktat.AMR", b"#!AMR-WB\n"),
     ],
 )
 def test_classifies_audio_by_matching_signature(name: str, head: bytes) -> None:
@@ -69,6 +71,9 @@ def test_rejects_documents_even_with_matching_headers(name: str, head: bytes) ->
         ("diktat.flac", b"OggS"),
         ("diktat.dss", b"\x03ds2"),
         ("diktat.m4a", b"ftypM4A "),
+        ("diktat.amr", b"RIFF\x24\x00\x00\x00WAVE"),
+        ("diktat.wav", b"#!AMR\n"),
+        ("diktat.wav", b"#!AMR-WB\n"),
     ],
 )
 def test_rejects_type_mismatches(name: str, head: bytes) -> None:
