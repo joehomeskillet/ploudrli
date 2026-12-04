@@ -40,6 +40,12 @@ $PackagePolicyJson = @'
     "self_contained": false,
     "no_restore": true,
     "max_attempts": 3
+  },
+  "device_service": {
+    "worker_project": "apps/windows-import/device/src/Ploudrli.DeviceService/Ploudrli.DeviceService.csproj",
+    "service_name": "PloudrliDeviceService",
+    "start_mode": "Disabled",
+    "enabled_by_default": false
   }
 }
 '@
@@ -223,6 +229,13 @@ if ($PublishLayout) {
     $published = Invoke-PinnedPublish $ProjectPath $OutputDirectory $useVersion
     $attempts = @($published.attempts)
     if (-not $published.ok) { Write-Failure 'publish-failed' 4 $attempts $null }
+    $deviceProject = Join-Path $RepoRoot ($script:Policy.device_service.worker_project -replace '/', '\')
+    $deviceOut = Join-Path $OutputDirectory 'device-service'
+    $devicePublished = Invoke-PinnedPublish $deviceProject $deviceOut $useVersion
+    $attempts = @($attempts) + @($devicePublished.attempts)
+    if (-not $devicePublished.ok) { Write-Failure 'publish-failed' 4 $attempts $null }
+    $disabled = "service_name=$($script:Policy.device_service.service_name)`nstart_mode=$($script:Policy.device_service.start_mode)`nenabled_by_default=false`n"
+    Write-Utf8 (Join-Path $deviceOut 'START-DISABLED.txt') $disabled
 }
 
 $markerName = [string]$script:Policy.unsigned_marker + '.txt'
