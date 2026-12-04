@@ -37,6 +37,15 @@
   --ui-space-10: 40px;
   --ui-space-12: 48px;
   --ui-space-16: 64px;
+  /* rem twins of the px tokens: these distances and sizes grow with the browser font size. */
+  --ui-space-2-scalable: .5rem;
+  --ui-space-3-scalable: .75rem;
+  --ui-space-4-scalable: 1rem;
+  --ui-space-6-scalable: 1.5rem;
+  --ui-space-8-scalable: 2rem;
+  --ui-space-12-scalable: 3rem;
+  --ui-font-body-scalable: 1rem;
+  --ui-font-h2-scalable: 1.125rem;
   --ui-radius-xs: 4px;
   --ui-input-border-strong: #73898C;
   --ui-label-min: 12px;
