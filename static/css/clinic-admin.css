@@ -620,7 +620,7 @@
 .cadm .v8-admin-page .head-actions .primary:hover,
 .cadm .cadm-list .cadm-pagehead .btn--primary:hover,
 .cadm .v8-admin-page .cadm-form__actions .btn--primary:hover { background: var(--brand2); }
-.cadm .clinic-users-view :is(.head-actions .primary, .cadm-form__actions .btn--primary) {
+.cadm .clinic-users-view :is(.head-actions .btn--primary, .cadm-form__actions .btn--primary) {
     --ink: var(--brand-accent);
     --v8-on-ink: var(--ui-on-accent);
     --brand2: var(--v8-accent-hover);

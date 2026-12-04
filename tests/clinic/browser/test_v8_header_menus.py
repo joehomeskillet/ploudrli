@@ -89,7 +89,13 @@ def test_header_menus(browser, app_base, role_states, commit, path, role, size, 
         assert header.locator("[data-user-menu-toggle]").evaluate(
             "el => { const s = getComputedStyle(el); return s.borderTopWidth === '0px' && s.borderRadius === '50%' || parseFloat(s.borderTopLeftRadius) >= 22; }")
         if path != "/":
-            expect(nav.locator("[aria-current]")).to_have_count(0)
+            current = nav.locator("[aria-current]")
+            if path == "/admin":
+                expect(current).to_have_count(1)
+                expect(current).to_have_attribute("aria-current", "page")
+                expect(current).to_have_accessible_name("Administration")
+            else:
+                expect(current).to_have_count(0)
             expect(nav.get_by_role("link", name="Aufnahmen")).to_have_attribute("href", "/#/aufnahmen")
             expect(nav.get_by_role("link", name="Arbeitsliste")).to_have_attribute("href", "/#/arbeitsliste")
 

@@ -46,11 +46,13 @@ def test_admin_links_author_pool_to_staff_pool(browser, app_base, role_states):
         page = context.new_page()
         page.goto(app_base + "/admin#/diktierende")
         view = page.get_by_test_id("clinic-authors-view")
-        expect(view.get_by_test_id("author-pool-create")).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
+        view.locator('button[aria-controls="authors-create"]').click()
+        create = view.get_by_test_id("author-pool-create")
+        expect(create).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
 
-        view.get_by_label("Name des neuen Autorenpools").fill(POOL_A)
+        create.get_by_label("Name des neuen Autorenpools").fill(POOL_A)
         with page.expect_response(lambda r: r.url.endswith("/pool-admin/pools") and r.request.method == "POST") as made:
-            view.get_by_role("button", name="Anlegen", exact=True).click()
+            create.get_by_role("button", name="Anlegen", exact=True).click()
         assert made.value.status == 201
         # No link yet, whatever the memberships are.
         routes = _card(view, POOL_A).get_by_test_id("author-pool-routes")

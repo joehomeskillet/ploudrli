@@ -16,10 +16,18 @@ ALPHA, BETA = "author-v860", "typist-v860"
 SHOTS = os.environ.get("P097_ARTIFACTS")
 
 
+def _open_create(view):
+    panel = view.get_by_test_id("author-pool-create")
+    if not panel.is_visible():
+        view.locator('button[aria-controls="authors-create"]').click()
+    return panel
+
+
 def _create(view, name):
-    view.get_by_label("Name des neuen Autorenpools").fill(name)
+    panel = _open_create(view)
+    panel.get_by_label("Name des neuen Autorenpools").fill(name)
     with view.page.expect_response(lambda r: r.url.endswith("/pool-admin/pools") and r.request.method == "POST") as sent:
-        view.get_by_role("button", name="Anlegen", exact=True).click()
+        panel.get_by_role("button", name="Anlegen", exact=True).click()
     return sent.value
 
 
@@ -45,7 +53,7 @@ def _shoot(browser, state, base, label):
                 context.add_init_script(support.theme_init_script(theme))
                 page = context.new_page()
                 page.goto(base + "/admin#/diktierende")
-                expect(page.get_by_test_id("author-pool-create")).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
+                expect(_open_create(page.get_by_test_id("clinic-authors-view"))).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
                 assert page.locator("html").evaluate("(el) => el.classList.contains('dark')") == (theme == "dark")
                 page.screenshot(path=str(out / f"authors-{label}-{size}-{theme}.png"), full_page=True)
                 if label == "rows":
@@ -90,7 +98,7 @@ def _check_pool_links(browser, base, state):
         assert alpha.get_by_role("cell").evaluate_all("cells => cells.every(cell => getComputedStyle(cell, '::before').content === 'none')")
         action_a = alpha.get_by_role("button", name=f"Zum Autorenpool: {POOL_A}")
         action_b = alpha.get_by_role("button", name=f"Zum Autorenpool: {POOL_B}")
-        search = page.get_by_role("searchbox", name="Suche")
+        search = page.get_by_test_id("clinic-authors-view").get_by_role("searchbox", name="Suche", exact=True)
         search.focus()
         for next_control in (
             page.get_by_role("combobox", name="Autorenpools"),
@@ -123,7 +131,7 @@ def _admin_creates_pools_and_assigns_members(browser, app_base, role_states):
         page = context.new_page()
         page.goto(app_base + "/admin#/diktierende")
         view = page.get_by_test_id("clinic-authors-view")
-        expect(view.get_by_test_id("author-pool-create")).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
+        expect(_open_create(view)).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
 
         for name in (POOL_A, POOL_B):
             assert _create(view, name).status == 201
@@ -192,7 +200,7 @@ def test_empty_state_has_create_form(browser, tmp_path):
             page = context.new_page()
             page.goto(base + "/admin#/diktierende")
             view = page.get_by_test_id("clinic-authors-view")
-            expect(view.get_by_test_id("author-pool-create")).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
+            expect(_open_create(view)).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
             expect(view.get_by_role("status").filter(has_text="Keine Diktierenden. Ordnen Sie ein Konto einem Autorenpool zu.")).to_be_visible()
             assert _create(view, POOL_A).status == 201
             expect(view.get_by_test_id("author-pool-cards").get_by_role("region", name=POOL_A, exact=True)).to_be_visible()
