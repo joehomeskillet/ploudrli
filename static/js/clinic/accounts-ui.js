@@ -41,9 +41,12 @@ export const LABELS = Object.freeze({
     edit: 'Bearbeiten',
     disable: 'Deaktivieren',
     reactivate: 'Reaktivieren',
-    recovery: 'Passwort',
+    recovery: 'Neues Passwort',
     recoveryHint: 'Einmalcode für das Passwort ausstellen',
-    created: (username) => `Konto «${username}» angelegt. Nächster Schritt: In der Zeile von «${username}» «Passwort» wählen `
+    recoveryConfirm: 'Einmalcode ausstellen',
+    recoveryQuestion: (username, signsOut) => `Neuen Einmalcode für «${username}» ausstellen?`
+        + (signsOut ? ' Die Person wird abgemeldet und muss ein neues Passwort setzen.' : ''),
+    created: (username) => `Konto «${username}» angelegt. Nächster Schritt: In der Zeile von «${username}» «Neues Passwort» wählen `
         + 'und den Einmalcode der Person weitergeben. Damit aktiviert sie ihr Konto auf der Anmeldeseite mit «Konto aktivieren».',
     recoveryCode: 'Dieser Einmalcode wird nur einmal angezeigt.',
     dismissCode: 'Code ausblenden',
@@ -496,6 +499,18 @@ export const AccountsAdminPanel = {
             })) return false;
             return this.controller.setStatus(id, status);
         },
+        async newPassword(id) {
+            const row = this.rows.find((account) => account.id === id);
+            if (!row) return false;
+            // An admin account is refused without a request, so there is nothing to ask.
+            if (!row.is_admin && !await confirmDialog({
+                title: LABELS.recovery,
+                message: LABELS.recoveryQuestion(row.username, row.status === 'active'),
+                confirmLabel: LABELS.recoveryConfirm,
+                cancelLabel: LABELS.cancel,
+            })) return false;
+            return this.controller.issueRecovery(id);
+        },
         policyLabel(policy) { return LABELS.policies[policy || MISSING_POLICY_FILTER] || policy; },
         seen(value) { return value ? new Date(value).toLocaleString('de-CH') : 'Noch nie'; },
     },
@@ -578,7 +593,7 @@ export const AccountsAdminPanel = {
               <button type="button" class="btn btn--sm btn--ghost" :disabled="s.busy" :title="labels.edit" :aria-label="labels.edit + ': ' + a.username" @click="openEditor($event, a.id)">{{ labels.edit }}</button>
               <button type="button" class="btn btn--sm btn--ghost" v-if="a.status === 'active'" :disabled="s.busy" :title="labels.disable" :aria-label="labels.disable + ': ' + a.username" @click="changeStatus(a.id, 'disabled')">{{ labels.disable }}</button>
               <button type="button" class="btn btn--sm btn--ghost" v-if="a.status === 'disabled'" :disabled="s.busy" :title="labels.reactivate" :aria-label="labels.reactivate + ': ' + a.username" @click="changeStatus(a.id, 'active')">{{ labels.reactivate }}</button>
-              <button type="button" class="btn btn--sm btn--ghost" :disabled="s.busy" :title="labels.recoveryHint" :aria-label="labels.recovery + ': ' + a.username" @click="controller.issueRecovery(a.id)">{{ labels.recovery }}</button>
+              <button type="button" class="btn btn--sm btn--ghost" :disabled="s.busy" :title="labels.recoveryHint" :aria-label="labels.recovery + ': ' + a.username" @click="newPassword(a.id)">{{ labels.recovery }}</button>
             </span>
           </td>
         </tr>
