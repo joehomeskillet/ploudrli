@@ -245,6 +245,7 @@
 }
 .cadm-table tbody tr + tr { border-top: var(--border-hairline) solid var(--border-primary); }
 .cadm-table tbody tr:hover { background: var(--bg-tertiary); }
+.cadm-account-table tbody tr { scroll-margin-block: var(--ui-space-2); }
 .cadm-table tbody th { font-weight: 600; color: var(--text-primary); }
 .cadm-table td { color: var(--text-secondary); overflow-wrap: break-word; }
 .cadm-table .cadm-col-actions { width: 1%; white-space: nowrap; text-align: right; }

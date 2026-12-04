@@ -219,9 +219,11 @@ def test_private_owner_downloads_markdown_and_word(browser, document_base, state
         doc = view.get_by_test_id("dictation-document")
         expect(doc.get_by_role("heading", name="Word-Dokument «Sitzung»", exact=True)).to_be_visible()
         _fill_and_save(page, SESSION_TEXT, 1)
-        # Once a Word document exists, «Word herunterladen» is the primary action.
+        # DD-11: editing the saved document is primary, while downloads remain secondary.
         expect(text_download).not_to_have_class(re.compile(r"\bprimary\b"))
-        expect(doc.get_by_test_id("document-word")).to_have_class(re.compile(r"\bprimary\b"))
+        expect(doc.get_by_role("button", name="Dokument bearbeiten", exact=True)).to_have_class(
+            re.compile(r"\bprimary\b"))
+        expect(doc.get_by_test_id("document-word")).not_to_have_class(re.compile(r"\bprimary\b"))
         expect(doc.get_by_test_id("document-view").get_by_role("heading", name="Vereinbarungen")).to_be_visible()
         expect(doc.get_by_role("button", name="Senden")).to_have_count(0)
         _shot(page, "private-ready")

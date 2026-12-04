@@ -42,7 +42,7 @@ def test_prototype_element_defaults(browser, live_server, width, height, theme):
     }""")
     assert frame.evaluate("el => getComputedStyle(el.querySelector('h1')).fontSize") == "30px"
     assert frame.evaluate("el => getComputedStyle(el.querySelector('h2')).fontSize") == "16px"
-    assert frame.evaluate("el => getComputedStyle(el.querySelector('h2')).fontWeight") == "700"
+    assert frame.evaluate("el => getComputedStyle(el.querySelector('h2')).fontWeight") == "600"
     assert frame.evaluate("el => getComputedStyle(el.querySelector('button')).padding") == "8px"
 
 

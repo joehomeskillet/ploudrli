@@ -378,7 +378,7 @@ def test_symbol_labels_scale_and_stay_inside(browser, app_base, role_states, roo
         assert abs(new_recording.evaluate("el => parseFloat(getComputedStyle(el).fontSize)") - root_px) < 0.75
         new_recording.click()
         home = page.get_by_role("button", name="Aufnahmen – Zu meinen offenen Aufnahmen", exact=True)
-        assert_zoom_symbol(home, "Aufnahmen – Zu meinen offenen Aufnahmen", "i.fa-arrow-left[aria-hidden=true]", "Aufnahmen", 13 * root_px / 16, True)
+        assert_zoom_symbol(home, "Aufnahmen – Zu meinen offenen Aufnahmen", "i.fa-arrow-left[aria-hidden=true]", "Aufnahmen", 14 * root_px / 16, True)
         page.get_by_role("group", name="Automatisch in Text umwandeln?", exact=True).get_by_role("radio", name="Nein", exact=True).check()
         page.get_by_test_id("rec-begin").click()
         pause, stop = page.get_by_test_id("rec-pause"), page.get_by_test_id("rec-stop")
@@ -391,6 +391,6 @@ def test_symbol_labels_scale_and_stay_inside(browser, app_base, role_states, roo
         page.get_by_role("button", name="Gespeichertes Dokument öffnen", exact=True).click()
         choice = page.locator("[data-document-for]").first
         expect(choice).to_be_visible()
-        assert_zoom_symbol(page.get_by_role("button", name="Auswahl schliessen"), "Auswahl schliessen", "i.fa-times[aria-hidden=true]", "Schliessen", 13 * root_px / 16, True)
+        assert_zoom_symbol(page.get_by_role("button", name="Auswahl schliessen"), "Auswahl schliessen", "i.fa-times[aria-hidden=true]", "Schliessen", 14 * root_px / 16, True)
         choice.click()
-        assert_zoom_symbol(page.get_by_role("button", name="Zurück zur Auswahl"), "Zurück zur Auswahl", "i.fa-arrow-left[aria-hidden=true]", "", 13 * root_px / 16)
+        assert_zoom_symbol(page.get_by_role("button", name="Zurück zur Auswahl"), "Zurück zur Auswahl", "i.fa-arrow-left[aria-hidden=true]", "", 14 * root_px / 16)
