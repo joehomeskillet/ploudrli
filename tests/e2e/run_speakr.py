@@ -35,6 +35,8 @@ def main():
     env.update(smoke_settings())
     env.update({
         "SQLALCHEMY_DATABASE_URI": f"sqlite:///{work}/instance/transcriptions.db", "PLOUDRLI_TEST_SQLITE": "1",
+        # All source-smoke browsers and readiness probes share one loopback address.
+        "RATELIMIT_ENABLED": "false",
         "UPLOAD_FOLDER": f"{work}/uploads",
         "AUTO_EXPORT_DIR": f"{work}/exports",
         "AUTO_PROCESS_WATCH_DIR": f"{work}/auto-process",
