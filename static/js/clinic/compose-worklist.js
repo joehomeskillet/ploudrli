@@ -76,7 +76,10 @@ export const HOSTED_CSS = [
     '.v8-ui .cl-empty-notice h2{margin:0;font-size:var(--fs-body);font-weight:var(--ui-weight-semibold)}',
     '.v8-ui .cl-empty-notice p{margin:0}',
     '.v8-ui .clinic-worklist-view .filter-pill.active:hover{background:var(--v8-s1);color:var(--v8-text)}',
-    '.v8-ui .clinic-worklist-view .status{white-space:normal;overflow-wrap:anywhere;max-width:100%}',
+    '.v8-ui .clinic-worklist-view .status{white-space:normal;overflow-wrap:break-word;word-break:normal;hyphens:manual;max-width:100%}',
+    '.v8-ui .clinic-worklist-view .worktable .statuscol{width:auto;min-width:12rem}',
+    '.v8-ui .clinic-worklist-view .worktable td:has(.cl-workflow-status){white-space:normal}',
+    '.v8-ui .clinic-worklist-view .worktable .cl-workflow-status{display:inline-block;max-width:14rem;line-height:1.35;overflow-wrap:break-word;word-break:normal}',
     '.v8-ui .clinic-worklist-view .worktable .status::before{flex:none}',
     '.v8-ui .clinic-worklist-view .cl-next-actor{display:block;margin-block-start:var(--sp-1);color:var(--v8-text-2);font-size:var(--fs-meta);overflow-wrap:anywhere}',
     '.v8-ui .clinic-worklist-view .worktable{table-layout:auto}',
@@ -1481,7 +1484,7 @@ export const WorklistView = {
                         :aria-label="c.xmlCellLabel(item.row, col)"
                         :class="[{ 'cl-empty': c.emptyCell(item.row, col.key) }, c.layout.columnOf(col.key)?.type ? 'cl-xml-column' : '']">
                       <div v-if="col.key === 'status'">
-                        <span class="status cl-workflow-status" data-layout="pill-status" :class="c.statusTone(item.row)">Arbeitsstand: {{ c.badge(item.row).workflow }}</span>
+                        <span class="status cl-workflow-status" data-layout="pill-status" :class="c.statusTone(item.row)"><span class="cl-sr-only">Arbeitsstand: </span>{{ c.badge(item.row).workflow }}</span>
                         <small v-if="c.nextActor(item.row)" class="cl-next-actor" data-testid="next-actor">{{ c.nextActor(item.row) }}</small>
                       </div>
                       <span v-else-if="col.key === 'priority'" class="prio" :class="c.prioClass(item.row)" :title="c.cell(item.row, col.key)"><span>{{ c.cell(item.row, col.key) }}</span></span>
