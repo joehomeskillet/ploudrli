@@ -752,6 +752,11 @@
       "sha256": "1a896c79e015a961c2c504f82a325268bcc355a01f672d867cd634840cf04de8"
     },
     {
+      "path": "evidence/design/cc06-round2.md",
+      "bytes": 13997,
+      "sha256": "83b197adb0447c1ea5f69e87df7e74e727e0edfad57dffa24beff6512628cfa1"
+    },
+    {
       "path": "evidence/dns-functional-handoff.json",
       "bytes": 8679,
       "sha256": "fa3a6dbb688a5b9a76e373fe2836432e34b43b42004bd33cfbfb113f05b7446a"
