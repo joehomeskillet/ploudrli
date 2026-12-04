@@ -320,6 +320,7 @@ clinic_workflow.send_preview GET /api/clinic/v1/dictations/<uuid:dictation_id>/s
 clinic_workflow.skip_asr POST /api/clinic/v1/dictations/<uuid:dictation_id>/asr/skip {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 clinic_worklist.create_filter POST /api/clinic/v1/worklist/filters {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 clinic_worklist.delete_filter DELETE /api/clinic/v1/worklist/filters/<filter_id> {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
+clinic_worklist.open_count GET /api/clinic/v1/worklist/open-count {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 clinic_worklist.own_filter GET /api/clinic/v1/worklist/filters/<filter_id> {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 clinic_worklist.own_filters GET /api/clinic/v1/worklist/filters {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 clinic_worklist.own_layout GET /api/clinic/v1/worklist/layout {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}

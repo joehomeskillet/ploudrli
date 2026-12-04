@@ -60,6 +60,7 @@ BACKGROUND_ENDPOINTS = frozenset({
     # Notification badge, every 60 seconds on every signed-in page
     # (static/js/modules/composables/notifications.js).
     'notifications.notification_count',
+    'clinic_worklist.open_count',
     # Job queue, every 5 seconds while something is processing
     # (static/js/app.modular.js).
     'recordings.get_job_queue_status',
