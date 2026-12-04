@@ -52,7 +52,7 @@ const ACTIVE_STATUS_LABELS = Object.freeze(Object.fromEntries(
 
 export const TEXT = Object.freeze({
     title: 'Aufnahmen',
-    startRecording: 'Aufnahme starten',
+    startRecording: 'Neue Aufnahme',
     searchLabel: 'Suche',
     searchPlaceholder: 'Titel, Person, Fall-ID …',
     periodAny: 'Gesamter Zeitraum',
@@ -286,13 +286,18 @@ function nextStep(item, pools, userId) {
 
 const nameOf = (person) => (person && typeof person.display_name === 'string' && person.display_name ? person.display_name : null);
 
-/** Prototype status tint class of a workflow status; unknown statuses keep the neutral first tint. */
+/** Workflow badge colours shared by Aufnahmen, Arbeitsliste and Diktatdetails. */
 const STATUS_TINT = Object.freeze({
     aufgabe: 'neu', neu_angelegt: 'neu',
-    vorbereitung_offline: 'in-arbeit', vorbereitung_online: 'in-arbeit', in_bearbeitung: 'in-arbeit',
-    zu_schreiben: 'wartet', zu_korrigieren: 'wartet', abzunehmen: 'wartet',
+    vorbereitung_offline: 'neu', vorbereitung_online: 'neu', zu_schreiben: 'neu',
+    in_bearbeitung: 'in-arbeit', zu_korrigieren: 'in-arbeit', abzunehmen: 'wartet',
     abgenommen: 'erledigt', fertiggestellt: 'erledigt', zu_archivieren: 'erledigt', zu_loeschen: 'erledigt',
 });
+
+export function statusTone(status) {
+    const key = String(status || '').trim().toLowerCase();
+    return Object.hasOwn(STATUS_TINT, key) ? STATUS_TINT[key] : 'neu';
+}
 
 /** One contract item to the flat shape the template renders. Reads contract fields only. */
 export function toViewRow(item, userId) {
@@ -346,7 +351,7 @@ export function toViewRow(item, userId) {
         datetime,
         recordingType: kind,
         ...type,
-        statusClass: isReport ? (Object.hasOwn(STATUS_TINT, item.workflow_status) ? STATUS_TINT[item.workflow_status] : 'neu') : '',
+        statusClass: isReport ? statusTone(item.workflow_status) : '',
         ariaLabel: [heading, TEXT.author + ' ' + authorName, isReport ? TEXT.pool + ': ' + poolText : '', item.day ? formatLongDay(item.day) : '', time,
             seconds === null ? '' : formatAudioDuration(seconds)].filter(Boolean).join(', '),
         isFallback: fallback,

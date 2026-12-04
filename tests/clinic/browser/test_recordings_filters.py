@@ -80,7 +80,7 @@ def test_filter_grid_at_desktop_breakpoints(browser, app_base, role_states, colo
         expect(listing.get_by_test_id("total-count")).to_have_text("1")
         expect(listing.get_by_test_id("total-count")).to_have_accessible_name("1 Aufnahme")
         expect(page.get_by_test_id("nav-clinic-new")).to_be_hidden()
-        expect(page.get_by_role("link", name="Aufnahme starten", exact=True)).to_have_count(1)
+        expect(page.get_by_test_id("start-recording").and_(page.get_by_role("link", name="Neue Aufnahme", exact=True))).to_have_count(1)
         sizes = [(1440, 900), (1280, 720), (768, 900), (939, 900), (940, 900), (1199, 900),
                  (1200, 900), (1799, 900), (1800, 900), (1920, 900), (1440, 900)]
         for step, (width, height) in enumerate(sizes):
@@ -223,7 +223,7 @@ def test_combined_filters_reset_and_open_template_step(browser, app_base, role_s
         expect(count).to_have_text("1")
         expect(count).to_have_accessible_name("1 Aufnahme")
 
-        listing.get_by_role("link", name="Aufnahme starten").click()
+        listing.get_by_role("link", name="Neue Aufnahme", exact=True).click()
         for navigate in (None, page.reload, lambda: page.goto(app_base + "/#/neu")):
             if navigate:
                 navigate()

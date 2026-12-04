@@ -177,7 +177,7 @@ describe('post-recording review and mobile delivery', () => {
         await c.dispose();
     });
 
-    // Owner Q-SUMMARY: the result stays until «Weitere Aufnahme starten» (was: automatic return after 3 s).
+    // Owner Q-SUMMARY: the result stays until «Weitere Aufnahme vorbereiten» (was: automatic return after 3 s).
     it.each(privateTypes)('automatically saves %s privately and keeps the result until the author taps', async (type) => {
         vi.useFakeTimers();
         const rec = recorder(async () => ({ dictation_id: 'private', recording_type: type }));
@@ -383,7 +383,7 @@ describe('post-recording review and mobile delivery', () => {
         }
     });
 
-    it('shows the destination, the summary and «Weitere Aufnahme starten» on the PC too', () => {
+    it('shows the destination, the summary and «Weitere Aufnahme vorbereiten» on the PC too', () => {
         expect(source()).not.toContain('Ans Sekretariat senden Sie am Schreibplatz.');
         expect(source()).not.toContain("'Versand am Schreibplatz'");
         expect(source()).toContain('<SavedSummary v-if="client && m.created && (recorderOnly || !m.privateTake)"');

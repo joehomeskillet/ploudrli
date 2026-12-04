@@ -155,7 +155,7 @@ export const TEXT = Object.freeze({
     created: 'Erstelltes Diktat',
     toWorklist: 'Zur Arbeitsliste',
     open: 'Diktat öffnen',
-    another: 'Weitere Aufnahme',
+    another: 'Weitere Aufnahme vorbereiten',
     discardFailed: 'Die Aufnahme konnte nicht verworfen werden.',
     interrupted: 'Die Aufnahme wurde unterbrochen. Der bisherige Ton ist noch da. Speichern Sie ihn, damit er nicht verloren geht.',
     interruptedEmpty: 'Die Aufnahme wurde unterbrochen, bevor Ton ankam. Starten Sie die Aufnahme erneut.',
@@ -1042,7 +1042,7 @@ export function createRecordingViewController(options) {
     }
 
     // Owner Q-UX-PANEL B3 and Q-SUMMARY: the result view (sent, draft hint or private save) stays
-    // until the author taps «Weitere Aufnahme starten»; there is no automatic return to the recorder.
+    // until the author taps «Weitere Aufnahme vorbereiten»; there is no automatic return to the recorder.
     const mobileBusy = () => mobileDelivery === 'preparing' || retryTimer !== null || switchBusyExceptPendingSend();
 
     async function sendMobileReport() {
@@ -1921,7 +1921,7 @@ const RECORDER_REVIEW = `
       <SavedSummary v-if="client && m.created && (recorderOnly || !m.privateTake)" :key="m.created.dictationId" :client="client" :dictation-id="m.created.dictationId" />
     </template>
     <div v-if="recorderOnly || !m.privateTake" class="recorder-complete-actions">
-      <button type="button" class="button recorder-primary" data-testid="another" :disabled="!m.canStartAnother" @click="c.another()">Weitere Aufnahme starten</button>
+      <button type="button" class="button recorder-primary" data-testid="another" :disabled="!m.canStartAnother" @click="c.another()">{{ c.text.another }}</button>
     </div>
     <div class="recorder-complete-progress" aria-hidden="true"></div>
     <button v-if="!recorderOnly" type="button" class="button quiet" data-testid="open-created" @click="c.openCreated()">Aufnahme öffnen</button>
@@ -2821,7 +2821,7 @@ export const ReportSend = {
     <p v-if="m.confirmedTarget">{{ secretariatName(m.confirmedTarget) }}</p>
     <p v-if="m.duration">Dauer {{ m.duration }}</p>
     <div class="recorder-complete-actions">
-      <button type="button" class="button primary" @click="$emit('again')">Weitere Aufnahme starten</button>
+      <button type="button" class="button primary" @click="$emit('again')">${TEXT.another}</button>
       <button type="button" class="button quiet" @click="$emit('overview')">Zur Übersicht</button>
     </div>
     <div class="recorder-complete-progress" aria-hidden="true"></div>

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { statusTone } from '../../../static/js/clinic/compose-worklist.js';
 import {
     buildPath, createRecordingsController, createRecordingsMemory, formatDay, formatTime, groupByDay, mergePage, toViewRow,
 } from '../../../static/js/clinic/recordings-ui.js';
@@ -55,6 +56,12 @@ describe('recordings view model', () => {
             sendAttention: 'unconfirmed', needsAction: true });
         const unknown = toViewRow(item('1', { recording_type: 'constructor', send_attention: 'unconfirmed' }), 3);
         expect(unknown).toMatchObject({ typeLabel: '', typeIcon: '', routingLabel: '', sendAttention: null, needsAction: false });
+    });
+
+    it('uses the same workflow tint as worklist and detail while processing is pending', () => {
+        const row = toViewRow(item('1', { processing_status: 'queued' }), 3);
+        expect(row.statusClass).toBe(statusTone('zu_schreiben'));
+        expect(row.processing).toBe('Text wird erstellt');
     });
 
     it('keeps the selected type when paging or refreshing and omits it after reset', async () => {
