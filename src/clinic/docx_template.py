@@ -28,6 +28,8 @@ from lxml import etree
 
 from src.clinic.export import RENDERER_VERSION
 from src.clinic.models import ClinicRelease, ClinicTranscriptRevision
+from src.clinic.rich_text_doc import Node, Run, graphic_plain_text
+from src.clinic.richtext import CanonicalDocument
 from src.services.document import add_document_header, new_document
 
 
@@ -279,7 +281,7 @@ def _mark_paragraphs(root: etree._Element, mark: str) -> List[etree._Element]:
 
 
 def _paragraph(text: str, *, bold: bool) -> etree._Element:
-    """One body paragraph. Bold is the only formatting the formatted mode adds."""
+    """One plain or legacy formatted body paragraph."""
     paragraph = OxmlElement("w:p")
     run = OxmlElement("w:r")
     if bold:
@@ -295,21 +297,39 @@ def _paragraph(text: str, *, bold: bool) -> etree._Element:
     return paragraph
 
 
-def _replace(anchor: etree._Element, lines: List[str], *, formatted: bool) -> None:
+def _canonical_paragraph(node: Node) -> etree._Element:
+    paragraph = OxmlElement("w:p")
+    runs = node.runs if node.kind != "graphic" else (Run(graphic_plain_text(node.alt_text)),)
+    for segment in runs:
+        run = paragraph.add_r()
+        run.text = segment.text.replace("\r\n", "\n")
+        props = run.get_or_add_rPr()
+        props.get_or_add_b().val = segment.bold
+        props.get_or_add_i().val = segment.italic
+        props.u_val = segment.underline
+    return paragraph
+
+
+def _replace(anchor: etree._Element, paragraphs: List[etree._Element]) -> None:
     """Put the dictation paragraphs where the mark paragraph was. The mark goes away."""
     parent = anchor.getparent()
     position = list(parent).index(anchor)
     parent.remove(anchor)
-    for offset, line in enumerate(lines):
-        parent.insert(position + offset, _paragraph(line, bold=formatted))
+    for offset, paragraph in enumerate(paragraphs):
+        parent.insert(position + offset, paragraph)
 
 
-def insert_into_template(template: bytes, mark: str, text: str, *, text_mode: str) -> bytes:
-    """Insert text at the one mark of a DOCX template. A refusal returns no bytes.
+def insert_into_template(
+    template: bytes, mark: str, text: str, *, text_mode: str, document: CanonicalDocument | None = None,
+) -> bytes:
+    """Insert content at the one mark of a DOCX template. A refusal returns no bytes.
 
-    ``formatted`` bolds the same characters; it does not rewrite them. Every part
-    without the mark, including headers and footers, is copied unchanged. A macro
-    part, a missing mark or more than one mark raises :class:`TemplateMarkError`.
+    In ``formatted`` mode, the caller can supply the pinned ``document`` for
+    ``text``. It supplies bold, italic and underline per run. Headings and list
+    items become ordinary paragraphs, and graphics use their plain-text labels.
+    Plain mode uses ``text``. Formatted mode without a document uses legacy bold.
+    Every part without the mark is copied unchanged. A macro part, a missing mark
+    or more than one mark raises :class:`TemplateMarkError`.
     """
     if text_mode not in ("plain", "formatted"):
         raise TemplateMarkError("invalid_mode")
@@ -324,28 +344,27 @@ def insert_into_template(template: bytes, mark: str, text: str, *, text_mode: st
         if _has_macro(names) or "word/document.xml" not in names:
             raise TemplateMarkError("macro" if _has_macro(names) else "invalid")
         hits: List[tuple[str, etree._Element, etree._Element]] = []
-        trees: Dict[str, etree._Element] = {}
         for name in _xml_parts(names):
             try:
                 root = etree.fromstring(source.read(name))
             except etree.XMLSyntaxError as exc:
                 raise TemplateMarkError("invalid") from exc
-            trees[name] = root
             for paragraph in _mark_paragraphs(root, mark.strip()):
                 hits.append((name, root, paragraph))
         if len(hits) != 1:
             raise TemplateMarkError("missing" if not hits else "ambiguous")
-        _part_name, _root, anchor = hits[0]
-        lines = text.split("\n") if text else [""]
-        _replace(anchor, lines, formatted=text_mode == "formatted")
-        written = {
-            name: etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True)
-            for name, root in trees.items()
-        }
+        part_name, root, anchor = hits[0]
+        if text_mode == "formatted" and document is not None:
+            paragraphs = [_canonical_paragraph(node) for node in document.nodes] or [OxmlElement("w:p")]
+        else:
+            lines = text.split("\n") if text else [""]
+            paragraphs = [_paragraph(line, bold=text_mode == "formatted") for line in lines]
+        _replace(anchor, paragraphs)
+        updated = etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True)
         buffer = BytesIO()
         with zipfile.ZipFile(buffer, "w") as out:
             for info in source.infolist():
-                payload = written.get(info.filename, source.read(info))
+                payload = updated if info.filename == part_name else source.read(info)
                 clone = zipfile.ZipInfo(info.filename, date_time=info.date_time)
                 clone.compress_type = info.compress_type
                 clone.external_attr = info.external_attr

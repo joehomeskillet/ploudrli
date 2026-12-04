@@ -6,10 +6,16 @@ cover the full export pipeline (that is :file:`test_export_service.py`).
 """
 
 from io import BytesIO
+from zipfile import ZipFile
 
 import pytest
 import src.clinic.docx_template as dt
 from docx import Document
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+
+from src.clinic.rich_text_doc import Node, graphic_node
+from src.clinic.richtext import CanonicalDocument, Segment
 
 
 # ---------------------------------------------------------------------------
@@ -146,3 +152,55 @@ def test_template_error_is_value_error():
         pass  # expected
     else:
         pytest.fail("TemplateError should subclass ValueError")
+
+
+def test_insert_formats_pinned_runs_at_the_bookmark():
+    template = Document()
+    template.sections[0].header.paragraphs[0].text = "Briefkopf"
+    template.sections[0].footer.paragraphs[0].text = "Fusszeile"
+    template.add_paragraph("Einleitung")
+    for bookmark_id, name, text in ((1, "DIKTAT", ""), (2, "SCHLUSS", "Schluss")):
+        paragraph = template.add_paragraph(text)
+        paragraph._p.append(OxmlElement("w:bookmarkStart", attrs={
+            qn("w:id"): str(bookmark_id), qn("w:name"): name,
+        }))
+        paragraph._p.append(OxmlElement("w:bookmarkEnd", attrs={qn("w:id"): str(bookmark_id)}))
+    original = BytesIO()
+    template.save(original)
+
+    document = CanonicalDocument((
+        Node(id="p1", kind="paragraph", runs=(
+            Segment(id="r1", text=" Fett", bold=True),
+            Segment(id="r2", text="  kursiv", italic=True),
+            Segment(id="r3", text="\tunterstrichen", underline=True),
+            Segment(id="r4", text=" & neutral "),
+        )),
+        Node(id="h1", kind="heading", level=2, runs=(
+            Segment(id="r5", text="Überschrift\nFortsetzung", bold=True, italic=True, underline=True),
+        )),
+        Node(id="l1", kind="list_item", runs=(Segment(id="r6", text="Listentext"),)),
+        graphic_node("g1", "a" * 64, "Lageplan"),
+    ))
+    body = " Fett  kursiv\tunterstrichen & neutral \nÜberschrift\nFortsetzung\nListentext\n[graphic: Lageplan]"
+    output = dt.insert_into_template(original.getvalue(), "DIKTAT", body, text_mode="formatted", document=document)
+    rendered = _make_docx(output)
+
+    assert [paragraph.text for paragraph in rendered.paragraphs] == [
+        "Einleitung", " Fett  kursiv\tunterstrichen & neutral ", "Überschrift\nFortsetzung",
+        "Listentext", "[graphic: Lageplan]", "Schluss",
+    ]
+    assert "\n".join(paragraph.text for paragraph in rendered.paragraphs[1:-1]) == body
+    assert [(run.text, run.bold, run.italic, run.underline) for run in rendered.paragraphs[1].runs] == [
+        (" Fett", True, False, False),
+        ("  kursiv", False, True, False),
+        ("\tunterstrichen", False, False, True),
+        (" & neutral ", False, False, False),
+    ]
+    run, = rendered.paragraphs[2].runs
+    assert (run.bold, run.italic, run.underline) == (True, True, True)
+    assert [p.style.name for p in rendered.paragraphs[2:5]] == ["Normal"] * 3
+    assert [node.get(qn("w:name")) for node in rendered.element.iter(qn("w:bookmarkStart"))] == ["SCHLUSS"]
+    assert [node.get(qn("w:id")) for node in rendered.element.iter(qn("w:bookmarkEnd"))] == ["2"]
+    with ZipFile(original) as before, ZipFile(BytesIO(output)) as after:
+        for name in ("word/header1.xml", "word/footer1.xml"):
+            assert after.read(name) == before.read(name)
