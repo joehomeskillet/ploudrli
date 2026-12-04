@@ -13,6 +13,7 @@ import os
 import re
 import sys
 import uuid
+from importlib import import_module
 
 import pytest
 from flask import g
@@ -22,6 +23,7 @@ from lxml import html as lxml_html
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
+from src.clinic.identity import ClinicAccountPolicy
 from src.models import User
 
 app.config["WTF_CSRF_ENABLED"] = False
@@ -37,17 +39,23 @@ class _Client(FlaskClient):
 
 
 @pytest.fixture
-def admin_client():
+def admin_client(request):
     with app.app_context():
         s = uuid.uuid4().hex[:8]
-        user = User(username=f"uh_{s}", email=f"uh_{s}@local.test", password="x", is_admin=True)
+        user = User(username=f"uh_{s}", email=f"uh_{s}@local.test", password="x", is_admin=True,
+                    ui_language=getattr(request, "param", None))
         db.session.add(user)
+        db.session.flush()
+        policy = ClinicAccountPolicy(user_id=user.id, status="active", login_policy="local_only")
+        db.session.add(policy)
         db.session.commit()
         client = _Client(app, app.response_class)
         with client.session_transaction() as sess:
             sess["_user_id"] = str(user.id)
             sess["_fresh"] = True
+            sess.update(clinic_provider="local", clinic_security_version=policy.security_version)
         yield client
+        db.session.delete(db.session.get(ClinicAccountPolicy, user.id))
         db.session.delete(db.session.get(User, user.id))
         db.session.commit()
 
@@ -92,6 +100,26 @@ def test_the_shared_header_has_no_fallback_content_inside_v_text(admin_client):
     assert translated_controls
     for element in translated_controls:
         assert len(element) == 0 and not (element.text or "").strip(), element.get("v-text")
+
+
+@pytest.mark.parametrize(("path", "module"), [("/", "recordings"), ("/account", "auth")])
+@pytest.mark.parametrize("admin_client", [""], indirect=True)
+def test_html_language_falls_back_to_swiss_german(admin_client, monkeypatch, path, module):
+    monkeypatch.setattr(import_module(f"src.api.{module}"), "default_language", lambda: "")
+    response = admin_client.get(path)
+    assert response.status_code == 200
+    assert lxml_html.fromstring(response.data).get("lang") == "de-CH"
+
+
+def test_account_about_and_password_have_swiss_german_html_fallbacks(admin_client):
+    response = admin_client.get("/account")
+    assert response.status_code == 200
+    root = lxml_html.fromstring(response.data)
+    assert root.get_element_by_id("account-system-title").text_content() == "Systemkonfiguration"
+    assert root.get_element_by_id("system-version").text_content() == "Lädt…"
+    assert root.get_element_by_id("change-password-title").text_content() == "Passwort ändern"
+    assert root.get_element_by_id("closeModalBtn").get("title") == "Schliessen"
+    assert root.get_element_by_id("cancelBtn").text_content() == "Abbrechen"
 
 
 def test_the_loading_overlay_follows_the_theme_and_waits_before_showing(admin_client):

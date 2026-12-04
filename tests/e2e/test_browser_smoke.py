@@ -151,7 +151,7 @@ def test_main_view(browser_page):
         nav.get_by_role("button", name=label, exact=True).click()
         playwright_api.expect(page.get_by_test_id(view)).to_be_visible()
     menu = _clinic_menu(page, "/")
-    menu.get_by_role("menuitem", name="Benutzer wechseln", exact=True).click()
+    menu.get_by_role("menuitem", name="Abmelden", exact=True).click()
     dialog = page.get_by_role("dialog", name="Benutzer wechseln", exact=True)
     cancel = dialog.get_by_role("button", name="Abbrechen", exact=True)
     playwright_api.expect(cancel).to_be_focused()
