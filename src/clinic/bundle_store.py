@@ -10,8 +10,10 @@ from tempfile import TemporaryDirectory
 from sqlalchemy.exc import SQLAlchemyError
 
 from src.clinic import (
-    audio_render, audio_revisions, audio_segments, decoder, lease, live_session, release, revisions, workflow,
+    audio_render, audio_revisions, audio_segments, correction, decoder, lease, live_session, release, revisions,
+    richtext_formats, workflow,
 )
+from src.clinic.audio_invalidation import get_compatible_links
 from src.clinic.models import ClinicDictation, ClinicOriginal, ClinicTranscriptRevision
 from src.clinic.parity_dispatch import CommandProblem
 from src.clinic.rich_text_doc import RichTextError
@@ -83,7 +85,7 @@ def load(dictation, root, load_sources, *, include_audio=True):
         return BundleSession(document, b'', version)
     wav = b''
     try:
-        if synced:
+        if synced and saved.segment_id:
             segment = db.session.get(audio_revisions.ClinicAudioSegment, saved.segment_id)
             if segment is not None and segment.dictation_id == dictation.id:
                 wav = Path(local_path_from_key(str(root), segment.storage_key)).read_bytes()
@@ -93,6 +95,11 @@ def load(dictation, root, load_sources, *, include_audio=True):
             wav = _render(dictation, audio, load_sources)
     except (OSError, ValueError):
         wav = b''
+    # Only anchors that are valid for the exported audio version travel with it.
+    if wav and head and revisions.normalise_text(to_plain_text(document)) == head.body:
+        document = richtext_formats.with_audio_links(document, tuple(
+            (link.text_start, link.text_end, link.audio_start_ms, link.audio_end_ms)
+            for link in get_compatible_links(dictation, head, audio)))
     return BundleSession(document, wav, version, synced and bool(wav))
 
 
@@ -125,6 +132,19 @@ def _store_audio(dictation, audio, root):
         return audio_segments.persist_segment(dictation, root, original, int(decoded.duration_s * 1000))
 
 
+def _restore_links(dictation, head, audio, links):
+    duration = audio_revisions.get_revision_edl(dictation, audio).total_duration_ms
+    seq = correction._next_seq(correction.ClinicTextAudioLink, dictation.id)
+    for index, (start, end, first, last) in enumerate(links):
+        if end > len(head.body) or last > duration:
+            raise CommandProblem('INVALID_PAYLOAD')
+        db.session.add(correction.ClinicTextAudioLink(
+            dictation_id=dictation.id, transcript_revision_id=head.id, seq=seq + index,
+            origin=correction.ORIGIN_AUTO, text_start=start, text_end=end,
+            audio_start_ms=first, audio_end_ms=last))
+    db.session.flush()
+
+
 @contextmanager
 def persist(dictation, actor, document, audio, expected, root, load_sources):
     """Stage one import under the dictation lock until its receipt has committed."""
@@ -146,10 +166,16 @@ def persist(dictation, actor, document, audio, expected, root, load_sources):
             if original is None:
                 raise OSError('dictation has no original for the first text revision')
         new_audio = segment = None
-        if audio is not None:
+        links = richtext_formats.audio_links(document)
+        # A bundle that carries anchors for exactly the current audio keeps that audio version.
+        if links and audio is not None and load(dictation, root, load_sources).audio == audio:
+            new_audio = previous
+        elif audio is not None:
+            links = ()
             segment, published = _store_audio(dictation, audio, root)
             new_audio = audio_revisions.replace_audio(dictation, segment)
         else:
+            links = ()
             try:
                 _render(dictation, previous, load_sources)
             except audio_revisions.AudioRevisionError as error:
@@ -159,6 +185,8 @@ def persist(dictation, actor, document, audio, expected, root, load_sources):
         db.session.add(ClinicBundleDocument(text_revision_id=head.id, payload=document.to_payload(),
                                             audio_revision_id=new_audio.id if new_audio else None,
                                             segment_id=segment.id if segment else None))
+        if links:
+            _restore_links(dictation, head, new_audio, links)
         dictation.version_counter += 1
         release.invalidate_on_change(dictation, now)
         yield expected + 1

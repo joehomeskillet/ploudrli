@@ -1715,6 +1715,7 @@ def ingest_uploaded_recording(
     on_conflict=None,
     source=None,
     enforce_upload_limits=True,
+    original_path=None,
 ):
     """Run an uploaded file through Speakr's standard ingestion pipeline.
 
@@ -1728,6 +1729,9 @@ def ingest_uploaded_recording(
     on_conflict(), when given, answers an upload whose rows hit a unique
     index (a concurrent retry with the same idempotency key, #476) with a
     response, or None for the usual error.
+
+    original_path is the caller-owned copy of the unchanged bytes when the
+    source already exists on disk and must survive conversion.
     """
     return ingest(
         owner=owner,
@@ -1741,6 +1745,7 @@ def ingest_uploaded_recording(
         on_conflict=on_conflict,
         source=source,
         enforce_upload_limits=enforce_upload_limits,
+        original_path=original_path,
     )
 
 

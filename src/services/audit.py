@@ -100,6 +100,7 @@ EVENTS = {
     'recording.media.downloaded': ('access', _NONE),
     'recording.downloaded': ('access', frozenset({'part', 'format'})),
     # Changes
+    'recording.upload_without_manifest': ('change', _NONE),
     'recording.edited': ('change', frozenset({'fields'})),
     'recording.deleted': ('change', frozenset({'reason'})),
     'recording.audio.deleted': ('change', frozenset({'reason'})),

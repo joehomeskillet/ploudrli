@@ -1,3 +1,4 @@
+import { webcrypto } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createClinicRecorder, postClinicUpload, UPLOAD_PROGRESS } from '../../../static/js/clinic/recorder-phases-ui.js';
 
@@ -80,6 +81,21 @@ describe('clinic upload transport (PB-02)', () => {
             xhr.onload();
         });
         await expect(postClinicUpload(new FormData(), 4)).rejects.toMatchObject({ code, message: error });
+    });
+
+    it('sends byte count and SHA-256 for the exact uploaded take', async () => {
+        csrf();
+        vi.stubGlobal('crypto', webcrypto);
+        const sent = fakeXhr((xhr) => {
+            Object.assign(xhr, { status: 202, responseText: '{"dictation_id":"d-1"}' });
+            xhr.onload();
+        });
+        const body = new FormData();
+        body.set('clinic_take_id', 'take-1');
+        body.set('file', new Blob(['abc']), 'take.webm');
+        await expect(postClinicUpload(body, 3)).resolves.toEqual({ dictation_id: 'd-1' });
+        expect(sent[0].body.get('total_bytes')).toBe('3');
+        expect(sent[0].body.get('sha256')).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
     });
 
     it('retries once with a fresh token after a retryable CSRF rejection', async () => {

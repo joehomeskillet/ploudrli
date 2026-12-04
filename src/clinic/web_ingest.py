@@ -29,6 +29,7 @@ the upload recording; ``origin_ref`` carries the upload recording id as the link
 from __future__ import annotations
 
 import hashlib
+from contextlib import nullcontext
 import json
 import logging
 import os
@@ -226,6 +227,35 @@ def take_id_from(form) -> str | None:
         raise TakeUploadError('invalid_take_id', 400) from error
 
 
+def verify_take_upload(form, path: str, size: int, file_hash: str | None) -> bool:
+    """Check the client's byte manifest before conversion and receipt lookup."""
+    from src.clinic.recorder_chunks import ChunkError, ChunkManifest, legacy_take_is_truncated
+
+    mismatch = 'Die Aufnahme ist nicht vollständig angekommen. Bitte senden Sie sie erneut.'
+    if 'total_bytes' not in form and 'sha256' not in form:
+        if legacy_take_is_truncated(path, size):
+            raise TakeUploadError('recording_manifest_mismatch', 409, mismatch)
+        return False
+
+    try:
+        size_text = form.get('total_bytes', '')
+        if (not re.fullmatch(r'[0-9]{1,20}', size_text)
+                or any(len(form.getlist(key)) != 1 for key in ('total_bytes', 'sha256'))):
+            raise ChunkError('bad_bytes')
+        manifest = ChunkManifest.parse(1, int(size_text), form.get('sha256'))
+    except ChunkError as error:
+        raise TakeUploadError('invalid_recording_manifest', 400,
+                              'Die Angaben zur Aufnahme fehlen oder sind ungültig.') from error
+
+    if file_hash is None:
+        raise TakeUploadError('clinic_ingest_failed', 500)
+    try:
+        manifest.verify(1, size, lambda: file_hash)
+    except ChunkError as error:
+        raise TakeUploadError('recording_manifest_mismatch', 409, mismatch) from error
+    return True
+
+
 def find_take(author_id: int, take_id: str, *, include_trashed: bool = False) -> ClinicOriginal | None:
     return _find_original(author_id, storage_key_for(_take_key(author_id, take_id)), include_trashed=include_trashed)
 
@@ -304,12 +334,14 @@ def queue_take(recording: Recording, params: dict, *, conversion_deferred: bool,
 
 def register_upload(*, owner, recording, storage, form, now: datetime,
                     meeting_date: datetime | None, processing_source: str,
-                    requested_type: str | None = None, take_id: str | None = None):
+                    requested_type: str | None = None, take_id: str | None = None,
+                    original_path: str | None = None):
     """Create the clinic dictation for a stored web upload.
 
     Returns the dictation on success, None for another upload source, or
     a ``(response, status)`` pair when the upload is refused.
     ``meeting_date is now`` marks the upload-time fallback of the pipeline.
+    ``original_path`` is the unchanged file when the stored recording is a derivative.
     """
     if processing_source != WEB_SOURCE:
         return None
@@ -333,8 +365,9 @@ def register_upload(*, owner, recording, storage, form, now: datetime,
             if take_id:
                 raise TakeUploadError(code, 403, message)
             return _refuse(recording, storage, code, message, 403)
-        with storage.materialize(recording.audio_path) as stored:
-            path = stored.local_path
+        materialized = storage.materialize(recording.audio_path) if original_path is None else nullcontext()
+        with materialized as stored:
+            path = stored.local_path if original_path is None else original_path
             size = os.path.getsize(path)
             digest = _sha256(path)
             key = (_take_key(owner_id, take_id) if take_id
