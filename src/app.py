@@ -1309,7 +1309,7 @@ def register_clinic_operations(flask_app):
     import secrets
 
     from src.clinic import (
-        routes_agent, routes_agent_admin, routes_import_sources_web, routes_jobs, routes_recordings,
+        routes_agent, routes_agent_admin, routes_batch_import, routes_import_sources_web, routes_jobs, routes_recordings,
         routes_statistics, routes_training, startup,
     )
     from src.clinic.agent_channel import ChannelPolicy
@@ -1345,6 +1345,7 @@ def register_clinic_operations(flask_app):
     flask_app.register_blueprint(agent_bp)
     csrf.exempt(agent_bp)
     flask_app.register_blueprint(routes_agent_admin.create_blueprint(master_secret))
+    flask_app.register_blueprint(routes_batch_import.create_blueprint(startup.originals_root(flask_app)))
 
     # --- v8-120: browser import reads ---
     from src.clinic import routes_imports_web
