@@ -1,7 +1,7 @@
-"""Admin list and detail for dictation devices (DM-05).
+"""Admin list and detail for dictation devices (DM-05, DM-07).
 
-The device API (DM-03) is not on this branch, so the test answers the clinic
-routes with synthetic devices. Screenshots land in .wp/shots/ and stay untracked.
+The test answers /api/admin/clinic/devices with synthetic devices. Screenshots
+land in .wp/shots/ and stay untracked.
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ SHOTS = Path(__file__).resolve().parents[3] / ".wp" / "shots"
 KNOWN = "22222222-2222-4222-8222-222222222222"
 FRESH = "11111111-1111-4111-8111-111111111111"
 SHARED = "33333333-3333-4333-8333-333333333333"
+SOUTH = "44444444-4444-4444-8444-444444444444"
 
 
 def _item(**extra) -> dict:
@@ -72,6 +73,12 @@ def _devices() -> list[dict]:
                 {"user_id": 9, "display_name": "Carla Beispiel", "kind": "shared", "valid_from": "2026-12-01T08:00:00Z"},
             ],
         ),
+        _item(
+            device_id=SOUTH, serial="SM-400", label="Sprechzimmer Süd", newly_detected=False,
+            assignment_kind="personal", sync_status="in_sync",
+            assignments=[{"user_id": 7, "display_name": "Anna Beispiel", "kind": "personal", "valid_from": "2026-12-01T08:00:00Z"}],
+            reported_author="CD", assigned_author="AB", author_mismatch=True,
+        ),
     ]
 
 
@@ -102,7 +109,7 @@ def _install(page, captured: list) -> None:
         method = route.request.method
         if path.endswith("/admin/clinic/devices"):
             route.fulfill(status=200, content_type="application/json", body=json.dumps({
-                "items": _devices(), "count": 3, "read_only": False,
+                "items": _devices(), "count": 4, "read_only": False,
             }))
             return
         if path.endswith("/assignments") and method == "PUT":
@@ -138,6 +145,7 @@ def test_devices_admin_lists_filters_and_confirms_assignment(app_base):
         try:
             storage = support.login(browser, app_base, support.ROLES["admin"])
             context = browser.new_context(storage_state=storage, viewport={"width": 1440, "height": 900}, locale="de-CH")
+            context.add_init_script("localStorage.setItem('darkMode', 'false')")
             page = context.new_page()
             errors: list[str] = []
             page.on("pageerror", lambda exc: errors.append(str(exc)))
@@ -156,6 +164,11 @@ def test_devices_admin_lists_filters_and_confirms_assignment(app_base):
             expect(page.get_by_test_id("device-filter-empty")).to_be_visible()
             page.get_by_test_id("device-reset").click()
             expect(page.get_by_text("Sprechzimmer Nord")).to_be_visible()
+            page.get_by_role("button", name="Sprechzimmer Süd").click()
+            expect(page.get_by_test_id("device-author-mismatch")).to_contain_text("Das Gerät meldet «CD»")
+            expect(page.get_by_test_id("device-author-mismatch")).to_contain_text("Zugeordnet ist «AB»")
+            _shot(page, "devices-assign-1440.png")
+            page.get_by_test_id("device-back").click()
             page.get_by_role("button", name="Sprechzimmer Nord").click()
             expect(page.get_by_text("Die Zuordnung gibt keine zusätzlichen Rechte.")).to_be_visible()
             page.get_by_role("button", name="benno auswählen").click()
@@ -211,5 +224,23 @@ def test_devices_admin_lists_filters_and_confirms_assignment(app_base):
             assert not (overflow["document"] or overflow["body"]), overflow
             _shot(hint, "devices-390-touch-hint.png")
             phone.close()
+
+            dark = browser.new_context(
+                storage_state=storage, viewport={"width": 1440, "height": 900},
+                locale="de-CH", color_scheme="dark",
+            )
+            dark.add_init_script("localStorage.setItem('darkMode', 'true')")
+            night = dark.new_page()
+            _install(night, [])
+            night.goto(app_base + "/admin#/diktiergeraete")
+            expect(night.get_by_role("heading", name="Diktiergeräte")).to_be_visible(timeout=30000)
+            _shot(night, "devices-1440-dark.png")
+            night.get_by_role("button", name="Sprechzimmer Süd").click()
+            expect(night.get_by_test_id("device-author-mismatch")).to_be_visible()
+            _shot(night, "devices-assign-1440-dark.png")
+            night.get_by_test_id("device-tab-settings").click()
+            expect(night.get_by_text("Gerätesoftware")).to_be_visible()
+            _shot(night, "devices-detail-1440-dark.png")
+            dark.close()
         finally:
             browser.close()

@@ -296,6 +296,46 @@ def replace_assignments(device_id, user_ids, kind, actor_user_id, *, now=None):
     return rows
 
 
+def link_import_source(device):
+    """Bind the device to the one device-source whose source_ref is the reported PnP hash.
+
+    import_root_id stores that source's id. No fingerprint leaves an existing link.
+    A fingerprint with no matching source clears a stale link.
+    """
+    state = ClinicDeviceState.query.filter_by(device_id=device.id).order_by(
+        ClinicDeviceState.reported_at.desc(), ClinicDeviceState.id.desc()).first()
+    fingerprint = state.pnp_instance_id_sha256 if state is not None else None
+    if not fingerprint:
+        return None
+    from .import_source_config import ClinicImportSourceConfig
+    row = ClinicImportSourceConfig.query.filter_by(source_kind="device", source_ref=fingerprint).one_or_none()
+    device.import_root_id = row.id if row is not None else None
+    return row
+
+
+def sync_import_author(device, user_ids, kind, actor_user_id):
+    """Point the linked source at the one assigned person, in the caller's transaction.
+
+    Returns (previous_author_id, new_author_id, source_id) when the target changes.
+    """
+    source = link_import_source(device)
+    if source is None or kind != "personal" or len(user_ids) != 1:
+        return None
+    author_id = user_ids[0]
+    if source.target_author_user_id == author_id:
+        return None
+    if source.created_by_user_id != actor_user_id:
+        db.session.rollback()
+        raise DeviceManagementError("forbidden", "import source")
+    from .import_source_config import update_source_config
+    previous = source.target_author_user_id
+    update_source_config(
+        actor_user_id=actor_user_id, config_id=source.id, expected_version=source.policy_version,
+        target_author_user_id=author_id, may_assign_author=lambda *_args: True, commit=False,
+    )
+    return previous, author_id, source.id
+
+
 def derive_author_list(device_id, *, default=None):
     users = {row.user_id for row in _assignments(device_id)}
     aliases = ClinicAuthorAlias.query.filter(ClinicAuthorAlias.kind == "author",
@@ -358,6 +398,7 @@ def record_state(station_id, *, device_type, serial, settings, capabilities, ada
                               sha256=_digest(dict(report, device_type=device_type, serial=serial)), **report)
     db.session.add(state)
     db.session.flush()
+    link_import_source(device)
     return device, state
 
 

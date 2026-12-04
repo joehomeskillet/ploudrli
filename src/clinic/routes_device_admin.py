@@ -272,15 +272,24 @@ def create_blueprint(master_secret: bytes) -> Blueprint:
             ClinicAccountPolicy.user_id.in_(user_ids), ClinicAccountPolicy.status == "active",
         ).count() != len(user_ids):
             return _error(400, "invalid")
-        dm._lock_device(device_id)
+        device = dm._lock_device(device_id)
         old_ids = sorted(row.user_id for row in dm._assignments(device_id))
         new_ids = sorted(user_ids)
         rows = dm.replace_assignments(device_id, user_ids, kind, current_user.id)
+        synced = dm.sync_import_author(device, user_ids, kind, current_user.id)
         _audit_tx(
             'admin.device.assigned', device_id=device_id, kind=kind,
             old=old_ids if len(old_ids) <= 20 else len(old_ids),
             new=new_ids if len(new_ids) <= 20 else len(new_ids),
         )
+        if synced is not None:
+            previous, author_id, source_id = synced
+            _audit_tx(
+                'admin.setting.changed',
+                key=f'clinic_import_routing:{source_id}',
+                old=previous,
+                new=author_id,
+            )
         db.session.commit()
         names = views.user_names({row.user_id for row in rows})
         return jsonify(device_id=device_id, kind=kind, assignments=views.serialize_assignments(rows, names))

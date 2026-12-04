@@ -87,10 +87,16 @@ export function sortDevices(items) {
         .map((row) => row.device);
 }
 
+export function authorMismatchText(device) {
+    if (!device || !device.author_mismatch) return '';
+    const assigned = device.assigned_author || 'kein Kürzel';
+    return `Das Gerät meldet «${device.reported_author || ''}». Zugeordnet ist «${assigned}».`;
+}
+
 export function filterDevices(items, query, onlyDeviations) {
     const needle = String(query || '').trim().toLowerCase();
     return (items || []).filter((device) => {
-        if (onlyDeviations && !DEVIATION.has(device.sync_status)) return false;
+        if (onlyDeviations && !DEVIATION.has(device.sync_status) && !device.author_mismatch) return false;
         if (!needle) return true;
         const parts = [device.label, device.serial, device.device_type, device.last_station_name, personLabel(device)];
         for (const row of device.assignments || []) parts.push(row.display_name);
@@ -231,7 +237,7 @@ export const DEVICES_TEMPLATE = `
               </td>
               <td>{{ row.device_type }}</td>
               <td>{{ row.serial }}</td>
-              <td>{{ c.personLabel(row) }}</td>
+              <td>{{ c.personLabel(row) }}<p v-if="row.author_mismatch" class="hint" data-testid="device-author-mismatch">{{ c.authorMismatchText(row) }}</p></td>
               <td>{{ c.when(row.last_seen_at) }}</td>
               <td data-testid="device-sync">{{ c.syncLabel(row.sync_status) }}</td>
               <td data-testid="device-transfer">{{ c.transferLabel(row) }}</td>
@@ -269,6 +275,7 @@ export const DEVICES_TEMPLATE = `
       <p v-if="c.state.formError && !c.state.dialog" class="note warning" role="alert">{{ c.state.formError }}</p>
       <section v-if="c.state.tab === 'assign'" aria-label="Zuordnung">
         <p class="hint">Aufnahmen von diesem Gerät gehen an diese Person. Die Zuordnung gibt keine zusätzlichen Rechte.</p>
+        <p v-if="c.state.detail.author_mismatch" class="hint" data-testid="device-author-mismatch">{{ c.authorMismatchText(c.state.detail) }}</p>
         <label class="field">Art
           <select :value="c.state.kind" data-testid="device-kind" @change="c.setKind($event.target.value)" :disabled="c.state.readOnly">
             <option value="personal">Eine Person</option>

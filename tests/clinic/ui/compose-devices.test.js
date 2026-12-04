@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import {
-    assignmentError, createDevicesController, DEVICES_TEMPLATE, DevicesView, filterDevices, jobPhrase,
+    assignmentError, authorMismatchText, createDevicesController, DEVICES_TEMPLATE, DevicesView, filterDevices, jobPhrase,
     personLabel, profileDraft, registerDevicesView, settingRows, settingsFromDraft, sortDevices,
     syncLabel, transferLabel,
 } from '../../../static/js/clinic/compose-devices.js';
@@ -197,6 +197,12 @@ describe('device admin view contract', () => {
         expect(DEVICES_TEMPLATE).toContain('data-testid="clinic-devices-view"');
         expect(DEVICES_TEMPLATE).toContain('Nur Abweichungen');
         expect(DEVICES_TEMPLATE).toContain('Zuordnung speichern');
+        expect(DEVICES_TEMPLATE).toContain('data-testid="device-author-mismatch"');
+        const mismatch = device({ sync_status: 'in_sync', author_mismatch: true, reported_author: 'CD', assigned_author: 'AB' });
+        const matching = device({ sync_status: 'in_sync', author_mismatch: false });
+        expect(filterDevices([matching, mismatch], '', true)).toEqual([mismatch]);
+        expect(authorMismatchText(mismatch)).toBe('Das Gerät meldet «CD». Zugeordnet ist «AB».');
+        expect(authorMismatchText(device({ author_mismatch: true, reported_author: 'CD' }))).toContain('kein Kürzel');
         expect(DEVICES_TEMPLATE).toContain('class="panel oc-save-dialog"');
         expect(DEVICES_TEMPLATE).not.toMatch(/PIN|pin_lock|Einstellungen übertragen/);
         expect(source()).not.toMatch(/PIN|pin_lock/);

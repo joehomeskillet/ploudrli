@@ -11,12 +11,12 @@
 
 import { formatMoment } from './compose-archive.js';
 import {
-    assignmentError, filterDevices, firmwareText, jobPhrase, personLabel, profileDraft,
+    assignmentError, authorMismatchText, filterDevices, firmwareText, jobPhrase, personLabel, profileDraft,
     settingRows, settingsFromDraft, sortDevices, syncLabel, transferLabel, DEVICES_TEMPLATE,
 } from './compose-devices-model.js';
 
 export {
-    assignmentError, DEVICES_TEMPLATE, filterDevices, firmwareText, jobPhrase, personLabel,
+    assignmentError, authorMismatchText, DEVICES_TEMPLATE, filterDevices, firmwareText, jobPhrase, personLabel,
     profileDraft, settingRows, settingsFromDraft, sortDevices, SYNC_LABEL, syncLabel, transferLabel,
 } from './compose-devices-model.js';
 
@@ -295,6 +295,7 @@ export function createDevicesController(deps) {
         get assignDirty() { return assignDirty(); },
         get profileDirty() { return profileDirty(); },
         personLabel,
+        authorMismatchText,
         syncLabel,
         transferLabel,
         jobPhrase,

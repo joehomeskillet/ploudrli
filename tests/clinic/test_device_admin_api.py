@@ -448,6 +448,84 @@ def test_missing_secret_key_file_and_audit_rollback(env, monkeypatch):
         assert AuditEvent.query.count() == 0
 
 
+def test_personal_assignment_retargets_the_linked_import_source(env, monkeypatch):
+    from src.clinic.import_source_config import ClinicImportSourceConfig, create_source_config
+
+    monkeypatch.setenv("CLINIC_IMPORT_ROOT_ALLOWLIST", "/synthetic")
+    fingerprint = "ab" * 32
+    admin_c, headers = env.client("admin")
+    dev1 = env.ids.dev1_id
+    with env.app.app_context():
+        created = create_source_config(
+            actor_user_id=env.ids.admin_id, source_kind="device", source_ref=fingerprint,
+            approved_root="/synthetic/device", target_author_user_id=env.ids.admin_id,
+            may_assign_author=lambda *_args: True, commit=False,
+        )
+        dm.record_state(
+            env.ids.station_id, device_type="DPM8000", serial="SYNTH-D1", adapter="simulator",
+            settings={
+                "author_list": {"authors": ["CD"], "default": "CD"},
+                "power_saving": {"standby_after_minutes": 10},
+            },
+            capabilities={"author_list": True, "power_saving": True},
+            pnp_instance_id_sha256=fingerprint, now=NOW + timedelta(minutes=5),
+        )
+        db.session.commit()
+        source_id = created["id"]
+
+    detail = admin_c.get(f"{PREFIX}/{dev1}")
+    assert detail.status_code == 200
+    assert detail.json["import_root_id"] == source_id
+    assert detail.json["reported_author"] == "CD"
+    assert detail.json["assigned_author"] == "SYNTH-A1"
+    assert detail.json["author_mismatch"] is True
+
+    moved = admin_c.put(
+        f"{PREFIX}/{dev1}/assignments", headers=headers,
+        json={"kind": "personal", "user_ids": [env.ids.author2_id]},
+    )
+    assert moved.status_code == 200
+    with env.app.app_context():
+        source = db.session.get(ClinicImportSourceConfig, source_id)
+        assert source.target_author_user_id == env.ids.author2_id
+        assert source.policy_version == 2
+        changed = [
+            row for row in AuditEvent.query.filter_by(event="admin.setting.changed")
+            if (row.details or {}).get("key") == f"clinic_import_routing:{source_id}"
+        ]
+        assert len(changed) == 1
+        assert changed[0].details["old"] == env.ids.admin_id
+        assert changed[0].details["new"] == env.ids.author2_id
+        assigned = [
+            row for row in AuditEvent.query.filter_by(event="admin.device.assigned")
+            if (row.details or {}).get("device_id") == dev1
+        ]
+        assert assigned
+        assert set(assigned[-1].details) <= {"device_id", "kind", "old", "new"}
+
+    shared = admin_c.put(
+        f"{PREFIX}/{dev1}/assignments", headers=headers,
+        json={"kind": "shared", "user_ids": [env.ids.author1_id, env.ids.author2_id]},
+    )
+    assert shared.status_code == 200
+    with env.app.app_context():
+        source = db.session.get(ClinicImportSourceConfig, source_id)
+        assert source.target_author_user_id == env.ids.author2_id
+        assert source.policy_version == 2
+        source.created_by_user_id = env.ids.author1_id
+        db.session.commit()
+
+    refused = admin_c.put(
+        f"{PREFIX}/{dev1}/assignments", headers=headers,
+        json={"kind": "personal", "user_ids": [env.ids.author1_id]},
+    )
+    assert refused.status_code == 403
+    with env.app.app_context():
+        source = db.session.get(ClinicImportSourceConfig, source_id)
+        assert source.target_author_user_id == env.ids.author2_id
+        assert {row.user_id for row in dm._assignments(dev1)} == {env.ids.author1_id, env.ids.author2_id}
+
+
 def test_team_lead_view_of_shared_device_hides_other_pools(env):
     admin_c, h = env.client("admin")
     lead_c, _ = env.client("lead")
@@ -479,6 +557,7 @@ def test_team_lead_view_of_shared_device_hides_other_pools(env):
         "device_id", "device_type", "serial", "label", "status", "last_seen_at", "last_station_name",
         "assignment_kind", "assignments", "sync_status", "unsupported_capabilities", "firmware_version",
         "firmware_status", "firmware_target_version", "read_only",
+        "reported_author", "assigned_author", "author_mismatch",
     }
     assert set(item) == expected
     assert set(detail.json) == expected | {"state_history", "assignment_history"}
