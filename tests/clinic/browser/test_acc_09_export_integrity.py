@@ -1,8 +1,7 @@
 """Export integrity acceptance in one file (T-021, X4-015, X4-016, WB-013, WB-014, WB-016).
 
 Synthetic dictations, a throwaway Flask process, Chromium and the real SQLite
-file. KIS, Office, Philips, pedals and phones are not mocked. One product gap
-stays a strict xfail: the output screen never opens a browser save picker.
+file. KIS, Office, Philips, pedals and phones are not mocked.
 """
 
 from __future__ import annotations
@@ -151,7 +150,7 @@ def acc09(tmp_path_factory):
         yield {"base": base, "db": tmp / "v860.db", **parsed}
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def author_page(browser, acc09):
     base = acc09["base"]
     context = browser.new_context(
@@ -335,6 +334,7 @@ def test_wb_016_richtext_roundtrip_shows_losses_and_refuses_macros_and_active_sd
 def test_t_021_docx_and_clipboard_show_template_draft_context_and_version(author_page, acc09):
     """T-021 / R-021: template, draft or release mark, destination and version id are visible; a download is not a KIS receipt."""
     page, base, db_path = author_page, acc09["base"], acc09["db"]
+    page.evaluate("window.showSaveFilePicker = undefined")
     draft = _open_output(page, base, DRAFT_ID)
     expect(draft.get_by_role("group", name="Zwischenablage")).to_be_visible()
     expect(draft.get_by_text("Arbeitskopie", exact=True)).to_be_visible()
@@ -363,6 +363,7 @@ def test_t_021_docx_and_clipboard_show_template_draft_context_and_version(author
     expect(output.get_by_text(DOWNLOAD_HINT, exact=True)).to_be_visible()
     with page.expect_download() as downloaded:
         row.get_by_role("link", name="Herunterladen").click()
+    expect(row.get_by_role("status")).to_have_text("Download gestartet — der Browser bestätigt das Speichern nicht")
     payload = Path(downloaded.value.path()).read_bytes()
     assert payload.startswith(b"PK")
     text = _docx_text(payload)
@@ -480,47 +481,56 @@ def test_x4_015_unknown_blocks_retry_and_new_channel_while_success_stays_logged(
     assert cleared.ok, cleared.text()[:400]
 
 
-_PICKER_REASON = (
-    "static/js/clinic/compose-output.js:810 the download control is an <a download>; the file never calls "
-    "showSaveFilePicker. Expected: a save dialog whose abort, name collision and PermissionError leave "
-    "local_save_proven false and do not invent a device save. Actual: Herunterladen never opens a picker; "
-    "markDownloadStarted (compose-output.js:483) shows Download gestartet and the hint (compose-output.js:81) "
-    "says the browser does not confirm a device save. NAME_COLLISION and DESTINATION_WRITE_FAILED "
-    "(src/clinic/routes_output.py:832 and src/clinic/routes_output.py:838) are server alias results, not a browser picker."
-)
-
-
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=_PICKER_REASON)
 def test_wb_014_browser_picker_cancel_collision_and_permission_invent_no_local_save(author_page, acc09):
     """WB-014 / PAR-EXP-006: picker abort, name collision and PermissionError must not invent a local save."""
     page, base = author_page, acc09["base"]
-    output = _open_output(page, base, RELEASED_ID)
-    row = output.locator("[data-target=docx]")
-    link = row.get_by_role("link", name="Herunterladen")
-    if link.count() == 0:
-        with page.expect_response(lambda r: r.url.endswith("/exports") and r.request.method == "POST") as exported:
-            row.get_by_role("button", name="Ausgabe starten").click()
-        if exported.value.status != 201:
-            raise SetupGap(exported.value.text()[:500])
-        link.wait_for(state="visible", timeout=support.SHOW_TIMEOUT_MS)
     page.evaluate("""() => {
         window.__pickerCalls = [];
-        window.showSaveFilePicker = async () => {
+        window.showSaveFilePicker = async ({ suggestedName }) => {
             const mode = window.__pickerMode;
-            window.__pickerCalls.push(mode);
+            window.__pickerCalls.push([mode, suggestedName]);
+            if (mode === 'success') {
+                return { createWritable: async () => ({
+                    write: async (blob) => { window.__written = new Uint8Array(await blob.arrayBuffer()); },
+                    close: async () => { window.__closed = true; },
+                }) };
+            }
             const error = new Error(mode);
             error.name = mode === 'abort' ? 'AbortError'
                 : mode === 'collision' ? 'InvalidStateError' : 'PermissionError';
             throw error;
         };
     }""")
-    for mode in ("abort", "collision", "permission"):
+    output = _open_output(page, base, RELEASED_ID)
+    row = output.locator("[data-target=docx]")
+    save = row.get_by_role("button", name="Auf dem Gerät speichern", exact=True)
+    if row.get_by_role("button", name="Ausgabe starten").count():
+        with page.expect_response(lambda r: r.url.endswith("/exports") and r.request.method == "POST") as exported:
+            row.get_by_role("button", name="Ausgabe starten").click()
+        assert exported.value.status == 201, exported.value.text()[:500]
+    expect(save).to_be_enabled(timeout=support.SHOW_TIMEOUT_MS)
+    downloads = []
+    page.on("download", lambda download: downloads.append(download))
+    status = row.get_by_role("status")
+    messages = {
+        "abort": "Speichern abgebrochen.",
+        "collision": "Dieser Dateiname ist bereits vergeben. Wählen Sie einen anderen Namen.",
+        "permission": "An diesem Ort darf die Datei nicht gespeichert werden. Wählen Sie einen anderen Ordner.",
+    }
+    for mode, message in messages.items():
         page.evaluate("(mode) => { window.__pickerMode = mode; }", mode)
-        with page.expect_download() as downloaded:
-            row.get_by_role("link", name="Herunterladen").click()
-        if not downloaded.value.suggested_filename.endswith(".docx"):
-            raise SetupGap(downloaded.value.suggested_filename)
-    text = output.inner_text()
-    if "lokal gespeichert" in text or "Datei wurde gespeichert" in text:
-        raise SetupGap("UI invented a local save")
-    assert page.evaluate("() => window.__pickerCalls") == ["abort", "collision", "permission"]
+        save.click()
+        expect(status).to_have_text(message)
+        expect(save).to_be_enabled()
+
+    page.evaluate("window.__pickerMode = 'success'")
+    with page.expect_response(lambda response: response.url.endswith("/download")) as saved:
+        save.click()
+    assert saved.value.ok
+    expect(status).to_have_text("Auf dem Gerät gespeichert")
+    assert page.evaluate("window.__closed") is True
+    assert RELEASED_TEXT in _docx_text(bytes(page.evaluate("Array.from(window.__written)")))
+    assert not downloads
+    calls = page.evaluate("window.__pickerCalls")
+    assert [mode for mode, _ in calls] == [*messages, "success"]
+    assert all(name.endswith(".docx") for _, name in calls)

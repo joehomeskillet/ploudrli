@@ -540,6 +540,7 @@ def test_wb_001_fresh_browser_records_cuts_corrects_and_downloads(scene):
         _release_ui(editor_page, did)
         author = scene.pages["author"]
         author.goto(scene.base + "/#/aufnahmen")
+        author.evaluate("window.showSaveFilePicker = undefined")
         author.locator(f'[data-testid="open-link"][data-id="{did}"]').click()
         with response_at(author, f"{API}/dictations/{did}/output-targets") as targets:
             author.get_by_test_id("clinic-dictation-link-output").click()

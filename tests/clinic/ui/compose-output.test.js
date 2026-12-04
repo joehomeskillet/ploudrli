@@ -221,6 +221,52 @@ describe('compose-output', () => {
         expect(posts(client).map(({ options }) => options.body.format)).toEqual(['rtf', 'docx']);
     });
 
+    it.each([true, false])('confirms a device save only if close succeeds (%s)', async (canClose) => {
+        const client = fakeClient({ targets: ok(TARGETS('r1')), exportResult: ok(job(), 201) });
+        const c = await loaded(client);
+        await c.exportTo('docx');
+        let resolveClose;
+        let rejectClose;
+        const write = vi.fn();
+        const close = vi.fn(() => new Promise((resolve, reject) => {
+            resolveClose = resolve;
+            rejectClose = reject;
+        }));
+        const abort = vi.fn(async () => {});
+        const picker = vi.fn(async () => ({ createWritable: async () => ({ write, close, abort }) }));
+        const blob = new Blob(['release']);
+        const headers = new Headers({ 'Content-Disposition': 'attachment; filename="x.docx"' });
+        const fetch = vi.fn(async () => ({ ok: true, headers, blob: async () => blob }));
+        vi.stubGlobal('showSaveFilePicker', picker);
+        vi.stubGlobal('fetch', fetch);
+
+        try {
+            const saving = c.saveOnDevice('docx');
+            expect(picker).toHaveBeenCalledWith({ suggestedName: 'x.docx' });
+            expect(fetch).not.toHaveBeenCalled();
+            await c.saveOnDevice('docx');
+            await vi.waitFor(() => expect(close).toHaveBeenCalledTimes(1));
+            expect(picker).toHaveBeenCalledTimes(1);
+            expect(fetch).toHaveBeenCalledWith('/api/clinic/v1/dictations/d1/exports/j1/download', {
+                mode: 'same-origin', cache: 'no-store', redirect: 'error',
+            });
+            expect(write).toHaveBeenCalledTimes(1);
+            expect(write).toHaveBeenCalledWith(blob);
+            expect(c.results.value.docx.label).not.toBe('Auf dem Gerät gespeichert');
+
+            if (canClose) resolveClose();
+            else rejectClose(new DOMException('permission revoked', 'NotAllowedError'));
+            await saving;
+            expect(c.results.value.docx.label).toBe(canClose ? 'Auf dem Gerät gespeichert'
+                : 'An diesem Ort darf die Datei nicht gespeichert werden. Wählen Sie einen anderen Ordner.');
+            expect(abort).toHaveBeenCalledTimes(canClose ? 0 : 1);
+            expect(c.downloadUrl('docx')).toBe('/api/clinic/v1/dictations/d1/exports/j1/download');
+            expect(posts(client)).toHaveLength(1);
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
     it('offers an existing ready file job without starting it again', async () => {
         const data = TARGETS('r1');
         data.targets.push({ id: 'odt', channel: 'file', available: true, status: 'ready', job_id: 'odt-job' });
