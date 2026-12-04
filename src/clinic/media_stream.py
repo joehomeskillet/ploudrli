@@ -1,8 +1,10 @@
 """Stop an in-flight audio body when the account or the session is no longer valid.
 
 ``send_file`` checks the session once, then the server reads the file to the end.
-A disable or a session revoke during that read must end the body within one
-megabyte or a few seconds. An 8 KiB block does not query the database.
+A disable, a revoked or expired server row, or the absolute or idle limit during
+that read must end the body within one megabyte or a few seconds. An 8 KiB block
+does not query the database. Playback itself does not renew the idle clock; a
+recording that does is read from the server row.
 """
 
 from __future__ import annotations
@@ -26,10 +28,10 @@ def account_stream_allowed(user_id: int) -> bool:
 
     Same fields as ``clinic_session_matches`` and the clinic session guard
     (``src/api/auth.py``, ``src/services/session_policy.py``), read again so a
-    commit from the account screen is visible. The cached user is not asked
-    for ``get_id()``: that object belongs to the request that opened the file.
+    commit from the account screen is visible. The server row for this sid is
+    read again too. The cached user is not asked for ``get_id()``: that object
+    belongs to the request that opened the file.
     """
-    from src.clinic.identity import ClinicAccountPolicy
     from src.clinic.opencloud_identity import admitted_session
     from src.models import User
 
@@ -41,33 +43,75 @@ def account_stream_allowed(user_id: int) -> bool:
         user = db.session.get(User, user_id)
         if user is None or cookie != user.get_id():
             return False
-        signed_in_by_clinic = 'clinic_reauth_at' in session
-        has_clinic = (
-            signed_in_by_clinic
-            or 'clinic_provider' in session
-            or 'clinic_security_version' in session
-        )
-        if not has_clinic:
-            return '_id' in session or session.get('_fresh') is not False
-        policy = db.session.get(ClinicAccountPolicy, user.id)
-        if policy is None:
-            return not signed_in_by_clinic
-        if policy.status != 'active':
+        if not _account_still_active(user):
             return False
-        if (
-            session.get('clinic_provider') == 'keycloak'
-            and session.get('clinic_security_version') == policy.security_version
-            and not policy.must_change_password
-        ):
-            return True
-        return (
-            session.get('clinic_security_version') == policy.security_version
-            and session.get('clinic_provider') == 'local'
-        )
+        return _server_session_open()
     except Exception as exc:
         # Any failed check stops the body. Sending the rest would keep the audio going.
         current_app.logger.warning(f'audio stream account check failed: {type(exc).__name__}')
         return False
+
+
+def _account_still_active(user) -> bool:
+    """The account half of ``account_stream_allowed``, without the server row."""
+    from src.clinic.identity import ClinicAccountPolicy
+
+    signed_in_by_clinic = 'clinic_reauth_at' in session
+    has_clinic = (
+        signed_in_by_clinic
+        or 'clinic_provider' in session
+        or 'clinic_security_version' in session
+    )
+    if not has_clinic:
+        return '_id' in session or session.get('_fresh') is not False
+    policy = db.session.get(ClinicAccountPolicy, user.id)
+    if policy is None:
+        return not signed_in_by_clinic
+    if policy.status != 'active':
+        return False
+    if (
+        session.get('clinic_provider') == 'keycloak'
+        and session.get('clinic_security_version') == policy.security_version
+        and not policy.must_change_password
+    ):
+        return True
+    return (
+        session.get('clinic_security_version') == policy.security_version
+        and session.get('clinic_provider') == 'local'
+    )
+
+
+def _server_session_open() -> bool:
+    """The sid's row is present and inside the same limits as a new request."""
+    from src.clinic.browser_session import server_session_payload
+
+    state = session._get_current_object()
+    stored = server_session_payload(getattr(state, 'reference', None))
+    if stored is None:
+        return False
+    return _stored_limits_allow(stored)
+
+
+def _stored_limits_allow(stored: dict) -> bool:
+    """False when the stored session is past the absolute or idle limit.
+
+    Activity is the later of the row and this request. A recording saves a
+    newer clock on the row while playback is open, and that keeps the body
+    going. This playback does not move the clock.
+    """
+    from src.services import session_policy
+
+    authenticated_at = stored.get('clinic_reauth_at', session.get('clinic_reauth_at'))
+    stored_last = stored.get(session_policy.LAST_ACTIVITY_KEY, authenticated_at)
+    memory_last = session.get(session_policy.LAST_ACTIVITY_KEY)
+    last = stored_last
+    if isinstance(memory_last, (int, float)) and (
+        not isinstance(stored_last, (int, float)) or memory_last > stored_last
+    ):
+        last = memory_last
+    now = int(session_policy.time.time())
+    minutes = session_policy.idle_timeout_minutes()
+    return not session_policy.session_limits_expired(authenticated_at, last, now, minutes)
 
 
 def guard_media_response(response: Response, user_id: int) -> Response:

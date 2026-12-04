@@ -29,6 +29,7 @@ from flask import after_this_request, current_app, request, session
 from flask_login import current_user
 from flask_login.utils import decode_cookie
 
+from src.clinic.session_limits import ABSOLUTE_TIMEOUT_SECONDS as ABSOLUTE_TIMEOUT_SECONDS
 from src.clinic.session_limits import UPLOAD_ENDPOINTS, absolute_limit_reached, defers_activity
 
 logger = logging.getLogger(__name__)
@@ -107,6 +108,18 @@ def idle_timeout_minutes():
         return max(0, int(fallback or 0))
 
 
+def session_limits_expired(authenticated_at: object, last_activity: object, now: int, minutes: int) -> bool:
+    """Whether this browser session is past the absolute or idle limit.
+
+    Shared with an in-flight audio body so the two decisions cannot drift.
+    No write and no sign-out. ``minutes`` is ``idle_timeout_minutes()``.
+    """
+    idle_expired = (
+        minutes > 0 and isinstance(last_activity, (int, float))
+        and now - last_activity >= minutes * 60)
+    return absolute_limit_reached(authenticated_at, now) or idle_expired
+
+
 def record_media_activity():
     """Record authenticated audio capture or transfer as browser activity."""
     _record_activity(int(time.time()), session.get(LAST_ACTIVITY_KEY))
@@ -128,8 +141,7 @@ def _enforce_idle_timeout():
     authenticated_at = session.get('clinic_reauth_at')
     last = session.get(LAST_ACTIVITY_KEY, authenticated_at)
     minutes = idle_timeout_minutes()
-    idle_expired = minutes > 0 and isinstance(last, (int, float)) and now - last >= minutes * 60
-    if absolute_limit_reached(authenticated_at, now) or idle_expired:
+    if session_limits_expired(authenticated_at, last, now, minutes):
         from src.api.auth import expire_clinic_session
 
         return expire_clinic_session()
