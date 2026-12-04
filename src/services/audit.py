@@ -556,7 +556,11 @@ def _write_with_retries(main, rows, delays=None):
                      len(rows), type(exc).__name__)
                 _fallback(main, rows)
                 return False
-            time.sleep(delays[attempt])
+            # flush() sets _wake. sleep() ignores it, so a later test waits
+            # out the whole backoff (up to 60s) after the database is free.
+            # Leave _wake set: the remaining retries of this batch return at
+            # once, and the outer loop clears the event.
+            _wake.wait(delays[attempt])
             attempt += 1
 
 
