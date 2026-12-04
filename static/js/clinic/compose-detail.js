@@ -257,6 +257,7 @@ export function createDetailViewController(options) {
             allowedActions: Array.isArray(next.allowed_actions) ? next.allowed_actions : [],
             transitions: next.transitions || {},
             binding: next.binding || {},
+            releaseMissing: next.release_missing,
             deletionRequested: Boolean(next.deletion_requested),
             deletionRequestedAt: next.deletion_requested_at || null,
             dictationLabel: labelParts.join(' · ') || null,

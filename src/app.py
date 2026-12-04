@@ -1062,7 +1062,7 @@ def register_clinic_worklist(flask_app):
         authorize=lambda user, action, dictation: may(user.id, action, dictation),
         dictation_snapshot=worklist_entries.dictation_snapshot,
         acceptance_policy=lambda row: ledger.current(SCOPE_DICTATION, row.id),
-        include_delete_request=True))
+        include_delete_request=True, trusted_context=context_is_trusted))
     flask_app.register_blueprint(routes_templates.blueprint)
     flask_app.register_blueprint(routes_categories.blueprint)
     flask_app.register_blueprint(routes_regex.RegexApi(

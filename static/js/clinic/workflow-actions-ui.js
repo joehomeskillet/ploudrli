@@ -60,6 +60,19 @@ const SUCCESS_TEXT = Object.freeze({
 const RELEASE_RUNNING_TEXT = 'Die vorherige Freigabe wird noch verarbeitet. Es wurde nichts gespeichert. '
     + 'Bitte versuchen Sie es in einer Minute erneut.';
 
+// Server codes (release_missing) for the versions a release must bind, in plain language.
+export const RELEASE_NEEDS = Object.freeze({
+    audio: 'die Aufnahme (Audio)',
+    reviewed_text: 'ein von einer Person geprüfter Text',
+    case_context: 'der Fall-Kontext (bestätigte Fallnummer)',
+});
+
+export function releaseBlockedText(codes) {
+    const names = codes.map((code) => RELEASE_NEEDS[code]);
+    const last = names.pop();
+    return 'Fertigstellen ist gesperrt. Es fehlt: ' + (names.length ? names.join(', ') + ' und ' : '') + last + '.';
+}
+
 const zurichFormat = typeof Intl !== 'undefined'
     ? new Intl.DateTimeFormat('de-CH', { timeZone: 'Europe/Zurich', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
     : null;
@@ -109,6 +122,7 @@ export function createWorkflowActions(options) {
         asrStatus: null,
         workState: null,
         binding: {},
+        serverMissing: [],
         confirming: null,
         reason: '',
         confirmedContent: false,
@@ -142,6 +156,7 @@ export function createWorkflowActions(options) {
         state.asrStatus = next.asrStatus || null;
         state.workState = next.workState || null;
         state.binding = Object.assign({}, next.binding);
+        state.serverMissing = (next.releaseMissing || []).filter((code) => Object.hasOwn(RELEASE_NEEDS, code));
         state.deletionRequested = Boolean(next.deletionRequested)
             || (state.lastResult?.action === 'request_delete' && nextId === state.dictationId);
         state.deletionRequestedAt = next.deletionRequestedAt || null;
@@ -231,6 +246,18 @@ export function createWorkflowActions(options) {
         return payload;
     }
 
+    /** What the release still lacks. The server list wins; the binding fields cover an answer without it. */
+    function releaseMissing() {
+        if (!state.allowed.includes('release')) return [];
+        if (state.serverMissing.length) return [...state.serverMissing];
+        const r = state.binding.release || {};
+        return Object.entries({
+            audio: r.original_version_id,
+            reviewed_text: r.transcript_revision_id && r.text_sha256,
+            case_context: r.context_revision_id,
+        }).filter(([, value]) => !value).map(([code]) => code);
+    }
+
     function blockedReason(id) {
         if (state.stale || !state.dictationId || !state.etag || !Number.isInteger(state.revision)) {
             return 'Der Arbeitsstand ist nicht aktuell. Bitte neu laden.';
@@ -242,10 +269,7 @@ export function createWorkflowActions(options) {
         if (id === 'submit' && (!b.audioRevisionId || !b.textRevisionId || !b.contextRevisionId || !b.acceptanceRuleId)) {
             return 'Audio, Text, Fall-Kontext oder Abnahmeregel fehlen. Bitte neu laden.';
         }
-        if (id === 'release' && (!b.release?.original_version_id || !b.release?.transcript_revision_id
-                || !b.release?.context_revision_id || !b.release?.text_sha256)) {
-            return 'Audio, geprüfter Text oder Fall-Kontext fehlen. Freigabe ist gesperrt.';
-        }
+        if (id === 'release' && releaseMissing().length) return releaseBlockedText(releaseMissing());
         if ((id === 'accept' || id === 'reject') && !b.textRevisionId) return 'Die Textrevision fehlt.';
         return null;
     }
@@ -336,7 +360,7 @@ export function createWorkflowActions(options) {
             + 'Keine Daten wurden physisch gelöscht und der Archivstatus bleibt unverändert.';
     }
 
-    return { state, load, visible, groups, statuses, request, confirm, cancel, blockedReason, confirmText, confirmButtonLabel, deletionNoticeText };
+    return { state, load, visible, groups, statuses, request, confirm, cancel, blockedReason, releaseMissing, confirmText, confirmButtonLabel, deletionNoticeText };
 }
 
 // Vue template for the panel. Native buttons, labelled controls, live region.
