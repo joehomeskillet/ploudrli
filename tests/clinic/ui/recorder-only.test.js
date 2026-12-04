@@ -52,7 +52,25 @@ describe('clinic recorder-only mode', () => {
             const [row] = await loadOpenRecordings({ request }, 12, () => true);
             expect(row.title).toBe(item.own_title);
             expect(row.label).toBe(prefix + ': Freitag, 04.12.2026 um 09:00');
+            expect(row.saved).toBe(true);
+            expect(row.when).toBe('09:00');
+            expect(row.duration).toBe('');
+            expect(row.facts).toBe('Uhrzeit 09:00');
         });
+
+    it('keeps an open report unsaved and shows clock and duration', async () => {
+        const item = { dictation_id: 'mine', dictated_by: { id: 12 }, workflow_status: 'neu_angelegt',
+            recording_type: 'bericht', day: '2026-12-04', sort_time: '2026-12-04T08:00:00Z',
+            time_source: 'recorded', duration_ms: 125000 };
+        const request = vi.fn()
+            .mockResolvedValueOnce({ outcome: 'ok', data: { items: [item] } })
+            .mockResolvedValueOnce({ outcome: 'ok', data: { recording_type: 'bericht', allowed_actions: [] } });
+        const [row] = await loadOpenRecordings({ request }, 12, () => true);
+        expect(row.saved).toBe(false);
+        expect(row.when).toBe('09:00');
+        expect(row.duration).toBe('02:05');
+        expect(row.facts).toBe('Uhrzeit 09:00 · Dauer 02:05');
+    });
 
     it('shows only the current author’s open recordings and allows sending reports only', async () => {
         const row = (dictation_id, userId, workflow_status = 'neu_angelegt', recording_type) => ({
@@ -66,10 +84,10 @@ describe('clinic recorder-only mode', () => {
             .mockResolvedValueOnce(response([row('ours', 12), row('next', 12)], null))
             .mockResolvedValueOnce({ outcome: 'permission' });
         const drafts = await loadOpenRecordings({ request }, '12', () => true);
-        expect(drafts.map(({ id, canSend, recordingType }) => ({ id, canSend, recordingType }))).toEqual([
-            { id: 'ours', canSend: true, recordingType: 'bericht' },
-            { id: 'private', canSend: false, recordingType: 'notiz' },
-            { id: 'next', canSend: false, recordingType: 'bericht' },
+        expect(drafts.map(({ id, canSend, recordingType, saved }) => ({ id, canSend, recordingType, saved }))).toEqual([
+            { id: 'ours', canSend: true, recordingType: 'bericht', saved: false },
+            { id: 'private', canSend: false, recordingType: 'notiz', saved: true },
+            { id: 'next', canSend: false, recordingType: 'bericht', saved: false },
         ]);
         expect(request).toHaveBeenNthCalledWith(3, '/recordings?limit=50&cursor=page2&author_id=12&status=neu_angelegt');
     });

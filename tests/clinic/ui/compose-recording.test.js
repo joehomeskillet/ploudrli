@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createClinicRecorder, UPLOAD_PROGRESS } from '../../../static/js/clinic/recorder-phases-ui.js';
 import {
     RECORDING_TEMPLATE, RECORDING_TYPES, RecordingView, ReportSend, TEXT, createRecordingViewController, isAudioFile, receiptDictationId,
-    registerRecordingView,
+    registerRecordingView, secretariatName, stopActionLabel,
 } from '../../../static/js/clinic/compose-recording.js';
 import { acquireMicrophoneStream } from '../../../static/js/modules/composables/audio.js';
 import { CorrectionBody, resolveClinicOpenTarget } from '../../../static/js/clinic/compose-correction.js';
@@ -46,6 +46,23 @@ async function toReview(c, type = 'bericht') {
 }
 
 const serviceAudience = [{ name: 'Schreibkraft', teams: ['Sekretariat Bern'], audio: true, text: false }];
+
+describe('stop and secretariat labels', () => {
+    it('names the stop consequence and hides trailing account names', () => {
+        const sends = 'Geht nach dem Speichern automatisch an: Alle berechtigten Schreibkräfte (lead-v860, typist-v860)';
+        expect(stopActionLabel({ privateTake: true, mobileDestination: sends })).toBe('Beenden und speichern');
+        expect(stopActionLabel({ privateTake: false, mobileDestination: sends })).toBe('Beenden und senden');
+        expect(stopActionLabel({
+            privateTake: false,
+            mobileDestination: 'Kein Sekretariat hinterlegt – wird nur als Entwurf gespeichert. Nichts wird gesendet.',
+        })).toBe('Beenden und speichern');
+        expect(stopActionLabel({})).toBe('Aufnahme beenden');
+        expect(secretariatName(sends)).toBe('Geht nach dem Speichern automatisch an: Alle berechtigten Schreibkräfte');
+        expect(secretariatName('Schreibdienst V860')).toBe('Schreibdienst V860');
+        expect(RECORDING_TEMPLATE).toContain("recorderOnly ? 'geht ans Sekretariat' : 'Ans Sekretariat'");
+        expect(RECORDING_TEMPLATE).toContain('{{ stopLabel }}');
+    });
+});
 
 function reportClient({ defaultLabel = 'Sekretariat Bern', defaultVersion = 1, send } = {}) {
     return {
