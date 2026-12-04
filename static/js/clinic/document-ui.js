@@ -17,7 +17,9 @@
  */
 
 import { confirmDialog } from '../modules/utils/dialogs.js';
+import { vTip } from './correction-toolbar-ui.js';
 import { SummaryText } from './dictation-summary-ui.js';
+import { MARKDOWN_TOOLS, MarkdownIcon, applyMarkdownFormat, markdownShortcut, moveToolbarFocus, writeEditorText } from './markdown-toolbar-ui.js';
 import { RECORDING_TYPES } from './recordings-ui.js';
 import { OpenCloudSaveDialog } from './opencloud-save-dialog.js';
 
@@ -108,29 +110,6 @@ function formatLine(line, kind) {
     return { line: LIST_MARK + line, delta: LIST_MARK.length, prefix: LIST_MARK.length };
 }
 
-function applyBold(text, from, to) {
-    if (from !== to) {
-        const selected = text.slice(from, to);
-        if (selected.startsWith('**') && selected.endsWith('**') && selected.length >= 4) {
-            const inner = selected.slice(2, -2);
-            return { text: text.slice(0, from) + inner + text.slice(to), start: from, end: from + inner.length };
-        }
-        if (from >= 2 && text.startsWith('**', from - 2) && text.startsWith('**', to)) {
-            return {
-                text: text.slice(0, from - 2) + selected + text.slice(to + 2),
-                start: from - 2,
-                end: to - 2,
-            };
-        }
-        return {
-            text: text.slice(0, from) + '**' + selected + '**' + text.slice(to),
-            start: from + 2,
-            end: to + 2,
-        };
-    }
-    return { text: text.slice(0, from) + '****' + text.slice(to), start: from + 2, end: from + 2 };
-}
-
 function applyLines(text, from, to, kind) {
     const blockStart = lineStartAt(text, from);
     const anchor = to > from && text.charAt(to - 1) === '\n' ? to - 1 : (to > from ? to - 1 : from);
@@ -152,19 +131,23 @@ function applyLines(text, from, to, kind) {
 /**
  * Put the existing markdown marks at the selection (bold) or the touched lines
  * (heading, list). The marks stay in the text. Returns the next text and caret.
+ * Every other kind is a toolbar action of applyMarkdownFormat (markdown-toolbar-ui.js).
  */
 export function applyDocumentFormat(text, start, end, kind) {
+    if (kind !== 'heading' && kind !== 'list') return applyMarkdownFormat(text, start, end, kind);
     const value = String(text ?? '');
     const from = clampIndex(Math.min(start, end), value.length);
     const to = clampIndex(Math.max(start, end), value.length);
-    if (kind === 'bold') return applyBold(value, from, to);
-    if (kind !== 'heading' && kind !== 'list') return { text: value, start: from, end: to };
     return applyLines(value, from, to, kind);
 }
 
+// vTip draws into the DOM; a renderer without a document (unit tests) keeps the aria-label only.
+const tip = { mounted: (el, binding) => { if (el.ownerDocument) vTip.mounted(el, binding); }, updated: vTip.updated };
+
 export const DictationDocument = {
     name: 'ClinicDictationDocument',
-    components: { SummaryText, OpenCloudSaveDialog },
+    components: { SummaryText, OpenCloudSaveDialog, MarkdownIcon },
+    directives: { tip },
     props: {
         client: { type: Object, required: true },
         dictationId: { type: String, required: true },
@@ -326,28 +309,23 @@ export const DictationDocument = {
                 'text/markdown;charset=utf-8');
         }
 
+        // Toolbar action at the selection or caret of the text field; the selection stays on the formatted text.
+        // Undo and redo use the browser's own history of the field, so typing and formatting share one history.
         function applyFormat(kind) {
             const area = editor.value;
             if (!area || typeof area.setRangeText !== 'function') return;
-            const next = applyDocumentFormat(area.value, area.selectionStart, area.selectionEnd, kind);
             area.focus();
-            if (next.text !== area.value) {
-                // shortcut: Chromium clears the textarea undo stack on setRangeText and does not
-                // record this edit. Keystrokes afterwards can still be undone. Upgrade when
-                // setRangeText writes an undo entry. execCommand is not used.
-                area.setRangeText(next.text, 0, area.value.length, 'end');
-            }
-            area.setSelectionRange(next.start, next.end);
+            if (kind === 'undo' || kind === 'redo') area.ownerDocument?.execCommand?.(kind);
+            else writeEditorText(area, applyDocumentFormat(area.value, area.selectionStart, area.selectionEnd, kind));
             if (draft.value !== area.value) draft.value = area.value;
         }
 
         function onEditorKeydown(event) {
-            // Recorder bindings are Alt+Shift (key_bindings.DEFAULTS). Ctrl+B is not among them.
-            if (event.defaultPrevented || event.isComposing || event.repeat) return;
-            if (!event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
-            if (String(event.key).toLowerCase() !== 'b') return;
+            // Recorder bindings are Alt+Shift (key_bindings.DEFAULTS); these Strg/Cmd chords are not among them.
+            const kind = markdownShortcut(event);
+            if (!kind) return;
             event.preventDefault();
-            applyFormat('bold');
+            applyFormat(kind);
         }
 
         onMounted(() => {
@@ -362,7 +340,7 @@ export const DictationDocument = {
         });
         return { data, doc, status, loading, loadError, busy, editing, draft, actionError, conflict, notice, label, title,
             headings, dirty, wordHref, basis, cloudDialog, cloudReady, cloudFilename, editor, openCloud, load, edit, cancel, save, reload, generate, downloadMarkdown,
-            applyFormat, onEditorKeydown, confirmLeave, pending, NO_PATIENT_DATA, LOCAL_AI, isNote: computed(() => props.recordingType === 'notiz') };
+            applyFormat, onEditorKeydown, moveToolbarFocus, MARKDOWN_TOOLS, confirmLeave, pending, NO_PATIENT_DATA, LOCAL_AI, isNote: computed(() => props.recordingType === 'notiz') };
     },
     template: `
 <section class="panel clinic-document space-y-3" data-testid="dictation-document" aria-labelledby="cdoc-title">
@@ -380,17 +358,22 @@ export const DictationDocument = {
     <button v-if="conflict" type="button" class="button !min-h-12" @click="reload()">Neu laden</button>
 
     <template v-if="editing">
-      <div class="grid gap-4 lg:grid-cols-2">
+      <div class="grid gap-4 lg:grid-cols-2 md-workspace">
         <div class="space-y-2 min-w-0">
           <label for="cdoc-markdown" class="font-semibold">Text des Dokuments</label>
-          <div class="flex flex-wrap gap-3" role="group" aria-label="Text gestalten">
-            <button type="button" class="button !min-h-12" data-testid="document-format-heading" :disabled="busy" @mousedown.prevent @click="applyFormat('heading')">Überschrift</button>
-            <button type="button" class="button !min-h-12" data-testid="document-format-list" :disabled="busy" @mousedown.prevent @click="applyFormat('list')">Aufzählung</button>
-            <button type="button" class="button !min-h-12" data-testid="document-format-bold" :disabled="busy" aria-keyshortcuts="Control+B" @mousedown.prevent @click="applyFormat('bold')">Fett</button>
+          <div class="md-editor" data-testid="document-editor">
+            <div class="md-toolbar" role="toolbar" aria-label="Text formatieren" aria-controls="cdoc-markdown" data-testid="document-toolbar"
+                 @keydown="moveToolbarFocus">
+              <div v-for="(group, index) in MARKDOWN_TOOLS" :key="index" class="toolbar-group">
+                <span v-for="tool in group" :key="tool.kind" class="tool-wrap" v-tip="{ label: tool.label, keys: tool.keys }">
+                  <button type="button" class="md-tool" :aria-label="tool.label" :aria-keyshortcuts="tool.aria || null"
+                          :data-testid="'document-format-' + tool.kind" :disabled="busy" @mousedown.prevent @click="applyFormat(tool.kind)"><MarkdownIcon :name="tool.icon" /></button>
+                </span>
+              </div>
+            </div>
+            <textarea id="cdoc-markdown" ref="editor" :value="draft" @input="draft = $event.target.value" @keydown="onEditorKeydown" rows="14" spellcheck="true"
+                      class="w-full font-mono" data-testid="document-textarea"></textarea>
           </div>
-          <p id="cdoc-help" class="hint">Die Knöpfe setzen eine Überschrift, eine Aufzählung oder fetten Text an die gewählte Stelle.</p>
-          <textarea id="cdoc-markdown" ref="editor" :value="draft" @input="draft = $event.target.value" @keydown="onEditorKeydown" aria-describedby="cdoc-help" rows="14" spellcheck="true"
-                    class="w-full font-mono" data-testid="document-textarea"></textarea>
         </div>
         <div class="space-y-2 min-w-0" aria-labelledby="cdoc-preview-title" role="region">
           <p id="cdoc-preview-title" class="font-semibold">Vorschau</p>
