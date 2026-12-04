@@ -1,0 +1,333 @@
+/**
+ * Reine Lesarten und die Vorlage der Diktiergeräte-Seite (DM-05).
+ * Kein Kennwortfeld und kein Auftrag aus dieser Oberfläche.
+ */
+
+const DEVIATION = new Set(['drifted', 'unknown', 'unsupported', 'in_progress']);
+const FAILED_OUTCOME = new Set(['failed', 'refused', 'unknown', 'partially_applied']);
+const MINUTES = [5, 10, 15, 30];
+const CAPTIONS = [
+    ['author_list', 'Autorenliste'],
+    ['recording_encryption', 'Verschlüsselung'],
+    ['power_saving', 'Energiesparen'],
+];
+
+export const SYNC_LABEL = Object.freeze({
+    in_sync: 'Stimmt überein',
+    drifted: 'Weicht ab',
+    not_read: 'Noch nicht gelesen',
+    in_progress: 'Wird übertragen',
+    unknown: 'Unklar',
+    no_profile: 'Keine Vorgabe',
+    unsupported: 'Kann dieses Gerät nicht',
+});
+
+const JOB_KIND = Object.freeze({
+    read_state: 'Stand gelesen',
+    apply_settings: 'Einstellungen',
+    update_firmware: 'Gerätesoftware',
+});
+
+const OUTCOME_TEXT = Object.freeze({
+    applied: 'übertragen',
+    unchanged: 'übertragen',
+    partially_applied: 'teilweise übertragen',
+    refused: 'nicht übertragen',
+    failed: 'nicht übertragen, der vorherige Stand bleibt',
+    unknown: 'Verbindung abgebrochen',
+});
+
+const FW_LABEL = Object.freeze({
+    equal: 'aktuell',
+    older: 'älter',
+    newer: 'neuer als vorgesehen',
+    unknown: 'unbekannt',
+});
+
+export const syncLabel = (status) => SYNC_LABEL[status] || 'Unklar';
+
+export function personLabel(device) {
+    const rows = (device && device.assignments) || [];
+    if (!rows.length) return 'Noch niemand zugeordnet';
+    if (device.assignment_kind === 'shared' || rows.length > 1) return `Geteilt (${rows.length} Personen)`;
+    return rows[0].display_name || 'Person ohne Namen';
+}
+
+/** List and detail share this reading. A failed apply job wins over a matching stand. */
+export function transferLabel(device) {
+    const row = device || {};
+    const apply = (row.jobs || []).find((job) => job && job.kind === 'apply_settings');
+    const outcome = apply && apply.result && apply.result.outcome;
+    if (apply && (apply.status === 'OPEN' || apply.status === 'CLAIMED')) return 'ausstehend';
+    const live = (row.active_jobs || []).some((job) => job && (job.status === 'OPEN' || job.status === 'CLAIMED'));
+    if (!apply && (live || row.sync_status === 'in_progress')) return 'ausstehend';
+    if (apply && (apply.status === 'FAILED' || apply.status === 'UNKNOWN' || FAILED_OUTCOME.has(outcome))) return 'fehlgeschlagen';
+    if (row.sync_status === 'unknown') return 'fehlgeschlagen';
+    if (row.sync_status === 'in_sync') return 'übertragen';
+    return 'Noch keine Übertragung';
+}
+
+export function jobPhrase(job) {
+    const kind = JOB_KIND[job && job.kind] || 'Auftrag';
+    const outcome = job && job.result && job.result.outcome;
+    if (!job) return 'Auftrag: unklar';
+    if (job.status === 'OPEN' || job.status === 'CLAIMED') return `${kind}: ausstehend`;
+    if (job.status === 'CANCELLED') return `${kind}: abgebrochen`;
+    if (job.status === 'FAILED' || job.status === 'UNKNOWN' || FAILED_OUTCOME.has(outcome)) {
+        return `${kind}: fehlgeschlagen. ${OUTCOME_TEXT[outcome] || 'Nicht übertragen.'}`;
+    }
+    if (job.status === 'DONE') return `${kind}: ${OUTCOME_TEXT[outcome] || 'übertragen'}`;
+    return `${kind}: unklar`;
+}
+
+export function sortDevices(items) {
+    return (items || [])
+        .map((device, index) => ({ device, index }))
+        .sort((a, b) => Number(!!b.device.newly_detected) - Number(!!a.device.newly_detected) || a.index - b.index)
+        .map((row) => row.device);
+}
+
+export function filterDevices(items, query, onlyDeviations) {
+    const needle = String(query || '').trim().toLowerCase();
+    return (items || []).filter((device) => {
+        if (onlyDeviations && !DEVIATION.has(device.sync_status)) return false;
+        if (!needle) return true;
+        const parts = [device.label, device.serial, device.device_type, device.last_station_name, personLabel(device)];
+        for (const row of device.assignments || []) parts.push(row.display_name);
+        return parts.filter(Boolean).join('\n').toLowerCase().includes(needle);
+    });
+}
+
+export function assignmentError(kind, userIds) {
+    const count = (userIds || []).length;
+    if (kind === 'personal' && count !== 1) return 'Wählen Sie genau eine Person.';
+    if (kind === 'shared' && count === 1) return 'Ein geteiltes Gerät braucht keine Person oder mindestens zwei.';
+    if (kind !== 'personal' && kind !== 'shared') return 'Wählen Sie, ob das Gerät einer Person oder mehreren gehört.';
+    return '';
+}
+
+export function profileDraft(device) {
+    const settings = (device && device.desired && device.desired.settings) || {};
+    const authors = (settings.author_list && settings.author_list.authors) || [];
+    return {
+        name: (device && device.desired && device.desired.name) || '',
+        authors: authors.join(', '),
+        defaultAuthor: (settings.author_list && settings.author_list.default) || '',
+        encryption: !!(settings.recording_encryption && settings.recording_encryption.enabled),
+        minutes: (settings.power_saving && settings.power_saving.standby_after_minutes) || 15,
+    };
+}
+
+export function settingsFromDraft(draft) {
+    const source = draft || {};
+    const authors = String(source.authors || '').split(',').map((part) => part.trim()).filter(Boolean);
+    if (authors.length !== new Set(authors).size) return { error: 'Ein Autorenkürzel kommt doppelt vor.' };
+    if (authors.some((code) => code.length > 255)) return { error: 'Ein Autorenkürzel ist zu lang.' };
+    let standard = String(source.defaultAuthor || '').trim();
+    if (!authors.length) standard = '';
+    else if (!standard && authors.length === 1) standard = authors[0];
+    else if (!standard) return { error: 'Bei mehreren Kürzeln braucht es ein Standardkürzel.' };
+    else if (!authors.includes(standard)) return { error: 'Das Standardkürzel muss in der Autorenliste stehen.' };
+    const minutes = Number(source.minutes);
+    if (!MINUTES.includes(minutes)) return { error: 'Wählen Sie 5, 10, 15 oder 30 Minuten.' };
+    const name = String(source.name || '').trim();
+    if (!name) return { error: 'Die Vorgabe braucht einen Namen.' };
+    return {
+        name,
+        settings: {
+            author_list: { authors, default: authors.length ? standard : null },
+            recording_encryption: { enabled: !!source.encryption },
+            power_saving: { standby_after_minutes: minutes },
+        },
+    };
+}
+
+function settingText(key, value) {
+    if (!value) return '—';
+    if (key === 'author_list') return (value.authors || []).join(', ') || 'Keine';
+    if (key === 'recording_encryption') return value.enabled ? 'Ein' : 'Aus';
+    return value.standby_after_minutes ? `${value.standby_after_minutes} Minuten` : '—';
+}
+
+function sameSetting(key, want, got) {
+    if (!want && !got) return true;
+    if (!want || !got) return false;
+    if (key === 'author_list') {
+        return JSON.stringify(want.authors || []) === JSON.stringify(got.authors || [])
+            && (want.default || null) === (got.default || null);
+    }
+    if (key === 'recording_encryption') return !!want.enabled === !!got.enabled;
+    return want.standby_after_minutes === got.standby_after_minutes;
+}
+
+export function settingRows(device) {
+    const desired = (device && device.desired && device.desired.settings) || {};
+    const actual = (device && device.latest_state && device.latest_state.settings) || {};
+    const unsupported = new Set((device && device.unsupported_capabilities) || []);
+    const unread = !(device && device.latest_state);
+    return CAPTIONS.map(([key, label]) => {
+        let match = 'Nein';
+        if (unsupported.has(key)) match = 'Kann dieses Gerät nicht';
+        else if (unread) match = 'Noch nicht gelesen';
+        else if (sameSetting(key, desired[key], actual[key])) match = 'Ja';
+        return { key, label, desired: settingText(key, desired[key]), actual: unread ? 'Noch nicht gelesen' : settingText(key, actual[key]), match };
+    });
+}
+
+export function firmwareText(device) {
+    const row = device || {};
+    return {
+        status: FW_LABEL[row.firmware_status] || 'unbekannt',
+        have: (row.latest_state && row.latest_state.firmware_version) || 'unbekannt',
+        want: row.firmware_target_version || 'keine Vorgabe',
+    };
+}
+
+export const DEVICES_TEMPLATE = `
+<section class="v8-page clinic-devices-view min-w-0 break-words" data-testid="clinic-devices-view" aria-labelledby="devices-title">
+  <template v-if="!c.state.selectedId">
+    <header class="pagehead flex-wrap">
+      <div class="min-w-0 break-words">
+        <h1 id="devices-title">Diktiergeräte</h1>
+        <p class="hint">Geräte erscheinen, sobald sie an einem Südhang-Computer angeschlossen wurden.</p>
+      </div>
+      <div class="head-actions">
+        <button type="button" class="button" data-testid="device-refresh" @click="c.load()">Aktualisieren</button>
+      </div>
+    </header>
+    <p v-if="c.state.phase === 'loading'" role="status">Geräte werden geladen …</p>
+    <p v-else-if="c.state.phase === 'denied'" class="note warning" role="status" data-testid="device-denied">Dieses Konto hat keinen Zugriff auf die Diktiergeräte.</p>
+    <template v-else-if="c.state.phase === 'error'">
+      <p class="note warning" role="alert" data-testid="device-error">Die Geräteliste konnte nicht geladen werden. {{ c.state.error }}</p>
+      <button type="button" class="button" @click="c.load()">Erneut laden</button>
+    </template>
+    <template v-else>
+      <p v-if="c.state.readOnly" class="note" role="status">Sie können diese Geräte ansehen, aber nichts ändern.</p>
+      <p v-if="c.state.notice" class="note" role="status">{{ c.state.notice }}</p>
+      <div class="filterbar">
+        <label class="field search">Suche
+          <input v-model="c.state.query" type="search" data-testid="device-search" autocomplete="off" placeholder="Bezeichnung, Person oder Seriennummer">
+        </label>
+        <button type="button" class="button" data-testid="device-deviations" :aria-pressed="c.state.deviations ? 'true' : 'false'" @click="c.state.deviations = !c.state.deviations">Nur Abweichungen</button>
+      </div>
+      <p class="result-count" role="status">{{ c.visible.length }} von {{ c.state.items.length }} Geräten</p>
+      <p v-if="!c.state.items.length" class="empty" data-testid="device-empty">Noch keine Diktiergeräte. Ein Gerät erscheint, sobald es an einem Südhang-Computer angeschlossen wurde.</p>
+      <template v-else-if="!c.visible.length">
+        <p class="empty" data-testid="device-filter-empty">Keine Geräte für diese Suche.</p>
+        <button type="button" class="button" data-testid="device-reset" @click="c.resetFilters()">Filter zurücksetzen</button>
+      </template>
+      <div v-else class="table-wrap w-full max-w-full overflow-x-auto">
+        <table>
+          <thead>
+            <tr>
+              <th>Bezeichnung</th><th>Modell</th><th>Seriennummer</th><th>Person</th><th>Zuletzt gesehen</th><th>Soll/Ist</th><th>Übertragung</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in c.visible" :key="row.device_id">
+              <td>
+                <button type="button" class="quiet" data-testid="device-open" @click="c.openDevice(row.device_id)">{{ c.title(row) }}</button>
+                <span v-if="row.newly_detected" class="tag burgundy">Neu erkannt</span>
+              </td>
+              <td>{{ row.device_type }}</td>
+              <td>{{ row.serial }}</td>
+              <td>{{ c.personLabel(row) }}</td>
+              <td>{{ c.when(row.last_seen_at) }}</td>
+              <td data-testid="device-sync">{{ c.syncLabel(row.sync_status) }}</td>
+              <td data-testid="device-transfer">{{ c.transferLabel(row) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </template>
+  </template>
+  <template v-else>
+    <button type="button" class="back-link" data-testid="device-back" @click="c.closeDevice()">Zur Liste</button>
+    <header class="pagehead flex-wrap">
+      <div class="min-w-0 break-words">
+        <h1 id="devices-title">{{ c.state.detail ? c.title(c.state.detail) : 'Gerät' }}</h1>
+        <p v-if="c.state.detail" class="hint">{{ c.state.detail.device_type }} · {{ c.state.detail.serial }}</p>
+      </div>
+      <div v-if="c.state.detail && !c.state.readOnly" class="head-actions">
+        <button type="button" class="button" data-testid="device-rename" @click="c.askLabel()">Bezeichnung ändern</button>
+      </div>
+    </header>
+    <p v-if="c.state.detailPhase === 'loading'" role="status">Gerät wird geladen …</p>
+    <template v-else-if="c.state.detailPhase === 'error'">
+      <p class="note warning" role="alert">{{ c.state.detailError }}</p>
+      <button type="button" class="button" @click="c.openDevice(c.state.selectedId)">Erneut laden</button>
+    </template>
+    <template v-else-if="c.state.detail">
+      <p v-if="c.state.readOnly" class="note" role="status">Sie können dieses Gerät ansehen, aber nichts ändern.</p>
+      <p v-if="c.state.notice" class="note" role="status">{{ c.state.notice }}</p>
+      <p class="hint">Übertragung: {{ c.transferLabel(c.state.detail) }}. Eine Übertragung ist vorgesehen, sobald das Gerät an einem Südhang-Computer angeschlossen ist und bereits ein Auftrag vorliegt. Vorher wird der Stand gesichert. Dieser Bildschirm startet keinen Auftrag.</p>
+      <nav class="tabs" aria-label="Bereiche des Geräts">
+        <button type="button" class="cadm-tab" data-testid="device-tab-assign" :aria-current="c.state.tab === 'assign' ? 'true' : null" @click="c.state.tab = 'assign'">Zuordnung</button>
+        <button type="button" class="cadm-tab" data-testid="device-tab-settings" :aria-current="c.state.tab === 'settings' ? 'true' : null" @click="c.state.tab = 'settings'">Einstellungen</button>
+        <button type="button" class="cadm-tab" data-testid="device-tab-history" :aria-current="c.state.tab === 'history' ? 'true' : null" @click="c.state.tab = 'history'">Verlauf</button>
+      </nav>
+      <p v-if="c.state.formError && !c.state.dialog" class="note warning" role="alert">{{ c.state.formError }}</p>
+      <section v-if="c.state.tab === 'assign'" aria-label="Zuordnung">
+        <p class="hint">Aufnahmen von diesem Gerät gehen an diese Person. Die Zuordnung gibt keine zusätzlichen Rechte.</p>
+        <label class="field">Art
+          <select :value="c.state.kind" data-testid="device-kind" @change="c.setKind($event.target.value)" :disabled="c.state.readOnly">
+            <option value="personal">Eine Person</option>
+            <option value="shared">Mehrere Personen</option>
+          </select>
+        </label>
+        <p v-if="c.state.usersLoading" role="status">Personen werden geladen …</p>
+        <p v-else-if="c.state.usersError" class="note warning" role="status">{{ c.state.usersError }}</p>
+        <p v-else-if="!c.state.users.length" class="hint">Keine Personen vorhanden.</p>
+        <ul v-else class="stack">
+          <li v-for="user in c.state.users" :key="user.id">
+            <button type="button" class="button" :aria-pressed="c.pressed(user.id) ? 'true' : 'false'" :disabled="c.state.readOnly" @click="c.toggleUser(user.id)">{{ user.username }} {{ c.pressed(user.id) ? 'ausgewählt' : 'auswählen' }}</button>
+          </li>
+        </ul>
+        <button v-if="!c.state.readOnly && c.assignDirty && !c.state.usersError" type="button" class="button primary" data-testid="device-assign-save" @click="c.askAssign()">Zuordnung speichern</button>
+      </section>
+      <section v-else-if="c.state.tab === 'settings'" aria-label="Einstellungen">
+        <div class="keyvalues">
+          <div v-for="row in c.rows" :key="row.key"><dt>{{ row.label }}</dt><dd>Vorgabe {{ row.desired }} · Gerät {{ row.actual }} · {{ row.match }}</dd></div>
+          <div><dt>Gerätesoftware</dt><dd>Vorgabe {{ c.firmware.want }} · Gerät {{ c.firmware.have }} · {{ c.firmware.status }}</dd></div>
+        </div>
+        <p v-if="c.state.draft.encryption && c.state.detail.secret_set === false" class="hint">Noch kein Kennwort hinterlegt. Der Wert wird hier nicht angezeigt.</p>
+        <p class="hint">Die Verschlüsselung wird nur angezeigt. Ob sie das Gerät erreicht, entscheidet der Anschluss am Südhang-Computer.</p>
+        <template v-if="!c.state.readOnly">
+          <label class="field">Name der Vorgabe<input v-model="c.state.draft.name" type="text" data-testid="device-profile-name" autocomplete="off"></label>
+          <label class="field">Autorenkürzel<input v-model="c.state.draft.authors" type="text" data-testid="device-authors" autocomplete="off" placeholder="Zum Beispiel AB, CD"></label>
+          <label class="field">Standardkürzel<input v-model="c.state.draft.defaultAuthor" type="text" autocomplete="off"></label>
+          <p class="hint">Bei einem persönlichen Gerät das Kürzel der zugeordneten Person eintragen.</p>
+          <button type="button" class="button" data-testid="device-encryption" :aria-pressed="c.state.draft.encryption ? 'true' : 'false'" @click="c.state.draft.encryption = !c.state.draft.encryption">{{ c.state.draft.encryption ? 'Verschlüsselung ausschalten' : 'Verschlüsselung einschalten' }}</button>
+          <label class="field">Energiesparen
+            <select v-model="c.state.draft.minutes" data-testid="device-minutes">
+              <option :value="5">5 Minuten</option>
+              <option :value="10">10 Minuten</option>
+              <option :value="15">15 Minuten</option>
+              <option :value="30">30 Minuten</option>
+            </select>
+          </label>
+          <button v-if="c.profileDirty" type="button" class="button primary" data-testid="device-profile-save" @click="c.askProfile()">Vorgabe speichern</button>
+        </template>
+      </section>
+      <section v-else aria-label="Verlauf">
+        <p v-if="!(c.state.detail.jobs || []).length" class="empty">Noch keine Aufträge.</p>
+        <ul v-else>
+          <li v-for="job in c.state.detail.jobs" :key="job.job_id" data-testid="device-job">{{ c.jobPhrase(job) }} · {{ c.when(job.created_at) }}</li>
+        </ul>
+      </section>
+    </template>
+  </template>
+  <dialog ref="dlg" class="panel oc-save-dialog" data-testid="device-dialog" @cancel.prevent="c.closeDialog">
+    <h2>{{ c.state.dialog && c.state.dialog.title }}</h2>
+    <p>{{ c.state.dialog && c.state.dialog.text }}</p>
+    <label v-if="c.state.dialog && c.state.dialog.type === 'label'" class="field">Bezeichnung
+      <input v-model="c.state.labelDraft" type="text" data-testid="device-label" autocomplete="off">
+    </label>
+    <p v-if="c.state.formError && c.state.dialog" class="note warning" role="alert">{{ c.state.formError }}</p>
+    <div class="actions">
+      <button type="button" class="button primary" data-testid="device-dialog-confirm" :disabled="c.state.busy" @click="c.confirmDialog()">{{ c.state.dialog && c.state.dialog.confirm }}</button>
+      <button type="button" class="button" data-testid="device-dialog-cancel" @click="c.closeDialog()">Abbrechen</button>
+    </div>
+  </dialog>
+</section>
+`;

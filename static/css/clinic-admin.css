@@ -494,7 +494,9 @@
 .cadm .v8-admin-page .head-actions .primary:hover,
 .cadm .v8-admin-page .cadm-form__actions .btn--primary:hover { background: var(--brand2); }
 /* Owner design «flach» (2026-12-04): tabs are page navigation, flat text with an underline. */
-.cadm .clinic-users-view .tabs {
+/* The shared table stays on one line and clips the last status. Wrap only at spaces. */
+.v8-ui .clinic-devices-view table { white-space: normal; }
+.cadm :is(.clinic-users-view, .clinic-devices-view) .tabs {
     display: flex;
     flex-wrap: wrap;
     gap: 0 var(--sp-4);
@@ -592,7 +594,7 @@
     display: none;
 }
 /* Flat section tabs: text with underline, aria-current carries the state. */
-.cadm .clinic-users-view .tabs .cadm-tab {
+.cadm :is(.clinic-users-view, .clinic-devices-view) .tabs .cadm-tab {
     appearance: none;
     background: transparent;
     border: 0;
@@ -612,18 +614,18 @@
     white-space: normal;
     overflow-wrap: anywhere;
 }
-.cadm .clinic-users-view .tabs .cadm-tab:hover { color: var(--text-primary); border-bottom-color: var(--border-primary); }
-.cadm .clinic-users-view .tabs .cadm-tab[aria-current="true"] {
+.cadm :is(.clinic-users-view, .clinic-devices-view) .tabs .cadm-tab:hover { color: var(--text-primary); border-bottom-color: var(--border-primary); }
+.cadm :is(.clinic-users-view, .clinic-devices-view) .tabs .cadm-tab[aria-current="true"] {
     color: var(--text-primary);
     font-weight: var(--ui-weight-semibold);
     border-bottom-color: var(--brand-accent);
 }
-.cadm .clinic-users-view .tabs .cadm-tab:focus-visible {
+.cadm :is(.clinic-users-view, .clinic-devices-view) .tabs .cadm-tab:focus-visible {
     outline: 3px solid var(--brand-accent);
     outline-offset: -3px;
 }
 @media (pointer: coarse) {
-    .cadm .clinic-users-view .tabs .cadm-tab { min-height: var(--ui-touch-min); }
+    .cadm :is(.clinic-users-view, .clinic-devices-view) .tabs .cadm-tab { min-height: var(--ui-touch-min); }
 }
 .cadm .pagehead .subline, .cadm .v8-admin-page .result-count { color: var(--muted); }
 .cadm .v8-admin-page .filterbar .tool-wrap > .icon-button {
