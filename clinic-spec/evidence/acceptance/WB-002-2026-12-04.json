@@ -1,0 +1,48 @@
+{
+  "run_id": "ACC-WB-002-20261204T105413Z",
+  "test_id": "WB-002",
+  "requirement_ids": [
+    "V4-005"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "25d0614233dc7fc6a05315ac1624f18f7d84ed28",
+  "build_hash": {
+    "git_tree": "2c03eb63d077b1d945914a62c759b8422c91476a",
+    "stylesheet_sha256": "0df466b9adc9a003335c9e69b4507dd9ea441fa0c9176f23d080a82c218b1c98"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/test_acc_12_agent_boundaries_recovery.py": "3f118a19a59b0730df91eede13afc0ab40f451996beab9a7ab631c2ce91bb9d0"
+  },
+  "expected": [
+    "Keine Aufnahme-/Bearbeitungsfunktionen und keine entsprechende öffentliche RPC."
+  ],
+  "actual": "Softwareteil bestanden, Laborlücke: Quellcode, OpenAPI und Flask-Routen geprüft. Die gebauten Windows-Assemblies wurden nicht geprüft.",
+  "lab_gap": "Quellcode, OpenAPI und Flask-Routen geprüft. Die gebauten Windows-Assemblies wurden nicht geprüft.",
+  "command": "venv/bin/python -m pytest tests/clinic/test_acc_12_agent_boundaries_recovery.py::test_wb_002_agent_source_openapi_and_routes_expose_only_import -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "1 passed in 0.33s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_acc_12_agent_boundaries_recovery::test_wb_002_agent_source_openapi_and_routes_expose_only_import",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "4237eb8d30ab4e25d028ca343d50bfba364b7f76a907b73390b9601a16e46fe1",
+    "junit_sha256": "29f1b87fa09affa3e393e803f9001a899ec0f8b91e9395bf4d909079b23fb6f1"
+  },
+  "started_utc": "2026-12-04T10:54:13.723536+00:00",
+  "finished_utc": "2026-12-04T10:54:18.025570+00:00",
+  "scope": "WB-002 only, as far as the listed pytest nodes exercise it."
+}

@@ -1,0 +1,46 @@
+{
+  "run_id": "ACC-T-076-20261204T104218Z",
+  "test_id": "T-076",
+  "requirement_ids": [
+    "R-053"
+  ],
+  "status": "passed",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "25d0614233dc7fc6a05315ac1624f18f7d84ed28",
+  "build_hash": {
+    "git_tree": "2c03eb63d077b1d945914a62c759b8422c91476a",
+    "stylesheet_sha256": "0df466b9adc9a003335c9e69b4507dd9ea441fa0c9176f23d080a82c218b1c98"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/test_acc_03_activation_reset.py": "ec56a6e30b1913ef70434cce800d4e6632943ad3f12943a12aadb0136964ee55"
+  },
+  "expected": "Keine SMTP-Pflicht; alte Sessions/Resetcodes unwirksam; erneuter normaler Login nötig.",
+  "actual": "Alle 1 Testfälle bestanden.",
+  "lab_gap": null,
+  "command": "venv/bin/python -m pytest tests/clinic/test_acc_03_activation_reset.py::test_t_076_reset_without_smtp_revokes_two_sessions_and_requires_new_login -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "1 passed in 4.19s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_acc_03_activation_reset::test_t_076_reset_without_smtp_revokes_two_sessions_and_requires_new_login",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "a0005816027e5ac7521b2a6994a21d301fa6b3765e73f3da32dac9a827ee7d11",
+    "junit_sha256": "d4f8042119f20efe8531ac6e3506a3576a90c553dc93419045b7abdff4fe9396"
+  },
+  "started_utc": "2026-12-04T10:42:18.149446+00:00",
+  "finished_utc": "2026-12-04T10:42:26.602756+00:00",
+  "scope": "T-076 only, as far as the listed pytest nodes exercise it."
+}

@@ -1,0 +1,47 @@
+{
+  "run_id": "ACC-T-086-20261204T105922Z",
+  "test_id": "T-086",
+  "requirement_ids": [
+    "R-057",
+    "R-060"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "25d0614233dc7fc6a05315ac1624f18f7d84ed28",
+  "build_hash": {
+    "git_tree": "2c03eb63d077b1d945914a62c759b8422c91476a",
+    "stylesheet_sha256": "0df466b9adc9a003335c9e69b4507dd9ea441fa0c9176f23d080a82c218b1c98"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/test_acc_15_entra_oidc_linking.py": "0631c4cab6e6946e6c038977d9cb6db3183b0e8df18111c1a1ec9f058076d9eb"
+  },
+  "expected": "user.id und alle Fachreferenzen identisch; Default entra_only; lokaler Hash entfernt; alte Sessions widerrufen.",
+  "actual": "Softwareteil bestanden, Laborlücke: echter Entra-Tenant",
+  "lab_gap": "echter Entra-Tenant",
+  "command": "venv/bin/python -m pytest tests/clinic/test_acc_15_entra_oidc_linking.py::test_t086_link_keeps_clinical_references_and_revokes_the_old_session -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "1 passed in 1.59s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_acc_15_entra_oidc_linking::test_t086_link_keeps_clinical_references_and_revokes_the_old_session",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "0cd644fd40330429ec4c9aedb5c39f6dfd25770b8a253697bc892efb822968d7",
+    "junit_sha256": "c4e7cf5d3db6cacb989ce0dc093744581977315f6fe670dc504178847a563718"
+  },
+  "started_utc": "2026-12-04T10:59:22.792173+00:00",
+  "finished_utc": "2026-12-04T10:59:28.313440+00:00",
+  "scope": "T-086 only, as far as the listed pytest nodes exercise it."
+}

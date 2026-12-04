@@ -1,0 +1,48 @@
+{
+  "run_id": "ACC-WB-009-20261204T105819Z",
+  "test_id": "WB-009",
+  "requirement_ids": [
+    "V4-004"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "25d0614233dc7fc6a05315ac1624f18f7d84ed28",
+  "build_hash": {
+    "git_tree": "2c03eb63d077b1d945914a62c759b8422c91476a",
+    "stylesheet_sha256": "0df466b9adc9a003335c9e69b4507dd9ea441fa0c9176f23d080a82c218b1c98"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/browser/test_acc_14_offline_and_live.py": "f0a66bfd522089c058c84148e689cbcf907510c5c3dcad30fd947a31191da4ce"
+  },
+  "expected": [
+    "Offlineentwurf erlaubt keine fremden Serverdaten; erneute Autorisierung vor Upload, kein Quarantäne-Autorwechsel."
+  ],
+  "actual": "Softwareteil bestanden, Laborlücke: Widerruf über session_version im Testprozess; Netztrennung ist Chromium-Offline-Emulation.",
+  "lab_gap": "Widerruf über session_version im Testprozess; Netztrennung ist Chromium-Offline-Emulation.",
+  "command": "venv/bin/python -m pytest tests/clinic/browser/test_acc_14_offline_and_live.py::test_wb_009_revoked_while_offline_requires_reauthorisation_without_author_change -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "1 passed in 12.30s",
+    "testcases": [
+      {
+        "test": "tests.clinic.browser.test_acc_14_offline_and_live::test_wb_009_revoked_while_offline_requires_reauthorisation_without_author_change",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "fa6b3db4299ec3f513e36dc321780df4b328a838631ab77b6675a5eea0f6e7a4",
+    "junit_sha256": "9173f5ff079b9d5eca294ac90d0c875b0006eb5d7caee34d40743b5c10b437c1"
+  },
+  "started_utc": "2026-12-04T10:58:19.713102+00:00",
+  "finished_utc": "2026-12-04T10:58:36.156844+00:00",
+  "scope": "WB-009 only, as far as the listed pytest nodes exercise it."
+}

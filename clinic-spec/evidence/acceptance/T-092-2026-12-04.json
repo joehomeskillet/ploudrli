@@ -1,0 +1,57 @@
+{
+  "run_id": "ACC-T-092-20261204T104422Z",
+  "test_id": "T-092",
+  "requirement_ids": [
+    "R-051",
+    "R-059"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "25d0614233dc7fc6a05315ac1624f18f7d84ed28",
+  "build_hash": {
+    "git_tree": "2c03eb63d077b1d945914a62c759b8422c91476a",
+    "stylesheet_sha256": "0df466b9adc9a003335c9e69b4507dd9ea441fa0c9176f23d080a82c218b1c98"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/test_acc_05_acl_pools.py": "54325ee268ef61a4cc32e6cc16539808a7be8d8321786fa547e709b1f33c33ad"
+  },
+  "expected": "Nur erlaubte Verwaltung; keine implizite Einsicht oder Selbsteskalation; Änderungen protokolliert.",
+  "actual": "Nicht belegt: xfail tests.clinic.test_acc_05_acl_pools::test_t_092_account_admin_cannot_read_foreign_content[audio]: src/app.py:1210 allows report audio for site admins. Expected 403/404, got 200 with WAV.; xfail tests.clinic.test_acc_05_acl_pools::test_t_092_account_admin_cannot_read_foreign_content[transcript]: src/clinic/pool_policy.py:76 allows report view for site admins. Expected 403/404, got 200 with text.",
+  "lab_gap": null,
+  "command": "venv/bin/python -m pytest tests/clinic/test_acc_05_acl_pools.py::test_t_092_account_admin_can_manage_and_audit_but_cannot_escalate 'tests/clinic/test_acc_05_acl_pools.py::test_t_092_account_admin_cannot_read_foreign_content[audio]' 'tests/clinic/test_acc_05_acl_pools.py::test_t_092_account_admin_cannot_read_foreign_content[transcript]' -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "1 passed, 2 xfailed in 4.61s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_acc_05_acl_pools::test_t_092_account_admin_can_manage_and_audit_but_cannot_escalate",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_acc_05_acl_pools::test_t_092_account_admin_cannot_read_foreign_content[audio]",
+        "outcome": "xfail",
+        "message": "src/app.py:1210 allows report audio for site admins. Expected 403/404, got 200 with WAV."
+      },
+      {
+        "test": "tests.clinic.test_acc_05_acl_pools::test_t_092_account_admin_cannot_read_foreign_content[transcript]",
+        "outcome": "xfail",
+        "message": "src/clinic/pool_policy.py:76 allows report view for site admins. Expected 403/404, got 200 with text."
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "bb64a07101d4ca875916ecab785d168ceacd2e444eaee76feeae0ad008da39fc",
+    "junit_sha256": "d82c4e56f4381ab89be92f404381abddcc9bbd2ba1f659608d0e3b8d25f6159b"
+  },
+  "started_utc": "2026-12-04T10:44:22.265180+00:00",
+  "finished_utc": "2026-12-04T10:44:32.277018+00:00",
+  "scope": "T-092 only, as far as the listed pytest nodes exercise it."
+}
