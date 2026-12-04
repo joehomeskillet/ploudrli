@@ -18,9 +18,11 @@ from flask_wtf.csrf import CSRFProtect, generate_csrf
 
 from src.app import app as real_app
 from src.clinic import parity_receipts, routes_history, routes_output as ro
+from src.clinic.clipboard_ledger import AuditClipboardLedger
 from src.clinic.models import (
-    ClinicAudioRevision, ClinicContextRevision, ClinicDictation, ClinicOriginal,
+    ClinicAudioRevision, ClinicContextRevision, ClinicDictation, ClinicOriginal, ClinicTranscriptRevision,
 )
+from src.clinic.routes_clipboard import prepare_clipboard, report_clipboard
 from src.clinic.release import create_release
 from src.clinic.revisions import add_human_revision
 from src.database import db
@@ -194,6 +196,34 @@ def test_actor_without_export_right_sees_nothing(web):
     other, other_csrf = client(c["other"])
     assert other.post(_base(c) + "/exports", headers=_key() | other_csrf, json=_body(c)).status_code == 404
     assert other.get(_base(c) + "/output-targets").status_code == 404
+
+
+def test_unknown_clipboard_attempt_blocks_a_new_file_export(web):
+    client, c = web
+    _release(c)
+    dictation_id, revision_id = c["dictation"].id, c["text"].id
+    dictation = db.session.get(ClinicDictation, dictation_id)
+    revision = db.session.get(ClinicTranscriptRevision, revision_id)
+    request_id = str(uuid.uuid4())
+    prepare_clipboard(
+        AuditClipboardLedger(), dictation, revision, ro.output_source(dictation),
+        actor=c["actor"], request_id=request_id, allowed=True,
+    )
+    db.session.commit()
+    cl, csrf = client(c["actor"])
+    blocked = cl.post(_base(c) + "/exports", headers=_key() | csrf, json=_body(c, "docx"))
+    assert blocked.status_code == 409 and blocked.json["code"] == "RECONCILE_REQUIRED"
+    assert "reconcile unresolved output before delivery" in blocked.get_data(as_text=True)
+    assert c["jobs"] == {}
+    dictation = db.session.get(ClinicDictation, dictation_id)
+    revision = db.session.get(ClinicTranscriptRevision, revision_id)
+    report_clipboard(
+        AuditClipboardLedger(), dictation, revision,
+        actor=c["actor"], request_id=request_id, outcome="denied",
+    )
+    db.session.commit()
+    ready = cl.post(_base(c) + "/exports", headers=_key() | csrf, json=_body(c, "docx"))
+    assert ready.status_code == 201 and ready.json["status"] == "ready" and ready.json["format"] == "docx"
 
 
 def test_routes_are_registered_in_clinic_mode(tmp_path):

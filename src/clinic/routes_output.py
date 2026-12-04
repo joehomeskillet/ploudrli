@@ -53,7 +53,10 @@ from src.clinic.output import (
     CHANNEL_TEXT, FORMAT_PLAIN, ClinicOutputReceipt, OutputNameContext, OutputNameError,
     OutputReceiptError, expand_filename, record_output,
 )
-from src.clinic.output_attempts import OutputAttemptError, OutputSource, bind_output_source
+from src.clinic.clipboard_ledger import AuditClipboardLedger
+from src.clinic.output_attempts import (
+    UNKNOWN, OutputAttemptError, OutputSource, begin_output, bind_output_source, freeze_output_attempts,
+)
 from src.clinic.output_destinations import (
     KIND_NAMED, KIND_WORKFLOW, POLICIES, ApprovedAlias, PlaceRequest, place_export,
 )
@@ -552,8 +555,40 @@ def create_blueprint(
             return rendered
         return _place_file_export(dictation, active, body, rendered)
 
+    def _refuse_unresolved_output(
+        dictation: ClinicDictation, active: ClinicRelease, fmt: str, request_key: str,
+    ) -> Response | None:
+        """Refuse a new file while any output attempt of this dictation is UNKNOWN.
+
+        `begin_output` is the same guard the other channels use. The clipboard
+        ledger is the live record of those attempts. A file claim is not stored:
+        the render finishes in this request, and a stored UNKNOWN would block
+        the next delivery after a successful file.
+        """
+        attempts = AuditClipboardLedger().attempts_for(dictation.id)
+        if not any(row.status == UNKNOWN and row.source.dictation_id == dictation.id
+                   for row in attempts.values()):
+            return None
+        detail = 'reconcile unresolved output before delivery'
+        try:
+            source = output_source(dictation)
+            attempt, = freeze_output_attempts(
+                dictation, source, source, actor_user_id=current_user.id, request_id=request_key,
+                allowed=True, mode='accepted', release_id=active.id,
+                targets={('file', fmt): {'format': fmt}},
+            )
+            begin_output({**attempts, attempt.idempotency_key: attempt}, attempt.idempotency_key,
+                         dictation, source, allowed=True)
+        except OutputAttemptError:
+            return _problem(409, 'RECONCILE_REQUIRED', detail=detail)
+        # begin_output must not open a claim while an attempt is still UNKNOWN.
+        return _problem(409, 'RECONCILE_REQUIRED', detail=detail)
+
     def _file_export(dictation: ClinicDictation, active: ClinicRelease, fmt: str, key: str,
                      body: dict, filename: str | None, template: dict | None = None) -> Response:
+        blocked = _refuse_unresolved_output(dictation, active, fmt, key)
+        if blocked is not None:
+            return blocked
         actor_id = current_user.id
         dictation_id = dictation.id
         release_id = active.id
