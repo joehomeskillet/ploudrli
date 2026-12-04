@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import {
     createDirectoryReview, useDirectoryReview, DirectoryReview, registerDirectoryReview, groupPreview, LABELS,
+    directoryAvailability,
 } from '../../../static/js/clinic/directory-ui.js';
 
 const PREVIEW = {
@@ -186,6 +187,32 @@ describe('directory ui', () => {
         const ctx = DirectoryReview.setup({ client: client, currentUser: { is_admin: false }, vue: { reactive: (v) => v }, managedPools: [] });
         expect(client.request).not.toHaveBeenCalled();
         expect(ctx.state.message).toContain('Keine Berechtigung');
+    });
+
+    it('keeps a deactivated directory apart from a refusal, a failure and an unknown flag', async () => {
+        expect(directoryAvailability({ outcome: 'ok', data: { directory_available: true } })).toBe('available');
+        expect(directoryAvailability({ outcome: 'ok', data: { directory_available: false } })).toBe('disabled');
+        expect(directoryAvailability({ outcome: 'ok', data: {} })).toBe('unknown');
+        expect(directoryAvailability({ outcome: 'permission', status: 403 })).toBe('forbidden');
+        expect(directoryAvailability({ outcome: 'network', status: 503 })).toBe('error');
+        expect(directoryAvailability(null)).toBe('error');
+        const ctx = DirectoryReview.setup({
+            client: fakeClient(),
+            currentUser: { is_admin: true },
+            vue: { reactive: (v) => v, nextTick: async () => {} },
+            managedPools: [],
+        });
+        await vi.waitFor(() => expect(ctx.state.preview).toBeTruthy());
+        expect(ctx.availability().label).toBe('Verfügbar');
+        ctx.state.stale = true;
+        expect(ctx.availability()).toEqual({ kind: 'warn', label: 'Vorschau veraltet' });
+        ctx.state.stale = false;
+        ctx.state.preview = null;
+        ctx.state.message = 'Das Verzeichnis ist nicht verfügbar.';
+        ctx.state.success = '';
+        expect(ctx.availability()).toEqual({ kind: 'warn', label: 'Nicht verfügbar' });
+        ctx.state.message = '';
+        expect(ctx.availability()).toEqual({ kind: 'warn', label: 'Status unbekannt' });
     });
 
     it('uses no hard colours', () => {

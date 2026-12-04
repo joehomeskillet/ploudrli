@@ -58,6 +58,7 @@ export const LABELS = Object.freeze({
     empty: 'Keine Ergebnisse für den gewählten Zeitraum und die gewählten Personen.',
     denied: 'Keine Berechtigung für diese Statistik.',
     failed: 'Die Statistik konnte nicht geladen werden.',
+    staleView: 'Angezeigt ist der zuletzt geladene Bericht; er ist möglicherweise veraltet.',
     stale: 'Die Berechtigungen haben sich geändert. Bitte neu laden.',
     deniedUser: 'Kein Zugriff. Bitte anmelden.',
     notCollected: 'Nicht erhoben',
@@ -281,13 +282,15 @@ export function createActivityController(deps) {
     const state = make({
         userId: null, denied: true, epoch: 0,
         form: { timeBasis: 'created', report: '', from: '', to: '', grain: '', groupBy: [], authorId: '', typistId: '' },
-        status: 'idle', message: '', view: null,
+        status: 'idle', message: '', view: null, viewStale: false,
         exportBusy: false, exportError: '', exportStatus: '',
         dictationInput: '', dictationId: null, historyMessage: '',
         policy: null, policyMessage: '', periods: [], periodMessage: '',
     });
     let seq = 0;
     let periodSeq = 0;
+    // Query of the report on screen: only a failed reload of that same query may keep it (ABP-06).
+    let shownQuery = null;
     let lastBounds = new URLSearchParams();
     let disposed = false;
 
@@ -407,8 +410,10 @@ export function createActivityController(deps) {
             return null;
         }
         const mine = (seq += 1);
+        const previous = state.view && shownQuery === built.query ? state.view : null;
         state.status = 'loading';
         state.view = null;
+        state.viewStale = false;
         state.message = '';
         const params = new URLSearchParams(built.query);
         const bounds = new URLSearchParams(['from', 'to'].filter((key) => params.has(key)).map((key) => [key, params.get(key)]));
@@ -418,6 +423,7 @@ export function createActivityController(deps) {
         if (mine !== seq || res.outcome === 'cancelled') return res;
         // Never keep figures after a refusal or a malformed response.
         state.view = null;
+        shownQuery = null;
         if (res.outcome === 'ok') {
             const view = (res.data?.report || '') === (params.get('report') || '') ? buildStatisticsView(res.data) : null;
             if (!view) {
@@ -425,6 +431,7 @@ export function createActivityController(deps) {
                 state.message = LABELS.failed;
             } else {
                 state.view = view;
+                shownQuery = built.query;
                 state.status = view.rows.some((row) => row.count !== 0) || view.deletionStatus || view.usage ? 'ready' : 'empty';
             }
         } else if (res.outcome === 'permission') {
@@ -436,6 +443,13 @@ export function createActivityController(deps) {
         } else {
             state.status = 'error';
             state.message = LABELS.failed;
+            // A lost answer for the same report keeps the last report, named as possibly outdated.
+            if (previous && (res.outcome === 'network' || res.outcome === 'UNKNOWN')) {
+                state.view = previous;
+                state.viewStale = true;
+                shownQuery = built.query;
+                state.message = LABELS.failed + ' ' + LABELS.staleView;
+            }
         }
         await periodPromise;
         return res;
@@ -609,7 +623,7 @@ export const ACTIVITY_TEMPLATE = `
       </div>
       <p v-else-if="state.status === 'empty'" class="empty" role="status" style="margin-top: 14px">${LABELS.empty}</p>
       <p v-else class="result-count" role="status" style="margin-top: 14px">{{ state.status === 'ready' ? 'Bericht geladen.' : state.message }}</p>
-      <template v-if="state.view && (state.status === 'ready' || state.status === 'empty')">
+      <template v-if="state.view && (state.status === 'ready' || state.status === 'empty' || (state.status === 'error' && state.viewStale))">
         <dl class="metadata" aria-label="${LABELS.provenance}" style="margin-top: 18px">
           <div><dt>${LABELS.timeBasis}</dt><dd>{{ state.view.provenance.timeBasis }}</dd></div>
           <div><dt>${LABELS.zone}</dt><dd>{{ state.view.provenance.zone }}</dd></div>
@@ -628,7 +642,7 @@ export const ACTIVITY_TEMPLATE = `
           <p v-if="state.view.provenance.start && state.view.usage.start && state.view.usage.end" class="hint">Erfassungszeitraum: {{ formatWhen(state.view.usage.start) }} bis vor {{ formatWhen(state.view.usage.end) }}</p>
           <p v-if="state.view.usage.limited" class="hint">Die Aufbewahrungsfrist ist für einen Teil der Daten abgelaufen.</p>
         </div>
-        <template v-else-if="state.status === 'ready'">
+        <template v-else-if="state.status === 'ready' || state.viewStale">
         <div class="table-wrap focus-visible:outline-2" role="region" aria-label="Ergebnistabelle" tabindex="0" style="overflow: auto">
           <table aria-label="${LABELS.statsTitle}">
             <thead><tr>

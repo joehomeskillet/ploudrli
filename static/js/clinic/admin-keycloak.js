@@ -180,10 +180,12 @@ export const KeycloakAdmin = {
         const directoryClosed = computed(() => loaded.value && view.value && view.value.directory_status === 'unavailable');
         const writeLocked = computed(() => busy.value || !loaded.value || directoryClosed.value || conflict.value);
         const showReload = computed(() => Boolean(loadError.value || conflict.value || uncertain.value || directoryClosed.value));
-        const issuerText = computed(() => (loaded.value ? issuerLabel(view.value) : 'Wird geladen …'));
-        const clientText = computed(() => displayValue(view.value && view.value.client_id));
-        const admissionText = computed(() => displayValue(view.value && view.value.admission_group));
-        const directoryText = computed(() => (loaded.value ? directoryStatusLabel(view.value) : 'Wird geladen …'));
+        const unread = computed(() => (loadError.value ? 'Nicht geladen' : 'Wird geladen …'));
+        const unknown = computed(() => (loadError.value ? 'Status unbekannt' : 'Wird geladen …'));
+        const issuerText = computed(() => (loaded.value ? issuerLabel(view.value) : unknown.value));
+        const clientText = computed(() => (loaded.value ? displayValue(view.value && view.value.client_id) : unread.value));
+        const admissionText = computed(() => (loaded.value ? displayValue(view.value && view.value.admission_group) : unread.value));
+        const directoryText = computed(() => (loaded.value ? directoryStatusLabel(view.value) : unknown.value));
         const directoryWarning = computed(() => {
             const status = view.value && view.value.directory_status;
             return (loaded.value && DIRECTORY_WARNING[status]) || '';
@@ -245,8 +247,9 @@ export const KeycloakAdmin = {
                 }
                 if (res.outcome !== 'ok' || !isKeycloakView(res.data)) {
                     const text = loadFailure(res);
-                    if (loaded.value) note(text, true);
-                    else loadError.value = text;
+                    if (loaded.value) {
+                        note(text.includes('bisherige Stand') ? text : text + ' Der bisherige Stand bleibt sichtbar und ist möglicherweise veraltet.', true);
+                    } else loadError.value = text;
                     return;
                 }
                 applyView(res.data);

@@ -98,6 +98,25 @@ export function saveStateFor(result) {
     return 'unknown';
 }
 
+/**
+ * Datenstand eines Monitors (ABP-06, ADM-06): Zeitpunkt der letzten bestätigten Antwort. Nach einem Abruffehler
+ * bleibt der bisherige Stand sichtbar und ist ausdrücklich als möglicherweise veraltet benannt; ohne früheren
+ * Stand gibt es keinen Datenstand (die Seite zeigt dann ihren Ladefehler, keine leere Liste).
+ */
+export function formatDataStand(at) {
+    const date = at instanceof Date ? at : (at ? new Date(at) : null);
+    if (!date || Number.isNaN(date.getTime())) return '';
+    return date.toLocaleString('de-CH', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
+export function dataStandText(at, failed) {
+    const when = formatDataStand(at);
+    if (!when) return '';
+    return failed
+        ? 'Aktualisierung fehlgeschlagen. Angezeigt ist der Stand vom ' + when + '; er ist möglicherweise veraltet.'
+        : 'Stand: ' + when;
+}
+
 const STATUS_CLASS = Object.freeze({ info: 'banner--info', success: 'banner--success', warn: 'banner--warn', danger: 'banner--danger' });
 const ALERT_SAVE_STATES = ['invalid', 'error', 'unknown', 'conflict', 'forbidden'];
 

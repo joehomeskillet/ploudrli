@@ -170,6 +170,28 @@ describe('compose-jobs', () => {
         expect(TEXT.runningNote).toContain('Arbeitsstand');
     });
 
+    it('keeps the last job list after a failed refresh and does not invent an empty list on the first failure', async () => {
+        const client = { request: vi.fn()
+            .mockResolvedValueOnce(health([row(4)]))
+            .mockResolvedValueOnce({ outcome: 'network', status: 503, code: null, message: '' }) };
+        const c = createJobsViewController({ client, canRetry: true });
+        await c.load();
+        expect(c.rows.value.map((entry) => entry.id)).toEqual([4]);
+        await c.load();
+        expect(c.loaded.value).toBe(true);
+        expect(c.rows.value.map((entry) => entry.id)).toEqual([4]);
+        expect(c.dataStand.value).toContain('möglicherweise veraltet');
+        const first = createJobsViewController({
+            client: { request: vi.fn().mockResolvedValue({ outcome: 'network', status: 503, code: null, message: '' }) },
+        });
+        await first.load();
+        expect(first.loaded.value).toBe(false);
+        expect(first.rows.value).toEqual([]);
+        expect(first.dataStand.value).toBe('');
+        expect(JobsView.template).toContain('data-testid="data-unknown"');
+        expect(JobsView.template).toContain('c.loaded.value && !c.rows.value.length');
+    });
+
     it('registers the component, needs a client and uses no storage or raw colours', () => {
         const app = { component: vi.fn() };
         expect(registerJobsView(app)).toBe(app);

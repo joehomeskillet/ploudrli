@@ -60,10 +60,12 @@ export default {
         const view = ref(null);
         const loadError = ref('');
         const message = ref('');
-        const statusText = computed(() => (loaded.value ? statusLabel(view.value) : 'Wird geladen …'));
-        const originText = computed(() => displayValue(view.value && view.value.origin));
-        const loginText = computed(() => issuerLabel(view.value));
-        const clientText = computed(() => displayValue(view.value && view.value.client_id));
+        // ABP-04: a failed read is no state of the service; it stays «Status unbekannt», not «Wird geladen».
+        const statusText = computed(() => (loaded.value ? statusLabel(view.value) : (loadError.value ? 'Status unbekannt' : 'Wird geladen …')));
+        const unread = computed(() => (loadError.value ? 'Nicht geladen' : 'Wird geladen …'));
+        const originText = computed(() => (loaded.value ? displayValue(view.value && view.value.origin) : unread.value));
+        const loginText = computed(() => (loaded.value ? issuerLabel(view.value) : (loadError.value ? 'Status unbekannt' : 'Wird geladen …')));
+        const clientText = computed(() => (loaded.value ? displayValue(view.value && view.value.client_id) : unread.value));
         const dirty = computed(() => loaded.value && draft.value !== enabled.value);
         const yielded = ref(false);
         const leads = computed(() => dirty.value && !yielded.value);
@@ -76,16 +78,21 @@ export default {
 
         async function load() {
             busy.value = true;
-            loadError.value = '';
+            const had = loaded.value;
+            if (!had) loadError.value = '';
             try {
                 const res = await client.request(PATH);
                 if (res.outcome === 'cancelled') return;
                 if (res.outcome !== 'ok' || !res.data || typeof res.data.enabled !== 'boolean') {
-                    loadError.value = res.status === 401 || res.status === 403
+                    const text = res.status === 401 || res.status === 403
                         ? 'Sie haben keinen Zugriff auf diese Einstellung.'
                         : 'Die Einstellung konnte nicht geladen werden.';
+                    // A failed refresh keeps the last confirmed setting. It is not a new empty configuration.
+                    if (had) message.value = text + ' Angezeigt ist der letzte bekannte Stand; er ist möglicherweise veraltet.';
+                    else loadError.value = text;
                     return;
                 }
+                loadError.value = '';
                 view.value = res.data;
                 enabled.value = res.data.enabled;
                 draft.value = res.data.enabled;
@@ -136,8 +143,8 @@ export default {
     template: `
 <section class="v8-page" aria-labelledby="oc-title" data-testid="clinic-other-services">
     <header class="pagehead"><div>
-        <p class="subline">Administration</p>
         <h1 id="oc-title">Andere Dienste</h1>
+        <p class="subline">Jeder Dienst hat eine eigene Einstellung und wird für sich gespeichert.</p>
     </div></header>
     <section class="panel" aria-labelledby="oc-opencloud-title">
         <div class="panel-header">
@@ -150,7 +157,10 @@ export default {
             <div><dt>Anmeldung</dt><dd data-testid="oc-issuer" v-text="loginText"></dd></div>
             <div><dt>Client</dt><dd data-testid="oc-client" v-text="clientText"></dd></div>
         </dl>
-        <p v-if="loadError" class="note warning" role="alert" data-testid="oc-load-error" v-text="loadError"></p>
+        <template v-if="loadError">
+            <p class="note warning" role="alert" data-testid="oc-load-error" v-text="loadError"></p>
+            <button type="button" class="btn btn--ghost min-h-12" data-testid="oc-reload" :disabled="busy" @click="load">Erneut laden</button>
+        </template>
         <form v-else @submit.prevent="save">
             <div class="field">
                 <label class="min-h-12" for="oc-enabled">

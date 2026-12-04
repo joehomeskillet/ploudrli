@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import {
-    ADMIN_NAV_GROUPS, ADMIN_SEARCH_SYNONYMS, SAVE_STATES, adminGroupOf, createAdminShellComponents, matchAdminTargets,
-    normalizeSearch, saveStateFor, saveStateText,
+    ADMIN_NAV_GROUPS, ADMIN_SEARCH_SYNONYMS, SAVE_STATES, adminGroupOf, createAdminShellComponents, dataStandText,
+    matchAdminTargets, normalizeSearch, saveStateFor, saveStateText,
 } from '../../../static/js/clinic/admin-shell.js';
 
 // Admin-Shell (AWP-03, ABP-00): Navigation aus dem Register, Suche nur über Admin-Ziele, Speicherleiste als Konvention.
@@ -151,6 +151,27 @@ describe('Speicherzustände', () => {
         expect(saveStateText('saved', 4)).toBe('Gespeichert. Version 4.');
         expect(saveStateText('conflict')).toContain('Eingaben sind erhalten');
         expect(texts.join(' ')).not.toMatch(/ß/);
+    });
+});
+
+describe('Datenstand', () => {
+    it('nennt einen fehlgeschlagenen Abruf als möglicherweise veraltet und erfindet keinen Stand', () => {
+        expect(dataStandText(null, true)).toBe('');
+        expect(dataStandText('kein-datum', false)).toBe('');
+        const when = new Date('2026-08-01T08:11:12Z');
+        expect(dataStandText(when, false)).toMatch(/^Stand: \d{2}\.\d{2}\.\d{4}, \d{2}:\d{2}:\d{2}$/);
+        const stale = dataStandText(when, true);
+        expect(stale).toContain('Aktualisierung fehlgeschlagen');
+        expect(stale).toContain('möglicherweise veraltet');
+        expect(stale).not.toContain('Nicht erhoben');
+    });
+
+    it('verlinkt im Systemprotokoll keine Diktatinhalte', () => {
+        const start = adminSource.indexOf('data-audit-log');
+        const table = adminSource.slice(start, start + 12000);
+        expect(table).toContain("row.recording_id != null ? '#' + row.recording_id : ''");
+        expect(table).not.toMatch(/\/recordings\//);
+        expect(table).not.toMatch(/transcript/i);
     });
 });
 

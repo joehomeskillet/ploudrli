@@ -69,9 +69,9 @@ function mount(routes = {}) {
         ...OtherServices,
         render: Vue.compile(OtherServices.template, { decodeEntities: (raw) => raw }),
     }, { client });
-    app.mount(root);
+    const vm = app.mount(root);
     const byTestId = (id) => findAll(root, (item) => item.props['data-testid'] === id)[0];
-    return { app, root, client, calls, byTestId };
+    return { app, root, client, calls, byTestId, vm };
 }
 
 let mounted = null;
@@ -144,6 +144,29 @@ describe('Andere Dienste admin page', () => {
         expect(textOf(page.byTestId('oc-message'))).toContain('https-Adresse');
         expect(page.byTestId('oc-enabled').props.checked).toBe(true);
         expect(textOf(page.byTestId('oc-status'))).toBe('Deaktiviert');
+    });
+
+    it('names a first load failure as unknown and keeps the last stand after a later failure', async () => {
+        mounted = mount({
+            ['GET ' + PATH]: () => ({ outcome: 'network', status: 503, code: null }),
+        });
+        await vi.waitFor(() => expect(textOf(mounted.byTestId('oc-status'))).toBe('Status unbekannt'));
+        expect(textOf(mounted.byTestId('oc-origin'))).toBe('Nicht geladen');
+        expect(textOf(mounted.byTestId('oc-issuer'))).toBe('Status unbekannt');
+        expect(textOf(mounted.byTestId('oc-client'))).toBe('Nicht geladen');
+        expect(textOf(mounted.byTestId('oc-load-error'))).toContain('konnte nicht geladen werden');
+        expect(mounted.byTestId('oc-enabled')).toBeUndefined();
+        mounted.app.unmount();
+
+        const page = await loaded();
+        page.client.request.mockImplementation(async () => ({ outcome: 'network', status: 503, code: null }));
+        await page.vm.load();
+        await Vue.nextTick();
+        expect(textOf(page.byTestId('oc-origin'))).toBe('https://oc11.invalid');
+        expect(textOf(page.byTestId('oc-status'))).toBe('Deaktiviert');
+        expect(textOf(page.byTestId('oc-message'))).toContain('möglicherweise veraltet');
+        expect(page.byTestId('oc-enabled')).toBeDefined();
+        expect(page.byTestId('oc-load-error')).toBeUndefined();
     });
 
     it('is a real administration link, not only a label', () => {
