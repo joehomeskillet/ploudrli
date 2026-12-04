@@ -14,6 +14,7 @@ PUBLIC: tuple[str, ...] = (
     'clinic_agent.receipt',
     'clinic_agent.abort',
     'clinic_agent.outcomes',
+    'clinic_device_service.download_firmware',
 )
 
 AUTH: tuple[str, ...] = (
@@ -65,4 +66,9 @@ ADMIN: tuple[str, ...] = (
     'clinic_device_admin.register_station',
     'clinic_device_admin.update_station',
     'clinic_device_admin.rotate_station_key',
+    'clinic_device_admin.list_firmware_packages',
+    'clinic_device_admin.get_firmware_package',
+    'clinic_device_admin.upload_firmware_package',
+    'clinic_device_admin.approve_firmware_package',
+    'clinic_device_admin.withdraw_firmware_package',
 )

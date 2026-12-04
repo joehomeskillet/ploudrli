@@ -472,3 +472,68 @@ def test_device_admin_markers_never_reach_audit_rows_or_fallback(created, tmp_pa
             model.query.delete(synchronize_session=False)
         ClinicAccountPolicy.query.filter(ClinicAccountPolicy.user_id.in_([owner.id, assignee.id])).delete(synchronize_session=False)
         db.session.commit()
+
+
+def test_firmware_package_markers_never_reach_audit_rows(created, tmp_path, monkeypatch):
+    import io
+    from src.clinic import device_management as dm, firmware_catalog
+    from src.clinic.identity import ClinicAccountPolicy
+    from src.clinic.presets import ClinicPreset
+    from src.services.storage import StorageService
+    from src.services.storage.factory import StorageSettings
+    from tests.clinic.clinic_support import csrf_header
+
+    storage_root = tmp_path / 'fw-storage'
+    staging = tmp_path / 'fw-staging'
+    storage_root.mkdir()
+    staging.mkdir()
+    storage = StorageService(StorageSettings(
+        backend='local', local_root=str(storage_root), key_prefix='recordings',
+        staging_dir=str(staging), presign_ttl_seconds=900, presign_public_ttl_seconds=300,
+    ))
+    monkeypatch.setattr('src.clinic.firmware_catalog.get_storage_service', lambda: storage)
+
+    owner = make_user(created, prefix='fwown', is_admin=True)
+    db.session.add(ClinicAccountPolicy(user_id=owner.id, status='active'))
+    db.session.commit()
+
+    client = client_for(owner)
+    headers = csrf_header(client)
+    start = max_id()
+    try:
+        assert client.put(
+            '/api/clinic/v1/imports/firmware/DPM8000',
+            headers=headers,
+            json={'target_version': '2.34', 'expected_version': 0},
+        ).status_code == 200
+        up = client.post(
+            '/api/clinic/v1/admin/devices/firmware-packages',
+            headers=headers,
+            data={
+                'device_type': 'DPM8000',
+                'version': '2.34',
+                'origin': f'{MARK} vendor-origin',
+                'file': (io.BytesIO(b'SYNTH-AUDIT-FW'), f'{MARK}-filename.bin'),
+            },
+            content_type='multipart/form-data',
+        )
+        assert up.status_code == 201
+        pkg_id = up.get_json()['package_id']
+        assert client.post(f'/api/clinic/v1/admin/devices/firmware-packages/{pkg_id}/approve', headers=headers).status_code == 200
+        assert client.post(f'/api/clinic/v1/admin/devices/firmware-packages/{pkg_id}/withdraw', headers=headers).status_code == 200
+
+        rows = rows_after(start)
+        fw_rows = [r for r in rows if r.event == 'admin.firmware.package_changed']
+        assert [r.details for r in fw_rows] == [
+            {'device_type': 'DPM8000', 'version': '2.34', 'status': 'draft'},
+            {'device_type': 'DPM8000', 'version': '2.34', 'status': 'approved'},
+            {'device_type': 'DPM8000', 'version': '2.34', 'status': 'withdrawn'},
+        ]
+        dump = json.dumps([dict(row.to_dict(), dedup_key=row.dedup_key) for row in rows])
+        assert MARK not in dump
+    finally:
+        db.session.rollback()
+        dm.ClinicFirmwarePackage.query.delete(synchronize_session=False)
+        ClinicPreset.query.filter_by(key='firmware:DPM8000').delete(synchronize_session=False)
+        ClinicAccountPolicy.query.filter_by(user_id=owner.id).delete(synchronize_session=False)
+        db.session.commit()

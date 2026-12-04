@@ -43,6 +43,7 @@ The allowlist excludes transcripts, summaries, notes, titles, filenames, search 
 | `recording.reprocessed`, `recording.job.canceled` | Requested processing or cancellation |
 | `admin.user.*`, `admin.setting.changed` | Account and setting administration; the registry also contains historical upstream operations |
 | `admin.device.changed`, `admin.device.assigned`, `admin.device.secret_set`, `admin.device.job_created` | Dictation device administration: device/profile/station changes, user assignments, encryption secret updates (never the secret value) and device jobs |
+| `admin.firmware.package_changed` | Firmware package uploaded, approved or withdrawn (`device_type`, `version`, `status`) |
 | `clinic.kis.case_handoff` | The KIS opened Speakr with a case ID in the URL. One row per hand-off; `outcome` is `success` for a valid case ID and `denied` for a malformed or rejected one. The case ID is not recorded, and nothing is written back to the KIS |
 | `audit.viewed`, `audit.exported`, `audit.write_failed` | Access to the log and evidence of writer failures |
 

@@ -32,8 +32,10 @@ _JOB_SETTINGS_FIELDS = frozenset({
 _ERROR_STATUS = {
     "invalid": 400, "forbidden": 403, "firmware_blocked": 403, "not_found": 404,
     "conflict": 409, "revision_conflict": 409, "credential_already_registered": 409,
-    "unavailable": 503, "dependency_unavailable": 503,
+    "payload_too_large": 413, "unavailable": 503, "dependency_unavailable": 503,
 }
+_PACKAGE_FORM_FIELDS = frozenset({"device_type", "version", "origin", "sha256"})
+_PACKAGE_REQUIRED_FIELDS = frozenset({"device_type", "version", "origin"})
 
 
 def _error(status: int, code: str):
@@ -469,5 +471,88 @@ def create_blueprint(master_secret: bytes) -> Blueprint:
         _audit_tx('admin.device.changed', fields=["station_signing_key"])
         db.session.commit()
         return jsonify(station_id=station.id, key_version=station.key_version, signing_key_hex=key_hex)
+
+    @bp.get("/firmware-packages")
+    def list_firmware_packages():
+        if request.args.keys() - {"device_type", "status"} or any(
+            len(request.args.getlist(key)) > 1 for key in request.args
+        ):
+            return _error(400, "invalid")
+        rows = firmware_catalog.list_packages(
+            device_type=request.args.get("device_type"),
+            status=request.args.get("status"),
+        )
+        items = [firmware_catalog.serialize_package(row) for row in rows]
+        return jsonify(items=items, count=len(items))
+
+    @bp.get("/firmware-packages/<uuid:package_id>")
+    def get_firmware_package(package_id):
+        pkg = firmware_catalog.get_package(str(package_id))
+        if pkg is None:
+            return _error(404, "not_found")
+        return jsonify(firmware_catalog.serialize_package(pkg))
+
+    @bp.post("/firmware-packages")
+    def upload_firmware_package():
+        limit = firmware_catalog.MAX_PACKAGE_BYTES + 64 * 1024
+        request.max_content_length = min(request.max_content_length or limit, limit)
+        if request.content_length is not None and request.content_length > limit:
+            abort(413)
+        if (request.mimetype != "multipart/form-data"
+                or set(request.files) != {"file"} or len(request.files.getlist("file")) != 1
+                or request.form.keys() - _PACKAGE_FORM_FIELDS
+                or _PACKAGE_REQUIRED_FIELDS - request.form.keys()
+                or any(len(request.form.getlist(key)) != 1 for key in request.form)):
+            return _error(400, "invalid")
+        pkg = firmware_catalog.register_package(
+            request.files["file"].stream,
+            device_type=request.form["device_type"],
+            version=request.form["version"],
+            origin=request.form["origin"],
+            expected_sha256=request.form.get("sha256"),
+            actor_user_id=current_user.id,
+        )
+        storage_ref = pkg.storage_ref
+        try:
+            _audit_tx(
+                'admin.firmware.package_changed',
+                device_type=pkg.device_type,
+                version=pkg.version,
+                status=pkg.status,
+            )
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            firmware_catalog.cleanup_unreferenced_storage(storage_ref)
+            raise
+        return jsonify(firmware_catalog.serialize_package(pkg)), 201
+
+    @bp.post("/firmware-packages/<uuid:package_id>/approve")
+    def approve_firmware_package(package_id):
+        if _body(allow_empty=True):
+            return _error(400, "invalid")
+        pkg = firmware_catalog.approve_package(str(package_id), actor_user_id=current_user.id)
+        _audit_tx(
+            'admin.firmware.package_changed',
+            device_type=pkg.device_type,
+            version=pkg.version,
+            status=pkg.status,
+        )
+        db.session.commit()
+        return jsonify(firmware_catalog.serialize_package(pkg))
+
+    @bp.post("/firmware-packages/<uuid:package_id>/withdraw")
+    def withdraw_firmware_package(package_id):
+        if _body(allow_empty=True):
+            return _error(400, "invalid")
+        pkg = firmware_catalog.withdraw_package(str(package_id))
+        _audit_tx(
+            'admin.firmware.package_changed',
+            device_type=pkg.device_type,
+            version=pkg.version,
+            status=pkg.status,
+        )
+        db.session.commit()
+        return jsonify(firmware_catalog.serialize_package(pkg))
 
     return bp

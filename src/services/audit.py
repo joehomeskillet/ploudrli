@@ -120,6 +120,7 @@ EVENTS = {
     'admin.device.assigned': ('admin', frozenset({'device_id', 'kind', 'old', 'new'})),
     'admin.device.secret_set': ('admin', frozenset({'device_id', 'kind'})),
     'admin.device.job_created': ('admin', frozenset({'device_id', 'kind', 'desired_revision'})),
+    'admin.firmware.package_changed': ('admin', frozenset({'device_type', 'version', 'status'})),
     'admin.retention.run': ('admin', frozenset({'checked', 'archived', 'already_archived', 'deleted_audio_only', 'deleted_full', 'errors'})),
     # The log itself
     'audit.viewed': ('audit', frozenset({'filters'})),
