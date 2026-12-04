@@ -50,6 +50,33 @@ def _open_recorder(capture, base, size, theme):
     return context, page
 
 
+@pytest.mark.parametrize("size,root_px", [("390x844", 16), ("390x844", 32), ("320x640", 16), ("1440x900", 16)])
+def test_recorder_settings_disclosures_are_secondary_buttons(browser, tmp_path, size, root_px):
+    with _serve(tmp_path) as base, _capture_browser(browser) as capture:
+        context, page = _open_recorder(capture, base, size, "light")
+        with context:
+            page.add_style_tag(content=f"html {{ font-size: {root_px}px !important; }}")
+            for name in ("Weitere Einstellungen", "Mikrofon wechseln", "Aufnahmeeinstellungen"):
+                if name == "Mikrofon wechseln":
+                    _record(page)
+                toggle = page.locator("summary").filter(has_text=name)
+                toggle.scroll_into_view_if_needed()
+                assert toggle.bounding_box()["height"] >= 48
+                assert toggle.evaluate("""el => {
+                    const s = getComputedStyle(el), r = el.getBoundingClientRect();
+                    return parseFloat(s.borderTopWidth) >= 1 && s.borderTopStyle === 'solid'
+                        && r.left >= 0 && r.right <= innerWidth && el.scrollWidth <= el.clientWidth;
+                }""")
+                toggle.press("Enter")
+                assert toggle.evaluate("el => el.parentElement.open")
+                toggle.press("Space")
+                assert toggle.evaluate("""el => !el.parentElement.open && el.matches(':focus-visible')
+                    && parseFloat(getComputedStyle(el).outlineWidth) >= 2""")
+                if name != "Mikrofon wechseln":
+                    phase = "ready" if name == "Weitere Einstellungen" else "active"
+                    support.capture_recorder_only(page, f"settings-{phase}-{size}-{root_px}")
+
+
 @pytest.mark.parametrize("size,root_px", [("390x844", 16), ("390x844", 32), ("320x640", 16), ("320x640", 32), ("1440x900", 16)])
 def test_saved_summary_scrolls_before_next_recording(browser, tmp_path, size, root_px):
     last_line = "Letzte Zeile der synthetischen Zusammenfassung."
@@ -160,6 +187,8 @@ def test_phone_without_route_keeps_draft_hint_until_tapped(browser, tmp_path, th
             assert saved.value.status == 202, saved.value.text()
             hint = page.get_by_text("Noch nicht gesendet: kein Sekretariat hinterlegt.", exact=True)
             expect(hint).to_be_visible()
+            expect(page.get_by_test_id("saved-routing")).to_have_text("Noch nicht gesendet: kein Sekretariat hinterlegt.")
+            expect(page.get_by_text("Versand ans Sekretariat ausstehend", exact=True)).to_have_count(0)
             page.wait_for_timeout(4500)  # longer than the 3 s auto-return of sent reports
             expect(hint).to_be_visible()
             another = page.get_by_test_id("another")
@@ -171,10 +200,15 @@ def test_phone_without_route_keeps_draft_hint_until_tapped(browser, tmp_path, th
             expect(page.get_by_test_id("rec-begin")).to_be_visible()
             page.get_by_role("button", name="Zu meinen offenen Aufnahmen").click()
             row = page.locator(f'[data-draft-id="{saved.value.json()["dictation_id"]}"]')
-            row.get_by_role("button", name="Senden", exact=True).click()
+            opener = row.get_by_role("button", name="Aufnahme öffnen", exact=True)
+            expect(opener).to_be_visible()
+            expect(row.get_by_role("button", name="Senden", exact=True)).to_have_count(0)
+            support.capture_recorder_only(page, f"noroute-list-390x844-{theme}")
+            opener.click()
             expect(page.get_by_role("heading", name="Aufnahme beendet", exact=True)).to_be_visible()
             expect(page.get_by_text("Kein Sekretariat hinterlegt. Die Aufnahme bleibt als Entwurf gespeichert.")).to_be_visible()
             expect(page.get_by_test_id("confirm-send")).to_have_count(0)
+            support.capture_recorder_only(page, f"noroute-open-390x844-{theme}")
             assert sends == []
 
 

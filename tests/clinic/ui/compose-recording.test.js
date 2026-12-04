@@ -119,7 +119,8 @@ describe('post-recording review and mobile delivery', () => {
             expect(c.model().mobileDestination).toBe(notice);
             await toReview(c);
             expect(c.model()).toMatchObject({ saveConfirmed: true, canStartAnother: true,
-                savedRouting: 'Versand ans Sekretariat ausstehend' });
+                savedRouting: preflight.routable ? 'Noch nicht gesendet: Das Sekretariat hat sich seit dem Aufnahmestart geändert.'
+                    : 'Noch nicht gesendet: kein Sekretariat hinterlegt.' });
             expect(client.request.mock.calls.some(([path]) => path.endsWith('/send'))).toBe(false);
         } finally {
             await c.dispose();
@@ -223,7 +224,8 @@ describe('post-recording review and mobile delivery', () => {
         try {
             await c.checkRouting();
             await toReview(c);
-            expect(c.model()).toMatchObject({ saveConfirmed: true, savedRouting: 'Versand ans Sekretariat ausstehend' });
+            expect(c.model()).toMatchObject({ saveConfirmed: true,
+                savedRouting: 'Noch nicht gesendet: Das Sekretariat hat sich seit dem Aufnahmestart geändert.' });
             expect(client.request.mock.calls.some(([path]) => path.endsWith('/send'))).toBe(false);
         } finally {
             await c.dispose();

@@ -231,6 +231,7 @@
 .v8-ui .ploudrli-recorder .recorder-device-in-use{display:flex;align-items:center;gap:var(--ui-space-2);padding-block-start:var(--ui-space-4);margin:var(--ui-space-6) 0 0;border-block-start:1px solid var(--ui-border);font-size:.875rem}
 .v8-ui .recorder-settings{color:var(--ui-text-muted);font-size:.875rem}
 .v8-ui .recorder-settings summary{display:inline-flex;align-items:center;min-block-size:48px;padding-inline:var(--ui-space-2);cursor:pointer}
+.v8-ui .recorder-settings>summary.button{max-inline-size:100%;hyphens:auto;overflow-wrap:anywhere}
 .v8-ui .recorder-settings-fields{display:grid;justify-items:center;gap:var(--ui-space-2)}
 .v8-ui .recorder-routing{display:inline-flex;justify-content:center;align-items:center;gap:var(--ui-space-1);color:var(--ui-text-muted)}
 .v8-ui .recorder-routing svg{flex:none}
