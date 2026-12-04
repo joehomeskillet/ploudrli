@@ -11,6 +11,7 @@ from flask import Blueprint, render_template, request, redirect, url_for, jsonif
 from flask_login import login_required, current_user
 
 from src.clinic import identity, pools
+from src.clinic.audit_db_guards import audit_protection
 from src.clinic.guard import refuse_admin_page
 from src.clinic.worklist_entries import LEAD_ROLE
 from src.database import db
@@ -651,6 +652,7 @@ def admin_audit_log():
         'enabled': audit.is_enabled(),
         'retention_days': audit.retention_days(),
         'store_ip': audit.ip_mode(),
+        'protection': audit_protection(db.engine),
         'notice': not SystemSetting.get_setting(AUDIT_LOG_NOTICE_SETTING, False),
     })
 

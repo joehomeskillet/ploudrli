@@ -668,6 +668,14 @@
                         ${t('auditLog.off')}
                     </div>
 
+                    <p v-if="auditProtection === 'locked'" class="text-sm text-[var(--text-muted)] mb-4" data-audit-protection="locked">
+                        Schutz der Einträge: Vollständig. Ploudrli kann Einträge nicht ändern oder löschen.
+                    </p>
+                    <div v-else-if="auditProtection" role="status" class="bg-[var(--bg-warn-light)] text-[var(--text-warn-strong)] p-3 rounded-lg mb-4 text-sm" :data-audit-protection="auditProtection">
+                        <p v-if="auditProtection === 'basic'">Schutz der Einträge: Nur teilweise. Einträge sind gegen Ändern und Löschen gesperrt, die Sperre ist aber noch nicht vollständig abgesichert. Bitte melden Sie das der IT.</p>
+                        <p v-else>Schutz der Einträge: Fehlt. Einträge sind nicht gegen Ändern und Löschen gesperrt. Bitte melden Sie das sofort der IT.</p>
+                    </div>
+
                     <!-- Filters -->
                     <div class="flex flex-wrap items-end gap-3 mb-4" data-audit-filters>
                         <label class="flex flex-col text-xs text-[var(--text-muted)]">
@@ -1632,6 +1640,7 @@
                 const auditError = ref(false);
                 const auditRetentionDays = ref(365);
                 const auditStoreIp = ref('full');
+                const auditProtection = ref('');
                 const isLoadingAudit = ref(false);
                 let auditFilterTimer = null;
                 let auditRequest = 0;
@@ -1698,6 +1707,7 @@
                         auditEnabled.value = data.enabled !== false;
                         auditRetentionDays.value = data.retention_days;
                         auditStoreIp.value = data.store_ip;
+                        auditProtection.value = data.protection || '';
                         // A refresh keeps the open row when it is still on the page.
                         auditOpenRow.value = direction === 'refresh' && auditEvents.value.some(row => row.id === openRow) ? openRow : null;
                         auditError.value = false;
@@ -1790,7 +1800,7 @@
                     permissionModes, isPermissionModeSetting, permissionModeLabel, userSearchScopes, userSearchScopeLabel,
                     auditGroups, auditOutcomes, auditActorKinds, auditFilters, auditEvents,
                     auditHasOlder, auditHasNewer, auditOpenRow, auditNotice, auditNoticeText,
-                    auditEnabled, auditLoaded, auditError, isLoadingAudit, auditHasFilters,
+                    auditEnabled, auditLoaded, auditError, isLoadingAudit, auditHasFilters, auditProtection,
                     auditExportUrl, loadAuditLog, clearAuditFilters, toggleAuditRow, auditUserName,
                     auditActor, auditOutcomeClass, auditDetailValue, dismissAuditNotice,
                 };
