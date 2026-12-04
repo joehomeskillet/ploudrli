@@ -108,6 +108,7 @@ Die Sitzungshärtung hat Betriebsfolgen: Staging braucht `TRUSTED_PROXIES` mit d
 | `feat/wg-pwa-job-nachweis` | Serverauftrag läuft nach Schliessen des Tabs weiter | 16 bestanden | WG-OPS-004; installierte App am Arbeitsplatz |
 | `feat/wg-original-speichern` | Originalaufnahme am Diktat herunterladen | 20 bestanden | WG-EXP-009 |
 | `feat/wg-tasten-live` | Tastenkürzel «Bindung lösen» im Live-Diktat | auf `92d17244d` 89 bestanden, 1 Fehler in der Aktionsliste; Liste in `607e1cb9f` ergänzt | Nachlauf nicht belegt; WG zu PAR-LIVE-006 und PAR-OPS-003 |
+| `feat/wg-wp-01-bindung-fokus` | WG-WP-01: Webbindung im Browser | Bei aktivem Tab B speichert nur Entwurf A den synthetischen Audioclip und Text. Tastenkürzel, Neubindung und Schliessen geprüft. | WG-LIVE-006: Bindung an fremde Betriebssystemfenster |
 | `feat/wg-firmware-anzeige` | Vergleich nennt «Gleich», «Älter», «Neuer», «Unbekannt» | 48 gezielte Frontendtests, 5 Browser- und 14 API-Tests | `test_p09_firmware` erwartet noch «Aktuell»; WG-IMP-010 |
 | `feat/par-imp-007-name` | Dateiname bleibt beim Stapelimport erhalten | 137 bestanden | Gesamtfunktion Stapelimport |
 | `feat/par-imp-007-amr` | AMR nur bei passendem Dateikopf | 51 bestanden | Gesamtfunktion Stapelimport |

@@ -18,8 +18,8 @@
     },
     {
       "path": "PROGRESS.md",
-      "bytes": 49445,
-      "sha256": "4abba6c068d9edfca88657782a8e830891b450ec83010cebdf3bc52f21aca309"
+      "bytes": 49701,
+      "sha256": "e6dc95846fcac002e041a8d0dae01ec887d7d042682ddc2dad302e468ccf49fc"
     },
     {
       "path": "README.md",
@@ -1723,8 +1723,8 @@
     },
     {
       "path": "planning/parity-matrix.json",
-      "bytes": 236220,
-      "sha256": "ee2b1f9bfde56e69603e704b1f2575b81efd338b46e944810111a2e07fdac035"
+      "bytes": 236607,
+      "sha256": "a273d82ea75cbfdb53fa4ce148ac3913c97c6541f3678cd371b94eb25b9c788e"
     },
     {
       "path": "planning/personas/klinik-services/buchhaltung.agent.json",

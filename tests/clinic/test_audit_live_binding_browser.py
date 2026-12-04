@@ -1,5 +1,9 @@
 """Real clinic shell, tab fencing and durable capture against a synthetic local ASR."""
 
+import io
+import os
+import wave
+
 import pytest
 from playwright.sync_api import expect, sync_playwright
 
@@ -41,8 +45,10 @@ MICROPHONE = """() => {
 
 class BrowserPeer(ManualSpeaches):
     def _run(self):
-        self._listen.settimeout(60)
-        super()._run()
+        # The recorder opens the next turn as soon as the prior phrase is saved.
+        self._listen.settimeout(0.25)
+        while not self.release.is_set():
+            super()._run()
 
 
 @pytest.fixture
@@ -187,6 +193,104 @@ def test_bound_draft_follows_tab_and_survives_focus_change(binding_app):
             assert closed.value.ok, closed.value.text()
             expect(other.get_by_test_id("clinic-live-view")).to_have_count(0)
             expect(other.get_by_role("status").filter(has_text="Bindung gelöst")).to_be_visible()
+            assert not page.js_errors, page.js_errors
+        finally:
+            browser.close()
+
+
+def test_web_binding_keeps_audio_in_a_while_b_has_focus(binding_app):
+    base, originals = binding_app
+    a, b = originals
+    with sync_playwright() as playwright:
+        # The headless shell treats every page as focused. Full Chromium supports tab activation.
+        channel = "chromium" if os.path.isfile(playwright.chromium.executable_path) else "chrome"
+        browser = playwright.chromium.launch(
+            channel=channel, executable_path=os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE") or None,
+        )
+        try:
+            page = _login(browser, base, drafts.AUTHOR)
+            drafts._picker(page, base)
+            drafts._create(page, b, drafts.B)
+            page.get_by_test_id("live-draft-close").click()
+            with page.expect_response(f"{base}{LIVE}/drafts/{a}/switch") as selected:
+                drafts._create(page, a, drafts.A)
+            assert selected.value.ok, selected.value.text()
+            a_session = selected.value.json()["session_id"]
+            status = page.get_by_test_id("live-binding-status")
+            expect(status).to_contain_text("Gebunden: Entwurf A")
+
+            other = page.context.new_page()
+            other.goto(f"{base}/?dictation={b}#/live")
+            other_status = other.get_by_test_id("live-binding-status")
+            expect(other_status).to_contain_text("Kein Entwurf gebunden")
+            for tab in (page, other):
+                cdp = page.context.new_cdp_session(tab)
+                cdp.send("Emulation.setFocusEmulationEnabled", {"enabled": False})
+
+            page.bring_to_front()
+            page.wait_for_function("document.hasFocus()")
+            page.evaluate(MICROPHONE)
+            page.get_by_role("button", name="Fortsetzen", exact=True).click()
+            expect(status).to_contain_text("Aktiv spricht: Autor P215")
+
+            other.bring_to_front()
+            other.wait_for_function("document.hasFocus()")
+            page.wait_for_function("!document.hasFocus()")
+            other_field = other.get_by_test_id("live-draft-text")
+            other_field.focus()
+            expect(other_field).to_be_focused()
+            page.evaluate("syntheticMicrophone.gain.gain.value = 0.4")
+            phrase = page.get_by_test_id("clinic-live-view").get_by_test_id("live-phrases")
+            expect(page.get_by_text("Guten", exact=True)).to_be_visible()
+            page.evaluate("syntheticMicrophone.gain.gain.value = 0")
+            expect(phrase.get_by_text("Guten Tag", exact=True)).to_be_visible(timeout=15000)
+            assert other.evaluate("document.hasFocus()") and not page.evaluate("document.hasFocus()")
+            expect(status).to_contain_text("Gebunden: Entwurf A")
+            expect(other_field).to_have_value("")
+            expect(other.get_by_text("Guten Tag", exact=True)).to_have_count(0)
+
+            saved, = _history(page, base, a, a_session)
+            assert saved["text"] == "Guten Tag"
+            clip = page.request.get(base + saved["audio_url"])
+            assert clip.ok, clip.text()
+            with wave.open(io.BytesIO(clip.body()), "rb") as audio:
+                assert any(audio.readframes(audio.getnframes()))
+
+            page.bring_to_front()
+            page.wait_for_function("document.hasFocus()")
+            page.get_by_test_id("live-draft-text").focus()
+            release_path = f"{base}{LIVE}/sessions/{a_session}/pause"
+            with page.expect_response(lambda response: response.url == release_path
+                                      and response.request.post_data_json.get("release") is True) as freed:
+                page.keyboard.press("Alt+Shift+L")
+            assert freed.value.ok, freed.value.text()
+            expect(status).to_contain_text("Kein Entwurf gebunden")
+            expect(page.get_by_role("status").filter(has_text="Bindung gelöst")).to_be_visible()
+            assert page.evaluate("syntheticMicrophone.track.readyState") == "ended"
+
+            other.bring_to_front()
+            bind_b = other.get_by_role("button", name="Zum Diktieren binden")
+            taken = _switch(other, base, b, bind_b.click)
+            assert taken.ok, taken.text()
+            expect(other_status).to_contain_text("Gebunden: Entwurf B")
+            assert _history(other, base, b, taken.json()["session_id"]) == []
+
+            # Bind A again so closing it must actually release the current binding.
+            rebound = _switch(other, base, a, other.get_by_role("button", name=drafts.A, exact=True).click)
+            assert rebound.ok, rebound.text()
+            expect(other_status).to_contain_text("Gebunden: Entwurf A")
+            close_path = f"{base}{LIVE}/sessions/{rebound.json()['session_id']}/pause"
+            with other.expect_response(close_path) as closed:
+                other.get_by_test_id("live-draft-close").click()
+            assert closed.value.ok, closed.value.text()
+            assert closed.value.request.post_data_json["release"] is True
+            expect(other.get_by_test_id("clinic-live-view")).to_have_count(0)
+            expect(other.get_by_role("status").filter(has_text="Bindung gelöst")).to_be_visible()
+
+            page.bring_to_front()
+            retaken = _switch(page, base, b, page.get_by_role("button", name=drafts.B, exact=True).click)
+            assert retaken.ok, retaken.text()
+            expect(status).to_contain_text("Gebunden: Entwurf B")
             assert not page.js_errors, page.js_errors
         finally:
             browser.close()
