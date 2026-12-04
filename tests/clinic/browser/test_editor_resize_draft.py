@@ -104,9 +104,11 @@ def _expect_suspended(page):
             new KeyboardEvent('keydown', { ...key, bubbles: true, cancelable: true }))""", key)
 
 
-def test_resize_retains_dirty_text_without_writes_and_guards_departure(browser, app_base, role_states):
+def test_resize_retains_dirty_text_without_writes_and_guards_departure(browser, app_base):
     viewport = {"width": 767, "height": 900}
-    with browser.new_context(storage_state=role_states["author"], viewport=viewport) as context:
+    # Sign-out deletes this server session. A private login leaves the shared role state usable.
+    author = support.login(browser, app_base, support.ROLES["author"])
+    with browser.new_context(storage_state=author, viewport=viewport) as context:
         context.add_init_script(POINTER)
         page = context.new_page()
         support._open_shell_view(page, app_base, "#/arbeitsliste")
@@ -161,7 +163,7 @@ def test_resize_retains_dirty_text_without_writes_and_guards_departure(browser, 
         assert page.evaluate("resizeStorageWrites") == []
         assert page.evaluate("({ state: history.state, length: history.length, url: location.href })") == history
 
-        with browser.new_context(storage_state=role_states["author"], viewport={**viewport, "width": 1280}) as fresh:
+        with browser.new_context(storage_state=author, viewport={**viewport, "width": 1280}) as fresh:
             fresh_page = fresh.new_page()
             support._show_recordings(fresh_page, app_base)
             assert _open_editor(fresh_page, editable=False, expected_text=BASE_TEXT) == dictation
