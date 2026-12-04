@@ -653,6 +653,64 @@ describe('session-end review', () => {
         }
     });
 
+    it('offers a quiet hint after editing ends and keeps the proposals when dismissed', async () => {
+        const proposal = { id: '11111111-1111-4111-8111-111111111111', written_form: 'Pruefwort',
+            operation: 'ADD', status: 'PENDING', revision: 3, resource_type: 'vocabulary' };
+        let respond;
+        const reviews = vi.fn(() => new Promise(resolve => { respond = resolve; }));
+        const client = fakeClient(base({
+            'GET /resources/vocabulary/reviews?scope_type=user&scope_id=7&status=OPEN': reviews,
+            'GET /dictations/d2/correction': ok(correction({ dictation_id: 'd2' })),
+            'POST /dictations/d2/leases': lease(),
+            'POST /dictations/d2/leases/release': ok({}),
+        }));
+        const ref = (value) => ({ value });
+        const vue = { ref, shallowRef: ref, computed: (read) => ({ get value() { return read(); } }),
+            nextTick: (fn) => Promise.resolve().then(fn) };
+        const props = { client, dictationId: 'd1', currentUser: user, vue, active: true };
+        const view = CorrectionBody.setup(props);
+        try {
+            await view.c.start();
+            await view.c.editor.acquire();
+            expect(view.c.editor.lease.value.status).toBe('held');
+            expect(view.vocabHint.value).toBe(0);
+            expect(await view.c.leaseRun.release()).toBe(true);
+            await vi.waitFor(() => expect(reviews).toHaveBeenCalledOnce());
+            expect(view.vocabHint.value).toBe(0);
+            respond(ok({ items: [proposal], revision: 3, next_cursor: null }));
+            await vi.waitFor(() => expect(view.vocabHint.value).toBe(1));
+            expect(view.sessionReviewOpen.value).toBe(false);
+            const requests = client.request.mock.calls.length;
+            view.hideVocabHint();
+            expect(view.vocabHint.value).toBe(0);
+            expect(client.request).toHaveBeenCalledTimes(requests);
+            expect(client.command).not.toHaveBeenCalled();
+            const reopened = CorrectionBody.setup(props);
+            try {
+                await reopened.c.start();
+                await reopened.c.editor.acquire();
+                expect(await reopened.c.leaseRun.release()).toBe(true);
+                expect(reopened.vocabHint.value).toBe(0);
+                expect(reviews).toHaveBeenCalledOnce();
+            } finally {
+                reopened.c.dispose();
+            }
+            const other = CorrectionBody.setup({ ...props, dictationId: 'd2' });
+            try {
+                await other.c.start();
+                await other.c.editor.acquire();
+                expect(await other.c.leaseRun.release()).toBe(true);
+                await vi.waitFor(() => expect(reviews).toHaveBeenCalledTimes(2));
+                respond(ok({ items: [proposal], revision: 3, next_cursor: null }));
+                await vi.waitFor(() => expect(other.vocabHint.value).toBe(1));
+            } finally {
+                other.c.dispose();
+            }
+        } finally {
+            view.c.dispose();
+        }
+    });
+
     it('closes a read-only view without a review or a release request', async () => {
         const onSessionEnd = vi.fn();
         const client = fakeClient(base());
