@@ -94,17 +94,21 @@ def discard_non_speech(response, path):
     """Filter the local result before storage or chunk merge, keeping accepted timings."""
     if getattr(response, 'provider', None) not in _LOCAL_PROVIDERS:
         return
-    segments = response.segments or []
+    segments = getattr(response, 'segments', None)
+    if type(segments) is not list:
+        response.segments = None
+        segments = []
     speech = [segment for segment in segments if not _weak_segment(segment)]
     raw_text = ' '.join(segment.text for segment in segments if segment.text.strip()) or response.text or ''
     # A partly filtered response must never fall back to the backend's aggregate
     # text, as it still contains the rejected spans.
     removed = len(speech) != len(segments)
     all_weak = removed and not any(segment.text.strip() for segment in speech)
-    if all_weak or _acoustic_no_speech(path, _known_phrase(raw_text)):
+    no_speech = all_weak or _acoustic_no_speech(path, _known_phrase(raw_text))
+    if no_speech:
         response.no_speech = True
         speech = []
-    if removed or response.no_speech:
+    if removed or no_speech:
         response.segments = speech
         response.text = ' '.join(segment.text.strip() for segment in speech if segment.text.strip())
         speakers = {segment.speaker for segment in speech if segment.speaker}

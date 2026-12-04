@@ -11,6 +11,8 @@ Die lokale Erkennung verwirft Segmente mit hoher Wahrscheinlichkeit für fehlend
 
 Ohne erkannte Sprache zeigt Ploudrli «Keine Sprache erkannt». Die Aufnahme bleibt abspielbar. Der Lauf legt keine Textfassung und keinen Auftrag für eine Zusammenfassung an. Synthetische Upload-Tests decken Stille, Rauschen, Ton und leise Sprache ab. [Regressionstests](../tests/clinic/test_asr_silence.py)
 
+Bei unklarer Akustik bleibt der Text erhalten, wenn die Antwort keine Segmentliste mit gültigen numerischen Messwerten enthält. Das gilt auch für die Modellreferenz der daraus erstellten ASR-Fassung.
+
 ## GRK-T-05 – Gesamtkosten prüfen
 
 Für die Kostenplanung eine Kopie der [JSON-Vorlage](supplements/grok-review/planning/tco-inputs.json) bearbeiten. Das Skript liest die Datei und gibt den Bericht als JSON aus. Die Vorlage bleibt unverändert.

@@ -2,6 +2,7 @@
 
 from io import BytesIO
 from pathlib import Path
+from unittest.mock import MagicMock
 from uuid import uuid4
 import wave
 
@@ -10,9 +11,11 @@ import pytest
 
 from src.app import app, db
 from src.clinic import revisions
+from src.clinic.asr_silence import discard_non_speech
 from src.clinic.models import ClinicDictation, ClinicDictationSummary
 from src.models import ProcessingJob, Recording
 from src.services.job_queue import DICTATION_SUMMARY_JOB
+from src.services.transcription.base import TranscriptionSegment
 from src.services.transcription.connectors.asr_endpoint import ASREndpointConnector
 from src.tasks import processing
 from test_wp_v8_asr_link_and_receipt import _run
@@ -46,10 +49,26 @@ def audio_sample(kind):
     return out.getvalue()
 
 
+@pytest.mark.parametrize(('kind', 'expected'), [('noise', SPEECH), ('silence', '')])
+def test_non_list_segments_leave_the_decision_to_pcm(tmp_path, kind, expected):
+    path = tmp_path / 'sample.wav'
+    path.write_bytes(audio_sample(kind))
+    segments = MagicMock(spec=list)
+    segments.__iter__.return_value = [TranscriptionSegment(SPEECH, no_speech_prob=0.95, avg_logprob=-1.5)]
+    segments.__len__.return_value = 1
+    response = MagicMock(provider='openai_whisper', text=SPEECH, segments=segments)
+
+    discard_non_speech(response, path)
+
+    assert response.text == expected
+    assert (response.no_speech is True) == (kind == 'silence')
+
+
 @pytest.mark.parametrize(('kind', 'segments', 'expected'), [
     ('silence', [{'text': 'Ein erfundener Bericht.'}], None),
     ('long_silence', [{'text': FAREWELL}], None),
     ('noise', [{'text': 'Ein erfundener Bericht.', 'no_speech_prob': 0.92, 'avg_logprob': -1.2}], None),
+    ('noise', [{'text': SPEECH, 'no_speech_prob': '0.92', 'avg_logprob': -1.2}], SPEECH),
     ('noise', [{'text': FAREWELL}], None),
     ('tone', [], None),
     ('speech', [{'text': FAREWELL}], FAREWELL),
