@@ -1,0 +1,59 @@
+{
+  "at_utc": "2026-12-04T13:23:22.963946+00:00",
+  "checks": {
+    "ploudrli_anmeldung": {
+      "initial": 200,
+      "destination": {
+        "host": "speakr.joelduss.xyz",
+        "path": "/login"
+      }
+    },
+    "ploudrli_asset": {
+      "initial": 200,
+      "destination": {
+        "host": "speakr.joelduss.xyz",
+        "path": "/static/js/clinic/document-ui.js"
+      },
+      "sha256": "d1ee4fad4be27baf16a2f36f4eff76c640d19ecd17b24203a38d303575fe58de"
+    },
+    "keycloak_discovery": {
+      "initial": 200,
+      "destination": {
+        "host": "keycloak.joelduss.xyz",
+        "path": "/realms/ploudrli-test/.well-known/openid-configuration"
+      },
+      "issuer_matches": true
+    },
+    "opencloud_anmeldung": {
+      "initial": 200,
+      "destination": {
+        "host": "keycloak.joelduss.xyz",
+        "path": "/realms/ploudrli-test/protocol/openid-connect/auth"
+      },
+      "keycloak_form_visible": true
+    },
+    "ploudrli_klinikkonto": {
+      "start_http": 200,
+      "destination": {
+        "host": "keycloak.joelduss.xyz",
+        "path": "/realms/ploudrli-test/protocol/openid-connect/auth"
+      },
+      "keycloak_form_visible": true
+    },
+    "marketing_1440": {
+      "http": 200,
+      "sha256": "4f91639c0348feab522efad995f3b2ee5b8c597c717d11d6ca4e24a8ab9dbe85",
+      "overflow": false
+    },
+    "marketing_390": {
+      "http": 200,
+      "sha256": "3b115116caaf0e6f9cbf2875302dc2b2f557018be47b8a9309c43f4e7398e82e",
+      "overflow": false
+    }
+  },
+  "staging_image": "speakr-clinic:main-83c11132c",
+  "staging_image_revision": "83c11132c175d26e2f5b8098be33bc5a28a64d80",
+  "staging_image_id": "sha256:e2ea8e2ad16d1264211b7655e61feff4b23c55498aa9d12b95e8e1451b66a437",
+  "released_asset_from_git_matches": true,
+  "scope": "Bis zum sichtbaren Keycloak-Formular, ohne Callback mit Zugangsdaten. Frische Aufnahmen ausschliesslich auf dem Staging-Host."
+}

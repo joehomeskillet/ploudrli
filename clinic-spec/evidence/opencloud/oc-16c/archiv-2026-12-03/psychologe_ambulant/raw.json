@@ -1,0 +1,16 @@
+{
+  "results": {
+    "psychologe_ambulant": {
+      "name": "M.Sc. Claire Rochat",
+      "text": "1. WALKTHROUGH: Screen 1: Ich erkenne mein Konto am Namen «TEST p-psychologin-biel»; der Banner und «Fall 00050006. Synthetischer Prüfbericht.» zeigen Testdaten. Ich diktiere nichts und öffne die freiwillige Ablage über «In OpenCloud speichern...». Screen 2: «Test p-psychologin-biel» ist persönlich, «Team Ambulanz» gemeinsam; «Speichern» bleibt gesperrt, bis ich einen Bereich wähle. Screen 3: Ich prüfe Name «Bericht 03.12.2026 07-17.md», Format «Markdown (.md)» und Pfad «Team Ambulanz / Allgemein»; ein Versehen nehme ich mit «Abbrechen» zurück. Screen 4: Auf dem Mobilbild bleibt derselbe Zielort sichtbar.\n\n2. CONFUSION: Beobachtung: «Speichern» wird erst im gewählten Ordner dunkel. Unklar ist der Satz «Für die Kopie gelten die Zugriffsrechte dieses Ordners.», weil keine Personen genannt sind. Ein Bild für Erfolg, Fehler oder Überschreiben fehlt.\n\n3. UNKNOWN WORDS: Screen 1: «OpenCloud», «Markdown», «Vorlage Version 1». Screen 2: «Arbeitsbereiche», «Dateiformat», «Zielordner», «.md». Screen 3: «Unterordner», «Zugriffsrechte». Screen 4: keine neuen Wörter.\n\n4. UNSURE MOMENT: Auf Screen 2 weiss ich nicht, ob Antippen von «Team Ambulanz» nur öffnet oder schon teilt. Auf Screen 3 zögere ich unmittelbar vor «Speichern».\n\n5. FEARS: Ich fürchte, die Kopie wird über «Team Ambulanz / Allgemein» für das ganze Team sichtbar. Löschen sehe ich nicht; ohne Bestätigung weiss ich nicht, ob etwas überschrieben wurde.\n\n6. BLOCKERS: Ich stoppe, wenn vor dem Speichern unklar bleibt, wer den Ordner lesen darf, und danach keine Rückmeldung kommt.\n\n7. PROPOSALS: Vor «Speichern» die leseberechtigte Gruppe im Klartext zeigen. Danach einen Erfolg mit Pfad anzeigen. Die Pfadanzeige auf dem Mobilbild in einer Zeile halten.\n\n8. LAIEN: Screen 1: 7/10. Screen 2: 6/10. Screen 3: 7/10. Screen 4: 5/10.\n\n9. SCORE: 6/10, weil der Ablauf sichtbar und abbrechbar ist, Rechte und Bestätigung für den Alltag aber fehlen."
+    }
+  },
+  "stats": {
+    "input_tokens": 16673,
+    "output_tokens": 4614,
+    "total_tokens": 21287,
+    "model_calls": 2,
+    "cached_calls": 0
+  },
+  "subject": "Eigener Ploudrli-Zugang und freiwillige Dokumentablage"
+}

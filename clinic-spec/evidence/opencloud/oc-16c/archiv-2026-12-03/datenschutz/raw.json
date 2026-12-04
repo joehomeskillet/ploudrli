@@ -1,0 +1,16 @@
+{
+  "results": {
+    "datenschutz": {
+      "name": "Dr. iur. Katrin Vogel",
+      "text": "1. WALKTHROUGH: Auf Screen 1 lese ich zuerst die Überschrift «Name und Benutzername». Im Feld «Name» steht «TEST p-datenschutz»; ich tippe nichts und ändere nichts. Den Benutzernamen «p-datenschutz» vergleiche ich mit meinem Zugang und lese den Satz, dass ich mich damit anmelde und nur die Administration ihn ändern kann. Speichern, Abbrechen oder Weiter ist nicht sichtbar, also löse ich keine Aktion aus.\n2. CONFUSION: Dass dies mein eigenes Konto ist, schliesse ich nur aus «p-datenschutz», nicht aus einer Kennzeichnung «eigenes Konto». Der Name «TEST p-datenschutz» wirkt wie ein Testwert und weicht vom Benutzernamen ab. Ob das Namensfeld schon beschreibbar ist, sehe ich nicht.\n3. UNKNOWN WORDS: Screen 1: keine. «Name», «Benutzername» und «Administration» sind verständlich.\n4. UNSURE MOMENT: Auf Screen 1, direkt im Namensfeld: kein Button sagt, ob ich nur prüfen, ändern oder die Ansicht verlassen soll.\n5. FEARS: Ich fürchte, den Namen durch einen Tastendruck zu überschreiben, ohne sichtbare Rücknahme. Senden, Löschen oder ein Empfänger ist auf dem Bild nicht zu sehen. Für Erfolg, Fehler und Überschreiben fehlt je ein Bild.\n6. BLOCKERS: Ich stoppe, weil weder Zielort noch Pfad noch eine Bestätigung zeigt, was eine Änderung bewirkt und ob sie protokolliert wird.\n7. PROPOSALS: «Ihr Konto» neben dem Benutzernamen setzen. Speichern und Abbrechen erst nach einer tatsächlichen Änderung anzeigen. Den Hinweis zur Administration direkt unter dem Benutzernamen belassen.\n8. LAIEN: Screen 1: 7/10.\n9. SCORE: 4/10, weil die Ansicht lesbar ist, aber ohne Bestätigung und ohne Nachweis, wer eine Namensänderung sieht, für den Alltag nicht genügt."
+    }
+  },
+  "stats": {
+    "input_tokens": 12872,
+    "output_tokens": 4029,
+    "total_tokens": 16901,
+    "model_calls": 2,
+    "cached_calls": 0
+  },
+  "subject": "Eigener Ploudrli-Zugang und freiwillige Dokumentablage"
+}

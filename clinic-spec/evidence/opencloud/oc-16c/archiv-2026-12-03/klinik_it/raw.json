@@ -1,0 +1,16 @@
+{
+  "results": {
+    "klinik_it": {
+      "name": "Thomas Gerber",
+      "text": "1. WALKTHROUGH: Screen 1 zeigt nur «Name und Benutzername». Ich erkenne meinen Zugang am Benutzernamen «p-klinik-it» und am Namen «TEST p-klinik-it». Erwartete Aktion: Anzeigenamen prüfen; den Benutzernamen lasse ich, weil der Text sagt, nur die Administration kann ihn ändern.\n2. CONFUSION: Am Namensfeld sehe ich weder «Speichern» noch «Abbrechen». Unklar, ob eine Änderung sofort gilt.\n3. UNKNOWN WORDS: Screen 1: keine. «Name», «Benutzername» und «Administration» sind klar.\n4. UNSURE MOMENT: Direkt nach einer Änderung von «TEST p-klinik-it». Ich sehe keinen nächsten Schritt.\n5. FEARS: Stilles Überschreiben des Anzeigenamens ohne Bestätigung. Löschen, Senden oder eine falsche Ablage ist hier nicht sichtbar.\n6. BLOCKERS: Keine Rückmeldung zu Erfolg, Fehler oder Überschreiben; dafür fehlt je ein Bild. Ohne das stoppe ich.\n7. PROPOSALS: Eine Verbesserung: Buttons «Speichern» und «Abbrechen» plus Hinweis, dass «p-klinik-it» gesperrt ist.\n8. LAIEN: Screen 1: 7/10.\n9. SCORE: 3/10, weil ich nur die Kontoidentität sehe und von hier nicht weiterarbeiten kann."
+    }
+  },
+  "stats": {
+    "input_tokens": 12395,
+    "output_tokens": 3889,
+    "total_tokens": 16284,
+    "model_calls": 2,
+    "cached_calls": 0
+  },
+  "subject": "Eigener Ploudrli-Zugang und freiwillige Dokumentablage"
+}

@@ -1,0 +1,17 @@
+{
+  "results": {
+    "marketing_ci_ux": {
+      "name": "marketing_ci_ux",
+      "text": "",
+      "error": "TypeError"
+    }
+  },
+  "stats": {
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "total_tokens": 0,
+    "model_calls": 0,
+    "cached_calls": 0
+  },
+  "subject": "OC-16c Marken- und Bedienreview der öffentlichen Anmeldung"
+}
