@@ -82,6 +82,27 @@ def _job_for(recording_id: int, job_type: str, release_id: str):
     return None
 
 
+def _replace_waiting_job(session, recording_id: int, job_type: str, release_id: str) -> None:
+    """Cancel a waiting job of an earlier release, so this release can get its own.
+
+    Runs in the caller's transaction. The status condition decides against a worker that
+    claims the job at the same moment; a job that already runs refuses the whole release.
+    """
+    from src.models import ProcessingJob
+
+    for job_id, params in session.query(ProcessingJob.id, ProcessingJob.params).filter(
+            ProcessingJob.recording_id == recording_id, ProcessingJob.job_type == job_type,
+            ProcessingJob.notify_transition_id.is_(None),
+            ProcessingJob.status.in_(["queued", "processing"])).all():
+        if json.loads(params or "{}").get(PARAM_RELEASE) == release_id:
+            continue
+        cancel = db.update(ProcessingJob).where(
+            ProcessingJob.id == job_id, ProcessingJob.status == "queued",
+        ).values(status="canceled", completed_at=datetime.utcnow())
+        if cast(CursorResult, session.execute(cancel)).rowcount != 1:
+            raise workflow.WorkflowError("previous_release_running")
+
+
 def finalize(
     dictation_id: str, *, actor_user_id: int, expected_version: int, lease_generation: int,
     now: datetime, authorize: Callable[[int, str, ClinicDictation], bool],
@@ -173,6 +194,10 @@ def finalize(
                 details={"fields": ["workflow_status", "workflow_finalize"]},
             ) is None:
                 raise workflow.WorkflowError("audit_unavailable")
+        # A replay repairs a release that was stored without its job; only the active one may.
+        current = release.active_release(dictation) if replay else None
+        if not replay or (current is not None and current.id == stored_id):
+            _replace_waiting_job(session, dictation.recording_id, job_type, stored_id)
     session.commit()
 
     # Durable now; scheduling is idempotent per release id.

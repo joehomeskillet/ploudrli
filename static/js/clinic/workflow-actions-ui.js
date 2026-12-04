@@ -57,6 +57,9 @@ const SUCCESS_TEXT = Object.freeze({
     request_delete: 'Löschantrag erfasst. Keine Daten wurden physisch gelöscht und der Archivstatus bleibt unverändert.',
 });
 
+const RELEASE_RUNNING_TEXT = 'Die vorherige Freigabe wird noch verarbeitet. Es wurde nichts gespeichert. '
+    + 'Bitte versuchen Sie es in einer Minute erneut.';
+
 const zurichFormat = typeof Intl !== 'undefined'
     ? new Intl.DateTimeFormat('de-CH', { timeZone: 'Europe/Zurich', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
     : null;
@@ -296,6 +299,13 @@ export function createWorkflowActions(options) {
             return res;
         }
         // A definitive refusal ends the retry key; network/unknown keeps it.
+        if (res.code === 'PREVIOUS_RELEASE_RUNNING') {
+            // Nothing was stored and the loaded state stays valid: the same button works again.
+            pending = null;
+            state.error = translate('clinic.workflow.release_running', RELEASE_RUNNING_TEXT);
+            state.lastResult = { action: id, outcome: res.outcome, code: res.code, correlationId: res.correlationId };
+            return res;
+        }
         if (res.outcome === 'conflict') {
             state.stale = true;
             pending = null;
