@@ -51,6 +51,7 @@ have nothing to recover. See that function for the full policy.
 """
 
 import contextlib
+import hashlib
 import json
 import os
 import shutil
@@ -61,6 +62,7 @@ from flask import Blueprint, request, jsonify, current_app
 from flask_login import login_required, current_user
 from werkzeug.datastructures import FileStorage
 
+from src.clinic.recorder_chunks import ChunkError, ChunkManifest
 from src.database import db
 from src.models import RecordingSession, Recording, User, RECORDING_SESSION_STATUSES
 from src.services.job_queue import job_queue
@@ -455,7 +457,7 @@ def upload_chunk(session_id, chunk_index):
     the streaming client because it avoids the multipart framing overhead
     on every short request.
     """
-    session = db.session.get(RecordingSession, session_id)
+    session = db.session.get(RecordingSession, session_id, with_for_update=True)
     err = _ensure_owned(session)
     if err is not None:
         return err
@@ -552,20 +554,68 @@ def upload_chunk(session_id, chunk_index):
     return ('', 204)
 
 
+_MANIFEST_FIELDS = ('total_chunks', 'total_bytes', 'sha256')
+
+
+def _check_recording_manifest(session, metadata):
+    saved = json.loads(session.finalize_metadata or '{}')
+    if not any(key in metadata or key in saved for key in _MANIFEST_FIELDS):
+        # Older clients can recover recordings whose earlier chunks are only on the server.
+        return
+
+    manifest = ChunkManifest.parse(*(metadata.get(key) for key in _MANIFEST_FIELDS))
+    if all(key in saved for key in _MANIFEST_FIELDS):
+        previous = ChunkManifest.parse(*(saved[key] for key in _MANIFEST_FIELDS))
+        manifest.verify(previous.total_chunks, previous.total_bytes, lambda: previous.sha256)
+        return
+
+    paths = session_chunk_paths(_session_dir(session.id))
+
+    def digest():
+        checksum = hashlib.sha256()
+        for path in paths:
+            with open(path, 'rb') as chunk:
+                for block in iter(lambda: chunk.read(1024 * 1024), b''):
+                    checksum.update(block)
+        return checksum.hexdigest()
+
+    if not paths or any(os.path.basename(path) != f'chunk-{i:06d}.bin' for i, path in enumerate(paths, 1)):
+        raise ChunkError('incomplete')
+    manifest.verify(len(paths), sum(os.path.getsize(path) for path in paths), digest)
+    metadata['sha256'] = manifest.sha256
+
+
+def _recording_manifest_error(session, metadata):
+    try:
+        _check_recording_manifest(session, metadata)
+    except ChunkError as error:
+        if error.code.startswith('bad_'):
+            return jsonify(code='invalid_recording_manifest',
+                           error='Die Angaben zur Aufnahme fehlen oder sind ungültig.'), 400
+    except OSError:
+        current_app.logger.warning('Could not read recording chunks for session %s', session.id)
+    else:
+        return None
+    return jsonify(code='recording_manifest_mismatch',
+                   error='Die Aufnahme ist nicht vollständig angekommen. Bitte senden Sie sie erneut.'), 409
+
+
 @recording_sessions_bp.route('/upload/session/<string:session_id>/finalize', methods=['POST'])
 @login_required
 def finalize_session(session_id):
     """Request asynchronous stitch and transcription kickoff.
 
-    Body (JSON, all optional): metadata to attach to the resulting
+    Body (JSON): metadata to attach to the resulting
     Recording row: ``{title, notes, tags, folder_id, asr_options,
     transcription_model, hotwords, initial_prompt, prompt_variables}``.
+    When sending integrity metadata, supply all three fields:
+    ``total_chunks``, ``total_bytes`` and ``sha256`` of the ordered bytes.
 
     Returns ``{recording_id, status}`` immediately. The actual stitch
     happens off-request via the job queue; clients can poll
     ``GET /api/v1/recordings/{id}/status`` to follow progress.
     """
-    session = db.session.get(RecordingSession, session_id)
+    session = db.session.get(RecordingSession, session_id, with_for_update=True)
     err = _ensure_owned(session)
     if err is not None:
         return err
@@ -580,18 +630,22 @@ def finalize_session(session_id):
             **api_error('session_cannot_finalize', status=session.status),
         }), 409
 
-    # Idempotent replay: the session is already finalizing, so a recording
-    # exists (or its enqueue needs retrying). Return that same recording
-    # instead of creating another — see _replay_finalize_response.
+    metadata = request.get_json(silent=True)
+    if metadata is None:
+        metadata = {}
+    if not isinstance(metadata, dict):
+        return jsonify(api_error('invalid_finalize_body')), 400
+
+    error = _recording_manifest_error(session, metadata)
+    if error is not None:
+        return error
+
+    # Idempotent replay: return the same recording after checking the manifest.
     if session.status == 'finalizing':
         return _replay_finalize_response(session)
 
-    if session.chunk_count <= 0:
+    if session.chunk_count <= 0 and 'total_chunks' not in metadata:
         return jsonify(api_error('no_chunks_uploaded')), 409
-
-    metadata = request.get_json(silent=True) or {}
-    if not isinstance(metadata, dict):
-        return jsonify(api_error('invalid_finalize_body')), 400
 
     # Create a placeholder Recording row. The stitch worker will fill in
     # audio_path and file_size after concat completes.
@@ -646,6 +700,9 @@ def finalize_session(session_id):
         err = _ensure_owned(session)
         if err is not None:
             return err
+        error = _recording_manifest_error(session, metadata)
+        if error is not None:
+            return error
         return _replay_finalize_response(session)
     if enqueue_error is not None:
         # Leave the session in `finalizing` so the client can retry; the
@@ -668,8 +725,8 @@ class ReassembledUpload(FileStorage):
     A real ``FileStorage`` over the joined file, so a sliced upload runs
     through :func:`ingest_uploaded_recording` exactly as a single-shot one
     does and gains no dependency on which of the class's members that
-    function happens to touch. ``save`` moves the joined file instead of
-    copying it, so a large upload is written once.
+    function happens to touch. Keep the joined file available while
+    ingestion probes or converts its separate staging copy.
     """
 
     def __init__(self, path, filename):
@@ -682,8 +739,7 @@ class ReassembledUpload(FileStorage):
         self._path = path
 
     def save(self, dst, buffer_size=None):
-        self.close()
-        shutil.move(self._path, dst)
+        shutil.copyfile(self._path, dst)
 
 
 @recording_sessions_bp.route('/upload/session/<string:session_id>/finalize-upload', methods=['POST'])
@@ -775,12 +831,14 @@ def finalize_sliced_upload(session_id):
             return jsonify(api_error('slice_reassembly_failed')), 500
 
         from src.api.recordings import ingest_uploaded_recording
-        result = ingest_uploaded_recording(
-            owner=current_user,
-            uploaded_file=ReassembledUpload(joined_path, session.upload_filename),
-            form=request.form,
-            original_filename=session.upload_filename,
-        )
+        with contextlib.closing(ReassembledUpload(joined_path, session.upload_filename)) as upload:
+            result = ingest_uploaded_recording(
+                owner=current_user,
+                uploaded_file=upload,
+                form=request.form,
+                original_filename=session.upload_filename,
+                original_path=joined_path,
+            )
 
     response, status = result if isinstance(result, tuple) else (result, 200)
     if 200 <= status < 300:

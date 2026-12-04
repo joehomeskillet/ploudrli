@@ -15,6 +15,7 @@ the stitch job_queue.enqueue so we don't need ffmpeg in the test env; a
 companion test of the stitch module itself goes in test_recording_stitch.
 """
 
+import hashlib
 import os
 import shutil
 import sys
@@ -414,6 +415,47 @@ def test_finalize_rejects_when_no_chunks():
         db.session.delete(user)
         db.session.commit()
     shutil.rmtree(upload_folder, ignore_errors=True)
+
+
+def test_finalize_checks_manifest_on_disk_and_on_replay(monkeypatch, tmp_path):
+    with app.app_context():
+        monkeypatch.setitem(app.config, "UPLOAD_FOLDER", str(tmp_path))
+        user = _setup_user("sess_manifest")
+        client = app.test_client()
+        _login(client, user)
+        sid = client.post("/upload/session", json={"mime_type": "audio/webm"}).json["session_id"]
+        url = f"/upload/session/{sid}"
+        parts = [b"\x1a\x45\xdf\xa3audio", b"audio end"]
+        for index, part in enumerate(parts, 1):
+            assert client.post(f"{url}/chunks/{index}", data=part).status_code == 204
+        manifest = {"total_chunks": 2, "total_bytes": sum(map(len, parts)),
+                    "sha256": hashlib.sha256(b"".join(parts)).hexdigest()}
+
+        with patch("src.services.job_queue.job_queue.enqueue") as enqueue:
+            for change, status in [
+                ({"total_chunks": True}, 400),
+                ({"total_chunks": 3}, 409),
+                ({"total_bytes": manifest["total_bytes"] + 1}, 409),
+                ({"sha256": "0" * 64}, 409),
+            ]:
+                error = client.post(f"{url}/finalize", json={**manifest, **change})
+                assert error.status_code == status and "recording_id" not in error.json, error.json
+            enqueue.assert_not_called()
+            assert Recording.query.filter_by(user_id=user.id).count() == 0
+
+            accepted = client.post(f"{url}/finalize", json=manifest)
+            assert accepted.status_code == 202, accepted.json
+            assert client.post(f"{url}/finalize", json=manifest).json["recording_id"] == accepted.json["recording_id"]
+            conflict = client.post(f"{url}/finalize", json={**manifest, "sha256": "0" * 64})
+            assert conflict.status_code == 409 and "recording_id" not in conflict.json, conflict.json
+
+        row = db.session.get(RecordingSession, sid)
+        row.status = "aborted"
+        db.session.commit()
+        client.delete(url)
+        db.session.delete(db.session.get(Recording, accepted.json["recording_id"]))
+        db.session.delete(user)
+        db.session.commit()
 
 
 def test_abort_removes_session_dir():

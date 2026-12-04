@@ -35,6 +35,13 @@ function reportUpload(event) {
  * the fetch interceptor does. Resolves with the parsed JSON receipt.
  */
 export async function postClinicUpload(body, size, signal) {
+    if (body.has('clinic_take_id')) {
+        signal?.throwIfAborted();
+        const audio = body.get('file');
+        const digest = await globalThis.crypto.subtle.digest('SHA-256', await audio.arrayBuffer());
+        body.set('total_bytes', String(audio.size));
+        body.set('sha256', Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join(''));
+    }
     const post = async (token) => {
         signal?.throwIfAborted();
         const xhr = new XMLHttpRequest();
