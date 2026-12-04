@@ -4,7 +4,8 @@ Public API:
 - MODE_STOP_ON_TYPING, MODE_TYPE_WHILE_PLAYING
 - Action(kind, seek_to_ms)
 - ModeError (ValueError subclass with stable ``code``)
-- CorrectionModeEngine(mode, *, rewind_ms=2000, resume_idle_ms=1500)
+- CorrectionModeEngine(mode, *, rewind_ms=2000, resume_idle_ms=1500, rewind_words=None)
+- word_rewind_target(anchors, position_ms, words): backstep by anchored words
 
 Persistence (W6): ``get_mode`` / ``set_mode`` store one durable row per user in
 ``clinic_correction_mode``. The engine itself stays pure Python; time is supplied
@@ -13,6 +14,7 @@ by the caller as ``now_ms`` (milliseconds).
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
@@ -49,6 +51,40 @@ class Action:
     seek_to_ms: int | None = None
 
 
+def word_rewind_target(
+    anchors: Sequence[tuple[int, int] | None], position_ms: int, words: int
+) -> int | None:
+    """Audio position ``words`` words before ``position_ms``, or None (do not seek).
+
+    ``anchors`` lists every word in text order as ``(start_ms, end_ms)``; None
+    marks a word without a stored anchor. Nothing is estimated: a missing anchor
+    in the way, an open question which word was heard last, anchor times running
+    backwards or ``words == 0`` give None.
+    """
+    if words <= 0 or not any(anchors):
+        return None
+    last, previous = -1, 0
+    for index, anchor in enumerate(anchors):
+        if anchor is None:
+            continue
+        if anchor[0] < previous:
+            return None
+        previous = anchor[0]
+        if anchor[0] < position_ms:
+            last = index
+    if position_ms <= 0:
+        return 0
+    if last < 0:
+        return 0 if anchors[0] is not None else None
+    # Past the end of the last anchored word, a following word without anchor may have been heard too.
+    if position_ms >= anchors[last][1] and last + 1 < len(anchors) and anchors[last + 1] is None:
+        return None
+    target = last - words + 1
+    if any(anchor is None for anchor in anchors[max(0, target):last + 1]):
+        return None
+    return 0 if target < 0 else anchors[target][0]
+
+
 class CorrectionModeEngine:
     """State machine for correction modes."""
 
@@ -58,6 +94,7 @@ class CorrectionModeEngine:
         *,
         rewind_ms: int = 2000,
         resume_idle_ms: int = 1500,
+        rewind_words: int | None = None,
     ) -> None:
         if not isinstance(mode, str) or mode not in (
             MODE_STOP_ON_TYPING,
@@ -74,10 +111,13 @@ class CorrectionModeEngine:
             raise ModeError(
                 "invalid_resume_idle", "resume_idle_ms must be a positive int"
             )
+        if rewind_words is not None and (type(rewind_words) is not int or rewind_words < 0):
+            raise ModeError("invalid_rewind", "rewind_words must be a non-negative int")
 
         self._mode = mode
         self._rewind_ms = rewind_ms
         self._resume_idle_ms = resume_idle_ms
+        self._rewind_words = rewind_words
 
         self._playing = False
         self._last_key_ms: int | None = None
@@ -121,8 +161,17 @@ class CorrectionModeEngine:
         self._last_key_ms = now_ms
         return Action("none")
 
-    def on_tick(self, now_ms: int, position_ms: int) -> Action:
-        """Handle a periodic tick at ``now_ms`` when playback is at ``position_ms``."""
+    def on_tick(
+        self,
+        now_ms: int,
+        position_ms: int,
+        anchors: Sequence[tuple[int, int] | None] = (),
+    ) -> Action:
+        """Handle a periodic tick at ``now_ms`` when playback is at ``position_ms``.
+
+        With ``rewind_words`` set, the backstep uses ``anchors`` and a resume
+        with ``seek_to_ms=None`` means: continue without seeking.
+        """
         self._validate_time(now_ms, position_ms)
 
         if self._mode == MODE_TYPE_WHILE_PLAYING:
@@ -137,9 +186,10 @@ class CorrectionModeEngine:
 
         elapsed = now_ms - self._last_key_ms
         if elapsed >= self._resume_idle_ms:
-            seek_target = position_ms - self._rewind_ms
-            if seek_target < 0:
-                seek_target = 0
+            if self._rewind_words is None:
+                seek_target = max(0, position_ms - self._rewind_ms)
+            else:
+                seek_target = word_rewind_target(anchors, position_ms, self._rewind_words)
             self._pending_resume = False
             self._last_key_ms = None
             return Action("resume", seek_to_ms=seek_target)

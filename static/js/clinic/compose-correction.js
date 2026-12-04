@@ -40,7 +40,7 @@ import { LABELS as ALIGN_LABELS, createPlaybackHighlighter, useCorrectionAlignme
 import { CorrectionWaveform } from './correction-waveform-ui.js';
 import { createHandmicView } from './handmic-webhid.js';
 import { PlaybackTempo, TEMPO_MAX, TEMPO_MIN, usePlaybackTempo } from './playback-tempo-ui.js';
-import { MODES, useCorrectionModes } from './correction-modes-ui.js';
+import { BACKSTEP_UNITS, MODES, useCorrectionModes } from './correction-modes-ui.js';
 import { useCorrectionSave } from './correction-save-ui.js';
 import { useCorrectionVocabulary } from './correction-vocabulary-ui.js';
 import { applyReplacements, findMatches, transformSelectionCase } from './correction-toolbar-ui.js';
@@ -482,15 +482,15 @@ export function createCorrectionViewController(options) {
     function togglePlayback() {
         if (!active) return;
         const wasWaiting = modes.waiting.value;
-        modes.cancelResume();
         if (modeAudio.isPlaying()) {
+            modes.cancelResume();
             manuallyPaused = true;
             modeAudio.pause();
         } else {
             const backstep = manuallyPaused || wasWaiting;
             manuallyPaused = false;
-            if (backstep) modes.resumeWithBackstep();
-            else modeAudio.play();
+            if (backstep) modes.resumeWithBackstep(); // uses the anchors held since the pause, then cancels
+            else { modes.cancelResume(); modeAudio.play(); }
         }
     }
 
@@ -1520,6 +1520,10 @@ const LOCAL_CSS = `
 .v8-ui .editor-page .clinic-audio-markers li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px;border-radius:8px}
 .v8-ui .editor-page .clinic-correction-waveform-uncertain,.v8-ui .editor-page .clinic-correction-waveform-unaligned{font-size:12px}
 .v8-ui .editor-page .editor-aux{display:grid;gap:14px;margin-top:16px}
+.v8-ui .editor-page .correction-unit{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:14px}
+.v8-ui .editor-page .correction-unit label{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box;min-height:44px;padding:6px 14px;border:1px solid var(--v8-input-line);border-radius:7px;color:var(--v8-text);background:var(--surface);cursor:pointer}
+.v8-ui .editor-page .correction-unit label:has(input:checked){border-color:var(--v8-text);box-shadow:inset 0 0 0 1px var(--v8-text);font-weight:700}
+@media (pointer:coarse){.v8-ui .editor-page .correction-unit label,.v8-ui .editor-page .correction-backstep input{min-height:48px}}
 .v8-ui .editor-page .correction-backstep{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-block:14px 0}
 .v8-ui .editor-page .correction-backstep input{width:7ch;min-height:44px;padding:6px 8px;border:1px solid var(--v8-input-line);border-radius:7px;color:var(--v8-text);background:var(--surface)}
 .v8-ui .editor-page :is(.panel-header h2,.clinic-correction-waveform h3){font-size:14px;font-weight:700;letter-spacing:-.1px;color:var(--v8-text)}
@@ -2392,7 +2396,7 @@ export const CorrectionBody = {
             choice, choiceHeading, previewHeading, choiceNotice, closeChoice, toggleChoice, insertChoice,
             proposeVocabulary, vocabularyFeedback: c.vocabulary.feedback, vocabularyPending: c.vocabulary.pending,
             mode: m.mode, modeStatus: m.status, modeError: m.error, modeAnnouncement: m.announcement,
-            backstepSeconds: m.backstepSeconds,
+            BACKSTEP_UNITS, backstepSeconds: m.backstepSeconds, backstepWords: m.backstepWords, backstepUnit: m.backstepUnit,
             ready: c.ready, loadGeneration: c.loadGeneration, revisionGeneration: c.revisionGeneration,
             audioEl: c.audioEl, gainState: c.gainState, closeMessage: c.closeMessage, resumeLabel: c.resumeLabel,
             pedalStatus: c.pedalStatus, alignmentNotice: c.alignmentNotice, handmicModel: c.handmicModel,
@@ -2814,12 +2818,20 @@ export const CorrectionBody = {
             <small :id="'ccv-mode-' + opt.id" class="hint" style="grid-column: 2; margin: 0">{{ opt.hint }}</small>
           </label>
         </div>
+        <div class="correction-unit" role="radiogroup" aria-labelledby="ccv-unit-title">
+          <span id="ccv-unit-title">Zurückspringen nach</span>
+          <label v-for="unit in BACKSTEP_UNITS" :key="unit.id">
+            <input type="radio" name="clinic-correction-view-unit" :value="unit.id" :checked="backstepUnit === unit.id"
+                   :style="FOCUS" @change="c.modes.setBackstepUnit(unit.id)">
+            <span>{{ unit.label }}</span>
+          </label>
+        </div>
         <label class="correction-backstep">
-          <span>Rücksprung in Sekunden</span>
-          <input type="number" min="0" step="1" required :value="backstepSeconds" :style="FOCUS"
-                 aria-describedby="ccv-backstep-hint" @input="c.modes.setBackstepSeconds" @change="c.modes.setBackstepSeconds">
+          <span>{{ backstepUnit === 'words' ? 'Rücksprung in Wörtern' : 'Rücksprung in Sekunden' }}</span>
+          <input type="number" min="0" step="1" required :value="backstepUnit === 'words' ? backstepWords : backstepSeconds" :style="FOCUS"
+                 aria-describedby="ccv-backstep-hint" @input="c.modes.setBackstepAmount" @change="c.modes.setBackstepAmount">
         </label>
-        <p id="ccv-backstep-hint" class="hint">Gilt nach einer Tipp-Pause und beim erneuten Starten. 0 bedeutet kein Rücksprung.</p>
+        <p id="ccv-backstep-hint" class="hint">Gilt nach einer Tipp-Pause und beim erneuten Starten. 0 bedeutet kein Rücksprung.<template v-if="backstepUnit === 'words'"> Ist die Stelle eines Wortes im Audio nicht bekannt, läuft das Audio ohne Rücksprung weiter.</template></p>
         <div v-if="modeStatus === 'error'" role="alert" class="note" :style="box('error')">
           {{ modeError && modeError.message }}
           <button type="button" class="small" :style="FOCUS" @click="c.modes.setMode(mode)">{{ TEXT.modeRetry }}</button>
