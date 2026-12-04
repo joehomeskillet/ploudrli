@@ -15,6 +15,9 @@ _ARTIFACT_PHRASES = frozenset({'bis zum nächsten mal'})
 _RATE = 16000
 _FRAME = _RATE // 20  # 50 ms
 _MAX_PROBE_SECONDS = 15
+# Chromium's fake microphone (--use-fake-device-for-media-stream, no file)
+# is BeepingSource: a 20 ms square wave every 500 ms, not a steady tone.
+_BEEP_GAP_MS = 500
 
 
 def _known_phrase(text):
@@ -32,6 +35,30 @@ def _weak_segment(segment):
     if not (_finite(probability) and _finite(logprob) and 0 <= probability <= 1 and logprob <= 0):
         return False
     return probability >= 0.8 and logprob <= -1.0
+
+
+def _beep_frames(channel):
+    # Chromium beeps for 20 ms every 500 ms. Resampling and Opus leave a quiet
+    # tail, so a beep is the single 50 ms frame louder than a fifth of the peak.
+    count = len(channel) // _FRAME
+    # The probe reads one sample past the limit, so a cut frame is not audio.
+    if count < 10 or len(channel) - count * _FRAME > 1:
+        return None
+    frames = channel[:count * _FRAME].astype(np.float32).reshape(count, _FRAME)
+    levels = np.sqrt(np.mean(frames ** 2, axis=1))
+    peak = levels.max()
+    if peak < 1000:
+        return None
+    loud = np.flatnonzero(levels > peak * 0.2)
+    if len(loud) < 4 or not np.all(np.diff(loud) == _BEEP_GAP_MS // 50):
+        return None
+    # Between beeps only the encoder tail remains. Speech, even quiet speech,
+    # fills those gaps well above that tail.
+    quiet = np.ones(count, dtype=bool)
+    quiet[loud] = False
+    if levels[quiet].max(initial=0) > peak * 0.16:
+        return None
+    return frames[loud]
 
 
 def _matches_stationary_sound(channel):
@@ -69,11 +96,48 @@ def _acoustic_no_speech(path, known_phrase):
     if not len(channels):
         return False
     if len(channels) > _RATE * _MAX_PROBE_SECONDS:
+        # A long recording can still be nothing but the fake-microphone beep.
+        # The probe covers only the opening, so the rest is checked in full.
+        if known_phrase and _matches_beep_train(channels):
+            return _confirm_beep_train(path)
         return not channels.any() and _confirm_long_silence(path)
     # A phrase is supporting evidence for steady noise or a tone. Speech at
     # ordinary low levels is never discarded based on an absolute RMS cutoff.
     return all(not channel.any() or (known_phrase and _matches_stationary_sound(channel))
-               for channel in channels.T)
+               for channel in channels.T) or (known_phrase and _matches_beep_train(channels))
+
+
+def _matches_beep_train(channels):
+    # Every channel carries the same isolated beeps, and nothing else.
+    bursts = [_beep_frames(channel) for channel in channels.T]
+    if any(burst is None for burst in bursts):
+        return False
+    first = bursts[0]
+    if not all(np.array_equal(burst, first) for burst in bursts[1:]):
+        return False
+    # Lossy encoding shifts each beep, but the beeps stay copies of each other.
+    # Speech at the same spacing does not.
+    reference = first[0]
+    norm = np.linalg.norm(reference)
+    return norm > 0 and all(abs(np.dot(beep, reference)) / (np.linalg.norm(beep) * norm) > 0.95
+                            for beep in first)
+
+
+def _confirm_beep_train(path):
+    # Same shape test as the probe, on the whole stream. A timeout or a decode
+    # error keeps the transcript: only a complete beep train is discarded.
+    try:
+        result = subprocess.run(
+            ['ffmpeg', '-nostdin', '-v', 'error', '-i', str(path), '-map', '0:a:0',
+             '-ar', str(_RATE), '-c:a', 'pcm_s16le', '-f', 'wav', 'pipe:1'],
+            capture_output=True, check=True, timeout=30,
+        )
+        with wave.open(io.BytesIO(result.stdout), 'rb') as pcm:
+            samples = np.frombuffer(pcm.readframes(pcm.getnframes()), dtype='<i2')
+            channels = samples.reshape(-1, pcm.getnchannels())
+    except (OSError, subprocess.SubprocessError, EOFError, wave.Error, ValueError):
+        return False
+    return len(channels) > 0 and _matches_beep_train(channels)
 
 
 def _confirm_long_silence(path):
