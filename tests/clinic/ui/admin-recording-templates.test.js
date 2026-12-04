@@ -285,6 +285,37 @@ describe('admin recording templates', () => {
         expect(mounted.byTestId('rt-empty')).toBeUndefined();
     });
 
+    it('keeps both drafts when the part changes and saves the global instruction on its own', async () => {
+        const m = await loaded({
+            ['GET ' + PATH]: () => ok({
+                items: ITEMS.map((row) => ({ ...row })),
+                letterheads: LETTERHEADS,
+                summary_agent_prompt: 'Kurz.',
+                default_summary_agent_prompt: 'Standard.',
+            }),
+            ['PUT ' + PATH + '/summary-agent-prompt']: ({ body }) => ok({ summary_agent_prompt: body.prompt }),
+        });
+        type(m, '## Anlass\nNeu\n');
+        await click(m, 'rt-pane-summary');
+        m.byTestId('rt-summary-markdown').props.onInput({ target: { value: '### Stichpunkte' } });
+        await Vue.nextTick();
+        await click(m, 'rt-pane-document');
+        expect(m.byTestId('rt-markdown').props.value).toBe('## Anlass\nNeu\n');
+        await click(m, 'rt-pane-summary');
+        expect(m.byTestId('rt-summary-markdown').props.value).toBe('### Stichpunkte');
+        await click(m, 'rt-pane-agent');
+        m.byTestId('rt-agent-prompt').props.onInput({ target: { value: 'Nur Stichpunkte.' } });
+        await Vue.nextTick();
+        const form = findAll(m.byTestId('rt-agent'), (item) => item.tag === 'form')[0];
+        await form.props.onSubmit({ preventDefault() {} });
+        await Vue.nextTick();
+        const put = m.calls.find((call) => call.path.endsWith('/summary-agent-prompt'));
+        expect(put.body).toEqual({ prompt: 'Nur Stichpunkte.' });
+        expect(m.calls.some((call) => call.method === 'PUT' && call.path.endsWith('/bericht'))).toBe(false);
+        expect(m.byTestId('rt-markdown').props.value).toBe('## Anlass\nNeu\n');
+        expect(m.byTestId('rt-summary-markdown').props.value).toBe('### Stichpunkte');
+    });
+
     it('is wired as the system section Diktatvorlagen in the administration', () => {
         expect(adminSource).toContain("'#/system/diktatvorlagen': {'tab': 'recording-templates', 'label': 'Diktatvorlagen'}");
         expect(adminSource).toContain("js/clinic/admin-recording-templates.js");
