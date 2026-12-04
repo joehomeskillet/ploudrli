@@ -468,7 +468,7 @@ export function templatesComponent(vue, options) {
   </div>
   <p v-if="management && form.ready && manager.state.items.length" role="status" class="hint">{{ visible.length }} von {{ manager.state.items.length }} Vorlagen</p>
   <p v-if="management && form.ready && manager.state.items.length && !visible.length" role="status" data-list-state="no-results">Keine Vorlagen für diese Suche.</p>
-  <ul v-if="management && form.ready && visible.length" class="cadm-rows" :aria-label="${LABELS.list}">
+  <ul v-if="management && form.ready && visible.length" class="cadm-rows" aria-label="${LABELS.list}">
     <li v-for="row in visible" :key="row.id">
       <button type="button" class="btn btn--ghost" :aria-expanded="row.id === manager.state.selectedId" @click="manager.select(row.id)">{{ row.name }}</button>
       <span>{{ scopeLabels[row.scope] || 'Unbekannter Bereich' }} · Version {{ row.version }}<template v-if="!row.active"> · Deaktiviert</template></span>
