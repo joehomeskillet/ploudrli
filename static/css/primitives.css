@@ -249,9 +249,9 @@ html.dark {
 
 /* ---- Tab bar ------------------------------------------------------------
  *
- * Used by the right-rail (SUMMARY · NOTES · EVENTS) and the segmented
- * style of secondary toolbars. Active tab is type weight + accent
- * underline; never a background fill.
+ * Used by the right-rail (SUMMARY · NOTES · EVENTS), settings/admin
+ * pages, and secondary toolbars. Each tab is styled as a bordered
+ * button; the active tab adds a subtle surface tint and accent border/bar.
  *
  *   <div class="tabs">
  *     <button class="tab is-active">Summary <span class="tab__count">1.8k</span></button>
@@ -262,43 +262,52 @@ html.dark {
 .tabs {
     display: flex;
     align-items: stretch;
-    gap: var(--sp-1);
-    padding: 0;
+    gap: var(--sp-2);
+    padding: 0 0 var(--sp-2);
     margin: 0;
     border-bottom: var(--border-hairline) solid var(--border-primary);
-    min-height: 40px;
+    min-height: 44px;
 }
 
-.tab {
+.tab,
+.tabs > .tab {
     appearance: none;
-    background: transparent;
-    border: none;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-primary);
+    border-radius: var(--radius-md);
     /* Quieter than the active tab in both colour and weight: in dark mode
        --text-muted (slate-300) sat next to gray-100 at the same weight, and
        the two read as equal. --text-light keeps 4.5:1 or more. */
     color: var(--text-light, var(--text-muted));
     font-size: var(--fs-body);
     font-weight: 500;
-    padding: var(--sp-3) var(--sp-3);
+    min-width: 44px;
+    min-height: 44px;
+    padding: var(--sp-2) var(--sp-3);
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     gap: var(--sp-2);
-    border-bottom: var(--border-strong) solid transparent;
-    margin-bottom: calc(var(--border-hairline) * -1);
-    transition: color var(--t-fast) ease, border-color var(--t-fast) ease;
+    transition: background var(--t-fast) ease, color var(--t-fast) ease, border-color var(--t-fast) ease;
     line-height: var(--lh-tight);
     white-space: nowrap;
 }
 
-.tab:hover {
+.tab:hover,
+.tabs > .tab:hover {
+    background: var(--bg-tertiary);
     color: var(--text-secondary, var(--text-primary));
+    border-color: var(--border-accent, var(--border-primary));
 }
 
-.tab.is-active {
+.tab.is-active,
+.tabs > .tab.is-active,
+.tabs > .tab[aria-selected="true"] {
+    background: var(--bg-tertiary);
     color: var(--text-primary);
     font-weight: 600;
-    border-bottom-color: var(--text-accent);
+    border-color: var(--text-accent);
+    box-shadow: inset 0 -2px 0 var(--text-accent);
 }
 
 .tab__count {
@@ -338,6 +347,7 @@ html.dark {
 .tabs-bar > .tabs {
     border-bottom: none;
     min-height: 0;
+    padding: var(--sp-1) 0;
 }
 
 /* Narrow panes. The tab list and the actions did not fit a pane narrower
@@ -417,6 +427,7 @@ html.dark {
 .tabs-scroller > .tabs {
     flex: 1;
     border-bottom: none;
+    padding-block: var(--sp-1);
     overflow-x: auto;
     scrollbar-width: none;          /* Firefox */
     -ms-overflow-style: none;       /* IE 10+ */
@@ -511,7 +522,7 @@ html.dark {
  *   .btn--primary         filled accent
  *   .btn--ghost           bordered, no fill
  *   .btn--danger          filled danger
- *   .btn--icon            square 36×36 (40×40 on .btn--icon.btn--lg; 44×44 hit area on coarse pointers)
+ *   .btn--icon            square 44×44 (48×48 on coarse pointers)
  *   .btn--sm / .btn--lg   size variants
  * --------------------------------------------------------------------- */
 
@@ -532,7 +543,8 @@ html.dark {
     transition: background var(--t-fast) ease, color var(--t-fast) ease, border-color var(--t-fast) ease;
     white-space: nowrap;
     line-height: 1.2;
-    min-height: 36px;
+    min-width: 44px;
+    min-height: 44px;
 }
 
 .btn:disabled, .btn.is-disabled {
@@ -541,13 +553,13 @@ html.dark {
 }
 
 .btn--primary {
-    background: var(--bg-button);
-    color: var(--text-button);
-    border-color: var(--bg-button);
+    background: var(--burgundy, var(--brand-accent, var(--bg-button)));
+    color: var(--ui-on-accent, var(--text-button));
+    border-color: var(--burgundy, var(--brand-accent, var(--bg-button)));
 }
 .btn--primary:hover:not(:disabled) {
-    background: var(--bg-button-hover);
-    border-color: var(--bg-button-hover);
+    background: var(--v8-accent-hover, color-mix(in srgb, var(--burgundy, var(--brand-accent, var(--bg-button))) 90%, var(--ui-on-accent, var(--text-button))));
+    border-color: var(--v8-accent-hover, color-mix(in srgb, var(--burgundy, var(--brand-accent, var(--bg-button))) 90%, var(--ui-on-accent, var(--text-button))));
 }
 
 .btn--ghost {
@@ -561,9 +573,9 @@ html.dark {
 }
 
 .btn--quiet {
-    background: transparent;
+    background: var(--bg-secondary);
     color: var(--text-muted);
-    border-color: transparent;
+    border-color: var(--border-primary);
 }
 .btn--quiet:hover:not(:disabled) {
     background: var(--bg-tertiary);
@@ -583,7 +595,8 @@ html.dark {
 .btn--sm {
     padding: var(--sp-1) var(--sp-3);
     font-size: var(--fs-meta);
-    min-height: 28px;
+    min-width: 44px;
+    min-height: 44px;
 }
 
 .btn--lg {
@@ -593,8 +606,9 @@ html.dark {
 }
 
 .btn--icon {
-    width: 36px;
-    min-height: 36px;
+    width: 44px;
+    min-width: 44px;
+    min-height: 44px;
     padding: 0;
 }
 /* Default colours for a bare .btn--icon (no colour variant). When
@@ -622,27 +636,31 @@ html.dark {
 /* Page header buttons: one height for icon and labelled buttons, and on
    phones (labels hidden) one square size for all of them. */
 .btn.header-action {
-    min-height: 36px;
+    min-width: 44px;
+    min-height: 44px;
 }
 .btn.header-action.btn--icon {
-    width: 36px;
+    width: 44px;
 }
 @media (max-width: 639px) {
     .btn.header-action,
     .btn.header-action.btn--icon {
-        width: 40px;
-        min-height: 40px;
+        width: 44px;
+        min-width: 44px;
+        min-height: 44px;
         padding: 0;
         justify-content: center;
     }
 }
 .btn--icon.btn--lg {
     width: 44px;
+    min-width: 44px;
     min-height: 44px;
 }
 .btn--icon.btn--sm {
-    width: 28px;
-    min-height: 28px;
+    width: 44px;
+    min-width: 44px;
+    min-height: 44px;
 }
 
 
@@ -995,7 +1013,7 @@ html.dark select.field {
     margin: 0;
     max-height: 12rem;
     overflow: auto;
-    padding: var(--sp-3) 40px var(--sp-3) var(--sp-3);
+    padding: var(--sp-3) 56px var(--sp-3) var(--sp-3);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     font-size: 12px;
@@ -1147,17 +1165,17 @@ html.dark .modal-overlay {
 
 .modal-close {
     appearance: none;
-    background: transparent;
-    border: none;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-primary);
     color: var(--text-muted);
-    width: 32px;
-    height: 32px;
+    min-width: 44px;
+    min-height: 44px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     border-radius: var(--radius-sm);
     cursor: pointer;
-    transition: background var(--t-fast) ease, color var(--t-fast) ease;
+    transition: background var(--t-fast) ease, color var(--t-fast) ease, border-color var(--t-fast) ease;
 }
 .modal-close:hover {
     background: var(--bg-tertiary);
@@ -1700,11 +1718,11 @@ html.dark .modal-overlay {
  * --------------------------------------------------------------------- */
 
 @media (max-width: 768px) {
-    .btn--icon { width: 40px; min-height: 40px; }
-    .btn--icon.btn--sm { width: 36px; min-height: 36px; }
-    .btn { min-height: 40px; }
-    .btn--sm { min-height: 36px; }
-    .tab { padding: var(--sp-3) var(--sp-3); min-height: 44px; }
+    .btn--icon { width: 44px; min-width: 44px; min-height: 44px; }
+    .btn--icon.btn--sm { width: 44px; min-width: 44px; min-height: 44px; }
+    .btn { min-width: 44px; min-height: 44px; }
+    .btn--sm { min-width: 44px; min-height: 44px; }
+    .tab, .tabs > .tab { padding: var(--sp-2) var(--sp-3); min-width: 44px; min-height: 44px; }
     .toggle { min-height: 32px; padding: var(--sp-1) var(--sp-3); }
     .field { min-height: 40px; font-size: 16px; /* prevents iOS zoom */ }
     .modal-header { padding: var(--sp-3) var(--sp-4); }
@@ -1753,6 +1771,19 @@ textarea:focus-visible {
 @media (pointer: coarse) {
     .btn--icon { position: relative; min-width: 44px; min-height: 44px; }
     .btn--icon::after { content: ""; position: absolute; inset: 50% auto auto 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
+}
+
+/* ---- Coarse pointers: 48px touch targets for buttons and tabs ----------
+ * Raises the 44px floor above to the owner's touch minimum. */
+@media (pointer: coarse) {
+    .btn,
+    .btn.btn--sm,
+    .tab,
+    .tabs > .tab,
+    .modal-close { min-width: var(--ui-touch-min, 48px); min-height: var(--ui-touch-min, 48px); }
+    .btn.btn--icon,
+    .btn.header-action.btn--icon,
+    .btn--icon { min-width: var(--ui-touch-min, 48px); min-height: var(--ui-touch-min, 48px); }
 }
 
 /* ---- Tooltip (static/js/clinic/tooltip.js) ---------------------------- */
