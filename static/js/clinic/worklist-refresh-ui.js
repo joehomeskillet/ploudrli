@@ -24,6 +24,44 @@ const MAX_BACKOFF_FACTOR = 8;
 const MESSAGE_FAILED = 'Aktualisierung fehlgeschlagen. Die angezeigten Daten können veraltet sein.';
 const MESSAGE_DENIED = 'Keine Berechtigung für diese Aktion.';
 
+/** The app icon follows the browser session, independently of the current view or filter. */
+export function startWorklistBadge({ client, navigator: badge = globalThis.navigator, intervalMs = 60000 } = {}) {
+    if (typeof badge?.setAppBadge !== 'function' || typeof badge.clearAppBadge !== 'function') return;
+    client ||= createClinicApiClient();
+    let timer;
+    let stopped = false;
+
+    async function show(count) {
+        try {
+            if (Number.isSafeInteger(count) && count > 0) await badge.setAppBadge(count);
+            else await badge.clearAppBadge();
+        } catch {
+            // The browser or OS can refuse badging even when it exposes the API.
+        }
+    }
+
+    function stop() {
+        stopped = true;
+        clearTimeout(timer);
+    }
+
+    async function logout() {
+        stop();
+        await show(0);
+    }
+
+    async function refresh() {
+        const response = await client.request('/worklist/open-count', { timeoutMs: 10000 });
+        if (stopped) return;
+        if (response.outcome === 'permission') return logout();
+        await show(response.data?.count);
+        if (!stopped) timer = setTimeout(refresh, intervalMs);
+    }
+
+    void refresh();
+    return { stop, logout };
+}
+
 export function formatLastUpdate(date) {
     if (!(date instanceof Date) || Number.isNaN(date.getTime())) return 'Noch nicht aktualisiert';
     const pad = (n) => String(n).padStart(2, '0');

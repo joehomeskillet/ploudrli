@@ -833,15 +833,17 @@ export const IMPORT_TEMPLATE = `
       </template>
     </section>
 
-    <dialog id="civ-cleanup" ref="cleanupDialog" class="panel pool-dialog m-auto" aria-labelledby="civ-cleanup-title"
+    <dialog id="civ-cleanup" ref="cleanupDialog" class="clinic-dialog" aria-labelledby="civ-cleanup-title"
             aria-describedby="civ-cleanup-hint" @cancel.prevent="closeCleanup">
-      <h2 id="civ-cleanup-title">{{ c.text.cleanupTitle }}</h2>
-      <p v-if="c.state.cleanupTarget" class="my-3 break-words"><strong>{{ c.state.cleanupTarget.relative_path }}</strong><br>{{ c.state.cleanupTarget.source_id }}</p>
-      <p id="civ-cleanup-hint" class="my-3">{{ c.text.cleanupHint }}</p>
-      <div class="flex flex-wrap gap-2">
-        <button type="button" class="min-h-12 focus-visible:outline-brand-accent" autofocus :disabled="c.state.busy.cleanup" @click="closeCleanup">{{ c.text.cancel }}</button>
-        <button type="button" class="primary min-h-12 !text-ui-surface focus-visible:outline-brand-accent" :disabled="c.state.busy.cleanup" @click="submitCleanup">{{ c.text.cleanupConfirm }}</button>
+      <header class="clinic-dialog__head"><div class="clinic-dialog__titles"><h2 class="clinic-dialog__title" id="civ-cleanup-title">{{ c.text.cleanupTitle }}</h2></div></header>
+      <div class="clinic-dialog__body">
+        <p v-if="c.state.cleanupTarget"><strong>{{ c.state.cleanupTarget.relative_path }}</strong><br>{{ c.state.cleanupTarget.source_id }}</p>
+        <p id="civ-cleanup-hint">{{ c.text.cleanupHint }}</p>
       </div>
+      <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+        <button type="button" class="button" autofocus :disabled="c.state.busy.cleanup" @click="closeCleanup">{{ c.text.cancel }}</button>
+        <button type="button" class="button accent" :disabled="c.state.busy.cleanup" @click="submitCleanup">{{ c.text.cleanupConfirm }}</button>
+      </div></footer>
     </dialog>
 
     <section class="border-t border-ui-border pt-4" aria-labelledby="civ-firmware" data-testid="firmware-panel">

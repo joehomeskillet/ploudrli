@@ -4,7 +4,7 @@
  * Vue app and the standalone pages (account, admin, group management, share,
  * account) use the same dialog. It sets
  *
- *   window.confirmDialog({ title?, message, confirmLabel?, cancelLabel?, danger? })
+ *   window.confirmDialog({ title?, message, confirmLabel?, cancelLabel?, danger?, initialFocus? })
  *       -> Promise<boolean>         true when confirmed
  *   window.alertDialog({ title?, message, confirmLabel?, content?, size? })
  *       -> Promise<void>            resolved when closed
@@ -13,17 +13,25 @@
  *
  * Each also takes the message alone as a string. A destructive confirmation
  * passes `danger: true` and names its action on the button (Delete, Discard).
+ * The focus then starts on Cancel, so that Enter does not discard, delete or
+ * disable anything (owner 2026-12-04). A confirmation with a serious
+ * consequence that is not a danger question (issue a one-time code, take over
+ * the editing from another person) passes `initialFocus: 'cancel'` for the
+ * same. A harmless confirmation starts on its main action.
  * A message dialog may show an element in place of the message (`content`,
  * with a title) in a wider panel (`size`: 'md' or 'lg'); the keyboard
  * shortcuts help is one.
  *
- * The dialog is built from the modal primitives (static/css/primitives.css),
- * so it follows the themes. Esc and a click beside the panel cancel, Enter
+ * The dialog is the dialog standard of the app (owner 2026-12-04: the
+ * OpenCloud save dialog; .clinic-dialog in static/css/primitives.css), so it
+ * follows the themes: title, text, a row of buttons with Cancel first and the
+ * main action last and filled. Esc and a click beside the panel cancel, Enter
  * confirms (on the Cancel button it presses that button, as everywhere),
  * Tab stays inside, and the element that had the focus gets it back. While
- * it is open no key reaches the page under it. It lies above the other
- * dialogs and their popovers, and under the toasts. Dialogs asked for while
- * one is open are shown one after the other.
+ * it is open no key reaches the page under it. It is a native modal dialog,
+ * so it lies in the top layer, above every other dialog and popover, also
+ * above a native dialog it is asked from. Dialogs asked for while one is open
+ * are shown one after the other.
  *
  * The page-leave warning (beforeunload) is the browser's own and cannot be
  * replaced; nothing here is used for it.
@@ -50,13 +58,17 @@
 
     /**
      * What a dialog shows: { kind, title, message, confirmLabel, cancelLabel,
-     * danger, value, placeholder, content, size }. `options` is an object or
-     * the message. A message dialog has no cancel button (cancelLabel is '');
-     * only a message dialog has `content` and a size other than 'sm'.
+     * danger, value, placeholder, content, size, initialFocus }. `options` is
+     * an object or the message. A message dialog has no cancel button
+     * (cancelLabel is ''); only a message dialog has `content` and a size
+     * other than 'sm'. `initialFocus` is where the focus starts: 'input' in an
+     * input dialog, 'cancel' in a danger question or when asked for, else
+     * 'confirm'.
      */
     function dialogSpec(kind, options, t = translate) {
         const given = options && typeof options === 'object' ? options : { message: options };
         const type = kind === 'alert' || kind === 'prompt' ? kind : 'confirm';
+        const safeStart = type === 'confirm' && (!!given.danger || given.initialFocus === 'cancel');
         return {
             kind: type,
             title: text(given.title),
@@ -68,6 +80,7 @@
             placeholder: type === 'prompt' ? text(given.placeholder) : '',
             content: type === 'alert' && given.content && typeof given.content === 'object' ? given.content : null,
             size: type === 'alert' && (given.size === 'md' || given.size === 'lg') ? given.size : 'sm',
+            initialFocus: type === 'prompt' ? 'input' : safeStart ? 'cancel' : 'confirm',
         };
     }
 
@@ -117,23 +130,26 @@
 
     function show(spec, resolve) {
         const id = `app-dialog-${Date.now().toString(36)}`;
-        const overlay = el('div', 'modal-overlay app-dialog');
-        overlay.setAttribute('data-app-dialog', spec.kind);
-        const panel = el('div', `modal-panel modal-panel--${spec.size} app-dialog__panel${spec.danger ? ' modal-panel--danger' : ''}`);
+        // The dialog is the panel; its backdrop dims the page
+        const panel = el('dialog', `clinic-dialog app-dialog${spec.size === 'lg' ? ' clinic-dialog--wide' : ''}`);
+        panel.setAttribute('data-app-dialog', spec.kind);
         panel.setAttribute('role', spec.kind === 'alert' || spec.danger ? 'alertdialog' : 'dialog');
         panel.setAttribute('aria-modal', 'true');
+        if (spec.danger) panel.setAttribute('data-danger', '');
         panel.tabIndex = -1;
 
         if (spec.title) {
-            const header = el('div', 'modal-header');
-            const title = el('h3', 'modal-title', spec.title);
+            const header = el('header', 'clinic-dialog__head');
+            const titles = el('div', 'clinic-dialog__titles');
+            const title = el('h2', 'clinic-dialog__title', spec.title);
             title.id = `${id}-title`;
-            header.appendChild(title);
+            titles.appendChild(title);
+            header.appendChild(titles);
             panel.appendChild(header);
             panel.setAttribute('aria-labelledby', title.id);
         }
 
-        const body = el('div', 'modal-body app-dialog__body');
+        const body = el('div', 'clinic-dialog__body app-dialog__body');
         const message = spec.content || el('p', 'app-dialog__message', spec.message);
         message.id = `${id}-message`;
         body.appendChild(message);
@@ -152,22 +168,25 @@
         }
         panel.appendChild(body);
 
-        const footer = el('div', 'modal-footer');
+        const footer = el('footer', 'clinic-dialog__foot');
+        const actions = el('div', 'clinic-dialog__actions');
         let cancel = null;
         if (spec.cancelLabel) {
-            cancel = el('button', 'btn btn--ghost', spec.cancelLabel);
+            cancel = el('button', 'button', spec.cancelLabel);
             cancel.type = 'button';
             cancel.setAttribute('data-app-dialog-cancel', '');
-            footer.appendChild(cancel);
+            actions.appendChild(cancel);
         }
-        const confirm = el('button', `btn ${spec.danger ? 'btn--danger' : 'btn--primary'}`, spec.confirmLabel);
+        const confirm = el('button', 'button accent', spec.confirmLabel);
         confirm.type = 'button';
         confirm.setAttribute('data-app-dialog-confirm', '');
-        footer.appendChild(confirm);
+        actions.appendChild(confirm);
+        footer.appendChild(actions);
         panel.appendChild(footer);
-        overlay.appendChild(panel);
 
         const before = document.activeElement;
+        // Where the focus starts, and where it goes back to when it leaves the dialog
+        const start = input || (spec.initialFocus === 'cancel' && cancel) || confirm;
         let done = false;
 
         const controls = () => Array.from(panel.querySelectorAll(FOCUSABLE)).filter((node) => node.getClientRects().length);
@@ -178,7 +197,8 @@
             root.removeEventListener('keydown', onKeydown, true);
             document.removeEventListener('focusin', onFocusIn, true);
             const value = input ? input.value : '';
-            if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+            if (panel.open && typeof panel.close === 'function') panel.close();
+            if (panel.parentNode) panel.parentNode.removeChild(panel);
             open = null;
             if (before && typeof before.focus === 'function' && document.contains(before)) {
                 try { before.focus({ preventScroll: true }); } catch (e) { /* gone */ }
@@ -212,27 +232,33 @@
         function onFocusIn(event) {
             if (!panel.contains(event.target)) {
                 event.stopPropagation();
-                (input || confirm).focus();
+                start.focus();
             }
         }
 
-        // A click beside the panel cancels; a press that starts in the panel and ends outside does not
+        // A click beside the panel (on the backdrop, which the dialog receives) cancels;
+        // a press that starts in the panel and ends outside does not
+        const beside = (event) => {
+            if (event.target !== panel) return false;
+            const box = panel.getBoundingClientRect();
+            return event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom;
+        };
         let pressedOutside = false;
-        overlay.addEventListener('mousedown', (event) => { pressedOutside = event.target === overlay; });
-        overlay.addEventListener('click', (event) => { if (event.target === overlay && pressedOutside) close(false); });
+        panel.addEventListener('mousedown', (event) => { pressedOutside = beside(event); });
+        panel.addEventListener('click', (event) => { if (pressedOutside && beside(event)) close(false); });
+        // Esc is handled above; a cancel request of the browser answers no as well
+        panel.addEventListener('cancel', (event) => { event.preventDefault(); close(false); });
         if (cancel) cancel.addEventListener('click', () => close(false));
         confirm.addEventListener('click', () => close(true));
 
         root.addEventListener('keydown', onKeydown, true);
         document.addEventListener('focusin', onFocusIn, true);
-        document.body.appendChild(overlay);
+        document.body.appendChild(panel);
+        if (typeof panel.showModal === 'function') panel.showModal();
+        else panel.setAttribute('open', '');
         open = { close, spec };
-        if (input) {
-            input.focus();
-            input.select();
-        } else {
-            confirm.focus();
-        }
+        start.focus();
+        if (input) input.select();
     }
 
     function next() {

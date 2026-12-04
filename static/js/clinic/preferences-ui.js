@@ -13,6 +13,7 @@
  */
 
 import { surfaceFor } from './tokens.js';
+import { confirmDialog } from '../modules/utils/dialogs.js';
 
 const BASE = '/preferences';
 export const RECIPIENT_DEFAULT_PATH = BASE + '/recipient-default';
@@ -633,9 +634,12 @@ export function createPreferencesComponent(Vue, client, props = {}) {
                 if (section === 'recipient' && view.value.recipientDirty) return controller.saveDefault();
                 if (section === 'workstation' && view.value.workstationDirty) return controller.saveWorkstation();
             }
-            function onReload(section) {
+            async function onReload(section) {
                 const dirty = section === 'recipient' ? view.value.recipientDirty : view.value.workstationDirty;
-                if (dirty && !window.confirm('Neu laden und ungespeicherte Änderungen verwerfen?')) return;
+                if (dirty && !await confirmDialog({
+                    title: 'Neu laden', message: 'Neu laden und ungespeicherte Änderungen verwerfen?',
+                    confirmLabel: 'Verwerfen und neu laden', cancelLabel: 'Abbrechen', danger: true,
+                })) return;
                 feedbackSection.value = section;
                 return controller.load(section === 'recipient' ? 'workstation' : 'recipient');
             }
@@ -781,9 +785,14 @@ export function createCentralPreferencesComponent(Vue, client) {
             async function change(method) {
                 if (!data.value || busy.value || !field.value) return false;
                 const removing = method === 'DELETE';
-                if (removing && (!hasOverride.value || !window.confirm(isPreset.value
-                    ? `Vorgabe für «${field.value.label}» entfernen?`
-                    : `Sperre für «${field.value.label}» aufheben?`))) return false;
+                if (removing && (!hasOverride.value || !await confirmDialog({
+                    title: isPreset.value ? 'Vorgabe entfernen' : 'Sperre aufheben',
+                    message: isPreset.value
+                        ? `Vorgabe für «${field.value.label}» entfernen?`
+                        : `Sperre für «${field.value.label}» aufheben?`,
+                    confirmLabel: isPreset.value ? 'Vorgabe entfernen' : 'Sperre aufheben', cancelLabel: 'Abbrechen',
+                    initialFocus: 'cancel',
+                }))) return false;
                 const id = key.value;
                 const value = id === 'typist' && draftValue.value === '' ? null : draftValue.value;
                 const body = isPreset.value ? { value, is_locked: draftLocked.value } : { value };

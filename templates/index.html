@@ -154,16 +154,18 @@
                 </details>
             </header>
         </div>
-        <dialog id="clinic-user-switch" class="v8-page pool-dialog" aria-labelledby="clinic-user-switch-title" aria-describedby="clinic-user-switch-message" style="background:var(--surface)">
-            <h2 id="clinic-user-switch-title" class="mb-2 font-semibold text-lg">Benutzer wechseln</h2>
-            <p id="clinic-user-switch-message" data-switch-message></p>
-            <p role="alert" class="mt-2" hidden></p>
-            <form method="dialog" class="mt-4 flex flex-wrap gap-2">
-                <button type="submit" value="cancel" class="focus-visible:!outline-ui-text" autofocus style="min-height:48px">Abbrechen</button>
-                <button type="submit" value="save" class="primary focus-visible:!outline-ui-text" style="min-height:48px" hidden>Speichern und abmelden</button>
-                <button type="submit" value="discard" class="focus-visible:!outline-ui-text" style="min-height:48px" hidden>Verwerfen und abmelden</button>
-                <button type="submit" value="leave" class="primary focus-visible:!outline-ui-text" style="min-height:48px" hidden>Abmelden</button>
-            </form>
+        <dialog id="clinic-user-switch" class="clinic-dialog" aria-labelledby="clinic-user-switch-title" aria-describedby="clinic-user-switch-message">
+            <header class="clinic-dialog__head"><div class="clinic-dialog__titles"><h2 id="clinic-user-switch-title" class="clinic-dialog__title">Benutzer wechseln</h2></div></header>
+            <div class="clinic-dialog__body">
+                <p id="clinic-user-switch-message" data-switch-message></p>
+                <p role="alert" class="clinic-dialog__error" hidden></p>
+            </div>
+            <form method="dialog" class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+                <button type="submit" value="cancel" class="button" autofocus>Abbrechen</button>
+                <button type="submit" value="discard" class="button danger" hidden>Verwerfen und abmelden</button>
+                <button type="submit" value="save" class="button accent" hidden>Speichern und abmelden</button>
+                <button type="submit" value="leave" class="button accent" hidden>Abmelden</button>
+            </div></form>
         </dialog>
         {% endif %}
         {% include 'modals/global-error.html' %}
@@ -318,15 +320,15 @@
                         <button type="button" class="button primary !min-h-12 mt-4" @click="goClinicView(clinicOrigin)">Zur Übersicht</button>
                     </section>
                 </div>
-                <dialog ref="clinicDepartureDialog" class="v8-page pool-dialog" aria-labelledby="clinic-departure-title"
-                        aria-describedby="clinic-departure-message" style="background:var(--surface)">
-                    <h2 id="clinic-departure-title" class="mb-2 font-semibold text-lg">Schreibplatz verlassen?</h2>
-                    <p id="clinic-departure-message">Sie haben ungespeicherte Änderungen. Wenn Sie sie verwerfen, bleibt der zuletzt gespeicherte Text erhalten.</p>
-                    <form method="dialog" class="mt-4 flex flex-wrap gap-2">
-                        <button type="submit" value="cancel" class="button focus-visible:!outline-ui-text" autofocus style="min-height:48px">Weiter bearbeiten</button>
-                        <button type="submit" value="save" class="button primary focus-visible:!outline-ui-text" style="min-height:48px">Speichern und verlassen</button>
-                        <button type="submit" value="discard" class="button focus-visible:!outline-ui-text" style="min-height:48px">Änderungen verwerfen</button>
-                    </form>
+                <dialog ref="clinicDepartureDialog" class="clinic-dialog" aria-labelledby="clinic-departure-title"
+                        aria-describedby="clinic-departure-message">
+                    <header class="clinic-dialog__head"><div class="clinic-dialog__titles"><h2 id="clinic-departure-title" class="clinic-dialog__title">Schreibplatz verlassen?</h2></div></header>
+                    <div class="clinic-dialog__body"><p id="clinic-departure-message">Sie haben ungespeicherte Änderungen. Wenn Sie sie verwerfen, bleibt der zuletzt gespeicherte Text erhalten.</p></div>
+                    <form method="dialog" class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+                        <button type="submit" value="cancel" class="button" autofocus>Weiter bearbeiten</button>
+                        <button type="submit" value="discard" class="button danger">Änderungen verwerfen</button>
+                        <button type="submit" value="save" class="button accent">Speichern und verlassen</button>
+                    </div></form>
                 </dialog>
                 <div v-if="clinicWorklistEnabled && clinicCorrectionId" v-show="clinicCorrectionVisible" :inert="!clinicCorrectionVisible"
                      data-testid="clinic-correction-mount" data-clinic-shell-view

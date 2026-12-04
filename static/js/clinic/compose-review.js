@@ -639,12 +639,10 @@ const ReviewBody = {
             capture: c.wf.releaseMissing().includes('case_context') && c.contextBinding.state.available,
         }));
         const contextDialog = V.ref(null);
-        const contextHeading = V.ref(null);
         let contextButton = null;
         function openContext(event) {
             contextButton = event.currentTarget;
             contextDialog.value.showModal();
-            contextHeading.value?.focus();
         }
         function closeContext() {
             if (c.contextBinding.state.busy) return;
@@ -723,7 +721,7 @@ const ReviewBody = {
         };
         return {
             c, FOCUS, styleFor, TEXT, EFFECT, wf: c.wf, finishWorkflow, onFinishKeydown, onViewKeydown,
-            contextDialog, contextHeading, openContext, closeContext, bindContext, binding: c.contextBinding,
+            contextDialog, openContext, closeContext, bindContext, binding: c.contextBinding,
             actions, progress, panel, reloadButton, confirmHeading, beginReview, openDecision, closeDecision, confirmDecision,
             setFinishOptions: (view) => { finishOptions = view; },
             status: c.status, review: c.review, newer: c.newer, confirming: c.confirming, reason: c.reason, error: c.error,
@@ -885,23 +883,24 @@ const ReviewBody = {
           <p id="crv-error" role="alert" class="text-status error" data-testid="error">{{ error }}</p>
         </section>
 
-        <dialog ref="contextDialog" class="panel oc-save-dialog" aria-labelledby="crv-context-title" data-testid="context-dialog"
+        <dialog ref="contextDialog" class="clinic-dialog" aria-labelledby="crv-context-title" data-testid="context-dialog"
                 @cancel.prevent="closeContext">
-          <header class="oc-save-head">
-            <div class="oc-save-titles"><h2 id="crv-context-title" ref="contextHeading" tabindex="-1">{{ TEXT.captureContext }}</h2></div>
-            <button type="button" class="button oc-close" aria-label="Dialog schliessen" :disabled="binding.state.busy" @click="closeContext"><i class="oc-icon fa-solid fa-xmark" aria-hidden="true"></i></button>
+          <header class="clinic-dialog__head">
+            <div class="clinic-dialog__titles"><h2 id="crv-context-title" class="clinic-dialog__title">{{ TEXT.captureContext }}</h2></div>
+            <button type="button" class="button clinic-dialog__close" aria-label="Dialog schliessen" :disabled="binding.state.busy" @click="closeContext"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
           </header>
-          <form class="oc-save-form" :aria-busy="binding.state.busy" @submit.prevent="bindContext">
-            <div class="oc-save-body">
-              <p class="oc-picked">Simulation (MockKIS, nur Staging)</p>
-              <div class="oc-fields oc-fields-single">
-                <div class="oc-field"><label for="crv-case">Synthetische Fallnummer</label>
-                  <input id="crv-case" v-model="binding.state.input" type="text" autocomplete="off" spellcheck="false" placeholder="SYN-0001" maxlength="12" :disabled="binding.state.busy"></div>
+          <form :aria-busy="binding.state.busy" @submit.prevent="bindContext">
+            <div class="clinic-dialog__body">
+              <p>Simulation (MockKIS, nur Staging)</p>
+              <div class="clinic-dialog__field">
+                <label for="crv-case">Synthetische Fallnummer</label>
+                <input id="crv-case" class="input" v-model="binding.state.input" type="text" autofocus autocomplete="off"
+                       spellcheck="false" placeholder="SYN-0001" maxlength="12" :disabled="binding.state.busy">
               </div>
-              <p v-if="binding.state.message && binding.state.error" class="oc-banner" role="alert">{{ binding.state.message }}</p>
+              <p v-if="binding.state.message && binding.state.error" class="clinic-dialog__error" role="alert">{{ binding.state.message }}</p>
             </div>
-            <footer class="oc-save-foot">
-              <div class="oc-actions">
+            <footer class="clinic-dialog__foot">
+              <div class="clinic-dialog__actions">
                 <button type="button" class="button" :disabled="binding.state.busy" @click="closeContext">{{ TEXT.cancel }}</button>
                 <button v-if="binding.state.blocked" type="button" class="button accent" @click="binding.refresh()">{{ TEXT.reload }}</button>
                 <button v-else type="submit" class="button accent" :disabled="binding.state.busy || !binding.writable()">Fallnummer verknüpfen</button>

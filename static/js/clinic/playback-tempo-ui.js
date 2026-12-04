@@ -42,6 +42,10 @@ export const LABELS = Object.freeze({
     rewind: 'Zurückspulen',
     skip: 'Vorspulen',
     speed: 'Geschwindigkeit',
+    // Visible captions. The aria-labels above stay the accessible names.
+    rewindShort: 'Zurück',
+    skipShort: 'Vor',
+    speedShort: 'Geschwindigkeit',
 });
 
 const MESSAGES = Object.freeze({
@@ -187,7 +191,13 @@ export function usePlaybackTempo(options) {
     };
 }
 
-const CLOCK_LABELS = Object.freeze({ play: 'Wiedergabe starten', pause: 'Wiedergabe anhalten', position: 'Abspielposition' });
+const CLOCK_LABELS = Object.freeze({
+    play: 'Wiedergabe starten',
+    pause: 'Wiedergabe anhalten',
+    position: 'Abspielposition',
+    playShort: 'Abspielen',
+    pauseShort: 'Pause',
+});
 
 const clock = (seconds) => {
     const total = Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : 0;
@@ -274,16 +284,19 @@ export const PlaybackTempo = {
                         data-testid="play-toggle" @click="toggle()">
                         <svg v-if="!playing" class="ui-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m8 4 12 8-12 8z" fill="currentColor" stroke="none"/></svg>
                         <svg v-else class="ui-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 4v16M17 4v16" stroke-width="5"/></svg>
+                        <span class="tool-caption">{{ playing ? clockLabels.pauseShort : clockLabels.playShort }}</span>
                     </button>
                 </span>
                 <span class="tool-wrap" v-tip="{ label: labels.rewind }">
                     <button type="button" class="icon-button" :disabled="!audio" :aria-label="labels.rewind" @click="tempo.rewind(stepSeconds)">
                         <svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 8a9 9 0 1 1 1 11M4 3v5h5"/><text x="9" y="17" font-size="10" fill="currentColor" stroke="none" font-family="Arial,sans-serif">{{ stepSeconds }}</text></svg>
+                        <span class="tool-caption">{{ labels.rewindShort }}</span>
                     </button>
                 </span>
                 <span class="tool-wrap" v-tip="{ label: labels.skip }">
                     <button type="button" class="icon-button" :disabled="!audio" :aria-label="labels.skip" @click="tempo.skip(stepSeconds)">
                         <svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 8a9 9 0 1 0-1 11m1-16v5h-5"/><text x="9" y="17" font-size="10" fill="currentColor" stroke="none" font-family="Arial,sans-serif">{{ stepSeconds }}</text></svg>
+                        <span class="tool-caption">{{ labels.skipShort }}</span>
                     </button>
                 </span>
             </div>
@@ -291,11 +304,14 @@ export const PlaybackTempo = {
             <input type="range" min="0" :max="duration || 0" step="0.01" :value="position" :disabled="!audio || !duration"
                 :aria-label="clockLabels.position" :aria-valuetext="clock(position) + ' von ' + clock(duration)" @input="scrub">
             <span class="time" data-player-time>{{ clock(position) }} / {{ clock(duration) }}</span>
-            <select style="font-size: 11px" :disabled="!audio" :value="rate" :aria-label="labels.speed" :title="labels.speed + ' (Rechtsklick oder Entf: ' + labels.reset + ')'"
-                aria-keyshortcuts="Delete Backspace" data-testid="tempo-select"
-                @change="tempo.setRate(Number($event.target.value))" @contextmenu.prevent="resetRate($event)" @keydown="resetKey($event)">
-                <option v-for="s in speeds" :key="s" :value="s">{{ s.toFixed(1) }}×</option>
-            </select>
+            <span class="tempo-speed">
+                <span class="tempo-caption" aria-hidden="true">{{ labels.speedShort }}</span>
+                <select :disabled="!audio" :value="rate" :aria-label="labels.speed" :title="labels.speed + ' (Rechtsklick oder Entf: ' + labels.reset + ')'"
+                    aria-keyshortcuts="Delete Backspace" data-testid="tempo-select"
+                    @change="tempo.setRate(Number($event.target.value))" @contextmenu.prevent="resetRate($event)" @keydown="resetKey($event)">
+                    <option v-for="s in speeds" :key="s" :value="s">{{ s.toFixed(1) }}×</option>
+                </select>
+            </span>
             <p role="status" aria-live="polite" class="sr-only" :style="styleOf(state.surface)">{{ state.message }}</p>
         </div>`,
 };

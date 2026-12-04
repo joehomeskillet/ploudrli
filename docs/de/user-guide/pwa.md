@@ -1,4 +1,4 @@
-# Speakr als Browser-App verwenden
+# Ploudrli als Browser-App verwenden
 
 [English](../../user-guide/pwa.md) · Deutsch
 
@@ -6,7 +6,11 @@
 
 Im Klinikmodus bieten unterstützte Browser am installierten App-Symbol die Schnellzugriffe **Neue Aufnahme**, **Aufnahmen** und **Arbeitsliste** an. Alternativ speichern Sie die gewünschte Ansicht als Lesezeichen: Hängen Sie an die Klinikadresse `/#/neu`, `/#/aufnahmen` oder `/#/arbeitsliste` an. Ist Ihre Sitzung abgelaufen, melden Sie sich zuerst an und öffnen den Schnellzugriff oder das Lesezeichen bei Bedarf erneut.
 
-Wenn es die Klinik erlaubt, können Sie die Klinikadresse oder eine dieser Ansichten in den Starteinstellungen des Browsers hinterlegen. So öffnet sich die Seite beim Start des Browsers, nicht beim Einschalten des Geräts. Die Browser-App bietet keinen eigenen Autostart, kein Symbol im Infobereich der Taskleiste und kein Weiterlaufen als lokale App nach dem Schliessen.
+## Anmeldung bei Windows und Zahl am App-Symbol
+
+Auf verwalteten Klinikgeräten kann die IT einstellen, dass Microsoft Edge die installierte Ploudrli-App öffnet, sobald Sie sich bei Windows anmelden. Melden Sie sich bei Bedarf auch in Ploudrli an. Das ist die Webalternative für den Start bei der Anmeldung. Edge öffnet das App-Fenster und Ploudrli hat keinen eigenen Prozess im Infobereich der Taskleiste.
+
+Ein unterstützter Browser zeigt am installierten Ploudrli-Symbol die Zahl der offenen Einträge, die Sie erstellt haben oder die Ihnen zugeteilt sind. Die Zahl kann erscheinen, während Sie in Ploudrli arbeiten, auch ausserhalb der Arbeitsliste. Das Symbol zeigt keine Namen oder Diktatinhalte. Sobald es keine offenen Einträge mehr gibt oder Sie sich abmelden, verschwindet die Zahl.
 
 Bei unterbrochener Übertragung oder Speicherung öffnen Sie im Kopfbereich **Verbindungsstatus / Entwürfe**. Der Service Worker speichert statische Oberflächendateien zwischen. Klinikaudio, Diktate, API-Antworten und Kontoseiten werden von diesem Cache ausgeschlossen. Über das installierte Symbol entsteht keine Offlinekopie des Diktats.
 

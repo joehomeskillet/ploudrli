@@ -508,6 +508,8 @@ export const AccountsAdminPanel = {
                 message: LABELS.recoveryQuestion(row.username, row.status === 'active'),
                 confirmLabel: LABELS.recoveryConfirm,
                 cancelLabel: LABELS.cancel,
+                // The code signs the person out: Enter must not issue it
+                initialFocus: 'cancel',
             })) return false;
             return this.controller.issueRecovery(id);
         },

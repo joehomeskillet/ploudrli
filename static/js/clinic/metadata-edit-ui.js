@@ -167,33 +167,35 @@ export const MetadataEdit = {
       <dt>{{ field.label }}</dt><dd>{{ field.value }}</dd>
     </div>
   </dl>
-  <dialog ref="dialog" class="pool-dialog panel clinic-metadata-dialog" aria-label="Diktatangaben bearbeiten"
+  <dialog ref="dialog" class="clinic-dialog clinic-metadata-dialog" aria-label="Diktatangaben bearbeiten"
           @keydown.esc.stop.prevent="cancel" @cancel.prevent="cancel" @close="trigger?.focus()">
     <form v-if="editor.state.draft" @submit.prevent="save">
-      <div class="dialoghead"><h2>Diktatangaben bearbeiten</h2></div>
-      <label v-if="editable('title')" class="field"><span>Titel</span>
+      <header class="clinic-dialog__head"><div class="clinic-dialog__titles"><h2 class="clinic-dialog__title">Diktatangaben bearbeiten</h2></div></header>
+      <div class="clinic-dialog__body">
+      <label v-if="editable('title')" class="clinic-dialog__field"><span>Titel</span>
         <input v-model="editor.state.draft.title" autofocus maxlength="200" :disabled="editor.state.busy">
       </label>
-      <label v-if="editable('notes')" class="field"><span>Anmerkung</span>
+      <label v-if="editable('notes')" class="clinic-dialog__field"><span>Anmerkung</span>
         <textarea v-model="editor.state.draft.notes" rows="2" maxlength="4000" :disabled="editor.state.busy"></textarea>
       </label>
-      <label v-if="editable('priority')" class="field"><span>Priorität</span>
+      <label v-if="editable('priority')" class="clinic-dialog__field"><span>Priorität</span>
         <select v-model="editor.state.draft.priority" :disabled="editor.state.busy" :autofocus="!editable('title')">
           <option v-for="option in priorities" :key="option.value" :value="option.value">{{ option.label }}</option>
         </select>
       </label>
       <div v-if="editable('deadline_date')" class="field-grid">
-        <label class="field"><span>Frist</span><input v-model="editor.state.draft.deadline_date" type="date" lang="de-CH" :disabled="editor.state.busy">
+        <label class="clinic-dialog__field"><span>Frist</span><input v-model="editor.state.draft.deadline_date" type="date" lang="de-CH" :disabled="editor.state.busy">
           <small v-if="editor.state.draft.deadline_date" aria-hidden="true">{{ formatDate(editor.state.draft.deadline_date) }}</small>
         </label>
-        <label class="field"><span>Uhrzeit (optional)</span><input v-model="editor.state.draft.deadline_time" type="time" step="1"
+        <label class="clinic-dialog__field"><span>Uhrzeit (optional)</span><input v-model="editor.state.draft.deadline_time" type="time" step="1"
           :disabled="editor.state.busy || !editor.state.draft.deadline_date"></label>
       </div>
       <p v-if="editor.state.error" role="alert">{{ editor.state.error }}</p>
-      <div class="pool-dialog-actions">
-        <button type="button" class="secondary" :disabled="editor.state.busy" @click="cancel">Abbrechen</button>
-        <button type="submit" class="primary" :disabled="!editor.canSave()">{{ editor.state.busy ? 'Speichert …' : 'Speichern' }}</button>
       </div>
+      <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+        <button type="button" class="button" :disabled="editor.state.busy" @click="cancel">Abbrechen</button>
+        <button type="submit" class="button accent" :disabled="!editor.canSave()">{{ editor.state.busy ? 'Speichert …' : 'Speichern' }}</button>
+      </div></footer>
     </form>
   </dialog>
 </div>`,
