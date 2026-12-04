@@ -2157,6 +2157,7 @@ export const RECORDING_TEMPLATE = `
         </div>
         <input ref="filePicker" id="crv-file" type="file" accept="audio/*,.dss,.ds2" hidden aria-label="Datei auswählen"
                :disabled="!selectedType || !m.canSelectFile" @change="pick" />
+        <batch-import-panel v-if="!m.file" :client="client" @open-change="batchImportOpen = $event" />
         <div v-if="m.file" data-testid="file-confirmation" style="display: grid; gap: var(--ui-space-2); min-width: 0">
           <h2 ref="fileHeading" tabindex="-1" style="margin: 0; font-size: 1.25rem">Ausgewählte Datei</h2>
           <p data-testid="file-name" style="margin: 0; overflow-wrap: anywhere">{{ m.file.name }}</p>
@@ -2170,9 +2171,8 @@ export const RECORDING_TEMPLATE = `
           <button type="button" class="button quiet" style="${TOUCH}" data-testid="file-cancel"
                   :disabled="!m.canCancelFile" @click="cancelSelection">Abbrechen</button>
         </div>
-        <batch-import-panel v-if="!m.file" :client="client" />
         <div v-else class="actions">
-          <button ref="fileChooseButton" type="button" class="button primary" style="${TOUCH}"
+          <button ref="fileChooseButton" type="button" class="button" :class="{ primary: !batchImportOpen }" style="${TOUCH}"
                   :disabled="!selectedType || !m.canSelectFile" @click="filePicker?.click()">Datei auswählen</button>
           <button type="button" class="button quiet" style="${TOUCH}" data-testid="file-back"
                   :disabled="!m.canSwitchMode" @click="backToRecorder">Zurück zur Aufnahme</button>
@@ -2281,6 +2281,7 @@ export const RecordingView = {
         const emit =(name, payload) => { if (ctx && typeof ctx.emit === 'function') ctx.emit(name, payload); };
         const history = globalThis.window?.history;
         const mediaRecorderOnly = V.ref(false);
+        const batchImportOpen = V.ref(false);
         const matchMedia = globalThis.window?.matchMedia?.bind(globalThis.window);
         const coarsePointer = matchMedia?.('(pointer: coarse)');
         const stopWatchingDisplay = matchMedia && watchRecorderOnly(matchMedia, (only) => { mediaRecorderOnly.value = only; });
@@ -2643,7 +2644,7 @@ export const RecordingView = {
             c,
             m,
             root,
-            recorderOnly, filePicker, fileHeading, fileChooseButton, pick, cancelSelection,
+            recorderOnly, batchImportOpen, filePicker, fileHeading, fileChooseButton, pick, cancelSelection,
             previewHeading, submitOpener, reviewHeading, sendReviewed,
             microphonePicker, finishMicrophoneChoice,
             Protection, protection, protecting,

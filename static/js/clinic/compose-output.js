@@ -894,6 +894,7 @@ export const OutputView = {
                        :class="{ primary: primaryTemplateFormat() === t.id }"
                        @click="c.markDownloadStarted(t.id, TEXT.downloadUnconfirmed)">{{ TEXT.download }}</a>
                     <button v-else type="button" class="small" :class="{ primary: primaryTemplateFormat() === t.id }" :disabled="!c.canExport(t.id)"
+                            :aria-describedby="c.results.value[t.id]?.alert ? 'out-alert-' + t.id : undefined"
                             @click="c.exportTo(t.id)">{{ c.destination.value ? TEXT.save : c.selectedTemplates.value[t.id] ? TEXT.prepare : TEXT.export }}</button>
                     <button v-if="c.results.value[t.id] && c.results.value[t.id].job && ['pending', 'unknown'].includes(c.results.value[t.id].phase)"
                             type="button" class="small" style="min-height: 48px" @click="c.refreshStatus(t.id)">{{ TEXT.status }}</button>
@@ -905,7 +906,7 @@ export const OutputView = {
         </div>
         <p v-else-if="c.releasedRevisionId.value" class="empty">{{ TEXT.empty }}</p>
         <div v-for="t in c.targets.value.filter((x) => x.channel === 'file' && c.results.value[x.id]?.alert)" :key="'alert-' + t.id"
-             class="note burgundy out-alert" role="alert" data-testid="target-error" :data-target="t.id"
+             class="note burgundy out-alert" role="alert" data-testid="target-error" :data-target="t.id" :id="'out-alert-' + t.id"
              :data-phase="c.results.value[t.id].phase"
              :style="{ overflowWrap: 'break-word', backgroundColor: c.results.value[t.id].surface.background, color: c.results.value[t.id].surface.color, borderColor: c.results.value[t.id].surface.border }">{{ c.results.value[t.id].label }}</div>
         <div v-if="c.releasedRevisionId.value && c.targets.value.some((t) => t.id === 'kis')" class="actions" style="margin-top: 14px">

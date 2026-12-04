@@ -95,7 +95,7 @@ describe('Mehrfachimport', () => {
 
     it('hängt den Knopf nur im Dateimodus ein, nicht auf dem Rekorder', () => {
         expect(RecordingView.components.BatchImportPanel).toBe(BatchImportPanel);
-        expect(RecordingView.template).toContain('<batch-import-panel v-if="!m.file" :client="client" />');
+        expect(RecordingView.template).toContain('<batch-import-panel v-if="!m.file" :client="client" @open-change="batchImportOpen = $event" />');
         const fileMode = RecordingView.template.slice(RecordingView.template.indexOf('v-else-if="!m.created && !recorderOnly"'));
         expect(fileMode.indexOf('batch-import-panel')).toBeLessThan(fileMode.indexOf('>Datei auswählen</button>'));
         expect(RecordingView.template).toContain('v-else-if="!m.created && !recorderOnly"');

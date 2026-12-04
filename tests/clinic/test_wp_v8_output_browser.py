@@ -214,7 +214,7 @@ def _capture_template_step(page: Page, row: Locator, dest: Path | None, state: s
 
     def capture(target, focus, width, height, percent):
         target.set_viewport_size({'width': width, 'height': height})
-        anchor = focus.get_by_role('alert') if state == 'fehlende-marke' and percent == 200 else focus
+        anchor = target.locator('#out-alert-' + focus.get_attribute('data-target')) if state == 'fehlende-marke' else focus
         anchor.evaluate("node => node.scrollIntoView({block: 'center', behavior: 'instant'})")
         assert target.evaluate('document.documentElement.scrollWidth === innerWidth')
         assert focus.evaluate('row => row.scrollWidth <= row.clientWidth + 2')
@@ -228,7 +228,7 @@ def _capture_template_step(page: Page, row: Locator, dest: Path | None, state: s
         base = page.url.split('#', 1)[0]
         html = _output_dom(page).replace('<head>', f'<head><base href="{base}">', 1)
         preview.set_content(html, wait_until='domcontentloaded')
-        focus = preview.locator(f'[data-target={row.get_attribute("data-target")}]')
+        focus = preview.locator(f'tr[data-target={row.get_attribute("data-target")}]')
         values = row.locator('select').evaluate_all('nodes => nodes.map(node => node.value)')
         focus.evaluate('''(row, values) => row.querySelectorAll('select').forEach((node, i) => node.value = values[i])''',
                        values, timeout=5000)
@@ -239,7 +239,9 @@ def _capture_template_step(page: Page, row: Locator, dest: Path | None, state: s
         # The V8 sheet also uses fixed px sizes. Double computed row fonts so the actual controls grow.
         preview.set_viewport_size({'width': 390, 'height': 844})
         focus.evaluate('''row => {
+            const alert = document.getElementById('out-alert-' + row.dataset.target);
             const nodes = [row, ...row.querySelectorAll('*')];
+            if (alert) nodes.push(alert);
             const sizes = nodes.map(node => parseFloat(getComputedStyle(node).fontSize));
             nodes.forEach((node, i) => node.style.setProperty('font-size', sizes[i] * 2 + 'px', 'important'));
         }''')
@@ -325,14 +327,17 @@ def test_p16_template_mode_prepares_distinct_downloads_and_explains_missing_mark
                         download.save_as(artifacts / 'documents' / f'{fmt}-{value}.{fmt}')
                 template.select_option('')
 
-            row = output.locator('[data-target=odt]')
+            row = output.locator('tr[data-target=odt]')
             row.get_by_label('Vorlage', exact=True).select_option(templates['Ohne Textstelle'])
             row.get_by_label('Ausgabemodus').select_option('formatted')
             with page.expect_response(lambda r: r.url.endswith('/exports') and r.request.method == 'POST') as rejected:
                 row.get_by_role('button', name='Datei vorbereiten').click()
             assert rejected.value.status == 422, rejected.value.text()
             assert rejected.value.json()['code'] == 'TEMPLATE_MARK_ERROR'
-            expect(row.get_by_role('alert')).to_contain_text('eine andere Vorlage oder «Ohne Vorlage» wählen')
+            alert = output.get_by_role('alert').and_(output.locator('#out-alert-odt'))
+            expect(alert).to_contain_text('eine andere Vorlage oder «Ohne Vorlage» wählen')
+            expect(row.get_by_role('button', name='Datei vorbereiten')).to_have_accessible_description(
+                re.compile('eine andere Vorlage oder «Ohne Vorlage» wählen'))
             expect(row.get_by_role('link', name='Herunterladen', exact=True)).to_have_count(0)
             expect(row.get_by_test_id('template-mark-odt')).to_have_count(0)
             expect(row.get_by_role('button', name='Datei vorbereiten')).to_be_enabled()

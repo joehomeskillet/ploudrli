@@ -357,7 +357,7 @@ def _shoot(page: Page, stem: str) -> None:
     for name, width, height, font in SHOTS:
         page.set_viewport_size({"width": width, "height": height})
         page.evaluate("(size) => { document.documentElement.style.fontSize = size; }", font)
-        if stem == "shortcuts":
+        if stem == "shortcuts" and width >= 768:
             row = page.get_by_role("listitem").filter(has_text=FINISH_LABEL)
             if row.count() and row.first.is_visible():
                 row.first.scroll_into_view_if_needed()

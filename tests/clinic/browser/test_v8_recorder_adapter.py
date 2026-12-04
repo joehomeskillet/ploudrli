@@ -227,6 +227,14 @@ def test_desktop_file_confirmation(browser, app_base, recorder_author, size, the
             view.get_by_test_id('file-type-bericht').click()
             empty = view.get_by_role('button', name='Datei auswählen')
             expect(empty).to_be_enabled()
+            batch_opener = view.get_by_test_id('files-select')
+            expect(batch_opener).to_be_visible()
+            expect(empty).to_have_class(re.compile(r'\bprimary\b'))
+            batch_opener.click()
+            expect(view.get_by_test_id('batch-upload')).to_have_class(re.compile(r'\bprimary\b'))
+            expect(empty).not_to_have_class(re.compile(r'\bprimary\b'))
+            view.get_by_test_id('batch-close').click()
+            expect(empty).to_have_class(re.compile(r'\bprimary\b'))
             expect(view.get_by_test_id('file-upload')).to_have_count(0)
             capture('empty')
 
@@ -241,6 +249,7 @@ def test_desktop_file_confirmation(browser, app_base, recorder_author, size, the
                 empty.click()
             dialog.value.set_files(audio)
             expect(view.get_by_test_id('file-name')).to_have_text(audio['name'])
+            expect(view.get_by_test_id('files-select')).to_have_count(0)
             expect(view.get_by_test_id('file-destination')).to_have_text(
                 'Ziel beim Einreichen: Alle berechtigten Schreibkräfte (lead-v860, typist-v860)')
             expect(view.get_by_role('heading', name='Ausgewählte Datei')).to_be_focused()

@@ -105,12 +105,15 @@ const BTN = 'min-height:48px;min-width:44px';
 export const BatchImportPanel = {
     name: 'ClinicBatchImport',
     props: { client: { type: Object, default: null } },
-    setup(props) {
+    emits: ['open-change'],
+    setup(props, { emit }) {
         const vue = globalThis.Vue;
         const c = createBatchImportController({ client: props.client, desktop: true });
         const picker = vue.ref(null);
         const m = vue.reactive(c.model());
         const refresh = () => Object.assign(m, c.model());
+        vue.watch(() => m.open, (open) => emit('open-change', open));
+        vue.onBeforeUnmount(() => emit('open-change', false));
         return {
             c, m, picker, refresh,
             pick({ target }) {
