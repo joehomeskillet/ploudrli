@@ -38,7 +38,9 @@ def test_csp_present_and_locks_dangerous_directives():
     assert "default-src 'self'" in csp
 
 
-def test_hsts_only_over_https():
+def test_hsts_only_over_https(monkeypatch):
+    monkeypatch.setenv('TRUSTED_PROXIES', '127.0.0.1')
+    monkeypatch.setenv('TRUSTED_PROXY_HOPS', '1')
     assert 'Strict-Transport-Security' not in _headers(secure=False)
     assert 'Strict-Transport-Security' in _headers(secure=True)
 

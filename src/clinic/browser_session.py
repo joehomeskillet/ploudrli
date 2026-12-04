@@ -1,12 +1,15 @@
 """Keep authenticated Flask sessions in the shared application database."""
 
+from contextlib import contextmanager
 from hashlib import sha256
 from secrets import token_urlsafe
+from sqlite3 import SQLITE_BUSY, SQLITE_LOCKED
 from time import time
 
 from flask import session
 from flask.sessions import SecureCookieSession, SecureCookieSessionInterface
 from sqlalchemy import delete, select, update
+from sqlalchemy.exc import OperationalError
 
 from src.database import db
 from src.services.session_policy import ABSOLUTE_TIMEOUT_SECONDS, LAST_ACTIVITY_KEY
@@ -40,6 +43,23 @@ def revoke_current():
     state = session._get_current_object()
     if isinstance(state, BrowserSession):
         _revoke(state)
+
+
+@contextmanager
+def _write_transaction(activity_only):
+    with db.engine.connect() as conn:
+        busy_timeout = None
+        try:
+            with conn.begin():
+                if conn.dialect.name == 'sqlite':
+                    if activity_only:
+                        busy_timeout = conn.exec_driver_sql('PRAGMA busy_timeout').scalar_one()
+                        conn.exec_driver_sql('PRAGMA busy_timeout = 0')
+                    conn.exec_driver_sql('BEGIN IMMEDIATE')
+                yield conn
+        finally:
+            if busy_timeout is not None and not conn.invalidated:
+                conn.exec_driver_sql(f'PRAGMA busy_timeout = {int(busy_timeout)}')
 
 
 class ClinicBrowserSessionInterface(SecureCookieSessionInterface):
@@ -93,19 +113,27 @@ class ClinicBrowserSessionInterface(SecureCookieSessionInterface):
         row_id = ClinicBrowserSession.id == _session_id(state.reference)
         original = self.serializer.loads(state.original)
         changes = {key: value for key, value in state.items() if key not in original or original[key] != value}
-        with db.engine.begin() as conn:
-            if conn.dialect.name == 'sqlite':
-                conn.exec_driver_sql('BEGIN IMMEDIATE')
-            payload = conn.scalar(select(ClinicBrowserSession.payload).where(row_id).with_for_update())
-            if payload is None:
-                return
-            data = self.serializer.loads(payload)
-            for key in original.keys() - state.keys():
-                data.pop(key, None)
-            # A slower request must not move a concurrently renewed idle clock backwards.
-            current_activity = data.get(LAST_ACTIVITY_KEY)
-            if (LAST_ACTIVITY_KEY in changes and current_activity is not None
-                    and current_activity != original.get(LAST_ACTIVITY_KEY)):
-                changes[LAST_ACTIVITY_KEY] = max(current_activity, changes[LAST_ACTIVITY_KEY])
-            data.update(changes)
-            conn.execute(update(ClinicBrowserSession).where(row_id).values(payload=self.serializer.dumps(data)))
+        removed = original.keys() - state.keys()
+        if not changes and not removed:
+            return
+        activity_only = not removed and changes.keys() == {LAST_ACTIVITY_KEY}
+        try:
+            with _write_transaction(activity_only) as conn:
+                payload = conn.scalar(select(ClinicBrowserSession.payload).where(row_id).with_for_update())
+                if payload is None:
+                    return
+                data = self.serializer.loads(payload)
+                for key in removed:
+                    data.pop(key, None)
+                # A slower request must not move a concurrently renewed idle clock backwards.
+                current_activity = data.get(LAST_ACTIVITY_KEY)
+                if (LAST_ACTIVITY_KEY in changes and current_activity is not None
+                        and current_activity != original.get(LAST_ACTIVITY_KEY)):
+                    changes[LAST_ACTIVITY_KEY] = max(current_activity, changes[LAST_ACTIVITY_KEY])
+                data.update(changes)
+                conn.execute(update(ClinicBrowserSession).where(row_id).values(payload=self.serializer.dumps(data)))
+        except OperationalError as error:
+            error_code = getattr(error.orig, 'sqlite_errorcode', 0) & 0xff
+            if not activity_only or error_code not in (SQLITE_BUSY, SQLITE_LOCKED):
+                raise
+            # A later request can renew from the last persisted clock.

@@ -68,11 +68,15 @@ def _user(accounts, prefix, **extra):
 
 
 def _login(client, user):
-    from flask import g
+    from flask import g, session
+    from flask_login import login_user
+
+    with app.test_request_context(environ_base=client.environ_base):
+        assert login_user(user)
+        state = dict(session)
     with client.session_transaction() as sess:
         sess.clear()
-        sess['_user_id'] = str(user.id)
-        sess['_fresh'] = True
+        sess.update(state)
     try:
         g.pop('_login_user', None)
     except RuntimeError:

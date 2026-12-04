@@ -82,6 +82,25 @@ def test_recording_activity_renews_only_a_valid_session(signed_in):
     assert client.post(activity, headers=headers).status_code == 401
 
 
+def test_sqlite_busy_idle_renewal_preserves_request_and_retries(signed_in):
+    client, clock, _ = signed_in
+    original_activity = clock.now
+    path = '/api/v1/capabilities'
+    with app.app_context():
+        if db.engine.dialect.name != 'sqlite':
+            pytest.skip('Requires SQLite database-wide writer locking')
+        with db.engine.connect() as writer:
+            writer.exec_driver_sql('BEGIN IMMEDIATE')
+            clock.now += session_policy.RENEW_AFTER_SECONDS
+            assert client.get(path).status_code == 200
+
+    with client.session_transaction() as state:
+        assert state[session_policy.LAST_ACTIVITY_KEY] == original_activity
+    assert client.get(path).status_code == 200
+    with client.session_transaction() as state:
+        assert state[session_policy.LAST_ACTIVITY_KEY] == clock.now
+
+
 def test_absolute_session_limit_applies_during_activity(signed_in):
     client, clock, _ = signed_in
     headers = {'X-CSRFToken': token(client)}
