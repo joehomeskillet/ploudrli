@@ -807,8 +807,8 @@
 }
 .v8-ui .clinic-correction-view .head-actions:has(.dictation-chrome) { order: -1; display: block; margin: 0; }
 .v8-ui [data-testid="clinic-dictation-mount"] .clinic-review-view .head-actions > [data-testid="close"] { display: none; }
-#app.v8-ui:has(.clinic-review-view) [data-testid="nav-clinic-new"].top-action { background: var(--surface); border-color: var(--v8-input-line); color: var(--v8-text); }
-#app.v8-ui:has(.clinic-review-view) [data-testid="nav-clinic-new"].top-action:hover { background: var(--v8-s1); }
+.v8-ui#app:has(.clinic-review-view) [data-testid="nav-clinic-new"].top-action { background: var(--surface); border-color: var(--v8-input-line); color: var(--v8-text); }
+.v8-ui#app:has(.clinic-review-view) [data-testid="nav-clinic-new"].top-action:hover { background: var(--v8-s1); }
 .v8-ui .clinic-review-view { overflow-wrap: anywhere; }
 .v8-ui .clinic-review-view :is(.button, summary) { max-inline-size: 100%; white-space: normal; }
 .v8-ui .clinic-review-view :is(.button, summary):not(.primary) { border-color: var(--v8-input-line); }

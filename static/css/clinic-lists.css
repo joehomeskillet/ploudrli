@@ -300,6 +300,10 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
 }
 
 .clinic-worklist-view .worktable .statuscol { width: auto; min-width: 12rem; }
+/* Wide table only: 12rem overruns the 1440px worklist container by 2px. */
+@container (min-width: 1201px) {
+    .v8-ui .clinic-worklist-view .table-container .worktable .statuscol { min-width: calc(12rem - 2px); }
+}
 .v8-ui .clinic-worklist-view .worktable .cl-workflow-status {
     display: inline-block;
     max-width: 14rem;
