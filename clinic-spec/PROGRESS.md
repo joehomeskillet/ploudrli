@@ -1,5 +1,11 @@
 # Fortschritt V4
 
+## Batch 3 – Browserabnahme und Auditkatalog
+
+Die Prüfung T-055 wartet nach der Abmeldung auf das Anmeldedokument und danach auf die Browserbereinigung. Eine verzögert ausgelieferte Anmeldeseite reproduzierte den bisherigen Testfehler. Der [Auditkatalog](../docs/admin-guide/audit-log.md#clinic-events) dokumentiert angenommene Aufnahmen älterer Webrecorder ohne Prüfangaben.
+
+Eine separate Chromium-Probe bestätigt für X4-024 normalisierten Bundle-Text (NFC) und den Erhalt des gültigen Audioankers nach dem erneuten Öffnen. Die Änderung der bisherigen Testannahme steht zur Entscheidung aus.
+
 ## GRK-T-05 – Gesamtkosten prüfen
 
 Für die Kostenplanung eine Kopie der [JSON-Vorlage](supplements/grok-review/planning/tco-inputs.json) bearbeiten. Das Skript liest die Datei und gibt den Bericht als JSON aus. Die Vorlage bleibt unverändert.

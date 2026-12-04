@@ -37,6 +37,7 @@ The allowlist excludes transcripts, summaries, notes, titles, filenames, search 
 | `auth.login.succeeded`, `auth.login.failed`, `auth.login.locked`, `auth.logout`, `auth.password.changed` | Local sign-in, lockout, sign-out and password changes |
 | `recording.content.read` | Dictation content or content-bearing metadata was read; `details.part` identifies detail, review, history, context, audio or summary |
 | `recording.media.played`, `recording.media.downloaded` | Playback or a download through the recording media routes |
+| `recording.upload_without_manifest` | A legacy browser recorder upload was accepted without a client manifest containing the byte count and SHA-256 checksum. The `change` event records the recording ID without event-specific details. |
 | `recording.edited` | Changed field names or workflow steps, not their contents |
 | `recording.archived`, `recording.unarchived` | A recording archive transition, including its rule and scope |
 | `recording.reprocessed`, `recording.job.canceled` | Requested processing or cancellation |
