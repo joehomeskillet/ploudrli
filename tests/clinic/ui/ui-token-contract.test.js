@@ -14,6 +14,7 @@ import {
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const css = fs.readFileSync(path.join(root, 'static/css/styles.css'), 'utf8');
 const source = fs.readFileSync(path.join(root, 'static/js/clinic/tokens.js'), 'utf8');
+const tokensCss = fs.readFileSync(path.join(root, 'static/css/tokens.css'), 'utf8');
 
 function braceBlock(text, startIndex) {
     const open = text.indexOf('{', startIndex);
@@ -46,6 +47,57 @@ function blockDeclaring(selector, prop) {
 
 const lightProps = blockDeclaring(':root', '--bg-pending-light');
 const darkProps = blockDeclaring('.dark', '--bg-pending-light');
+
+function tokenValue(block, name) {
+    const match = block.match(new RegExp(`${name}:\\s*([^;]+);`));
+    return match ? match[1].trim() : null;
+}
+
+describe('overlay geometry and type tokens (tokens.css)', () => {
+    const rootBlock = braceBlock(tokensCss, tokensCss.indexOf(':root'));
+    const darkBlock = braceBlock(tokensCss, tokensCss.indexOf('.dark'));
+
+    it('defines the overlay geometry and type values', () => {
+        const expected = {
+            '--ui-control-min': '44px', '--ui-target-min': '44px', '--ui-touch-min': '48px',
+            '--ui-header-min': '72px', '--ui-row-min': '80px', '--ui-icon-size': '20px',
+            '--ui-border-width': '1px', '--ui-focus-width': '3px', '--ui-focus-offset': '3px',
+            '--ui-read-max': '75ch',
+            '--ui-font-body': '16px', '--ui-font-control': '14px', '--ui-font-meta': '14px',
+            '--ui-font-h1': '28px', '--ui-font-h2': '18px',
+            '--ui-line-body': '1.5', '--ui-line-reading': '1.6', '--ui-line-heading': '1.15',
+            '--ui-line-subheading': '1.333333',
+            '--ui-weight-body': '400', '--ui-weight-medium': '600',
+            '--ui-weight-semibold': '600', '--ui-weight-heading': '600',
+            '--ui-space-10': '40px', '--ui-space-12': '48px', '--ui-space-16': '64px',
+            '--ui-radius-xs': '4px', '--ui-label-min': '12px',
+        };
+        for (const [name, value] of Object.entries(expected)) {
+            expect(tokenValue(rootBlock, name), name).toBe(value);
+        }
+    });
+
+    it('keeps text roles at 14 px or more and weights at 400/600', () => {
+        for (const name of ['--ui-font-body', '--ui-font-control', '--ui-font-meta']) {
+            expect(parseInt(tokenValue(rootBlock, name), 10)).toBeGreaterThanOrEqual(14);
+        }
+        for (const name of ['--ui-weight-medium', '--ui-weight-semibold', '--ui-weight-heading']) {
+            expect(tokenValue(rootBlock, name)).toBe('600');
+        }
+        expect(tokenValue(rootBlock, '--ui-label-min')).toBe('12px');
+    });
+
+    it('keeps brand values and the strong input border in both themes', () => {
+        expect(tokenValue(rootBlock, '--brand-burgundy')).toBe('#7A1C3E');
+        expect(tokenValue(rootBlock, '--brand-primary')).toBe('#1C3D42');
+        expect(tokenValue(rootBlock, '--brand-cream')).toBe('#F7F6F2');
+        expect(tokenValue(rootBlock, '--brand-dark')).toBe('#101C1F');
+        expect(tokenValue(rootBlock, '--brand-accent-darkmode')).toBe('#D18BA3');
+        expect(tokenValue(rootBlock, '--ui-input-border-strong')).toBe('#73898C');
+        expect(tokenValue(darkBlock, '--ui-input-border-strong')).toBe('#CCD8D3');
+        expect(tokenValue(darkBlock, '--brand-accent')).toBe('var(--brand-accent-darkmode)');
+    });
+});
 
 describe('clinic status token contract', () => {
     it('records that no clinic colour palette was decided', () => {
