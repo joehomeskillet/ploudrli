@@ -1954,12 +1954,13 @@ def download_audio(recording_id):
     if not delivery.local_path or not os.path.exists(delivery.local_path):
         return jsonify(api_error('audio_file_not_found')), 404
 
-    return sandbox_media_response(send_file(
+    from src.clinic.media_stream import guard_media_response
+    return sandbox_media_response(guard_media_response(send_file(
         delivery.local_path,
         mimetype=served_media_mime(recording.mime_type or 'audio/mpeg'),
         as_attachment=download,
         download_name=safe_download_name,
-    ))
+    ), current_user.id))
 
 
 # =============================================================================

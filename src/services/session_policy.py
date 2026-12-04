@@ -110,6 +110,21 @@ def idle_timeout_minutes():
         return max(0, int(fallback or 0))
 
 
+def session_limits_expired(authenticated_at: object, last_activity: object, now: int, minutes: int) -> bool:
+    """Whether this browser session is past the absolute or idle limit.
+
+    Shared with an in-flight audio body so the two decisions cannot drift.
+    No write and no sign-out. ``minutes`` is ``idle_timeout_minutes()``.
+    """
+    absolute_expired = (
+        isinstance(authenticated_at, (int, float))
+        and now - authenticated_at >= ABSOLUTE_TIMEOUT_SECONDS)
+    idle_expired = (
+        minutes > 0 and isinstance(last_activity, (int, float))
+        and now - last_activity >= minutes * 60)
+    return absolute_expired or idle_expired
+
+
 def record_media_activity():
     """Record authenticated audio capture or transfer as browser activity."""
     _record_activity(int(time.time()), session.get(LAST_ACTIVITY_KEY))
@@ -131,9 +146,7 @@ def _enforce_idle_timeout():
     authenticated_at = session.get('clinic_reauth_at')
     last = session.get(LAST_ACTIVITY_KEY, authenticated_at)
     minutes = idle_timeout_minutes()
-    absolute_expired = isinstance(authenticated_at, (int, float)) and now - authenticated_at >= ABSOLUTE_TIMEOUT_SECONDS
-    idle_expired = minutes > 0 and isinstance(last, (int, float)) and now - last >= minutes * 60
-    if absolute_expired or idle_expired:
+    if session_limits_expired(authenticated_at, last, now, minutes):
         from src.api.auth import expire_clinic_session
 
         return expire_clinic_session()

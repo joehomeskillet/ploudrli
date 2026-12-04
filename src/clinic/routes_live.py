@@ -491,7 +491,9 @@ def create_blueprint(
             with wave.open(str(path), "rb") as wav:
                 if not wav.getnframes():
                     abort(415)
-            response = send_file(path, mimetype="audio/wav", conditional=True, etag=False)
+            from src.clinic.media_stream import guard_media_response
+            response = guard_media_response(
+                send_file(path, mimetype="audio/wav", conditional=True, etag=False), current_user.id)
         except (wave.Error, EOFError):
             abort(415)
         except (IngestError, OSError):

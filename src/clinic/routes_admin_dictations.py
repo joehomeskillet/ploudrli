@@ -94,7 +94,10 @@ def audio(dictation_ref):
         path = dictation_playback.ensure_playback(delivery.local_path)
         if path:
             serve_mime = dictation_playback.PLAYBACK_MIME
-        response = sandbox_media_response(send_file(path or delivery.local_path, mimetype=serve_mime, conditional=True))
+        from src.clinic.media_stream import guard_media_response
+        response = sandbox_media_response(guard_media_response(
+            send_file(path or delivery.local_path, mimetype=serve_mime, conditional=True),
+            current_user.id))
         response.headers['Cache-Control'] = 'no-store'
         return response
     except Exception as exc:  # noqa: BLE001
