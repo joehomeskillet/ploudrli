@@ -166,7 +166,7 @@ class FakePage:
         if name == "Zur Aufnahme":
             show = phone and route == "#/aufnahmen"
             return _Locator(self, visible=show)
-        if name == "Aufnahme starten":
+        if name == ("Aufnahme starten" if route == "#/neu" else "Neue Aufnahme"):
             hidden = (route, phone) in self.hide_primary
             return _Locator(self, visible=not hidden and not (route == "#/arbeitsliste" and self.typist))
         if name == "Aufnahmen" and role == "button":

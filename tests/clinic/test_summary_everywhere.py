@@ -100,7 +100,7 @@ MOUNT_SAVED = """async (responses) => {
         template: `<section class="clinic-recording-view ploudrli-recorder v8-page"><div class="recorder-complete"><h1>Aufnahme gespeichert</h1>
                    <SavedSummary :client="client" dictation-id="dict-1" />
                    <div class="recorder-complete-actions">
-                     <button type="button" class="button recorder-primary">Weitere Aufnahme starten</button>
+                     <button type="button" class="button recorder-primary">Weitere Aufnahme vorbereiten</button>
                    </div></div></section>` }));
     app.mount(host);
     window.savedFixture = { calls, unmount: () => app.unmount() };
@@ -172,7 +172,7 @@ def test_phone_saved_screen_waits_for_summary_then_shows_it(live_server):
             page.evaluate(MOUNT_SAVED, [WAITING, QUEUED, READY])
             card = page.get_by_test_id('saved-summary')
             expect(card.get_by_role('status')).to_have_text('Zusammenfassung wird erstellt …')
-            expect(page.get_by_role('button', name='Weitere Aufnahme starten')).to_be_visible()
+            expect(page.get_by_role('button', name='Weitere Aufnahme vorbereiten')).to_be_visible()
             page.clock.run_for(4100)
             expect(card.get_by_role('status')).to_have_text('Zusammenfassung wird erstellt …')
             page.clock.run_for(4100)
@@ -185,7 +185,7 @@ def test_phone_saved_screen_waits_for_summary_then_shows_it(live_server):
             page.clock.run_for(20_000)
             assert page.evaluate('window.savedFixture.calls') == ['/dictations/dict-1/summary'] * 3
             assert card.evaluate('e => e.getBoundingClientRect().right <= innerWidth && e.scrollWidth <= e.clientWidth')
-            assert page.get_by_role('button', name='Weitere Aufnahme starten').evaluate(
+            assert page.get_by_role('button', name='Weitere Aufnahme vorbereiten').evaluate(
                 'e => e.getBoundingClientRect().height >= 48')
             SHOTS.mkdir(parents=True, exist_ok=True)
             for width, height, font, name in (
@@ -226,7 +226,7 @@ def test_phone_saved_screen_without_summary_stays_calm(live_server, response, sh
         try:
             page = _phone(browser, base)
             page.evaluate(MOUNT_SAVED, [response])
-            expect(page.get_by_role('button', name='Weitere Aufnahme starten')).to_be_visible()
+            expect(page.get_by_role('button', name='Weitere Aufnahme vorbereiten')).to_be_visible()
             page.clock.run_for(60_000)
             card = page.get_by_test_id('saved-summary')
             if shown == 'failed':

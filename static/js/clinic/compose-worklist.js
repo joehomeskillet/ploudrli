@@ -32,7 +32,9 @@ import { createHistoryComponent, isHistoryShortcut } from './history-ui.js';
 import { createLeaseController, createLeaseStatusComponent } from './lease-ui.js';
 import { AssignmentPanel } from './assign-ui.js';
 import { MetadataEdit } from './metadata-edit-ui.js';
-import { formatTime, groupByDay, zurichToday } from './recordings-ui.js';
+import { formatTime, groupByDay, statusTone, zurichToday } from './recordings-ui.js';
+
+export { statusTone };
 
 export const COMPOSE_WORKLIST_VERSION = 1;
 
@@ -107,7 +109,8 @@ export const HOSTED_CSS = [
     '.v8-ui .clinic-worklist-view .worktable :is(.cl-preview,.cl-id-disclosure>summary){display:inline-flex;align-items:center;justify-content:center;min-width:48px;color:var(--v8-text-2);font-size:var(--fs-meta);font-weight:600}',
     '.v8-ui .clinic-worklist-view .worktable .cl-id-disclosure>summary{list-style:none;line-height:1.3}',
     '.v8-ui .clinic-worklist-view .worktable .cl-id-disclosure>summary::-webkit-details-marker{display:none}',
-    '.v8-ui .clinic-worklist-view .worktable .cl-row-actions{display:flex;align-items:flex-start;flex-wrap:wrap;gap:var(--sp-2)}',
+    '.v8-ui .clinic-worklist-view .worktable .titlecell{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--sp-2)}',
+    '.v8-ui .clinic-worklist-view .worktable .cl-row-actions{grid-column:1/-1;display:flex;align-items:flex-start;flex-wrap:wrap;gap:var(--sp-2)}',
     '.v8-ui .clinic-worklist-view .worktable .cl-row-actions .cl-id-disclosure[open]{flex-basis:100%}',
     '.v8-ui .clinic-worklist-view .worktable :is([data-row],.cl-open-title,.cl-preview,.cl-id-disclosure>summary):focus-visible{outline:2px solid var(--v8-text);outline-offset:-2px}',
     '.v8-ui .clinic-worklist-view .worktable td.cl-scoped-metadata{white-space:pre-wrap;overflow-wrap:break-word}',
@@ -116,13 +119,22 @@ export const HOSTED_CSS = [
     '@container (min-width:1201px){',
     '  .v8-ui .clinic-worklist-view .worktable{table-layout:auto;min-width:var(--worklist-xml-width, 0px)}',
     '  .v8-ui .clinic-worklist-view .worktable :is(th,td){padding-inline:var(--sp-1)}',
+    '  .v8-ui .clinic-worklist-view .worktable td{padding-block:var(--sp-2)}',
     '  .v8-ui .clinic-worklist-view .worktable th:not(.check){width:auto;white-space:normal}',
-    '  .v8-ui .clinic-worklist-view .worktable th.titlecol{width:auto;min-width:12rem}',
+    '  .v8-ui .clinic-worklist-view .worktable th.titlecol{width:auto;min-width:19rem}',
+    '  .v8-ui .clinic-worklist-view .table-container .worktable .statuscol{min-width:7rem}',
     '  .v8-ui .clinic-worklist-view .worktable th.cl-scoped-metadata{min-width:0}',
     '  .v8-ui .clinic-worklist-view .worktable :is(th.dictatorcol,th.poolcol){white-space:nowrap}',
+    '  .v8-ui .clinic-worklist-view .worktable .titlecell:not(:has(.cl-id-disclosure[open])){grid-template-columns:auto minmax(0,1fr) max-content}',
+    '  .v8-ui .clinic-worklist-view .worktable .titlecell:not(:has(.cl-id-disclosure[open])) .cl-row-actions{grid-column:auto;display:grid;gap:var(--sp-1);justify-items:start;align-self:start}',
+    '  .v8-ui .clinic-worklist-view .worktable:has(th.sourcecol) .titlecell{grid-template-columns:minmax(0,1fr)}',
+    '  .v8-ui .clinic-worklist-view .worktable:has(th.sourcecol) .titlecell:not(:has(.cl-id-disclosure[open])){grid-template-columns:minmax(0,1fr) max-content}',
+    '  .v8-ui .clinic-worklist-view .worktable:has(th.sourcecol) .titlecell .mini-rec{display:none}',
+    '  .v8-ui .clinic-worklist-view .worktable .cl-open-title strong{white-space:normal;overflow-wrap:anywhere}',
     '  .v8-ui .clinic-worklist-view .worktable .cl-row-reference{white-space:normal;overflow-wrap:anywhere}',
     '  .v8-ui .clinic-worklist-view .worktable td[data-label]{white-space:normal}',
-    '  .v8-ui .clinic-worklist-view .worktable :is(td[data-label="Diktiert von"],td[data-label="Zuständig"],td[data-label="Übernommen von"],td[data-label="Zugewiesen an"]){overflow-wrap:normal}',
+    '  .v8-ui .clinic-worklist-view .worktable :is(td[data-label="Übernommen von"],td[data-label="Zugewiesen an"]){overflow-wrap:normal}',
+    '  .v8-ui .clinic-worklist-view .worktable td[data-label="Zuständig"]{min-width:11ch;overflow-wrap:anywhere}',
     '  .v8-ui .clinic-worklist-view .worktable :is(td[data-label="Diktiert von"],td[data-label="Dauer"],td[data-label="Erstellt"],td[data-label="Fällig bis"]){white-space:nowrap;overflow-wrap:normal}',
     '}',
     '.v8-ui .clinic-metadata-dialog{background:var(--surface)}',
@@ -304,14 +316,6 @@ export function statusBucket(status) {
     if (WORKING_STATUSES.includes(key)) return 'working';
     if (DONE_STATUSES.includes(key)) return 'done';
     return 'open';
-}
-
-/** Pill colour class of the V8 status pill (neu, in-arbeit, wartet, erledigt). */
-export function statusTone(status) {
-    const key = String(status || '').trim().toLowerCase();
-    if (key === 'abzunehmen') return 'wartet';
-    const bucket = statusBucket(key);
-    return bucket === 'done' ? 'erledigt' : bucket === 'working' ? 'in-arbeit' : 'neu';
 }
 
 /** Per-bucket counts of the loaded rows. */
@@ -1318,7 +1322,7 @@ export const WorklistView = {
       <button type="button" class="btn btn--quiet cl-load-action" @click="$emit('show-worklist')">Alle Einträge anzeigen</button>
     </div>
     <a v-else-if="!caseView && currentUser.role !== 'typist'" href="/#/neu" data-testid="start-recording" class="button" :class="{ primary: !c.loadFailed.value && !c.previewId.value }">
-      <i class="fa-solid fa-microphone" aria-hidden="true"></i> Aufnahme starten
+      <i class="fa-solid fa-microphone" aria-hidden="true"></i> Neue Aufnahme
     </a>
   </div>
   <div v-if="c.loadFailed.value" class="note burgundy cl-load-error" data-testid="load-error">
@@ -1468,18 +1472,18 @@ export const WorklistView = {
                           </small>
                           <span v-if="c.badge(item.row).processing" class="cl-processing">Spracherkennung: {{ c.badge(item.row).processing }}</span>
                         </div>
-                      </div>
-                      <div class="cl-row-actions">
-                        <button type="button" class="cl-preview" data-testid="preview-row" :aria-label="'Vorschau: ' + c.dictationLabel(item.row)"
-                                :aria-expanded="c.previewId.value === c.key(item.row)" @click.stop="c.select(item.row)">Vorschau</button>
-                        <details v-if="c.key(item.row)" class="cl-id-disclosure" @click.stop @keydown.stop
-                                 @keydown.esc.prevent="$event.currentTarget.open = false; $event.currentTarget.querySelector('summary').focus()">
-                          <summary :aria-label="'Kennung anzeigen: ' + c.referenceLabel(item.row)">Kennung</summary>
-                          <label class="cl-id-value">Vollständige Diktatkennung
-                            <textarea readonly rows="2" :value="c.key(item.row)" @focus="$event.target.select()" aria-label="Vollständige Diktatkennung"></textarea>
-                            <span>Zum Kopieren markieren.</span>
-                          </label>
-                        </details>
+                        <div class="cl-row-actions">
+                          <button type="button" class="cl-preview" data-testid="preview-row" :aria-label="'Vorschau: ' + c.dictationLabel(item.row)"
+                                  :aria-expanded="c.previewId.value === c.key(item.row)" @click.stop="c.select(item.row)">Vorschau</button>
+                          <details v-if="c.key(item.row)" class="cl-id-disclosure" @click.stop @keydown.stop
+                                   @keydown.esc.prevent="$event.currentTarget.open = false; $event.currentTarget.querySelector('summary').focus()">
+                            <summary :aria-label="'Kennung anzeigen: ' + c.referenceLabel(item.row)">Kennung</summary>
+                            <label class="cl-id-value">Vollständige Diktatkennung
+                              <textarea readonly rows="2" :value="c.key(item.row)" @focus="$event.target.select()" aria-label="Vollständige Diktatkennung"></textarea>
+                              <span>Zum Kopieren markieren.</span>
+                            </label>
+                          </details>
+                        </div>
                       </div>
                     </td>
                     <td v-for="col in c.scopedMetadataColumns" :key="col.key" :data-label="col.label" class="cl-scoped-metadata"

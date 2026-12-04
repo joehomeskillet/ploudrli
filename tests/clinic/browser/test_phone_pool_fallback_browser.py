@@ -1,7 +1,7 @@
 """FX-PHONE-FALLBACK: a phone report without a stored default goes to the author-pool route.
 
 Without any route the phone keeps the report as a draft and the hint stays until the author taps
-«Weitere Aufnahme starten» (persona finding B3).
+«Weitere Aufnahme vorbereiten» (persona finding B3).
 """
 
 import os
@@ -97,6 +97,7 @@ def test_saved_summary_scrolls_before_next_recording(browser, tmp_path, size, ro
             card = page.get_by_test_id("saved-summary")
             expect(card.get_by_role("heading", name="Gespräch")).to_be_visible()
             another = page.get_by_test_id("another")
+            expect(another).to_have_accessible_name("Weitere Aufnahme vorbereiten")
             expect(another).to_be_enabled()
 
             first = card.get_by_text("Absatz 1.", exact=False)
@@ -121,7 +122,9 @@ def test_saved_summary_scrolls_before_next_recording(browser, tmp_path, size, ro
             another.focus()
             assert another.evaluate("el => getComputedStyle(el).outlineStyle !== 'none'")
             another.click()
-            expect(page.get_by_test_id("rec-begin")).to_be_enabled()
+            begin = page.get_by_test_id("rec-begin")
+            expect(begin).to_be_enabled()
+            expect(begin).to_have_accessible_name("Aufnahme starten")
 
 
 @pytest.mark.parametrize("summary", [None, "### Anlass\n\nSynthetischer Termin."], ids=["empty", "partial"])
@@ -213,7 +216,7 @@ def test_phone_without_route_keeps_draft_hint_until_tapped(browser, tmp_path, th
 
 
 # C8-M38, owner Q-PC-AUTOSEND: on the PC a Bericht behaves like on the phone (was: no destination
-# hint on the desktop, sending in the editor). The result stays until «Weitere Aufnahme starten».
+# hint on the desktop, sending in the editor). The result stays until «Weitere Aufnahme vorbereiten».
 @pytest.mark.parametrize("size", ("1440x900", "1280x720"))
 @pytest.mark.parametrize("theme", support.THEMES)
 def test_desktop_report_sends_automatically_and_stays(browser, tmp_path, size, theme):

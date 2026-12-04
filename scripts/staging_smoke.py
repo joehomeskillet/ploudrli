@@ -38,8 +38,8 @@ PHONE_DESKTOP_HINT = {
 }
 DESKTOP_HINT_TEXT = "Diese Seite ist nur am Computer verfügbar."
 PRIMARY = {
-    "#/aufnahmen": "Aufnahme starten",
-    "#/arbeitsliste": "Aufnahme starten",
+    "#/aufnahmen": "Neue Aufnahme",
+    "#/arbeitsliste": "Neue Aufnahme",
     "#/neu": "Aufnahme starten",
 }
 # In-view hints that appear after the app overlay is gone. A screenshot taken

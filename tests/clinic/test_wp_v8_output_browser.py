@@ -250,6 +250,51 @@ def _capture_template_step(page: Page, row: Locator, dest: Path | None, state: s
         preview.close()
 
 
+@pytest.mark.parametrize('theme', ('light', 'dark'))
+def test_released_batch_output_action_has_contrast(output_scene, theme):
+    base, did, inspector = output_scene
+    with inspector.app_context():
+        dic = db.session.get(ClinicDictation, did)
+        _release_dictation(dic, current_revision(dic))
+
+    with sync_playwright() as playwright, mount._launch(playwright) as browser:
+        page = mount._login(browser, base, AUTHOR)
+        page.emulate_media(color_scheme=theme)
+        page.evaluate("""theme => {
+            document.documentElement.classList.toggle('dark', theme === 'dark');
+            document.documentElement.dataset.theme = theme;
+        }""", theme)
+        output = _open_output(page, did)
+        batch = output.get_by_role('button', name='Ausgewählte ausgeben')
+        expect(batch).to_be_disabled()
+        output.locator('[data-target=txt]').get_by_role('checkbox').check()
+        expect(batch).to_be_enabled()
+        styles = output.evaluate("""root => {
+            const probe = root.appendChild(document.createElement('span'));
+            probe.style.backgroundColor = 'var(--brand-accent)';
+            const accent = getComputedStyle(probe).backgroundColor;
+            probe.remove();
+            const buttons = [...root.querySelectorAll('button, a.button')];
+            return buttons.filter(button => button.getClientRects().length && !button.disabled)
+                .map(button => {
+                    const style = getComputedStyle(button);
+                    return {text: button.textContent.trim(), fg: style.color, bg: style.backgroundColor, accent};
+                });
+        }""")
+        batch_style = next(style for style in styles if style['text'] == 'Ausgewählte ausgeben')
+
+        def luminance(rgb):
+            channels = [int(value) / 255 for value in re.findall(r'\d+', rgb)[:3]]
+            linear = [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in channels]
+            return sum(value * weight for value, weight in zip(linear, (0.2126, 0.7152, 0.0722)))
+
+        dark, light = sorted(luminance(batch_style[key]) for key in ('fg', 'bg'))
+        ratio = (light + 0.05) / (dark + 0.05)
+        print(f'{theme}: {batch_style["fg"]} on {batch_style["bg"]}, contrast {ratio:.2f}:1')
+        assert ratio >= 4.5, batch_style
+        assert [style['text'] for style in styles if style['bg'] == style['accent']] == ['Ausgewählte ausgeben']
+
+
 def test_p16_template_mode_prepares_distinct_downloads_and_explains_missing_mark(output_scene):
     base, did, inspector = output_scene
     artifacts = Path(path) if (path := os.environ.get('WG_EXPORT_ARTIFACTS_DIR')) else None

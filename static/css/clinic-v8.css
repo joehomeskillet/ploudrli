@@ -657,6 +657,19 @@
 .v8-ui .primary:hover{background:var(--v8-accent-hover)}
 .v8-ui .secondary{background:var(--surface);color:var(--v8-text-2);border:1px solid var(--line);border-radius:var(--ui-radius-sm);padding:9px 11px;font-weight:var(--ui-weight-semibold);font-size:var(--ui-font-meta)}
 .v8-ui .secondary:hover{background:var(--v8-s1)}
+.v8-ui .clinic-output-view .out-batch-action {
+    min-height: var(--ui-touch-min);
+    padding-inline: var(--sp-3);
+}
+.v8-ui .clinic-output-view :is(.primary, .out-clipboard-primary > button:first-child) {
+    background: var(--brand-accent);
+    border-color: var(--brand-accent);
+    color: var(--ui-on-accent);
+}
+.v8-ui .clinic-output-view :is(.primary, .out-clipboard-primary > button:first-child):hover:not(:disabled) {
+    background: var(--v8-accent-hover);
+    color: var(--ui-on-accent);
+}
 :where(.v8-ui) :where(.v8-page *,.v8-chrome *):is(.empty,.v8-empty){min-height:355px;display:flex;align-items:center;justify-content:center;padding:30px;flex-direction:column;text-align:center;font-size:var(--ui-font-control);color:var(--v8-text-2)}
 .v8-ui .empty-icon{height:57px;width:57px;border-radius:var(--ui-radius-md);background:var(--v8-s2);display:grid;place-items:center;color:var(--v8-muted);font-size:26px;margin-bottom:12px}
 :where(.v8-ui) :where(.v8-page *,.v8-chrome *):is(.empty,.v8-empty) h2{font-size:var(--ui-font-h2);color:var(--v8-text);margin:0 0 5px}

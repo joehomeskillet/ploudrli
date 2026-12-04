@@ -765,6 +765,7 @@ export const OutputView = {
         c.load();
         const tagClass = (r) => TAG_CLASS[r && r.tone] || '';
         const primaryTemplateFormat = () => {
+            if (c.selected.value.length) return null;
             const chosen = c.targets.value.filter((t) => t.available && c.selectedTemplates.value[t.id]);
             return chosen.length === 1 ? chosen[0].id : null;
         };
@@ -803,11 +804,8 @@ export const OutputView = {
           <p>{{ TEXT.workingCopyHint }}</p>
         </div>
         <p v-else class="text-status">{{ c.clipboardTarget.value.label || TEXT.releasedCopy }}</p>
-        <ClipboardCopy class="actions [&>button]:min-h-12 [&>button]:min-w-12
-                              [&>button:first-child]:!bg-brand-primary [&>button:first-child]:!text-brand-canvas
-                              dark:[&>button:first-child]:!bg-brand-accent-darkmode
-                              [&>button:first-child:hover:not(:disabled)]:brightness-110
-                              [&>button:first-child:active:not(:disabled)]:brightness-90"
+        <ClipboardCopy class="actions [&>button]:min-h-12 [&>button]:min-w-12"
+                       :class="{ 'out-clipboard-primary': !c.selected.value.length && !primaryTemplateFormat() }"
                        :key="JSON.stringify([c.clipboardTarget.value.revisionId, c.clipboardTarget.value.binding])"
                        :client="client" :dictation-id="dictationId"
                        :revision-id="c.clipboardTarget.value.revisionId" :binding="c.clipboardTarget.value.binding" />
@@ -851,7 +849,7 @@ export const OutputView = {
           </label>
         </div>
         <div v-if="c.releasedRevisionId.value && c.targets.value.some((t) => t.channel === 'file')" class="actions" style="margin-top: var(--sp-3)">
-          <button type="button" :class="primaryTemplateFormat() ? 'secondary' : 'primary'" style="min-height: 48px; padding-inline: var(--sp-3)" :disabled="!c.selected.value.length || c.exportingSelected.value" @click="c.exportSelected()">{{ TEXT.exportSelected }}</button>
+          <button type="button" class="out-batch-action" :class="c.selected.value.length ? 'primary' : 'secondary'" :disabled="!c.selected.value.length || c.exportingSelected.value" @click="c.exportSelected()">{{ TEXT.exportSelected }}</button>
           <button type="button" class="secondary" style="min-height: 48px; padding-inline: var(--sp-3)" :disabled="!c.preferences.value || c.savingDefaults.value" @click="c.saveDefaults()">{{ TEXT.saveDefaults }}</button>
         </div>
         <p v-if="c.releasedRevisionId.value && c.preferenceNotice.value" class="text-status" role="status">{{ c.preferenceNotice.value }}</p>
