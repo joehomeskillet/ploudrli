@@ -341,8 +341,9 @@ def test_sent_report_cards_without_taking_lease(browser, sent_app):
                     download_button.click()
                 assert event.value.path().read_text() == 'Anamnese Husten seit drei Tagen.'
                 expect(text.get_by_role('status')).to_have_text('Der Text wurde als Datei bereitgestellt.')
-                details.get_by_role('button', name='Diktatdetails', exact=True).click()
-                expect(details.get_by_test_id('metadata').get_by_role('heading')).to_be_focused()
+                # Persona f1-03: no second «Diktatdetails» button that only scrolled to the metadata.
+                expect(details.get_by_role('button', name='Diktatdetails', exact=True)).to_have_count(0)
+                expect(details.get_by_test_id('metadata').get_by_role('heading', name='Metadaten')).to_be_visible()
                 expect(page).to_have_url(base + '/#/diktat/details')
                 assert page.request.get(path + '/leases').json() == lease
                 assert not writes

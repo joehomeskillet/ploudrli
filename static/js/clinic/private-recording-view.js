@@ -149,7 +149,8 @@ export const PrivateRecordingView = {
     setup(props, { emit }) {
         const V = window.Vue;
         const state = V.reactive({ detail: null, audio: null, text: '', processing: false,
-            protected: false, loading: true, error: '', starting: false, startError: '', trashing: false, trashError: '', hasDocument: false });
+            protected: false, loading: true, error: '', starting: false, startError: '', trashing: false, trashError: '',
+            hasDocument: false, exportsShown: false });
         const controller = createPrivateRecordingController({ client: props.client, dictationId: props.dictationId,
             userId: props.currentUser.id, state });
         const type = V.computed(() => RECORDING_TYPES[state.detail?.recording_type]);
@@ -218,16 +219,24 @@ export const PrivateRecordingView = {
                 </template>
                 <p v-if="state.processing" class="hint">${BACKGROUND_TRANSCRIPTION_HINT}</p>
                 <p v-if="state.startError && !state.text && !state.processing" role="alert">{{ state.startError }}</p>
-                <button class="button !min-h-12" :class="{ primary: !state.hasDocument }" type="button" :disabled="!state.text"
-                        aria-describedby="private-download-hint" data-testid="private-text-download"
-                        @click="controller.download()">Text herunterladen</button>
-                <p id="private-download-hint" class="hint">Erstellt eine Datei auf diesem Gerät.<template v-if="!state.text"> Der Download wird verfügbar, sobald Text vorliegt.</template></p>
+                <!-- Persona f1-08: with a saved document, «Text herunterladen» sits under «Weitere Formate» next to Word. -->
+                <template v-if="!state.exportsShown">
+                  <button class="button !min-h-12" :class="{ primary: !state.hasDocument }" type="button" :disabled="!state.text"
+                          aria-describedby="private-download-hint" data-testid="private-text-download"
+                          @click="controller.download()">Text herunterladen</button>
+                  <p id="private-download-hint" class="hint">Erstellt eine Datei auf diesem Gerät.<template v-if="!state.text"> Der Download wird verfügbar, sobald Text vorliegt.</template></p>
+                </template>
               </section>
               <DictationSummary v-if="state.text" :client="client" :dictation-id="dictationId" expanded />
             </div>
             <DictationDocument ref="doc" class="min-w-0" :client="client" :dictation-id="dictationId"
                                :recording-type="state.detail.recording_type" :recording-time="state.detail.recording_time"
-                               @has-document="state.hasDocument = $event" />
+                               @has-document="state.hasDocument = $event" @exports-shown="state.exportsShown = $event">
+              <template #more-formats>
+                <button v-if="state.text" class="button !min-h-12" type="button" data-testid="private-text-download"
+                        @click="controller.download()">Text herunterladen</button>
+              </template>
+            </DictationDocument>
           </div>
           <button class="button !min-h-12" type="button" :disabled="state.starting || state.trashing"
                   @click="trash">Aufnahme löschen</button>

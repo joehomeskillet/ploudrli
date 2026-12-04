@@ -157,6 +157,10 @@ export const TEXT = Object.freeze({
     ctxAssignment: 'Zuständigkeit und Übernahme',
     ctxMarks: 'Prüfmarken und Hinweise',
     ctxOptions: 'Diktatdetails und Wiedergabeoptionen',
+    // Visible short texts of the context buttons (persona f1-04); each is the start of the full name above.
+    ctxAssignmentShort: 'Zuständigkeit',
+    ctxMarksShort: 'Prüfmarken',
+    ctxOptionsShort: 'Diktatdetails',
     closeContext: 'Kontext schliessen',
     ctxClosed: 'Kontextbereich',
     find: 'Im Text suchen',
@@ -1455,6 +1459,8 @@ const LOCAL_CSS = `
 .v8-ui .editor-page .correction-vocabulary .button{min-height:48px}
 .v8-ui .editor-page :is(.context-tools,.player-controls,.word-sync-controls) .icon-button:not(:hover):not([aria-pressed=true]):not([aria-expanded=true]){background:var(--surface);border-color:var(--line)}
 .v8-ui .editor-page :is(.context-tools,.player-controls,.word-sync-controls) .icon-button:is(:hover,[aria-expanded=true]):not([aria-pressed=true]){background:var(--v8-s2);border-color:var(--line)}
+.v8-ui .editor-page .context-tools{flex-wrap:wrap;justify-content:flex-end;gap:var(--ui-space-2)}
+.v8-ui .editor-page .context-tools .icon-button{width:auto;padding-inline:var(--ui-space-3);gap:var(--ui-space-2);font-size:var(--ui-font-control);font-weight:var(--ui-weight-semibold);color:var(--v8-text);white-space:nowrap}
 .v8-ui .editor-page .compact-player select{appearance:auto}
 .v8-ui .correction-audio-panel {margin:16px 0;border-block:1px solid var(--line);padding-block:12px}
 .v8-ui .audio-edit-fields {display:grid;gap:14px;margin-top:12px}
@@ -2521,19 +2527,19 @@ export const CorrectionBody = {
       <div class="context-tools">
         <span class="tool-wrap" v-tip="{ label: TEXT.ctxAssignment }">
           <button type="button" class="icon-button" :style="FOCUS" :disabled="!ready" :aria-label="TEXT.ctxAssignment" :aria-expanded="String(drawer === 'assignment')"
-                  aria-haspopup="dialog" aria-controls="ccv-drawer" data-context-toggle="assignment" @click="toggleDrawer('assignment', $event.currentTarget)"><UiIcon name="users" /></button>
+                  aria-haspopup="dialog" aria-controls="ccv-drawer" data-context-toggle="assignment" @click="toggleDrawer('assignment', $event.currentTarget)"><UiIcon name="users" /><span>{{ TEXT.ctxAssignmentShort }}</span></button>
         </span>
         <span class="tool-wrap" v-tip="{ label: TEXT.ctxMarks }">
           <button type="button" class="icon-button" :style="FOCUS" :disabled="!ready" :aria-label="TEXT.ctxMarks" :aria-expanded="String(drawer === 'marks')"
-                  aria-haspopup="dialog" aria-controls="ccv-drawer" data-context-toggle="marks" @click="toggleDrawer('marks', $event.currentTarget)"><UiIcon name="marker" /></button>
+                  aria-haspopup="dialog" aria-controls="ccv-drawer" data-context-toggle="marks" @click="toggleDrawer('marks', $event.currentTarget)"><UiIcon name="marker" /><span>{{ TEXT.ctxMarksShort }}</span></button>
         </span>
         <span class="tool-wrap" v-tip="{ label: TEXT.ctxOptions }">
           <button type="button" class="icon-button" :style="FOCUS" :disabled="!ready" :aria-label="TEXT.ctxOptions" :aria-expanded="String(drawer === 'options')"
-                  aria-haspopup="dialog" aria-controls="ccv-drawer" data-context-toggle="options" @click="toggleDrawer('options', $event.currentTarget)"><UiIcon name="settings" /></button>
+                  aria-haspopup="dialog" aria-controls="ccv-drawer" data-context-toggle="options" @click="toggleDrawer('options', $event.currentTarget)"><UiIcon name="settings" /><span>{{ TEXT.ctxOptionsShort }}</span></button>
         </span>
         <span class="tool-wrap" v-tip="{ label: TEXT.reload }">
           <button type="button" class="icon-button" :style="FOCUS" :disabled="loading || reloadBusy || Boolean(fileAction)" :aria-label="TEXT.reload"
-                  data-testid="reload" @click="requestReload"><UiIcon name="refresh" /></button>
+                  data-testid="reload" @click="requestReload"><UiIcon name="refresh" /><span>{{ TEXT.reload }}</span></button>
         </span>
       </div>
     </div>
