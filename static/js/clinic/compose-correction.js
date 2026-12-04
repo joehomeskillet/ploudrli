@@ -99,7 +99,10 @@ export function resolveClinicOpenTarget(payload, context) {
         && !(ctx.view === 'clinic-recording' && isAuthor)) {
         return { surface: 'details', dictationId: id, openMode: null };
     }
-    return { surface: 'correction', dictationId: id, openMode: typistOpenMode(payload, mode) };
+    const openMode = typistOpenMode(payload, mode);
+    // Keep correction tools available after an explicit lease acquisition.
+    return { surface: 'correction', dictationId: id,
+        openMode: openMode === 'correction' && payload.readOnly === true ? 'correction-read' : openMode };
 }
 
 function typistOpenMode(payload, mode) {
@@ -1503,6 +1506,7 @@ const LOCAL_CSS = `
 .v8-ui .editor-page .shortcut-list dd{min-width:0}
 .v8-ui .editor-page .shortcut-popover .popover-heading button{min-width:var(--ui-touch-min);min-height:var(--ui-touch-min)}
 .v8-ui .editor-page .live-inline-status .button{min-height:32px;padding:5px var(--ui-space-3);font-size:var(--ui-label-min)}
+.v8-ui .editor-page .live-inline-status :is([data-action="acquire"],[data-testid="take-and-write"]){font-size:var(--ui-font-control-scalable)}
 .v8-ui .editor-page .vocab-hint{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ui-space-2);padding:var(--ui-space-2) var(--ui-space-4);border-bottom:1px solid var(--line);background:var(--surface);color:var(--v8-text);font-size:var(--ui-font-control-scalable)}
 .v8-ui .editor-page .vocab-hint .button{min-height:var(--ui-touch-min);min-width:var(--ui-touch-min);border-color:var(--ui-input-border-strong);font-size:inherit}
 .v8-ui .editor-page .vocab-hint .button:focus-visible{outline:var(--ui-focus-width) solid var(--ui-focus);outline-offset:var(--ui-focus-offset)}

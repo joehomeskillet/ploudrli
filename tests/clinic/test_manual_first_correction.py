@@ -291,6 +291,8 @@ def test_signed_in_owner_types_saves_and_reopens(manual_server):
             _open_from_worklist(page, base)
             text = page.locator('[data-testid=text]')
             expect(text).to_have_value('')
+            expect(text).not_to_be_editable()
+            page.get_by_role('button', name='Übernehmen und bearbeiten', exact=True).click()
             expect(text).to_be_editable()
             _asr_wait_artifacts(page, 'baseline')
             text.press_sequentially(TEXT)

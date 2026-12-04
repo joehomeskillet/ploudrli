@@ -77,14 +77,14 @@ describe('worklist open event', () => {
         expect(WorklistView.template).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     });
 
-    it('Enter on a row opens it with the dictation id and a typist mode', async () => {
+    it('Enter on a row opens it with the dictation id and read-only typist mode', async () => {
         const { c, onOpen } = await started([row('1'), row('2')], 'typist');
         const ev = enter();
         c.onRowKey(ev, c.worklist.rows.value[1]);
         expect(ev.preventDefault).toHaveBeenCalled();
         expect(c.previewId.value).toBeNull();
         expect(onOpen).toHaveBeenCalledTimes(1);
-        expect(onOpen).toHaveBeenCalledWith({ dictationId: '2', mode: 'player' });
+        expect(onOpen).toHaveBeenCalledWith({ dictationId: '2', mode: 'player', readOnly: true });
         c.dispose();
     });
 
@@ -92,7 +92,7 @@ describe('worklist open event', () => {
         const { c, onOpen } = await started([row('1', { status: 'korrektur' })], 'staff');
         expect(c.open(c.worklist.rows.value[0])).toBe(true);
         expect(c.previewId.value).toBeNull();
-        expect(onOpen).toHaveBeenCalledWith({ dictationId: '1', mode: 'correction' });
+        expect(onOpen).toHaveBeenCalledWith({ dictationId: '1', mode: 'correction', readOnly: true });
         c.dispose();
     });
 
@@ -103,7 +103,7 @@ describe('worklist open event', () => {
         expect(c.selectedId.value).toBe('1');
         expect(c.previewId.value).toBe('2');
         expect(onOpen).toHaveBeenCalledOnce();
-        expect(onOpen).toHaveBeenCalledWith({ dictationId: '1', mode: 'player' });
+        expect(onOpen).toHaveBeenCalledWith({ dictationId: '1', mode: 'player', readOnly: true });
         c.dispose();
     });
 
@@ -119,7 +119,7 @@ describe('worklist open event', () => {
     it('opens a document in the correction editor even when queued for typing', async () => {
         const { c, onOpen } = await started([row('1', { open_mode: 'player', source_kind: 'document' })], 'typist');
         c.open(c.worklist.rows.value[0]);
-        expect(onOpen).toHaveBeenCalledWith({ dictationId: '1', mode: 'correction' });
+        expect(onOpen).toHaveBeenCalledWith({ dictationId: '1', mode: 'correction', readOnly: true });
         c.dispose();
     });
 
@@ -128,20 +128,20 @@ describe('worklist open event', () => {
         author.c.open(author.c.worklist.rows.value[0]);
         author.c.open(author.c.worklist.rows.value[1]);
         expect(author.onOpen.mock.calls.map((x) => x[0])).toEqual([
-            { dictationId: '1', mode: 'author_case', author_user_id: 7 },
-            { dictationId: '2', mode: 'custom_mode' },
+            { dictationId: '1', mode: 'author_case', author_user_id: 7, readOnly: true },
+            { dictationId: '2', mode: 'custom_mode', readOnly: true },
         ]);
         author.c.dispose();
         const typist = await started([row('3', { open_mode: 'custom_mode' })], 'typist');
         typist.c.open(typist.c.worklist.rows.value[0]);
-        expect(typist.onOpen).toHaveBeenCalledWith({ dictationId: '3', mode: 'custom_mode' });
+        expect(typist.onOpen).toHaveBeenCalledWith({ dictationId: '3', mode: 'custom_mode', readOnly: true });
         typist.c.dispose();
     });
 
     it('emits the owner when the server identifies an own case in a typist worklist', async () => {
         const { c, onOpen } = await started([row('1', { open_mode: 'author_case' })], 'typist');
         c.open(c.worklist.rows.value[0]);
-        expect(onOpen).toHaveBeenCalledWith({ dictationId: '1', mode: 'author_case', author_user_id: 7 });
+        expect(onOpen).toHaveBeenCalledWith({ dictationId: '1', mode: 'author_case', author_user_id: 7, readOnly: true });
         c.dispose();
     });
 
@@ -175,7 +175,7 @@ describe('worklist open event', () => {
             expect(onOpen).not.toHaveBeenCalled();
             c.onRowKey(enter(), c.worklist.rows.value[0]);
             expect(onOpen).toHaveBeenCalledOnce();
-            expect(onOpen).toHaveBeenCalledWith({ dictationId: '1', mode: 'player' });
+            expect(onOpen).toHaveBeenCalledWith({ dictationId: '1', mode: 'player', readOnly: true });
             onOpen.mockClear();
         }
         expect(onOpen).not.toHaveBeenCalled();
@@ -210,7 +210,7 @@ describe('worklist open event', () => {
         }, { emit });
         await state.c.start();
         state.c.open(state.c.worklist.rows.value[0]);
-        expect(emit).toHaveBeenCalledWith('open', { dictationId: '5', mode: 'player' });
+        expect(emit).toHaveBeenCalledWith('open', { dictationId: '5', mode: 'player', readOnly: true });
         state.c.dispose();
     });
 });
