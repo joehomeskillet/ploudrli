@@ -22,8 +22,18 @@ describe('what a dialog shows', () => {
     it('takes the message alone, with OK and Cancel', () => {
         expect(dialogSpec('confirm', 'Rename the files?')).toEqual({
             kind: 'confirm', title: '', message: 'Rename the files?', confirmLabel: 'OK', cancelLabel: 'Cancel',
-            danger: false, value: '', placeholder: '', content: null, size: 'sm',
+            danger: false, value: '', placeholder: '', content: null, size: 'sm', initialFocus: 'confirm',
         });
+    });
+
+    it('starts on Cancel in a danger question or when asked, else on the main action or the input', () => {
+        expect(dialogSpec('confirm', { message: 'Discard?', danger: true }).initialFocus).toBe('cancel');
+        expect(dialogSpec('confirm', { message: 'Issue a code?', initialFocus: 'cancel' })).toMatchObject({ danger: false, initialFocus: 'cancel' });
+        expect(dialogSpec('confirm', { message: 'Copy?' }).initialFocus).toBe('confirm');
+        expect(dialogSpec('confirm', { message: 'Copy?', initialFocus: 'somewhere' }).initialFocus).toBe('confirm');
+        // A message has no Cancel button, an input starts in its field
+        expect(dialogSpec('alert', { message: 'Saved', danger: true, initialFocus: 'cancel' }).initialFocus).toBe('confirm');
+        expect(dialogSpec('prompt', { message: 'Name?', initialFocus: 'cancel' }).initialFocus).toBe('input');
     });
 
     it('shows an element in a wider panel in a message dialog only', () => {

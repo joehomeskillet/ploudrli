@@ -145,6 +145,10 @@ def test_cancel_save_reopen_and_separate_disable_confirmation(browser, tmp_path)
             dialog = page.get_by_role("alertdialog", name="Konto deaktivieren", exact=True)
             expect(dialog).to_be_visible()
             expect(dialog).to_contain_text("Alpha")
+            # Deactivating starts on the safe choice; both buttons are touch targets
+            expect(dialog.get_by_role("button", name="Abbrechen", exact=True)).to_be_focused()
+            for label in ("Abbrechen", "Deaktivieren"):
+                assert dialog.get_by_role("button", name=label, exact=True).bounding_box()["height"] >= 44, label
             dialog.get_by_role("button", name="Abbrechen", exact=True).click()
             expect(dialog).to_have_count(0)
             assert writes == []
@@ -189,6 +193,16 @@ def test_new_password_asks_before_issuing_a_code(browser, tmp_path):
             if SHOTS:
                 Path(SHOTS).mkdir(parents=True, exist_ok=True)
                 page.screenshot(path=str(Path(SHOTS) / "new-password-dialog-1440x900-light.png"), animations="disabled")
+            # The code signs the person out: the focus starts on Abbrechen, Enter issues nothing
+            expect(dialog.get_by_role("button", name="Abbrechen", exact=True)).to_be_focused()
+            for label in ("Abbrechen", "Einmalcode ausstellen"):
+                assert dialog.get_by_role("button", name=label, exact=True).bounding_box()["height"] >= 44, label
+            page.keyboard.press("Enter")
+            expect(dialog).to_have_count(0)
+            expect(button).to_be_focused()
+            assert writes == []
+            button.click()
+            expect(dialog).to_be_visible()
             dialog.get_by_role("button", name="Abbrechen", exact=True).click()
             expect(dialog).to_have_count(0)
             expect(button).to_be_focused()

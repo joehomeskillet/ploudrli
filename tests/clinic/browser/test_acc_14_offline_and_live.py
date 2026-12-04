@@ -455,9 +455,12 @@ def test_x4_024_move_insert_and_sdict_round_trip_keep_utf16_anchors(browser, uni
         # Change the open text, then load the file again.
         editor.fill("Zwischenstand 🧪")
         _save(page)
-        page.once("dialog", lambda dialog: dialog.accept())
+        # The question is the app's own dialog (dialog standard, owner 2026-12-04), no longer the browser's confirm()
+        question = page.locator("dialog[data-app-dialog]")
         with page.expect_response(lambda r: "/bundles/" in r.url and r.request.method == "POST") as imported:
             page.get_by_test_id("session-file-input").set_input_files(str(target))
+            question.locator("[data-app-dialog-confirm]").click()
+        expect(question).to_have_count(0)
         assert imported.value.status == 200, imported.value.text()
         expect(page.get_by_test_id("session-file-status")).to_contain_text("Diktatdatei mit Text und Ton geöffnet.")
         page.reload()

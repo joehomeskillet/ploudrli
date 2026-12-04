@@ -484,7 +484,15 @@ def test_dictation_files_round_trip(file_server, tmp_path):
         expect(text).to_have_value('')
         status = editor.get_by_test_id('session-file-status')
         picker = editor.get_by_test_id('session-file-input')
-        page.on('dialog', lambda dialog: dialog.accept())
+
+        def open_file(source):
+            # The question before a file replaces the dictation is the app's own dialog
+            # (dialog standard, owner 2026-12-04), no longer the browser's confirm()
+            picker.set_input_files(source)
+            question = page.locator('dialog[data-app-dialog]')
+            expect(question).to_contain_text('Datei öffnen?')
+            question.locator('[data-app-dialog-confirm]').click()
+            expect(question).to_have_count(0)
 
         def capture(state):
             if not artifacts.is_dir():
@@ -547,11 +555,11 @@ def test_dictation_files_round_trip(file_server, tmp_path):
         assert plain.read_text(encoding='utf-8') == 'Synthetischer Befund: Übung.'
         assert rtf.read_bytes().startswith(b'{\\rtf1')
         text.fill('Geänderter Text')
-        picker.set_input_files({'name': 'ungueltig.sdict', 'mimeType': 'application/zip', 'buffer': b'invalid'})
+        open_file({'name': 'ungueltig.sdict', 'mimeType': 'application/zip', 'buffer': b'invalid'})
         expect(status).to_contain_text('Die Datei wurde nicht geöffnet.')
         expect(text).to_have_value('Geänderter Text')
         expect(audio).to_have_attribute('src', original_src)
-        picker.set_input_files(saved)
+        open_file(saved)
         expect(status).to_contain_text('Diktatdatei mit Text und Ton geöffnet.', timeout=20000)
         expect(text).to_have_value('Synthetischer Befund: Übung.')
         assert audio.get_attribute('src') != original_src
@@ -560,7 +568,7 @@ def test_dictation_files_round_trip(file_server, tmp_path):
         imported_src = audio.get_attribute('src')
         for path in (rtf, plain):
             text.fill('Erneut geändert')
-            picker.set_input_files(path)
+            open_file(path)
             expect(status).to_contain_text('Die Datei enthielt keinen Ton.', timeout=20000)
             expect(text).to_have_value('Synthetischer Befund: Übung.')
             expect(audio).to_have_attribute('src', imported_src)
