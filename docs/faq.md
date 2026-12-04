@@ -4,7 +4,9 @@
 
 **Who can see my dictation?** The usual author scope is the author’s own material. Pool membership, explicit grants, active administrative read access and denials affect visibility. Editing, release, document export and original-audio download have separate checks. Test scope by signing in with another approved test account and looking up the same synthetic identifier.
 
-**Can I use a phone or a recorder file?** Use the mobile web interface over HTTPS. Allow microphone access if recording, or use the file picker for an existing recording. Browser recording formats vary. A WAV with known speech is a useful first test. DSS/DS2 playback depends on a readable source and the bundled decoder. Claiming an author code in a file does not authenticate a speaker.
+**Can I use a phone or a recorder file?** Use the mobile web interface over HTTPS. Allow microphone access if recording, or use the file picker for an existing recording. After you stop, the receipt shows **Aufnahmedauer**. Keep the screen on while you record. **Noch nicht gesendet: kein Sekretariat hinterlegt.** means no secretariat is stored for your account. The dictation stays a draft. Browser recording formats vary. A WAV with known speech is a useful first test. DSS/DS2 playback depends on a readable source and the bundled decoder. Claiming an author code in a file does not authenticate a speaker. Spoken instructions beside the dictation are not imported.
+
+**Why was I signed out?** After 15 minutes without activity, and at the latest 8 hours after sign-in. A running recording counts as activity. **Abmelden** ends the session on the server. A password change and one-time codes need a sign-in from the last five minutes.
 
 **Does recognition need the Internet?** Audio goes to the configured local recognition server. A web browser still needs a connection to the application. Saving an offline draft for later recovery remains an open workflow. See the [roadmap](roadmap.md) before relying on persistence during a network outage.
 

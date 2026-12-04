@@ -101,9 +101,15 @@ Dictation files from approved devices and folders reach Ploudrli through the [Wi
 
 ## Maintenance and upgrades
 
-Keep TLS at the proxy and publish only the private app listener. Do not publish the database port. Restrict access to the app configuration and backups. Keep the same session secret on any replicas. Provision database, instance and upload paths with the permissions of the actual container process. Do not keep uploads inside an ephemeral container filesystem.
+Keep TLS at the reverse proxy, for example Caddy, and publish only the private app listener. Set `TRUSTED_PROXIES` to the address or network from which that proxy reaches Ploudrli. Without it, Ploudrli ignores forwarded client address, protocol and host. Sign-in, rate limits and generated links are then wrong behind the proxy. Do not publish the database port. Restrict access to the app configuration and backups. Keep the same session secret on any replicas. Provision database, instance and upload paths with the permissions of the actual container process. Do not keep uploads inside an ephemeral container filesystem.
 
 Optionally set `APP_BASE_URL` to the public HTTPS address, including any path prefix. Generated documents use this address for absolute links. If the setting is blank, documents use the request URL.
+
+When building the image, set `PLOUDRLI_REVISION` to the full commit (40 hexadecimal characters). The same value may be in the file `REVISION`. The account page then links **Quellcode von Ploudrli** to that exact tree. If the value is missing in an image without a Git checkout, the link is only the repository, not the running commit. That link is the source offer under AGPL §13.
+
+The `production` profile starts only when the upstream lock for container images and speech-model hashes has a resolved status (the `status` text must not contain `unresolved`, `unreadable` or `blocked`). Open pins, a missing file or unreadable JSON stop the start with a message about unresolved image and model pins. Record the digests and model hashes and set a resolved status before you use `CLINIC_PROFILE=production`. Other profiles start even with an open lock.
+
+The Docker build context excludes the original-artefact folder (`.dockerignore`, pattern `02_Originalartefakte`). Those files do not belong in the image. Keep clinic originals on durable storage, not in the build.
 
 Before upgrading, record the running image digest and source commit, take a consistent database and audio backup, and restore it in an isolated test environment. Build the candidate from the target `main` commit. Give it its own test database and volumes. Check login, media playback, creation of a test draft, local recognition and a saved correction. During the actual switch, drain active jobs and use one queue owner. Retain the previous image and the matching backup until the release passes its checks. An existing Speakr installation, including one on SQLite, is moved as described in [Upgrade and migration](../admin-guide/migration-guide.md).
 

@@ -56,7 +56,7 @@ Changing the backend does not migrate existing files. The upstream S3 migration 
 
 ## Original integrity and revisions
 
-Ingest writes a temporary file, flushes it, checks the declared size and SHA-256, and publishes it with a hard link without overwriting an existing original. It checks the published file again before storing the receipt. Repeating the same idempotency key with identical bytes reuses the accepted delivery; conflicting content is refused.
+Import and the web upload write a temporary file, flush it, and check the declared size and the SHA-256 checksum. If size or checksum does not match, the file is refused. The accepted file is published with a hard link without overwriting an existing original. The published file is checked again before the receipt is stored. The original stays byte-for-byte the accepted delivery: later working copies and edits do not replace it. Repeating the same idempotency key with identical bytes reuses the accepted delivery; conflicting content is refused.
 
 If the database transaction fails after publication, the file remains available for retry. It must not be removed merely because no receipt row is yet visible. Original filenames in `clinic/originals/v1/` derive from the idempotency key; the file's content hash is a separate receipt value.
 

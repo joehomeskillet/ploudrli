@@ -10,7 +10,9 @@ Windows single sign-on is not offered in this fork: no integrated Windows authen
 
 Use a username or email address (the account's sign-in name; no mail is ever sent) and the local password. Sign-in requires an active clinic account policy, a stored supported password hash and policy **Nur lokal** or **Lokal und Entra**. A pending password change or login lock prevents access. **Keine Anmelderichtlinie** means that an existing account has no clinic account policy; it does not identify an external provider.
 
-Clinic sign-in does not use **Remember me**. Sessions are tied to the account's security version. Deactivation, a reset-code issue and relevant role or sign-in-policy changes invalidate existing sessions. Sensitive identity administration additionally requires a local login within the last five minutes.
+Clinic sign-in does not use **Remember me**. Sessions are tied to the account's security version. Deactivation, a reset-code issue and relevant role or sign-in-policy changes invalidate existing sessions. Sensitive identity administration additionally requires a local login within the last five minutes. If sign-in is older than that, a fresh sign-in is required first.
+
+With no activity the session ends after 15 minutes. A running recording counts as activity. At the latest 8 hours after sign-in it ends in any case. **Abmelden** deletes the session in the application database. A browser cookie that is still present does not restore it.
 
 New accounts use **Nur lokal**. Entra policy choices in the account editor do not enable Entra. **Nur Gerät** and **Nur Entra** do not permit local password sign-in. Disabling an external provider does not silently restore local-password access to an Entra-only account.
 
@@ -29,7 +31,7 @@ The upstream OIDC sign-in and account-linking controls are inactive in clinic mo
 
 ## Keycloak, AD groups and OpenCloud
 
-On the clinic test instance, Keycloak uses read-only LDAPS to authenticate existing AD accounts. Ploudrli requires membership in `AP-Ploudrli` and an explicit link to its existing internal user ID. The **Other services** panel lets a site and identity administrator associate federated groups with existing Ploudrli pools or groups. Active browser sessions renew their clinic admission through Keycloak at least every five minutes. Each browser has a separate encrypted login grant. OpenCloud access requires its own delegated user grant. File permissions are managed in OpenCloud. See the [deployment settings and operator procedure](../de/admin-guide/sso-setup.md#test-ad-keycloak-und-opencloud).
+On the clinic test instance, Keycloak uses read-only LDAPS to authenticate existing AD accounts. Ploudrli requires membership in `AP-Ploudrli` and an explicit link to its existing internal user ID. The **Other services** panel lets a site and identity administrator associate federated groups with existing Ploudrli pools or groups. Active browser sessions renew their clinic admission through Keycloak at least every five minutes. Each browser has a separate encrypted login grant. OpenCloud access requires its own delegated user grant. In the save dialog the user chooses the folder, **Markdown (.md)** or **Word (.docx)**, and the file name. A name that is already used is not overwritten. If the status is unclear, **Status prüfen** looks up the copy. The staff steps are under [Listen, correct and review](../user-guide/transcripts.md#save-a-stored-document-in-opencloud). File permissions are managed in OpenCloud. See the [deployment settings and operator procedure](../de/admin-guide/sso-setup.md#test-ad-keycloak-und-opencloud).
 
 ## Prepared Entra adapter
 
