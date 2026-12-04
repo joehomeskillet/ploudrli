@@ -1,5 +1,11 @@
 # Fortschritt V4
 
+## FX-ASR-SILENCE – Stille und Geräusche im Diktat
+
+Die lokale Erkennung verwirft Segmente mit hoher Wahrscheinlichkeit für fehlende Sprache und zugleich geringer Textsicherheit. Bei digitaler Stille wird auch Text ohne solche Messwerte verworfen. Die beobachtete Floskel «Bis zum nächsten Mal.» zählt nur zusammen mit einem gleichförmigen Geräusch oder Ton in einer kurzen Aufnahme. Leise Sprache und diese Formulierung in diktiertem Text bleiben erhalten, wenn die Signale keinen Ausschluss begründen.
+
+Ohne erkannte Sprache zeigt Ploudrli «Keine Sprache erkannt». Die Aufnahme bleibt abspielbar. Der Lauf legt keine Textfassung und keinen Auftrag für eine Zusammenfassung an. Synthetische Upload-Tests decken Stille, Rauschen, Ton und leise Sprache ab. [Regressionstests](../tests/clinic/test_asr_silence.py)
+
 ## GRK-T-05 – Gesamtkosten prüfen
 
 Für die Kostenplanung eine Kopie der [JSON-Vorlage](supplements/grok-review/planning/tco-inputs.json) bearbeiten. Das Skript liest die Datei und gibt den Bericht als JSON aus. Die Vorlage bleibt unverändert.

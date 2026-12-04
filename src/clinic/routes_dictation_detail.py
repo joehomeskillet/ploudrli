@@ -16,6 +16,7 @@ from werkzeug.exceptions import HTTPException
 
 from src.clinic import policy, pool_policy, recognition_state, release, revisions, workflow
 from src.clinic.acceptance_policy import AcceptanceLedger, PolicyError, SCOPE_DICTATION
+from src.clinic.asr_silence import NO_SPEECH
 from src.clinic.config import client_profile
 from src.clinic.original_audio_output import export_allowed
 from src.clinic.models import ClinicDictation, ClinicOriginal
@@ -237,6 +238,15 @@ def create_blueprint(
                 deletion_requested=deletion_req is not None,
                 deletion_requested_at=None if deletion_req is None else stamp(deletion_req.created_at),
             )
+        asr_no_speech = False
+        if recording and snap['asr_state'] == 'FAILED' and not snap['current_transcript_revision_id']:
+            linked = db.session.query(ClinicOriginal.id).filter(
+                ClinicOriginal.dictation_id == dictation.id, source_recording_link(Recording.id)).exists()
+            last_failure = (db.session.query(Recording.error_message)
+                            .filter(Recording.user_id == recording.user_id, Recording.status == 'FAILED',
+                                    (Recording.id == recording.id) | linked)
+                            .order_by(Recording.id.desc()).first())
+            asr_no_speech = last_failure is not None and last_failure.error_message == NO_SPEECH
         return jsonify(
             dictation_id=dictation.id,
             recording_type=dictation.recording_type,
@@ -256,6 +266,7 @@ def create_blueprint(
             case_display=snap['case_display'],
             can_start_manual=wait is not None and wait.can_start_manual,
             asr_wait_message=None if wait is None else wait.message,
+            asr_no_speech=asr_no_speech,
             status_axes=dict(
                 processing=snap['asr_state'],
                 workflow=None if flow is None else flow.status,

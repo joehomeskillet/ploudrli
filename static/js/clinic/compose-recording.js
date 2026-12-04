@@ -615,7 +615,7 @@ export function createRecordingViewController(options) {
                 target.recordingType = current.recording_type;
                 target.staffPools = current.staff_pools?.map((pool) => pool.name).filter(Boolean) ?? [];
                 target.duration = current.duration_seconds;
-                target.asrStatus = current.status_axes?.processing;
+                target.asrStatus = current.asr_no_speech ? 'NO_SPEECH' : current.status_axes?.processing;
                 target.useSpeechRecognition = current.use_speech_recognition;
                 if (resumedDraftId && (opts.reportEditor || validType(current.recording_type))) recordingType = current.recording_type ?? null;
                 if (privateTake()) return;
@@ -1467,10 +1467,10 @@ export function createRecordingViewController(options) {
         if (!current()) return;
         const next = result?.outcome === 'ok' && result.data?.dictation_id === id && result.data.status_axes?.processing;
         if (next) {
-            takeTextState = next;
+            takeTextState = result.data.asr_no_speech ? 'NO_SPEECH' : next;
             notify();
         }
-        if (!['SUCCEEDED', 'FAILED', 'SKIPPED'].includes(takeTextState)) {
+        if (!['SUCCEEDED', 'FAILED', 'SKIPPED', 'NO_SPEECH'].includes(takeTextState)) {
             textStatusTimer = setTimeout(() => void refreshTakeText(savedReceipt), 1000);
         }
     }
@@ -1486,7 +1486,7 @@ export function createRecordingViewController(options) {
         const useRecognition = receipt()?.use_speech_recognition ?? draft?.useSpeechRecognition ?? s.useSpeechRecognition
             ?? (created() && !clientUploadId ? null : recognitionRequired() || useSpeechRecognition);
         const asrStatus = takeTextState ?? draft?.asrStatus;
-        const textPending = useRecognition !== false && !['SKIPPED', 'FAILED', 'SUCCEEDED'].includes(asrStatus)
+        const textPending = useRecognition !== false && !['SKIPPED', 'FAILED', 'SUCCEEDED', 'NO_SPEECH'].includes(asrStatus)
             && (useRecognition === true || ['PENDING', 'RUNNING'].includes(asrStatus));
         const secretariat = allowed() && !state.disposed && (starting || s.recordingType ? takeSecretariat : defaultSecretariat);
         const retry = retryingTake();
@@ -1529,8 +1529,10 @@ export function createRecordingViewController(options) {
                 : submission === 'submitted' ? 'Beim Sekretariat eingegangen' : deliveryStatus || 'Versand ans Sekretariat ausstehend',
             savedText: useRecognition === false || asrStatus === 'SKIPPED' ? 'Keine automatische Textumwandlung'
                 : asrStatus === 'SUCCEEDED' ? 'Text erstellt'
+                : asrStatus === 'NO_SPEECH' ? 'Keine Sprache erkannt'
                 : asrStatus === 'FAILED' ? 'Text konnte nicht erstellt werden · Aufnahme gespeichert'
                 : textPending ? 'Text wird erstellt' : '',
+            noSpeech: asrStatus === 'NO_SPEECH',
             textPending,
             mobileDestination: secretariat ? `Geht nach dem Speichern automatisch an: ${secretariat.label}`
                 : !starting && !s.recordingType && routing ? '' : NO_SECRETARIAT,
@@ -1887,7 +1889,7 @@ const RECORDER_REVIEW = `
       {{ m.savedRouting }}
     </p>
     <p v-if="m.phase === 'submitted' && m.confirmedTarget" data-testid="saved-destination">Versandziel: {{ m.confirmedTarget }}</p>
-    <p v-if="m.savedText" role="status" data-testid="saved-text">{{ m.savedText }}</p>
+    <p v-if="m.savedText" :class="{ 'text-base': m.noSpeech }" role="status" data-testid="saved-text">{{ m.savedText }}</p>
     <p v-if="m.textPending" class="hint">${BACKGROUND_TRANSCRIPTION_HINT}</p>
     <p v-if="reviewDuration" data-testid="receipt-duration">Aufnahmedauer {{ reviewDuration }}</p>
     <p v-if="recorderOnly && m.privateTake">Sie finden die Aufnahme am Computer unter «Aufnahmen».</p>
@@ -1896,7 +1898,9 @@ const RECORDER_REVIEW = `
     <template v-else-if="!m.privateTake && m.mobileCompletion">
       <p>Sie finden den {{ m.phase === 'submitted' ? 'Bericht' : 'Entwurf' }} unter «Aufnahmen».</p>
     </template>
-    <SavedSummary v-if="client && m.created && (recorderOnly || !m.privateTake)" :key="m.created.dictationId" :client="client" :dictation-id="m.created.dictationId" />
+    <template v-if="!m.noSpeech">
+      <SavedSummary v-if="client && m.created && (recorderOnly || !m.privateTake)" :key="m.created.dictationId" :client="client" :dictation-id="m.created.dictationId" />
+    </template>
     <div v-if="recorderOnly || !m.privateTake" class="recorder-complete-actions">
       <button type="button" class="button recorder-primary" data-testid="another" :disabled="!m.canStartAnother" @click="c.another()">Weitere Aufnahme starten</button>
     </div>

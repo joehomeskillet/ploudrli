@@ -691,9 +691,11 @@ const DetailBody = {
             <button type="button" class="button primary !min-h-12 whitespace-nowrap" @click="c.downloadReportText()">Text herunterladen</button>
             <p v-if="c.downloadNotice.value" class="hint" role="status">{{ c.downloadNotice.value }}</p>
           </template>
+          <p v-else-if="c.data.value?.asr_no_speech" role="status">Keine Sprache erkannt</p>
           <p v-else>Für diesen Bericht liegt noch kein Text vor.</p>
         </section>
-        <DictationSummary v-if="status === 'ready'" :client="client" :dictation-id="dictationId" :read-only="c.sentReport()" expanded />
+        <p v-if="status === 'ready' && c.data.value?.asr_no_speech && !c.sentReport()" role="status" class="note">Keine Sprache erkannt</p>
+        <DictationSummary v-if="status === 'ready' && !c.data.value?.asr_no_speech" :client="client" :dictation-id="dictationId" :read-only="c.sentReport()" expanded />
         <DictationDocument ref="documentCard" :client="client" :dictation-id="dictationId"
                            :read-only="c.sentReport()" :recording-type="c.data.value?.recording_type || ''" :recording-time="c.data.value?.recording_time || null" />
         <section class="panel" :aria-label="TEXT.axes" data-testid="status-axes">
