@@ -689,7 +689,8 @@ export const IMPORT_TEMPLATE = `
         </template>
       </template>
       <p v-if="c.state.canManageAgents" class="hint mt-3">Der Modellfilter ändert nur diese Ansicht. Welche Gerätetypen die Station überwacht, lässt sich hier nicht ändern.</p>
-      <p class="hint mt-3">Geräteeinstellungen sind hier nur lesbar. Autorenlisten, PIN, Verschlüsselung, Energiesparen und Firmware können hier nicht geändert werden.</p>
+      <p class="hint mt-3">Geräteeinstellungen sind hier nur lesbar. Autorenlisten, Verschlüsselung und Energiesparen ändern Sie auf der Seite Diktiergeräte. Die Gerätesoftware bleibt hier nur zum Lesen.</p>
+      <a class="button quiet" href="/admin#/diktiergeraete">Diktiergeräte öffnen</a>
     </section>
 
     <section v-if="c.state.canManageAgents || c.state.agentsError" class="panel" aria-labelledby="civ-agents">

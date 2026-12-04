@@ -6,6 +6,7 @@ from collections import defaultdict
 
 from src.clinic import agent_channel, firmware_catalog, worklist_entries
 from src.clinic import device_management as dm
+from src.clinic.author_resolution import AuthorResolutionError, normalise_alias
 from src.clinic.dictation_roles import display_name
 from src.clinic.pools import ClinicAuthorPoolMember
 from src.database import db
@@ -103,11 +104,49 @@ def sync_status(profile, latest_state, live_jobs, unreconciled_unknown: bool) ->
     return ("unsupported", sorted(unsupported)) if unsupported else ("in_sync", [])
 
 
+def _fold_author(value):
+    if not isinstance(value, str):
+        return None
+    try:
+        return normalise_alias(value)
+    except AuthorResolutionError:
+        return None
+
+
+def _reported_author(state):
+    if state is None or not isinstance(state.settings, dict):
+        return None
+    author_list = state.settings.get("author_list")
+    if not isinstance(author_list, dict):
+        return None
+    default = author_list.get("default")
+    if not isinstance(default, str) or not default.strip():
+        return None
+    return default
+
+
+def _author_deviation(assigned, latest_state, aliases_by_user):
+    """Compare the device-reported author with the one alias of the assigned person."""
+    reported = _reported_author(latest_state)
+    personal = assigned[0] if len(assigned) == 1 and assigned[0].kind == "personal" else None
+    assigned_author = None
+    if personal is not None:
+        rows = aliases_by_user.get(personal.user_id, [])
+        if len(rows) == 1:
+            assigned_author = rows[0].code
+    mismatch = False
+    if personal is not None and reported is not None:
+        folded = _fold_author(reported)
+        mismatch = folded is None or assigned_author is None or folded != assigned_author.casefold()
+    return reported, assigned_author, mismatch
+
+
 # The team lead sees only these fields: no internal ids, settings, jobs or secret metadata.
 _LEAD_FIELDS = (
     "device_id", "device_type", "serial", "label", "status", "last_seen_at", "last_station_name",
     "assignment_kind", "assignments", "sync_status", "unsupported_capabilities",
     "firmware_status", "firmware_target_version", "read_only",
+    "reported_author", "assigned_author", "author_mismatch",
 )
 _LEAD_ASSIGNMENT_FIELDS = ("display_name", "kind", "valid_from", "valid_to")
 
@@ -143,6 +182,17 @@ def build_device_items(devices: list[dm.ClinicDevice], *, visible: set[int] | No
     ).order_by(dm.ClinicDeviceAssignment.valid_from, dm.ClinicDeviceAssignment.id).all():
         active_assignments[row.device_id].append(row)
     names = user_names({row.user_id for rows in active_assignments.values() for row in rows})
+    personal_ids = {
+        rows[0].user_id for rows in active_assignments.values()
+        if len(rows) == 1 and rows[0].kind == "personal"
+    }
+    aliases_by_user: dict[int, list] = defaultdict(list)
+    if personal_ids:
+        for row in dm.ClinicAuthorAlias.query.filter(
+            dm.ClinicAuthorAlias.kind == "author",
+            dm.ClinicAuthorAlias.author_user_id.in_(personal_ids),
+        ).all():
+            aliases_by_user[row.author_user_id].append(row)
     latest_states: dict[str, dm.ClinicDeviceState] = {}
     for row in dm.ClinicDeviceState.query.filter(dm.ClinicDeviceState.device_id.in_(device_ids)).order_by(
         dm.ClinicDeviceState.reported_at.desc(), dm.ClinicDeviceState.id.desc(),
@@ -168,6 +218,8 @@ def build_device_items(devices: list[dm.ClinicDevice], *, visible: set[int] | No
         except dm.DeviceManagementError:
             unreconciled = True
         status_code, unsupported = sync_status(profile, latest_state, device_live_jobs, unreconciled)
+        reported_author, assigned_author, author_mismatch = _author_deviation(
+            assigned, latest_state, aliases_by_user)
         fw = firmware_catalog.compare(
             {"device_type": device.device_type,
              "firmware_version": latest_state.firmware_version if latest_state else None},
@@ -187,6 +239,8 @@ def build_device_items(devices: list[dm.ClinicDevice], *, visible: set[int] | No
             "secret_set": secret is not None, "secret_revision": secret.revision if secret else 0,
             "secret_set_at": stamp(secret.set_at) if secret else None,
             "sync_status": status_code, "unsupported_capabilities": unsupported,
+            "reported_author": reported_author, "assigned_author": assigned_author,
+            "author_mismatch": author_mismatch,
             "firmware_status": fw["comparison_status"], "firmware_target_version": fw["target_version"],
             "active_jobs": [serialize_job(job) for job in device_live_jobs], "read_only": visible is not None,
         })

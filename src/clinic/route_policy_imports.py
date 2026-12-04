@@ -42,6 +42,7 @@ AUTH: tuple[str, ...] = (
     'clinic_imports_web.update_source',
     'clinic_imports_web.create_source',
     'clinic_imports_web.delete_source',
+    # Browser mount is /api/admin/clinic/devices. Kinds stay auth for reads and admin for writes.
     'clinic_device_admin.list_devices',
     'clinic_device_admin.get_device',
     'clinic_device_admin.list_device_states',
