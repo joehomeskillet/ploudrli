@@ -1,3 +1,9 @@
+/** Label for the saved dispatch target shown in details and assignment. */
+export function routingTargetName(target, poolNames = []) {
+    if (target?.mode === 'all_eligible') return poolNames.join(', ') || 'Sekretariat';
+    return typeof target?.label === 'string' ? target.label : '';
+}
+
 /** W13: only the server's candidate response authorizes the assignment UI. */
 export function createAssignment({ client, dictationId, currentUser = {}, reactive = (v) => v, onAssigned = () => {} }) {
     const state = reactive({ allowed: false, candidates: [], query: '', selected: '', busy: false, error: '', message: '', etag: null, target: '' });
@@ -15,7 +21,9 @@ export function createAssignment({ client, dictationId, currentUser = {}, reacti
             state.allowed = candidates.status === 200 && candidates.outcome === 'ok' && Array.isArray(candidates.data);
             state.candidates = state.allowed ? candidates.data : [];
             state.etag = detail.outcome === 'ok' ? detail.data?.etag : null;
-            state.target = detail.outcome === 'ok' && detail.data?.routing_target?.label ? detail.data.routing_target.label : '';
+            const data = detail.outcome === 'ok' ? detail.data : null;
+            const pools = Array.isArray(data?.staff_pools) ? data.staff_pools.map((p) => p.name).filter(Boolean) : [];
+            state.target = routingTargetName(data?.routing_target, pools);
         } catch {
             if (seen === generation) state.error = 'Die Zuweisung konnte nicht geladen werden.';
         }

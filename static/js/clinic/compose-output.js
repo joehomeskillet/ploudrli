@@ -43,6 +43,7 @@ export const TEXT = Object.freeze({
     title: 'Ausgabe',
     eyebrow: 'Diktat',
     subline: 'Text kopieren oder Dateiformat und Ablageort für die freigegebene Version wählen.',
+    sublineFiles: 'Dateiformat und Ablageort für die freigegebene Version wählen.',
     colTarget: 'Dateiformat',
     colStatus: 'Status',
     colAction: 'Aktion',
@@ -55,7 +56,7 @@ export const TEXT = Object.freeze({
     loadFailed: 'Die Ausgabeziele konnten nicht geladen werden.',
     reload: 'Erneut laden',
     revision: 'Ausgegebene Version',
-    notReleased: 'Dateien gibt es erst, wenn der Text unter «Prüfen und Freigeben» freigegeben ist.',
+    notReleased: 'Den vorhandenen Arbeitsstand können Sie in den Diktatdetails als Textdatei herunterladen, offizielle Ausgabedateien erst nach der Freigabe unter «Prüfen und Freigeben».',
     targets: 'Ausgabeziele',
     empty: 'Keine Ausgabeziele verfügbar.',
     export: 'Ausgabe starten',
@@ -779,7 +780,13 @@ export const OutputView = {
         };
         const releaseNote = () => (sharedReason() && !fileTargets()[0].needsRelease ? sharedReason() : TEXT.notReleased);
         const reasonAbove = (t) => !c.releasedRevisionId.value && (t.needsRelease || sharedReason() !== null);
-        return { c, TEXT, tagClass, hasSavePicker, primaryTemplateFormat, releaseNote, reasonAbove };
+        const subline = () => (c.clipboardTarget.value ? TEXT.subline : TEXT.sublineFiles);
+        const hasRowStatus = (t) => (!t.available && !reasonAbove(t))
+            || c.placementUnconfirmed(t.id)
+            || Boolean(c.results.value[t.id] && !c.results.value[t.id].alert)
+            || Boolean(!c.destination.value && c.previousDownloads.value[t.id]);
+        const showStatusColumn = () => fileTargets().some(hasRowStatus);
+        return { c, TEXT, tagClass, hasSavePicker, primaryTemplateFormat, releaseNote, reasonAbove, subline, showStatusColumn };
     },
     template: `
 <section class="${V8_PAGE} clinic-output-view" aria-labelledby="out-title" data-testid="output-view">
@@ -787,7 +794,7 @@ export const OutputView = {
     <div>
       <div class="eyebrow">{{ TEXT.eyebrow }}</div>
       <h1 id="out-title">{{ TEXT.title }}</h1>
-      <p class="subline">{{ TEXT.subline }}</p>
+      <p class="subline">{{ subline() }}</p>
     </div>
   </div>
   <p v-if="c.phase.value === 'loading'" class="result-count" role="status" aria-live="polite">{{ TEXT.loading }}</p>
@@ -855,7 +862,7 @@ export const OutputView = {
         <p v-if="c.releasedRevisionId.value && c.preferenceNotice.value" class="text-status" role="status">{{ c.preferenceNotice.value }}</p>
         <div v-if="c.targets.value.some((t) => t.channel === 'file')" class="table-wrap" style="margin-top: 14px">
           <table role="table" :aria-label="TEXT.targets" style="white-space: normal">
-            <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">{{ TEXT.colTarget }}</th><th scope="col" role="columnheader">{{ TEXT.colStatus }}</th><th scope="col" role="columnheader">{{ TEXT.colAction }}</th></tr></thead>
+            <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">{{ TEXT.colTarget }}</th><th v-if="showStatusColumn()" scope="col" role="columnheader">{{ TEXT.colStatus }}</th><th scope="col" role="columnheader">{{ TEXT.colAction }}</th></tr></thead>
             <tbody role="rowgroup">
               <tr role="row" v-for="t in c.targets.value.filter((x) => x.channel === 'file')" :key="t.id" :data-target="t.id">
                 <td role="cell">
@@ -894,7 +901,7 @@ export const OutputView = {
                     <template v-else-if="c.selectedTemplateDetail(t.id) && !c.selectedTemplateDetail(t.id).error">{{ TEXT.noMarkHint }}</template>
                   </p>
                 </td>
-                <td role="cell">
+                <td v-if="showStatusColumn()" role="cell">
                   <span v-if="!t.available && !reasonAbove(t)" class="tag wait" data-testid="unavailable">{{ t.reason }}</span>
                   <span v-if="c.placementUnconfirmed(t.id)" class="tag wait" role="status" style="white-space: normal">{{ TEXT.placementUnknown }}</span>
                   <span v-else-if="c.results.value[t.id] && !c.results.value[t.id].alert" class="tag dot" :class="tagClass(c.results.value[t.id])" role="status" aria-live="polite"

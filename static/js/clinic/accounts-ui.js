@@ -591,7 +591,7 @@ export const AccountsAdminPanel = {
           <td :id="'acc-' + a.id + '-actions'" class="cadm-col-actions">
             <span class="cadm-actions">
               <button type="button" class="btn btn--sm btn--ghost" :disabled="s.busy" :title="labels.edit" :aria-label="labels.edit + ': ' + a.username" @click="openEditor($event, a.id)">{{ labels.edit }}</button>
-              <button type="button" class="btn btn--sm btn--ghost" v-if="a.status === 'active'" :disabled="s.busy" :title="labels.disable" :aria-label="labels.disable + ': ' + a.username" @click="changeStatus(a.id, 'disabled')">{{ labels.disable }}</button>
+              <button type="button" class="btn btn--sm btn--ghost" v-if="a.status === 'active' || a.status === 'pending_activation'" :disabled="s.busy" :title="labels.disable" :aria-label="labels.disable + ': ' + a.username" @click="changeStatus(a.id, 'disabled')">{{ labels.disable }}</button>
               <button type="button" class="btn btn--sm btn--ghost" v-if="a.status === 'disabled'" :disabled="s.busy" :title="labels.reactivate" :aria-label="labels.reactivate + ': ' + a.username" @click="changeStatus(a.id, 'active')">{{ labels.reactivate }}</button>
               <button type="button" class="btn btn--sm btn--ghost" :disabled="s.busy" :title="labels.recoveryHint" :aria-label="labels.recovery + ': ' + a.username" @click="newPassword(a.id)">{{ labels.recovery }}</button>
             </span>

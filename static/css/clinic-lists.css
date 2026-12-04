@@ -309,7 +309,7 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
     .v8-ui .content:has(> .clinic-list-page) { --list-inset: var(--ui-space-8); }
     .v8-ui .clinic-list-page #crv-role-filters.record-filter-grid { grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr) auto; }
     .v8-ui .clinic-list-page .record-more-filters-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-    .v8-ui .clinic-list-page .worklist-filter-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .v8-ui .clinic-list-page .worklist-filter-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; }
 }
 @media (min-width: 1800px) {
     .v8-ui .content:has(> .clinic-list-page) { --list-inset: calc(var(--ui-space-8) + var(--ui-space-1)); }
@@ -591,6 +591,7 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
     clip: rect(0, 0, 0, 0);
     white-space: nowrap;
 }
+.cl-condition > .cl-alert { grid-column: 3; }
 .cl-namefield { max-width: 28rem; }
 
 /* View popover (Ansicht) */
