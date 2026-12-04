@@ -112,6 +112,8 @@ class FakePage:
         self.overflow = False
         self.hide_primary: set[tuple[str, bool]] = set()
         self.typist = False
+        self.loading_stuck = False
+        self.wait_calls: list[dict] = []
 
     def goto(self, url: str, **_kwargs) -> object:
         self.url = url
@@ -129,7 +131,14 @@ class FakePage:
         for handler in self.handlers.get(event, []):
             handler(payload)
 
-    def wait_for_function(self, *_args, **_kwargs) -> None:
+    def wait_for_function(self, expression="", *args, **kwargs) -> None:
+        # Playwright accepts the predicate argument only as arg=, same as the installed Page.
+        if args:
+            raise TypeError("wait_for_function() takes 2 positional arguments but more were given")
+        watched = str(expression) + " " + str(kwargs.get("arg", ""))
+        self.wait_calls.append({"watched": watched, "timeout": kwargs.get("timeout")})
+        if self.loading_stuck and "Wird geladen" in watched and "Berechtigung wird geprüft" in watched:
+            raise TimeoutError("loading")
         if self.fail_login:
             raise smoke.SmokeError("Anmeldung fehlgeschlagen")
 
@@ -294,6 +303,24 @@ def test_compare_asset_matches(tmp_path: Path) -> None:
     )
     assert summary["checks"][-1]["status"] == "ok"
     assert summary["status"] == "ok"
+
+
+def test_a_loading_hint_that_stays_is_not_ok(tmp_path: Path) -> None:
+    page = FakePage("https://speakr.joelduss.xyz")
+    page.loading_stuck = True
+    summary = smoke.run(_args(tmp_path, _creds(tmp_path)), browser_factory=lambda: FakeBrowser(page))
+    assert summary["status"] == "failed"
+    assert summary["login"] == "ok"
+    assert summary["browser"] == "ok"
+    assert len(page.shots) == 5
+    assert len(summary["checks"]) == 5
+    for item in summary["checks"]:
+        assert item["status"] == "failed"
+        assert item["problems"] == ["Ladehinweis bleibt sichtbar"]
+    loading = [call for call in page.wait_calls if "Wird geladen" in call["watched"] and "Berechtigung wird geprüft" in call["watched"]]
+    assert len(loading) == 5
+    assert all(call["timeout"] == 20000 for call in loading)
+    assert "geheim" not in json.dumps(summary)
 
 
 def test_cli_writes_summary_and_exits_nonzero_without_credentials(tmp_path: Path, capsys) -> None:

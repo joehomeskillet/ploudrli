@@ -42,6 +42,23 @@ PRIMARY = {
     "#/arbeitsliste": "Aufnahme starten",
     "#/neu": "Aufnahme starten",
 }
+# In-view hints that appear after the app overlay is gone. A screenshot taken
+# while either is showing is not a settled view.
+LOADING_HINTS = ("Wird geladen …", "Berechtigung wird geprüft …")
+_LOADING_GONE = """(hints) => {
+    const wanted = new Set(hints);
+    const shown = (el) => {
+        const style = getComputedStyle(el);
+        if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) return false;
+        const box = el.getBoundingClientRect();
+        return box.width > 0 && box.height > 0;
+    };
+    for (const el of document.querySelectorAll('h1, h2, h3, p, [role="status"]')) {
+        const text = (el.innerText || '').trim();
+        if (wanted.has(text) && shown(el)) return false;
+    }
+    return true;
+}"""
 
 # Browser defaults we treat as "stylesheets did not apply".
 _DEFAULT_FONTS = {"times new roman", "times", ""}
@@ -193,14 +210,32 @@ def _collect_errors(responses: list, console: list) -> tuple[list[str], list[str
     return http, messages
 
 
-def inspect_page(page, route: str, *, phone: bool, shot: Path, responses: list, console: list) -> dict:
+def _loading_settled(page, timeout_ms: float) -> bool:
+    """True once the worklist and recording hints are gone. False when they outlast the limit.
+
+    ``arg`` is keyword-only on Playwright's Page.wait_for_function. A positional
+    list raises TypeError before any wait, which must not look like a stuck hint.
+    """
+    try:
+        page.wait_for_function(_LOADING_GONE, arg=list(LOADING_HINTS), timeout=timeout_ms)
+    except Exception as exc:
+        if type(exc).__name__ != "TimeoutError":
+            raise
+        return False
+    return True
+
+
+def inspect_page(page, route: str, *, phone: bool, shot: Path, responses: list, console: list, timeout_ms: float) -> dict:
     http_errors, console_errors = _collect_errors(responses, console)
     styled = _stylesheet_applied(page)
     overflow = _horizontal_overflow(page)
     primary = _primary_visible(page, route, phone=phone)
     ready = _view_ready(page, route, phone=phone)
+    loading_stuck = not _loading_settled(page, timeout_ms)
     page.screenshot(path=str(shot), animations="disabled", full_page=False)
     problems = []
+    if loading_stuck:
+        problems.append("Ladehinweis bleibt sichtbar")
     if not ready:
         problems.append("Ansicht nicht sichtbar")
     if http_errors:
@@ -360,7 +395,9 @@ def run(args: argparse.Namespace, *, browser_factory=None, asset_opener=None) ->
             shot = out / f"{label}.png"
             try:
                 _open(page, base, route, width, height, timeout_ms)
-                checks.append(inspect_page(page, route, phone=phone, shot=shot, responses=responses, console=console))
+                checks.append(inspect_page(
+                    page, route, phone=phone, shot=shot, responses=responses, console=console, timeout_ms=timeout_ms,
+                ))
             except Exception as exc:
                 checks.append({
                     "route": route,

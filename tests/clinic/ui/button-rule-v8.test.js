@@ -15,6 +15,9 @@ describe('button rule (owner Q-BUTTONS)', () => {
         expect(css).toMatch(/\.record-tabs button\{[^}]*min-height:48px/);
         expect(css).toMatch(/\.clinic-header \.topnav :is\(a,button\)\[aria-current=page\]\{[^}]*inset 0 -3px 0 var\(--burgundy\)/);
         expect(css).toMatch(/button\.topavatar\{[^}]*border:0;border-radius:50%/);
+        expect(css).toMatch(/\.recorder-header \.v6-admin > summary\{[^}]*border:0;[^}]*border-radius:50%/);
+        expect(css).toMatch(/\.recorder-header \.v6-admin > summary\{[^}]*min-width:var\(--ui-touch-min\)/);
+        expect(css).toMatch(/\.recorder-header \.recorder-home-button\{[^}]*border:0;[^}]*background:transparent/);
     });
 
     it('the disclosure toggles of the recording page and the summary look like buttons', () => {
