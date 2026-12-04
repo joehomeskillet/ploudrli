@@ -229,6 +229,8 @@ describe('lease ui', () => {
         const component = createLeaseStatusComponent({ computed: (fn) => ({ get value() { return fn(); } }) });
         expect(component.template).toContain('aria-live="polite"');
         expect(component.template).toContain('type="button"');
+        expect(component.template).toContain('class="button !min-h-12"');
+        expect(component.template).not.toContain('class="small"');
         expect(component.template).toContain('role="alert"');
         const source = readFileSync(new URL('../../../static/js/clinic/lease-ui.js', import.meta.url), 'utf8');
         expect(source).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);

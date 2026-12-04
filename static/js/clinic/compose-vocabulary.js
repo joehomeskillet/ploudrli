@@ -163,7 +163,7 @@ export const CAUTION_TEMPLATE = `
     </form>
     <p v-else class="note">${CAUTION_TEXT.readOnly}</p>
     <details>
-      <summary class="cursor-pointer">Weitere Einstellungen</summary>
+      <summary class="button !min-h-12">Weitere Einstellungen</summary>
       <p class="mt-2 text-sm text-ui-text-muted">${CAUTION_TEXT.version} {{ state.version }} · {{ state.words.length }} {{ state.words.length === 1 ? 'Wort' : 'Wörter' }}</p>
       <h3 v-if="state.history.length > 1">${CAUTION_TEXT.history}</h3>
       <ul v-if="state.history.length > 1"><li v-for="h in state.history" :key="h.version">${CAUTION_TEXT.version} {{ h.version }} · {{ h.count }} {{ h.count === 1 ? 'Wort' : 'Wörter' }} · {{ h.published_at }}</li></ul>

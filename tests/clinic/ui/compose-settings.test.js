@@ -82,6 +82,8 @@ describe('settings view composition', () => {
         expect(child.isCustomized('play_pause')).toBe(true);
         expect(child.isCustomized('rewind')).toBe(false);
         expect(view.keyBindings.template).toMatch(/<button v-if="isCustomized\(action\)"[^>]+auf Standard zurücksetzen/);
+        expect(view.keyBindings.template).toContain('Alt+Umschalt+P');
+        expect(view.keyBindings.template).not.toContain('Alt+Shift+P');
         expect(child.displayChord(child.state.bindings.play_pause)).toBe('Alt+Bild ab');
         expect(child.displayChord(child.state.bindings.rewind)).toBe('Alt+Umschalt+Pfeil links');
         expect(child.state.bindings.play_pause).toBe('Alt+PageDown');

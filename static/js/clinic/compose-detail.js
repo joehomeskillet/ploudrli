@@ -677,7 +677,7 @@ const DetailBody = {
         </section>
 
         <details class="panel" data-testid="history-panel" :open="c.historyOpen.value" @toggle="c.historyOpen.value = $event.target.open">
-          <summary ref="historySummary" aria-keyshortcuts="Control+I Meta+I" style="cursor: pointer; font-weight: 700">{{ TEXT.history }}</summary>
+          <summary ref="historySummary" class="button !min-h-12" aria-keyshortcuts="Control+I Meta+I">{{ TEXT.history }}</summary>
           <component :is="parts.History" v-if="c.historyOpen.value" :key="c.historyVersion.value"
                      :client="c.detailClient" :dictation-id="dictationId" />
         </details>

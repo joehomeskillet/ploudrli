@@ -785,7 +785,7 @@ export const IMPORT_TEMPLATE = `
         <fieldset :disabled="c.state.loading || c.state.sending || !c.state.selectedSnapshots.length">
           <legend class="sr-only">Ausgewählte Dateien senden</legend>
           <details class="mb-3">
-            <summary class="cursor-pointer py-3 font-semibold">Weitere Einstellungen</summary>
+            <summary class="button !min-h-12">Weitere Einstellungen</summary>
           <div class="grid gap-x-4 grid-cols-2">
             <label class="field"><span>Gemeinsamer Titel</span>
               <input v-model="c.state.deviceForm.title" class="!min-h-12 !border-ui-text-muted placeholder:text-ui-text-muted focus-visible:outline-ui-text" maxlength="200" placeholder="Beibehalten">
@@ -872,7 +872,7 @@ export const IMPORT_TEMPLATE = `
 
     <import-source-routing :client="client" :can-configure-backup="canConfigureBackup"></import-source-routing>
     <details class="panel">
-      <summary>Geräteautor am Philips LFH9600 oder LFH9620</summary>
+      <summary class="button !min-h-12 max-w-full whitespace-normal">Geräteautor am Philips LFH9600 oder LFH9620</summary>
       <p>Wählen Sie am Aufnahmegerät unter «KEYWORD» den Namen im Feld «Author», damit Ploudrli das Diktat zuordnen kann.</p>
       <p>Die Namen richten Sie in Philips SpeechExec ein.</p>
       <a href="https://www.dictation.philips.com/fileadmin/Products/lfh9600/ifu/lfh96x0_ifu_en.pdf#page=22"

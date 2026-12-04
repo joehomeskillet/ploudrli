@@ -281,7 +281,7 @@ def test_asr_settings_persist_and_render_in_both_views(live_server, browser, tmp
             return open_settings(admin)
         admin.goto(base + "/#/ressourcen")
         _mounted(admin)
-        admin.get_by_role("tab", name="ASR-Profile").click()
+        admin.get_by_role("tab", name="Sprachprofile").click()
         return admin.get_by_role("form", name="Spracherkennung")
 
     def capture(view, state):

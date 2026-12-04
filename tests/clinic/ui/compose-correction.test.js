@@ -438,6 +438,9 @@ describe('compose-correction contract', () => {
         expect(event.stopPropagation).toHaveBeenCalledOnce();
         expect(event.preventDefault).toHaveBeenCalledOnce();
         expect(view.SHORTCUTS.value).toContainEqual(['Fertigstellen (wenn verfügbar)', 'F5']);
+        const chords = view.SHORTCUTS.value.map((row) => row[1]);
+        expect(chords).toContain('Strg/Cmd+Eingabe');
+        expect(chords.join('\n')).not.toMatch(/(?:^|[+/ ])(?:Enter|Shift)(?:$|[+/ ])/m);
         view.c.dispose();
     });
 
