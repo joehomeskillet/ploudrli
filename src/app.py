@@ -288,8 +288,8 @@ elif _secret_key_action == 'ephemeral':
 
 # Apply ProxyFix to handle headers from a reverse proxy (like Nginx or Caddy)
 # This is crucial for request.is_secure to work correctly behind an SSL-terminating proxy.
-# TRUSTED_PROXY_HOPS is the hop count; TRUSTED_PROXIES, when set, limits the
-# forwarded headers to requests from those peers (#498, #501).
+# TRUSTED_PROXY_HOPS is the hop count. Forwarded headers are accepted only
+# from peers listed in TRUSTED_PROXIES (#498, #501).
 from src.utils.proxy import TrustedProxyMiddleware, log_proxy_trust
 app.wsgi_app = TrustedProxyMiddleware(app.wsgi_app)
 log_proxy_trust()
@@ -1386,6 +1386,9 @@ run_startup_tasks(app)
 
 # Session idle timeout, and warnings about cookies and plain-http services.
 from src.services import session_policy as _session_policy
+from src.clinic.browser_session import ClinicBrowserSessionInterface
+
+app.session_interface = ClinicBrowserSessionInterface()
 _session_policy.init_app(app)
 # init_app puts its idle hook at index 0: put the clinic guard back in front.
 from src.clinic.guard import ensure_guard_first as _ensure_guard_first

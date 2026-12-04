@@ -1,6 +1,6 @@
 """TRUSTED_PROXIES limits X-Forwarded-* to listed peers (#498, #501).
 
-Unset keeps the old behaviour: the headers are read from any peer.
+Without an allowlist, forwarded headers are ignored.
 """
 
 import os
@@ -33,9 +33,9 @@ def _probe(peer, env):
                                        environ_overrides={"REMOTE_ADDR": peer}).get_json()
 
 
-def test_unset_list_keeps_the_old_default():
+def test_unset_list_ignores_forwarded_headers():
     seen = _probe("198.51.100.5", {})
-    assert seen == {"addr": "203.0.113.7", "secure": True, "host": "attacker.example"}
+    assert seen == {"addr": "198.51.100.5", "secure": False, "host": "localhost"}
 
 
 def test_hops_zero_ignores_the_headers():

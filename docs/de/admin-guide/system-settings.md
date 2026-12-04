@@ -38,7 +38,7 @@ Der Klinikrekorder sendet eine ganze Aufnahme über `/upload`. Dimensionieren Si
 |---|---|---|
 | `login_max_failed_attempts` | `5` | Fehlpasswortgrenze je Konto und Clientadresse; `0` deaktiviert die Sperre |
 | `login_lockout_minutes` | `15` | Sperrdauer |
-| `session_idle_timeout_minutes` | `0` | Inaktivitätsgrenze der Sitzung; `0` bedeutet keinen Inaktivitätstimeout |
+| `session_idle_timeout_minutes` | `15` | Inaktivitätsgrenze in Minuten. `0` schaltet diese Grenze aus. |
 | `default_timezone` | `UTC` oder der ältere `TIMEZONE`-Wert beim ersten Start | Rückfallzeitzone |
 | `default_ui_theme` | `cards` | Oberflächenthema für neue Konten |
 | `default_color_scheme` | `emerald` | Farbschema für neue Konten |

@@ -138,15 +138,34 @@ def clinic_recent_auth(policy):
             and 0 <= time() - authenticated_at <= 300)
 
 
+@auth_bp.post('/api/user/media-activity')
+@login_required
+def media_activity():
+    from src.services.session_policy import record_media_activity
+
+    csrf.protect()
+    record_media_activity()
+    return _no_store(make_response('', 204, {'Content-Type': 'application/json'}))
+
+
 def _clinic_sign_in(user, security_version):
+    from src.clinic.browser_session import revoke_current
+    from src.services.session_policy import LAST_ACTIVITY_KEY
+
+    revoke_current()
     session.clear()
     session['_remember'] = 'clear'
     login_user(user, remember=False)
-    session.update(clinic_provider='local', clinic_security_version=security_version, clinic_reauth_at=time())
+    now = time()
+    session.update(clinic_provider='local', clinic_security_version=security_version, clinic_reauth_at=now)
+    session[LAST_ACTIVITY_KEY] = now
 
 
 def _clear_clinic_session():
+    from src.clinic.browser_session import revoke_current
     from src.clinic.keycloak_session import forget_current
+
+    revoke_current()
     forget_current()
     logout_user()
     session.clear()
@@ -190,16 +209,24 @@ def _clinic_redeem(data):
     return _mark_signed_out(response)
 
 
+def _no_store(response):
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
 @auth_bp.route('/login', methods=['GET', 'POST'])
 @rate_limit("10 per minute")
 def login():
+    activating = request.args.get('activate') == '1'
+    if activating and request.method in ('GET', 'HEAD'):
+        after_this_request(_no_store)
     if request.method == 'POST':
         # This is a browser entry point, even if API credentials were also sent.
         csrf.protect()
         data = request.get_json(silent=True) if request.is_json else request.form
         if data is not None and hasattr(data, 'get') and data.get('purpose') in ('activate_local', 'reset_local'):
-            activation_form = (data.get('purpose') == 'activate_local'
-                               and request.args.get('activate') == '1' and not wants_json())
+            after_this_request(_no_store)
+            activation_form = data.get('purpose') == 'activate_local' and activating and not wants_json()
             if current_user.is_authenticated:
                 if activation_form:
                     return redirect(url_for('recordings.index'), code=303)

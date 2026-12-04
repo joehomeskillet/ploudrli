@@ -136,8 +136,10 @@ def test_forbidden_admin_path_keeps_mobile_hint_and_json_denial(browser, app_bas
 
 @pytest.mark.parametrize("role", tuple(support.ROLES))
 @pytest.mark.parametrize("size", ("390x844", "820x1180"))
-def test_mobile_home_for_all_roles(browser, app_base, role_states, size, role):
-    with browser.new_context(storage_state=role_states[role], **context_options(size)) as context:
+def test_mobile_home_for_all_roles(browser, app_base, size, role):
+    # This test signs out. Use its own session so shared role state stays valid.
+    state = support.login(browser, app_base, support.ROLES[role])
+    with browser.new_context(storage_state=state, **context_options(size)) as context:
         page = context.new_page()
         page.goto(app_base)
         expect(page.get_by_role("heading", name=HOME, exact=True)).to_be_visible()

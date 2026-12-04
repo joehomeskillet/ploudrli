@@ -65,6 +65,7 @@ MODEL_MODULES = (
     "opencloud_operations",
     "opencloud_identity",
     "keycloak_session",
+    "browser_session",
 )
 
 
