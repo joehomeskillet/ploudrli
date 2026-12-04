@@ -1311,6 +1311,33 @@ def ingest(
                 _discard_staging(filepath)
                 return jsonify(web_ingest.take_receipt(
                     existing, take_id, file_hash=file_hash, requested_type=requested_type)), 200
+        elif processing_source == web_ingest.WEB_SOURCE and not reuse_duplicate:
+            replay = web_ingest.file_upload_replay(
+                owner.id, client_upload_id, filepath, file_hash=file_hash, filename=original_filename,
+                title=resolve_upload_title(user_title, original_filename) if upload_title_source(user_title) else None,
+                meeting_date=None if meeting_date is now else meeting_date, notes=notes,
+                requested_type=requested_type)
+            if replay is not None:
+                recording, dictation, recognize = replay
+                _discard_staging(filepath)
+                # A crash after the receipt commit can leave the source without its first job.
+                needs_job = (recognize and recording.status in ('PENDING', 'QUEUED')
+                             and not ProcessingJob.query.filter(
+                                 ProcessingJob.recording_id == recording.id,
+                                 ProcessingJob.job_type.in_(('convert', 'transcribe'))).first())
+                if needs_job:
+                    if dictation.configured_recording_type is not None:
+                        resolved_params.update(recording_type.transcription_params(dictation.recording_type))
+                    web_ingest.queue_take(recording, resolved_params, conversion_deferred=conversion_deferred,
+                                          extracted_audio_limit_mb=extracted_audio_limit_mb)
+                db.session.commit()
+                if needs_job:
+                    job_queue.start()
+                return build_ingestion_response(
+                    recording, owner=owner, duplicate_warning=duplicate_warning,
+                    reuse_duplicate=reuse_duplicate, success_status=success_status,
+                    dictation_id=dictation.id, use_speech_recognition=recognize,
+                    recording_type=dictation.recording_type)
 
         recognize_take = False
 

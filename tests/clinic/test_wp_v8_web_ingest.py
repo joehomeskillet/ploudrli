@@ -15,7 +15,7 @@ from src.app import app, db
 from src.clinic import policy, recordings_list, worklist_entries, workflow
 from src.clinic.models import ClinicDictation, ClinicOriginal
 from src.clinic.pools import ClinicAuthorPool, ClinicAuthorPoolMember
-from src.models import ProcessingJob, Recording, User
+from src.models import ClientUpload, ProcessingJob, Recording, User
 
 DS2 = b'\x03ds2' + b'\x00' * 2048
 OTHER = b'\x03ds2' + b'\x01' * 2048
@@ -45,6 +45,8 @@ def author():
         db.session.rollback()
         for uid in (a.id, nopool.id):
             ProcessingJob.query.filter_by(user_id=uid).delete(synchronize_session=False)
+            ClientUpload.query.filter_by(user_id=uid).delete(synchronize_session=False)
+        db.session.commit()
 
 
 def _post(uid, content=DS2, filename='diktat.ds2', **fields):
@@ -110,6 +112,29 @@ def test_same_import_key_creates_no_second_dictation(clinic_on, originals, autho
     with app.app_context():
         assert ClinicOriginal.query.filter_by(dictation_id=rows[0].id).count() == 1
         assert len(worklist_entries.load_entries(author['id'])) == 1
+
+
+@pytest.mark.parametrize('named_upload', [True, False])
+def test_upload_retry_recovers_the_original_job_once(clinic_on, originals, author, named_upload):
+    fields = {'client_upload_id': 'cu-' + uuid.uuid4().hex[:8]} if named_upload else {}
+    uid = author['id']
+    with patch('src.api.recordings.job_queue.enqueue', side_effect=RuntimeError('queue unavailable')):
+        assert _post(uid, **fields).status_code == 500
+
+    [dictation] = _dictations(uid)
+    with app.app_context():
+        original = ClinicOriginal.query.filter_by(dictation_id=dictation.id).one()
+        source_id = int(original.origin_ref.split(':')[2])
+        assert ProcessingJob.query.filter_by(user_id=uid).count() == 0
+
+    for _ in range(2):
+        response = _post(uid, **fields)
+        assert response.status_code == 202
+        assert (response.json['id'], response.json['dictation_id']) == (source_id, dictation.id)
+    with app.app_context():
+        assert Recording.query.filter_by(user_id=uid, is_archived=False).count() == 1
+        job = ProcessingJob.query.filter_by(user_id=uid).one()
+        assert (job.recording_id, job.job_type) == (source_id, 'transcribe')
 
 
 def test_microphone_title_reaches_the_recordings_list_without_exposing_renames(clinic_on, originals, author):
