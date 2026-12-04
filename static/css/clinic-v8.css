@@ -1106,6 +1106,13 @@
 .v8-ui .recorder-header .brand-link img{max-inline-size:100%;block-size:auto}
 .v8-ui :is(.recorder-home-button,.saved-document-nav){font-size:var(--ui-font-control-scalable);min-block-size:var(--ui-touch-min);min-inline-size:var(--ui-touch-min);max-inline-size:100%;white-space:normal;overflow-wrap:anywhere}
 .v8-ui .recorder-header .recorder-home-link{min-block-size:48px;padding-inline:var(--ui-space-2);border-color:transparent;background:transparent;color:var(--v8-text-2);white-space:nowrap}
+/* Recorder shell: the account control is the same round avatar as the desktop
+   [data-user-menu-toggle], not the rectangular admin summary (DM-06). «Aufnahmen» is navigation and stays flat. */
+.v8-ui .recorder-header .v6-admin{margin-inline-start:auto}
+.v8-ui .recorder-header .v6-admin > summary{display:grid;place-items:center;box-sizing:border-box;width:var(--ui-touch-min);height:var(--ui-touch-min);min-width:var(--ui-touch-min);min-height:var(--ui-touch-min);margin:0;padding:0;border:0;border-radius:50%;background:var(--v8-s2);box-shadow:none;color:var(--v8-text)}
+.v8-ui .recorder-header .v6-admin > summary:hover,.v8-ui .recorder-header .v6-admin[open] > summary{background:var(--line);border:0}
+.v8-ui .recorder-header .recorder-home-button{border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--v8-text-2)}
+.v8-ui .recorder-header .recorder-home-button:hover:not(:disabled){background:var(--v8-s2);color:var(--v8-text)}
 .v8-ui .v8-usermenu{width:300px;max-height:min(80dvh,calc(100dvh - 90px));overflow-y:auto}
 .v8-ui .v8-usermenu .v8-group{margin:6px 10px 2px;font-size:var(--ui-font-meta);font-weight:var(--ui-weight-semibold);letter-spacing:.06em;text-transform:uppercase;color:var(--v8-text-2)}
 /* UX-02 calm Schreibplatz: empty status lines take no room, the set-once Korrekturmodus is a collapsed panel. */
