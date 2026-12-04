@@ -12,6 +12,8 @@
  * storage. Status colours come from tokens.js only.
  */
 
+import { useAdminListSearch } from './admin-list.js';
+
 import { createClinicApiClient } from './api-client.js';
 import { surfaceFor } from './tokens.js';
 
@@ -369,6 +371,14 @@ export function templatesComponent(vue, options) {
         name: 'ClinicTemplates',
         setup() {
             const manager = useTemplatesManager(vue, options);
+            const management = options?.listQuery === '?scope=management';
+            const uploadDetails = vue.ref(null);
+            const { query, matches } = useAdminListSearch(vue);
+            const visible = vue.computed(() => manager.state.items.filter((row) => matches(row.name, row.notes, SCOPE_LABELS[row.scope])));
+            function openUpload() {
+                uploadDetails.value.open = true;
+                vue.nextTick(() => uploadDetails.value?.querySelector('input')?.focus());
+            }
             const form = vue.reactive({ name: '', notes: '', marker: '', scope: 'user', scopeId: '', file: null,
                 target: 'user', targetId: '', sample: '', text: '', author: '', title: '', message: '', error: false, busy: false, ready: false });
             const selected = () => manager.state.items.find((row) => row.id === manager.state.selectedId);
@@ -421,7 +431,8 @@ export function templatesComponent(vue, options) {
             }
             const preview = () => manager.previewInsertion(manager.state.selectedId, form.sample, form.text, { author: form.author, title: form.title });
             reload();
-            return { manager, form, selected, reload, upload, assign, preview, reasons: REASONS, scopeLabels: SCOPE_LABELS,
+            return { manager, form, selected, reload, upload, assign, preview, management, query, visible,
+                uploadDetails, openUpload, reasons: REASONS, scopeLabels: SCOPE_LABELS,
                 onKey: (event) => { if (manager.onKey(event).ok) event.preventDefault(); },
                 contentUrl: (id) => '/api/clinic/v1' + templateItemPath(id, options?.listQuery || '', '/content'),
                 deactivate: () => run(() => manager.deactivate(manager.state.selectedId), 'Vorlage deaktiviert.') };
@@ -432,8 +443,8 @@ export function templatesComponent(vue, options) {
     <button type="button" class="btn btn--ghost" :disabled="form.busy" @click="reload">Vorlagen neu laden</button>
     <p v-if="form.message" :role="form.error ? 'alert' : 'status'">{{ form.message }}</p>
   </div>
-  <details class="v8-ui border-b border-ui-border pb-3">
-    <summary class="button !min-h-12">Vorlage hochladen</summary>
+  <details ref="uploadDetails" class="v8-ui border-b border-ui-border pb-3">
+    <summary class="btn btn--ghost">{{ management ? 'Formular für neue Vorlage' : 'Vorlage hochladen' }}</summary>
     <form class="mt-3" aria-label="Vorlage hochladen" @submit.prevent="upload">
       <fieldset class="cadm-form" :disabled="form.busy || !form.ready">
         <label class="cadm-field">Name<input class="field" v-model="form.name" required maxlength="128"></label>
@@ -451,7 +462,19 @@ export function templatesComponent(vue, options) {
   </details>
   <p v-if="manager.state.status === 'processing'" role="status" class="text-sm text-ui-text-muted">{{ manager.state.loaded ? 'Bitte warten …' : 'Vorlagen werden geladen.' }}</p>
   <p v-else-if="manager.state.loaded && !manager.state.items.length" role="status" class="text-sm text-ui-text-muted">Keine Vorlagen vorhanden.</p>
-  <ul role="listbox" aria-label="${LABELS.list}" tabindex="0" :aria-activedescendant="manager.state.selectedId ? 'tpl-' + manager.state.selectedId : undefined" class="grid gap-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)]" @keydown="onKey">
+  <div v-if="management && form.ready" class="cadm-list-filters">
+    <label for="tpl-search" class="field search">Vorlagen suchen<input id="tpl-search" type="search" v-model="query"></label>
+    <button v-if="query" type="button" class="btn btn--ghost" @click="query = ''">Filter zurücksetzen</button>
+  </div>
+  <p v-if="management && form.ready && manager.state.items.length" role="status" class="hint">{{ visible.length }} von {{ manager.state.items.length }} Vorlagen</p>
+  <p v-if="management && form.ready && manager.state.items.length && !visible.length" role="status" data-list-state="no-results">Keine Vorlagen für diese Suche.</p>
+  <ul v-if="management && form.ready && visible.length" class="cadm-rows" :aria-label="${LABELS.list}">
+    <li v-for="row in visible" :key="row.id">
+      <button type="button" class="btn btn--ghost" :aria-expanded="row.id === manager.state.selectedId" @click="manager.select(row.id)">{{ row.name }}</button>
+      <span>{{ scopeLabels[row.scope] || 'Unbekannter Bereich' }} · Version {{ row.version }}<template v-if="!row.active"> · Deaktiviert</template></span>
+    </li>
+  </ul>
+  <ul v-if="!management" role="listbox" aria-label="${LABELS.list}" tabindex="0" :aria-activedescendant="manager.state.selectedId ? 'tpl-' + manager.state.selectedId : undefined" class="grid gap-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)]" @keydown="onKey">
     <li v-for="row in manager.state.items" :key="row.id" :id="'tpl-' + row.id" role="option" :aria-selected="row.id === manager.state.selectedId"
         class="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 border-b border-ui-border px-2 py-3 text-sm hover:bg-ui-hover aria-selected:bg-ui-hover"
         @click="manager.select(row.id)">
@@ -461,7 +484,7 @@ export function templatesComponent(vue, options) {
       <span v-if="!row.active" class="cadm-muted">Deaktiviert</span>
     </li>
   </ul>
-  <div v-if="manager.state.selectedId" role="group" :aria-label="selected().name" class="space-y-3 border-t border-ui-border pt-3">
+  <div v-if="manager.state.selectedId && (!management || form.ready)" role="group" :aria-label="selected().name" class="space-y-3 border-t border-ui-border pt-3">
     <h3 class="cadm-subtitle">{{ selected().name }}</h3>
     <p v-if="selected().notes" class="break-words">{{ selected().notes }}</p>
     <div class="cadm-inline">

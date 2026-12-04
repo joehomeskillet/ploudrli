@@ -9,6 +9,12 @@ import {
     KEYS,
 } from '../../../static/js/clinic/templates-ui.js';
 
+const vue = {
+    reactive: (value) => value,
+    ref: (value) => ({ value }),
+    computed: (evaluate) => ({ get value() { return evaluate(); } }),
+};
+
 const ITEMS = [
     { id: 't1', name: 'Bericht', scope: 'user', version: 1, mime_type: 'application/vnd.oasis.opendocument.text', content_sha256: 'a' },
     { id: 't2', name: 'Bericht', scope: 'user', version: 2, mime_type: 'application/vnd.oasis.opendocument.text', content_sha256: 'b' },
@@ -249,7 +255,7 @@ describe('templates ui', () => {
         expect(manager.state.items[0].scopeId).toBe('5');
         expect((await manager.assign(template.id, 'user')).ok).toBe(true);
         expect((await manager.deactivate(template.id)).ok).toBe(true);
-        const view = templatesComponent({ reactive: (value) => value }, { client, listQuery: query }).setup();
+        const view = templatesComponent(vue, { client, listQuery: query }).setup();
         expect(view.contentUrl(template.id)).toBe('/api/clinic/v1/templates/pool-template/content' + query);
     });
 
@@ -325,7 +331,7 @@ describe('template editor actions', () => {
             }
             return path === '/templates' ? ok({ items: rows.filter((row) => row.is_active) }) : ok(rows.find((row) => path.endsWith('/' + row.id)));
         }) });
-        const ui = templatesComponent({ reactive: (value) => value }, { client }).setup();
+        const ui = templatesComponent(vue, { client }).setup();
         await vi.waitFor(() => expect(ui.form.ready).toBe(true));
         return { ui, client, rows };
     }

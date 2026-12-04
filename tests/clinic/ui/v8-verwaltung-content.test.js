@@ -1,9 +1,12 @@
+import { readFileSync } from 'node:fs';
+import { adminListComponents } from '../../../static/js/clinic/admin-list.js';
 import { describe, expect, it } from 'vitest';
 import { VOCABULARY_VIEW_TEMPLATE } from '../../../static/js/clinic/compose-vocabulary.js';
 import { COMMANDS_TEMPLATES_TEMPLATE, CommandsTemplatesView } from '../../../static/js/clinic/compose-commands-templates.js';
 import { ASR_PROFILES_TEMPLATE, createSections, createTrainingController } from '../../../static/js/clinic/compose-asr-profiles.js';
 
-const head = ['class="pagehead"', 'class="head-actions"'];
+const head = adminListComponents({}).AdminPageHeader.template;
+const css = readFileSync(new URL('../../../static/css/clinic-admin.css', import.meta.url), 'utf8');
 
 describe('V8 prototype structure of the content Verwaltung pages', () => {
     it.each([
@@ -12,39 +15,45 @@ describe('V8 prototype structure of the content Verwaltung pages', () => {
         ['asr profiles', ASR_PROFILES_TEMPLATE],
     ])('%s renders the V8 page head under the v8-page root', (_name, template) => {
         expect(template).toContain('v8-page');
-        for (const part of head) expect(template).toContain(part);
-        if (template === ASR_PROFILES_TEMPLATE) expect(template).not.toContain('class="subline"');
-        else expect(template).toContain('class="subline"');
-        expect(template).not.toContain('class="eyebrow"');
-        expect(template.match(/<h1[ >]/g)).toHaveLength(1);
+        expect(template.match(/<admin-page-header[ >]/g)).toHaveLength(1);
+        expect(head).toContain('class="pagehead cadm-pagehead"');
+        expect(head).toContain('class="head-actions"');
+        if (template !== ASR_PROFILES_TEMPLATE) {
+            expect(template).toMatch(/<p v-if="state\.status === 'loading'"[^>]*role="status"/);
+        }
+        expect(template + head).not.toContain('class="eyebrow"');
+        expect((template + head).match(/<h1[ >]/g)).toHaveLength(1);
     });
 
     it('uses the prototype tab bar and panel card, keeping tab roles', () => {
         for (const template of [VOCABULARY_VIEW_TEMPLATE, COMMANDS_TEMPLATES_TEMPLATE]) {
             expect(template).toContain('class="tabs" role="tablist"');
             expect(template).toContain('role="tab"');
-            expect(template).toContain('class="panel"');
+            expect(template).toContain('class="panel cadm-list-panel"');
         }
     });
 
     it('keeps the reload control in the head actions of the commands view', () => {
-        expect(COMMANDS_TEMPLATES_TEMPLATE).toMatch(/head-actions">[\s\S]*data-testid="reload"/);
+        expect(COMMANDS_TEMPLATES_TEMPLATE).toMatch(/<template #actions>[\s\S]*data-testid="reload"[\s\S]*<\/template>/);
     });
 
     it.each([VOCABULARY_VIEW_TEMPLATE, COMMANDS_TEMPLATES_TEMPLATE])('scrolls wide tab content inside its panel', (template) => {
-        expect(template).toMatch(/<div class="panel" style="overflow-x:auto"[^>]*>\s*<component :is=/);
+        expect(template).toMatch(/<div[^>]*class="panel cadm-list-panel"[^>]*>\s*(?:<keep-alive[^>]*>\s*)?<component/);
+        expect(css).toMatch(/\.cadm-list-panel\s*\{[^}]*overflow-x:\s*auto/);
     });
 
     it('lets the warning note colour the unavailable Bausteine message', () => {
         const vue = {
             reactive: (state) => state, computed: (get) => ({ get value() { return get(); } }),
+            markRaw: (value) => value, ref: (value) => ({ value }),
             watch() {}, onMounted() {}, onBeforeUnmount() {},
         };
         const view = CommandsTemplatesView.setup({ currentUser: { id: 1 }, client: { switchContext() {} }, vue });
         view.choose('blocks');
         expect(view.state.status).toBe('unavailable');
-        expect(view.noteClass.value).toBe('warning');
-        expect(view.messageStyle.value).toBeNull();
+        const note = COMMANDS_TEMPLATES_TEMPLATE.match(/<p v-else-if="state\.status === 'unavailable'"[^>]*>/)[0];
+        expect(note).toContain('class="note warning"');
+        expect(note).not.toContain(':style=');
     });
 
     it('moves the active training chip with the checked radio', () => {

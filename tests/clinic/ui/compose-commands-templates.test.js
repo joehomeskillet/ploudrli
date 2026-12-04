@@ -69,8 +69,9 @@ describe('commands and templates view', () => {
         expect(client.request).toHaveBeenCalledWith('/resources/commands');
         expect(view.state.status).toBe('ready');
         expect(view.showChild.value).toBe(true);
-        expect(view.childComponent.value.name).toBe('ClinicVoiceCommandsUi');
-        expect(view.childProps.value).toEqual({ client, scope: { type: 'user', id: '7' } });
+        expect(view.components.commands.name).toBe('ClinicVoiceCommandsUi');
+        expect(view.scope.value).toEqual({ type: 'user', id: '7' });
+        expect(COMMANDS_TEMPLATES_TEMPLATE).toContain(':is="components.commands" :client="client" :scope="scope"');
     });
 
     it('renders synthetic template data with the existing templates component', async () => {
@@ -80,8 +81,19 @@ describe('commands and templates view', () => {
         view.choose('templates');
         await vi.waitFor(() => expect(view.state.status).toBe('ready'));
         expect(client.request).toHaveBeenCalledWith('/templates');
-        expect(view.childComponent.value.name).toBe('ClinicTemplates');
-        expect(view.childProps.value).toEqual({});
+        expect(view.components.templates.name).toBe('ClinicTemplates');
+        expect(COMMANDS_TEMPLATES_TEMPLATE).toContain('<component :is="components.templates" ref="child">');
+    });
+
+    it('refreshes the mounted management list from the header', async () => {
+        const client = fakeClient(() => okRes([TEMPLATE]));
+        const view = CommandsTemplatesView.setup({ client, currentUser: { id: 7 }, vue: fakeVue() });
+        view.choose('templates');
+        await vi.waitFor(() => expect(view.state.status).toBe('ready'));
+        const reload = vi.fn();
+        view.child.value = { reload };
+        await view.reload();
+        expect(reload).toHaveBeenCalledOnce();
     });
 
     it('shows the 403 state and mounts no editor', async () => {
@@ -160,7 +172,8 @@ describe('commands and templates view', () => {
         const src = source();
         expect(src).toContain("from './voice-commands-ui.js'");
         expect(src).toContain("from './templates-ui.js'");
-        expect(src).toContain("from './tokens.js'");
+        expect(src).toContain("from './admin-list.js'");
+        expect(COMMANDS_TEMPLATES_TEMPLATE).toContain('class="note warning"');
         expect(src).not.toMatch(/localStorage|sessionStorage|indexedDB|document\.cookie/);
         expect(src).not.toMatch(/function (validateMarker|previewMacro|validateDefinition|expandPlaceholders)/);
         expect(src).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);

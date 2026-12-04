@@ -21,9 +21,10 @@
  *   registerCommandsTemplatesView(app)  app.component('clinic-commands-templates-view', ...)
  */
 
+import { adminListComponents, useAdminListSearch } from './admin-list.js';
+
 import { createVoiceCommandsComponent } from './voice-commands-ui.js';
 import { templatesComponent } from './templates-ui.js';
-import { surfaceFor } from './tokens.js';
 
 export const COMMANDS_TEMPLATES_VERSION = 1;
 
@@ -110,8 +111,10 @@ export function createCommandsTemplatesController(deps) {
             state.status = items.length ? 'ready' : 'empty';
             state.message = items.length ? '' : TEXT.empty[kind.id];
         } else {
-            state.commands = [];
-            state.selectedId = null;
+            if (res.outcome === 'permission') {
+                state.commands = [];
+                state.selectedId = null;
+            }
             state.status = res.outcome === 'permission' ? 'forbidden' : 'error';
             state.message = state.status === 'forbidden' ? TEXT.forbidden : TEXT.failed;
         }
@@ -158,18 +161,17 @@ export function createCommandsTemplatesController(deps) {
 }
 
 export const COMMANDS_TEMPLATES_TEMPLATE = `
-<section class="v8-page clinic-commands-templates-view" data-testid="clinic-commands-templates-view" aria-labelledby="cct-title">
-  <header class="pagehead">
-    <div>
-      <h1 id="cct-title">${TEXT.title}</h1>
-      <p v-if="state.status === 'loading'" class="subline" role="status" data-testid="state-message">{{ state.message }}</p>
-    </div>
-    <div class="head-actions">
+<section class="v8-page v8-admin-page clinic-commands-templates-view cadm-list" data-admin-blueprint="ABP-01" data-testid="clinic-commands-templates-view" aria-labelledby="cct-title">
+  <admin-page-header title="${TEXT.title}" title-id="cct-title">
+    <template #actions>
+      <button v-if="showChild && state.kind === 'commands'" type="button" class="btn btn--ghost" aria-controls="cct-command-editor" @click="openCommandEditor">Befehl anlegen</button>
+      <button v-if="showChild && state.kind === 'templates' && child?.form.ready" type="button" class="btn btn--ghost" @click="child.openUpload()">Vorlage hochladen</button>
       <button type="button" v-if="!state.denied" class="icon-button" data-testid="reload" aria-label="${TEXT.reload}" title="${TEXT.reload}" @click="reload">
         <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.5M13 2v3h-3" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
       </button>
-    </div>
-  </header>
+    </template>
+  </admin-page-header>
+  <p v-if="state.status === 'loading'" class="hint" role="status" data-testid="state-message">{{ state.message }}</p>
   <p v-if="state.denied" role="alert" class="note burgundy">${TEXT.denied}</p>
   <template v-else>
     <div class="tabs" role="tablist" aria-label="${TEXT.kinds}" @keydown="onKey">
@@ -179,18 +181,27 @@ export const COMMANDS_TEMPLATES_TEMPLATE = `
     </div>
     <div role="tabpanel" :id="'cct-panel-' + state.kind" :aria-labelledby="'cct-tab-' + state.kind">
       <slot name="${EDITOR_HOOK.slot}"></slot>
-      <p v-if="state.message && state.status !== 'empty' && state.status !== 'loading'" role="status" aria-live="polite" data-testid="state-message" class="note" :class="noteClass" :style="messageStyle">{{ state.message }}</p>
-      <button type="button" class="small" v-if="state.status === 'error'" data-testid="retry" @click="reload">${TEXT.retry}</button>
+      <admin-list-state v-if="state.status === 'error' || state.status === 'forbidden'"
+        :state="state.status === 'forbidden' ? 'denied' : 'error'" :text="state.message" data-testid="state-message">
+        <button type="button" class="btn btn--ghost" v-if="state.status === 'error'" data-testid="retry" @click="reload">${TEXT.retry}</button>
+      </admin-list-state>
+      <p v-else-if="state.status === 'unavailable'" role="status" data-testid="state-message" class="note warning">{{ state.message }}</p>
       <section v-if="showChild && state.kind === 'commands'" class="command-catalog" aria-labelledby="cct-overview">
         <h2 id="cct-overview">Gespeicherte Befehle</h2>
-        <p v-if="!state.commands.length" class="hint" role="status">{{ state.message }}</p>
+        <div class="cadm-list-filters">
+          <label for="cct-search" class="field search">Befehle suchen<input id="cct-search" type="search" v-model="query"></label>
+          <button v-if="query" type="button" class="btn btn--ghost" @click="query = ''">Filter zurücksetzen</button>
+        </div>
+        <p v-if="state.commands.length" role="status" class="hint">{{ commands.length }} von {{ state.commands.length }} Befehlen</p>
+        <admin-list-state v-if="!state.commands.length" state="empty" :text="state.message"></admin-list-state>
+        <admin-list-state v-else-if="!commands.length" state="no-results" text="Keine Befehle für diese Suche."></admin-list-state>
         <div v-else class="table-wrap">
-          <table aria-labelledby="cct-overview">
+          <table class="cadm-list-table" aria-labelledby="cct-overview">
             <thead><tr><th scope="col">Gesprochener Befehl</th><th scope="col">Aktion</th></tr></thead>
             <tbody>
-              <template v-for="item in state.commands" :key="item.id">
+              <template v-for="item in commands" :key="item.id">
                 <tr>
-                  <th scope="row"><button type="button" class="command-phrase" :aria-expanded="state.selectedId === item.id"
+                  <th scope="row"><button type="button" class="btn btn--ghost command-phrase" :aria-expanded="state.selectedId === item.id"
                     @click="state.selectedId = state.selectedId === item.id ? null : item.id">{{ item.trigger_phrase }}</button></th>
                   <td>{{ actionLabel(item.action_type) }}</td>
                 </tr>
@@ -200,22 +211,18 @@ export const COMMANDS_TEMPLATES_TEMPLATE = `
           </table>
         </div>
       </section>
-      <component v-if="showChild" :is="state.kind === 'commands' ? 'details' : 'div'" :key="state.kind"
-        :class="{ 'command-editor': state.kind === 'commands' }">
-        <summary v-if="state.kind === 'commands'" class="button !min-h-12">Befehl anlegen</summary>
-        <div class="panel" style="overflow-x:auto">
-          <component :is="childComponent" v-bind="childProps" :key="state.epoch + ':' + state.kind" @saved="reload"></component>
+      <details v-show="showChild && state.kind === 'commands'" id="cct-command-editor" ref="commandEditor" class="command-editor">
+        <summary class="btn btn--ghost">Formular für neuen Befehl</summary>
+        <div class="panel cadm-list-panel">
+          <component v-if="visited.commands" :is="components.commands" :client="client" :scope="scope" @saved="reload"></component>
         </div>
-      </component>
+      </details>
+      <div v-if="visited.templates" v-show="showChild && state.kind === 'templates'" class="panel cadm-list-panel">
+        <component :is="components.templates" ref="child"></component>
+      </div>
     </div>
   </template>
 </section>`;
-
-function messageStyle(status) {
-    if (status === 'unavailable') return null; // The warning note supplies its own colours.
-    const s = surfaceFor(status === 'error' || status === 'forbidden' ? 'error' : 'normal');
-    return { background: s.background, color: s.color, borderColor: s.border };
-}
 
 export const CommandsTemplatesView = {
     name: 'ClinicCommandsTemplatesView',
@@ -224,6 +231,7 @@ export const CommandsTemplatesView = {
         currentUser: { type: Object, default: null },
         vue: { type: Object, default: null },
     },
+    components: adminListComponents(globalThis.Vue || {}),
     template: COMMANDS_TEMPLATES_TEMPLATE,
     setup(props) {
         const Vue = props.vue || globalThis.Vue;
@@ -233,25 +241,40 @@ export const CommandsTemplatesView = {
             currentUser: props.currentUser,
             makeState: (o) => Vue.reactive(o),
         });
-        const components = {};
-        // Existing building blocks, built on first use of their kind.
-        const build = {
-            commands: () => createVoiceCommandsComponent(Vue),
-            templates: () => templatesComponent(Vue, { client: props.client, listQuery: '?scope=management' }),
+        const components = {
+            commands: Vue.markRaw(createVoiceCommandsComponent(Vue)),
+            templates: Vue.markRaw(templatesComponent(Vue, { client: props.client, listQuery: '?scope=management' })),
         };
+        const visited = Vue.reactive({ commands: false, templates: false });
+        const commandEditor = Vue.ref(null);
+        const child = Vue.ref(null);
+        const { query, matches } = useAdminListSearch(Vue);
+        const commands = Vue.computed(() => ctrl.state.commands.filter((item) => matches(item.trigger_phrase, item.description)));
         const showChild = Vue.computed(() => !ctrl.state.denied && (ctrl.state.status === 'ready' || ctrl.state.status === 'empty'));
-        const childComponent = Vue.computed(() => {
-            const id = ctrl.state.kind;
-            if (!build[id]) return null;
-            if (!components[id]) components[id] = Vue.markRaw(build[id]());
-            return components[id];
+        const scope = Vue.computed(() => ctrl.scope());
+        Vue.watch(showChild, (ready) => {
+            if (ready) visited[ctrl.state.kind] = true;
+            else if (ctrl.state.status === 'forbidden') visited[ctrl.state.kind] = false;
         });
-        const childProps = Vue.computed(() => (ctrl.state.kind === 'commands' ? { client: props.client, scope: ctrl.scope() } : {}));
+        function openCommandEditor() {
+            commandEditor.value.open = true;
+            Vue.nextTick(() => commandEditor.value?.querySelector('input')?.focus());
+        }
         const actionLabels = { app_command: 'Programm bedienen', insert_text: 'Text einfügen', macro: 'Aktionsfolge' };
         const actionLabel = (type) => actionLabels[type] || 'Weitere Aktion';
-        const reload = () => ctrl.load();
+        async function reload() {
+            const result = await ctrl.load();
+            if (result.outcome === 'ok' && ctrl.state.kind === 'templates') await child.value?.reload();
+            return result;
+        }
         const choose = (id) => { if (ctrl.select(id)) ctrl.load(); };
-        Vue.watch(() => userIdOf(props.currentUser), () => { ctrl.setUser(props.currentUser); ctrl.load(); });
+        Vue.watch(() => userIdOf(props.currentUser), () => {
+            visited.commands = false;
+            visited.templates = false;
+            query.value = '';
+            ctrl.setUser(props.currentUser);
+            ctrl.load();
+        });
         Vue.onMounted(() => ctrl.load());
         Vue.onBeforeUnmount(() => ctrl.dispose());
         function onKey(e) {
@@ -263,9 +286,8 @@ export const CommandsTemplatesView = {
             if (tab) tab.focus();
         }
         return {
-            state: ctrl.state, kinds: KINDS, choose, reload, onKey, actionLabel, showChild, childComponent, childProps,
-            messageStyle: Vue.computed(() => messageStyle(ctrl.state.status)),
-            noteClass: Vue.computed(() => (ctrl.state.status === 'error' || ctrl.state.status === 'forbidden' ? 'burgundy' : (ctrl.state.status === 'unavailable' ? 'warning' : ''))),
+            state: ctrl.state, kinds: KINDS, choose, reload, onKey, actionLabel, showChild,
+            commands, query, visited, components, commandEditor, child, scope, openCommandEditor,
         };
     },
 };

@@ -21,6 +21,8 @@
  * Nothing is written to browser storage; colours come only from the token contract.
  */
 
+import { adminListComponents } from './admin-list.js';
+
 import { createAccountsAdmin, AccountsAdminPanel } from './accounts-ui.js';
 import { createPoolsStore, POOL_TYPES } from './pools-ui.js';
 import { createGrantsComponent } from './grants-ui.js';
@@ -183,18 +185,19 @@ export function createPoolsPanel(Vue) {
 }
 
 export const USERS_TEMPLATE = `
-<div class="clinic-users-view v8-page v8-admin-page" data-testid="clinic-users-view">
-  <div class="pagehead">
-    <h1>{{ labels.title }}</h1>
-    <div v-if="accounts.loaded && !state.denied && !state.forbidden && state.active !== 'statistics' && !(state.active === 'accounts' && accounts.draft?.mode === 'create')" class="head-actions">
-      <button type="button" :class="state.active === 'accounts' && accounts.draft ? 'btn btn--ghost' : 'primary'"
+<div class="clinic-users-view v8-page v8-admin-page cadm-list" data-admin-blueprint="ABP-01" data-testid="clinic-users-view">
+  <admin-page-header :title="labels.title">
+    <template #actions>
+      <button v-if="accounts.loaded && !state.denied && !state.forbidden && state.active !== 'statistics' && !(state.active === 'accounts' && accounts.draft?.mode === 'create')"
+        ref="createButton" type="button" class="btn"
+        :class="state.active === 'accounts' && accounts.draft ? 'btn--ghost' : 'btn--primary'"
         :disabled="accounts.busy" @click="startCreate">Konto anlegen</button>
-    </div>
-  </div>
+    </template>
+  </admin-page-header>
   <p v-if="state.denied" role="alert" class="note burgundy">{{ labels.deniedAnonymous }}</p>
   <p v-else-if="state.forbidden" role="alert" class="note burgundy">{{ labels.denied }}</p>
   <template v-else>
-    <nav class="tabs" :aria-label="labels.sections">
+    <nav class="tabs" v-show="accounts.draft?.mode !== 'create'" :aria-label="labels.sections">
       <button v-for="s in sections" :key="s.id" type="button" :id="'usr-sec-' + s.id" class="cadm-tab"
         :aria-current="state.active === s.id ? 'true' : 'false'"
         @click="select(s.id)">{{ s.label }}</button>
@@ -215,7 +218,7 @@ export const USERS_TEMPLATE = `
       </div>
       <p v-if="(state.active === 'grants' || state.active === 'statistics') && state.selectedId === null" class="hint" role="status">{{ labels.pickUser }}</p>
       <component v-else :is="activeComponent" v-bind="activeProps" :key="state.epoch + ':' + state.active + ':' + state.selectedId"></component>
-      <div v-if="state.active === 'accounts'" class="cadm-login-shortcut">
+      <div v-if="state.active === 'accounts' && accounts.draft?.mode !== 'create'" class="cadm-login-shortcut">
         <label for="usr-login-account">Anmelderichtlinie für</label>
         <select id="usr-login-account" :value="state.selectedId ?? ''" @change="selectUser($event.target.value)">
           <option value="">Konto wählen</option>
@@ -229,7 +232,7 @@ export const USERS_TEMPLATE = `
         Systemaktivität dieses Kontos
       </a>
     </div>
-    <div v-if="accounts.loaded && state.active === 'accounts'" class="stats cadm-account-summary" data-testid="user-stats">
+    <div v-if="accounts.loaded && state.active === 'accounts' && accounts.draft?.mode !== 'create'" class="stats cadm-account-summary" data-testid="user-stats">
       <div class="stat"><span>{{ labels.statAccounts }}</span><strong>{{ stats.total }}</strong></div>
       <div class="stat"><span>{{ labels.statActive }}</span><strong>{{ stats.active }}</strong></div>
       <div class="stat"><span>{{ labels.statDisabled }}</span><strong>{{ stats.disabled }}</strong></div>
@@ -246,6 +249,7 @@ export const UsersView = {
         currentUser: { type: Object, default: null },
         vue: { type: Object, default: null },
     },
+    components: adminListComponents(globalThis.Vue || {}),
     template: USERS_TEMPLATE,
     setup(props) {
         const Vue = props.vue || globalThis.Vue;
@@ -254,6 +258,7 @@ export const UsersView = {
             reactive: (o) => Vue.reactive(o),
         });
         const accountsPanel = Vue.markRaw(AccountsAdminPanel);
+        const createButton = Vue.ref(null);
         const poolsPanel = Vue.markRaw(createPoolsPanel(Vue));
         const statisticsPanel = Vue.markRaw(createStatisticsGrantsPanel(Vue));
         const canManageStatistics = Vue.computed(() => props.currentUser?.is_admin === true);
@@ -290,7 +295,11 @@ export const UsersView = {
         Vue.watch(() => canManageStatistics.value, (allowed) => {
             if (!allowed && ctrl.state.active === 'statistics') ctrl.select('accounts');
         });
+        Vue.watch(() => ctrl.accounts.state.draft?.mode, (mode, previous) => {
+            if (previous === 'create' && !mode && !ctrl.accounts.state.notice) Vue.nextTick(() => createButton.value?.focus());
+        });
         Vue.onMounted(() => ctrl.load());
+        Vue.onDeactivated?.(() => ctrl.accounts.dismissCode());
         Vue.onBeforeUnmount(() => ctrl.dispose());
         const stats = Vue.computed(() => {
             const list = ctrl.accounts.state.accounts || [];
@@ -312,7 +321,7 @@ export const UsersView = {
                 ctrl.accounts.startCreate();
                 Vue.nextTick(() => document.getElementById('acc-username')?.focus());
             },
-            stats, state: ctrl.state, accounts: ctrl.accounts.state, sections, labels: LABELS, errorStyle,
+            stats, createButton, state: ctrl.state, accounts: ctrl.accounts.state, sections, labels: LABELS, errorStyle,
             select: (id) => sections.value.some((s) => s.id === id) && ctrl.select(id),
             load: ctrl.load, selectUser: ctrl.selectUser, activeComponent, activeProps,
         };

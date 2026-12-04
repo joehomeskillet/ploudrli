@@ -504,6 +504,7 @@ describe('admin pools view: German labels, accessibility, hygiene', () => {
     it('imports only existing building blocks for existing functions', () => {
         const imports = source().match(/^import .* from '.*';$/gm);
         expect(imports).toEqual([
+            "import { adminListComponents } from './admin-list.js';",
             "import { createPoolsStore } from './pools-ui.js';",
             "import { createAccountsAdmin } from './accounts-ui.js';",
             "import { surfaceFor } from './tokens.js';",

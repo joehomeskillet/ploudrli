@@ -11,6 +11,7 @@
  */
 
 import { surfaceFor } from './tokens.js';
+import { adminListComponents } from './admin-list.js';
 
 const PATH = '/vocabulary';
 export const MAX_SELECTION = 255;
@@ -20,6 +21,7 @@ const SEARCH_FIELDS = { written: 'Schreibweise', spoken: 'Sprechform', all: 'Bei
 const MAX_BULK = 100;
 const IMPORT_LIMIT = 256 * 1024;
 const ENCODINGS = { 'utf-8': 'UTF-8', cp1252: 'Windows-1252', 'latin-1': 'ISO-8859-1' };
+const DEFAULT_QUERY = Object.freeze({ q: '', mode: 'contains', filter: 'active', field: 'written' });
 const DUPLICATE_RULES = { replace: 'Aktualisieren', skip: 'Überspringen', error: 'Import abbrechen' };
 
 const LABELS = {
@@ -101,14 +103,16 @@ function normalize(list) {
 /**
  * @param {{request: Function}} client  createClinicApiClient()
  */
-export function createVocabularyStore(client, onChange, makeState = (value) => value) {
+export function createVocabularyStore(client, onChange, makeState = (value) => value, distinguishEmpty = false) {
     const state = makeState({
         status: 'idle', // idle | loading | ready | denied | stale | error
         scope: { kind: 'user', poolId: null },
         entries: [],
         canWrite: true,
         proposalBusy: false,
-        query: { q: '', mode: 'contains', filter: 'active', field: 'written' },
+        query: { ...DEFAULT_QUERY },
+        appliedQuery: { ...DEFAULT_QUERY },
+        hasEntries: null,
         exportText: '',
         importResult: null,
         failedWrite: null, // kept for retry with the same idempotency key
@@ -138,7 +142,7 @@ export function createVocabularyStore(client, onChange, makeState = (value) => v
     async function search(next) {
         const version = ++latestSearch;
         if (next) Object.assign(state.query, next);
-        const q = state.query;
+        const q = { ...state.query };
         if (!SEARCH_MODES.includes(q.mode) || !STATUS_FILTERS.includes(q.filter)
             || !Object.hasOwn(SEARCH_FIELDS, q.field) || q.q.length > MAX_SELECTION) {
             state.status = 'error';
@@ -154,8 +158,18 @@ export function createVocabularyStore(client, onChange, makeState = (value) => v
         const res = await client.request(PATH + '/search?' + params.toString());
         if (version !== latestSearch) return res;
         if (res.outcome !== 'ok') return fail(res);
-        state.entries = normalize((res.data || {}).entries);
-        state.canWrite = state.scope.kind === 'user' ? true : res.data?.can_write ?? null;
+        let unfiltered = res;
+        const entries = normalize((res.data || {}).entries);
+        if (distinguishEmpty && !entries.length && (hasQuery || q.filter !== 'all')) {
+            const all = scopeParams(new URLSearchParams({ status: 'all' }));
+            unfiltered = await client.request(PATH + '/search?' + all.toString());
+            if (version !== latestSearch) return unfiltered;
+            if (unfiltered.outcome !== 'ok') return fail(unfiltered);
+        }
+        state.entries = entries;
+        state.appliedQuery = q;
+        state.hasEntries = Boolean(unfiltered.data?.entries?.length);
+        state.canWrite = state.scope.kind === 'user' ? true : unfiltered.data?.can_write ?? null;
         if (!state.failedWrite?.command) state.failedWrite = null;
         state.status = 'ready';
         emit();
@@ -470,9 +484,22 @@ export const VOCABULARY_ENTRY_DIALOG = `
     </form>
   </dialog>`;
 
+const SEARCH_OPTIONS = `
+    <div class="field voc-search-field">
+      <label for="voc-field">Suchen nach</label>
+      <select class="select" id="voc-field" v-model="state.query.field">
+        <option v-for="(text, field) in searchFields" :key="field" :value="field">{{ text }}</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="voc-mode">{{ label('clinic.vocabulary.mode') }}</label>
+      <select class="select" id="voc-mode" v-model="state.query.mode"><option v-for="mode in modes" :key="mode" :value="mode">{{ enumLabel(mode) }}</option></select>
+    </div>
+`;
+
 export const VOCABULARY_TEMPLATE = `
-<section id="voc-title" class="vocabulary-ui v8-page stack" :aria-label="label('clinic.vocabulary.title')" :aria-busy="state.status === 'loading'">
-  <form class="filterbar voc-filters" :class="{ 'voc-filters-can-add': entryCanWrite }" @submit.prevent="store.search()">
+<section id="voc-title" ref="listRoot" class="vocabulary-ui v8-page stack" :aria-label="label('clinic.vocabulary.title')" :aria-busy="state.status === 'loading'">
+  <form :class="adminLayout ? 'cadm-list-filters' : ['filterbar voc-filters', { 'voc-filters-can-add': entryCanWrite }]" @submit.prevent="store.search()">
     <div class="field voc-list" style="border:0;padding:0;box-shadow:none;background:none">
       <label for="voc-pool">Wortliste</label>
       <select id="voc-pool" class="select" style="min-height: 48px !important" :style="listStyle" :value="state.scope.poolId || ''"
@@ -482,27 +509,22 @@ export const VOCABULARY_TEMPLATE = `
         <option v-for="pool in pools" :key="pool.id" :value="pool.id">{{ pool.name }}</option>
       </select>
     </div>
-    <button v-if="entryCanWrite" ref="addWordButton" type="button" class="primary voc-add-word" style="min-height:48px"
+    <button v-if="!adminLayout && entryCanWrite" ref="addWordButton" type="button" class="primary voc-add-word"
       aria-haspopup="dialog" @click="openEntry()">Wort hinzufügen</button>
-    <div class="field voc-search-field" style="border:0;padding:0;box-shadow:none;background:none">
-      <label for="voc-field">Suchen nach</label>
-      <select class="select" id="voc-field" v-model="state.query.field">
-        <option v-for="(text, field) in searchFields" :key="field" :value="field">{{ text }}</option>
-      </select>
-    </div>
-    <div class="field" style="border:0;padding:0;box-shadow:none;background:none">
-      <label for="voc-mode">{{ label('clinic.vocabulary.mode') }}</label>
-      <select class="select" :style="controlStyle" id="voc-mode" v-model="state.query.mode"><option v-for="mode in modes" :key="mode" :value="mode">{{ enumLabel(mode) }}</option></select>
-    </div>
+    <template v-if="!adminLayout">${SEARCH_OPTIONS}</template>
     <div class="field voc-status-filter" style="border:0;padding:0;box-shadow:none;background:none">
       <label for="voc-filter">{{ label('clinic.vocabulary.filter') }}</label>
       <select class="select" :style="controlStyle" id="voc-filter" aria-describedby="voc-asr-suppression" v-model="state.query.filter"><option v-for="filter in filters" :key="filter" :value="filter">{{ enumLabel(filter) }}</option></select>
     </div>
     <div class="field search" style="border:0;padding:0;box-shadow:none;background:none">
       <label for="voc-q">{{ label('clinic.vocabulary.query') }}</label>
-      <input id="voc-q" type="search" data-role="query" autocomplete="off" v-model="state.query.q">
+      <input id="voc-q" type="search" data-role="query" autocomplete="off" :maxlength="maxWordLength" v-model="state.query.q">
     </div>
-    <button type="submit">{{ label('clinic.vocabulary.search') }}</button>
+    <button type="submit" :disabled="adminLayout && state.status === 'loading'">{{ label('clinic.vocabulary.search') }}</button>
+    <details v-if="adminLayout" class="cadm-list-filter-details">
+      <summary class="btn btn--ghost">Weitere Filter</summary>
+      <div class="cadm-list-filters">${SEARCH_OPTIONS}</div>
+    </details>
     <div v-if="poolStatus === 'empty' || poolStatus === 'error'" class="voc-pool-feedback">
       <span v-if="poolStatus === 'empty'" role="status">Keine zugeordneten Autorenpools.</span>
       <template v-else>
@@ -511,7 +533,18 @@ export const VOCABULARY_TEMPLATE = `
       </template>
     </div>
   </form>
-  <p role="status" aria-live="polite" aria-atomic="true" class="voc-feedback"
+  <div v-if="adminLayout && activeFilters.length && state.status === 'ready'" class="actions">
+    <button v-for="filter in activeFilters" :key="filter.key" type="button" class="btn btn--ghost"
+      @click="resetQuery(filter.key)">{{ filter.text }} entfernen</button>
+    <button type="button" class="btn btn--ghost" @click="resetQuery()">Filter zurücksetzen</button>
+  </div>
+  <admin-list-state v-if="adminLayout && state.status === 'error'" state="error" data-testid="load-error"
+    :text="'Wortliste konnte nicht geladen werden. ' + state.message">
+    <button type="button" class="btn btn--ghost" @click="store.reload()">Erneut laden</button>
+  </admin-list-state>
+  <admin-list-state v-if="adminLayout && state.status === 'denied'" state="denied" text="Diese Wortliste ist für Sie nicht freigegeben."></admin-list-state>
+  <admin-list-state v-if="adminLayout && canPropose" state="read-only" text="Diese Wortliste ist für Sie nur lesbar. Sie können Änderungen vorschlagen."></admin-list-state>
+  <p v-if="!adminLayout || !['error', 'denied'].includes(state.status)" role="status" aria-live="polite" aria-atomic="true" class="voc-feedback"
     :class="!state.message && state.status === 'ready' ? 'voc-result-count' : 'note'"
     :style="!state.message && state.status === 'ready' ? null : surfaceStyle">
     <span class="voc-scope">{{ label('clinic.vocabulary.scope') }}:
@@ -534,8 +567,8 @@ export const VOCABULARY_TEMPLATE = `
       <button type="submit" class="primary" :disabled="state.proposalBusy || !!state.failedWrite">{{ label('clinic.vocabulary.propose') }}</button>
     </div>
   </form>
-  <div class="table-wrap" :class="{ 'voc-proposal-table': canPropose }" v-if="poolStatus !== 'loading' && state.entries.length">
-    <table :class="{ 'voc-entry-table': state.canWrite }" :aria-label="label('clinic.vocabulary.title')">
+  <div class="table-wrap" :class="{ 'voc-proposal-table': canPropose }" v-if="poolStatus !== 'loading' && state.entries.length && (!adminLayout || !['error', 'denied'].includes(state.status))">
+    <table :class="{ 'voc-entry-table': state.canWrite, 'cadm-list-table': adminLayout }" :aria-label="label('clinic.vocabulary.title')">
       <thead><tr>
         <th scope="col">{{ label('clinic.vocabulary.written') }}</th>
         <th scope="col">{{ label('clinic.vocabulary.spoken') }}</th>
@@ -563,11 +596,14 @@ export const VOCABULARY_TEMPLATE = `
       </tr></tbody>
     </table>
   </div>
+  <admin-list-state v-else-if="adminLayout && poolStatus !== 'loading' && state.status === 'ready'" data-testid="empty"
+    :state="state.hasEntries ? 'no-results' : 'empty'"
+    :text="state.hasEntries ? 'Keine Wörter für diese Filter.' : 'Noch keine Wörter in dieser Liste.'"></admin-list-state>
   <p v-else-if="poolStatus !== 'loading' && state.status === 'ready'" class="empty" :class="{ 'voc-proposal-empty': canPropose }" role="status">
     <slot name="empty" :scope="state.scope" :query="state.query">{{ label('clinic.vocabulary.empty') }} für diese Auswahl.</slot>
   </p>
-  <div v-if="state.canWrite" class="actions">
-    <button type="button" class="small" style="min-height:48px" aria-haspopup="dialog" @mousedown.prevent @click="addSelected">{{ label('clinic.vocabulary.addSelection') }}</button>
+  <div v-if="state.canWrite && (!adminLayout || selectedText)" class="actions">
+    <button type="button" class="btn btn--ghost" aria-haspopup="dialog" @mousedown.prevent @click="addSelected">{{ label('clinic.vocabulary.addSelection') }}</button>
   </div>
   <span :class="{ 'sr-only': !entryNotice }" role="status">{{ entryNotice }}</span>
   <span :class="{ 'sr-only': !deleteNotice }" role="status">{{ deleteNotice }}</span>
@@ -593,7 +629,7 @@ export const VOCABULARY_TEMPLATE = `
     <button type="button" class="small" v-else-if="state.failedWrite" :disabled="importBusy" @click="runImport(() => store.retry())">{{ label('clinic.vocabulary.retry') }}</button>
   </div>
   <details class="border-t border-ui-border pt-3">
-    <summary class="cursor-pointer font-semibold">Weitere Einstellungen</summary>
+    <summary class="btn btn--ghost">Weitere Einstellungen</summary>
     <div class="voc-editor-body">
       <form v-if="state.canWrite" @submit.prevent="doImport(false)">
         <h4>Import</h4>
@@ -651,14 +687,15 @@ export function vocabularyEnumLabel(value) {
 }
 
 /** Vue component definition; pass the Vue global (window.Vue) and an api client. */
-export function createVocabularyComponent(Vue, client, currentUserId = () => null) {
+export function createVocabularyComponent(Vue, client, currentUserId = () => null, { adminLayout = false, restoreAddFocus } = {}) {
     return {
+        components: adminListComponents(Vue),
         template: VOCABULARY_TEMPLATE,
         setup() {
             const selectedIds = Vue.ref([]);
             const store = createVocabularyStore(client, (next) => {
                 if (next.status === 'loading' || !next.canWrite || !next.entries.length) selectedIds.value = [];
-            }, Vue.reactive);
+            }, Vue.reactive, adminLayout);
             const { state } = store;
             const surfaceStyle = Vue.computed(() => {
                 const s = statusSurface(state);
@@ -667,11 +704,28 @@ export function createVocabularyComponent(Vue, client, currentUserId = () => nul
             const control = surfaceFor('normal');
             const controlStyle = { backgroundColor: control.background, color: control.color, borderColor: control.border };
             const listStyle = { ...controlStyle, borderColor: 'var(--v8-muted)' };
+            const activeFilters = Vue.computed(() => Object.keys(DEFAULT_QUERY).filter(
+                (key) => state.appliedQuery[key] !== DEFAULT_QUERY[key],
+            ).map((key) => {
+                const value = state.appliedQuery[key];
+                return { key, text: key === 'q' ? 'Suchbegriff «' + value + '»' : SEARCH_FIELDS[value] || vocabularyEnumLabel(value) };
+            }));
+            function resetQuery(key) {
+                return store.search(key ? { [key]: DEFAULT_QUERY[key] } : DEFAULT_QUERY);
+            }
+            const listRoot = Vue.ref(null);
+            const selectedText = Vue.ref('');
+            function readSelection() {
+                const selection = document.getSelection();
+                selectedText.value = listRoot.value?.contains(selection?.anchorNode) &&
+                    listRoot.value.contains(selection?.focusNode) ? canonicalSelection(selection.toString()) : '';
+            }
             const pools = Vue.ref([]);
             const poolStatus = Vue.ref('loading');
             const selectedPoolName = Vue.computed(() => pools.value.find((pool) => pool.id === state.scope.poolId)?.name || label('clinic.vocabulary.scopePool'));
             const entryListName = Vue.computed(() => state.scope.kind === 'pool' ? selectedPoolName.value : label('clinic.vocabulary.ownList'));
             let generation = 0;
+            let chosenList = null;
             async function loadPools() {
                 const mine = ++generation;
                 poolStatus.value = 'loading';
@@ -685,11 +739,14 @@ export function createVocabularyComponent(Vue, client, currentUserId = () => nul
                     .map(({ id, name }) => ({ id, name })) : [];
                 poolStatus.value = result.outcome !== 'ok' || active.outcome !== 'ok'
                     ? 'error' : pools.value.length ? 'ready' : 'empty';
-                const activeId = active.outcome === 'ok' ? active.data?.pool_id : null;
+                const activeId = adminLayout && chosenList !== null ? chosenList : active.data?.pool_id;
+                if (poolStatus.value === 'error' && chosenList) return;
                 return selectList(pools.value.some(({ id }) => id === activeId) ? activeId : null);
             }
             function selectList(id) {
                 if (entryModal.entryDraft.value || deleteDraft.value.length) return;
+                if (adminLayout && chosenList !== null && (id || null) === state.scope.poolId) return store.reload();
+                chosenList = id || '';
                 entryModal.entryNotice.value = '';
                 deleteNotice.value = '';
                 importError.value = '';
@@ -698,10 +755,14 @@ export function createVocabularyComponent(Vue, client, currentUserId = () => nul
             }
             const addWordButton = Vue.ref(null);
             const entryCanWrite = Vue.computed(() => state.canWrite === true);
+            const canAdd = Vue.computed(() => entryCanWrite.value && state.status === 'ready' && poolStatus.value !== 'loading');
             const entryModal = useVocabularyEntryDialog(Vue, async (draft) => (
                 await store.saveEntry(draft) || { message: state.message }
             ), 'voc', () => {
-                if (typeof document !== 'undefined' && document.activeElement === document.body) addWordButton.value?.focus();
+                if (typeof document !== 'undefined' && document.activeElement === document.body) {
+                    restoreAddFocus?.();
+                    addWordButton.value?.focus();
+                }
             });
             const deleteDialog = Vue.ref(null);
             const deleteDraft = Vue.shallowRef([]);
@@ -744,6 +805,7 @@ export function createVocabularyComponent(Vue, client, currentUserId = () => nul
                     deleteNotice.value = 'Die Auswahl konnte nicht gelöscht werden. Bitte prüfen Sie die Wortliste.';
                 }
                 await Vue.nextTick();
+                restoreAddFocus?.();
                 addWordButton.value?.focus();
             }
             const proposalDraft = Vue.ref('');
@@ -819,11 +881,18 @@ export function createVocabularyComponent(Vue, client, currentUserId = () => nul
                     exportBusy.value = false;
                 }
             }
-            Vue.onMounted(loadPools);
-            Vue.onActivated(() => { if (poolStatus.value !== 'loading') return loadPools(); });
+            Vue.onMounted(() => {
+                if (adminLayout) document.addEventListener('selectionchange', readSelection);
+                return loadPools();
+            });
+            Vue.onActivated(() => { if (poolStatus.value === 'idle') return loadPools(); });
             Vue.onDeactivated(() => { generation += 1; poolStatus.value = 'idle'; });
-            Vue.onBeforeUnmount(() => { generation += 1; });
+            Vue.onBeforeUnmount(() => {
+                generation += 1;
+                if (adminLayout) document.removeEventListener('selectionchange', readSelection);
+            });
             return {
+                adminLayout, canAdd, listRoot, selectedText, activeFilters, resetQuery,
                 state, store, label, enumLabel: vocabularyEnumLabel, surfaceStyle, controlStyle, listStyle, pools, poolStatus, selectedPoolName, selectList, loadPools, addSelected,
                 proposalDraft, canPropose, submitProposal,
                 importDraft, importFile, fileInput, encoding, duplicateRule, importBusy, importError, importErrorStyle, exportBusy, canImport, importReport,

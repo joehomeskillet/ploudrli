@@ -20,6 +20,8 @@ def test_vocabulary_lists_are_named_and_membership_scoped(browser, app_base, rol
         catalog = pools.value.json()["author_pools"]
         assert any(pool["name"] == "Autoren V860" for pool in catalog)
         picker = page.get_by_label("Wortliste", exact=True)
+        if role == "admin":
+            page.get_by_test_id("clinic-vocabulary-view").get_by_text("Weitere Filter", exact=True).click()
         for field_id in ("voc-pool", "voc-q", "voc-mode", "voc-filter"):
             label_box = page.locator(f'label[for="{field_id}"]').bounding_box()
             input_box = page.locator(f"#{field_id}").bounding_box()
