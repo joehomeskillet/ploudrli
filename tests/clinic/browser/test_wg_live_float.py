@@ -182,6 +182,13 @@ def test_floating_window_opens_controls_recording_and_hides_clinical_text(browse
 
         _open_live_draft(page, base)
         try:
+            new_recording = page.get_by_role('link', name='Neue Aufnahme', exact=True)
+            resume = page.get_by_role('button', name='Fortsetzen', exact=True)
+            expect(new_recording).to_be_visible()
+            expect(resume).to_be_visible()
+            accent = resume.evaluate('(button) => getComputedStyle(button).backgroundColor')
+            expect(new_recording).not_to_have_css('background-color', accent, timeout=1000)
+
             toggle = page.get_by_test_id('live-float-toggle')
             expect(toggle).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
             expect(toggle).to_have_text('Schwebendes Fenster öffnen')
