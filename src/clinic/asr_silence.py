@@ -11,19 +11,69 @@ import numpy as np
 
 NO_SPEECH = 'no_speech'
 _LOCAL_PROVIDERS = frozenset({'openai_whisper', 'asr_endpoint'})
-_ARTIFACT_PHRASES = frozenset({'bis zum nächsten mal'})
+# Whole-utterance Whisper/Speaches floskels on silence or very short buffers (DE/EN).
+_ARTIFACT_PHRASES = frozenset({
+    'bis zum nächsten mal',
+    'nichts ist gestorben',
+    'untertitel der amara org community',
+    'untertitel von amara org community',
+    'thank you',
+    'thank you for watching',
+    'thanks for watching',
+    'thanks for listening',
+    'please subscribe',
+    'subscribe',
+})
 _RATE = 16000
 _FRAME = _RATE // 20  # 50 ms
 _MAX_PROBE_SECONDS = 15
 # Chromium's fake microphone (--use-fake-device-for-media-stream, no file)
 # is BeepingSource: a 20 ms square wave every 500 ms, not a steady tone.
 _BEEP_GAP_MS = 500
+# Live PCM is 24 kHz mono s16le. Below this duration or RMS, Speaches invents text.
+LIVE_RATE = 24000
+MIN_LIVE_SECONDS = 0.5
+# Matches the browser SPEECH_PEAK of 0.015 as a conservative RMS floor on int16 samples.
+LIVE_SPEECH_RMS = 150.0
 
 
 def _known_phrase(text):
     # Match the whole utterance, even when the endpoint includes a speaker prefix.
     text = re.sub(r'^\[[^\]\n]+\]:\s*', '', text.strip())
     return ' '.join(re.findall(r'\w+', text.casefold())) in _ARTIFACT_PHRASES
+
+
+def is_silence_artifact(text):
+    """True when the whole utterance is a known silence hallucination."""
+    return bool(text) and _known_phrase(text)
+
+
+def live_pcm_seconds(pcm, rate=LIVE_RATE):
+    if not pcm or rate <= 0:
+        return 0.0
+    return len(pcm) / (2.0 * rate)
+
+
+def live_pcm_rms(pcm):
+    if not pcm or len(pcm) < 2:
+        return 0.0
+    samples = np.frombuffer(pcm[: len(pcm) - (len(pcm) % 2)], dtype='<i2')
+    if not len(samples):
+        return 0.0
+    return float(np.sqrt(np.mean(samples.astype(np.float64) ** 2)))
+
+
+def live_buffer_untrusted(pcm, rate=LIVE_RATE):
+    """Short or without speech energy: do not send to recognition / do not keep its text."""
+    return live_pcm_seconds(pcm, rate) < MIN_LIVE_SECONDS or live_pcm_rms(pcm) < LIVE_SPEECH_RMS
+
+
+def reject_live_transcript(text, pcm, rate=LIVE_RATE):
+    """Discard ASR text from short or silent live buffers (defense after streaming)."""
+    if not live_buffer_untrusted(pcm, rate):
+        # Real speech length: keep even a farewell that was actually dictated.
+        return False
+    return True
 
 
 def _finite(value):

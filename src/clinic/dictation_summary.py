@@ -12,6 +12,7 @@ from sqlalchemy.exc import IntegrityError, MultipleResultsFound
 from wtforms.validators import ValidationError
 
 from src.clinic import policy, pool_policy, presets, recording_templates, revisions, workflow
+from src.clinic.asr_silence import is_silence_artifact
 from src.clinic.identity import ClinicAccountPolicy
 from src.clinic.llm_limits import local_text_client_ready
 from src.clinic.models import ClinicDictation, ClinicDictationSummary, ClinicOriginal
@@ -42,7 +43,8 @@ def may_use_dictation(user, action, dictation):
 
 def usable(text):
     return bool(text and text.strip() and not is_transcription_error(text.lstrip()) and not
-                text.lstrip().startswith(('[Summary skipped', '[Summary not generated', '[Summary generation failed')))
+                text.lstrip().startswith(('[Summary skipped', '[Summary not generated', '[Summary generation failed'))
+                and not is_silence_artifact(text))
 
 
 def auto_enabled(user):
