@@ -154,4 +154,24 @@ describe('categories ui', () => {
         const source = readFileSync(new URL('../../../static/js/clinic/categories-ui.js', import.meta.url), 'utf8');
         expect(source).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     });
+
+    it('places the group form in a dialog with one trigger and Escape cancel', () => {
+        const comp = categoriesComponent({ reactive: (v) => v }, { client: fakeClient() });
+        const dialog = comp.template.match(/<dialog[\s\S]*?<\/dialog>/)[0];
+        expect(dialog).toContain('class="clinic-dialog"');
+        expect(dialog).toContain('@cancel.prevent="cancelCreateDialog()"');
+        expect(dialog).toContain('<form v-if="createOpen"');
+        expect(dialog).toContain('Name der Gruppe');
+        expect(comp.template.split('>Gruppe anlegen</button>')).toHaveLength(2);
+        expect(comp.template).toContain('btn btn--primary"');
+    });
+
+    it('edits an existing group in a dialog, not in an inline disclosure', () => {
+        const comp = categoriesComponent({ reactive: (v) => v }, { client: fakeClient() });
+        const dialog = comp.template.match(/<dialog ref="editDialog"[\s\S]*?<\/dialog>/)[0];
+        expect(dialog).toContain('@cancel.prevent="cancelEditDialog()"');
+        expect(dialog).toContain('class="button accent"');
+        expect(comp.template).toContain("' bearbeiten'");
+        expect(comp.template).not.toContain('<details v-for');
+    });
 });

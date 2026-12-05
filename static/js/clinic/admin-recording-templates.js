@@ -249,6 +249,9 @@ export default {
         const agentBusy = ref(false);
         const agentError = ref('');
         const agentSaved = ref('');
+        const agentKnown = ref(false);
+        const pane = ref('types');
+        const part = ref('document');
         const agentDirty = computed(() => agentDraft.value.trim() !== agentCurrent.value);
         const selected = computed(() => items.value.find((row) => row.recording_type === selectedType.value) || null);
         const summaryText = computed(() => draft.value.summaryMarkdown ?? selected.value?.default_summary_markdown ?? '');
@@ -291,9 +294,11 @@ export default {
                 }
                 const rank = (row) => (TYPE_ORDER.indexOf(row.recording_type) + 5) % 5;
                 items.value = [...(res.data.items || [])].sort((a, b) => rank(a) - rank(b));
+                agentKnown.value = Object.prototype.hasOwnProperty.call(res.data, 'default_summary_agent_prompt')
+                    || Object.prototype.hasOwnProperty.call(res.data, 'summary_agent_prompt');
                 agentDefault.value = res.data.default_summary_agent_prompt ?? '';
-                if (!agentDirty.value) agentDraft.value = res.data.summary_agent_prompt ?? '';
-                agentCurrent.value = res.data.summary_agent_prompt ?? '';
+                agentDraft.value = res.data.summary_agent_prompt ?? '';
+                agentCurrent.value = agentDraft.value;
                 loaded.value = true;
                 letterheads.value = res.data.letterheads || [];
                 const keep = items.value.find((row) => row.recording_type === selectedType.value) || items.value[0];
@@ -322,7 +327,9 @@ export default {
                 });
                 if (res.outcome === 'cancelled') return;
                 if (res.outcome !== 'ok') {
-                    agentError.value = res.status === 413 ? 'Die Anweisung ist zu lang (höchstens 8000 Zeichen).'
+                    const unclear = res.outcome === 'UNKNOWN' || res.status === 408 || res.status == null;
+                    agentError.value = unclear ? 'Speicherstatus nicht bestätigt. Bitte den aktuellen Stand prüfen, bevor Sie erneut speichern.'
+                        : res.status === 413 ? 'Die Anweisung ist zu lang (höchstens 8000 Zeichen).'
                         : res.status === 422 ? 'Bitte prüfen Sie den Text der Anweisung.'
                         : 'Die Anweisung konnte nicht gespeichert werden. Bitte erneut versuchen.';
                     return;
@@ -332,7 +339,7 @@ export default {
             } finally {
                 agentBusy.value = false;
                 await nextTick();
-                if (document.activeElement === document.body) agentInput.value?.focus({ preventScroll: true });
+                if (typeof document !== 'undefined' && document.activeElement === document.body) agentInput.value?.focus({ preventScroll: true });
             }
         }
 
@@ -371,8 +378,23 @@ export default {
             return !!(await props.ask({
                 title: 'Änderungen verwerfen?',
                 message: 'Ihre Änderungen an der Vorlage «' + selected.value.label + '» sind noch nicht gespeichert. Wenn Sie fortfahren, gehen sie verloren.',
-                confirmLabel: 'Änderungen verwerfen', cancelLabel: 'Zurück zur Vorlage', danger: true,
+                confirmLabel: 'Änderungen verwerfen', cancelLabel: 'Weiter bearbeiten', danger: true,
             }));
+        }
+
+        async function leaveAgent() {
+            if (!agentDirty.value) return true;
+            return !!(await props.ask({
+                title: 'Änderungen verwerfen?',
+                message: 'Ihre Änderungen an der globalen Anweisung sind noch nicht gespeichert. Wenn Sie fortfahren, gehen sie verloren.',
+                confirmLabel: 'Änderungen verwerfen', cancelLabel: 'Weiter bearbeiten', danger: true,
+            }));
+        }
+
+        function onLeave(event) {
+            if (!dirty.value && !agentDirty.value) return;
+            event.preventDefault();
+            event.returnValue = '';
         }
 
         async function choose(row) {
@@ -384,7 +406,7 @@ export default {
         }
 
         async function reload() {
-            if (agentBusy.value || !(await leaveDraft())) return;
+            if (agentBusy.value || !(await leaveDraft()) || !(await leaveAgent())) return;
             saved.value = '';
             await load();
         }
@@ -406,7 +428,9 @@ export default {
                 if (res.outcome === 'cancelled') return;
                 if (res.outcome !== 'ok') {
                     conflict.value = res.status === 409;
+                    const unclear = res.outcome === 'UNKNOWN' || res.status === 408 || res.status == null;
                     error.value = conflict.value ? 'Jemand hat die Vorlage inzwischen geändert. Ihre Fassung wurde nicht gespeichert. Bitte neu laden.'
+                        : unclear ? 'Speicherstatus nicht bestätigt. Bitte den aktuellen Stand prüfen, bevor Sie erneut speichern.'
                         : res.code === 'summary_markdown_too_large' ? 'Die Vorlage für die Zusammenfassung ist zu lang (höchstens 8000 Zeichen).'
                         : res.code === 'invalid_summary_markdown' ? 'Bitte prüfen Sie den Text der Vorlage für die Zusammenfassung.'
                         : res.status === 413 ? TOO_LONG
@@ -460,12 +484,25 @@ export default {
             await save(old.markdown, old.letterhead_template_id || null, old.summary_markdown ?? null, old.version);
         }
 
-        onMounted(load);
-        onBeforeUnmount(() => { if (!props.client) client.switchContext({ accountId: 'leave' }); });
+        const leavePage = async () => (await leaveDraft()) && (await leaveAgent());
+        onMounted(() => {
+            if (typeof window !== 'undefined') {
+                window.addEventListener('beforeunload', onLeave);
+                window.__ploudrliFormLeave = leavePage;
+            }
+            load();
+        });
+        onBeforeUnmount(() => {
+            if (typeof window !== 'undefined') {
+                window.removeEventListener('beforeunload', onLeave);
+                if (window.__ploudrliFormLeave === leavePage) delete window.__ploudrliFormLeave;
+            }
+            if (!props.client) client.switchContext({ accountId: 'leave' });
+        });
         return { items, loaded, letterheads, selectedType, selected, draft, busy, loadError, error, conflict, saved, versions, viewing,
             dirty, check, viewingCheck, privacyMissing, letterheadChoices, letterheadName, changedText, when, PRIVACY_HINT,
             summaryText, summaryBlank, MAX_CHARS, edit, editSummary, restoreSummary, pickLetterhead, choose, reload,
-            agentDefault, agentCurrent, agentDraft, agentInput, agentDirty, agentBusy, agentError, agentSaved, saveAgent,
+            agentKnown, pane, part, agentDefault, agentCurrent, agentDraft, agentInput, agentDirty, agentBusy, agentError, agentSaved, saveAgent,
             save, showVersions, view, adopt };
     },
     template: `
@@ -479,23 +516,27 @@ export default {
         <span v-text="loadError"></span>
         <button type="button" class="!min-h-12" :disabled="busy" @click="reload">Neu laden</button>
     </div>
-    <section v-if="agentDefault && !loadError" class="panel mb-5" aria-labelledby="rt-agent-title">
-        <div class="panel-header"><h2 id="rt-agent-title">Anweisung an das Sprachmodell</h2></div>
+    <div v-if="agentKnown && !loadError" class="rt-parts" role="tablist" aria-label="Was Sie bearbeiten">
+        <button type="button" class="rt-part" role="tab" :aria-selected="pane === 'types' ? 'true' : 'false'" @click="pane = 'types'">Aufnahmearten</button>
+        <button type="button" class="rt-part" role="tab" data-testid="rt-pane-agent" :aria-selected="pane === 'agent' ? 'true' : 'false'" @click="pane = 'agent'">Globale Anweisung</button>
+    </div>
+    <section v-if="agentKnown && !loadError" :hidden="pane !== 'agent'" aria-labelledby="rt-agent-title" data-testid="rt-agent">
+        <h2 id="rt-agent-title">Globale Anweisung</h2>
         <form @submit.prevent="saveAgent()">
             <div class="field">
                 <label for="rt-agent-prompt">Anweisung für Zusammenfassungen</label>
-                <small id="rt-agent-help">Gilt für alle Zusammenfassungen. Die Vorlage der Aufnahmeart folgt danach.</small>
+                <small id="rt-agent-help">Gilt für alle Zusammenfassungen. Sie wird nicht zusammen mit einer Aufnahmeart gespeichert.</small>
                 <textarea id="rt-agent-prompt" ref="agentInput" rows="4" class="w-full" :maxlength="MAX_CHARS" required
-                    aria-describedby="rt-agent-help" :disabled="busy || agentBusy" v-model="agentDraft"
-                    @input="agentSaved = ''; agentError = ''"></textarea>
+                    aria-describedby="rt-agent-help" :disabled="busy || agentBusy" :value="agentDraft"
+                    data-testid="rt-agent-prompt" @input="agentDraft = $event.target.value; agentSaved = ''; agentError = ''"></textarea>
             </div>
-            <p v-if="agentError" class="note warning" role="alert" v-text="agentError"></p>
+            <p v-if="agentError" class="note warning" role="alert" data-testid="rt-agent-error" v-text="agentError"></p>
             <div class="actions">
-                <button type="submit" class="!min-h-12"
-                    :disabled="busy || agentBusy || !agentDirty || !agentDraft.trim()">Speichern</button>
-                <button type="button" class="!min-h-12" @click="saveAgent(true)"
+                <button type="submit" class="!min-h-12" data-testid="rt-agent-save"
+                    :disabled="busy || agentBusy || !agentDirty || !agentDraft.trim()">Anweisung speichern</button>
+                <button type="button" class="btn btn--ghost min-h-12" data-testid="rt-agent-restore" @click="saveAgent(true)"
                     :disabled="busy || agentBusy || (agentCurrent === agentDefault && !agentDirty)">Standard wiederherstellen</button>
-                <span role="status" v-text="agentSaved"></span>
+                <span v-if="agentSaved" role="status" data-testid="rt-agent-saved" v-text="agentSaved"></span>
             </div>
         </form>
     </section>
@@ -503,26 +544,37 @@ export default {
         Es sind keine Aufnahmearten eingerichtet. Bitte die technische Betreuung informieren.
     </p>
     <template v-if="items.length">
-        <ul class="rt-types grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Aufnahmearten">
-            <li v-for="row in items" :key="row.recording_type">
-                <button type="button" class="rt-type w-full !min-h-12 !h-auto !flex-col !items-start gap-1 py-3 text-left aria-pressed:!border-2 aria-pressed:!border-ui-text"
-                    :aria-pressed="row.recording_type === selectedType ? 'true' : 'false'"
-                    :data-testid="'rt-type-' + row.recording_type" @click="choose(row)">
-                    <strong v-text="row.label"></strong>
-                    <span class="hint" v-text="'Version ' + row.version + ' · ' + changedText(row)"></span>
-                </button>
-            </li>
-        </ul>
-        <section v-if="selected" class="panel mt-5" aria-labelledby="rt-edit-title" data-testid="rt-editor">
-            <div class="panel-header"><div>
-                <h2 id="rt-edit-title" v-text="'Vorlage «' + selected.label + '»'"></h2>
-                <p class="hint !mb-0" v-text="'Aktuell Version ' + selected.version + ' · ' + changedText(selected)"></p>
-            </div></div>
+      <div :hidden="agentKnown && pane !== 'types'">
+        <div class="rt-types" role="tablist" aria-label="Aufnahmearten">
+            <button v-for="row in items" :key="row.recording_type" type="button" class="rt-type" role="tab"
+                :aria-pressed="row.recording_type === selectedType ? 'true' : 'false'"
+                :aria-selected="row.recording_type === selectedType ? 'true' : 'false'"
+                :data-testid="'rt-type-' + row.recording_type" @click="choose(row)">
+                <strong v-text="row.label"></strong>
+                <span class="hint" v-text="'Version ' + row.version + ' · ' + changedText(row)"></span>
+            </button>
+        </div>
+        <div class="rt-type-pick">
+            <label for="rt-type-select">Aufnahmeart</label>
+            <select id="rt-type-select" class="min-h-12" :value="selectedType" :disabled="busy"
+                @change="choose(items.find((row) => row.recording_type === $event.target.value))">
+                <option v-for="row in items" :key="row.recording_type" :value="row.recording_type" v-text="row.label"></option>
+            </select>
+        </div>
+        <section v-if="selected" class="cadm-section" aria-labelledby="rt-edit-title" data-testid="rt-editor">
+            <h2 id="rt-edit-title" v-text="'Vorlage «' + selected.label + '»'"></h2>
+            <p class="hint" v-text="'Aktuell Version ' + selected.version + ' · ' + changedText(selected)"></p>
             <p v-if="privacyMissing" class="note warning !mt-0" role="status" data-testid="rt-privacy-warning">
                 Der Hinweis «{{ PRIVACY_HINT }}» fehlt. Bitte diese Zeile wieder an den Anfang setzen:
                 <strong>&gt; Nur für Sie sichtbar. {{ PRIVACY_HINT }}.</strong>
             </p>
-            <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
+            <div class="rt-parts" role="tablist" aria-label="Entwurf dieser Aufnahmeart">
+                <button type="button" class="rt-part" role="tab" data-testid="rt-pane-document"
+                    :aria-selected="part === 'document' ? 'true' : 'false'" @click="part = 'document'">Dokument</button>
+                <button type="button" class="rt-part" role="tab" data-testid="rt-pane-summary"
+                    :aria-selected="part === 'summary' ? 'true' : 'false'" @click="part = 'summary'">Zusammenfassung</button>
+            </div>
+            <div :hidden="part !== 'document'" class="grid grid-cols-1 gap-5 lg:grid-cols-2">
                 <div class="field !mb-0">
                     <label for="rt-markdown">Text der Vorlage</label>
                     <textarea id="rt-markdown" :value="draft.markdown" rows="16" spellcheck="true"
@@ -532,13 +584,14 @@ export default {
                 </div>
                 <div class="min-w-0" aria-labelledby="rt-preview-title" role="region">
                     <h3 id="rt-preview-title">So sieht die Vorlage aus</h3>
+                    <p class="hint">Vorschau des Entwurfs, noch nicht gespeichert.</p>
                     <p v-if="check.issue" class="note warning !mt-0" data-testid="rt-issue" v-text="check.issue.text"></p>
                     <template-preview v-else :blocks="check.blocks"></template-preview>
                 </div>
             </div>
-            <div class="field mt-5">
+            <div :hidden="part !== 'summary'" class="field">
                 <label for="rt-summary-markdown">Vorlage für die Zusammenfassung</label>
-                <small id="rt-summary-help">Überschriften und Regeln für die automatische Zusammenfassung dieser Aufnahmeart.</small>
+                <small id="rt-summary-help">Überschriften und Regeln für die automatische Zusammenfassung dieser Aufnahmeart. Der Dokumenttext bleibt erhalten.</small>
                 <textarea id="rt-summary-markdown" :value="summaryText" rows="8" spellcheck="true"
                     class="w-full font-mono" :maxlength="MAX_CHARS" :disabled="busy"
                     :aria-describedby="summaryBlank ? 'rt-summary-help rt-summary-blank' : 'rt-summary-help'"
@@ -546,7 +599,7 @@ export default {
                     @input="editSummary($event.target.value)"></textarea>
                 <small v-if="summaryBlank" id="rt-summary-blank" role="status">Geben Sie eine Vorlage ein oder stellen Sie den Standard wieder her.</small>
                 <div class="actions mt-2">
-                    <button type="button" class="!min-h-12" :disabled="busy || draft.summaryMarkdown === null"
+                    <button type="button" class="btn btn--ghost min-h-12" :disabled="busy || draft.summaryMarkdown === null"
                         data-testid="rt-summary-restore" @click="restoreSummary">Standard wiederherstellen</button>
                 </div>
             </div>
@@ -565,10 +618,10 @@ export default {
                 <button v-if="conflict" type="button" class="!min-h-12 ml-2" :disabled="busy" @click="reload">Neu laden</button>
             </div>
             <div class="actions mt-4">
-                <button type="button" class="primary !min-h-12" data-testid="rt-save"
+                <button type="button" class="primary min-h-12" data-testid="rt-save"
                     :disabled="busy || !dirty || conflict || !!check.issue || summaryBlank"
                     @click="save(draft.markdown, draft.letterheadId, draft.summaryMarkdown)">{{ busy ? 'Wird gespeichert …' : 'Als neue Version speichern' }}</button>
-                <button type="button" class="!min-h-12" data-testid="rt-versions" :disabled="busy" @click="showVersions">Frühere Versionen</button>
+                <button type="button" class="btn btn--ghost min-h-12" data-testid="rt-versions" :disabled="busy" @click="showVersions">Frühere Versionen</button>
                 <span v-if="saved" role="status" data-testid="rt-saved" v-text="saved"></span>
             </div>
             <section v-if="versions" class="mt-5" aria-labelledby="rt-versions-title" data-testid="rt-version-list">
@@ -578,7 +631,7 @@ export default {
                         <span><strong v-text="'Version ' + v.version"></strong>
                             <span class="hint" v-text="', ' + (v.created_at ? when(v.created_at) : 'Startvorlage') + (v.created_by ? ', ' + v.created_by : '')"></span></span>
                         <span v-if="v.version === selected.version" class="tag neutral">aktuell</span>
-                        <button v-else type="button" class="!min-h-12" :data-testid="'rt-view-' + v.version" :disabled="busy" @click="view(v.version)">Ansehen</button>
+                        <button v-else type="button" class="btn btn--ghost min-h-12" :data-testid="'rt-view-' + v.version" :disabled="busy" @click="view(v.version)">Ansehen</button>
                     </li>
                 </ul>
             </section>
@@ -590,11 +643,12 @@ export default {
                 <h4 class="mt-3">Vorlage für die Zusammenfassung</h4>
                 <p class="whitespace-pre-wrap break-words" v-text="viewing.summary_markdown ?? viewing.default_summary_markdown"></p>
                 <div class="actions mt-3">
-                    <button type="button" class="!min-h-12" data-testid="rt-adopt" :disabled="busy || conflict" @click="adopt">Als neue Version übernehmen</button>
-                    <button type="button" class="!min-h-12" :disabled="busy" @click="viewing = null">Schliessen</button>
+                    <button type="button" class="btn btn--ghost min-h-12" data-testid="rt-adopt" :disabled="busy || conflict" @click="adopt">Als neue Version übernehmen</button>
+                    <button type="button" class="btn btn--ghost min-h-12" :disabled="busy" @click="viewing = null">Schliessen</button>
                 </div>
             </section>
         </section>
+      </div>
     </template>
 </section>`,
 };

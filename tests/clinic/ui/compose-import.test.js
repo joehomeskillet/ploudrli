@@ -621,6 +621,30 @@ describe('import view composition', () => {
         expect(admin.state.agentNotice).toBe('Die Importstation wurde aktiviert.');
     });
 
+    it('keeps the last intent and firmware rows after a failed refresh and still clears devices', async () => {
+        let fail = false;
+        const client = fakeClient({
+            [ENDPOINTS.intents]: () => (fail ? { outcome: 'network' } : ok({ items: INTENTS })),
+            [ENDPOINTS.firmware]: () => (fail ? { outcome: 'network' } : ok({ catalog: FIRMWARE_CATALOG, items: FIRMWARE_REPORTS })),
+            [ENDPOINTS.devices]: () => ({ outcome: 'network' }),
+        });
+        const c = createImportController({ client, currentUser: { id: 1, role: 'admin' } });
+        await c.load();
+        expect(c.state.intents).toEqual(INTENTS);
+        expect(c.state.firmware.catalog).toEqual(FIRMWARE_CATALOG);
+        expect(c.state.devices).toEqual([]);
+        expect(c.state.deviceCount).toBeNull();
+        expect(c.importStatus().label).toBe('Eingeschränkt');
+        fail = true;
+        await c.load();
+        expect(c.state.intents).toEqual(INTENTS);
+        expect(c.state.intentsError).toContain('möglicherweise veraltet');
+        expect(c.state.firmware.catalog).toEqual(FIRMWARE_CATALOG);
+        expect(c.state.firmwareError).toContain('möglicherweise veraltet');
+        expect(c.state.devices).toEqual([]);
+        expect(c.importStatus().label).toBe('Eingeschränkt');
+    });
+
     it('does not show stale device or registry data after a failed refresh or a permission refusal', async () => {
         const agent = { agent_id: 'a', enabled: false };
         const client = fakeClient({
@@ -889,5 +913,17 @@ describe('import findings of WP-ACC-11', () => {
         expect(TEXT.instructionUnsupported).toContain('nicht unterstützt');
         expect(IMPORT_TEMPLATE).toContain('data-testid="instruction-unsupported"');
         expect(IMPORT_TEMPLATE).toContain("'#/diktat/' + encodeURIComponent(item.predecessor_dictation_id)");
+    });
+});
+
+describe('import registration and assignment dialogs', () => {
+    it('keeps the station form and the assignment picker in dialog.clinic-dialog with one trigger each', () => {
+        const T = IMPORT_TEMPLATE;
+        expect(T).toMatch(/<dialog id="civ-enroll" ref="enrollDialog" class="clinic-dialog"[^>]*@cancel\.prevent="cancelEnroll\(\)">\s*<form[^>]*name="display_name"|<dialog id="civ-enroll"[\s\S]*?name="display_name"/);
+        expect(T.match(/<button[^>]*>Importstation registrieren<\/button>/g)).toHaveLength(1);
+        expect(T).not.toMatch(/<form v-if="c\.state\.enrollmentOpen" id="civ-enroll"/);
+        expect(T).toMatch(/<dialog id="civ-assign" ref="assignDialog" class="clinic-dialog"[^>]*@cancel\.prevent="cancelAssignDialog\(\)">[\s\S]*data-testid="confirm-assign"/);
+        expect(T).not.toContain('<tr v-if="c.state.pending === item.id">');
+        expect(T).toMatch(/data-testid="reload" class="btn btn--ghost"/);
     });
 });

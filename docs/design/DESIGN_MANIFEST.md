@@ -1,14 +1,14 @@
 # Ploudrli Design-Manifest
 
-**Version:** 1.1  
-**Status:** verbindliche Gestaltungsgrundlage des vorliegenden Mockup-Pakets; Repository-Integration als überprüfbarer Patch vorbereitet  
+**Version:** 1.2  
+**Status:** verbindliche Gestaltungsgrundlage; Version 1.2 ergänzt den Admin-Vertrag 1.0, DM-01 bis DM-22 bleiben inhaltlich erhalten  
 **Stand:** 4. Dezember 2026  
 **Grundlage:** aktuelle Nutzerentscheidung «flach wie früher, aber durchdachter»; positive Referenz B1 und erste Polish-Runde, bereitgestellte Ansichten A1–A3, zwölf synthetische Personas und SDD v1. Der gerahmte Header B2 ist ausdrücklich verworfen.  
-**Ziel:** eine gemeinsame, überprüfbare Designsprache für Aufnahme, Aufnahmenliste, Arbeitsliste, Dokumentbearbeitung und Ablage
+**Ziel:** eine gemeinsame, überprüfbare Designsprache für Aufnahme, Aufnahmenliste, Arbeitsliste, Dokumentbearbeitung, Ablage und Administration
 
 ## 1. Geltung und Entwurfscharakter
 
-Dieser Text ist zur Integration als `docs/design/DESIGN_MANIFEST.md` im gefundenen Projekt `joehomeskillet/ploudrli`, Basiszweig `dev`, bestimmt. Im vollständig geprüften Projektbaum wurde kein vorhandenes `DESIGN_MANIFEST` gefunden. Es bestehen jedoch verbindliche Owner-Vorgaben in `AGENTS.md` und zentrale Farben in `static/css/tokens.css`. Dieses Manifest präzisiert diese Grundlage; es eröffnet keine zweite konkurrierende Designquelle. Für die mitgelieferten Entwürfe gelten diese Normen bereits. Für die Entwicklungsagenten im Repository werden sie mit tatsächlicher Integration in den jeweiligen Arbeitsbranch verbindlich. Der vorbereitete Patch verankert den Leseverweis in der Root-`AGENTS.md` sowie den einschlägigen `clinic-spec`-Einstiegsdateien. `clinic-spec/CLAUDE.md` behält seinen fachlichen Vorrang. Der Entwurf verändert keine Architektur.
+Manifest 1.1 ist im geprüften Repository `joehomeskillet/ploudrli` auf `dev` bereits integriert. Version 1.2 ergänzt die Administration auf der geprüften Basis `f943a2a85269fc877cda3d261aa0aa392f357a33`. Die bestätigte flache Designrichtung und DM-01 bis DM-22 bleiben erhalten. Owner-Vorgaben in `AGENTS.md`, die zentrale Tokenquelle `static/css/tokens.css` und der fachliche Vorrang von `clinic-spec/CLAUDE.md` gelten weiter. Der Admin-Vertrag wird über die tatsächlich eingelesene Root-`AGENTS.md` und die gemeinsamen Designeinstiege verbindlich eingebunden. Die Erweiterung verändert keine Architektur.
 
 **MUSS** bezeichnet die überprüfbare Gestaltungsanforderung. **SOLL** bezeichnet die Voreinstellung, von der aus einem konkreten Aufgaben- oder Bediengrund abgewichen werden darf. Eine Abweichung wird mit betroffener Regel, Grund, Auswirkung und Prüfnachweis festgehalten. Sie löst keinen pauschalen zusätzlichen Freigabeprozess aus. Explizite aktuelle Nutzeranweisungen und bestehende höherrangige Projektvorgaben bleiben massgebend.
 
@@ -391,3 +391,16 @@ Die Normen dieses Manifests sind begründete Designentscheidungen. Weder die Per
 Basis ist `joehomeskillet/ploudrli` auf `dev`, Commit `6ef965f9e46bc49d703ed5d57eb9d865ff3e0787`. Gelesen wurden [AGENTS.md](https://github.com/joehomeskillet/ploudrli/blob/6ef965f9e46bc49d703ed5d57eb9d865ff3e0787/AGENTS.md), [clinic-spec/CLAUDE.md](https://github.com/joehomeskillet/ploudrli/blob/6ef965f9e46bc49d703ed5d57eb9d865ff3e0787/clinic-spec/CLAUDE.md) und [static/css/tokens.css](https://github.com/joehomeskillet/ploudrli/blob/6ef965f9e46bc49d703ed5d57eb9d865ff3e0787/static/css/tokens.css). Architektur, Branch-Verfahren, Lizenz, Fachumfang und Prüfregeln bleiben erhalten.
 
 Bei Änderung dieses Manifests: Version erhöhen, betroffene DM-Regeln benennen, Tokens und Beispielansichten gemeinsam abgleichen und laufende UI-Agenten ausdrücklich über die Änderung informieren. Eine ältere Kurzfassung in einem Agentenauftrag ersetzt den aktuellen Vertrag nicht.
+
+
+## 9. Verbindliche Administration – Ergänzung in Version 1.2
+
+Die [Admin-Blueprints](admin/ADMIN_BLUEPRINTS.md), Version 1.0, konkretisieren dieses Manifest für alle bestehenden und neuen Admin-Seiten. Sie sind Teil derselben Gestaltungsgrundlage. Es entsteht keine zweite Formensprache.
+
+**MUSS:** Jede Admin-Seite verwendet ABP-00 und genau einen Haupt-Blueprint ABP-01 bis ABP-06. Das [Seitenregister](admin/ADMIN_REGISTRY.json) enthält die vollständige Zuordnung, Speichergrenzen und Zustandsnachweise. Das [Funktionsinventar](admin/ADMIN_PAGE_CONTENT.json) sichert die vorhandenen Unterfunktionen. Neue Ziele werden gegen unabhängige echte Routerquellen inventarisiert; das Register darf nicht sich selbst als Vollständigkeitsbeweis prüfen.
+
+**MUSS:** ADM-01 bis ADM-12, die [Abnahmefälle](admin/ABNAHME_ADMIN.md) und der [Agentenauftrag](admin/AGENT_ADMIN_AUFTRAG_VORLAGE.md) gelten vor Umsetzung und Integration. Bestehende Rechte, getrennte Speicheroperationen, Konfliktverträge und Legacy-Zugänge bleiben erhalten. Ein gemeinsamer Seitenaufbau vereinheitlicht keine fachlich unterschiedlichen Transaktionen.
+
+Der erste Umsetzungsauftrag bindet den Vertragsvalidator in die realen Projektgates ein. Bis zur tatsächlich ausgeführten gerenderten und fachlichen Abnahme bleiben die betroffenen Nachweise `not_run` oder konkret `blocked`; ein fertiges Mockup zählt nicht als Produktintegration. Die bestehenden Release- und Design-Gates bleiben zusätzlich verbindlich.
+
+**Änderungsnachweis 1.2:** Administration ergänzt; bisherige flache Gestaltung und DM-Regeln erhalten. Quelle und detaillierte Ist→Soll-Zuordnung: [Ist-Analyse](admin/IST_ANALYSE_ADMIN.md), gepinnte Basis `f943a2a85269fc877cda3d261aa0aa392f357a33`. Laufende Worker müssen diese Ergänzung ausdrücklich erhalten.

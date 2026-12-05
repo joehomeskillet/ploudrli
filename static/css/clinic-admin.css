@@ -34,61 +34,124 @@
 .cadm .banner > i { margin-top: 0.2em; flex: 0 0 auto; }
 .cadm .banner > span { flex: 1 1 12rem; min-width: 0; }
 
-/* ---- Navigation: one grouped list ------------------------------------- */
+/* ---- Admin-Shell (ABP-00): Bereichsnavigation ------------------------------
+   Sechs aufklappbare Bereiche aus dem Register, flach: Text, aktive Seite mit
+   Unterlinie in --brand-accent, keine Flächen oder Rahmen um Navigation. */
 .cadm-layout {
     display: grid;
-    grid-template-columns: 15rem minmax(0, 1fr);
+    grid-template-columns: var(--ui-admin-nav-width) minmax(0, 1fr);
     gap: var(--sp-6);
     align-items: start;
+}
+.cadm-nav__search {
+    display: grid;
+    gap: var(--sp-1);
+    margin-bottom: var(--sp-4);
+}
+.cadm-nav__search-label {
+    font-size: var(--fs-meta);
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+.cadm-nav__search .field {
+    width: 100%;
+    min-width: 0;
+    min-height: var(--ui-control-min);
 }
 .cadm-nav {
     display: flex;
     flex-direction: column;
-    gap: var(--sp-4);
+    gap: var(--sp-1);
     min-width: 0;
 }
-.cadm-nav__group {
+.cadm-nav__group { min-width: 0; }
+.cadm-nav__summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-2);
+    min-height: var(--ui-control-min);
+    padding: 0 var(--sp-2);
+    list-style: none;
+    cursor: pointer;
+    color: var(--text-primary);
+    font-size: var(--fs-body);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+.cadm-nav__summary::-webkit-details-marker { display: none; }
+.cadm-nav__summary::marker { content: ""; }
+/* Bereichsköpfe sind Navigation, keine operative Aktion: die allgemeine Disclosure-Optik
+   (Rahmen, Fläche, vorangestellter Pfeil aus clinic-v8.css) gilt hier nicht. */
+.v8-ui.v8-ui .cadm .cadm-nav .cadm-nav__fold > summary.cadm-nav__summary {
+    padding: 0 var(--sp-2);
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    font-size: var(--fs-body);
+}
+.v8-ui.v8-ui .cadm .cadm-nav .cadm-nav__fold > summary.cadm-nav__summary::before { content: none; }
+.cadm-nav__summary:focus-visible {
+    outline: 2px solid var(--border-focus);
+    outline-offset: 2px;
+}
+.cadm-nav__label { min-width: 0; }
+.cadm-nav__chevron {
+    flex: 0 0 auto;
+    color: var(--text-muted);
+    font-size: var(--fs-meta);
+    transition: transform var(--t-fast) ease;
+}
+.cadm-nav__fold[open] > .cadm-nav__summary .cadm-nav__chevron { transform: rotate(180deg); }
+.cadm-nav__items {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    align-items: flex-start;
+    padding: 0 0 var(--sp-2) var(--sp-3);
 }
-.cadm-nav__items { display: contents; }
-.cadm-nav__label {
-    margin: 0 0 var(--sp-1);
-    padding: 0 var(--sp-3);
-    font-size: var(--fs-label);
-    font-weight: 600;
-    color: var(--text-muted);
-}
+.cadm-nav__slot { display: contents; }
 .cadm-nav__item {
     box-sizing: border-box;
     appearance: none;
-    display: block;
-    width: 100%;
-    min-height: var(--v8-action-min, 44px);
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    max-width: 100%;
+    min-height: var(--ui-control-min);
     text-align: left;
     background: transparent;
     border: 0;
-    border-radius: var(--radius-md);
-    padding: var(--sp-2) var(--sp-3);
+    border-radius: 0;
+    padding: 0 var(--sp-1);
     font: inherit;
     font-size: var(--fs-body);
     color: var(--text-secondary);
+    text-decoration: none;
+    overflow-wrap: anywhere;
     cursor: pointer;
-    transition: background var(--t-fast) ease, color var(--t-fast) ease;
+    transition: color var(--t-fast) ease;
 }
-.cadm-nav__item:hover { background: var(--bg-tertiary); color: var(--text-primary); }
-.cadm-nav__item.is-active {
-    background: var(--bg-tertiary);
+.cadm-nav__item:hover { color: var(--text-primary); }
+.cadm-nav__item.is-active,
+.cadm-nav__item[aria-current="page"] {
     color: var(--text-primary);
     font-weight: 600;
-    box-shadow: inset 3px 0 0 var(--border-accent);
+    box-shadow: inset 0 -3px 0 var(--brand-accent);
 }
 .cadm-nav__item:focus-visible {
     outline: 2px solid var(--border-focus);
     outline-offset: 2px;
 }
-.cadm-nav .cadm-nav__summary,
+.cadm-nav__empty {
+    display: grid;
+    justify-items: start;
+    gap: var(--sp-2);
+    margin-top: var(--sp-2);
+    color: var(--text-muted);
+    font-size: var(--fs-meta);
+}
+.cadm-nav__empty p { margin: 0; }
 .cadm-disclosure,
 .clinic-users-view .cadm-form > details > summary {
     display: list-item;
@@ -97,11 +160,6 @@
     white-space: normal;
     overflow-wrap: anywhere;
 }
-.cadm-nav .cadm-nav__summary {
-    border: var(--border-hairline) solid var(--v8-input-line);
-    background: var(--bg-secondary);
-}
-.cadm-nav .cadm-nav__summary:hover { background: var(--bg-tertiary); }
 .cadm-disclosure,
 .clinic-users-view .cadm-form > details > summary {
     width: fit-content;
@@ -129,7 +187,7 @@
     font-size: var(--fs-meta);
     color: var(--text-muted);
 }
-.cadm-section-nav { display: contents; }
+.cadm-section-nav { min-width: 0; }
 .cadm-section-nav__toggle { display: none; }
 .cadm-main {
     min-width: 0;
@@ -146,6 +204,43 @@
     font-size: var(--fs-meta);
     color: var(--text-muted);
 }
+.cadm-crumb__sep { color: var(--text-muted); }
+/* Kontextpfad, Systemseiten und Klinikseiten stehen im selben Inhaltsbereich: gleicher Abstand zum Titel,
+   auch wenn der (leere) Systembereich oder die Klinikansicht ausgeblendet ist. */
+.cadm-layout > .cadm-main { gap: 0; }
+.cadm-layout > .cadm-main > .cadm-crumb { margin-bottom: var(--sp-3); }
+/* Gleiche Titelflucht: der Verzeichnisabgleich verwendet dieselbe H1-Grösse und keinen eigenen Innenrand. */
+.cadm .clinic-directory-host { padding-inline: 0; }
+.cadm :is(#clinic-dir-title, #directory-status-title) { font-size: var(--fs-title); }
+/* Systemseiten hängen in denselben Inhaltsbereich wie die Klinikseiten: gleiche Titelflucht, kein zweiter Innenrand.
+   Der kleine Rand mit Gegenrand hält Fokusrahmen am Rand sichtbar. */
+.cadm #clinic-admin-system-content .tab-scroll {
+    padding: var(--sp-1);
+    margin: calc(-1 * var(--sp-1));
+}
+/* Speicherleiste (ADM-05) als Konvention je Speichergrenze, keine globale Leiste. */
+.cadm-savebar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-3);
+    margin-top: var(--sp-5);
+    padding-top: var(--sp-4);
+    border-top: var(--border-hairline) solid var(--border-primary);
+}
+.cadm-savebar__state {
+    flex: 1 1 16rem;
+    min-width: 0;
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: var(--fs-meta);
+}
+.cadm-savebar:is([data-state="error"], [data-state="unknown"], [data-state="conflict"], [data-state="forbidden"], [data-state="invalid"]) .cadm-savebar__state {
+    color: var(--text-danger-strong, var(--text-primary));
+    font-weight: 600;
+}
+.cadm-savebar__actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.cadm-status-note { display: flex; width: fit-content; max-width: 100%; }
 
 .cadm .pagehead h1 {
     margin: 0 0 var(--sp-2);
@@ -402,10 +497,52 @@
 }
 .cadm-dialog p, .cadm-dialog h3 { margin: 0; flex: 1 1 14rem; }
 .clinic-directory-heading { min-width: 0; overflow-wrap: break-word; }
-.clinic-directory-review :is(.btn, .cadm-check) { min-height: 48px; max-width: 100%; white-space: normal; }
+/* The unavailable state of the directory host keeps the same 48 px targets as the review (AWP-07). */
+:is(.clinic-directory-review, .clinic-directory-host) :is(.btn, .cadm-check) { min-height: 48px; max-width: 100%; white-space: normal; }
 .clinic-directory-review .cadm-check input { flex: 0 0 auto; }
 .cadm-errors { list-style: none; margin: 0; flex-direction: column; align-items: flex-start; gap: var(--sp-1); }
 .cadm-subtitle .pill-status { margin-left: var(--sp-2); vertical-align: middle; }
+.cadm-list { min-width: 0; }
+.cadm-list-panel { min-width: 0; overflow-x: auto; }
+.cadm-list .cadm-list-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: var(--sp-3);
+}
+.cadm-list-filters > .field {
+    flex: 1 1 11rem;
+    min-width: 0;
+    margin: 0;
+}
+.cadm-list-filters > .search { flex-grow: 2; }
+.cadm-list-filters :is(input, select) { width: 100%; min-width: 0; }
+.cadm-list-filter-details > .cadm-list-filters { margin-top: var(--sp-3); }
+.cadm-list-state {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--sp-3);
+    padding-block: var(--sp-3);
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
+}
+.cadm-list-state > p { margin: 0; }
+.cadm-list-state[data-list-state="error"], .cadm-list-state[data-list-state="denied"] { color: var(--text-danger-strong); }
+.cadm-list-table { width: 100%; border-collapse: collapse; }
+.cadm-list .cadm-list-table :is(td, th) { white-space: normal; overflow-wrap: anywhere; }
+.cadm-list :is(.cadm-list-table, .cadm-list-filters, .cadm-list-state) :is(button, summary),
+.cadm-list .cadm-pagehead .btn { min-block-size: var(--ui-control-min); min-inline-size: var(--ui-control-min); }
+.cadm-list .cadm-list-table .actions { display: flex; flex-wrap: wrap; }
+.cadm-list .cadm-list-table :is(button, summary) { max-width: 100%; }
+.cadm-list-item { border-block-start: var(--border-hairline) solid var(--border-primary); padding-block: var(--sp-3); }
+.cadm-list-item > summary { max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
+.cadm-list-item > :not(summary) { margin-top: var(--sp-3); }
+@media (pointer: coarse) {
+    .cadm-list :is(.cadm-list-table, .cadm-list-filters, .cadm-list-state) :is(button, summary),
+    .cadm-list .cadm-pagehead .btn { min-block-size: var(--ui-touch-min); min-inline-size: var(--ui-touch-min); }
+}
+
 .cadm-empty {
     padding: var(--sp-6) var(--sp-4);
     text-align: center;
@@ -418,8 +555,8 @@
 @media (max-width: 860px) {
     .cadm-layout { grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); }
     .cadm-section-nav { display: block; min-width: 0; }
-    .cadm-section-nav:not(.is-expanded) .cadm-nav { display: none; }
-    .cadm-nav { margin-top: var(--sp-2); }
+    .cadm-section-nav:not(.is-expanded) .cadm-section-nav__panel { display: none; }
+    .cadm-section-nav__panel { margin-top: var(--sp-2); }
     .cadm-nav__item {
         display: flex;
         align-items: center;
@@ -430,6 +567,7 @@
     }
     .cadm-nav__item:focus-visible { outline-offset: -2px; }
     .cadm-section-nav__toggle {
+        width: 100%;
         justify-content: space-between;
         gap: var(--sp-2);
         border: var(--border-hairline) solid var(--border-primary);
@@ -471,6 +609,7 @@
     box-shadow: none;
 }
 .cadm .v8-admin-page .head-actions .primary,
+.cadm .cadm-list .cadm-pagehead .btn--primary,
 .cadm .v8-admin-page .cadm-form__actions .btn--primary {
     background: var(--ink);
     color: var(--v8-on-ink, var(--text-button));
@@ -480,12 +619,25 @@
     min-height: var(--v8-action-min, 44px);
 }
 .cadm .v8-admin-page .head-actions .primary:hover,
+.cadm .cadm-list .cadm-pagehead .btn--primary:hover,
 .cadm .v8-admin-page .cadm-form__actions .btn--primary:hover { background: var(--brand2); }
-.cadm .clinic-users-view :is(.head-actions .primary, .cadm-form__actions .btn--primary) {
+/* DM-06, DM-08, ADM-04 (AWP-07 H-04): every admin main action is the brand accent, never the petrol ink.
+   The ink is overridden on the action itself, so toasts, checkboxes and tooltips keep their colour. */
+.cadm :is(button, a, summary, input[type="submit"]):is(.primary, .btn--primary) {
     --ink: var(--brand-accent);
+    --ink2: var(--v8-accent-hover);
     --v8-on-ink: var(--ui-on-accent);
     --brand2: var(--v8-accent-hover);
 }
+.cadm .asr-admin-layout .asr-save-actions .primary:hover:not(:disabled) { color: var(--ui-on-accent); }
+/* AWP-07 M-06: a chosen range is a selection state (flat underline like the tabs), not a main action. */
+.cadm .cadm-range[aria-pressed="true"] {
+    border-color: var(--text-primary);
+    color: var(--text-primary);
+    box-shadow: inset 0 calc(-1 * var(--ui-focus-width, 3px)) 0 var(--brand-accent);
+}
+/* AWP-07 M-03 (DM-17): audit filters are at least 44 px high like every other field. */
+.cadm [data-audit-filters] :is(input, select) { height: auto; min-height: var(--ui-target-min, 44px); }
 /* Owner design «flach» (2026-12-04): tabs are page navigation, flat text with an underline. */
 /* The shared table stays on one line and clips the last status. Wrap only at spaces. */
 .v8-ui .clinic-devices-view table { white-space: normal; }
@@ -580,15 +732,11 @@
     .cadm .clinic-users-view .cadm-account-table thead th { overflow-wrap: anywhere; hyphens: auto; }
     .cadm .clinic-users-view .cadm-account-table .pill-status { white-space: normal; overflow-wrap: normal; }
 }
-/* The account editor is a dialog, so the list stays where it is (owner 2026-12-04). */
+/* AWP-07 Personen & Zugriff: the account editor is a dialog; list, filters and key figures stay in place (the
+   former rule that hid them while a new account was typed is removed, owner 2026-12-04). While the dialog is
+   open the page button «Konto anlegen» recedes to btn--ghost, so the dialog action is the one main action. */
 dialog.clinic-dialog .cadm-form { grid-template-columns: minmax(0, 1fr); }
 dialog.clinic-dialog .cadm-editor { padding: 0; background: transparent; border: 0; border-radius: 0; }
-/* While the editor dialog is open its own button is the one main action; the page button keeps its size. */
-.v8-ui .clinic-users-view .head-actions button.primary.is-behind-dialog {
-    background: transparent;
-    border-color: var(--line);
-    color: var(--v8-text);
-}
 /* Flat section tabs: text with underline, aria-current carries the state. */
 .cadm :is(.clinic-users-view, .clinic-devices-view) .tabs .cadm-tab {
     appearance: none;
@@ -740,16 +888,7 @@ dialog.clinic-dialog .cadm-editor { padding: 0; background: transparent; border:
 .cadm .command-catalog table { width: 100%; }
 .cadm .command-catalog :is(th, td) { text-align: start; white-space: normal; overflow-wrap: anywhere; }
 .cadm .command-catalog th[scope="row"] { width: 50%; }
-.cadm .command-catalog .command-phrase {
-    background: transparent;
-    color: var(--v8-text);
-    padding: var(--sp-2) 0;
-    border: 0;
-    font-weight: 600;
-    text-align: start;
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-}
+.cadm .command-catalog .command-phrase { text-align: start; }
 .cadm .command-description { background: var(--v8-s1); }
 .cadm .command-editor > summary {
     cursor: pointer;
@@ -945,6 +1084,22 @@ dialog.clinic-dialog .cadm-editor { padding: 0; background: transparent; border:
     overflow-wrap: anywhere;
 }
 .cadm .clinic-model-selection .model-effective strong { color: var(--text-primary); }
+.cadm .clinic-model-selection .model-saved {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-1) var(--sp-2);
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--fs-meta);
+    overflow-wrap: anywhere;
+}
+.cadm .clinic-model-selection .model-saved strong { color: var(--text-primary); font-weight: 600; }
+.cadm .clinic-model-selection :is(button, .primary) { min-height: var(--v8-action-min, 44px); }
+.cadm .settings-group {
+    border-top: var(--border-hairline) solid var(--border-primary);
+    padding-top: var(--sp-4);
+}
+
 .cadm .clinic-model-selection .model-nolist { overflow-wrap: anywhere; }
 .cadm .clinic-model-selection .model-save {
     display: flex;
@@ -953,3 +1108,81 @@ dialog.clinic-dialog .cadm-editor { padding: 0; background: transparent; border:
     gap: var(--sp-3);
     margin-top: var(--sp-4);
 }
+.cadm .clinic-recording-templates textarea,
+.cadm .clinic-recording-templates select { max-width: 100%; }
+.cadm .clinic-recording-templates [hidden] { display: none; }
+.cadm .clinic-recording-templates :is(button, .primary) { min-height: var(--v8-action-min, 44px); }
+.cadm .clinic-recording-templates .actions button:not(.primary),
+.cadm .clinic-recording-templates .note button {
+    min-height: var(--v8-action-min, 44px);
+    padding: var(--sp-2) var(--sp-3);
+    border: var(--border-hairline) solid var(--border-primary);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    color: var(--text-primary);
+}
+.cadm .rt-types {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0;
+    margin: 0 0 var(--sp-4);
+    padding: 0;
+    border-bottom: var(--border-hairline) solid var(--border-primary);
+}
+.cadm .rt-type {
+    min-height: var(--v8-action-min, 44px);
+    margin: 0;
+    padding: var(--sp-2) var(--sp-3);
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    background: transparent;
+    color: var(--text-secondary);
+    font: inherit;
+    text-align: start;
+}
+.cadm .rt-type[aria-pressed="true"] {
+    color: var(--text-primary);
+    border-bottom-color: var(--text-primary);
+    font-weight: 600;
+}
+.cadm .rt-type .hint { display: block; font-size: var(--fs-meta); font-weight: 400; }
+.cadm .rt-type-pick { display: none; }
+.cadm .rt-parts { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-3) 0; }
+.cadm .rt-part {
+    min-height: var(--v8-action-min, 44px);
+    padding: var(--sp-2) var(--sp-3);
+    border: var(--border-hairline) solid var(--border-primary);
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--text-primary);
+    font: inherit;
+}
+.cadm .rt-part[aria-selected="true"] { border-color: var(--text-primary); font-weight: 600; }
+.cadm .acc-host :is(button, .btn) { min-height: var(--v8-action-min, 44px); }
+@media (max-width: 40rem) {
+    .cadm .rt-types { display: none; }
+    .cadm .rt-type-pick { display: grid; gap: var(--sp-1); margin-bottom: var(--sp-4); }
+}
+
+/* AWP-06 (ABP-04): kompakter Verfügbarkeitszustand. Die Bedeutung steht im Text, die Farbe ergänzt nur. */
+.cadm .cadm-integration > * + * { margin-top: var(--sp-3); }
+.cadm .cadm-availability {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--sp-2);
+    margin-bottom: 0;
+    font-size: var(--fs-body);
+}
+.cadm .cadm-availability__label { color: var(--text-muted); }
+.cadm .cadm-availability__state { font-weight: var(--ui-weight-semibold, 600); color: var(--text-primary); }
+.cadm .cadm-availability__state[data-kind="danger"] { color: var(--text-danger-strong); }
+.cadm .cadm-availability__state[data-kind="warn"] { color: var(--text-warn-strong); }
+.cadm .cadm-integration__limit { max-width: 80ch; }
+
+/* AWP-07 Sprache und Integrationen: the dialog title already names the command form. */
+.command-editor .clinic-dialog__body #vc-title { display: none; }
+
+/* AWP-07 Diktat und Workflow: dialog fields that wrap their control in the label stack like the standard fields. */
+dialog.clinic-dialog .clinic-dialog__field > label { display: grid; gap: var(--sp-2); }

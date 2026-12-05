@@ -254,6 +254,10 @@ describe('Keycloak-Admin Bedienung', () => {
             ['GET ' + PATH]: () => ({ outcome: 'network', status: 503 }),
         });
         assert.match(offline.api.loadError.value, /nicht erreichbar/);
+        assert.equal(offline.api.directoryText.value, 'Status unbekannt');
+        assert.equal(offline.api.issuerText.value, 'Status unbekannt');
+        assert.equal(offline.api.clientText.value, 'Nicht geladen');
+        assert.equal(offline.api.admissionText.value, 'Nicht geladen');
     });
 
     it('refuses a duplicate and shows an unreadable directory without hiding the meaning', async () => {

@@ -471,6 +471,30 @@ def test_device_admin_markers_never_reach_audit_rows_or_fallback(created, caplog
         db.session.commit()
 
 
+def test_people_list_markers_never_reach_audit_rows_or_fallback(created, caplog):
+    from src.clinic.identity import ClinicAccountPolicy
+
+    owner = make_user(created, prefix='plown', is_admin=True, name=f'{MARK} owner')
+    other = make_user(created, prefix='ploth', name=f'{MARK} person')
+    db.session.add(ClinicAccountPolicy(user_id=owner.id, status='active'))
+    db.session.commit()
+    start = max_id()
+    try:
+        response = client_for(owner).get('/api/clinic/v1/identity/grant-people')
+        assert response.status_code == 200
+        people = response.get_json()['people']
+        assert {owner.id, other.id} <= {person['id'] for person in people}
+        rows = rows_after(start, 'clinic.team.people.read')
+        assert [(row.actor_user_id, row.details) for row in rows] == [(owner.id, {'count': len(people)})]
+        dump = json.dumps([dict(row.to_dict(), dedup_key=row.dedup_key) for row in rows])
+        assert MARK not in dump
+        assert MARK not in caplog.text
+    finally:
+        db.session.rollback()
+        ClinicAccountPolicy.query.filter_by(user_id=owner.id).delete(synchronize_session=False)
+        db.session.commit()
+
+
 def test_firmware_package_markers_never_reach_audit_rows(created, tmp_path, monkeypatch):
     import io
     from src.clinic import device_management as dm, firmware_catalog

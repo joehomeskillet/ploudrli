@@ -1,6 +1,6 @@
 # Ploudrli – Designauftrag und Abnahme für Agenten
 
-**Manifestversion:** 1.1 · **Stand:** 4. Dezember 2026  
+**Manifestversion:** 1.2 · **Stand:** 4. Dezember 2026  
 **Gilt für:** jede neue oder geänderte sichtbare UI, Komponente, Beschriftung und jeden betroffenen Ablauf.
 
 Diese Checkliste ist der Arbeitsnachweis zum [Design-Manifest](DESIGN_MANIFEST.md) und zur [Design-Governance](DESIGN_GOVERNANCE.md). Sie erfindet keine zusätzliche Farb- oder Fachlogik. Die Werte stammen aus `static/css/tokens.css`. `clinic-spec/CLAUDE.md`, aktuelle Nutzeranweisungen und die übrigen Projektgrenzen bleiben massgebend.
@@ -10,7 +10,7 @@ Diese Checkliste ist der Arbeitsnachweis zum [Design-Manifest](DESIGN_MANIFEST.m
 Der Orchestrator trägt folgende Angaben in jedes betroffene Arbeitspaket ein. Ein vager Auftrag wie «mach es moderner» genügt nicht.
 
 ```text
-Designbasis: docs/design/DESIGN_MANIFEST.md, Version 1.1
+Designbasis: docs/design/DESIGN_MANIFEST.md, Version 1.2
 Designrichtung: flach wie erste Polish-Runde; B1 Ziel, B2 verworfener Kastenheader
 Governance: docs/design/DESIGN_GOVERNANCE.md, tatsächlich gelesene Version / Revision
 Tokenquelle: static/css/tokens.css
@@ -50,6 +50,17 @@ Ein zusätzlich gestarteter Agent erhält dieselbe Referenz. Bereits laufende Ag
 
 Eine sinnvolle, reversible Detailentscheidung wird selbstständig getroffen. Abweichungen von SOLL-Regeln erhalten Regel-ID und sachlichen Grund. Explizite Nutzergrenzen werden nicht unter dem Begriff «Polish» verändert. Das Manifest hebt weder Zugriffssperren noch Ausführungs- oder Veröffentlichungsgrenzen auf.
 
+### Zusätzlicher Pflichtnachweis für Admin-Seiten
+
+- [ ] `admin/ADMIN_BLUEPRINTS.md` Version 1.0, Register, Funktionsinventar und einschlägige Abnahmefälle gelesen.
+- [ ] ADM-/ABP-IDs im Workerauftrag; ABP-00 und genau ein Haupt-Blueprint verwendet.
+- [ ] Alle echten Ziele, Aliase, Unterfunktionen, Rechte und getrennten Speichergrenzen abgeglichen.
+- [ ] Vertragsprüfung gegen den aktuellen Checkout (`npm run design:admin`); zusätzliche Routingorte unabhängig inventarisiert.
+- [ ] Sämtliche deklarierten Zustände einschliesslich fachlicher Schreib-/Konfliktzustände mit tatsächlichen Nachweisen; `planned/not_run` nicht als Umsetzung ausgegeben.
+- [ ] Bestehende gerenderte Design-/Funktionstests und unabhängiger Review mit Commitbindung ausgeführt oder konkret als offen ausgewiesen.
+
+Verwende dazu [AGENT_ADMIN_AUFTRAG_VORLAGE.md](admin/AGENT_ADMIN_AUFTRAG_VORLAGE.md). Der Registertest ersetzt keine Rechte- oder Browserabnahme.
+
 ## 4. Prüfstatus ohne Vermischung
 
 | Status | Zulässige Aussage |
@@ -66,7 +77,7 @@ Ein Screenshot belegt eine gerenderte Ansicht. Er belegt keine korrekte Speicher
 ## 5. Pflichtteil im Abschlussbericht
 
 ```text
-Manifest: 1.1
+Manifest: 1.2
 Designreferenz: B1 bestätigt; B2 ausdrücklich verworfen
 Governance: Pfad, tatsächlich gelesene Version / Revision
 Betroffene Regeln: DM-…

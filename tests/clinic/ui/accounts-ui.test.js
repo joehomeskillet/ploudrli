@@ -254,6 +254,21 @@ describe('accounts admin', () => {
         expect(t).toContain('scope="col"');
     });
 
+    it('opens the editor as dialog.clinic-dialog and keeps list and filters in place (H-01, N-01)', () => {
+        const t = AccountsAdminPanel.template;
+        expect(t).toMatch(/<dialog ref="dialog" class="clinic-dialog clinic-dialog--wide"[^>]*@cancel\.prevent="cancelDialog\(\)"/);
+        const dialog = t.slice(t.indexOf('<dialog ref="dialog"'), t.indexOf('</dialog>'));
+        for (const id of ['acc-username', 'acc-email', 'acc-name', 'acc-policy', 'acc-account-note']) expect(dialog).toContain('id="' + id + '"');
+        expect(dialog).toContain('<form v-if="s.draft"');
+        expect(dialog).toContain('class="button accent"');
+        expect(dialog).toContain('Systemaktivität dieses Kontos');
+        expect(dialog).not.toContain('Weitere Einstellungen');
+        expect(dialog).toContain('Limits und Nutzung');
+        // Nothing of the page is hidden while the dialog is open.
+        expect(t).not.toContain("v-show=\"s.draft");
+        expect(t).not.toContain("s.draft?.mode !== 'create'");
+    });
+
     it('offers «Deaktivieren» for pending_activation accounts with the same confirmation (a02-zeile-wartend)', async () => {
         const { c, client } = await loaded([row(4, { status: 'pending_activation' })]);
         const panel = { rows: c.state.table.users, controller: c };

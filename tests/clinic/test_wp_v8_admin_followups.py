@@ -22,7 +22,7 @@ from pathlib import Path
 import pytest
 
 from test_wp_mount_admin import (  # noqa: F401  (fixtures and helpers of the earlier mount package)
-    ADMIN_EMAIL, LEAD_EMAIL, SERVER, TEAM_PAGE, _env, _login, browser,
+    ADMIN_EMAIL, LEAD_EMAIL, SERVER, TEAM_PAGE, _env, _login, _open_all_nav_groups, browser,
 )
 
 _FIXTURES = (browser,)
@@ -74,6 +74,7 @@ def _open_clinic(page, base: str) -> None:
     page.goto(base + "/admin")
     page.locator("[data-testid=admin-tab-clinic]").click()
     page.locator("[data-testid=clinic-admin]").wait_for(state="visible", timeout=20000)
+    _open_all_nav_groups(page)
 
 
 def test_sprachprofile_training_loads_through_the_admin_base(acc_server, browser):
@@ -155,6 +156,9 @@ def test_template_keeps_one_client_and_mounts_the_acceptance_module_in_the_clini
     assert src.count("createClinicApiClient()") == 1
     assert "clinic_mode" not in src
     before, block = src.split("<!-- Clinic administration panels", 1)
-    assert "js/clinic/acceptance-policy-ui.js" in block and "clinic-policy-panel-" in block
+    assert "js/clinic/acceptance-policy-ui.js" in block
+    assert "js/clinic/admin-shell.js" in block and '<admin-shell :targets="targets"' in block
+    shell = (ROOT / "static/js/clinic/admin-shell.js").read_text(encoding="utf-8")
+    assert "d.policy ? 'clinic-policy-panel-'" in shell
     assert "acceptance-policy-ui.js" not in before
-    assert re.search(r"id: 'acceptance', label: 'Abnahme'.*probeVia: adminClient", block)
+    assert re.search(r"id: 'acceptance', label: 'Abnahme je Diktat'.*probeVia: adminClient", block)

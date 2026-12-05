@@ -6,7 +6,8 @@ The real application is started in a child process (real Flask app, throwaway
 SQLite database and synthetic users and pools; no patient data). Headless
 Chromium exercises /admin panel navigation, a saved grant, and membership
 removal, and opens the production /group-management route as a pool lead to
-check panel visibility and the denied state for another user's grants. Flask
+check panel visibility, the person picker of the lead's own teams and the
+denied state for a person outside them. Flask
 clients exercise the same routes and scoped pool APIs without a browser.
 
 The browser cases need Playwright and its Chromium (requirements-dev.lock);
@@ -33,7 +34,7 @@ ADMIN_EMAIL = "w226admin@local.test"
 LEAD_EMAIL = "w226lead@local.test"
 AUTHOR_EMAIL = "w226other@local.test"
 TEAM_PAGE = "/group-management"
-PANELS = ["Verzeichnis", "Kategorien", "Regeln", "Spalten", "Vorgaben"]
+PANELS = ["Verzeichnisabgleich", "Kategorien", "Regeln", "Spalten", "Vorgaben"]
 
 SEED = r'''
 import json, sys
@@ -73,6 +74,9 @@ with app.app_context():
     if "statistics_grant" in sys.argv[5:]:
         from src.clinic.statistics_access import grant_aggregate
         grant_aggregate(admin.id, "author", author_ids=[typist.id])
+    if "lead_statistics_grant" in sys.argv[5:]:
+        from src.clinic.statistics_access import grant_aggregate
+        grant_aggregate(lead.id, "author", author_ids=[typist.id])
     staff = pools.create_staff_pool("Staff 226", actor_id=admin.id)
     foreign = pools.create_staff_pool("Foreign Staff 226", actor_id=admin.id)
     pools.link_staff_pool(pool.id, staff.id, actor_id=admin.id)
@@ -129,6 +133,11 @@ if "clinic_pool_admin" in app.blueprints:
                           headers={"X-CSRF-Token": csrf}, json={"name": "Forbidden rename"}),
         "admin_inventory": admin.get(prefix),
     }
+# Last, so no check above runs with the extra role: a lead who is also identity admin.
+with app.app_context():
+    db.session.get(identity.ClinicAccountPolicy, ids["lead"]).is_identity_admin = True
+    db.session.commit()
+pages["identity_lead"] = signed_in("lead").get(team_path)
 print("BODY:" + json.dumps({
     "ids": ids,
     "pages": {k: [r.status_code, r.location, r.get_data(as_text=True)] for k, r in pages.items()},
@@ -153,6 +162,13 @@ def _http_results(tmp_path: Path, clinic: bool) -> dict:
                           cwd=ROOT, env=_env(tmp_path, clinic), capture_output=True, text=True, timeout=300)
     assert done.returncode == 0 and "BODY:" in done.stdout, done.stderr[-3000:]
     return json.loads(done.stdout.split("BODY:", 1)[1])
+
+
+def test_team_page_offers_other_peoples_grants_only_to_an_identity_admin(http_results):
+    pages = http_results["pages"]
+    for name, reads in (("lead", "false"), ("identity_lead", "true")):
+        assert pages[name][0] == 200, name
+        assert f'data-reads-team-grants="{reads}"' in pages[name][2], name
 
 
 def _render(tmp_path: Path, clinic: bool) -> dict:
@@ -226,6 +242,19 @@ def _panel_names(page) -> list[str]:
     return [label.strip() for label in page.locator("[data-testid^=clinic-panel-]").all_text_contents()]
 
 
+def _open_all_nav_groups(page) -> None:
+    """Admin-Shell (AWP-03): die sechs Bereiche sind aufklappbar und bleiben offen, bis man sie schliesst.
+
+    Öffnet jeden geschlossenen Bereich, damit alle Ziele wie bisher direkt anklickbar sind."""
+    page.get_by_test_id("clinic-v8-nav").wait_for(state="visible", timeout=20000)
+    closed = page.locator("[data-testid=clinic-v8-nav] details:not([open]) > summary")
+    for _ in range(10):
+        if not closed.count():
+            return
+        closed.first.click()
+    raise AssertionError("Bereiche der Admin-Navigation lassen sich nicht öffnen")
+
+
 def test_admin_tab_panels_apply_and_membership_removal(live_server, browser):
     base, ids = live_server
     page, js_errors = _login(browser, base, ADMIN_EMAIL)
@@ -233,7 +262,7 @@ def test_admin_tab_panels_apply_and_membership_removal(live_server, browser):
     nav = page.get_by_test_id("clinic-v8-nav")
     users = page.get_by_test_id("clinic-v8-view-users")
     expect(users.locator("#acc-title")).to_be_visible()
-    nav.locator("summary", has_text="Weitere Einstellungen").click()
+    nav.locator("summary", has_text="System & Verarbeitung").click()
     assert _panel_names(page) == PANELS
 
     # The author pool page exposes the same membership editor and confirmation.
@@ -283,17 +312,50 @@ def test_team_admin_sees_only_authorised_panels_and_denied_state(live_server, br
     assert "Meine Teams" in names and "Fachrechte" in names
     page.get_by_role("button", name="Aktuellen Stand laden").click()
     expect(page.get_by_role("status").filter(has_text="Aktueller Stand geladen.")).to_be_visible()
-    assert "Konten" not in names and "Verzeichnis" not in names
+    assert "Konten" not in names and "Verzeichnisabgleich" not in names
     withheld = page.locator("[data-testid=clinic-admin-withheld]").inner_text()
-    assert "Konten" in withheld and "Verzeichnis" in withheld
+    assert "Konten" in withheld and "Verzeichnisabgleich" in withheld
 
-    # Own rights are readable (read-only); another user's rights show the denied state.
+    # Own rights are readable (read-only). The person picker (O-ADM-LEAD-PICKER) offers the active people of the
+    # lead's own teams by name, never a disabled account or anyone outside them. It opens nobody else's rights.
     page.locator("[data-testid=clinic-panel-grants]").click()
     view = page.locator("[data-testid=clinic-view-grants]")
     view.get_by_text("Nur Lesezugriff").wait_for(state="visible", timeout=20000)
-    view.locator("#clinic-grants-user").fill(str(ids["typist"]))
+    picker = view.get_by_label("Person", exact=True)
+    expect(picker).to_have_value(str(ids["lead"]))
+    offered = picker.locator("option").evaluate_all("options => options.map(o => Number(o.value))")
+    # The module's server is shared: the admin test may already have removed one member of Pool 226.
+    assert ids["lead"] in offered and len(offered) == len(set(offered)) >= 2
+    assert set(offered) <= {ids["lead"], ids["typist"], ids["other"]}
+    member = next(user_id for user_id in offered if user_id != ids["lead"])
+    expect(picker.locator("option", has_text="(Sie)")).to_have_attribute("value", str(ids["lead"]))
+    expect(view.get_by_test_id("clinic-grants-shown")).to_contain_text("(Sie)")
+    view.get_by_label("Person suchen").fill("keine solche person")
+    view.get_by_text("Keine passende Person gefunden.").wait_for(state="visible", timeout=20000)
+    expect(view.get_by_role("button", name="Fachrechte laden")).to_be_disabled()
+    # Without a chosen person no rights stay on screen that could be read as the search result.
+    expect(view.locator("#grants-title")).to_be_hidden()
+    view.get_by_label("Person suchen").fill("")
+    requested = []
+    page.on("request", lambda request: requested.append(request.url))
+    picker.select_option(str(member))
+    # The synthetic accounts carry no display name; the picker then names them by account number.
+    expect(picker.locator("option:checked")).to_contain_text(f"(Nr. {member})")
+    expect(view.get_by_test_id("clinic-grants-withheld")).to_contain_text("Ändern macht die Administration.")
+    expect(view.get_by_role("button", name="Fachrechte laden")).to_be_disabled()
+    expect(view.locator("#grants-title")).to_be_hidden()
+    expect(view.get_by_test_id("clinic-grants-shown")).to_have_count(0)
+    assert view.get_by_role("button", name="Speichern").count() == 0
+    assert not [url for url in requested if url.split("?")[0].endswith("/grants")], requested
+    # Back on the own name the own rights load again, read-only.
+    picker.select_option(str(ids["lead"]))
     view.get_by_role("button", name="Fachrechte laden").click()
-    view.get_by_text("Keine Berechtigung für diese Aktion.").wait_for(state="visible", timeout=20000)
+    expect(view.get_by_test_id("clinic-grants-shown")).to_contain_text("(Sie)")
+    view.get_by_text("Nur Lesezugriff").wait_for(state="visible", timeout=20000)
+    # The server refuses everyone else, inside and outside the lead's teams.
+    for other in (member, ids["legacy_admin"], ids["disabled_lead"]):
+        status = page.evaluate(f"fetch('/api/clinic/v1/identity/users/{other}/grants').then(r => r.status)")
+        assert status == 403, other
     assert not js_errors, js_errors
 
 
@@ -301,12 +363,15 @@ def test_clinic_pages_carry_the_mount_without_mode_flag(http_results):
     pages = http_results["pages"]
     assert pages["admin"][0] == pages["lead"][0] == 200
     admin, team = pages["admin"][2], pages["lead"][2]
-    assert 'data-testid="admin-tab-clinic"' in admin and 'data-mode="admin"' in admin
+    assert 'data-mode="admin"' in admin
     assert 'data-mode="team"' in team and "admin-tab-clinic" not in team
+    shell = (ROOT / "static/js/clinic/admin-shell.js").read_text(encoding="utf-8")
+    assert 'd.v8 && d.id === \'users\'" data-testid="admin-tab-clinic"' in shell
     assert "createPoolsComponent(window.Vue, client, { readOnly: true })" in team
     assert "/static/css/clinic-admin.css" in team
     for out in (admin, team):
         assert 'id="clinic-admin-root"' in out
+        assert "<admin-shell " in out and "/static/js/clinic/admin-shell.js" in out
         assert 'type="module"' in out and "/static/js/clinic/accounts-ui.js" in out
         assert "/static/js/clinic/regex-ui.js" in out
         assert "data-recorder-only-hint" in out

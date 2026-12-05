@@ -82,6 +82,8 @@
   --ui-target-min: 44px;
   --ui-touch-min: 48px;
   --ui-header-min: 72px;
+  /* Admin-Shell (ADM-03): Breite der Bereichsnavigation, eine zentrale Grösse für alle Admin-Seiten. */
+  --ui-admin-nav-width: 240px;
   --ui-row-min: 80px;
   --ui-icon-size: 20px;
   --ui-border-width: 1px;

@@ -32,7 +32,7 @@ def test_model_selection_reachable_and_saved(live_server, browser, width, height
 
     open_navigation()
     nav = page.get_by_role("navigation", name="Verwaltung", exact=True)
-    nav.locator("summary", has_text="Weitere Einstellungen").click()
+    nav.locator("summary", has_text="System & Verarbeitung").click()
     link = nav.get_by_role("link", name="Modellwahl", exact=True)
     expect(link).to_have_count(1)
     link.focus()
@@ -134,8 +134,9 @@ def test_model_selection_site_admin_only(live_server, browser):
     base, _ = live_server
     page, _ = _login(browser, base, LEAD_EMAIL)
     page.goto(base + TEAM_PAGE)
-    nav = page.get_by_role("navigation", name="Klinik-Verwaltung", exact=True)
+    nav = page.get_by_role("navigation", name="Verwaltung", exact=True)
     expect(nav).to_be_visible()
     expect(nav.get_by_role("link", name="Modellwahl")).to_have_count(0)
+    expect(nav.get_by_text("Modellwahl", exact=True)).to_have_count(0)
     assert page.goto(base + "/admin#/system/modelle").status == 403
     assert page.request.get(base + ENDPOINT).status == 403

@@ -31,7 +31,7 @@ def test_system_navigation_and_user_audit(live_server, browser, width, height):
     assert nav.locator('[aria-current="page"]').all_inner_texts() == ["Systemprotokoll"]
     assert not account.is_visible()
     nav.get_by_role("link", name="Systemstatistik").click()
-    nav.locator("summary", has_text="Weitere Einstellungen").click()
+    nav.locator("summary", has_text="System & Verarbeitung").click()
     nav.get_by_role("link", name="Systemeinstellungen").click()
     page.get_by_role("heading", name="Systemeinstellungen").wait_for()
     page.go_back()
@@ -39,7 +39,7 @@ def test_system_navigation_and_user_audit(live_server, browser, width, height):
     page.reload()
     nav.get_by_role("link", name="Systemstatistik").wait_for()
     assert nav.locator('[aria-current="page"]').all_inner_texts() == ["Systemstatistik"]
-    nav.locator("summary", has_text="Weitere Einstellungen").click()
+    nav.locator("summary", has_text="System & Verarbeitung").click()
     nav.get_by_role("link", name="Systemeinstellungen").click()
     page.get_by_role("heading", name="Systemeinstellungen").wait_for()
     expect_in_nav = """() => {
@@ -71,6 +71,28 @@ def test_team_admin_cannot_open_native_system_hash(live_server, browser):
     assert response.status == 403
     assert not page.locator("[data-audit-log]").is_visible()
     assert page.request.get(base + "/admin/audit-log").status == 403
+
+
+def test_settings_editor_closes_only_after_discarding_during_navigation(live_server, browser):
+    base, _ = live_server
+    page, errors = _login(browser, base, ADMIN_EMAIL)
+    settings_url = base + "/admin#/system/einstellungen"
+    page.goto(settings_url)
+    page.locator("[data-setting-edit]").first.click()
+    editor = page.locator('dialog.clinic-dialog[data-testid="setting-editor"]')
+    value = editor.locator('input[type="number"]').first
+    value.fill("17")
+
+    page.evaluate("window.location.hash = '#/benutzer'")
+    page.get_by_role("button", name="Weiter bearbeiten", exact=True).click()
+    page.wait_for_url(settings_url)
+    expect(value).to_have_value("17")
+
+    page.evaluate("window.location.hash = '#/benutzer'")
+    page.get_by_role("button", name="Änderungen verwerfen", exact=True).click()
+    expect(page.get_by_role("heading", name="Benutzer", exact=True)).to_be_visible()
+    expect(editor).to_be_hidden()
+    assert not errors, errors
 
 
 def test_system_hash_changed_while_capabilities_are_loading(live_server, browser):
@@ -112,9 +134,12 @@ def test_account_form_has_one_primary_action(live_server, browser):
     expect(primary).to_have_text(["Konto anlegen"])
 
     create.click()
-    expect(primary).to_have_text(["Konto anlegen"])
+    # In the modal the dialog action is the one main action; the header action recedes (ADM-04, DM-06).
+    dialog = users.locator("dialog.clinic-dialog[open]")
+    expect(primary).to_have_count(0)
     form = users.get_by_role("form", name="Neues Konto")
     expect(form.locator(".cadm-form__actions button")).to_have_text(["Abbrechen", "Konto anlegen"])
+    expect(dialog.locator("button.accent")).to_have_text(["Konto anlegen"])
     expect(users.locator("dialog[open]").get_by_role("button", name="Konto anlegen", exact=True)).to_have_count(1)
     # The page button stays where it was behind the dialog, so nothing moves.
     expect(users.locator(".head-actions").get_by_role("button", name="Konto anlegen", exact=True)).to_have_count(1)
@@ -122,7 +147,7 @@ def test_account_form_has_one_primary_action(live_server, browser):
     users.get_by_role("button", name="Abbrechen", exact=True).click()
     expect(primary).to_have_text(["Konto anlegen"])
 
-def test_new_account_is_its_own_view(live_server, browser):
+def test_new_account_opens_as_dialog_and_keeps_the_page(live_server, browser):
     base, _ = live_server
     page, _ = _login(browser, base, ADMIN_EMAIL)
     page.set_viewport_size({"width": 1440, "height": 900})
@@ -133,7 +158,9 @@ def test_new_account_is_its_own_view(live_server, browser):
 
     users.get_by_role("button", name="Konto anlegen", exact=True).click()
     dialog = users.locator("dialog.clinic-dialog[open]")
+    expect(dialog).to_have_count(1)
     expect(dialog).to_be_visible()
+    expect(dialog).to_be_in_viewport()
     expect(users.get_by_role("form", name="Neues Konto")).to_be_visible()
     expect(table).to_be_visible()
     expect(users.get_by_role("searchbox")).to_be_visible()

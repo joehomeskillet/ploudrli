@@ -21,9 +21,16 @@
         <button type="button" data-testid="nav-clinic-worklist"
                 :aria-current="clinicActiveTab === 'clinic-worklist' ? 'page' : null"
                 @click="goClinicView('clinic-worklist')">Arbeitsliste</button>
+        {% if can_manage_clinic_team %}
+        <a v-if="clinicAdminView" href="{{ url_for('admin.group_management') }}" data-testid="nav-admin" aria-current="page">Administration</a>
+        {% endif %}
         {% else %}
         <a href="{{ url_for('recordings.index') }}#/aufnahmen" data-testid="nav-recordings">Aufnahmen</a>
         <a href="{{ url_for('recordings.index') }}#/arbeitsliste" data-testid="nav-clinic-worklist">Arbeitsliste</a>
+        {% if clinic_admin_header %}
+        {#- Admin-Shell (ABP-00): die Administration ist der aktuelle Kontext; Aufnahmen und Arbeitsliste bleiben erreichbar. -#}
+        <a href="{{ clinic_admin_header_href|default('/admin') }}" data-testid="nav-admin" aria-current="page">Administration</a>
+        {% endif %}
         {% endif %}
     </nav>
     {% endif %}

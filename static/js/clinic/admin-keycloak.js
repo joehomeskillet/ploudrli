@@ -180,10 +180,13 @@ export const KeycloakAdmin = {
         const directoryClosed = computed(() => loaded.value && view.value && view.value.directory_status === 'unavailable');
         const writeLocked = computed(() => busy.value || !loaded.value || directoryClosed.value || conflict.value);
         const showReload = computed(() => Boolean(loadError.value || conflict.value || uncertain.value || directoryClosed.value));
-        const issuerText = computed(() => (loaded.value ? issuerLabel(view.value) : 'Wird geladen …'));
-        const clientText = computed(() => displayValue(view.value && view.value.client_id));
-        const admissionText = computed(() => displayValue(view.value && view.value.admission_group));
-        const directoryText = computed(() => (loaded.value ? directoryStatusLabel(view.value) : 'Wird geladen …'));
+        const unread = computed(() => (loadError.value ? 'Nicht geladen' : 'Wird geladen …'));
+        // A refused read (401/403) is «Kein Zugriff», not an unknown state (AWP-07 M-02).
+        const unknown = computed(() => (loadError.value === DENIED ? 'Kein Zugriff' : (loadError.value ? 'Status unbekannt' : 'Wird geladen …')));
+        const issuerText = computed(() => (loaded.value ? issuerLabel(view.value) : unknown.value));
+        const clientText = computed(() => (loaded.value ? displayValue(view.value && view.value.client_id) : unread.value));
+        const admissionText = computed(() => (loaded.value ? displayValue(view.value && view.value.admission_group) : unread.value));
+        const directoryText = computed(() => (loaded.value ? directoryStatusLabel(view.value) : unknown.value));
         const directoryWarning = computed(() => {
             const status = view.value && view.value.directory_status;
             return (loaded.value && DIRECTORY_WARNING[status]) || '';
@@ -245,8 +248,9 @@ export const KeycloakAdmin = {
                 }
                 if (res.outcome !== 'ok' || !isKeycloakView(res.data)) {
                     const text = loadFailure(res);
-                    if (loaded.value) note(text, true);
-                    else loadError.value = text;
+                    if (loaded.value) {
+                        note(text.includes('bisherige Stand') ? text : text + ' Der bisherige Stand bleibt sichtbar und ist möglicherweise veraltet.', true);
+                    } else loadError.value = text;
                     return;
                 }
                 applyView(res.data);
@@ -342,11 +346,8 @@ export const KeycloakAdmin = {
         };
     },
     template: `
-<section class="v8-page" aria-labelledby="kc-title" data-testid="clinic-keycloak-admin">
-    <header class="pagehead"><div>
-        <p class="subline">Andere Dienste</p>
-        <h2 id="kc-title">Keycloak und AD-Gruppen</h2>
-    </div></header>
+<section class="v8-page mt-8" aria-labelledby="kc-title" data-testid="clinic-keycloak-admin">
+    <h2 id="kc-title" class="cadm-subtitle">Keycloak und AD-Gruppen</h2>
     <section class="panel" aria-labelledby="kc-read-title">
         <div class="panel-header">
             <h2 id="kc-read-title">Anmeldung und Verzeichnis</h2>

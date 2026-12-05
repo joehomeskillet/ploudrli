@@ -96,6 +96,8 @@ EVENTS = {
     'recording.viewed': ('access', _NONE),
     'recording.content.read': ('access', frozenset({'part'})),
     'clinic.kis.case_handoff': ('access', _NONE),
+    # The list of people (id, display name) for the grants page of a team lead
+    'clinic.team.people.read': ('access', frozenset({'count'})),
     'recording.media.played': ('access', _NONE),
     'recording.media.downloaded': ('access', _NONE),
     'recording.downloaded': ('access', frozenset({'part', 'format'})),
