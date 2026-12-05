@@ -64,7 +64,7 @@ function harness() {
     };
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('browser live capture', () => {
     it('prompts once, gates audio on ready, displays partials and durable finals before stop, and drains to the stop revision', async () => {
@@ -208,6 +208,77 @@ describe('browser live capture', () => {
         socket.receive(event('error', 1, { code: 'POLICY_DENIED' }));
         expect(h.c.getState()).toMatchObject({ phase: 'stale', session: { partial: null, checkpoint: 0 } });
         expect(h.track.stop).toHaveBeenCalledOnce();
+        expect(socket.close).toHaveBeenCalledOnce();
+        h.c.dispose();
+    });
+
+    // Staging 2026-12-05: a saved phrase arrived 17 to 19 s after «finish»; the server gives up after 45 s.
+    async function finishedTurn() {
+        vi.useFakeTimers();
+        const h = harness();
+        const start = h.c.start();
+        const first = await h.ready(0);
+        await start;
+        h.frame(0.1);
+        for (let i = 0; i < 33; i += 1) h.frame(0);
+        expect(first.send.mock.lastCall[0]).toBe('finish');
+        return { h, first };
+    }
+
+    it('keeps the microphone while recognition is slow and sends the backlog as the socket takes it', async () => {
+        const { h, first } = await finishedTurn();
+        for (let i = 0; i < 950; i += 1) h.frame(0.1);
+        await vi.advanceTimersByTimeAsync(19000);
+        expect(h.c.getState().phase).toBe('live');
+        h.save(first, 1);
+        await vi.waitFor(() => expect(h.sockets[1]).toBeDefined());
+        h.sockets[1].bufferedAmount = 48001;
+        const second = await h.ready(1);
+        second.send.mockClear();
+        h.frame(0.1);
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(second.send).not.toHaveBeenCalled();
+        second.bufferedAmount = 0;
+        await vi.advanceTimersByTimeAsync(100);
+        const sent = second.send.mock.calls.map(([data]) => data);
+        expect(sent.at(-1)).toBe('finish');
+        expect(sent.slice(0, -1).map((data) => data.byteLength)).toEqual(Array(500).fill(960));
+        expect(h.c.getState().phase).toBe('live');
+        h.c.dispose();
+    });
+
+    it('still reports a missing answer, 50 s after finish', async () => {
+        const { h, first } = await finishedTurn();
+        await vi.advanceTimersByTimeAsync(49999);
+        expect(h.c.getState().phase).toBe('live');
+        await vi.advanceTimersByTimeAsync(1);
+        expect(h.c.getState().phase).toBe('reconnecting');
+        expect(first.close).toHaveBeenCalledOnce();
+        expect(h.track.stop).toHaveBeenCalledOnce();
+        h.c.dispose();
+    });
+
+    it('still fails when the backlog exceeds 60 s', async () => {
+        const { h } = await finishedTurn();
+        for (let i = 0; i < 3000; i += 1) h.frame(0.1);
+        expect(h.c.getState().phase).toBe('live');
+        h.frame(0.1);
+        expect(h.c.getState().phase).toBe('reconnecting');
+        h.c.dispose();
+    });
+
+    it('still fails when the socket takes nothing for 10 s', async () => {
+        vi.useFakeTimers();
+        const h = harness();
+        const start = h.c.start();
+        const socket = await h.ready(0);
+        await start;
+        socket.bufferedAmount = 48001;
+        h.frame(0.1);
+        await vi.advanceTimersByTimeAsync(9900);
+        expect(h.c.getState().phase).toBe('live');
+        await vi.advanceTimersByTimeAsync(200);
+        expect(h.c.getState().phase).toBe('reconnecting');
         expect(socket.close).toHaveBeenCalledOnce();
         h.c.dispose();
     });

@@ -7,6 +7,15 @@ const SAMPLE_RATE = 24000;
 const FRAME_BYTES = 960;
 const MIN_FRAMES = 5;
 const MAX_FRAMES = 500;
+// The server ends every turn after 45 s (TURN_TIMEOUT in routes_live_stream.py), counted from «ready».
+// 50 s after «finish» therefore only fires when no answer at all arrives. Measured on staging
+// (2026-12-05, CPU): 17 to 19 s from «finish» to the saved phrase even with fast audio delivery.
+const FINISH_TIMEOUT_MS = 50000;
+// The microphone keeps running while a phrase is recognised: 60 s of 20 ms frames (2.9 MB) covers that wait.
+const BACKLOG_FRAMES = 3000;
+// Send the backlog no faster than the socket takes it. No progress for 10 s means the connection is dead.
+const SOCKET_BYTES = 48000;
+const STALL_MS = 10000;
 const QUIET_FRAMES = 33;
 const SPEECH_PEAK = 0.015;
 const PROTOCOL = 'clinic-live-v1';
@@ -49,6 +58,7 @@ export function createLiveCapture({ position, clientId, onPartial, onSaved, onFa
         if (turn !== current) return;
         turn = null;
         clearTimeout(current.timer);
+        clearTimeout(current.retry);
         current.socket.onopen = current.socket.onmessage = current.socket.onerror = current.socket.onclose = null;
         current.socket.close();
         current.done(saved);
@@ -93,7 +103,7 @@ export function createLiveCapture({ position, clientId, onPartial, onSaved, onFa
         node.port.onmessage = ({ data }) => {
             if (!started || draining || closed) return;
             if (!canWrite()) return fail('POLICY_DENIED');
-            if (queue.length >= MAX_FRAMES) return fail('network');
+            if (queue.length >= BACKLOG_FRAMES) return fail('network');
             queue.push(data);
             flush();
         };
@@ -107,8 +117,14 @@ export function createLiveCapture({ position, clientId, onPartial, onSaved, onFa
         }
         current.finishing = true;
         clearTimeout(current.timer);
-        current.timer = setTimeout(() => fail('network'), 15000);
+        current.timer = setTimeout(() => fail('network'), FINISH_TIMEOUT_MS);
         current.socket.send('finish');
+    }
+
+    function waitForSocket(current) {
+        current.blockedSince ??= Date.now();
+        if (Date.now() - current.blockedSince >= STALL_MS) return fail('network');
+        current.retry ??= setTimeout(() => { current.retry = undefined; flush(); }, 50);
     }
 
     function flush() {
@@ -116,6 +132,8 @@ export function createLiveCapture({ position, clientId, onPartial, onSaved, onFa
         if (!current?.ready || current.finishing) return;
         try {
             while (queue.length && !current.finishing) {
+                if (current.socket.bufferedAmount > SOCKET_BYTES) return waitForSocket(current);
+                current.blockedSince = undefined;
                 const { pcm, peak } = queue.shift();
                 const voice = peak >= SPEECH_PEAK;
                 if (!frames && !voice) {
@@ -123,7 +141,6 @@ export function createLiveCapture({ position, clientId, onPartial, onSaved, onFa
                     if (lead.length > MIN_FRAMES) lead.shift();
                     continue;
                 }
-                if (current.socket.bufferedAmount > 48000) return fail('network');
                 for (const frame of lead) current.socket.send(frame);
                 frames += lead.length + 1;
                 lead = [];
