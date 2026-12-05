@@ -229,7 +229,7 @@ export const USERS_TEMPLATE = `
       <p v-if="state.active === 'grants'" class="hint">{{ labels.rolesNote }}</p>
       </div>
     </div>
-    <div v-if="accounts.loaded && state.active === 'accounts'" class="stats cadm-account-summary" data-testid="user-stats">
+    <div v-if="accounts.loaded && state.active === 'accounts'" class="stats cadm-metrics" data-testid="user-stats">
       <div class="stat"><span>{{ labels.statAccounts }}</span><strong>{{ stats.total }}</strong></div>
       <div class="stat"><span>{{ labels.statActive }}</span><strong>{{ stats.active }}</strong></div>
       <div class="stat"><span>{{ labels.statDisabled }}</span><strong>{{ stats.disabled }}</strong></div>

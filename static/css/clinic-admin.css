@@ -518,7 +518,8 @@
 }
 .cadm-card--zones > .cadm-card__head > :is(.filterbar, .cadm-list-filters) { flex: 1 1 100%; margin: 0; }
 .cadm-card__tools { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-left: auto; }
-.cadm-card--zones > .cadm-card__body {
+.cadm-card--zones > .cadm-card__body,
+.cadm-card--zones > form > .cadm-card__body {
     display: flex;
     flex-direction: column;
     gap: var(--sp-4);
@@ -529,7 +530,8 @@
 .cadm-card--zones > .cadm-card__body--flush > :is(.cadm-tablewrap, .table-wrap) { border: 0; border-radius: 0; }
 .cadm-card--zones > .cadm-card__body--flush > :is(.cadm-list-state, .cadm-empty, .cadm-rows) { margin: 0; border: 0; border-radius: 0; }
 .cadm-card--zones > .cadm-card__body--flush > .cadm-list-state:not(.cadm-list-state--block) { padding: var(--sp-4) var(--sp-5); }
-.cadm-card--zones > .cadm-card__foot {
+.cadm-card--zones > .cadm-card__foot,
+.cadm-card--zones > form > .cadm-card__foot {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -588,6 +590,81 @@
 .cadm-list-state__icon { font-size: var(--fs-title); color: var(--text-muted); }
 .cadm-list-state__title { font-size: var(--fs-subhead); font-weight: 600; color: var(--text-primary); }
 .cadm-list-state--block > :is(button, .btn, .button) { margin-top: var(--sp-2); }
+/* Listenzeile in der Karte (Muster profile-admin-list): Name und Zusatz links, Status-Chip und Aktionen rechts. */
+.cadm-card--zones .cadm-rows > li.cadm-row {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    margin: 0;
+    padding: var(--sp-3) var(--sp-5);
+    border-block-end: 0;
+}
+.cadm-card--zones .cadm-rows > li.cadm-row:first-child { border-block-start: 0; }
+.cadm .cadm-card--zones .cadm-rows > li.cadm-row > * { margin-top: 0; }
+.cadm-card--zones .cadm-rows > li.cadm-row + li.cadm-row { border-block-start: var(--border-hairline) solid var(--border-primary); }
+.cadm-row__main { display: flex; flex: 1 1 12rem; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); min-width: 0; overflow-wrap: anywhere; }
+.cadm-row__meta { color: var(--text-muted); font-size: var(--fs-meta); }
+.cadm-row__side { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-left: auto; }
+.cadm-card__empty { margin: 0; padding: var(--sp-4) var(--sp-5); }
+.cadm-card__extra { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-5); border-top: var(--border-hairline) solid var(--border-primary); }
+.cadm .cadm-card__extra-note { margin: 0 var(--sp-5) var(--sp-5); }
+.cadm .cadm-card--zones > .cadm-card__head .cadm-list-filters { flex: 1 1 100%; margin: 0; }
+.cadm .cadm-card--zones .cadm-list-filters > label.search { display: grid; gap: var(--sp-1); }
+.cadm :is(.clinic-authors-view, .clinic-directory-host) .cadm-card :is(.cadm-list-state > p, .cadm-card__body > p) { padding: 0; border: 0; }
+.cadm .cadm-card--zones > .cadm-card__body > :is(p, h3), .cadm .cadm-card--zones > .cadm-card__foot > .hint { margin: 0; }
+.cadm .cadm-card--zones > .cadm-card__body--flush table { margin: 0; }
+.cadm .cadm-card--zones > .cadm-card__body--flush :is(th, td):first-child { padding-inline-start: var(--sp-5); }
+.cadm .cadm-card--zones > .cadm-card__body--flush :is(th, td):last-child { padding-inline-end: var(--sp-5); }
+.cadm .cadm-card--zones > .cadm-card__body--flush .cadm-col-actions { width: 1%; text-align: end; white-space: nowrap; }
+.cadm .cadm-card--zones .result-count { margin: 0; }
+/* Kompakte Zeilenaktion mit Tooltip; der Tooltip steht rechtsbündig über dem Knopf, damit nichts seitlich überläuft. */
+.cadm-iconaction { position: relative; display: inline-flex; flex: none; }
+.cadm .cadm-iconaction > .cadm-iconbtn.btn,
+.cadm .clinic-users-view .cadm-account-table .cadm-actions .cadm-iconbtn.btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: var(--ui-target-min); min-width: var(--ui-target-min); min-height: var(--ui-target-min);
+    margin: 0; padding: 0;
+}
+.cadm-iconaction > .cadm-iconbtn:focus-visible { outline: var(--ui-focus-width) solid var(--border-focus); outline-offset: var(--ui-focus-offset); }
+@media (pointer: coarse) {
+    .cadm .cadm-iconaction > .cadm-iconbtn.btn,
+    .cadm .clinic-users-view .cadm-account-table .cadm-actions .cadm-iconbtn.btn { width: var(--ui-touch-min); min-width: var(--ui-touch-min); min-height: var(--ui-touch-min); }
+}
+.cadm .cadm-iconaction > .tooltip {
+    position: absolute; right: 0; bottom: calc(100% + var(--sp-1)); left: auto; transform: none;
+    width: max-content; max-width: 16rem; visibility: hidden; opacity: 0; white-space: normal; text-align: center;
+}
+.cadm .cadm-iconaction > .tooltip[data-visible="true"] { visibility: visible; opacity: 1; }
+/* Wortschatz: die umgebende Fläche ist die Karte; die Zonen darin haben keinen eigenen Rahmen (keine Karte in einer Karte, DM-07). */
+.cadm .panel .voc-card.cadm-card--zones { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.cadm .panel .voc-card.cadm-card--zones > .cadm-card__head { padding: 0 0 var(--sp-4); }
+.cadm .panel .voc-card.cadm-card--zones > .cadm-card__foot { padding: var(--sp-3) 0 0; }
+.cadm .voc-card > .cadm-card__head > .cadm-list-filters { margin: 0; }
+.cadm .voc-card__body > :not(.table-wrap, .cadm-list-state, .sr-only, .voc-quiet) { margin: var(--sp-3) 0; }
+.cadm .voc-card__body > .table-wrap { margin: 0; border: 0; border-radius: 0; }
+.cadm .voc-foot-count { margin: 0; }
+/* Flächen mit Zonen auf bisherigen .panel-Abschnitten (Diktierende, Sprachprofile). */
+.v8-ui .cadm .panel.cadm-card.cadm-card--zones { display: flex; flex-direction: column; gap: 0; padding: 0; background: var(--bg-secondary); box-shadow: none; }
+.v8-ui .cadm .panel.cadm-card--zones > .cadm-card__head > h2 { margin: 0; }
+.cadm .cadm-pool-cards { margin-top: var(--sp-5); }
+.v8-ui .cadm .asr-admin-layout .cadm-card__body--flush > .table-wrap { border: 0; border-radius: 0; }
+.v8-ui .cadm .asr-admin-layout .cadm-card__body--flush tr:last-child > * { border-bottom: 0; }
+/* Sprachprofile: Profilkonfiguration, Profilstand und Optimierung mit Kopfzone und Speicher-Fusszeile. */
+.v8-ui .cadm .asr-admin-layout .asr-profile-layout > .panel:not(.cadm-card) { gap: var(--sp-4); padding: var(--sp-5); }
+.v8-ui .cadm .asr-admin-layout .asr-profile-layout > .panel:not(.cadm-card) > h2:first-child {
+    margin: calc(-1 * var(--sp-5)) calc(-1 * var(--sp-5)) 0;
+    padding: var(--sp-4) var(--sp-5);
+    border-bottom: var(--border-hairline) solid var(--border-primary);
+}
+.v8-ui .cadm .asr-admin-layout .asr-profile-layout > .panel:not(.cadm-card) > div:last-child:has(.asr-save-actions) {
+    margin: 0 calc(-1 * var(--sp-5)) calc(-1 * var(--sp-5));
+    padding: var(--sp-4) var(--sp-5);
+    border-top: var(--border-hairline) solid var(--border-primary);
+}
+/* Diktatvorlagen: Editor als eine Karte; Felder darin ohne zweiten Rahmen. */
+.cadm .clinic-recording-templates .cadm-card .field { margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
+.cadm .clinic-recording-templates .cadm-card .rt-parts { margin: 0; }
+.cadm .clinic-recording-templates .cadm-card__head > .hint { margin: 0; }
+
 /* Systemeinstellungen: eine Zeile je Schlüssel; der Stift öffnet den Editor für genau diesen Schlüssel (ABP-02). */
 .cadm-setting-row {
     display: grid;
@@ -702,12 +779,23 @@
 .cadm-login-shortcut { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-3); }
 .cadm .cadm-login-shortcut label { font-size: var(--fs-label); font-weight: 600; }
 .cadm .cadm-login-shortcut select { flex: 0 1 15rem; width: auto; max-width: 100%; min-width: 0; }
-.cadm-account-summary.stats { display: flex; gap: var(--sp-3); flex-wrap: wrap; margin-block: var(--sp-3); }
-.cadm-account-summary.stats .stat {
-    display: inline-flex; align-items: baseline; gap: var(--sp-1);
-    background: transparent; padding: 0; border: 0; color: var(--text-muted);
+/* Kennzahlen als Karten (Muster panels-metrics): Beschriftung oben, Zahl gross darunter. */
+.cadm .cadm-metrics.stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+    gap: var(--sp-4);
+    margin-block: var(--sp-4);
 }
-.cadm-account-summary.stats .stat strong { font-size: inherit; margin: 0; }
+.cadm .cadm-metrics.stats .stat {
+    display: flex; flex-direction: column; gap: var(--sp-1);
+    margin: 0; padding: var(--sp-4) var(--sp-5);
+    background: var(--bg-secondary);
+    border: var(--border-hairline) solid var(--border-primary);
+    border-radius: var(--radius-lg);
+    color: var(--text-muted);
+    font-size: var(--fs-meta);
+}
+.cadm .cadm-metrics.stats .stat strong { margin: 0; color: var(--text-primary); font-size: var(--ui-font-h2); line-height: var(--lh-tight); }
 
 /* The shared .field primitive styles inputs; these labels already wrap their own controls. */
 .cadm .cadm-account-filters label.field {
@@ -843,6 +931,7 @@
         color: var(--text-muted);
     }
     .cadm .clinic-users-view .cadm-account-table .cadm-actions { justify-content: flex-start; }
+    .cadm .clinic-users-view .cadm-card__body--flush .cadm-account-table tbody :is(th, td) { padding-inline: var(--sp-5); width: auto; text-align: start; }
 }
 @media (max-width: 1099px) {
     .cadm .clinic-users-view .cadm-account-table thead th { overflow-wrap: anywhere; hyphens: auto; }

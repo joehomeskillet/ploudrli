@@ -341,9 +341,8 @@ export const AUTHORS_TEMPLATE = `
       </form>
     </dialog>
     <p v-if="!showCreate && state.createMessage" id="authors-create-message" data-testid="author-pool-create-message" :role="state.createFailed ? 'alert' : 'status'" aria-live="polite" :class="state.createFailed ? 'note burgundy' : 'hint'">{{ state.createMessage }}</p>
-    <section class="cadm-section" :aria-label="labels.list">
-      <p v-if="!state.rows.length" role="status" aria-live="polite" class="empty">{{ labels.empty }}</p>
-      <template v-else>
+    <section class="cadm-card cadm-card--zones" :aria-label="labels.list">
+      <div v-if="state.rows.length" class="cadm-card__head">
         <div class="filterbar cadm-list-filters">
           <div class="field search">
             <label for="authors-search">{{ labels.search }}</label>
@@ -356,10 +355,14 @@ export const AUTHORS_TEMPLATE = `
               <option v-for="p in controller.poolOptions()" :key="p.id" :value="String(p.id)">{{ p.name }}</option>
             </select>
           </div>
-          <button type="button" class="btn btn--ghost" @click="controller.resetFilter()">{{ labels.resetFilter }}</button>
+          <button v-if="controller.visible().length" type="button" class="btn btn--ghost" @click="controller.resetFilter()">{{ labels.resetFilter }}</button>
         </div>
-        <p class="result-count" aria-live="polite">{{ controller.visible().length }} von {{ state.rows.length }} {{ labels.list }}</p>
-        <admin-list-state v-if="!controller.visible().length" state="no-results" :text="labels.filterEmpty"></admin-list-state>
+      </div>
+      <div class="cadm-card__body cadm-card__body--flush">
+        <admin-list-state v-if="!state.rows.length" state="empty" icon="empty" title="Noch keine Diktierenden" :text="labels.empty"></admin-list-state>
+        <admin-list-state v-else-if="!controller.visible().length" state="no-results" icon="no-match" title="Keine Treffer" :text="labels.filterEmpty">
+          <button type="button" class="btn btn--ghost" @click="controller.resetFilter()">{{ labels.resetFilter }}</button>
+        </admin-list-state>
         <div v-else class="table-wrap cadm-tablewrap--stack authors-table-wrap" role="region" :aria-label="labels.list" tabindex="0">
           <table class="cadm-table--stack cadm-list-table" role="table" :aria-label="labels.list">
             <thead role="rowgroup"><tr role="row">
@@ -391,17 +394,21 @@ export const AUTHORS_TEMPLATE = `
             </tbody>
           </table>
         </div>
-      </template>
+      </div>
+      <div v-if="state.rows.length" class="cadm-card__foot">
+        <p class="result-count" aria-live="polite">{{ controller.visible().length }} von {{ state.rows.length }} {{ labels.list }}</p>
+      </div>
     </section>
-    <div class="stats cadm-account-summary" data-testid="author-stats">
+    <div class="stats cadm-metrics" data-testid="author-stats">
       <div class="stat"><span>{{ labels.statAuthors }}</span><strong>{{ controller.stats().authors }}</strong></div>
       <div class="stat"><span>{{ labels.statPools }}</span><strong>{{ controller.stats().pools }}</strong></div>
       <div class="stat"><span>{{ labels.statNoStaff }}</span><strong>{{ controller.stats().noStaffPool }}</strong></div>
       <div class="stat"><span>{{ labels.statDisabled }}</span><strong>{{ controller.stats().disabled }}</strong></div>
     </div>
-    <div v-if="state.poolCards.length" class="grid three" style="margin-top: 20px" data-testid="author-pool-cards">
-      <section v-for="p in state.poolCards" :key="p.id" class="panel" :aria-label="p.name">
-        <h2 :id="'authors-pool-card-' + p.id" class="authors-pool-target" tabindex="-1">{{ p.name }}</h2>
+    <div v-if="state.poolCards.length" class="grid three cadm-pool-cards" data-testid="author-pool-cards">
+      <section v-for="p in state.poolCards" :key="p.id" class="panel cadm-card cadm-card--zones" :aria-label="p.name">
+        <header class="cadm-card__head"><h2 :id="'authors-pool-card-' + p.id" class="authors-pool-target cadm-card__title" tabindex="-1">{{ p.name }}</h2></header>
+        <div class="cadm-card__body">
         <dl class="keyvalues">
           <div><dt>{{ labels.cardMembers }}</dt><dd>{{ p.members.length ? p.members.join(', ') : '–' }}</dd></div>
           <div><dt>{{ labels.cardRouted }}</dt><dd data-testid="author-pool-routes">{{ p.staffPools.length ? p.staffPools.join(', ') : labels.noStaffPool }}</dd></div>
@@ -426,6 +433,7 @@ export const AUTHORS_TEMPLATE = `
           </div>
           <button type="submit" :disabled="!state.link[p.id] || !!state.linkBusy">{{ labels.linkAction }}</button>
         </form>
+        </div>
       </section>
     </div>
     <p v-if="state.assignMessage" data-testid="author-pool-assign-message" :role="state.assignFailed ? 'alert' : 'status'" aria-live="polite" :class="state.assignFailed ? 'note burgundy' : 'hint'">{{ state.assignMessage }}</p>

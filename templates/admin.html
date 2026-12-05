@@ -2031,28 +2031,28 @@
         }
 
         /* Abnahme page of the clinic admin panel set: layout only, colours come from the theme variables. */
-        .acc-host { max-width: 44rem; display: flex; flex-direction: column; gap: var(--sp-3); }
+        .acc-host { max-width: 60rem; display: flex; flex-direction: column; gap: var(--sp-5); }
         .acc-lead { margin: 0; }
         .acc-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
         .acc-form--inline { margin-top: var(--sp-3); }
         .acc-id { flex: 1 1 18rem; min-width: 0; font-family: var(--font-mono, ui-monospace, monospace); }
         .acc-num { width: 8rem; }
-        .acc-card { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4); border: 1px solid var(--border-primary); border-radius: var(--radius-md, 8px); }
-        .acc-card__head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
         .acc-check { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 2.75rem; color: var(--text-primary); cursor: pointer; }
         .acc-check input { width: 1.125rem; height: 1.125rem; accent-color: var(--bg-button); }
         .acc-approvers { border: 0; margin: 0; padding: 0; min-width: 0; }
         .acc-approvers legend { padding: 0; margin-bottom: var(--sp-2); }
+        .acc-scopes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); align-items: start; gap: var(--sp-5); }
+        .acc-scopes .cadm-form-section + .cadm-form-section { margin: 0; padding-top: 0; border-top: 0; }
+        .acc-scopes { padding-top: var(--sp-5); border-top: 1px solid var(--border-primary); }
         .acc-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border-primary); border-radius: var(--radius-md, 8px); }
         .acc-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); color: var(--text-primary); }
         .acc-row + .acc-row { border-top: 1px solid var(--border-primary); }
         .acc-row__name { overflow-wrap: anywhere; }
-        .acc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
         .acc-note { margin: 0; font-size: var(--fs-meta, 0.875rem); color: var(--text-secondary); }
         .acc-note[data-kind="ok"] { color: var(--tint-success-fg, var(--text-primary)); }
         .acc-note[data-kind="warn"] { color: var(--tint-warn-fg, var(--text-primary)); }
         .acc-note[data-kind="error"] { color: var(--text-danger); }
-        .acc-decisions-title { margin: var(--sp-2) 0 0; }
+        .acc-decisions-title { margin: 0; }
         .acc-host input:focus-visible, .acc-host button:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; }
         /* Sprachprofile page (v8-56 markup is classless): element selectors under the view root, colours from theme tokens only. */
         /* Keep the tab rows from widening the panel: a wide row let a tab click scroll the whole page container sideways. */
@@ -2094,7 +2094,7 @@
         :is(.clinic-authors-view, .clinic-directory-host) :is(h3, h4) { font-size: var(--fs-subhead); }
         .clinic-authors-view > :is(button, p, table, section),
         .clinic-directory-host :is(h3, p, ul, button:not(.button)) { margin-block-start: var(--sp-3); }
-        .clinic-authors-view > section, .clinic-authors-view .pools-ui article,
+        .clinic-authors-view > section:not(.cadm-card), .clinic-authors-view .pools-ui article,
         .clinic-directory-host [role="alertdialog"] {
             padding: var(--sp-4); border: 1px solid var(--border-primary); border-radius: var(--radius-md);
         }
@@ -2248,11 +2248,15 @@
         <button type="button" class="btn btn--primary" @click="$emit('open-accounts')">Lokale Konten verwalten</button>
       </template>
     </admin-page-header>
-    <p class="cadm-availability" data-testid="directory-availability"><span class="cadm-availability__label">Status</span> <strong class="cadm-availability__state" :data-kind="view.kind" v-text="view.label"></strong></p>
-    <p :role="status === 'error' ? 'alert' : 'status'" v-text="view.text"></p>
-    <p v-if="view.next" class="hint" v-text="view.next"></p>
-    <button v-if="status === 'error' || status === 'unknown'" type="button" class="btn btn--ghost min-h-12" @click="checkCapability">Status erneut prüfen</button>
-    <p class="hint cadm-integration__limit">${WINDOWS_GAP}</p>
+    <div class="cadm-card cadm-card--zones">
+      <div class="cadm-card__body">
+        <p class="cadm-availability" data-testid="directory-availability"><span class="cadm-availability__label">Status</span> <strong class="cadm-availability__state" :data-kind="view.kind" v-text="view.label"></strong></p>
+        <p :role="status === 'error' ? 'alert' : 'status'" v-text="view.text"></p>
+        <p v-if="view.next" class="hint" v-text="view.next"></p>
+        <div v-if="status === 'error' || status === 'unknown'" class="cadm-card__actions"><button type="button" class="btn btn--ghost min-h-12" @click="checkCapability">Status erneut prüfen</button></div>
+      </div>
+      <div class="cadm-card__foot"><p class="hint cadm-integration__limit">${WINDOWS_GAP}</p></div>
+    </div>
   </section>
 </div>`,
         };
@@ -2437,62 +2441,85 @@
             template: `
 <div class="acc-host" data-testid="clinic-acceptance">
   <admin-page-header title="Abnahme je Diktat" title-id="acc-title" lead="Legt je Diktat fest, ob eine Freigabe erforderlich ist und wer freigeben darf."></admin-page-header>
-  <p class="t-meta">Gilt nur für dieses Diktat.</p>
-  <form class="acc-form" @submit.prevent="open">
-    <label for="acc-dictation" class="t-label">Diktat-ID</label>
-    <input id="acc-dictation" class="field field--sm acc-id" type="text" autocomplete="off" spellcheck="false" v-model="draft">
-    <button type="submit" class="btn btn--sm btn--ghost" data-testid="acc-load" :disabled="editor.state.status === 'processing'">Richtlinie laden</button>
-  </form>
-  <p v-if="note && !opened" role="status" class="acc-note" :data-kind="noteKind" data-testid="acc-note" v-text="note"></p>
-  <p v-if="!opened && !note" class="t-meta" data-testid="acc-empty">Noch kein Diktat geöffnet.</p>
-  <section v-if="opened" class="surface acc-card" aria-labelledby="acc-card-title" data-testid="acc-card">
-    <div class="acc-card__head">
-      <h4 class="t-subhead" id="acc-card-title">Pflichtfreigabe</h4>
-      <span class="chip-meta" data-testid="acc-version" v-text="'Version ' + editor.state.version"></span>
-    </div>
-    <p class="t-meta" data-testid="acc-dictation-id">Diktat-ID: <span v-text="editor.state.dictationId"></span></p>
-    <label class="acc-check"><input type="checkbox" data-testid="acc-required" :checked="editor.state.required" @change="editor.setRequired($event.target.checked)"> Freigabe erforderlich</label>
-    <fieldset class="acc-approvers">
-      <legend class="t-label">Berechtigte Freigebende</legend>
-      <ul v-if="editor.participants().length" class="acc-list" data-testid="acc-approvers">
-        <li v-for="p in editor.participants()" :key="p.userId" class="acc-row">
-          <span class="acc-row__name" v-text="'Benutzer ' + p.name"></span>
-          <button type="button" class="btn btn--sm btn--ghost" :aria-label="'Benutzer ' + p.name + ' entfernen'" @click="removeApprover(p.userId)">Entfernen</button>
-        </li>
-      </ul>
-      <p v-else class="t-meta" data-testid="acc-no-approvers">Keine freigebenden Personen ausgewählt.</p>
-      <div class="acc-form acc-form--inline">
-        <label for="acc-approver" class="t-label">Benutzer-ID</label>
-        <input id="acc-approver" class="field field--sm acc-num" type="number" min="1" step="1" inputmode="numeric" v-model="approverDraft" @keydown.enter.prevent="addApprover">
-        <button type="button" class="btn btn--sm btn--ghost" data-testid="acc-add" @click="addApprover">Hinzufügen</button>
-      </div>
-    </fieldset>
-    <fieldset v-for="scope in scopes" :key="scope.key" class="acc-approvers" :data-testid="scope.id + '-scope'">
-      <legend class="t-label" v-text="scope.title"></legend>
-      <ul v-if="editor.state[scope.key].length" class="acc-list">
-        <li v-for="id in editor.state[scope.key]" :key="id" class="acc-row">
-          <span class="acc-row__name" v-text="scope.rowLabel + ' ' + id"></span>
-          <button type="button" class="btn btn--sm btn--ghost" :aria-label="scope.rowLabel + ' ' + id + ' entfernen'" @click="removeScope(scope, id)">Entfernen</button>
-        </li>
-      </ul>
-      <p v-else class="t-meta" v-text="scope.empty"></p>
-      <form class="acc-form acc-form--inline" novalidate @submit.prevent="addScope(scope)">
-        <label :for="scope.id" class="t-label" v-text="scope.label"></label>
-        <input :id="scope.id" class="field field--sm" :class="scope.id === 'acc-pool' ? 'acc-id' : 'acc-num'"
-          type="text" :inputmode="scope.id === 'acc-deny' ? 'numeric' : null" autocomplete="off" spellcheck="false" v-model="scopeDrafts[scope.key]">
-        <button type="submit" class="btn btn--sm btn--ghost" :data-testid="scope.id + '-add'" v-text="scope.action"></button>
+  <div class="cadm-card cadm-card--zones">
+    <div class="cadm-card__body">
+      <p class="t-meta">Gilt nur für dieses Diktat.</p>
+      <form class="acc-form" @submit.prevent="open">
+        <label for="acc-dictation" class="t-label">Diktat-ID</label>
+        <input id="acc-dictation" class="field field--sm acc-id" type="text" autocomplete="off" spellcheck="false" v-model="draft">
+        <button type="submit" class="btn btn--sm btn--ghost" data-testid="acc-load" :disabled="editor.state.status === 'processing'">Richtlinie laden</button>
       </form>
-    </fieldset>
-    <div class="acc-actions">
-      <button type="button" class="btn btn--primary" data-testid="acc-save" :disabled="editor.state.status === 'processing' || editor.state.stale || !dirty" @click="save">Speichern</button>
-      <button v-if="editor.state.stale" type="button" class="btn btn--ghost" data-testid="acc-reload" @click="reloadCurrent">Aktuellen Stand laden</button>
-      <p v-if="note" role="status" class="acc-note" :data-kind="noteKind" data-testid="acc-note" v-text="note"></p>
+      <p v-if="note && !opened" role="status" class="acc-note" :data-kind="noteKind" data-testid="acc-note" v-text="note"></p>
     </div>
-    <h4 class="t-subhead acc-decisions-title">Entscheidungen</h4>
-    <ul v-if="editor.state.decisions.length" class="acc-list" data-testid="acc-decisions">
-      <li v-for="(d, i) in editor.state.decisions" :key="i" class="acc-row"><span v-text="d.label + ' - Verantwortlich: ' + d.actorName"></span></li>
-    </ul>
-    <p v-else class="t-meta" data-testid="acc-no-decisions">Keine Entscheidungen.</p>
+  </div>
+  <div v-if="!opened && !note" class="cadm-card cadm-card--zones">
+    <div class="cadm-list-state cadm-list-state--block" data-list-state="empty">
+      <i class="cadm-list-state__icon" data-clinic-icon="document" aria-hidden="true"></i>
+      <p class="cadm-list-state__title" data-testid="acc-empty">Noch kein Diktat geöffnet.</p>
+      <p>Geben Sie oben die Diktat-ID ein und wählen Sie «Richtlinie laden».</p>
+    </div>
+  </div>
+  <section v-if="opened" class="cadm-card-stack" aria-labelledby="acc-card-title" data-testid="acc-card">
+    <div class="cadm-card cadm-card--zones">
+      <header class="cadm-card__head">
+        <h2 class="cadm-card__title" id="acc-card-title">Pflichtfreigabe</h2>
+        <span class="pill-status pill-status--info" data-testid="acc-version" v-text="'Version ' + editor.state.version"></span>
+      </header>
+      <div class="cadm-card__body">
+        <p class="t-meta" data-testid="acc-dictation-id">Diktat-ID: <span v-text="editor.state.dictationId"></span></p>
+        <label class="acc-check"><input type="checkbox" data-testid="acc-required" :checked="editor.state.required" @change="editor.setRequired($event.target.checked)"> Freigabe erforderlich</label>
+        <fieldset class="acc-approvers cadm-form-section">
+          <legend class="cadm-form-section__title">Berechtigte Freigebende</legend>
+          <ul v-if="editor.participants().length" class="acc-list" data-testid="acc-approvers">
+            <li v-for="p in editor.participants()" :key="p.userId" class="acc-row">
+              <span class="acc-row__name" v-text="'Benutzer ' + p.name"></span>
+              <button type="button" class="btn btn--sm btn--ghost" :aria-label="'Benutzer ' + p.name + ' entfernen'" @click="removeApprover(p.userId)">Entfernen</button>
+            </li>
+          </ul>
+          <p v-else class="t-meta" data-testid="acc-no-approvers">Keine freigebenden Personen ausgewählt.</p>
+          <div class="acc-form acc-form--inline">
+            <label for="acc-approver" class="t-label">Benutzer-ID</label>
+            <input id="acc-approver" class="field field--sm acc-num" type="number" min="1" step="1" inputmode="numeric" v-model="approverDraft" @keydown.enter.prevent="addApprover">
+            <button type="button" class="btn btn--sm btn--ghost" data-testid="acc-add" @click="addApprover">Hinzufügen</button>
+          </div>
+        </fieldset>
+        <div class="acc-scopes">
+          <fieldset v-for="scope in scopes" :key="scope.key" class="acc-approvers cadm-form-section" :data-testid="scope.id + '-scope'">
+            <legend class="cadm-form-section__title" v-text="scope.title"></legend>
+            <ul v-if="editor.state[scope.key].length" class="acc-list">
+              <li v-for="id in editor.state[scope.key]" :key="id" class="acc-row">
+                <span class="acc-row__name" v-text="scope.rowLabel + ' ' + id"></span>
+                <button type="button" class="btn btn--sm btn--ghost" :aria-label="scope.rowLabel + ' ' + id + ' entfernen'" @click="removeScope(scope, id)">Entfernen</button>
+              </li>
+            </ul>
+            <p v-else class="t-meta" v-text="scope.empty"></p>
+            <form class="acc-form acc-form--inline" novalidate @submit.prevent="addScope(scope)">
+              <label :for="scope.id" class="t-label" v-text="scope.label"></label>
+              <input :id="scope.id" class="field field--sm" :class="scope.id === 'acc-pool' ? 'acc-id' : 'acc-num'"
+                type="text" :inputmode="scope.id === 'acc-deny' ? 'numeric' : null" autocomplete="off" spellcheck="false" v-model="scopeDrafts[scope.key]">
+              <button type="submit" class="btn btn--sm btn--ghost" :data-testid="scope.id + '-add'" v-text="scope.action"></button>
+            </form>
+          </fieldset>
+        </div>
+      </div>
+      <footer class="cadm-card__foot">
+        <div class="cadm-card__actions acc-actions">
+          <button type="button" class="btn btn--primary" data-testid="acc-save" :disabled="editor.state.status === 'processing' || editor.state.stale || !dirty" @click="save">Speichern</button>
+          <button v-if="dirty && !editor.state.stale" type="button" class="btn btn--ghost" data-testid="acc-discard" :disabled="editor.state.status === 'processing'" @click="reloadCurrent">Abbrechen</button>
+          <button v-if="editor.state.stale" type="button" class="btn btn--ghost" data-testid="acc-reload" @click="reloadCurrent">Aktuellen Stand laden</button>
+        </div>
+        <p v-if="note" role="status" class="acc-note" :data-kind="noteKind" data-testid="acc-note" v-text="note"></p>
+      </footer>
+    </div>
+    <div class="cadm-card cadm-card--zones">
+      <header class="cadm-card__head"><h3 class="cadm-card__title acc-decisions-title">Entscheidungen</h3></header>
+      <div class="cadm-card__body cadm-card__body--flush">
+        <ul v-if="editor.state.decisions.length" class="cadm-rows" data-testid="acc-decisions">
+          <li v-for="(d, i) in editor.state.decisions" :key="i" class="cadm-row"><span class="cadm-row__main" v-text="d.label + ' - Verantwortlich: ' + d.actorName"></span></li>
+        </ul>
+        <p v-else class="t-meta cadm-card__empty" data-testid="acc-no-decisions">Keine Entscheidungen.</p>
+      </div>
+    </div>
   </section>
 </div>`,
         };

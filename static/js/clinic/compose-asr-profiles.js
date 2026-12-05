@@ -336,9 +336,10 @@ export function createAsrProfilesViewController(deps) {
 }
 
 const CONSENT_TEMPLATE = `
-<section class="panel" role="region" :aria-label="view.title" data-testid="voice-consent"
+<section class="panel" :class="'cadm-card cadm-card--zones'" role="region" :aria-label="view.title" data-testid="voice-consent"
   :aria-busy="view.loading || view.busy">
-  <h2>{{ view.title }}</h2>
+  <header class="cadm-card__head"><h2 class="cadm-card__title">{{ view.title }}</h2></header>
+  <div class="cadm-card__body">
   <p v-if="view.loading" class="text-status" role="status">Einwilligung wird geladen …</p>
   <p v-if="view.notice" role="status" aria-live="polite">{{ view.notice }}</p>
   <p v-if="view.error" role="alert" class="asr-feedback-error">{{ view.error.message }}
@@ -346,7 +347,8 @@ const CONSENT_TEMPLATE = `
   <div><span class="tag" :style="surfaceStyle(view.statusSurface)" data-testid="voice-status" role="status">{{ view.status.label }}</span></div>
   <h3>{{ view.statement.label }}</h3>
   <p class="hint">{{ view.statement.text }}</p>
-  <div class="actions">
+  </div>
+  <div class="cadm-card__foot"><div class="actions">
     <button type="button" class="button" :disabled="!view.canGrant" @click="controller.grant()">Einwilligen</button>
     <button type="button" class="button" ref="revokeButton" v-if="!view.confirmingRevoke" :disabled="!view.canRevoke"
       @click="controller.requestRevoke(); $nextTick(() => $refs.cancelButton?.focus())">Einwilligung widerrufen</button>
@@ -356,7 +358,7 @@ const CONSENT_TEMPLATE = `
       <button type="button" class="button" ref="cancelButton" :disabled="view.busy"
         @click="controller.cancel(); $nextTick(() => $refs.revokeButton?.focus())">Abbrechen</button>
     </span>
-  </div>
+  </div></div>
 </section>`;
 
 const TRAINING_TEMPLATE = `
@@ -411,8 +413,9 @@ const TRAINING_TEMPLATE = `
 </details>`;
 
 const CAPABILITY_TEMPLATE = `
-<section class="panel" :class="{ 'asr-evidence': profile }" :aria-label="text.capabilityTitle" data-testid="capabilities">
-  <h2>{{ text.capabilityTitle }}</h2>
+<section class="panel" :class="['cadm-card cadm-card--zones', { 'asr-evidence': profile }]" :aria-label="text.capabilityTitle" data-testid="capabilities">
+  <header class="cadm-card__head"><h2 class="cadm-card__title">{{ text.capabilityTitle }}</h2></header>
+  <div class="cadm-card__body cadm-card__body--flush">
   <div class="table-wrap" style="overflow-x:auto">
   <table class="cadm-list-table" :aria-label="text.capabilityTitle">
     <thead><tr><th scope="col">{{ text.capabilityColumns.name }}</th><th scope="col">{{ text.capabilityColumns.status }}</th></tr></thead>
@@ -424,7 +427,8 @@ const CAPABILITY_TEMPLATE = `
     </tbody>
   </table>
   </div>
-  <p v-if="profile?.ready && !profile.error && !profile.capabilities.length" class="hint">Keine weiteren Angaben zum Sprachprofil.</p>
+  </div>
+  <div v-if="profile?.ready && !profile.error && !profile.capabilities.length" class="cadm-card__foot"><p class="hint">Keine weiteren Angaben zum Sprachprofil.</p></div>
 </section>`;
 
 export function createSections(Vue) {

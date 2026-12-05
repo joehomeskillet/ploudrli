@@ -266,7 +266,7 @@ Owner 05.12.2026: Die Navigation bleibt, die Seiten übernehmen die Muster aus `
 | Detail | Karte «Überblick» mit Begriffsliste `.cadm-terms` (Begriff links, Wert rechts, schmal untereinander) | Nur gelieferte Werte; Erklärungen zur Wirkung in der Fusszeile. |
 | Leerzustand | `AdminListState` mit `title` und `icon` (`.cadm-list-state--block`) | Symbol aus `ICON_MAP.md`, Titel, Erklärung, höchstens eine passende Aktion. Leer, Nulltreffer und Ladefehler bleiben getrennt (ADM-06). |
 
-Umgestellt in Stufe A: Benutzer (Liste), Systemeinstellungen (Einstellungsübersicht), Modellwahl (Formular mit Abschnitten), Diktiergeräte (Liste und Detail). Die übrigen Seiten folgen in eigenen Paketen; bis dahin gelten ihre bisherigen Bausteine.
+Umgestellt in Stufe A: Benutzer (Liste), Systemeinstellungen (Einstellungsübersicht), Modellwahl (Formular mit Abschnitten), Diktiergeräte (Liste und Detail). Umgestellt in Stufe B1: Benutzer (Zeilenaktionen als Symbolknöpfe mit Tooltip), Sekretariate, Diktierende, Verzeichnisabgleich, Kategorien, Regeln, Spalten, Abnahme je Diktat, Wortschatz (Reiter «Wörter»), Befehle und Vorlagen, Diktatvorlagen, Sprachprofile. Dazu gehören `AdminIconAction`, `.cadm-row` und `.cadm-metrics`; häufige Zeilenaktionen mit eindeutigem Symbol aus `ICON_MAP.md` dürfen als Symbolknopf mit Tooltip und zugänglichem Namen erscheinen. Die übrigen Seiten folgen in eigenen Paketen; bis dahin gelten ihre bisherigen Bausteine.
 
 ## 8. Quellen und Abnahme
 
