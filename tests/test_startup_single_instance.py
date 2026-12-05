@@ -48,15 +48,18 @@ def _reset_process_local_guards():
     in-process test.
     """
     startup._cleanup_thread_started = False
+    startup._asr_warmup_thread_started = False
 
 
 @pytest.fixture
 def unguarded():
     """Run with the process-local guards down, and put them back after."""
     saved = startup._cleanup_thread_started
+    saved_warmup = startup._asr_warmup_thread_started
     _reset_process_local_guards()
     yield
     startup._cleanup_thread_started = saved
+    startup._asr_warmup_thread_started = saved_warmup
 
 
 # ---------------------------------------------------------------------------
@@ -175,7 +178,7 @@ def test_legacy_auto_processing_does_not_watch_the_inbox(
     assert 'speakr.file_monitor_owner' not in [call.args[1] for call in elect.call_args_list]
     assert {call.args[0].name for call in start_thread.call_args_list} <= {
         'AutoDeletionScheduler', 'RecordingSessionCleanup',
-        'VoiceEmbeddingCheck',
+        'VoiceEmbeddingCheck', 'AsrWarmupScheduler',
     }
     assert inbox not in [call.args[0] for call in scan.call_args_list]
     enqueue.assert_not_called()
