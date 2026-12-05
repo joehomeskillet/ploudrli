@@ -205,10 +205,18 @@ def show_settings(page, base):
     expect(page.get_by_role("heading", name="Einstellungen", exact=True)).to_be_visible()
     page.get_by_test_id("settings-toggle-display").click()
     expect(page.get_by_test_id("clinic-settings-origins")).to_be_visible()
+    # Both sections are modal dialogs (owner 2026-12-04): close one before opening the next.
+    _close_settings_dialog(page)
     page.get_by_test_id("settings-toggle-devices").click()
     page.get_by_role("button", name="Pedal wird nicht erkannt?").click()
     expect(page.get_by_test_id("clinic-settings-pedal")).to_be_visible()
-    page.get_by_test_id("settings-toggle-devices").click()
+    _close_settings_dialog(page)
+
+
+def _close_settings_dialog(page):
+    dialog = page.locator(".clinic-settings-view dialog.clinic-dialog[open]")
+    dialog.get_by_role("button", name="Schliessen", exact=True).click()
+    expect(dialog).to_have_count(0)
 
 
 def show_login(page, base):

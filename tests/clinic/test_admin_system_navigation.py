@@ -140,6 +140,9 @@ def test_account_form_has_one_primary_action(live_server, browser):
     form = users.get_by_role("form", name="Neues Konto")
     expect(form.locator(".cadm-form__actions button")).to_have_text(["Abbrechen", "Konto anlegen"])
     expect(dialog.locator("button.accent")).to_have_text(["Konto anlegen"])
+    expect(users.locator("dialog[open]").get_by_role("button", name="Konto anlegen", exact=True)).to_have_count(1)
+    # The page button stays where it was behind the dialog, so nothing moves.
+    expect(users.locator(".head-actions").get_by_role("button", name="Konto anlegen", exact=True)).to_have_count(1)
 
     users.get_by_role("button", name="Abbrechen", exact=True).click()
     expect(primary).to_have_text(["Konto anlegen"])
@@ -154,16 +157,20 @@ def test_new_account_opens_as_dialog_and_keeps_the_page(live_server, browser):
     expect(table).to_be_visible()
 
     users.get_by_role("button", name="Konto anlegen", exact=True).click()
-    expect(users.locator("dialog.clinic-dialog[open]")).to_have_count(1)
-    expect(users.locator("dialog.clinic-dialog[open]")).to_be_in_viewport()
+    dialog = users.locator("dialog.clinic-dialog[open]")
+    expect(dialog).to_have_count(1)
+    expect(dialog).to_be_visible()
+    expect(dialog).to_be_in_viewport()
     expect(users.get_by_role("form", name="Neues Konto")).to_be_visible()
     expect(table).to_be_visible()
     expect(users.get_by_role("searchbox")).to_be_visible()
     expect(users.get_by_test_id("user-stats")).to_be_visible()
 
     users.get_by_role("button", name="Abbrechen", exact=True).click()
+    expect(dialog).to_have_count(0)
     expect(table).to_be_visible()
     users.get_by_role("button", name="Bearbeiten: ").first.click()
+    expect(users.locator("dialog.clinic-dialog[open]")).to_be_visible()
     expect(table).to_be_visible()
 
 

@@ -378,6 +378,9 @@ export function templatesComponent(vue, options) {
             const visible = vue.computed(() => manager.state.items.filter((row) => matches(row.name, row.notes, SCOPE_LABELS[row.scope])));
             const { dialog: uploadDialog, cancel: cancelUpload } = useAdminFormDialog(vue, () => uploadOpen.value, () => closeUpload());
             const { dialog: assignDialog, cancel: cancelAssign } = useAdminFormDialog(vue, () => assignOpen.value, () => closeAssign());
+            // The insertion preview is a dialog too (owner 2026-12-04: no area that unfolds in the page).
+            const previewOpen = vue.ref(false);
+            const { dialog: previewDialog, cancel: cancelPreview } = useAdminFormDialog(vue, () => previewOpen.value, () => closePreview());
             // A fresh draft on every open; the dialog content is rendered anew, so the file input starts empty too.
             function openUpload() {
                 Object.assign(form, { name: '', notes: '', marker: '', scope: 'user', scopeId: '', file: null, message: '' });
@@ -389,6 +392,8 @@ export function templatesComponent(vue, options) {
                 assignOpen.value = true;
             }
             const closeAssign = () => { assignOpen.value = false; };
+            const openPreview = () => { previewOpen.value = true; };
+            const closePreview = () => { previewOpen.value = false; };
             const form = vue.reactive({ name: '', notes: '', marker: '', scope: 'user', scopeId: '', file: null,
                 target: 'user', targetId: '', sample: '', text: '', author: '', title: '', message: '', error: false, busy: false, ready: false });
             const selected = () => manager.state.items.find((row) => row.id === manager.state.selectedId);
@@ -442,7 +447,8 @@ export function templatesComponent(vue, options) {
             const preview = () => manager.previewInsertion(manager.state.selectedId, form.sample, form.text, { author: form.author, title: form.title });
             reload();
             return { manager, form, selected, reload, upload, assign, preview, management, query, visible,
-                uploadOpen, assignOpen, uploadDialog, assignDialog, cancelUpload, cancelAssign, openUpload, openAssign, reasons: REASONS, scopeLabels: SCOPE_LABELS,
+                uploadOpen, assignOpen, previewOpen, uploadDialog, assignDialog, previewDialog, cancelUpload, cancelAssign, cancelPreview,
+                openUpload, openAssign, openPreview, reasons: REASONS, scopeLabels: SCOPE_LABELS,
                 onKey: (event) => { if (manager.onKey(event).ok) event.preventDefault(); },
                 contentUrl: (id) => '/api/clinic/v1' + templateItemPath(id, options?.listQuery || '', '/content'),
                 deactivate: () => run(() => manager.deactivate(manager.state.selectedId), 'Vorlage deaktiviert.') };
@@ -508,19 +514,10 @@ export function templatesComponent(vue, options) {
       <a v-if="selected().active" class="btn btn--ghost" :href="contentUrl(manager.state.selectedId)" download>Vorlage herunterladen</a>
       <button type="button" class="btn btn--ghost" :disabled="form.busy || !form.ready || !selected().active" @click="deactivate">Deaktivieren</button>
     </div>
-    <button type="button" class="btn btn--ghost" aria-haspopup="dialog" :disabled="form.busy || !form.ready || !selected().active" @click="openAssign">Vorlage zuweisen</button>
-    <details class="v8-ui">
-      <summary class="button !min-h-12">${LABELS.preview}</summary>
-      <div class="cadm-form mt-2">
-        <label class="cadm-field">Beispieltext <span v-if="selected().marker">mit Einfügemarke {{ selected().marker }}</span><textarea class="field" v-model="form.sample" rows="3"></textarea></label>
-        <label class="cadm-field">Einzufügender Text<textarea class="field" v-model="form.text" rows="3"></textarea></label>
-        <label class="cadm-field">Autor (%A)<input class="field" v-model="form.author"></label>
-        <label class="cadm-field">Titel (%T)<input class="field" v-model="form.title"></label>
-      </div>
-      <p class="cadm-hint">Mit %% fügen Sie ein Prozentzeichen ein.</p>
-      <p v-if="!preview().ok || preview().warning" role="status">{{ preview().message || reasons[preview().warning] }}</p>
-      <output class="whitespace-pre-wrap break-words" aria-live="polite">{{ preview().text || '' }}</output>
-    </details>
+    <div class="cadm-inline">
+      <button type="button" class="btn btn--ghost" aria-haspopup="dialog" :disabled="form.busy || !form.ready || !selected().active" @click="openAssign">Vorlage zuweisen</button>
+      <button type="button" class="btn btn--ghost" aria-haspopup="dialog" @click="openPreview">${LABELS.preview}</button>
+    </div>
     <details class="v8-ui">
       <summary class="button !min-h-12">${LABELS.history}</summary>
       <ul role="list" class="mt-2 divide-y divide-ui-border text-sm">
@@ -544,6 +541,23 @@ export function templatesComponent(vue, options) {
         <button type="submit" class="button accent" :disabled="form.busy || !form.ready || !selected().active">${LABELS.assign}</button>
       </div></footer>
     </form>
+  </dialog>
+  <dialog ref="previewDialog" class="clinic-dialog clinic-dialog--wide" aria-labelledby="tpl-preview-title" @cancel.prevent="cancelPreview()">
+    <template v-if="previewOpen && manager.state.selectedId">
+      <header class="clinic-dialog__head"><div class="clinic-dialog__titles"><h2 id="tpl-preview-title" class="clinic-dialog__title" tabindex="-1" autofocus>${LABELS.preview}</h2><p class="clinic-dialog__subtitle">{{ selected().name }}</p></div></header>
+      <div class="clinic-dialog__body">
+        <div class="clinic-dialog__field"><label for="tpl-preview-sample">Beispieltext <span v-if="selected().marker">mit Einfügemarke {{ selected().marker }}</span></label><textarea id="tpl-preview-sample" class="field" v-model="form.sample" rows="3"></textarea></div>
+        <div class="clinic-dialog__field"><label for="tpl-preview-text">Einzufügender Text</label><textarea id="tpl-preview-text" class="field" v-model="form.text" rows="3"></textarea></div>
+        <div class="clinic-dialog__field"><label for="tpl-preview-author">Autor (%A)</label><input id="tpl-preview-author" class="field" v-model="form.author"></div>
+        <div class="clinic-dialog__field"><label for="tpl-preview-title-field">Titel (%T)</label><input id="tpl-preview-title-field" class="field" v-model="form.title"></div>
+        <p class="cadm-hint">Mit %% fügen Sie ein Prozentzeichen ein.</p>
+        <p v-if="!preview().ok || preview().warning" role="status">{{ preview().message || reasons[preview().warning] }}</p>
+        <output class="whitespace-pre-wrap break-words" aria-live="polite">{{ preview().text || '' }}</output>
+      </div>
+      <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+        <button type="button" class="button" @click="cancelPreview()">Schliessen</button>
+      </div></footer>
+    </template>
   </dialog>
 </section>`,
     };

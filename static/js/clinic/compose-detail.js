@@ -27,7 +27,7 @@
 import { TokenContractError, surfaceFor } from './tokens.js';
 import { STATUS_LABELS, formatAudioDuration, formatPriority } from './worklist-ui.js';
 import { createDetailClient, ensureHostedStyles, statusTone } from './compose-worklist.js';
-import { WORKFLOW_ACTIONS_DIALOG_TEMPLATE, createWorkflowActions } from './workflow-actions-ui.js';
+import { ClinicWorkflowPanel, createWorkflowActions } from './workflow-actions-ui.js';
 import { DictationSummary } from './dictation-summary-ui.js';
 import { DictationDocument, saveTextFile } from './document-ui.js';
 import { MobileSavedDocuments } from './mobile-saved-documents.js';
@@ -510,19 +510,7 @@ function buildParts(V) {
     return {
         Lease: createLeaseStatusComponent(V),
         Protection: DictationProtectionComponent(V),
-        Workflow: {
-            name: 'ClinicWorkflowPanel',
-            props: { wf: { type: Object, required: true } },
-            setup(props) {
-                const dialog = V.ref(null);
-                V.watch(() => props.wf.state.confirming, (confirming) => {
-                    if (confirming && dialog.value && !dialog.value.open) dialog.value.showModal();
-                    else if (!confirming && dialog.value?.open) dialog.value.close();
-                }, { flush: 'post' });
-                return { dialog };
-            },
-            template: WORKFLOW_ACTIONS_DIALOG_TEMPLATE,
-        },
+        Workflow: ClinicWorkflowPanel,
         History: createHistoryComponent(V),
         Metadata: MetadataEdit,
         Assignment: AssignmentPanel,

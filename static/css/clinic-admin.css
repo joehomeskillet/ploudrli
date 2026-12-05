@@ -733,7 +733,10 @@
     .cadm .clinic-users-view .cadm-account-table .pill-status { white-space: normal; overflow-wrap: normal; }
 }
 /* AWP-07 Personen & Zugriff: the account editor is a dialog; list, filters and key figures stay in place (the
-   former rule that hid them while a new account was typed is removed). */
+   former rule that hid them while a new account was typed is removed, owner 2026-12-04). While the dialog is
+   open the page button «Konto anlegen» recedes to btn--ghost, so the dialog action is the one main action. */
+dialog.clinic-dialog .cadm-form { grid-template-columns: minmax(0, 1fr); }
+dialog.clinic-dialog .cadm-editor { padding: 0; background: transparent; border: 0; border-radius: 0; }
 /* Flat section tabs: text with underline, aria-current carries the state. */
 .cadm :is(.clinic-users-view, .clinic-devices-view) .tabs .cadm-tab {
     appearance: none;

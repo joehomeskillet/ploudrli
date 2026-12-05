@@ -261,7 +261,10 @@ def _check_density_states(page, page_id: str, width: int, stem: str) -> None:
                 touch_target(close)
                 close.click()
             else:
-                toggle.click()
+                # The filter editor is a modal dialog (owner 2026-12-04): it closes with its own button.
+                close = page.get_by_test_id("filter-editor").get_by_role("button", name="Abbrechen", exact=True)
+                touch_target(close)
+                close.click()
     else:
         touch_target(page.get_by_test_id("filter-status"))
 

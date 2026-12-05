@@ -255,6 +255,17 @@ describe('worklist filters ui: grouped filters and active criteria (DM-11)', () 
         for (const part of ['id="wf-search"', '<slot name="status">', 'id="wf-select"', 'data-testid="filter-toggle"', 'id="wf-editor"']) expect(t).toContain(part);
         expect(t.indexOf('id="wf-editor"')).toBeGreaterThan(t.indexOf('data-testid="active-filters"'));
         expect(LABELS.filter).toBe('Erweiterte Filter');
+        expect(t).toContain('class="clinic-dialog clinic-dialog--wide"');
+    });
+
+    it('closes the filter dialog after a successful save', async () => {
+        const closed = [];
+        const ok = await WorklistFiltersPanel.methods.saveDraft.call({
+            controller: { save: async () => true },
+            closeEditor() { closed.push(true); },
+        }, false);
+        expect(ok).toBe(true);
+        expect(closed).toEqual([true]);
     });
 
     it('lists the search and the saved filter as individually removable chips while the editor is closed', () => {

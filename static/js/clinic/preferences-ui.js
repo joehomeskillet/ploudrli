@@ -543,23 +543,35 @@ const PANEL_TEMPLATE = `
     <p v-if="view.targetMessage" role="status" class="mb-4 text-sm">{{ view.targetMessage }}</p>
     ${preferenceActions('recipient')}
     <p v-if="!view.defaultOnly" class="hint mt-2">Erst mit «Speichern» übernommen.</p>
-    <button type="button" class="mt-4 min-h-12" :aria-expanded="more" aria-controls="clinic-recipient-more"
-            @click="more = !more">Mehr Möglichkeiten</button>
-    <div v-show="more" id="clinic-recipient-more" class="mt-4">
-    <div v-if="view.recipientChoiceGrant" class="mb-4">
-      <h3 class="text-sm font-semibold">Empfängerwahl beim Versand</h3>
-      <p data-testid="clinic-preferences-recipient-limit">{{ view.recipientChoiceGrant }} (von der Verwaltung festgelegt)</p>
-    </div>
-    <fieldset v-else class="mb-4" :aria-label="view.a11y.choiceGroup.label" role="radiogroup">
-      <legend class="px-1 text-sm font-semibold text-[var(--text-primary)]">{{ view.a11y.choiceGroup.label }}</legend>
-      <label v-for="c in view.choices" :key="c.value" class="flex cursor-pointer items-center gap-2 min-h-12 rounded-md px-2 py-1.5 text-sm text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)]">
-        <input type="radio" name="clinic-preferences-choice" :value="c.value" :checked="c.selected" :disabled="c.disabled || busy"
-               :data-testid="'clinic-preferences-choice-' + c.value" @change="controller.setChoice(c.value)">
-        {{ c.label }}
-      </label>
-    </fieldset>
-    <slot></slot>
-    </div>
+    <button type="button" class="mt-4 min-h-12" :aria-expanded="more ? 'true' : 'false'" aria-controls="clinic-recipient-more"
+            @click="openMore">Mehr Möglichkeiten</button>
+    <dialog id="clinic-recipient-more" class="clinic-dialog" aria-labelledby="clinic-recipient-more-title" @close="closeMore" @keydown.esc.stop>
+      <header class="clinic-dialog__head">
+        <div class="clinic-dialog__titles">
+          <h2 id="clinic-recipient-more-title" class="clinic-dialog__title" tabindex="-1" autofocus>Mehr Möglichkeiten</h2>
+        </div>
+      </header>
+      <div class="clinic-dialog__body">
+        <div v-if="view.recipientChoiceGrant" class="mb-4">
+          <h3 class="text-sm font-semibold">Empfängerwahl beim Versand</h3>
+          <p data-testid="clinic-preferences-recipient-limit">{{ view.recipientChoiceGrant }} (von der Verwaltung festgelegt)</p>
+        </div>
+        <fieldset v-else class="mb-4" :aria-label="view.a11y.choiceGroup.label" role="radiogroup">
+          <legend class="px-1 text-sm font-semibold text-[var(--text-primary)]">{{ view.a11y.choiceGroup.label }}</legend>
+          <label v-for="c in view.choices" :key="c.value" class="flex cursor-pointer items-center gap-2 min-h-12 rounded-md px-2 py-1.5 text-sm text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)]">
+            <input type="radio" name="clinic-preferences-choice" :value="c.value" :checked="c.selected" :disabled="c.disabled || busy"
+                   :data-testid="'clinic-preferences-choice-' + c.value" @change="controller.setChoice(c.value)">
+            {{ c.label }}
+          </label>
+        </fieldset>
+        <slot></slot>
+      </div>
+      <footer class="clinic-dialog__foot">
+        <div class="clinic-dialog__actions">
+          <button type="button" class="button" @click="closeMore">Schliessen</button>
+        </div>
+      </footer>
+    </dialog>
     </form>
   </section>
 </Teleport>
@@ -643,6 +655,16 @@ export function createPreferencesComponent(Vue, client, props = {}) {
                 feedbackSection.value = section;
                 return controller.load(section === 'recipient' ? 'workstation' : 'recipient');
             }
+            function openMore() {
+                more.value = true;
+                const dialog = document.getElementById('clinic-recipient-more');
+                if (dialog && !dialog.open) dialog.showModal();
+            }
+            function closeMore() {
+                more.value = false;
+                const dialog = document.getElementById('clinic-recipient-more');
+                if (dialog?.open) dialog.close();
+            }
             function onCancel(section) {
                 if (section === 'recipient' ? !view.value.recipientDirty : !view.value.workstationDirty) return;
                 if (!loading.value && !busy.value) feedbackSection.value = section;
@@ -656,7 +678,7 @@ export function createPreferencesComponent(Vue, client, props = {}) {
                 syncFlags();
             });
             Vue.onBeforeUnmount(() => { if (unsubscribe) unsubscribe(); });
-            return { controller, view, selectedTarget, loading, busy, more, recipientReady, feedbackSection, errorStyle, noticeStyle, onSave, onReload, onCancel };
+            return { controller, view, selectedTarget, loading, busy, more, recipientReady, feedbackSection, errorStyle, noticeStyle, onSave, onReload, onCancel, openMore, closeMore };
         },
     };
 }
