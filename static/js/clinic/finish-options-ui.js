@@ -1,7 +1,7 @@
 import { createOutputViewController } from './compose-output.js';
 
 // OSD-Q-05: KIS stays out of finish, even when the server lists it.
-const OFFERED_IDS = ['clipboard', 'txt', 'rtf', 'docx'];
+const OFFERED_IDS = ['clipboard', 'txt', 'rtf', 'docx', 'mht'];
 const BLOCKED_IDS = new Set(['kis', 'kis_draft']);
 const unknownResult = () => ({
     phase: 'unknown', label: 'Das Ergebnis ist unbekannt. Bitte den Ausgabestatus prüfen.', job: null,
