@@ -125,7 +125,7 @@ class AdminBlueprintContractTests(unittest.TestCase):
         expected = {
             "directory", "categories", "regex", "columns", "preferences",
             "admin-pools", "authors", "users", "vocabulary", "commands-templates",
-            "asr-profiles", "import", "jobs", "activity", "acceptance", "stats",
+            "asr-profiles", "import", "devices", "jobs", "activity", "acceptance", "stats",
             "settings", "models", "recording-templates", "services", "audit",
         }
         self.assertEqual({p["id"] for p in result["sourceInventory"]["pages"]}, expected)
@@ -139,7 +139,7 @@ class AdminBlueprintContractTests(unittest.TestCase):
         ).replace("const SLUG_BY_ID = {", "const SLUG_BY_ID = { 'new-admin': 'neue-seite',", 1)
         self.write_source(changed)
         result = self.run_gate()
-        self.assertEqual(result["counts"]["sourcePages"], 22)
+        self.assertEqual(result["counts"]["sourcePages"], 23)
         self.assertIn("unregistered-route", self.error_codes(result))
 
     def test_new_jinja_route_without_registry_fails(self):
@@ -149,7 +149,7 @@ class AdminBlueprintContractTests(unittest.TestCase):
         )
         self.write_source(changed)
         result = self.run_gate()
-        self.assertEqual(result["counts"]["sourcePages"], 22)
+        self.assertEqual(result["counts"]["sourcePages"], 23)
         self.assertIn("unregistered-route", self.error_codes(result))
 
     def test_orphan_registry_entry_fails(self):
