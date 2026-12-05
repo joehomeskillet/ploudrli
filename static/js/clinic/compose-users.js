@@ -21,6 +21,7 @@
  * Nothing is written to browser storage; colours come only from the token contract.
  */
 
+import { adminListComponents } from './admin-list.js';
 import { createAccountsAdmin, AccountsAdminPanel } from './accounts-ui.js';
 import { createPoolsStore, POOL_TYPES } from './pools-ui.js';
 import { createGrantsComponent } from './grants-ui.js';
@@ -37,7 +38,7 @@ const STATISTICS_SECTION = Object.freeze({ id: 'statistics', label: 'Statistik' 
 const ADMIN_SECTIONS = Object.freeze([...SECTIONS, STATISTICS_SECTION]);
 
 export const LABELS = Object.freeze({
-    title: 'Benutzer und Rollen',
+    title: 'Benutzer',
     sections: 'Bereiche',
     denied: 'Dieses Konto hat keinen Zugriff auf die Benutzerverwaltung.',
     deniedAnonymous: 'Bitte melden Sie sich an.',
@@ -183,14 +184,15 @@ export function createPoolsPanel(Vue) {
 }
 
 export const USERS_TEMPLATE = `
-<div class="clinic-users-view v8-page v8-admin-page" data-testid="clinic-users-view">
-  <div class="pagehead">
-    <h1>{{ labels.title }}</h1>
-    <div v-if="accounts.loaded && !state.denied && !state.forbidden && state.active !== 'statistics'" class="head-actions">
-      <button type="button" class="primary" :class="{ 'is-behind-dialog': state.active === 'accounts' && accounts.draft }"
+<div class="clinic-users-view v8-page v8-admin-page cadm-list" data-admin-blueprint="ABP-01" data-testid="clinic-users-view">
+  <admin-page-header :title="labels.title">
+    <template #actions>
+      <button v-if="accounts.loaded && !state.denied && !state.forbidden && state.active !== 'statistics'"
+        ref="createButton" type="button" class="btn"
+        :class="accounts.draft ? 'btn--ghost' : 'btn--primary'"
         :disabled="accounts.busy" @click="startCreate">Konto anlegen</button>
-    </div>
-  </div>
+    </template>
+  </admin-page-header>
   <p v-if="state.denied" role="alert" class="note burgundy">{{ labels.deniedAnonymous }}</p>
   <p v-else-if="state.forbidden" role="alert" class="note burgundy">{{ labels.denied }}</p>
   <template v-else>
@@ -242,6 +244,7 @@ export const UsersView = {
         currentUser: { type: Object, default: null },
         vue: { type: Object, default: null },
     },
+    components: adminListComponents(globalThis.Vue || {}),
     template: USERS_TEMPLATE,
     setup(props) {
         const Vue = props.vue || globalThis.Vue;
@@ -250,6 +253,7 @@ export const UsersView = {
             reactive: (o) => Vue.reactive(o),
         });
         const accountsPanel = Vue.markRaw(AccountsAdminPanel);
+        const createButton = Vue.ref(null);
         const poolsPanel = Vue.markRaw(createPoolsPanel(Vue));
         const statisticsPanel = Vue.markRaw(createStatisticsGrantsPanel(Vue));
         const canManageStatistics = Vue.computed(() => props.currentUser?.is_admin === true);
@@ -286,7 +290,11 @@ export const UsersView = {
         Vue.watch(() => canManageStatistics.value, (allowed) => {
             if (!allowed && ctrl.state.active === 'statistics') ctrl.select('accounts');
         });
+        Vue.watch(() => ctrl.accounts.state.draft?.mode, (mode, previous) => {
+            if (previous === 'create' && !mode && !ctrl.accounts.state.notice) Vue.nextTick(() => createButton.value?.focus());
+        });
         Vue.onMounted(() => ctrl.load());
+        Vue.onDeactivated?.(() => ctrl.accounts.dismissCode());
         Vue.onBeforeUnmount(() => ctrl.dispose());
         const stats = Vue.computed(() => {
             const list = ctrl.accounts.state.accounts || [];
@@ -308,7 +316,7 @@ export const UsersView = {
                 ctrl.accounts.startCreate();
                 Vue.nextTick(() => document.getElementById('acc-username')?.focus());
             },
-            stats, state: ctrl.state, accounts: ctrl.accounts.state, sections, labels: LABELS, errorStyle,
+            stats, createButton, state: ctrl.state, accounts: ctrl.accounts.state, sections, labels: LABELS, errorStyle,
             select: (id) => sections.value.some((s) => s.id === id) && ctrl.select(id),
             load: ctrl.load, selectUser: ctrl.selectUser, activeComponent, activeProps,
         };

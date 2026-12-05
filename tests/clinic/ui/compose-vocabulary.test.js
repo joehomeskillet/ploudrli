@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { VOCABULARY_TEMPLATE } from '../../../static/js/clinic/vocabulary-ui.js';
 import { describe, expect, it, vi } from 'vitest';
 import {
     createVocabularyViewController, registerVocabularyView, TABS, TEXT, VocabularyView, VOCABULARY_VIEW_TEMPLATE,
@@ -96,7 +97,7 @@ describe('states', () => {
         expect(ctrl.state.status).toBe('ready');
         expect(ctrl.state.empty).toBe(true);
         expect(ctrl.select('proposals')).toBe(true);
-        expect(VOCABULARY_VIEW_TEMPLATE).toContain('data-testid="empty"');
+        expect(VOCABULARY_TEMPLATE).toContain('data-testid="empty"');
         expect(TEXT.empty).toContain('Noch keine Wörter');
     });
 

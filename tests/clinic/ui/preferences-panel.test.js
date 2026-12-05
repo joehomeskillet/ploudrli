@@ -259,7 +259,7 @@ describe('central preferences component', () => {
             expect(b.hasOverride.value).toBe(true);
             expect(await b.remove()).toBe(true);
             expect(confirm).toHaveBeenCalledTimes(2);
-            expect(b.currentStatus.value).toBe('Persönliche Einstellungen gelten.');
+            expect(b.currentStatus.value).toBe('Nicht zentral gesperrt: Jede Person stellt diesen Wert selbst ein.');
             expect(b.notice.value).toContain('entfernt');
             expect(client.calls.slice(1)).toEqual([
                 { path: '/preferences/workstation-locks/theme_dark_mode', method: 'PUT', body: { value: false } },
@@ -296,6 +296,44 @@ describe('central preferences component', () => {
         expect(client.calls.slice(1).map(({ body }) => body)).toEqual([
             { value: 128, is_locked: true }, { value: 128, is_locked: true }, { value: true, is_locked: false },
         ]);
+    });
+
+    it('keeps the open setting when a switch is declined and keeps the draft on a conflict', async () => {
+        const { b } = await mountCentral({
+            'PUT /preferences/presets/priority': () => bad('conflict', 'conflict', 409, 'Konflikt'),
+        });
+        b.select('priority');
+        b.draftValue.value = 128;
+        vi.stubGlobal('window', { confirm: vi.fn(() => false) });
+        try {
+            await b.select('with_approval');
+            expect(b.key.value).toBe('priority');
+            expect(b.draftValue.value).toBe(128);
+            expect(await b.save()).toBe(false);
+            expect(b.draftValue.value).toBe(128);
+            expect(b.error.value).toContain('bleibt erhalten');
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
+    it('asks with the app dialog, not the browser confirm, before a switch discards a draft (AWP-07 M-05)', async () => {
+        const { b } = await mountCentral();
+        b.select('priority');
+        b.draftValue.value = 128;
+        const confirmDialog = vi.fn(async () => false);
+        const confirm = vi.fn(() => true);
+        vi.stubGlobal('window', { confirmDialog, confirm });
+        try {
+            await b.select('with_approval');
+            expect(confirmDialog).toHaveBeenCalledOnce();
+            expect(confirmDialog.mock.calls[0][0]).toMatchObject({ confirmLabel: 'Änderungen verwerfen', cancelLabel: 'Weiter bearbeiten' });
+            expect(confirm).not.toHaveBeenCalled();
+            expect(b.key.value).toBe('priority');
+            expect(b.draftValue.value).toBe(128);
+        } finally {
+            vi.unstubAllGlobals();
+        }
     });
 
     it('removes a workflow override without touching workstation locks', async () => {

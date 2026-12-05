@@ -46,6 +46,7 @@ from src.clinic import config, kis, parity_receipts, presets, release
 from src.clinic import routes_clipboard, routes_templates
 from src.clinic.parity_dispatch import CommandProblem
 from src.clinic.config import FALLBACK_CLIENT_PROFILE, config_dir
+from src.clinic.dictation_roles import display_name
 from src.clinic.models import (
     ClinicAudioRevision, ClinicContextRevision, ClinicDictation, ClinicRelease, ClinicTranscriptRevision,
 )
@@ -61,6 +62,7 @@ from src.clinic.output_destinations import (
     KIND_NAMED, KIND_WORKFLOW, POLICIES, ApprovedAlias, PlaceRequest, place_export,
 )
 from src.clinic.richtext import SCHEMA_VERSION, CanonicalDocument, Node, Segment
+from src.clinic.worklist_entries import stamp
 from src.database import db
 from src.models import Recording, User
 from src.services import audit
@@ -480,6 +482,9 @@ def create_blueprint(
             listed.append({'id': 'clipboard', 'channel': 'clipboard', 'available': False,
                            'reason': clipboard_gate})
         binding = {'release_id': None if active is None else active.id} if released_only else {}
+        if include_all and active is not None:  # who and when, so the page needs no technical id to name the version
+            binding.update(released_at=stamp(active.created_at),
+                           released_by=display_name(db.session.get(User, active.actor_user_id)))
         return jsonify(dictation_id=dictation.id,
                        released_revision_id=None if active is None else active.transcript_revision_id,
                        targets=listed, **binding)

@@ -17,7 +17,7 @@ from jinja2 import Environment, nodes
 from playwright.sync_api import expect
 
 from test_wp_mount_admin import (  # noqa: F401  (fixtures and helpers of the earlier mount package)
-    ADMIN_EMAIL, LEAD_EMAIL, _login, browser, live_server,
+    ADMIN_EMAIL, LEAD_EMAIL, _login, _open_all_nav_groups, browser, live_server,
 )
 
 # The imported fixtures are used by name as test arguments.
@@ -28,19 +28,19 @@ ROOT = Path(__file__).resolve().parents[2]
 # view id -> (hash route, label in admin navigation, heading the page component renders)
 PAGES = {
     "clinic-admin-pools": ("#/verwaltung/schreibkraefte-pools", "Sekretariate", "Sekretariate"),
-    "clinic-admin-authors": ("#/verwaltung/diktierende", "Diktierende", "Diktierende und Autorenpools"),
-    "clinic-admin-users": ("#/verwaltung/benutzer", "Benutzer", "Benutzer und Rollen"),
+    "clinic-admin-authors": ("#/verwaltung/diktierende", "Diktierende", "Diktierende"),
+    "clinic-admin-users": ("#/verwaltung/benutzer", "Benutzer", "Benutzer"),
     "clinic-admin-vocabulary": ("#/verwaltung/wortschatz", "Wortschatz", "Wortschatz"),
     "clinic-admin-commands": ("#/verwaltung/befehle-vorlagen", "Befehle und Vorlagen", "Befehle und Vorlagen"),
     "clinic-admin-asr": ("#/verwaltung/sprachprofile", "Sprachprofile", "Sprachprofile"),
     "clinic-admin-import": ("#/verwaltung/import", "Import", "Import"),
     "clinic-admin-jobs": ("#/verwaltung/verarbeitung", "Verarbeitung", "Verarbeitung"),
-    "clinic-admin-activity": ("#/verwaltung/diktatverlauf", "Diktatverlauf und Statistik", "Aktivität und Audit"),
+    "clinic-admin-activity": ("#/verwaltung/diktatverlauf", "Diktatverlauf", "Diktatverlauf"),
 }
 
 def _grant_statistics(page):
     # The statistics route needs an explicit grant (statistics_access); the admin of the harness has none, so the API refuses
-    # the probe of "Aktivität und Audit". Reachability of that page is checked with the route answered.
+    # the probe of "Diktatverlauf". Reachability of that page is checked with the route answered.
     page.route("**/api/clinic/v1/statistics/aggregates*", lambda route: route.fulfill(status=200, content_type="application/json", body="{}"))
 
 
@@ -86,8 +86,9 @@ def test_every_page_is_reachable_by_hash_and_marked_current_as_admin(live_server
         expect(page.get_by_role("link", name="Ploudrli: Aufnahmen", exact=True)).to_have_attribute("href", "/#/aufnahmen")
         expect(page.get_by_role("navigation", name="Verwaltung").get_by_role("button", name=label, exact=True)).to_have_attribute("aria-current", "page")
         assert page.url == _canonical(base, route)
-        # The primary tabs stay in the header; neither is the current page.
-        assert page.locator("[data-testid=clinic-primary-nav] [aria-current=page]").count() == 0
+        # The primary tabs stay in the header; neither is the current page. The admin shell (AWP-03, ABP-00) marks
+        # the administration as the current context instead.
+        assert page.locator("[data-testid=clinic-primary-nav] [aria-current=page]").all_inner_texts() == ["Administration"]
     assert not js_errors, js_errors
 
 
@@ -98,9 +99,8 @@ def test_admin_menu_opens_navigation_to_every_admin_page(live_server, browser):
     page.goto(base + "/#/aufnahmen")
     _mounted(page)
     nav = _open_admin_from_menu(page)
+    _open_all_nav_groups(page)
     for view, (route, label, _) in PAGES.items():
-        if view == "clinic-admin-activity":
-            nav.locator("summary").get_by_text("Protokolle", exact=True).click()
         nav.get_by_role("button", name=label, exact=True).click()
         _wait_page(page, view)
         assert page.url == _canonical(base, route)
@@ -142,6 +142,9 @@ def test_pools_authors_users_use_the_prototype_page_structure(live_server, brows
     created.locator(".tag").wait_for(state="visible", timeout=30000)
     created.locator(".icon-button").click()
     shell.locator("#cap-rename").wait_for(state="visible", timeout=30000)
+    # The edit form is a dialog: close it before the page filter is used again.
+    shell.get_by_role("button", name="Schliessen", exact=True).click()
+    expect(shell.locator("#cap-rename")).to_be_hidden()
     shell.locator("[data-testid=pool-filter]").fill("zzz-kein-treffer")
     shell.locator("[data-testid=filter-empty]").wait_for(state="visible", timeout=10000)
     shell.locator("[data-testid=pool-filter-reset]").click()
@@ -155,7 +158,7 @@ def test_pools_authors_users_use_the_prototype_page_structure(live_server, brows
     assert rows >= 2
     shell.locator("#authors-search").fill("w226typist")
     assert shell.locator("table tbody tr").count() == 1
-    shell.locator(".filterbar .icon-button").click()
+    shell.get_by_role("button", name="Filter zurücksetzen", exact=True).click()
     assert shell.locator("table tbody tr").count() == rows
     assert not js_errors, js_errors
 
@@ -172,7 +175,8 @@ def test_activity_is_withheld_when_the_api_refuses_the_statistics_probe(live_ser
     _mounted(page)
     denied = page.get_by_test_id("clinic-admin-denied")
     expect(denied).to_have_attribute("role", "status")
-    expect(denied).to_contain_text("Diktatverlauf und Statistik")
+    expect(page.get_by_role("heading", name="Diktatverlauf", level=1, exact=True)).to_be_visible()
+    expect(denied).to_contain_text("Die Statistik ist für dieses Konto nicht freigegeben.")
     assert page.url == _canonical(base, PAGES["clinic-admin-activity"][0])
     assert page.request.get(base + "/api/clinic/v1/statistics/aggregates").status == 403
     assert not page.get_by_test_id("clinic-activity-view").count()
@@ -210,7 +214,8 @@ def test_non_admin_gets_no_admin_page_and_no_menu_entry(live_server, browser):
     _mounted(page)
     page.locator("[data-testid=clinic-admin-denied]").wait_for(state="visible", timeout=30000)
     assert page.locator("[data-testid=clinic-users-view]").count() == 0
-    assert page.locator("[data-testid=clinic-admin-breadcrumb]").inner_text().replace("\n", " ").endswith("Benutzer und Rollen")
+    expect(page.get_by_test_id("clinic-admin-crumb")).to_have_text("Administration › Personen & Zugriff")
+    expect(page.get_by_role("heading", name="Benutzer", level=1, exact=True)).to_be_visible()
     page.locator("[data-user-menu-toggle]").first.click()
     assert page.locator('[data-user-menu-dropdown] a[href^="/admin"]').count() == 0
     assert not admin_requests, admin_requests
@@ -248,9 +253,17 @@ def test_owned_page_heads_and_panels_survive_reloads(live_server, browser):
         expect(shell.locator(".pagehead h1")).to_have_count(1)
         assert shell.locator(".pagehead h1").bounding_box()["height"] > 20
         if view == "clinic-admin-commands":
-            command_form = shell.locator("details.command-editor")
-            expect(command_form.locator(".panel")).to_be_hidden()
-            command_form.locator("summary").click()
+            command_form = shell.locator("dialog.command-editor")
+            expect(command_form).to_be_hidden()
+            shell.get_by_role("button", name="Befehl anlegen").click()
+            expect(command_form).to_be_visible()
+            expect(command_form.locator(".v8-page")).to_be_visible()
+            # The former inline panel is the dialog body now; it keeps its inner spacing.
+            body = command_form.locator(".clinic-dialog__body")
+            assert body.evaluate("el => parseFloat(getComputedStyle(el).paddingTop)") > 0
+            command_form.get_by_role("button", name="Abbrechen").click()
+            expect(command_form).to_be_hidden()
+            continue
         panel = shell.locator(".panel").first
         expect(panel).to_be_visible()
         assert panel.evaluate("el => parseFloat(getComputedStyle(el).paddingTop)") > 0

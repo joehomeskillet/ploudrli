@@ -276,7 +276,7 @@ def test_t_012_rule_changes_keep_the_existing_order_until_explicit_reassignment(
     admin.goto(scene.base + "/admin#/schreibkraefte-pools")
     expect(admin.get_by_test_id("pool-list")).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
     admin.get_by_role("button", name="Sekretariat bearbeiten: Schreibdienst V860", exact=True).click()
-    admin.locator("aside").get_by_text("Weitere Einstellungen", exact=True).click()
+    admin.locator("aside").get_by_text("Gültigkeit und Nutzung", exact=True).click()
     admin.locator("#cap-valid-from").fill("2020-01-01T00:00")
     admin.locator("#cap-valid-to").fill("2099-01-01T00:00")
     with response_at(admin, f"{API}/pool-admin/pools/staff/{staff_id}/validity", "PUT") as validity:

@@ -42,7 +42,7 @@ export const TEXT = Object.freeze({
     copyReload: 'Erneut prüfen',
     copyChecking: 'Kopiermöglichkeit wird geprüft …',
     copyLoadFailed: 'Kopiermöglichkeit konnte nicht geladen werden.',
-    copyNotReleased: 'Text kopieren steht bereit, sobald eine freigegebene Fassung vorliegt.',
+    copyNotReleased: 'Text kopieren steht bereit, sobald eine freigegebene Fassung vorliegt. Freigeben: «Prüfen und Freigeben», dann «Fertigstellen».',
     copyForbidden: 'Keine Berechtigung zum Kopieren.',
     copyUnavailable: 'Dieser Browser unterstützt das Kopieren in dieser Form nicht.',
     readOnly: 'Nur ansehen',
@@ -81,7 +81,7 @@ const PIP_CSS = `
 }
 body {
   margin: 0;
-  padding: var(--ui-space-4);
+  padding: var(--ui-space-2);
   background: var(--brand-canvas);
   color: var(--ui-text);
   font-family: var(--ui-font-sans);
@@ -89,14 +89,14 @@ body {
   font-weight: var(--ui-weight-body);
   line-height: var(--ui-line-body);
 }
+/* All buttons stay visible without scrolling in 340×320: compact head and status, messages last. */
 .live-float-shell {
   display: grid;
-  gap: var(--ui-space-3);
+  gap: var(--ui-space-2);
 }
 .live-float-header {
   display: grid;
-  gap: var(--ui-space-1);
-  padding-bottom: var(--ui-space-2);
+  padding-bottom: var(--ui-space-1);
   border-bottom: var(--ui-border-width) solid var(--ui-border);
 }
 .live-float-title {
@@ -111,12 +111,15 @@ body {
   font-size: var(--ui-font-meta);
   font-weight: var(--ui-weight-semibold);
   color: var(--ui-text);
+  overflow: hidden;
   overflow-wrap: anywhere;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .live-float-status-box {
   display: grid;
   gap: var(--ui-space-1);
-  padding: var(--ui-space-3);
+  padding: var(--ui-space-2);
   border: var(--ui-border-width) solid var(--ui-border);
   border-radius: var(--ui-radius-sm);
   background: var(--ui-surface);
@@ -133,8 +136,12 @@ body {
   color: var(--ui-danger);
 }
 .live-float-status-label {
-  font-size: var(--ui-font-meta);
-  color: var(--ui-text-muted);
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .live-float-status-text {
   margin: 0;
@@ -147,7 +154,11 @@ body {
 }
 .live-float-actions {
   display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: var(--ui-space-2);
+}
+.live-float-actions > :not([data-testid="live-float-copy"], [data-testid="live-float-close"]) {
+  grid-column: 1 / -1;
 }
 .live-float-btn {
   display: inline-flex;
@@ -429,6 +440,7 @@ export function createLiveFloatController(options) {
         if (!isOpen() || !nodes) return;
         const snap = currentSnapshot();
         nodes.draft.textContent = snap.draftLabel;
+        nodes.draft.title = snap.draftLabel;
         nodes.statusBox.setAttribute('data-tone', snap.status.tone);
         nodes.statusText.textContent = snap.status.text;
         nodes.statusNote.textContent = snap.status.note;
@@ -586,7 +598,7 @@ export function createLiveFloatController(options) {
         closeBtn.textContent = TEXT.close;
         closeBtn.addEventListener('click', () => close());
 
-        actions.append(primaryBtn, copyBtn, retryBtn, reloadBtn, copyMsg, closeBtn);
+        actions.append(primaryBtn, copyBtn, closeBtn, retryBtn, reloadBtn, copyMsg);
         shell.append(header, statusBox, actions);
         doc.body.replaceChildren(shell);
         nodes = { draft, statusBox, statusText, statusNote, primaryBtn, copyBtn, retryBtn, reloadBtn, copyMsg, closeBtn };
@@ -618,7 +630,7 @@ export function createLiveFloatController(options) {
         opening = true;
         let requested;
         try {
-            requested = win.documentPictureInPicture.requestWindow({ width: 340, height: 320 });
+            requested = win.documentPictureInPicture.requestWindow({ width: 340, height: 420 });
         } catch {
             opening = false;
             lastError = TEXT.openFailed;

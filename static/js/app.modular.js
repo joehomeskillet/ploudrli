@@ -335,7 +335,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 { registerSettingsView }, { registerOfflineView }, { createTooltip }, { getUploadCsrfToken },
                 { registerAdminPoolsView }, { registerAuthorsView }, { registerUsersView }, { registerVocabularyView },
                 { registerCommandsTemplatesView }, { registerAsrProfilesView }, { registerDevicesView }, { createClinicRecorder, postClinicUpload },
-                { createManagedRecorderDrafts }, { registerLiveDraftPicker }] = await Promise.all([
+                { createManagedRecorderDrafts }, { registerLiveDraftPicker }, adminShell] = await Promise.all([
                 import('./clinic/compose-recording.js'),
                 import('./clinic/compose-live.js'),
                 import('./clinic/compose-archive.js'),
@@ -355,6 +355,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 import('./clinic/recorder-phases-ui.js'),
                 import('./clinic/managed-recorder-drafts.js'),
                 import('./clinic/live-drafts-ui.js'),
+                import('./clinic/admin-shell.js'),
             ]);
             clinicMenu = {
                 register: [registerRecordingView, registerLiveView, registerLiveDraftPicker, registerArchiveView, registerImportView, registerSettingsView, registerOfflineView,
@@ -364,6 +365,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 createClinicRecorder,
                 postClinicUpload,
                 createManagedRecorderDrafts,
+                adminShell,
             };
         } catch (error) {
             console.error('[Clinic] Menu views could not be loaded:', error);
@@ -495,16 +497,16 @@ document.addEventListener('DOMContentLoaded', async () => {
             // templates/admin.html: a GET the API authorises; a page is withheld when it answers 403. 'admin' marks the
             // probes that reach the routes outside /api/clinic/v1.
             const CLINIC_ADMIN_VIEWS = [
-                { view: 'clinic-admin-pools', hash: '#/verwaltung/schreibkraefte-pools', label: 'Sekretariate', tag: 'clinic-admin-pools-view', probe: '/pool-admin/pools' },
-                { view: 'clinic-admin-authors', hash: '#/verwaltung/diktierende', label: 'Diktierende und Autorenpools', tag: 'clinic-authors-view', probe: '/admin/users', admin: true },
-                { view: 'clinic-admin-users', hash: '#/verwaltung/benutzer', label: 'Benutzer und Rollen', tag: 'clinic-users-view', probe: '/admin/users', admin: true },
-                { view: 'clinic-admin-vocabulary', hash: '#/verwaltung/wortschatz', label: 'Wortschatz', tag: 'clinic-vocabulary-view', probe: '/vocabulary/search?scope=user&q=&mode=contains&status=all' },
-                { view: 'clinic-admin-commands', hash: '#/verwaltung/befehle-vorlagen', label: 'Sprachbefehle und Vorlagen', tag: 'clinic-commands-templates-view', probe: '/resources/commands' },
-                { view: 'clinic-admin-asr', hash: '#/verwaltung/sprachprofile', label: 'ASR und Sprachprofile', tag: 'clinic-asr-profiles-view', probe: '/admin/clinic/training/schedule', admin: true },
-                { view: 'clinic-admin-import', hash: '#/verwaltung/import', label: 'Dateien und Geräteimport', tag: 'clinic-import-view', probe: '/imports/intents' },
-                { view: 'clinic-admin-devices', hash: '#/verwaltung/diktiergeraete', label: 'Diktiergeräte', tag: 'clinic-devices-view', probe: '/admin/clinic/devices', admin: true },
-                { view: 'clinic-admin-jobs', hash: '#/verwaltung/verarbeitung', label: 'Verarbeitung', tag: 'clinic-jobs-view', probe: '/jobs/health' },
-                { view: 'clinic-admin-activity', hash: '#/verwaltung/aktivitaet', label: 'Aktivität und Audit', tag: 'clinic-activity-view', probe: '/statistics/aggregates' },
+                { id: 'admin-pools', view: 'clinic-admin-pools', hash: '#/verwaltung/schreibkraefte-pools', label: 'Sekretariate', tag: 'clinic-admin-pools-view', probe: '/pool-admin/pools' },
+                { id: 'authors', view: 'clinic-admin-authors', hash: '#/verwaltung/diktierende', label: 'Diktierende', tag: 'clinic-authors-view', probe: '/admin/users', admin: true },
+                { id: 'users', view: 'clinic-admin-users', hash: '#/verwaltung/benutzer', label: 'Benutzer', tag: 'clinic-users-view', probe: '/admin/users', admin: true },
+                { id: 'vocabulary', view: 'clinic-admin-vocabulary', hash: '#/verwaltung/wortschatz', label: 'Wortschatz', tag: 'clinic-vocabulary-view', probe: '/vocabulary/search?scope=user&q=&mode=contains&status=all' },
+                { id: 'commands-templates', view: 'clinic-admin-commands', hash: '#/verwaltung/befehle-vorlagen', label: 'Befehle und Vorlagen', tag: 'clinic-commands-templates-view', probe: '/resources/commands' },
+                { id: 'asr-profiles', view: 'clinic-admin-asr', hash: '#/verwaltung/sprachprofile', label: 'Sprachprofile', tag: 'clinic-asr-profiles-view', probe: '/admin/clinic/training/schedule', admin: true },
+                { id: 'import', view: 'clinic-admin-import', hash: '#/verwaltung/import', label: 'Import', tag: 'clinic-import-view', probe: '/imports/intents' },
+                { id: 'devices', view: 'clinic-admin-devices', hash: '#/verwaltung/diktiergeraete', label: 'Diktiergeräte', tag: 'clinic-devices-view', probe: '/admin/clinic/devices', admin: true },
+                { id: 'jobs', view: 'clinic-admin-jobs', hash: '#/verwaltung/verarbeitung', label: 'Verarbeitung', tag: 'clinic-jobs-view', probe: '/jobs/health' },
+                { id: 'activity', view: 'clinic-admin-activity', hash: '#/verwaltung/aktivitaet', label: 'Diktatverlauf', tag: 'clinic-activity-view', probe: '/statistics/aggregates' },
             ];
             if (clinicWorklist && clinicMenu) {
                 CLINIC_ADMIN_VIEWS.forEach((entry) => { CLINIC_VIEW_HASH[entry.view] = entry.hash; });
@@ -3200,12 +3202,15 @@ document.addEventListener('DOMContentLoaded', async () => {
             const clinicAdminClient = clinicMenu ? createClinicAdminClient(() => clinicMenu.getUploadCsrfToken()) : null;
             const clinicAuthorsClient = clinicMenu ? createClinicRoutingClient(clinicWorklist.client, clinicAdminClient) : null;
             const clinicAdminUser = clinicWorklist ? { id: clinicWorklist.user.id, role: clinicWorklist.user.role, is_admin: appRootElement.dataset.clinicAdmin === "True" } : null;
+            const clinicAdminProbeAccess = JSON.parse(appRootElement.dataset.clinicAdminProbeAccess || '{}');
             let clinicAdminProbe = null;
             const probeClinicAdmin = () => {
                 if (!clinicMenu) return Promise.resolve(null);
                 if (!clinicAdminProbe) {
                     clinicAdminProbe = Promise.all(clinicAdminViews.map((entry) => {
-                        if (entry.admin && !clinicAdminUser.is_admin) return { outcome: 'permission' };
+                        if ((entry.admin && !clinicAdminUser.is_admin) || clinicAdminProbeAccess[entry.id] === false) {
+                            return { outcome: 'permission' };
+                        }
                         return (entry.admin ? clinicAdminClient : clinicWorklist.client).request(entry.probe);
                     }))
                         .then((results) => {
@@ -3219,6 +3224,11 @@ document.addEventListener('DOMContentLoaded', async () => {
                 return clinicAdminProbe;
             };
             const clinicAdminAllowed = (entry) => !!entry && !!clinicAdminAccess.value && clinicAdminAccess.value[entry.view] === true;
+            const clinicAdminTargets = computed(() => clinicAdminViews.filter(clinicAdminAllowed));
+            const openClinicAdminTarget = (id) => {
+                const target = clinicAdminTargets.value.find((entry) => entry.id === id);
+                if (target) goClinicView(target.view);
+            };
             const clinicAdminProps = (entry) => {
                 const base = { client: clinicWorklist.client, currentUser: clinicAdminUser };
                 if (entry.view === 'clinic-admin-pools') return { ...base, userClient: clinicAuthorsClient };
@@ -5553,7 +5563,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                 clinicLiveMount, openClinicLiveCorrection, openClinicMenuDictation,
                 // end V8 menu views (v8-71)
                 // V8 Verwaltung views (v8-114)
-                clinicAdminView, clinicAdminAllowed, clinicAdminAccess, clinicAdminProps
+                clinicAdminView, clinicAdminAllowed, clinicAdminAccess, clinicAdminProps, clinicAdminTargets,
+                openClinicAdminTarget, statisticsDenied: clinicMenu?.adminShell.STATISTICS_DENIED
                 // end V8 Verwaltung views (v8-114)
             };
         },
@@ -5592,6 +5603,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     // V8 menu views (v8-71)
     if (clinicMenu) {
         clinicMenu.register.forEach((register) => register(app));
+        const shell = clinicMenu.adminShell.createAdminShellComponents(Vue);
+        app.component('admin-shell', shell.AdminShell);
+        app.component('admin-page-header', shell.AdminPageHeader);
+        app.component('admin-status', shell.AdminStatus);
     }
     // end V8 menu views (v8-71)
 

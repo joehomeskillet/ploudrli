@@ -21,6 +21,7 @@
  * recognition stays local; the view never offers a cloud fallback.
  */
 
+import { adminListComponents } from './admin-list.js';
 import { createPanels } from './compose-resources.js';
 import { asrCapabilityLabel } from './asr-profiles-ui.js';
 import { createVoiceConsentController } from './voice-consent-ui.js';
@@ -413,7 +414,7 @@ const CAPABILITY_TEMPLATE = `
 <section class="panel" :class="{ 'asr-evidence': profile }" :aria-label="text.capabilityTitle" data-testid="capabilities">
   <h2>{{ text.capabilityTitle }}</h2>
   <div class="table-wrap" style="overflow-x:auto">
-  <table :aria-label="text.capabilityTitle">
+  <table class="cadm-list-table" :aria-label="text.capabilityTitle">
     <thead><tr><th scope="col">{{ text.capabilityColumns.name }}</th><th scope="col">{{ text.capabilityColumns.status }}</th></tr></thead>
     <tbody>
       <tr v-for="c in profile?.ready && !profile.error ? profile.capabilities : []" :key="c.name">
@@ -483,11 +484,8 @@ export function createSections(Vue) {
 }
 
 export const ASR_PROFILES_TEMPLATE = `
-<div class="v8-page clinic-asr-profiles-view" :class="{ 'asr-admin-layout': adminClient }">
-  <div class="pagehead">
-    <h1>${TEXT.title}</h1>
-    <div class="head-actions"></div>
-  </div>
+<div class="v8-page v8-admin-page clinic-asr-profiles-view cadm-list" data-admin-blueprint="ABP-01" :class="{ 'asr-admin-layout': adminClient }">
+  <admin-page-header title="${TEXT.title}"></admin-page-header>
   <p v-if="state.denied" role="alert" class="note burgundy" data-testid="denied">${TEXT.denied}</p>
   <template v-else>
     <div class="asr-panels">
@@ -511,6 +509,7 @@ export const AsrProfilesView = {
         currentUser: { type: Object, default: null },
         vue: { type: Object, default: null },
     },
+    components: adminListComponents(globalThis.Vue || {}),
     template: ASR_PROFILES_TEMPLATE,
     setup(props) {
         const Vue = props.vue || globalThis.Vue;

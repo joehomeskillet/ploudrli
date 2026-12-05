@@ -18,12 +18,13 @@
  * rules and default staff pool, resource references per pool, device mapping (P09).
  */
 
+import { adminListComponents, useAdminFormDialog } from './admin-list.js';
 import { createAccountsAdmin } from './accounts-ui.js';
 import { createPoolsComponent, createPoolsStore } from './pools-ui.js';
 import { surfaceFor } from './tokens.js';
 
 export const LABELS = Object.freeze({
-    title: 'Diktierende und Autorenpools',
+    title: 'Diktierende',
     reload: 'Aktualisieren',
     retry: 'Erneut versuchen',
     loading: 'Diktierende werden geladen.',
@@ -57,7 +58,9 @@ export const LABELS = Object.freeze({
     openPool: 'Zum Autorenpool:',
     createTitle: 'Autorenpool anlegen',
     createName: 'Name des neuen Autorenpools',
-    createAction: 'Anlegen',
+    createAction: 'Autorenpool anlegen',
+    cancel: 'Abbrechen',
+    poolMembers: 'Poolmitglieder verwalten',
     nameRequired: 'Bitte einen Namen eingeben.',
     created: 'Autorenpool angelegt:',
     nameTaken: 'Dieser Name ist bereits vergeben.',
@@ -307,35 +310,41 @@ export function statusStyle(kind) {
     return style(kind);
 }
 
-// Line icons of the V8 prototype icon set; decorative, the buttons carry the labels.
-
 export const AUTHORS_TEMPLATE = `
-<section class="clinic-authors-view v8-page v8-admin-page" data-testid="clinic-authors-view" aria-labelledby="authors-title">
-  <div class="pagehead">
-    <h1 id="authors-title">{{ labels.title }}</h1>
-    <div class="head-actions">
-      <button type="button" :disabled="state.status === 'loading'" @click="controller.load()">{{ labels.reload }}</button>
-    </div>
-  </div>
+<section class="clinic-authors-view v8-page v8-admin-page cadm-list" data-admin-blueprint="ABP-01" data-testid="clinic-authors-view" aria-labelledby="authors-title">
+  <admin-page-header :title="labels.title" title-id="authors-title">
+    <template #actions>
+      <button v-if="state.status === 'ready'" type="button" class="btn btn--primary"
+        aria-haspopup="dialog" aria-controls="authors-create" @click="openCreate()">{{ labels.createAction }}</button>
+      <button type="button" class="btn btn--ghost" :disabled="state.status === 'loading'" @click="controller.load()">{{ labels.reload }}</button>
+    </template>
+  </admin-page-header>
   <p v-if="state.status === 'loading'" role="status" aria-live="polite" class="hint">{{ labels.loading }}</p>
   <p v-if="state.status === 'denied'" role="alert" class="note burgundy">{{ state.message }}</p>
   <p v-if="state.status === 'error'" role="alert" class="note burgundy">{{ state.message }}
     <button type="button" class="small" @click="controller.retry()">{{ labels.retry }}</button></p>
   <template v-if="state.status === 'ready'">
-    <section class="cadm-section mb-4" data-testid="author-pool-create" :aria-label="labels.createTitle">
-      <form class="filterbar" @submit.prevent="controller.createPool()">
-        <div class="field search">
-          <label for="authors-create-name">{{ labels.createName }}</label>
-          <input id="authors-create-name" type="text" autocomplete="off" v-model="state.createName" :aria-invalid="state.createFailed && !!state.createMessage ? 'true' : 'false'" aria-describedby="authors-create-message">
+    <dialog id="authors-create" ref="createDialog" class="clinic-dialog" data-testid="author-pool-create" aria-labelledby="authors-create-title" @cancel.prevent="cancelCreate()" @keydown.stop>
+      <form v-if="showCreate" @submit.prevent="submitCreate()">
+        <header class="clinic-dialog__head"><div class="clinic-dialog__titles"><h2 id="authors-create-title" class="clinic-dialog__title">{{ labels.createTitle }}</h2></div></header>
+        <div class="clinic-dialog__body">
+          <div class="clinic-dialog__field">
+            <label for="authors-create-name">{{ labels.createName }}</label>
+            <input id="authors-create-name" ref="createName" type="text" autocomplete="off" v-model="state.createName" :aria-invalid="state.createFailed && !!state.createMessage ? 'true' : 'false'" aria-describedby="authors-create-message">
+          </div>
+          <p id="authors-create-message" data-testid="author-pool-create-message" :role="state.createFailed ? 'alert' : 'status'" aria-live="polite" :class="state.createFailed ? 'clinic-dialog__error' : 'hint'" v-if="state.createMessage">{{ state.createMessage }}</p>
         </div>
-        <button type="submit" class="primary" :disabled="state.createBusy">{{ labels.createAction }}</button>
+        <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+          <button type="button" class="button" @click="cancelCreate()">{{ labels.cancel }}</button>
+          <button type="submit" class="button accent" :disabled="state.createBusy">{{ labels.createAction }}</button>
+        </div></footer>
       </form>
-      <p id="authors-create-message" data-testid="author-pool-create-message" :role="state.createFailed ? 'alert' : 'status'" aria-live="polite" :class="state.createFailed ? 'note burgundy' : 'hint'" v-if="state.createMessage">{{ state.createMessage }}</p>
-    </section>
+    </dialog>
+    <p v-if="!showCreate && state.createMessage" id="authors-create-message" data-testid="author-pool-create-message" :role="state.createFailed ? 'alert' : 'status'" aria-live="polite" :class="state.createFailed ? 'note burgundy' : 'hint'">{{ state.createMessage }}</p>
     <section class="cadm-section" :aria-label="labels.list">
       <p v-if="!state.rows.length" role="status" aria-live="polite" class="empty">{{ labels.empty }}</p>
       <template v-else>
-        <div class="filterbar">
+        <div class="filterbar cadm-list-filters">
           <div class="field search">
             <label for="authors-search">{{ labels.search }}</label>
             <input id="authors-search" type="search" autocomplete="off" :placeholder="labels.searchPlaceholder" v-model="state.query">
@@ -347,12 +356,12 @@ export const AUTHORS_TEMPLATE = `
               <option v-for="p in controller.poolOptions()" :key="p.id" :value="String(p.id)">{{ p.name }}</option>
             </select>
           </div>
-          <span class="tool-wrap"><button type="button" class="icon-button" :aria-label="labels.resetFilter" :title="labels.resetFilter" @click="controller.resetFilter()"><svg class="ui-icon" data-clinic-icon="clear-filter" aria-hidden="true" focusable="false"></svg></button></span>
+          <button type="button" class="btn btn--ghost" @click="controller.resetFilter()">{{ labels.resetFilter }}</button>
         </div>
         <p class="result-count" aria-live="polite">{{ controller.visible().length }} von {{ state.rows.length }} {{ labels.list }}</p>
-        <p v-if="!controller.visible().length" class="empty">{{ labels.filterEmpty }}</p>
+        <admin-list-state v-if="!controller.visible().length" state="no-results" :text="labels.filterEmpty"></admin-list-state>
         <div v-else class="table-wrap cadm-tablewrap--stack authors-table-wrap" role="region" :aria-label="labels.list" tabindex="0">
-          <table class="cadm-table--stack" role="table" :aria-label="labels.list">
+          <table class="cadm-table--stack cadm-list-table" role="table" :aria-label="labels.list">
             <thead role="rowgroup"><tr role="row">
               <th scope="col" role="columnheader">{{ labels.columns.name }}</th><th scope="col" role="columnheader">{{ labels.columns.authorPools }}</th>
               <th scope="col" role="columnheader">{{ labels.columns.staffPools }}</th><th scope="col" role="columnheader">{{ labels.columns.role }}</th>
@@ -422,7 +431,7 @@ export const AUTHORS_TEMPLATE = `
     <p v-if="state.assignMessage" data-testid="author-pool-assign-message" :role="state.assignFailed ? 'alert' : 'status'" aria-live="polite" :class="state.assignFailed ? 'note burgundy' : 'hint'">{{ state.assignMessage }}</p>
     <p v-if="state.linkMessage" data-testid="author-pool-link-message" :role="state.linkFailed ? 'alert' : 'status'" aria-live="polite" :class="state.linkFailed ? 'note burgundy' : 'hint'">{{ state.linkMessage }}</p>
     <details class="mt-4" aria-labelledby="authors-pools">
-      <summary id="authors-pools" class="button !min-h-12">Weitere Einstellungen</summary>
+      <summary id="authors-pools" class="button !min-h-12">{{ labels.poolMembers }}</summary>
       <p class="hint">{{ labels.ruleMultiPool }}</p>
       <component :is="poolsComponent" :key="state.epoch"></component>
     </details>
@@ -436,6 +445,7 @@ export const AuthorsView = {
         currentUser: { type: Object, default: null },
         vue: { type: Object, default: null },
     },
+    components: adminListComponents(globalThis.Vue || {}),
     template: AUTHORS_TEMPLATE,
     setup(props) {
         const Vue = props.vue || globalThis.Vue;
@@ -447,8 +457,23 @@ export const AuthorsView = {
             heading.focus();
         }
         Vue.onMounted(() => controller.load());
+        const showCreate = Vue.ref(false);
+        const createDialog = useAdminFormDialog(Vue, () => showCreate.value, () => cancelCreate());
+        function cancelCreate() {
+            showCreate.value = false;
+            controller.state.createMessage = '';
+            controller.state.createName = '';
+        }
+        function openCreate() {
+            controller.state.createMessage = '';
+            showCreate.value = true;
+        }
+        async function submitCreate() {
+            if (await controller.createPool()) showCreate.value = false;
+        }
         return {
-            state: controller.state, controller, labels: LABELS, poolsComponent, openPoolCard,
+            createDialog: createDialog.dialog, cancelCreate: createDialog.cancel, submitCreate, openCreate,
+            state: controller.state, controller, labels: LABELS, poolsComponent, openPoolCard, showCreate,
             errorStyle: style('error'), surfaceStyle,
         };
     },

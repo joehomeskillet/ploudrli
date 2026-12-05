@@ -294,18 +294,27 @@ def _expand_admin_nav(page) -> None:
         toggle.click()
 
 
+def _open_admin_group(page, label: str) -> None:
+    """Admin-Shell (AWP-03): die Bereiche sind aufklappbar; öffnet den genannten Bereich, falls er zu ist."""
+    summary = page.get_by_role("navigation", name="Verwaltung", exact=True).locator("summary", has_text=label)
+    summary.wait_for(state="visible", timeout=SHOW_TIMEOUT_MS)
+    if summary.evaluate("el => !el.parentElement.open"):
+        summary.click()
+
+
 def _show_admin_accounts(page, base: str) -> None:
     _open_admin(page, base)
     # Keep the former Abnahme check, then prove the actual P12 accounts page.
     _expand_admin_nav(page)
+    _open_admin_group(page, "Diktat & Workflow")
     page.get_by_role("navigation", name="Verwaltung", exact=True).get_by_role(
-        "button", name="Abnahme", exact=True).click()
+        "button", name="Abnahme je Diktat", exact=True).click()
     page.locator("#acc-title").wait_for(state="visible", timeout=SHOW_TIMEOUT_MS)
     _expand_admin_nav(page)
     page.get_by_role("navigation", name="Verwaltung", exact=True).get_by_role(
         "button", name="Benutzer", exact=True).click()
     view = page.get_by_test_id("clinic-users-view")
-    expect(view.get_by_role("heading", name="Benutzer und Rollen", exact=True)).to_be_visible()
+    expect(view.get_by_role("heading", name="Benutzer", exact=True)).to_be_visible()
     expect(view.get_by_role("table")).to_contain_text("author-v860")
 
 
@@ -353,8 +362,8 @@ PAGES: tuple[PageEntry, ...] = (
     PageEntry("P08", "Archiv", "archive", ("author",), navigation.show_archive),
     PageEntry("P09", "Dateien und Geräteimport", "import", ("admin",), navigation.show_import),
     PageEntry("P10", "Sekretariate", "admin/pools", ("admin",), _show_admin_pools),
-    PageEntry("P11", "Diktierende und Autorenpools", "admin/authors", ("admin",), navigation.show_authors),
-    PageEntry("P12", "Benutzer und Rollen", "admin/accounts", ("admin",), _show_admin_accounts),
+    PageEntry("P11", "Diktierende", "admin/authors", ("admin",), navigation.show_authors),
+    PageEntry("P12", "Benutzer", "admin/accounts", ("admin",), _show_admin_accounts),
     PageEntry("P13", "Wortschatz", "resources", ("author", "typist", "lead", "admin"), navigation.show_vocabulary),
     PageEntry("P14", "Sprachbefehle und Vorlagen", "admin/commands", ("author",), navigation.show_commands),
     PageEntry("P15", "ASR und Sprachprofile", "admin/asr", ("admin",), navigation.show_asr),

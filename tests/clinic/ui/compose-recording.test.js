@@ -212,6 +212,30 @@ describe('post-recording review and mobile delivery', () => {
         await c.dispose();
     });
 
+    // Persona b9: the same secretariat name before and after the automatic send.
+    it.each([['all_eligible', 'Sekretariat Bern'], ['staff_pool', 'Alle berechtigten Schreibkräfte']])(
+        'names the destination of a %s send consistently', async (mode, shown) => {
+        const send = vi.fn(() => ({ outcome: 'ok', data: {
+            dictation_id: 'report', status: 'zu_schreiben',
+            routing_target: { mode, label: 'Alle berechtigten Schreibkräfte (Mira, Noah)' },
+        } }));
+        const client = reportClient({ defaultLabel: 'Alle berechtigten Schreibkräfte', defaultVersion: 0, send });
+        const rec = recorder(async () => ({ dictation_id: 'report', recording_type: 'bericht' }));
+        const { c } = make({ recorder: rec, options: {
+            client, draftMetadata: true, inlineReview: true, isPhone: () => true, preflightOnMount: true,
+            fetchPreflight: async () => ({ ok: true, json: async () => ({
+                routable: true, pool_route: { names: ['Sekretariat Bern'], version: 0 },
+            }) }),
+        } });
+        try {
+            await c.checkRouting();
+            await toReview(c);
+            expect(c.model()).toMatchObject({ phase: 'submitted', destinationName: shown });
+        } finally {
+            await c.dispose();
+        }
+    });
+
     // Q-PHONE-FALLBACK (owner 2026-11-30): no stored default, the phone sends to the author-pool route.
     it('sends a phone report without a stored default to the pool route shown at the start', async () => {
         const send = vi.fn(() => ({ outcome: 'ok', data: {

@@ -152,7 +152,7 @@ def test_browser_login_resources_load_and_add_entry(live_server):
             assert view.get_by_role("tab", name="Vokabular").get_attribute("aria-selected") == "true"
             view.get_by_text("Eigene Liste").first.wait_for(state="visible", timeout=20000)
             view.get_by_text("Keine Einträge").wait_for(state="visible", timeout=20000)
-            view.locator('summary').get_by_text('Weitere Einstellungen', exact=True).click()
+            view.locator('summary').get_by_text('Import und Export', exact=True).click()
             page.fill("#voc-import", WORD)
             view.get_by_role("button", name="Wortliste importieren").click()
             view.get_by_role("cell", name=WORD, exact=True).wait_for(state="visible", timeout=20000)

@@ -10,7 +10,8 @@
     "test:design": "vitest run --config tests/design/vitest.config.mjs",
     "design:lint": "node scripts/design/design-lint.mjs",
     "design:tokens": "node scripts/design/design-tokens.mjs",
-    "design:audit": "venv/bin/python scripts/design/design_audit.py"
+    "design:audit": "venv/bin/python scripts/design/design_audit.py",
+    "design:admin": "venv/bin/python scripts/design/admin/verify_admin_blueprints.py --registry docs/design/admin/ADMIN_REGISTRY.json --source-root . --phase contract"
   },
   "devDependencies": {
     "@vitest/coverage-v8": "^2.1.9",

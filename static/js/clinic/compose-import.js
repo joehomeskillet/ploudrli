@@ -19,6 +19,8 @@
  * The agent HTTP routes belong to package v8-13.
  */
 
+import { AdminPageHeader } from './admin-shell.js';
+import { useAdminFormDialog } from './admin-list.js';
 import { surfaceFor } from './tokens.js';
 import { ImportSourceRouting } from './import-source-routing.js';
 
@@ -311,7 +313,10 @@ export function createImportController(deps) {
         const res = await client.request(ENDPOINTS.intents);
         if (disposed) return res;
         if (res.outcome === 'ok') { state.intents = rows(res); state.intentsError = null; }
-        else state.intentsError = res.outcome === 'permission' ? TEXT.denied : TEXT.listFailed;
+        else if (res.outcome === 'permission') { state.intents = []; state.intentsError = TEXT.denied; }
+        else state.intentsError = state.intents.length
+            ? TEXT.listFailed + ' Angezeigt ist der letzte geladene Stand; er ist möglicherweise veraltet.'
+            : TEXT.listFailed;
         return res;
     }
 
@@ -330,7 +335,10 @@ export function createImportController(deps) {
                 state.unassigned = [];
             }
         }
-        else state.inventoryError = res.outcome === 'permission' ? TEXT.denied : TEXT.inventoryFailed;
+        else if (res.outcome === 'permission') { state.inventory = []; state.inventoryError = TEXT.denied; }
+        else state.inventoryError = state.inventory.length
+            ? TEXT.inventoryFailed + ' Angezeigt ist der letzte geladene Stand; er ist möglicherweise veraltet.'
+            : TEXT.inventoryFailed;
         return res;
     }
 
@@ -340,6 +348,8 @@ export function createImportController(deps) {
         if (res.outcome === 'ok' && Array.isArray(res.data?.catalog) && Array.isArray(res.data?.items)) {
             state.firmware = { catalog: res.data.catalog, reports: res.data.items };
             state.firmwareError = null;
+        } else if (res.outcome !== 'permission' && state.firmware) {
+            state.firmwareError = TEXT.firmwareFailed + ' Angezeigt ist der letzte geladene Stand; er ist möglicherweise veraltet.';
         } else {
             state.firmware = null;
             state.firmwareError = res.outcome === 'permission' ? TEXT.denied : TEXT.firmwareFailed;
@@ -360,9 +370,11 @@ export function createImportController(deps) {
         if (!state.canManageAgents) return;
         const res = await client.request(ENDPOINTS.agents);
         if (disposed) return;
-        state.agents = res.outcome === 'ok' ? rows(res) : [];
-        state.agentsError = res.outcome === 'ok' ? null : 'Die Importstationen konnten nicht geladen werden.';
-        if (res.outcome === 'permission') revokeAgentAccess();
+        if (res.outcome === 'permission') { revokeAgentAccess(); return; }
+        if (res.outcome === 'ok') { state.agents = rows(res); state.agentsError = null; return; }
+        state.agentsError = state.agents.length
+            ? 'Die Importstationen konnten nicht geladen werden. Angezeigt ist der letzte Stand; er ist möglicherweise veraltet.'
+            : 'Die Importstationen konnten nicht geladen werden.';
     }
 
     function revokeAgentAccess() {
@@ -665,6 +677,17 @@ export function createImportController(deps) {
         isBusy: (action, id) => Boolean(state.busy[action + ':' + id]),
         retryable: (row) => RETRYABLE.has(String(row && row.status).toUpperCase()),
         statusView, completionView, firmwareStatusView, text: TEXT, size: formatSize, when: formatWhen,
+        importStatus() {
+            const failed = Boolean(state.devicesError || state.intentsError || state.inventoryError || state.firmwareError || state.agentsError);
+            const known = Boolean(state.lastReport || state.inventoryLoaded || state.intents.length
+                || state.agents.length || (state.firmware && (state.firmware.catalog.length || state.firmware.reports.length)));
+            if (state.loading && !known && !failed) return { kind: 'info', label: 'Wird geprüft' };
+            if (failed && !known) return { kind: 'danger', label: 'Fehler' };
+            if (failed && known) return { kind: 'warn', label: 'Eingeschränkt' };
+            if (known) return { kind: 'info', label: 'Verfügbar' };
+            if (!state.loading && state.deviceCount === 0 && state.inventoryLoaded) return { kind: 'info', label: 'Keine Meldungen' };
+            return { kind: 'warn', label: 'Status unbekannt' };
+        },
         get olderFirmwareCount() { return countOlderDevices(state.firmware && state.firmware.reports); },
         get olderFirmwareLabel() { return olderDeviceLabel(this.olderFirmwareCount); },
         get isAdmin() { return isImportAdmin(user); },
@@ -673,12 +696,12 @@ export function createImportController(deps) {
 
 export const IMPORT_TEMPLATE = `
 <section class="${V8_PAGE} clinic-import-view" data-testid="clinic-import-view" aria-labelledby="civ-title">
-  <div class="pagehead">
-    <h1 id="civ-title">{{ c.text.title }}</h1>
-    <div class="head-actions">
-      <button type="button" data-testid="reload" class="min-h-12" :disabled="c.state.loading || c.state.sending || c.state.agentBusy || c.isAssigning()" @click="c.load()">{{ c.text.refresh }}</button>
-    </div>
-  </div>
+  <admin-page-header :title="c.text.title" title-id="civ-title">
+    <template #actions>
+      <button type="button" data-testid="reload" class="btn btn--ghost" :disabled="c.state.loading || c.state.sending || c.state.agentBusy || c.isAssigning()" @click="c.load()">{{ c.text.refresh }}</button>
+    </template>
+  </admin-page-header>
+  <p class="cadm-availability" data-testid="import-availability"><span class="cadm-availability__label">Status</span> <strong class="cadm-availability__state" :data-kind="c.importStatus().kind">{{ c.importStatus().label }}</strong></p>
   <p v-if="c.state.notice === c.text.retryFailed" class="note" role="status" data-testid="notice">{{ c.state.notice }}</p>
   <p v-if="c.state.loading" class="result-count" role="status" aria-live="polite">{{ c.text.loading }}</p>
 
@@ -686,6 +709,7 @@ export const IMPORT_TEMPLATE = `
     <section class="panel" aria-labelledby="civ-devices">
       <h2 id="civ-devices">Diktiergeräte <span v-if="c.state.deviceCount !== null" class="count-pill" data-testid="device-count">{{ c.state.deviceCount }}</span></h2>
       <p v-if="c.state.devicesError" class="note warning" role="alert">{{ c.state.devicesError }}</p>
+      <p v-if="c.state.devicesError && !c.state.devices.length" class="hint" data-testid="devices-unknown">Datenstand unbekannt. Es wird keine leere Liste angezeigt.</p>
       <template v-else-if="!c.state.loading">
         <p v-if="!c.state.lastReport" class="empty">{{ c.text.devicesEmpty }}</p>
         <p v-else class="hint">Zuletzt gemeldet: {{ c.when(c.state.lastReport) }}. Keine Live-Anzeige.</p>
@@ -720,7 +744,7 @@ export const IMPORT_TEMPLATE = `
     <section v-if="c.state.canManageAgents || c.state.agentsError" class="panel" aria-labelledby="civ-agents">
       <h2 id="civ-agents">Importstationen</h2>
       <p v-if="c.state.agentsError" class="note warning" role="alert">{{ c.state.agentsError }}</p>
-      <p v-if="c.state.agentError && c.state.canManageAgents" class="note warning" role="alert">{{ c.state.agentError }}</p>
+      <p v-if="c.state.agentError && c.state.canManageAgents && !c.state.enrollmentOpen" class="note warning" role="alert">{{ c.state.agentError }}</p>
       <p v-if="c.state.agentNotice && c.state.canManageAgents" class="note" role="status">{{ c.state.agentNotice }}</p>
       <template v-if="c.state.canManageAgents">
         <p v-if="!c.state.loading && !c.state.agentsError && !c.state.agents.length" class="empty">Keine Importstation registriert.</p>
@@ -745,14 +769,8 @@ export const IMPORT_TEMPLATE = `
           <button type="button" class="min-h-12 mt-2" @click="c.hideEnrollment()">Schlüssel gesichert, ausblenden</button>
         </div>
         <template v-else>
-          <button type="button" class="${AGENT_BUTTON}" :aria-controls="c.state.enrollmentOpen ? 'civ-enroll' : null" :aria-expanded="c.state.enrollmentOpen"
-                  :disabled="c.state.agentBusy || c.state.loading" @click="c.state.enrollmentOpen = !c.state.enrollmentOpen">{{ c.state.enrollmentOpen ? 'Abbrechen' : 'Importstation registrieren' }}</button>
-          <form v-if="c.state.enrollmentOpen" id="civ-enroll" class="grid gap-3 mt-3 sm:max-w-lg" autocomplete="off" @submit.prevent="c.registerAgent($event)">
-            <label>Name der Station <input class="${CONTROL}" name="display_name" type="text" required maxlength="120"></label>
-            <label>Kennungen der erlaubten Quellen (durch Leerzeichen getrennt) <input class="${CONTROL}" name="allowed_sources" type="text" required></label>
-            <label>Fingerabdruck des Stationszertifikats <input class="${CONTROL}" name="credential_fingerprint" type="text" required></label>
-            <button type="submit" class="primary ${AGENT_BUTTON} justify-self-start" :disabled="c.state.agentBusy || c.state.loading">Station registrieren</button>
-          </form>
+          <button type="button" class="${AGENT_BUTTON}" aria-haspopup="dialog" aria-controls="civ-enroll"
+                  :disabled="c.state.agentBusy || c.state.loading" @click="c.state.enrollmentOpen = true">Importstation registrieren</button>
         </template>
       </template>
     </section>
@@ -760,8 +778,9 @@ export const IMPORT_TEMPLATE = `
     <section class="panel" aria-labelledby="civ-list">
       <h2 id="civ-list">{{ c.text.list }} (<span data-testid="intent-count">{{ c.state.intents.length }}</span>)</h2>
       <p v-if="c.state.intentsError" class="note warning" role="alert" data-testid="intents-error">{{ c.state.intentsError }}</p>
-      <p v-else-if="!c.state.intents.length" class="empty" data-testid="intents-empty">{{ c.text.listEmpty }}</p>
-      <div v-else class="table-wrap">
+      <p v-if="!c.state.intents.length && !c.state.intentsError" class="empty" data-testid="intents-empty">{{ c.text.listEmpty }}</p>
+      <p v-else-if="!c.state.intents.length" class="hint" data-testid="intents-unknown">Datenstand unbekannt. Es wird keine leere Liste angezeigt.</p>
+      <div v-if="c.state.intents.length" class="table-wrap">
         <table aria-label="Importaufträge" data-testid="intent-list">
           <thead><tr><th scope="col">{{ c.text.colSource }}</th><th scope="col">{{ c.text.colFiles }}</th><th scope="col">{{ c.text.colStatus }}</th><th scope="col">{{ c.text.colCreated }}</th><th scope="col" :aria-label="c.text.colAction"></th></tr></thead>
           <tbody>
@@ -786,8 +805,9 @@ export const IMPORT_TEMPLATE = `
          data-testid="cleanup-notice">{{ c.state.cleanupNotice }}</p>
       <p v-if="c.state.instructionAudio === 'unsupported'" class="note" data-testid="instruction-unsupported">{{ c.text.instructionUnsupported }}</p>
       <p v-if="c.state.inventoryError" class="note warning" role="alert" data-testid="inventory-error">{{ c.state.inventoryError }}</p>
-      <p v-else-if="!c.state.inventory.length" class="empty" data-testid="inventory-empty">{{ c.text.inventoryEmpty }}</p>
-      <template v-else>
+      <p v-if="!c.state.inventory.length && !c.state.inventoryError" class="empty" data-testid="inventory-empty">{{ c.text.inventoryEmpty }}</p>
+      <p v-else-if="!c.state.inventory.length" class="hint" data-testid="inventory-unknown">Datenstand unbekannt. Es wird keine leere Liste angezeigt.</p>
+      <template v-if="c.state.inventory.length">
       <div class="table-wrap focus-visible:outline-ui-text" role="region" aria-labelledby="civ-inv" tabindex="0">
         <table aria-labelledby="civ-inv" data-testid="inventory-list">
           <thead><tr><th scope="col">Datei</th><th scope="col">Aufnahmeende</th><th scope="col">Quelle</th><th scope="col">Grösse</th><th scope="col">Aufnahmedatum</th><th scope="col">Dateistand</th></tr></thead>
@@ -857,6 +877,47 @@ export const IMPORT_TEMPLATE = `
       </template>
     </section>
 
+    <dialog id="civ-assign" ref="assignDialog" class="clinic-dialog" aria-labelledby="civ-assign-title" @cancel.prevent="cancelAssignDialog()">
+      <form v-if="pendingItem" @submit.prevent>
+        <header class="clinic-dialog__head"><div class="clinic-dialog__titles"><h2 class="clinic-dialog__title" id="civ-assign-title">{{ c.text.assign }}</h2><p class="clinic-dialog__subtitle">{{ pendingItem.relative_path }}</p></div></header>
+        <div class="clinic-dialog__body">
+          <p v-if="c.state.notice === c.text.assignFailed" class="clinic-dialog__error" role="alert">{{ c.state.notice }}</p>
+          <p v-if="c.state.candidatesError" class="clinic-dialog__error" role="alert">{{ c.text.candidatesFailed }}</p>
+          <div v-else class="clinic-dialog__field"><label for="civ-assign-target">{{ c.text.assignmentTarget }}</label>
+            <select id="civ-assign-target" v-model="c.state.target" :disabled="!c.state.candidates?.length || c.isAssigning()">
+              <option :value="null" disabled>{{ c.state.candidates === null ? c.text.loading : c.state.candidates.length ? c.text.chooseTarget : c.text.noTargets }}</option>
+              <option v-for="target in c.state.candidates" :key="target.target_author_user_id + ':' + target.target_pool_id" :value="target">{{ target.author_name }} ({{ target.pool_name }})</option>
+            </select>
+          </div>
+          <div v-if="c.state.candidates?.length">
+            <button type="button" class="button" :disabled="!!c.state.hint || c.isAssigning()" @click="c.loadSuggestion(pendingItem.id)">{{ c.text.requestHint }}</button>
+            <div v-if="c.state.hint" class="hint mt-2 break-words" role="status">{{ c.state.hint.message }} {{ c.state.hint.names.join(', ') }}</div>
+          </div>
+        </div>
+        <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+          <button type="button" class="button" :disabled="c.isAssigning()" @click="cancelAssignDialog()">{{ c.text.cancel }}</button>
+          <button type="button" class="button accent" data-testid="confirm-assign" :disabled="c.isAssigning() || !c.state.target"
+                  @click="c.confirmAssign(pendingItem.id, c.state.target, pendingItem.snapshot_version)">{{ c.text.confirm }}</button>
+        </div></footer>
+      </form>
+    </dialog>
+
+    <dialog id="civ-enroll" ref="enrollDialog" class="clinic-dialog" aria-labelledby="civ-enroll-title" @cancel.prevent="cancelEnroll()">
+      <form v-if="c.state.enrollmentOpen" autocomplete="off" @submit.prevent="c.registerAgent($event)">
+        <header class="clinic-dialog__head"><div class="clinic-dialog__titles"><h2 class="clinic-dialog__title" id="civ-enroll-title">Importstation registrieren</h2></div></header>
+        <div class="clinic-dialog__body">
+          <p v-if="c.state.agentError" class="clinic-dialog__error" role="alert">{{ c.state.agentError }}</p>
+          <div class="clinic-dialog__field"><label for="civ-enroll-name">Name der Station</label><input id="civ-enroll-name" name="display_name" type="text" required maxlength="120"></div>
+          <div class="clinic-dialog__field"><label for="civ-enroll-sources">Kennungen der erlaubten Quellen (durch Leerzeichen getrennt)</label><input id="civ-enroll-sources" name="allowed_sources" type="text" required></div>
+          <div class="clinic-dialog__field"><label for="civ-enroll-fingerprint">Fingerabdruck des Stationszertifikats</label><input id="civ-enroll-fingerprint" name="credential_fingerprint" type="text" required></div>
+        </div>
+        <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+          <button type="button" class="button" :disabled="c.state.agentBusy" @click="cancelEnroll()">Abbrechen</button>
+          <button type="submit" class="button accent" :disabled="c.state.agentBusy || c.state.loading">Station registrieren</button>
+        </div></footer>
+      </form>
+    </dialog>
+
     <dialog id="civ-cleanup" ref="cleanupDialog" class="clinic-dialog" aria-labelledby="civ-cleanup-title"
             aria-describedby="civ-cleanup-hint" @cancel.prevent="closeCleanup">
       <header class="clinic-dialog__head"><div class="clinic-dialog__titles"><h2 class="clinic-dialog__title" id="civ-cleanup-title">{{ c.text.cleanupTitle }}</h2></div></header>
@@ -882,8 +943,9 @@ export const IMPORT_TEMPLATE = `
       </template>
       <p class="note warning" data-testid="firmware-blocked">{{ c.text.firmwareBlocked }}</p>
       <p v-if="c.state.loading" class="hint">{{ c.text.loading }}</p>
-      <p v-else-if="c.state.firmwareError" class="note warning" role="alert">{{ c.state.firmwareError }}</p>
-      <template v-else-if="c.state.firmware">
+      <p v-if="c.state.firmwareError" class="note warning" role="alert">{{ c.state.firmwareError }}</p>
+      <p v-if="!c.state.loading && c.state.firmwareError && !c.state.firmware" class="hint" data-testid="firmware-unknown">Datenstand unbekannt. Es wird keine leere Liste angezeigt.</p>
+      <template v-if="!c.state.loading && c.state.firmware">
         <h3 id="civ-firmware-catalog" class="mt-4">{{ c.text.firmwareCatalog }}</h3>
         <p v-if="!c.state.firmware.catalog.length" class="empty" data-testid="firmware-catalog-empty">{{ c.text.firmwareCatalogEmpty }}</p>
         <div v-else class="table-wrap">
@@ -939,35 +1001,9 @@ export const IMPORT_TEMPLATE = `
               <tr data-unassigned :data-id="item.id">
                 <td><strong>{{ item.relative_path }}</strong><small>{{ item.source_id }}</small></td>
                 <td>
-                  <button type="button" class="min-h-12" data-testid="assign"
-                          :aria-label="(c.state.pending === item.id ? c.text.closePicker : c.text.assign) + ': ' + item.relative_path"
-                          :aria-expanded="c.state.pending === item.id" :disabled="c.isAssigning()"
-                          @click="c.state.pending === item.id ? c.cancelAssign() : c.askAssign(item.id) && c.loadCandidates(item.id)">{{ c.state.pending === item.id ? c.text.closePicker : c.text.assign }}</button>
-                </td>
-              </tr>
-              <tr v-if="c.state.pending === item.id">
-                <td colspan="2">
-                  <div class="space-y-3 whitespace-normal">
-                    <p v-if="c.state.notice === c.text.assignFailed" class="note warning" role="alert">{{ c.state.notice }}</p>
-                    <p v-if="c.state.candidatesError" class="note warning" role="alert">{{ c.text.candidatesFailed }}</p>
-                    <label v-else class="block max-w-md font-semibold">{{ c.text.assignmentTarget }}
-                      <select v-model="c.state.target" :disabled="!c.state.candidates?.length || c.isAssigning()" class="mt-1 block min-h-12 min-w-0 max-w-full !border-ui-text-muted font-normal">
-                        <option :value="null" disabled>{{ c.state.candidates === null ? c.text.loading : c.state.candidates.length ? c.text.chooseTarget : c.text.noTargets }}</option>
-                        <option v-for="target in c.state.candidates" :key="target.target_author_user_id + ':' + target.target_pool_id" :value="target">{{ target.author_name }} ({{ target.pool_name }})</option>
-                      </select>
-                    </label>
-                    <div v-if="c.state.candidates?.length">
-                      <button type="button" class="min-h-12" :disabled="!!c.state.hint || c.isAssigning()" @click="c.loadSuggestion(item.id)">{{ c.text.requestHint }}</button>
-                      <div v-if="c.state.hint" class="hint mt-2 break-words" role="status">
-                        {{ c.state.hint.message }} {{ c.state.hint.names.join(', ') }}
-                      </div>
-                    </div>
-                    <div class="actions">
-                      <button type="button" class="primary min-h-12" data-testid="confirm-assign" :disabled="c.isAssigning() || !c.state.target"
-                              @click="c.confirmAssign(item.id, c.state.target, item.snapshot_version)">{{ c.text.confirm }}</button>
-                      <button type="button" class="min-h-12" :disabled="c.isAssigning()" @click="c.cancelAssign()">{{ c.text.cancel }}</button>
-                    </div>
-                  </div>
+                  <button type="button" class="min-h-12" data-testid="assign" aria-haspopup="dialog" aria-controls="civ-assign"
+                          :aria-label="c.text.assign + ': ' + item.relative_path" :disabled="c.isAssigning()"
+                          @click="c.askAssign(item.id) && c.loadCandidates(item.id)">{{ c.text.assign }}</button>
                 </td>
               </tr>
             </template>
@@ -980,7 +1016,7 @@ export const IMPORT_TEMPLATE = `
 
 export const ImportView = {
     name: 'ClinicImportView',
-    components: { ImportSourceRouting },
+    components: { ImportSourceRouting, AdminPageHeader },
     props: {
         client: { type: Object, required: true },
         currentUser: { type: Object, required: true },
@@ -1002,8 +1038,12 @@ export const ImportView = {
         async function submitCleanup() {
             if (await c.confirmCleanup()) cleanupDialog.value.close();
         }
+        const { dialog: enrollDialog, cancel: cancelEnroll } = useAdminFormDialog(V, () => c.state.enrollmentOpen,
+            () => { if (!c.state.agentBusy) c.state.enrollmentOpen = false; });
+        const pendingItem = V.computed(() => c.state.pending == null ? null : c.state.unassigned.find((item) => String(item.id) === c.state.pending) || null);
+        const { dialog: assignDialog, cancel: cancelAssignDialog } = useAdminFormDialog(V, () => pendingItem.value !== null, () => c.cancelAssign());
         const canConfigureBackup = V.computed(() => isImportAdmin(props.currentUser));
-        return { c, canConfigureBackup, cleanupDialog, openCleanup, closeCleanup, submitCleanup };
+        return { c, canConfigureBackup, cleanupDialog, openCleanup, closeCleanup, submitCleanup, enrollDialog, cancelEnroll, pendingItem, assignDialog, cancelAssignDialog };
     },
     template: IMPORT_TEMPLATE,
 };

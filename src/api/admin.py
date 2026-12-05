@@ -89,8 +89,10 @@ def group_management():
         return refuse_admin_page()
 
     user_language = current_user.ui_language if current_user.is_authenticated and current_user.ui_language else default_language()
+    account = db.session.get(identity.ClinicAccountPolicy, current_user.id)
     return render_template('group-admin.html',
-                         user_language=user_language)
+                         user_language=user_language,
+                         reads_team_grants=account.is_identity_admin)
 
 
 

@@ -63,7 +63,7 @@ export const CONTEXT_BIND_TEMPLATE = `
 <div>
 <section v-if="binding.state.available" aria-label="Fallnummer verknüpfen" data-testid="context-bind">
   <p class="hint">Simulation (MockKIS, nur Staging)</p>
-  <p v-if="!binding.writable()" role="status">Bearbeitung zuerst anfordern.</p>
+  <p v-if="!binding.writable()" role="status">Bearbeitung zuerst anfordern. Dazu «Übernehmen und bearbeiten» wählen.</p>
   <form @submit.prevent="binding.bind()" :aria-busy="binding.state.busy">
     <label style="display: grid; gap: 6px">
       <span>Synthetische Fallnummer</span>

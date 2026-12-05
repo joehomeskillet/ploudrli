@@ -56,6 +56,10 @@ export const TEXT = Object.freeze({
     loadFailed: 'Die Ausgabeziele konnten nicht geladen werden.',
     reload: 'Erneut laden',
     revision: 'Ausgegebene Version',
+    revisionReleased: 'Ausgegeben wird die freigegebene Version.',
+    technical: 'Technische Angaben',
+    sublineForbidden: 'Dieses Diktat können Sie hier nicht ausgeben.',
+    askWhoExports: 'Fragen Sie Ihre Teamleitung, wer dieses Diktat ausgeben darf.',
     notReleased: 'Den vorhandenen Arbeitsstand können Sie in den Diktatdetails als Textdatei herunterladen, offizielle Ausgabedateien erst nach der Freigabe unter «Prüfen und Freigeben».',
     targets: 'Ausgabeziele',
     empty: 'Keine Ausgabeziele verfügbar.',
@@ -231,6 +235,16 @@ export function targetView(target, releasedRevisionId) {
     };
 }
 
+/** Plain name of the released version: date, time (Swiss time) and person. */
+export function releaseLine(facts) {
+    const moment = new Date(facts?.at || '');
+    if (Number.isNaN(moment.getTime())) return TEXT.revisionReleased;
+    const when = new Intl.DateTimeFormat('de-CH', {
+        timeZone: 'Europe/Zurich', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
+    }).format(moment);
+    return `Freigegebene Version vom ${when}` + (facts.by ? `, freigegeben von ${facts.by}` : '') + '.';
+}
+
 /**
  * Framework-neutral controller. Options: client, dictationId, vue, includeAllFileFormats,
  * includeTemplates, fileOptions, includePreferences,
@@ -249,6 +263,7 @@ export function createOutputViewController(options) {
     const base = '/dictations/' + encodeURIComponent(dictationId);
 
     const phase = ref('loading'); // loading | ready | failed
+    const releaseFacts = ref(null); // { at, by } of the released version, when the server names them
     const releasedRevisionId = ref(null);
     const clipboardTarget = ref(null);
     let releaseId = null;
@@ -396,6 +411,7 @@ export function createOutputViewController(options) {
             }
         }
         releaseId = res.data.release_id || null;
+        releaseFacts.value = res.data.released_at ? { at: res.data.released_at, by: res.data.released_by || '' } : null;
         releasedRevisionId.value = opts.requireRelease && !releaseId ? null : res.data.released_revision_id || null;
         const offered = res.data.targets || [];
         const copy = offered.find((t) => t.id === 'clipboard' && t.available === true);
@@ -734,7 +750,7 @@ export function createOutputViewController(options) {
     }
 
     return {
-        dictationId, phase, releasedRevisionId, clipboardTarget, targets, results,
+        dictationId, phase, releasedRevisionId, releaseFacts, clipboardTarget, targets, results,
         templates, templatesFailed, templateDetails, selectedTemplates, selectedModes,
         previousDownloads, includeTemplates,
         supportsTemplates, templatesFor, selectedTemplateDetail, setTemplate, setTextMode,
@@ -780,13 +796,16 @@ export const OutputView = {
         };
         const releaseNote = () => (sharedReason() && !fileTargets()[0].needsRelease ? sharedReason() : TEXT.notReleased);
         const reasonAbove = (t) => !c.releasedRevisionId.value && (t.needsRelease || sharedReason() !== null);
-        const subline = () => (c.clipboardTarget.value ? TEXT.subline : TEXT.sublineFiles);
+        // Persona b9: no permission for any format. Say so and whom to ask instead of offering a choice.
+        const forbidden = () => !c.clipboardTarget.value && fileTargets().length > 0 && sharedReason() === REASONS.forbidden;
+        const subline = () => (forbidden() ? TEXT.sublineForbidden : c.clipboardTarget.value ? TEXT.subline : TEXT.sublineFiles);
         const hasRowStatus = (t) => (!t.available && !reasonAbove(t))
             || c.placementUnconfirmed(t.id)
             || Boolean(c.results.value[t.id] && !c.results.value[t.id].alert)
             || Boolean(!c.destination.value && c.previousDownloads.value[t.id]);
         const showStatusColumn = () => fileTargets().some(hasRowStatus);
-        return { c, TEXT, tagClass, hasSavePicker, primaryTemplateFormat, releaseNote, reasonAbove, subline, showStatusColumn };
+        return { c, TEXT, tagClass, hasSavePicker, primaryTemplateFormat, releaseNote, reasonAbove, subline, showStatusColumn,
+            forbidden, releaseLine };
     },
     template: `
 <section class="${V8_PAGE} clinic-output-view" aria-labelledby="out-title" data-testid="output-view">
@@ -820,8 +839,15 @@ export const OutputView = {
       </section>
       <section class="panel" aria-labelledby="out-targets" style="min-width: 0">
         <h2 id="out-targets">{{ TEXT.targets }}</h2>
-        <p v-if="c.releasedRevisionId.value" class="text-status" style="overflow-wrap: anywhere" data-testid="revision">{{ TEXT.revision }}: {{ c.releasedRevisionId.value }}</p>
+        <div v-if="c.releasedRevisionId.value" data-testid="revision">
+          <p class="text-status break-words">{{ releaseLine(c.releaseFacts.value) }}</p>
+          <details class="mb-3">
+            <summary class="button !min-h-12 !inline-flex">{{ TEXT.technical }}</summary>
+            <p class="break-all">{{ TEXT.revision }}: {{ c.releasedRevisionId.value }}</p>
+          </details>
+        </div>
         <p v-else id="out-not-released" class="note warning" data-testid="not-released">{{ releaseNote() }}</p>
+        <p v-if="forbidden()" data-testid="ask-who-exports">{{ TEXT.askWhoExports }}</p>
         <p v-if="c.templatesFailed.value" class="note warning" role="status" data-testid="templates-warning">{{ TEXT.templatesUnavailable }}</p>
         <div v-if="c.targets.value.some((t) => t.channel === 'file' && t.available)" class="field-grid" style="align-items: start">
           <label class="field">

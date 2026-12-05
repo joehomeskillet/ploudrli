@@ -35,6 +35,7 @@ def test_admin_promotes_only_the_current_account_action(browser, app_base, role_
         assert accented() == ["Konto anlegen"]
         view.get_by_role("button", name="Bearbeiten: author-v860", exact=True).click()
         expect(view.get_by_role("button", name="Speichern und schliessen", exact=True)).to_be_visible()
+        expect(view.locator("dialog.clinic-dialog[open]")).to_have_count(1)
         expect(create).to_have_css("background-color", "rgba(0, 0, 0, 0)")
         assert accented() == ["Speichern und schliessen"]
 

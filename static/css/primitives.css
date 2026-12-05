@@ -1374,7 +1374,7 @@ dialog.clinic-dialog .button.danger:not(.accent) { color: var(--ui-danger); }
 dialog.clinic-dialog .clinic-dialog__error { margin: 0; color: var(--ui-danger); overflow-wrap: anywhere; }
 dialog.clinic-dialog .clinic-dialog__close { flex: none; width: var(--ui-touch-min); padding: 0; }
 p.hint.clinic-workflow-error { color: var(--text-danger-strong); }
-dialog.clinic-dialog :is(button, a, input, select, textarea, summary):focus-visible {
+dialog.clinic-dialog :is(button, a, input, select, textarea, summary):is(:focus-visible, .clinic-dialog__start:focus) {
     outline: var(--ui-focus-width, 3px) solid var(--border-focus);
     outline-offset: var(--ui-focus-offset, 3px);
 }

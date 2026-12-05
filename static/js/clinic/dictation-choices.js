@@ -29,8 +29,9 @@ export function createDictationChoices({ client, makeState = (s) => s, authorId 
         const seen = new Set(state.rows.map((r) => r.id));
         for (const row of result.data.items) {
             if (!row.dictation_id || seen.has(row.dictation_id)) continue;
+            // A live draft can only be opened on an own recording that was not sent yet.
             if (authorId != null && (String(row.dictated_by?.id) !== String(authorId)
-                || ['fertiggestellt', 'zu_archivieren', 'zu_loeschen'].includes(row.workflow_status))) continue;
+                || (row.workflow_status && row.workflow_status !== 'neu_angelegt'))) continue;
             seen.add(row.dictation_id);
             const label = [row.own_title, row.dictated_by?.display_name || 'Name nicht verfügbar',
                 row.case_display, formatDay(row.day), formatTime(row.sort_time)].filter(Boolean).join(' · ');

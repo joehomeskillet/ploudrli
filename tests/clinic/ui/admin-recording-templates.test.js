@@ -7,6 +7,7 @@ const vueSource = new URL('../../../static/vendor/js/vue.global.js', import.meta
 const Vue = runInNewContext(readFileSync(vueSource, 'utf8') + '\nVue', { console });
 const componentSource = readFileSync(new URL('../../../static/js/clinic/admin-recording-templates.js', import.meta.url), 'utf8');
 const adminSource = readFileSync(new URL('../../../templates/admin.html', import.meta.url), 'utf8');
+const shellSource = readFileSync(new URL('../../../static/js/clinic/admin-shell.js', import.meta.url), 'utf8');
 
 const node = (text = '') => ({ text, children: [], props: {}, tag: null });
 function remove(item) {
@@ -284,10 +285,44 @@ describe('admin recording templates', () => {
         expect(mounted.byTestId('rt-empty')).toBeUndefined();
     });
 
+    it('keeps both drafts when the part changes and saves the global instruction on its own', async () => {
+        const m = await loaded({
+            ['GET ' + PATH]: () => ok({
+                items: ITEMS.map((row) => ({ ...row })),
+                letterheads: LETTERHEADS,
+                summary_agent_prompt: 'Kurz.',
+                default_summary_agent_prompt: 'Standard.',
+            }),
+            ['PUT ' + PATH + '/summary-agent-prompt']: ({ body }) => ok({ summary_agent_prompt: body.prompt }),
+        });
+        type(m, '## Anlass\nNeu\n');
+        await click(m, 'rt-pane-summary');
+        m.byTestId('rt-summary-markdown').props.onInput({ target: { value: '### Stichpunkte' } });
+        await Vue.nextTick();
+        await click(m, 'rt-pane-document');
+        expect(m.byTestId('rt-markdown').props.value).toBe('## Anlass\nNeu\n');
+        await click(m, 'rt-pane-summary');
+        expect(m.byTestId('rt-summary-markdown').props.value).toBe('### Stichpunkte');
+        await click(m, 'rt-pane-agent');
+        m.byTestId('rt-agent-prompt').props.onInput({ target: { value: 'Nur Stichpunkte.' } });
+        await Vue.nextTick();
+        const form = findAll(m.byTestId('rt-agent'), (item) => item.tag === 'form')[0];
+        await form.props.onSubmit({ preventDefault() {} });
+        await Vue.nextTick();
+        const put = m.calls.find((call) => call.path.endsWith('/summary-agent-prompt'));
+        expect(put.body).toEqual({ prompt: 'Nur Stichpunkte.' });
+        expect(m.calls.some((call) => call.method === 'PUT' && call.path.endsWith('/bericht'))).toBe(false);
+        expect(m.byTestId('rt-markdown').props.value).toBe('## Anlass\nNeu\n');
+        expect(m.byTestId('rt-summary-markdown').props.value).toBe('### Stichpunkte');
+    });
+
     it('is wired as the system section Diktatvorlagen in the administration', () => {
         expect(adminSource).toContain("'#/system/diktatvorlagen': {'tab': 'recording-templates', 'label': 'Diktatvorlagen'}");
         expect(adminSource).toContain("js/clinic/admin-recording-templates.js");
         expect(adminSource).toContain('<clinic-recording-templates v-if="activeTab === \'recording-templates\'"></clinic-recording-templates>');
-        expect(adminSource).toMatch(/'commands-templates', 'recording-templates', 'acceptance'/);
+        // Admin-Shell (AWP-03): «Diktatvorlagen» liegt im Bereich «Sprache & Vorlagen», getrennt von «Befehle und Vorlagen».
+        expect(adminSource).toContain('<admin-shell :targets="targets"');
+        expect(shellSource).toContain("'clinic-admin-system-nav-' + d.id");
+        expect(shellSource).toMatch(/'commands-templates', 'recording-templates', 'asr-profiles'/);
     });
 });
