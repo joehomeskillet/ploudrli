@@ -189,7 +189,7 @@ export function firmwareText(device) {
 }
 
 export const DEVICES_TEMPLATE = `
-<section class="v8-page clinic-devices-view min-w-0 break-words" data-testid="clinic-devices-view" aria-labelledby="devices-title">
+<section class="v8-page v8-admin-page clinic-devices-view min-w-0 break-words" data-testid="clinic-devices-view" aria-labelledby="devices-title">
   <template v-if="!c.state.selectedId">
     <header class="pagehead flex-wrap">
       <div class="min-w-0 break-words">
