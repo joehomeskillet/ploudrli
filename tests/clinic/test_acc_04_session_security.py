@@ -330,8 +330,8 @@ def test_t_081_revocation_blocks_next_request_ends_live_audio_and_keeps_history(
                 wire.send(PCM)
                 code = 'POLICY_DENIED'
             else:
-                # A browser that goes quiet: move the server clock instead of waiting.
-                offset[0] = 46.0
+                # A browser that goes quiet: move the server clock past the turn time instead of waiting.
+                offset[0] = stream.TURN_TIMEOUT + 1.0
                 code = 'DEPENDENCY_UNAVAILABLE'
             ended = wire.receive()
             assert (ended['status'], ended['code']) == ('error', code)

@@ -47,11 +47,11 @@ function harness() {
     const onStopConfirmed = vi.fn();
     const request = vi.fn(async (path) => ok(position(path.endsWith('/continue') ? 'RECORDING' : 'PAUSED', sequence)));
     const c = createLiveViewController({ client: { request, command }, dictationId: 'd1', captureModule, onStopConfirmed, newKey: () => `key-${++key}` });
-    const ready = async (index) => {
+    const ready = async (index, extra = {}) => {
         await vi.waitFor(() => expect(sockets[index]).toBeDefined());
         const socket = sockets[index];
         socket.onopen();
-        socket.receive(event('ready', index + 1, { sample_rate: 24000, max_frame_bytes: 4800, max_audio_seconds: 30 }));
+        socket.receive(event('ready', index + 1, { sample_rate: 24000, max_frame_bytes: 4800, max_audio_seconds: 30, ...extra }));
         return socket;
     };
     return {
@@ -212,12 +212,13 @@ describe('browser live capture', () => {
         h.c.dispose();
     });
 
-    // Staging 2026-12-05: a saved phrase arrived 17 to 19 s after «finish»; the server gives up after 45 s.
-    async function finishedTurn() {
+    // Staging 2026-12-05: a saved phrase arrived 17 to 19 s after «finish»; the server gives up after 45 s
+    // unless «ready» names another turn time.
+    async function finishedTurn(extra = {}) {
         vi.useFakeTimers();
         const h = harness();
         const start = h.c.start();
-        const first = await h.ready(0);
+        const first = await h.ready(0, extra);
         await start;
         h.frame(0.1);
         for (let i = 0; i < 33; i += 1) h.frame(0);
@@ -264,6 +265,43 @@ describe('browser live capture', () => {
         expect(h.c.getState().phase).toBe('live');
         h.frame(0.1);
         expect(h.c.getState().phase).toBe('reconnecting');
+        h.c.dispose();
+    });
+
+    it('waits for the turn time named in ready plus 5 s, so the server error arrives first', async () => {
+        const { h, first } = await finishedTurn({ turn_timeout_seconds: 55 });
+        await vi.advanceTimersByTimeAsync(59999);
+        expect(h.c.getState().phase).toBe('live');
+        await vi.advanceTimersByTimeAsync(1);
+        expect(h.c.getState().phase).toBe('reconnecting');
+        expect(first.close).toHaveBeenCalledOnce();
+        h.c.dispose();
+    });
+
+    it('accepts a phrase saved at the end of the named turn time', async () => {
+        const { h, first } = await finishedTurn({ turn_timeout_seconds: 55 });
+        await vi.advanceTimersByTimeAsync(55000);
+        h.save(first, 1);
+        expect(h.c.getState()).toMatchObject({ phase: 'live', session: { checkpoint: 1 } });
+        h.c.dispose();
+    });
+
+    it('keeps a backlog of the named turn time plus 15 s', async () => {
+        const { h } = await finishedTurn({ turn_timeout_seconds: 55 });
+        for (let i = 0; i < 3500; i += 1) h.frame(0.1);
+        expect(h.c.getState().phase).toBe('live');
+        h.frame(0.1);
+        expect(h.c.getState().phase).toBe('reconnecting');
+        h.c.dispose();
+    });
+
+    it.each([0, -5, 1.5, '90'])('does not start with a turn time of %s', async (value) => {
+        const h = harness();
+        const start = h.c.start();
+        const socket = await h.ready(0, { turn_timeout_seconds: value });
+        await start;
+        expect(h.c.getState().phase).not.toBe('live');
+        expect(socket.close).toHaveBeenCalledOnce();
         h.c.dispose();
     });
 
