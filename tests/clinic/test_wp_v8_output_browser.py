@@ -168,10 +168,15 @@ def test_p16_working_copy_and_released_downloads(output_scene):
             typist.evaluate('window.showSaveFilePicker = undefined')
             empty = _open_output(typist, did)
             expect(typist).to_have_url(re.compile(r'#/diktat/ausgabe$'))
-            expect(empty.get_by_test_id('not-released')).to_be_visible()
+            # Owner F2: typist without export sees who exports, not a locked table.
+            expect(empty.get_by_test_id('who-exports')).to_have_text('Die Ausgabe macht das Sekretariat.')
+            expect(empty.locator('.subline')).to_have_text('Dieses Diktat können Sie hier nicht ausgeben.')
+            expect(empty.get_by_test_id('not-released')).to_have_count(0)
+            expect(empty.locator('[data-target]')).to_have_count(0)
+            expect(empty.get_by_role('table')).to_have_count(0)
             expect(empty.get_by_role('button', name=re.compile('kopieren'))).to_have_count(0)
             expect(empty.get_by_role('link', name='Herunterladen')).to_have_count(0)
-            expect(empty.get_by_role('button', name='Ausgabe starten', disabled=False)).to_have_count(0)
+            expect(empty.get_by_role('button', name='Ausgabe starten')).to_have_count(0)
             _capture_output(typist, empty, 'empty')
             assert not typist.js_errors, typist.js_errors
             typist.context.close()
