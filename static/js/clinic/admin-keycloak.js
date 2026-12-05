@@ -1,3 +1,4 @@
+import { useAdminListSearch } from './admin-list.js';
 import { createClinicApiClient } from './api-client.js';
 
 export const PATH = '/admin/keycloak';
@@ -203,6 +204,10 @@ export const KeycloakAdmin = {
                 return { id: target.id, label, art, known, option: label + ' · ' + art };
             }));
         const targets = computed(() => catalog.value.filter((target) => target.known));
+        const { query: groupQuery, matches: groupMatches } = useAdminListSearch(globalThis.Vue);
+        // Die Suche grenzt nur die Anzeige der Gruppenliste ein; Auswahl und Zuordnungen bleiben vollständig.
+        const shownGroups = computed(() => groups.value.filter((group) => groupMatches(group.name, group.path)));
+        const resetGroupSearch = () => { groupQuery.value = ''; };
         const rows = computed(() => draft.value.map((row) => {
             const group = groups.value.find((item) => item.id === row.group_id);
             const target = catalog.value.find((item) => item.id === row.target_id);
@@ -341,87 +346,129 @@ export const KeycloakAdmin = {
         return {
             loaded, busy, dirty, leads, loadError, message, messageAlert, conflict, uncertain, writeLocked, showReload,
             issuerText, clientText, admissionText, directoryText, directoryWarning,
-            groups, targets, rows, groupId, targetId,
+            groups, shownGroups, groupQuery, resetGroupSearch, targets, rows, groupId, targetId,
             chooseGroup, chooseTarget, addMapping, removeMapping, discard, save, load, reload,
         };
     },
     template: `
 <section class="v8-page mt-8" aria-labelledby="kc-title" data-testid="clinic-keycloak-admin">
-    <h2 id="kc-title" class="cadm-subtitle">Keycloak und AD-Gruppen</h2>
-    <section class="panel" aria-labelledby="kc-read-title">
-        <div class="panel-header">
-            <h2 id="kc-read-title">Anmeldung und Verzeichnis</h2>
-            <p class="hint" role="status" data-testid="kc-directory" v-text="directoryText"></p>
-        </div>
-        <p class="subline" data-testid="kc-summary">Keycloak meldet die Anmeldung. AD-Gruppen sind nur lesbar. Zuordnungen speichern Sie ausdrücklich. Passwörter und API-Tokens werden weder angezeigt noch gesendet.</p>
-        <dl class="keyvalues">
-            <div><dt>Anmeldung</dt><dd data-testid="kc-issuer" v-text="issuerText"></dd></div>
-            <div><dt>Client</dt><dd data-testid="kc-client" v-text="clientText"></dd></div>
-            <div><dt>Zugangsgruppe</dt><dd data-testid="kc-admission" v-text="admissionText"></dd></div>
-        </dl>
-        <div data-testid="kc-meaning">
-            <h3>AP-Ploudrli</h3>
-            <p data-testid="kc-meaning-ap">AP-Ploudrli ist die Zugangsgruppe für Ploudrli. Wer nicht Mitglied ist, nutzt Ploudrli nicht. Die Gruppe vergibt keine Fachrolle, keine Administratorrolle und keine Dateirechte. Was eine Person in Ploudrli tun darf, bestimmt die zugeordnete Ploudrli-Rolle oder Ploudrli-Gruppe. Die angezeigte Zugangsgruppe ist diese lokale Schwelle.</p>
-            <h3>OpenCloud-Dateirechte</h3>
-            <p data-testid="kc-meaning-file">Nur OpenCloud vergibt Datei- und Ordnerrechte. Zuordnungen in Ploudrli gelten bei der verifizierten AD-Anmeldung.</p>
-        </div>
-        <p v-if="loadError" class="note warning" role="alert" data-testid="kc-load-error" v-text="loadError"></p>
-        <p v-if="directoryWarning" class="note warning" role="status" data-testid="kc-directory-warning" v-text="directoryWarning"></p>
-        <h3>Lesbare AD-Gruppen</h3>
-        <div class="table-wrap" v-if="groups.length">
-            <table data-testid="kc-groups">
-                <thead><tr><th scope="col">Gruppe</th><th scope="col">Pfad</th></tr></thead>
-                <tbody>
-                    <tr v-for="group in groups" :key="group.id">
-                        <td class="wrap" v-text="group.name"></td>
-                        <td class="wrap" v-text="group.path"></td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-        <p v-if="loaded && !groups.length" class="empty" data-testid="kc-groups-empty">Keine AD-Gruppen gemeldet.</p>
-        <h3>Zuordnungen</h3>
-        <p v-if="loaded && !rows.length" class="empty" data-testid="kc-mappings-empty">Noch keine Zuordnung.</p>
-        <div class="table-wrap" v-if="rows.length">
-            <table data-testid="kc-mappings">
-                <thead><tr><th scope="col">AD-Gruppe</th><th scope="col">Ziel</th><th scope="col">Art</th><th scope="col">Aktion</th></tr></thead>
-                <tbody>
-                    <tr v-for="row in rows" :key="row.key">
-                        <td class="wrap" v-text="row.groupName"></td>
-                        <td class="wrap" v-text="row.targetLabel"></td>
-                        <td v-text="row.kindLabel"></td>
-                        <td><button type="button" class="btn btn--ghost btn--lg min-h-12" :disabled="writeLocked" :aria-label="row.removeLabel" @click="removeMapping(row.group_id, row.target_id)">Zuordnung entfernen</button></td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-        <form @submit.prevent="addMapping">
-            <div class="field-grid">
-                <div class="field">
-                    <label for="kc-group">AD-Gruppe</label>
-                    <select id="kc-group" data-testid="kc-group" :value="groupId" :disabled="writeLocked" @change="chooseGroup">
-                        <option value="">Gruppe wählen</option>
-                        <option v-for="group in groups" :key="group.id" :value="group.id" v-text="group.name"></option>
-                    </select>
-                </div>
-                <div class="field">
-                    <label for="kc-target">Ploudrli-Ziel</label>
-                    <select id="kc-target" data-testid="kc-target" :value="targetId" :disabled="writeLocked" @change="chooseTarget">
-                        <option value="">Ziel wählen</option>
-                        <option v-for="target in targets" :key="target.id" :value="target.id" v-text="target.option"></option>
-                    </select>
-                </div>
+    <h2 id="kc-title" class="cadm-subtitle mb-3">Keycloak und AD-Gruppen</h2>
+    <div class="cadm-card-stack">
+    <section class="cadm-card cadm-card--zones" aria-labelledby="kc-read-title">
+        <header class="cadm-card__head">
+            <h2 id="kc-read-title" class="cadm-card__title">Anmeldung und Verzeichnis</h2>
+            <p class="tag" role="status" data-testid="kc-directory" v-text="directoryText"></p>
+        </header>
+        <div class="cadm-card__body">
+            <p class="subline" data-testid="kc-summary">Keycloak meldet die Anmeldung. AD-Gruppen sind nur lesbar. Zuordnungen speichern Sie ausdrücklich. Passwörter und API-Tokens werden weder angezeigt noch gesendet.</p>
+            <dl class="cadm-terms">
+                <div><dt>Anmeldung</dt><dd data-testid="kc-issuer" v-text="issuerText"></dd></div>
+                <div><dt>Client</dt><dd data-testid="kc-client" v-text="clientText"></dd></div>
+                <div><dt>Zugangsgruppe</dt><dd data-testid="kc-admission" v-text="admissionText"></dd></div>
+            </dl>
+            <div data-testid="kc-meaning">
+                <h3>AP-Ploudrli</h3>
+                <p data-testid="kc-meaning-ap">AP-Ploudrli ist die Zugangsgruppe für Ploudrli. Wer nicht Mitglied ist, nutzt Ploudrli nicht. Die Gruppe vergibt keine Fachrolle, keine Administratorrolle und keine Dateirechte. Was eine Person in Ploudrli tun darf, bestimmt die zugeordnete Ploudrli-Rolle oder Ploudrli-Gruppe. Die angezeigte Zugangsgruppe ist diese lokale Schwelle.</p>
+                <h3>OpenCloud-Dateirechte</h3>
+                <p data-testid="kc-meaning-file">Nur OpenCloud vergibt Datei- und Ordnerrechte. Zuordnungen in Ploudrli gelten bei der verifizierten AD-Anmeldung.</p>
             </div>
-            <button type="submit" class="btn btn--ghost btn--lg min-h-12" data-testid="kc-add" :disabled="writeLocked || !groupId || !targetId">Zuordnung hinzufügen</button>
-        </form>
-        <div class="actions">
-            <button v-if="leads" type="button" class="btn btn--primary btn--lg min-h-12" :class="{ primary: true }" data-testid="kc-save" :disabled="writeLocked || !dirty" @click="save">Zuordnungen speichern</button>
-            <button v-else type="button" class="btn btn--ghost btn--lg min-h-12" data-testid="kc-save" :disabled="writeLocked || !dirty" @click="save">Zuordnungen speichern</button>
-            <button type="button" class="btn btn--ghost btn--lg min-h-12" data-testid="kc-discard" :disabled="busy || !dirty || uncertain" @click="discard">Änderungen verwerfen</button>
-            <button v-if="showReload" type="button" class="btn btn--ghost btn--lg min-h-12" data-testid="kc-reload" :disabled="busy" @click="reload">Stand neu laden</button>
-            <p v-if="message" class="note" :class="{ warning: messageAlert }" :role="messageAlert ? 'alert' : 'status'" data-testid="kc-message" v-text="message"></p>
+            <p v-if="loadError" class="note warning" role="alert" data-testid="kc-load-error" v-text="loadError"></p>
+            <p v-if="directoryWarning" class="note warning" role="status" data-testid="kc-directory-warning" v-text="directoryWarning"></p>
         </div>
     </section>
+    <section class="cadm-card cadm-card--zones" aria-labelledby="kc-groups-title">
+        <header class="cadm-card__head">
+            <h2 id="kc-groups-title" class="cadm-card__title">Lesbare AD-Gruppen</h2>
+            <div v-if="groups.length" class="cadm-card__search">
+                <input type="search" class="field min-h-12" data-testid="kc-group-search" aria-label="AD-Gruppe suchen" placeholder="Gruppe suchen" autocomplete="off" v-model="groupQuery">
+            </div>
+        </header>
+        <div class="cadm-card__body cadm-card__body--flush">
+            <div class="table-wrap" v-if="shownGroups.length">
+                <table data-testid="kc-groups">
+                    <thead><tr><th scope="col">Gruppe</th><th scope="col">Pfad</th></tr></thead>
+                    <tbody>
+                        <tr v-for="group in shownGroups" :key="group.id">
+                            <td class="wrap" v-text="group.name"></td>
+                            <td class="wrap" v-text="group.path"></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div v-else-if="groups.length" class="cadm-list-state cadm-list-state--block" data-list-state="no-match">
+                <i class="cadm-list-state__icon" data-clinic-icon="no-match" aria-hidden="true"></i>
+                <p class="cadm-list-state__title">Keine passende Gruppe</p>
+                <p role="status">Ändern Sie den Suchbegriff.</p>
+                <button type="button" class="btn btn--ghost min-h-12" @click="resetGroupSearch">Suche zurücksetzen</button>
+            </div>
+            <div v-else-if="loaded" class="cadm-list-state cadm-list-state--block" data-list-state="empty">
+                <i class="cadm-list-state__icon" data-clinic-icon="empty" aria-hidden="true"></i>
+                <p class="cadm-list-state__title" data-testid="kc-groups-empty">Keine AD-Gruppen gemeldet.</p>
+                <p>Ohne Gruppen aus dem Verzeichnis lässt sich nichts zuordnen.</p>
+            </div>
+            <p v-else class="hint" v-text="directoryText"></p>
+        </div>
+        <footer v-if="groups.length" class="cadm-card__foot">
+            <p data-testid="kc-groups-count" v-text="shownGroups.length === groups.length ? groups.length + (groups.length === 1 ? ' Gruppe' : ' Gruppen') : shownGroups.length + ' von ' + groups.length + ' Gruppen'"></p>
+        </footer>
+    </section>
+    <section class="cadm-card cadm-card--zones" aria-labelledby="kc-mappings-title">
+        <header class="cadm-card__head">
+            <h2 id="kc-mappings-title" class="cadm-card__title">Zuordnungen</h2>
+        </header>
+        <div class="cadm-card__body cadm-card__body--flush">
+            <div v-if="loaded && !rows.length" class="cadm-list-state cadm-list-state--block" data-list-state="empty">
+                <i class="cadm-list-state__icon" data-clinic-icon="empty" aria-hidden="true"></i>
+                <p class="cadm-list-state__title" data-testid="kc-mappings-empty">Noch keine Zuordnung.</p>
+                <p>Wählen Sie darunter eine AD-Gruppe und ein Ziel.</p>
+            </div>
+            <div class="table-wrap" v-if="rows.length">
+                <table data-testid="kc-mappings">
+                    <thead><tr><th scope="col">AD-Gruppe</th><th scope="col">Ziel</th><th scope="col">Art</th><th scope="col">Aktion</th></tr></thead>
+                    <tbody>
+                        <tr v-for="row in rows" :key="row.key">
+                            <td class="wrap" v-text="row.groupName"></td>
+                            <td class="wrap" v-text="row.targetLabel"></td>
+                            <td><span class="tag" v-text="row.kindLabel"></span></td>
+                            <td><button type="button" class="btn btn--ghost btn--lg min-h-12" :disabled="writeLocked" :aria-label="row.removeLabel" @click="removeMapping(row.group_id, row.target_id)">Zuordnung entfernen</button></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="cadm-card__body">
+            <form @submit.prevent="addMapping">
+                <div class="cadm-form cadm-form--fields">
+                    <div class="cadm-field">
+                        <label for="kc-group">AD-Gruppe</label>
+                        <select id="kc-group" class="field min-h-12" data-testid="kc-group" :value="groupId" :disabled="writeLocked" @change="chooseGroup">
+                            <option value="">Gruppe wählen</option>
+                            <option v-for="group in groups" :key="group.id" :value="group.id" v-text="group.name"></option>
+                        </select>
+                    </div>
+                    <div class="cadm-field">
+                        <label for="kc-target">Ploudrli-Ziel</label>
+                        <select id="kc-target" class="field min-h-12" data-testid="kc-target" :value="targetId" :disabled="writeLocked" @change="chooseTarget">
+                            <option value="">Ziel wählen</option>
+                            <option v-for="target in targets" :key="target.id" :value="target.id" v-text="target.option"></option>
+                        </select>
+                    </div>
+                </div>
+                <div class="mt-3"><button type="submit" class="btn btn--ghost btn--lg min-h-12" data-testid="kc-add" :disabled="writeLocked || !groupId || !targetId">Zuordnung hinzufügen</button></div>
+            </form>
+        </div>
+        <footer class="cadm-card__foot">
+            <div class="cadm-card__actions">
+                <button v-if="leads" type="button" class="btn btn--primary btn--lg min-h-12" :class="{ primary: true }" data-testid="kc-save" :disabled="writeLocked || !dirty" @click="save">Zuordnungen speichern</button>
+                <button v-else type="button" class="btn btn--ghost btn--lg min-h-12" data-testid="kc-save" :disabled="writeLocked || !dirty" @click="save">Zuordnungen speichern</button>
+                <button type="button" class="btn btn--ghost btn--lg min-h-12" data-testid="kc-discard" :disabled="busy || !dirty || uncertain" @click="discard">Änderungen verwerfen</button>
+                <button v-if="showReload" type="button" class="btn btn--ghost btn--lg min-h-12" data-testid="kc-reload" :disabled="busy" @click="reload">Stand neu laden</button>
+            </div>
+            <p v-if="message" class="note" :class="{ warning: messageAlert }" :role="messageAlert ? 'alert' : 'status'" data-testid="kc-message" v-text="message"></p>
+            <p v-else data-testid="kc-mappings-count" v-text="rows.length + (rows.length === 1 ? ' Zuordnung' : ' Zuordnungen')"></p>
+        </footer>
+    </section>
+    </div>
 </section>`,
 };
 

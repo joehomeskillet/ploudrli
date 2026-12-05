@@ -13,6 +13,7 @@
  * shared api client handed in as `client`.
  */
 
+import { AdminListState } from './admin-list.js';
 import { AdminPageHeader } from './admin-shell.js';
 import { surfaceFor } from './tokens.js';
 import { V8_PAGE } from './compose-import.js';
@@ -48,6 +49,7 @@ export const TEXT = Object.freeze({
     loading: JOB_LABELS.loading,
     list: JOB_LABELS.failures,
     empty: JOB_LABELS.none,
+    emptyHint: 'Neue Einträge erscheinen hier. «Aktualisieren» holt den neusten Stand.',
     emptyFiltered: 'Keine Aufträge in diesem Zustand.',
     filter: 'Status',
     filterAll: 'Alle',
@@ -235,7 +237,7 @@ export function createJobsViewController(options) {
 
 export const JobsView = {
     name: 'ClinicJobsView',
-    components: { AdminPageHeader },
+    components: { AdminPageHeader, AdminListState },
     props: {
         client: { type: Object, required: true },
         canRetry: { type: Boolean, default: false },
@@ -276,10 +278,10 @@ export const JobsView = {
      :data-stale="c.state.value.error ? 'true' : 'false'">{{ c.dataStand.value }}</p>
   <template v-if="!c.denied.value">
     <template v-if="c.loaded.value">
-    <dl v-if="!c.scoped()" class="metadata mb-4" data-testid="health" :aria-label="c.text.health">
-      <div><dt>{{ c.text.statDone }}</dt><dd>{{ c.state.value.progress.completed }} von {{ c.state.value.progress.total }}</dd></div>
-      <div><dt>{{ c.text.statFailed }}</dt><dd>{{ c.state.value.progress.failed }}</dd></div>
-      <div><dt>{{ c.text.stuckIds }}</dt><dd>{{ c.state.value.stuckIds.length }}</dd></div>
+    <dl v-if="!c.scoped()" class="cadm-metrics mb-4" data-testid="health" :aria-label="c.text.health">
+      <div class="cadm-metric"><dt class="cadm-metric__label">{{ c.text.statDone }}</dt><dd class="cadm-metric__value">{{ c.state.value.progress.completed }} von {{ c.state.value.progress.total }}</dd></div>
+      <div class="cadm-metric"><dt class="cadm-metric__label">{{ c.text.statFailed }}</dt><dd class="cadm-metric__value">{{ c.state.value.progress.failed }}</dd></div>
+      <div class="cadm-metric"><dt class="cadm-metric__label">{{ c.text.stuckIds }}</dt><dd class="cadm-metric__value">{{ c.state.value.stuckIds.length }}</dd></div>
     </dl>
     </template>
     <details v-if="!c.scoped() && (c.state.value.stuckIds.length || c.oldestQueuedAge.value)" class="mb-4">
@@ -287,8 +289,9 @@ export const JobsView = {
       <p v-if="c.state.value.stuckIds.length" data-testid="stuck-ids">{{ c.text.stuckIds }}: {{ c.state.value.stuckIds.join(', ') }}</p>
       <p v-if="c.oldestQueuedAge.value" data-testid="oldest-queued-age">{{ c.text.oldestQueued }}: {{ c.oldestQueuedAge.value }}&nbsp;s</p>
     </details>
-    <section class="panel" :aria-label="c.scoped() ? c.text.scopedTitle : c.text.list" :aria-busy="c.state.value.loading ? 'true' : 'false'">
-      <h2 v-if="!c.scoped()" id="cjv-list">{{ c.text.list }}</h2>
+    <section class="panel" :class="{ 'cadm-card cadm-card--zones': adminLayout }" :aria-label="c.scoped() ? c.text.scopedTitle : c.text.list" :aria-busy="c.state.value.loading ? 'true' : 'false'">
+      <header class="cadm-card__head">
+      <h2 v-if="!c.scoped()" id="cjv-list" class="cadm-card__title">{{ c.text.list }}</h2>
       <div class="filterbar" :class="{ 'cadm-jobs-filter': adminLayout }">
         <div class="field">
           <label for="cjv-filter">{{ c.text.filter }}</label>
@@ -298,8 +301,11 @@ export const JobsView = {
         </div>
         <template v-if="adminLayout">${REFRESH_BUTTON}</template>
       </div>
-      <p v-if="c.rows.value.length" class="result-count"><span data-testid="job-count">{{ c.rows.value.length }}</span> {{ c.rows.value.length === 1 ? 'Auftrag' : 'Aufträge' }}</p>
-      <p v-if="c.loaded.value && !c.rows.value.length" class="empty" data-testid="empty-state">{{ c.scoped() ? c.text.scopedEmpty : (c.state.value.failures.length ? c.text.emptyFiltered : c.text.empty) }}</p>
+      </header>
+      <div class="cadm-card__body cadm-card__body--flush">
+      <admin-list-state v-if="c.loaded.value && !c.rows.value.length" state="empty" icon="empty" data-testid="empty-state"
+          :title="c.scoped() ? c.text.scopedEmpty : (c.state.value.failures.length ? c.text.emptyFiltered : c.text.empty)"
+          :text="c.text.emptyHint"></admin-list-state>
       <div v-else-if="c.rows.value.length" class="table-wrap">
         <table :aria-label="c.scoped() ? 'Aufträge dieses Diktats' : c.text.list" data-testid="job-list">
           <thead>
@@ -329,6 +335,10 @@ export const JobsView = {
           </tbody>
         </table>
       </div>
+      </div>
+      <footer v-if="c.rows.value.length" class="cadm-card__foot">
+        <p class="result-count"><span data-testid="job-count">{{ c.rows.value.length }}</span> {{ c.rows.value.length === 1 ? 'Auftrag' : 'Aufträge' }}</p>
+      </footer>
     </section>
     <details v-if="!c.scoped()" class="mt-4">
       <summary class="button !min-h-12">{{ c.text.rulesTitle }}</summary>

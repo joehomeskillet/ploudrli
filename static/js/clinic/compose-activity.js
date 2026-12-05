@@ -533,8 +533,9 @@ export const ACTIVITY_TEMPLATE = `
   <p v-if="state.denied" class="note warning" role="alert">${LABELS.deniedUser}</p>
   <template v-else>
     <div class="stack">
-    <section role="region" aria-label="${LABELS.historyTitle}" data-testid="history-section" class="panel">
-      <h2 v-if="!historyOnly">${LABELS.historyTitle}</h2>
+    <section role="region" aria-label="${LABELS.historyTitle}" data-testid="history-section" class="panel" :class="{ 'cadm-card cadm-card--zones': !historyOnly }">
+      <header v-if="!historyOnly" class="cadm-card__head"><h2 class="cadm-card__title">${LABELS.historyTitle}</h2></header>
+      <div :class="{ 'cadm-card__body': !historyOnly }">
       <form v-if="!historyOnly" class="filterbar" @submit.prevent="openHistory()">
         <div class="field search">
           <label for="act-dictation">${LABELS.dictationId}</label>
@@ -551,10 +552,12 @@ export const ACTIVITY_TEMPLATE = `
       <p v-if="state.historyMessage" class="note warning" role="alert">{{ state.historyMessage }}</p>
       <component v-if="state.dictationId" :is="historyComponent" :client="client" :dictation-id="state.dictationId"
         :key="state.epoch + ':' + state.dictationId"></component>
+      </div>
     </section>
-    <section v-if="!historyOnly" role="region" aria-label="${LABELS.statsTitle}" data-testid="statistics-section" :aria-busy="state.status === 'loading'">
-      <h2>${LABELS.statsTitle}</h2>
-      <form @submit.prevent="load()" @change="filtersChanged()">
+    <section v-if="!historyOnly" role="region" aria-label="${LABELS.statsTitle}" data-testid="statistics-section" class="cadm-card-stack" :aria-busy="state.status === 'loading'">
+      <form class="cadm-card cadm-card--zones" @submit.prevent="load()" @change="filtersChanged()">
+        <header class="cadm-card__head"><h2 class="cadm-card__title">${LABELS.statsTitle}</h2></header>
+        <div class="cadm-card__body">
         <div class="filterbar">
           <div class="field" style="flex: 1 1 220px; min-width: 0">
             <label for="act-report">Bericht</label>
@@ -579,7 +582,7 @@ export const ACTIVITY_TEMPLATE = `
           </div>
         </div>
         <details class="mb-4">
-          <summary class="cursor-pointer py-3 font-semibold">Gruppierung und Personen</summary>
+          <summary class="btn btn--ghost cadm-disclosure !min-h-12">Gruppierung und Personen</summary>
           <div class="filterbar">
           <div v-if="state.form.groupBy.includes('period')" class="field">
             <label for="act-grain">${LABELS.grain}</label>
@@ -607,11 +610,15 @@ export const ACTIVITY_TEMPLATE = `
           </div>
         </fieldset>
         </details>
-        <div class="actions">
-          <button type="submit" class="primary !text-[color:var(--v8-on-ink)] hover:!text-[color:var(--ui-on-accent)]" style="min-height: 48px" :disabled="state.status === 'loading'" aria-label="${LABELS.load}">${LABELS.load}</button>
-          <button type="button" class="button" style="min-height: 48px" :disabled="state.exportBusy" aria-label="${LABELS.exportCsv}" @click="exportCsv()">${LABELS.exportCsv}</button>
         </div>
+        <footer class="cadm-card__foot">
+          <div class="cadm-card__actions">
+            <button type="submit" class="primary !min-h-12 !text-[color:var(--v8-on-ink)] hover:!text-[color:var(--ui-on-accent)]" :disabled="state.status === 'loading'" aria-label="${LABELS.load}">${LABELS.load}</button>
+            <button type="button" class="button !min-h-12" :disabled="state.exportBusy" aria-label="${LABELS.exportCsv}" @click="exportCsv()">${LABELS.exportCsv}</button>
+          </div>
+        </footer>
       </form>
+      <div>
       <p v-if="state.exportError" class="note warning" role="alert">{{ state.exportError }}</p>
       <p role="status" style="margin: 0">{{ state.exportBusy ? '${LABELS.exportLoading}' : state.exportStatus }}</p>
       <p v-if="state.status === 'loading'" class="result-count" role="status" style="margin-top: 14px">${LABELS.loading}</p>
@@ -621,16 +628,24 @@ export const ACTIVITY_TEMPLATE = `
         <p>{{ state.message }}</p>
         <button v-if="state.status !== 'denied'" type="button" class="small" style="min-height: 48px" aria-label="${LABELS.retry}" @click="load()">${LABELS.retry}</button>
       </div>
-      <p v-else-if="state.status === 'empty'" class="empty" role="status" style="margin-top: 14px">${LABELS.empty}</p>
+      <div v-else-if="state.status === 'empty'" class="cadm-card cadm-list-state cadm-list-state--block" data-list-state="empty">
+        <i class="cadm-list-state__icon" data-clinic-icon="empty" aria-hidden="true"></i>
+        <p class="empty" role="status">${LABELS.empty}</p>
+        <p>Wählen Sie einen anderen Zeitraum und laden Sie die Statistik erneut.</p>
+      </div>
       <p v-else class="result-count" role="status" style="margin-top: 14px">{{ state.status === 'ready' ? 'Bericht geladen.' : state.message }}</p>
       <template v-if="state.view && (state.status === 'ready' || state.status === 'empty' || (state.status === 'error' && state.viewStale))">
-        <dl class="metadata" aria-label="${LABELS.provenance}" style="margin-top: 18px">
+        <section class="cadm-card cadm-card--zones" aria-label="Ergebnis">
+        <div class="cadm-card__body">
+        <dl class="cadm-terms" aria-label="${LABELS.provenance}">
           <div><dt>${LABELS.timeBasis}</dt><dd>{{ state.view.provenance.timeBasis }}</dd></div>
           <div><dt>${LABELS.zone}</dt><dd>{{ state.view.provenance.zone }}</dd></div>
           <div><dt>${LABELS.window}</dt><dd>{{ state.view.provenance.start ? 'Ab ' + formatWhen(state.view.provenance.start) : 'Ohne Startdatum' }} · {{ state.view.provenance.end ? 'bis vor ' + formatWhen(state.view.provenance.end) : 'bis zum Stand des Berichts' }}</dd></div>
           <div><dt>${LABELS.asOf}</dt><dd>{{ formatWhen(state.view.provenance.asOf) }}</dd></div>
           <div><dt>${LABELS.excluded}</dt><dd>{{ state.view.provenance.excluded }}</dd></div>
         </dl>
+        </div>
+        <div class="cadm-card__body cadm-card__body--flush">
         <p v-if="state.view.deletionStatus" class="hint">Löschungen: {{ state.view.deletionStatus }}. Anzahl: ${LABELS.notCollected}.</p>
         <div v-else-if="state.view.usage">
           <div class="table-wrap" style="overflow: auto">
@@ -666,14 +681,20 @@ export const ACTIVITY_TEMPLATE = `
           </table>
         </div>
         </template>
+        </div>
+        <footer v-if="!state.view.deletionStatus && !state.view.usage" class="cadm-card__foot">
+          <p>{{ state.view.rows.length }} {{ state.view.rows.length === 1 ? 'Zeile' : 'Zeilen' }}</p>
+        </footer>
+        </section>
       </template>
-      <div v-if="state.policy" style="margin-top: 18px" aria-labelledby="act-coverage-title" role="region">
+      </div>
+      <div v-if="state.policy" aria-labelledby="act-coverage-title" role="region">
         <h3 id="act-coverage-title">Erfassung im Zeitraum</h3>
         <p class="hint" role="status">{{ state.periodMessage }}</p>
-        <dl v-if="state.periods.length" class="metadata" style="grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr))">
-          <div v-for="period in state.periods" :key="period.kind">
-            <dt>{{ period.label }}</dt>
-            <dd><span class="tag" :class="{ wait: period.status.warning }">{{ period.status.label }}</span>
+        <dl v-if="state.periods.length" class="cadm-metrics">
+          <div v-for="period in state.periods" :key="period.kind" class="cadm-metric">
+            <dt class="cadm-metric__label">{{ period.label }}</dt>
+            <dd class="cadm-metric__note"><span class="tag" :class="{ wait: period.status.warning }">{{ period.status.label }}</span>
               <span v-if="period.status.count != null"> · {{ period.status.count }} Einträge</span>
               <span v-if="period.status.limited"> · Aufbewahrungsfrist für einen Teil der Daten abgelaufen</span>
             </dd>
@@ -681,11 +702,11 @@ export const ACTIVITY_TEMPLATE = `
         </dl>
       </div>
     </section>
-    <details v-if="!historyOnly && (state.policy || state.policyMessage)" class="border-t border-ui-border pt-2">
-      <summary class="cursor-pointer py-3 font-semibold">Statistikerfassung einstellen</summary>
+    <details v-if="!historyOnly && (state.policy || state.policyMessage)">
+      <summary class="btn btn--ghost cadm-disclosure !min-h-12">Statistikerfassung einstellen</summary>
       <template v-if="state.policy">
         <p class="hint">Änderungen gelten für neue Einträge.</p>
-        <form v-for="{ kind, label } in collectionKinds" :key="kind" class="field" @submit.prevent="savePolicy(kind)">
+        <form v-for="{ kind, label } in collectionKinds" :key="kind" class="cadm-card mb-3" @submit.prevent="savePolicy(kind)">
           <fieldset :disabled="state.policy[kind].busy" style="min-width: 0; margin: 0; border: 0; padding: 0">
             <legend>{{ label }}</legend>
             <div class="actions" style="align-items: end">

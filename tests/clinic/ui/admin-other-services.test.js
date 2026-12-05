@@ -132,6 +132,17 @@ describe('Andere Dienste admin page', () => {
         expect(textOf(page.byTestId('oc-status'))).toBe('Aktiviert');
     });
 
+    it('discards an unsaved switch without a request', async () => {
+        const page = await loaded();
+        page.byTestId('oc-enabled').props.onChange({ target: { checked: true } });
+        await Vue.nextTick();
+        page.byTestId('oc-discard').props.onClick();
+        await Vue.nextTick();
+        expect(page.byTestId('oc-enabled').props.checked).toBe(false);
+        expect(page.byTestId('oc-save').props.disabled).toBe(true);
+        expect(page.calls.map(({ method }) => method)).toEqual(['GET']);
+    });
+
     it('keeps the switch unchanged when the origin is refused', async () => {
         const page = await loaded({
             ['PATCH ' + PATH]: () => ({ outcome: 'conflict', status: 409, code: 'origin_required' }),

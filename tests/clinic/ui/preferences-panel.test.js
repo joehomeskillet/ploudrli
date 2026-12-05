@@ -298,6 +298,17 @@ describe('central preferences component', () => {
         ]);
     });
 
+    it('discards the draft back to the confirmed value without a request', async () => {
+        const { b, client } = await mountCentral();
+        b.select('priority');
+        b.draftValue.value = 128;
+        b.draftLocked.value = true;
+        expect(b.dirty.value).toBe(true);
+        b.discard();
+        expect([b.draftValue.value, b.draftLocked.value, b.dirty.value]).toEqual([1, false, false]);
+        expect(client.calls.map(({ method }) => method)).toEqual(['GET']);
+    });
+
     it('keeps the open setting when a switch is declined and keeps the draft on a conflict', async () => {
         const { b } = await mountCentral({
             'PUT /preferences/presets/priority': () => bad('conflict', 'conflict', 409, 'Konflikt'),

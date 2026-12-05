@@ -21,7 +21,7 @@ const BROWSER_TEST = readFileSync(`${ROOT}tests/clinic/browser/test_dialog_stand
 
 describe('dialog standard', () => {
     it('finds the dialogs of the clinic UI', () => {
-        expect(dialogs.length).toBe(49);
+        expect(dialogs.length).toBe(50);
     });
 
     it.each(dialogs.map((d) => [`${d.file} ${d.opening.slice(0, 60)}`, d]))('%s is the shared building block', (_, dialog) => {
