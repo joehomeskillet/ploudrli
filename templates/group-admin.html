@@ -65,7 +65,7 @@
         import { columnsComponent } from "{{ url_for('static', filename='js/clinic/columns-ui.js', v=app_version) }}";
         import { createRegexRulesComponent } from "{{ url_for('static', filename='js/clinic/regex-ui.js', v=app_version) }}";
         import { createPreferencesComponent } from "{{ url_for('static', filename='js/clinic/preferences-ui.js', v=app_version) }}";
-        import { createAdminShellComponents } from "{{ url_for('static', filename='js/clinic/admin-shell.js', v=app_version) }}";
+        import { adminIdFromHash, confirmFormLeave, createAdminShellComponents, showAdminHash } from "{{ url_for('static', filename='js/clinic/admin-shell.js', v=app_version) }}";
 
         const { createApp, reactive, ref, computed, markRaw, onMounted } = window.Vue;
         const root = document.getElementById('clinic-admin-root');
@@ -93,37 +93,73 @@
             template: `
 <div>
   <form class="mb-3 flex flex-wrap items-end gap-2" @submit.prevent="open">
-    <label for="clinic-grants-user">Benutzer-ID</label>
+    <label for="clinic-grants-user">Kontonummer</label>
     <input id="clinic-grants-user" class="field field--sm" type="number" min="1" step="1" inputmode="numeric" v-model="draft">
     <button type="submit" class="btn btn--sm btn--ghost">Fachrechte laden</button>
   </form>
+  <p class="t-meta mb-3" data-testid="clinic-grants-hint">Ihre eigene Kontonummer ist bereits eingetragen. Rechte anderer Personen sehen nur die Administration und die Identitätsverwaltung.</p>
   <component :is="panel" v-if="panel" :key="key"></component>
 </div>`,
         };
 
-        // Regex rules act on one dictation: the panel needs its id. The API authorises preview and apply.
+        // Regex rules act on one dictation. It is chosen by title from the viewer's own worklist; the API authorises
+        // preview and apply.
         const RegexHost = {
             name: 'ClinicRegexHost',
             setup() {
-                const draft = ref('');
-                const panel = ref(null);
+                const query = ref('');
+                const rows = ref([]);
+                const total = ref(0);
+                const status = ref('loading');
                 const dictationId = ref('');
                 const regexComponent = markRaw(createRegexRulesComponent(window.Vue));
-                function open() {
-                    const id = draft.value.trim();
-                    dictationId.value = id;
-                    panel.value = id ? regexComponent : null;
+                const when = (value) => {
+                    const date = new Date(value);
+                    return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('de-CH');
+                };
+                const label = (row) => [row.title || 'Diktat ohne Titel', when(row.created_at)].filter(Boolean).join(', ');
+                let latest = 0;
+                async function load() {
+                    const version = ++latest;
+                    status.value = 'loading';
+                    const params = new URLSearchParams({ page_size: '100', search: query.value.trim() });
+                    const res = await client.request('/worklist/rows?' + params.toString());
+                    if (version !== latest) return;
+                    if (res.outcome !== 'ok') {
+                        status.value = res.outcome === 'permission' ? 'denied' : 'error';
+                        return;
+                    }
+                    rows.value = res.data?.items || [];
+                    total.value = res.data?.total || 0;
+                    if (!rows.value.some((row) => row.dictation_id === dictationId.value)) dictationId.value = '';
+                    status.value = 'ready';
                 }
-                return { draft, panel, dictationId, open, client };
+                onMounted(load);
+                return { query, rows, total, status, dictationId, regexComponent, label, load, client };
             },
             template: `
 <div>
-  <form class="mb-3 flex flex-wrap items-end gap-2" @submit.prevent="open">
-    <label for="clinic-regex-dictation">Diktat-ID</label>
-    <input id="clinic-regex-dictation" class="field field--sm" type="text" autocomplete="off" v-model="draft">
-    <button type="submit" class="btn btn--sm btn--ghost">Regeln laden</button>
+  <form class="mb-3 flex flex-wrap items-end gap-2" role="search" @submit.prevent="load">
+    <label for="clinic-regex-search">Diktat suchen</label>
+    <input id="clinic-regex-search" class="field min-h-12" type="search" autocomplete="off" v-model="query">
+    <button type="submit" class="btn btn--ghost min-h-12">Suchen</button>
   </form>
-  <component :is="panel" v-if="panel" :key="dictationId" :client="client" :dictation-id="dictationId"></component>
+  <p v-if="status === 'loading'" role="status">Diktate werden geladen …</p>
+  <p v-else-if="status === 'denied'" class="banner banner--warn" role="status">Die Diktatliste ist für dieses Konto nicht freigegeben.</p>
+  <div v-else-if="status === 'error'" class="mb-3 flex flex-wrap items-center gap-2">
+    <p class="banner banner--danger" role="alert">Die Diktate konnten nicht geladen werden.</p>
+    <button type="button" class="btn btn--ghost min-h-12" @click="load">Erneut laden</button>
+  </div>
+  <p v-else-if="!rows.length" role="status" data-testid="clinic-regex-empty">Keine Diktate gefunden.</p>
+  <div v-else class="mb-3 flex flex-wrap items-center gap-2">
+    <label for="clinic-regex-dictation">Diktat</label>
+    <select id="clinic-regex-dictation" class="field min-h-12 max-w-full" v-model="dictationId">
+      <option value="">Bitte wählen</option>
+      <option v-for="row in rows" :key="row.dictation_id" :value="row.dictation_id" v-text="label(row)"></option>
+    </select>
+    <p v-if="total > rows.length" class="t-meta" v-text="'Angezeigt werden ' + rows.length + ' von ' + total + ' Diktaten. Bitte die Suche eingrenzen.'"></p>
+  </div>
+  <component :is="regexComponent" v-if="dictationId" :key="dictationId" :client="client" :dictation-id="dictationId"></component>
 </div>`,
         };
 
@@ -146,12 +182,7 @@
             accounts: 'konten', pools: 'teams', grants: 'fachrechte', directory: 'verzeichnis', templates: 'vorlagen',
             categories: 'kategorien', regex: 'regeln', columns: 'spalten', preferences: 'vorgaben',
         };
-        const idFromHash = () => {
-            const matched = /^#\/([a-z-]+)$/.exec(window.location.hash.split('?')[0]);
-            return (matched && Object.keys(SLUG_BY_ID).find((id) => SLUG_BY_ID[id] === matched[1])) || null;
-        };
-        // Pages with unsaved input (Vorgaben) register a leave question; navigation waits for it.
-        const confirmLeave = async () => (typeof window.__ploudrliFormLeave === 'function' ? window.__ploudrliFormLeave() : true);
+        const idFromHash = () => adminIdFromHash(SLUG_BY_ID, window.location.hash);
 
         const Root = {
             setup() {
@@ -161,14 +192,10 @@
                 const pick = (id) => (shown.value.some((d) => d.id === id) ? id : (shown.value[0]?.id ?? null));
                 const activeId = ref(team ? null : pick(idFromHash()));
                 const active = computed(() => shown.value.find((d) => d.id === activeId.value) || null);
-                const showHash = (id, replace) => {
-                    const hash = id ? '#/' + SLUG_BY_ID[id] : '';
-                    if (!hash || window.location.hash === hash) return;
-                    window.history[replace ? 'replaceState' : 'pushState'](window.history.state, '', hash);
-                };
+                const showHash = (id, replace) => showAdminHash(SLUG_BY_ID, id, { replace });
                 const open = async (id) => {
                     if (!shown.value.some((d) => d.id === id) || id === activeId.value) return;
-                    if (!(await confirmLeave())) return;
+                    if (!(await confirmFormLeave())) return;
                     activeId.value = id;
                     showHash(id, false);
                 };
@@ -177,7 +204,7 @@
                     const wanted = idFromHash();
                     const next = pick(wanted);
                     if (next !== activeId.value) {
-                        if (!(await confirmLeave())) {
+                        if (!(await confirmFormLeave())) {
                             showHash(activeId.value, false);
                             return;
                         }
@@ -206,7 +233,7 @@
             },
             template: `
 <admin-shell :targets="shown" :current-id="activeId" :group-id="active?.groupId" :section-label="active?.label"
-             :probing="probing" :withheld="withheld" @open="open">
+             :probing="probing" :withheld="withheld" expand-all @open="open">
   <section v-if="active" :key="active.id" :data-testid="'clinic-view-' + active.id" :aria-label="active.label">
     <admin-page-header v-if="!active.ownHeading" :title="active.label" title-id="clinic-team-page-title"></admin-page-header>
     <component :is="active.comp" v-bind="active.props" @open-accounts="open('accounts')"></component>

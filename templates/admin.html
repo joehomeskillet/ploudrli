@@ -2149,7 +2149,7 @@
         import { registerActivityView } from "{{ url_for('static', filename='js/clinic/compose-activity.js', v=app_version) }}";
         import { useAcceptancePolicyEditor } from "{{ url_for('static', filename='js/clinic/acceptance-policy-ui.js', v=app_version) }}";
         import { confirmDialog } from "{{ url_for('static', filename='js/modules/utils/dialogs.js', v=app_version) }}";
-        import { STATISTICS_DENIED, createAdminShellComponents } from "{{ url_for('static', filename='js/clinic/admin-shell.js', v=app_version) }}";
+        import { STATISTICS_DENIED, adminIdFromHash, createAdminShellComponents, showAdminHash } from "{{ url_for('static', filename='js/clinic/admin-shell.js', v=app_version) }}";
 
         const { createApp, ref, computed, markRaw, onMounted, onBeforeUnmount } = window.Vue;
         const root = document.getElementById('clinic-admin-root');
@@ -2561,8 +2561,7 @@
                 const probing = ref(true);
                 redirectLegacyHash();
                 const idFromHash = () => {
-                    const matched = /^#\/([a-z-]+)$/.exec(window.location.hash.split('?')[0]);
-                    const id = matched && Object.keys(SLUG_BY_ID).find((key) => SLUG_BY_ID[key] === matched[1]);
+                    const id = adminIdFromHash(SLUG_BY_ID, window.location.hash);
                     return id && allDefs.some((d) => d.id === id) ? id : null;
                 };
                 // Landing page: Benutzer (it carries the former Konten panel).
@@ -2577,10 +2576,7 @@
                     if (id !== activeId.value && !(await window.__ploudrliConfirmAdminLeave())) return;
                     activeId.value = id;
                     systemSection.value = null;
-                    const slug = SLUG_BY_ID[id];
-                    if (slug && window.location.hash !== '#/' + slug) {
-                        window.history.pushState(null, '', '#/' + slug);
-                    }
+                    showAdminHash(SLUG_BY_ID, id);
                     notifyShell();
                 };
                 const syncNavigation = async () => {

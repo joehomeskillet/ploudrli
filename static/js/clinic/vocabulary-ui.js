@@ -634,7 +634,9 @@ export const VOCABULARY_TEMPLATE = `
   </dialog>
   <p id="voc-asr-suppression" class="note">{{ label('clinic.vocabulary.asrSuppressionDetail') }}</p>
   <div class="actions">
-    <button type="button" class="small" @click="store.reload()">{{ label('clinic.vocabulary.reload') }}</button>
+    <!-- N-04: in the administration the current state is only reloaded after a conflict or a failed request. -->
+    <button type="button" class="small" v-if="!adminLayout || state.status === 'stale' || state.status === 'error'"
+      @click="store.reload()">{{ label('clinic.vocabulary.reload') }}</button>
     <button type="button" class="small" v-if="state.failedWrite?.command" :disabled="!canPropose || state.proposalBusy" @click="submitProposal(true)">{{ label('clinic.vocabulary.retry') }}</button>
     <button type="button" class="small" v-else-if="state.failedWrite" :disabled="importBusy" @click="runImport(() => store.retry())">{{ label('clinic.vocabulary.retry') }}</button>
   </div>

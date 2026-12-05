@@ -99,14 +99,12 @@ def test_team_page_keeps_the_target_in_the_hash(live_server, browser):
     expect(nav.locator('[aria-current="page"]')).to_have_text(["Vorlagen"])
     page.reload()
     expect(heading).to_have_text("Vorlagen")
-    nav.get_by_text("Diktat & Workflow", exact=True).click()
     nav.get_by_role("button", name="Spalten", exact=True).click()
     page.wait_for_function("window.location.hash === '#/spalten'")
     page.go_back()
     expect(heading).to_have_text("Vorlagen")
     expect(page.get_by_test_id("clinic-view-templates").get_by_role("button", name="Vorlage hochladen")).to_be_visible()
     # B-01 follow-up: after Vorlagen the Vorgaben page renders (no «instance.update is not a function»).
-    nav.get_by_text("System & Verarbeitung", exact=True).click()
     nav.get_by_role("button", name="Vorgaben", exact=True).click()
     expect(heading).to_have_text("Vorgaben")
     # Same content as a direct call of #/vorgaben (the fixture has no workstation fields).
@@ -115,6 +113,27 @@ def test_team_page_keeps_the_target_in_the_hash(live_server, browser):
     page.goto(base + "/group-management#/konten")
     expect(nav.locator('[aria-current="page"]')).to_have_count(1)
     assert page.evaluate("window.location.hash") != "#/konten"
+    assert not errors, errors
+
+
+def test_team_page_starts_with_every_area_open_and_picks_a_dictation_by_title(live_server, browser):
+    base, _ = live_server
+    page, errors = _login(browser, base, LEAD_EMAIL)
+    row = {"dictation_id": "ebadda40-66ab-45a7-b279-eb42846e89a4", "title": "Testdiktat Verlauf",
+           "created_at": "2026-12-01T08:00:00Z"}
+    page.route("**/api/clinic/v1/worklist/rows?**",
+               lambda route: route.fulfill(json={"items": [row], "total": 1, "page": 1, "page_size": 100}))
+    page.goto(base + "/group-management")
+    nav = page.get_by_test_id("clinic-v8-nav")
+    nav.wait_for(state="visible", timeout=20000)
+    expect(nav.locator("details:not([open])")).to_have_count(0)
+    nav.get_by_role("button", name="Regeln", exact=True).click()
+    view = page.get_by_test_id("clinic-view-regex")
+    expect(view.get_by_text("Diktat-ID")).to_have_count(0)
+    picker = view.get_by_label("Diktat", exact=True)
+    expect(picker.locator("option")).to_have_text(["Bitte wählen", "Testdiktat Verlauf, 1.12.2026"])
+    picker.select_option(row["dictation_id"])
+    expect(view.get_by_role("region", name="Regeln für Diktatangaben")).to_be_visible()
     assert not errors, errors
 
 

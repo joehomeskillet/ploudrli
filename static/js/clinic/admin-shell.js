@@ -117,6 +117,24 @@ export function dataStandText(at, failed) {
         : 'Stand: ' + when;
 }
 
+/** Hash-Führung der Verwaltungsziele (ADM-01), gemeinsam für /admin und die Teamseite: #/<slug> auf Seiten-ID oder null. */
+export function adminIdFromHash(slugById, hash) {
+    const matched = /^#\/([a-z-]+)$/.exec(String(hash || '').split('?')[0]);
+    return (matched && Object.keys(slugById).find((id) => slugById[id] === matched[1])) || null;
+}
+
+/** Führt die Adresse auf das Ziel; eine bereits passende Adresse bleibt unverändert. */
+export function showAdminHash(slugById, id, { replace = false, win = window } = {}) {
+    const slug = slugById[id];
+    if (!slug || win.location.hash === '#/' + slug) return;
+    win.history[replace ? 'replaceState' : 'pushState'](win.history.state, '', '#/' + slug);
+}
+
+/** Rückfrage einer Seite mit ungespeicherten Eingaben (window.__ploudrliFormLeave); ohne Rückfrage wird gewechselt. */
+export async function confirmFormLeave(win = window) {
+    return typeof win.__ploudrliFormLeave === 'function' ? win.__ploudrliFormLeave() : true;
+}
+
 const STATUS_CLASS = Object.freeze({ info: 'banner--info', success: 'banner--success', warn: 'banner--warn', danger: 'banner--danger' });
 const ALERT_SAVE_STATES = ['invalid', 'error', 'unknown', 'conflict', 'forbidden'];
 
@@ -158,6 +176,8 @@ export function createAdminShellComponents(Vue) {
             sectionLabel: { type: String, default: '' },
             probing: { type: Boolean, default: false },
             withheld: { type: Array, default: () => [] },
+            // Wenige Ziele (Teamseite): alle Bereiche starten offen, damit kein Ziel hinter einem Bereich steckt.
+            expandAll: { type: Boolean, default: false },
         },
         emits: ['open'],
         setup(props, { emit }) {
@@ -219,6 +239,12 @@ export function createAdminShellComponents(Vue) {
                 const group = currentGroup.value;
                 if (group && !openGroups.value.has(group.id)) openGroups.value = new Set(openGroups.value).add(group.id);
                 if (previous !== undefined && id !== previous) query.value = '';
+            }, { immediate: true });
+            // Once, as soon as the permitted targets are known; areas closed afterwards stay closed.
+            const stop = props.expandAll && watch(() => !props.probing && groups.value.length, (ready) => {
+                if (!ready) return;
+                openGroups.value = new Set(groups.value.map((group) => group.id));
+                nextTick(() => stop && stop());
             }, { immediate: true });
             return { currentGroup, groups, withheldText, open, navExpanded, navToggle, closeNavigation,
                 query, searchInput, showItem, showGroup, isOpen, toggleGroup, searchSummary, noMatch,

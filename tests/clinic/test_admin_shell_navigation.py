@@ -129,7 +129,7 @@ def test_search_filters_admin_targets_with_keyboard_zero_results_and_reset(live_
     expect(search).to_have_value("")
 
     search.fill("Integrationen")
-    expect(nav.locator(".cadm-nav__item:visible")).to_have_text(["Import", "Andere Dienste"])
+    expect(nav.locator(".cadm-nav__item:visible")).to_have_text(["Import", "Diktiergeräte", "Andere Dienste"])
     search.press("Escape")
     expect(search).to_have_value("")
     expect(search).to_be_focused()

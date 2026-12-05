@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import {
-    ADMIN_NAV_GROUPS, ADMIN_SEARCH_SYNONYMS, SAVE_STATES, adminGroupOf, createAdminShellComponents, dataStandText,
-    matchAdminTargets, normalizeSearch, saveStateFor, saveStateText,
+    ADMIN_NAV_GROUPS, ADMIN_SEARCH_SYNONYMS, SAVE_STATES, adminGroupOf, adminIdFromHash, confirmFormLeave,
+    createAdminShellComponents, dataStandText, matchAdminTargets, normalizeSearch, saveStateFor, saveStateText, showAdminHash,
 } from '../../../static/js/clinic/admin-shell.js';
 
 // Admin-Shell (AWP-03, ABP-00): Navigation aus dem Register, Suche nur über Admin-Ziele, Speicherleiste als Konvention.
@@ -232,5 +232,37 @@ describe('Gemeinsame Bausteine', () => {
         expect(findAll(danger, (item) => item.props.role === 'alert')).toHaveLength(1);
         const loading = render(shell.AdminStatus, { kind: 'loading', text: 'Lädt …' }).root;
         expect(findAll(loading, (item) => item.props.role === 'status')).toHaveLength(1);
+    });
+});
+
+describe('Hash-Führung der Verwaltungsziele (S-01)', () => {
+    const slugs = { users: 'benutzer', pools: 'teams' };
+    const win = (hash) => {
+        const calls = [];
+        const record = (kind) => (state, title, url) => calls.push([kind, url]);
+        return { calls, location: { hash }, history: { state: null, pushState: record('push'), replaceState: record('replace') } };
+    };
+
+    it('liest nur bekannte Ziele aus der Adresse, auch mit Abfrageteil', () => {
+        expect(adminIdFromHash(slugs, '#/teams?x=1')).toBe('pools');
+        expect(adminIdFromHash(slugs, '#/unbekannt')).toBeNull();
+        expect(adminIdFromHash(slugs, '#/system/audit')).toBeNull();
+        expect(adminIdFromHash(slugs, '')).toBeNull();
+    });
+
+    it('schreibt die Adresse nur, wenn sie abweicht', () => {
+        const same = win('#/teams');
+        showAdminHash(slugs, 'pools', { win: same });
+        showAdminHash(slugs, 'unbekannt', { win: same });
+        expect(same.calls).toEqual([]);
+        const other = win('#/teams');
+        showAdminHash(slugs, 'users', { win: other });
+        showAdminHash(slugs, 'users', { replace: true, win: other });
+        expect(other.calls).toEqual([['push', '#/benutzer'], ['replace', '#/benutzer']]);
+    });
+
+    it('fragt vor dem Wechsel nur, wenn eine Seite eine Rückfrage angemeldet hat', async () => {
+        expect(await confirmFormLeave({})).toBe(true);
+        expect(await confirmFormLeave({ __ploudrliFormLeave: async () => false })).toBe(false);
     });
 });
