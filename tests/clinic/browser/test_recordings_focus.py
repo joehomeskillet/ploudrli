@@ -98,11 +98,12 @@ def test_refresh_retries_the_loaded_window_and_keeps_the_row_in_place(browser, a
         respond(held.pop(), rows(1, 10), 'failed')
         retry = listing.get_by_role('button', name='Erneut laden')
         expect(retry).to_be_visible()
-        expect(detail).to_be_focused()
+        expect(retry).to_be_focused()
         expect(count).to_have_text('16')
         expect(count).to_have_accessible_name('16 von 16 geladenen Aufnahmen')
 
         retry.click()
+        expect(detail).to_be_focused()
         detail.scroll_into_view_if_needed()
         detail.focus()
         y = detail.bounding_box()['y']

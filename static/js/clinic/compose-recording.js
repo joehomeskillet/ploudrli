@@ -1790,7 +1790,6 @@ export function createRecordingViewController(options) {
 const RECORDER_ACTIONS = ['start', 'pause', 'resume', 'stop', 'rewind', 'play', 'beginning', 'end', 'send', 'cancel'];
 const REVIEW_SKIP_SECONDS = 5;
 const CAPTURE_TOGGLE = { recording: 'pause', paused: 'resume' };
-const TYPE_GRID = 'gap: var(--ui-space-2); align-items: stretch; width: 100%';
 const TYPE_TILE = `${TOUCH}; display: grid; align-content: start; justify-items: start; justify-content: stretch; width: 100%; min-width: 0; padding: var(--ui-space-3); gap: var(--ui-space-1); text-align: left; white-space: normal; overflow-wrap: anywhere`;
 const TYPE_COPY = `<strong>{{ type.label }}</strong>
               <span style="font-weight: 400">{{ type.description }}</span>
@@ -1850,12 +1849,30 @@ const DraftSendFields = {
   </div>`,
 };
 
-const AUDIENCE_DETAILS = `
-  <details v-if="!recorderOnly" data-testid="recipient-audience"
-           style="text-align: left; width: 100%; margin-bottom: var(--ui-space-3); overflow-wrap: anywhere">
-    <summary class="button focus-visible:outline focus-visible:outline-2 focus-visible:outline-ui-text"
-             style="${TOUCH}; cursor: pointer; align-content: center">Wer sieht Ton und Text?</summary>
-    <div style="margin-top: var(--ui-space-3)">
+function recorderPopup(name, title, trigger, body, { cancel = '', testId = '' } = {}) {
+    return `${recorderPopupButton(name, trigger)}${recorderPopupDialog(name, title, body, { cancel, testId })}`;
+}
+
+function recorderPopupButton(name, trigger) {
+    return `<button type="button" class="button recorder-popup-trigger !min-h-12" aria-haspopup="dialog" @click="$refs.${name}.showModal()">${trigger}</button>`;
+}
+
+function recorderPopupDialog(name, title, body, { cancel = '', testId = '' } = {}) {
+    const close = cancel || `$refs.${name}.close()`;
+    return `
+    <dialog ref="${name}" class="clinic-dialog" aria-labelledby="${name}-title"${testId ? ` data-testid="${testId}"` : ''}
+            @cancel.prevent="${close}">
+      <header class="clinic-dialog__head"><h2 id="${name}-title" class="clinic-dialog__title">${title}</h2></header>
+      <div class="clinic-dialog__body">${body}</div>
+      <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+        <button type="button" class="button" autofocus @click="${close}">Schliessen</button>
+      </div></footer>
+    </dialog>`;
+}
+
+const AUDIENCE_TITLE = 'Wer sieht Ton und Text?';
+function audienceDialog(name) {
+    return recorderPopupDialog(name, AUDIENCE_TITLE, `
       <p v-if="m.draftVisibility && m.sendPreview" style="margin: 0 0 var(--ui-space-2)">{{ m.draftVisibility }}</p>
       <template v-if="m.audience?.length">
         <p v-if="m.submittedVisibility" data-testid="submitted-visibility" style="margin: 0">{{ m.submittedVisibility }}</p>
@@ -1868,8 +1885,8 @@ const AUDIENCE_DETAILS = `
         </ul>
       </template>
       <p v-else style="margin: 0">{{ c.text.audienceUnknown }}</p>
-    </div>
-  </details>`;
+    `, { testId: 'recipient-audience' });
+}
 
 const VOX_SETTING = `
   <button type="button" role="switch" class="button" :class="{ accent: m.voxEnabled }" data-testid="vox-toggle"
@@ -1978,13 +1995,16 @@ export const RECORDING_TEMPLATE = `
     </a>
     <h1 id="crv-title" :class="{ 'sr-only': !recorderScreen }">{{ recorderTitle }}</h1>
     <span v-if="m.phase === 'recording' || m.phase === 'paused'" class="sr-only" data-testid="capture-status">{{ recorderTitle }}</span>
-    <p v-if="!m.showStatusBySend" v-show="status" role="status" aria-live="polite" tabindex="-1" data-testid="status" class="recorder-status"
-       :class="{ 'recorder-status-live': m.phase === 'recording', 'recorder-ready-hint': preparingRecording && !m.starting && !m.startError && !m.message }"
-       :style="m.phase === 'submitted' ? { fontSize: '1.25rem', fontWeight: 650 } : null">{{ status }}<span
+    <p v-if="!m.showStatusBySend" v-show="status || m.mode === 'file'" role="status" aria-live="polite" tabindex="-1"
+       :data-testid="m.file && !m.created ? null : 'status'" class="recorder-status"
+       :class="{ 'h-12 overflow-y-auto break-words': m.mode === 'file', 'recorder-status-live': m.phase === 'recording',
+                 'recorder-ready-hint': preparingRecording && !m.starting && !m.startError && !m.message,
+                 'text-xl font-semibold': m.phase === 'submitted' }"><template v-if="!m.file || m.created">{{ status }}<span
          v-if="m.uploadPercent !== null && status === c.text.sendingBytes" data-testid="upload-percent" aria-hidden="true"
          style="font-variant-numeric: tabular-nums">{{ ' ' + m.uploadPercent + ' %' }}</span><span
          v-if="m.slowUpload" data-testid="upload-slow" style="display: block; margin-top: var(--ui-space-2)">{{ m.slowUpload }}</span>
       <span v-if="m.confirmedTarget" data-testid="send-receipt" style="display: block; font-size: 1rem; font-weight: normal; overflow-wrap: anywhere">{{ ' Ziel: ' + m.confirmedTarget }}</span>
+      </template>
     </p>
     <button v-if="m.mode === 'file' && m.canChangeSpeechRecognition" type="button" role="switch" data-testid="recognition-switch"
             class="button quiet focus-visible:outline focus-visible:outline-2 focus-visible:outline-ui-text"
@@ -2061,11 +2081,10 @@ export const RECORDING_TEMPLATE = `
                 <option v-for="device in m.microphoneOptions" :key="device.deviceId" :value="device.deviceId">{{ device.label }}</option>
               </select>
             </div>
-            <details class="recorder-settings">
-              <summary class="button">
+            ${recorderPopup('recorderSetupDialog', 'Weitere Einstellungen', `
                 <span>Weitere Einstellungen</span>
                 <small class="recorder-settings-summary">Stimmsteuerung {{ m.voxEnabled ? 'ein' : 'aus' }}<template v-if="captureFormat !== 'Automatisch'"> · Format {{ captureFormat }}</template></small>
-              </summary>
+              `, `
               <div class="recorder-settings-fields">
                 ${VOX_SETTING}
                 <div v-if="microphone?.formats?.length > 1" class="field" data-testid="capture-format">
@@ -2080,7 +2099,7 @@ export const RECORDING_TEMPLATE = `
                 <button v-if="microphone && m.needsMicrophoneAccess" type="button" class="button quiet"
                         :disabled="m.starting" @click="microphone.requestAccess()">Mikrofonzugriff erlauben</button>
               </div>
-            </details>
+            `)}
             <a v-if="!recorderOnly" href="#/neu" class="button recorder-upload" data-testid="mode-file"
                :aria-disabled="!m.canSwitchMode || undefined" @click.prevent="openFileMode">
               <svg class="ui-icon" data-clinic-icon="upload" aria-hidden="true" focusable="false"></svg>{{ c.text.modeFile }}
@@ -2126,9 +2145,8 @@ export const RECORDING_TEMPLATE = `
           </p>
         </template>
         ${LOCAL_RECORDING_ACTIONS}
-        <details v-if="microphone && m.canSwitchMicrophone" class="recorder-settings"
-             style="display: grid; gap: var(--ui-space-2); width: 100%; max-width: 20rem; margin: var(--ui-space-4) auto 0; text-align: left">
-          <summary class="button">Mikrofon wechseln</summary>
+        <template v-if="microphone && m.canSwitchMicrophone">
+          ${recorderPopup('microphoneDialog', 'Mikrofon wechseln', 'Mikrofon wechseln', `
           <div class="field">
             <label for="crv-active-microphone">Mikrofon</label>
             <select id="crv-active-microphone" ref="microphonePicker"
@@ -2138,9 +2156,8 @@ export const RECORDING_TEMPLATE = `
               <option v-for="device in m.microphoneOptions" :key="device.deviceId" :value="device.deviceId">{{ device.label }}</option>
             </select>
           </div>
-          <div v-if="m.canSwitchMicrophone && m.pendingMicrophone !== null" role="group" aria-labelledby="crv-microphone-prompt"
-               @keydown.esc.stop="finishMicrophoneChoice(false)">
-            <p id="crv-microphone-prompt" role="status" style="margin: 0 0 var(--ui-space-2)">
+          <div v-if="m.pendingMicrophone !== null" role="group" aria-labelledby="crv-microphone-prompt">
+            <p id="crv-microphone-prompt" role="status">
               Zu „{{ m.pendingMicrophoneLabel }}“ wechseln? Der bisherige Ton bleibt erhalten.
             </p>
             <div class="actions">
@@ -2150,18 +2167,16 @@ export const RECORDING_TEMPLATE = `
               <button type="button" class="button quiet" :disabled="m.microphoneSwitching" @click="finishMicrophoneChoice(false)" style="${TOUCH}">Abbrechen</button>
             </div>
           </div>
-        </details>
-        <details v-if="!preparingRecording" class="recorder-settings">
-          <summary class="button">Aufnahmeeinstellungen</summary>
-          <div class="recorder-settings-fields">
-            ${VOX_SETTING}
-          </div>
-        </details>
+          `, { cancel: 'closeMicrophoneDialog($refs.microphoneDialog)' })}
+        </template>
+        <template v-if="!preparingRecording">
+          ${recorderPopup('captureSettings', 'Aufnahmeeinstellungen', 'Aufnahmeeinstellungen', VOX_SETTING)}
+        </template>
       </template>
       <div v-else-if="!m.created && !recorderOnly" style="display: grid; gap: var(--ui-space-3); text-align: left">
-        <h2 v-if="!m.file" id="crv-file-types" tabindex="-1" style="margin: 0; font-size: 1.25rem">Was enthält die Audiodatei?</h2>
-        <p v-if="!m.file && routingHint" id="crv-file-routing" role="status" style="margin: 0">{{ routingHint }}</p>
-        <div v-if="!m.file" class="grid equal" role="group" aria-labelledby="crv-file-types" style="${TYPE_GRID}">
+        <h2 id="crv-file-types" tabindex="-1" class="m-0 text-xl">Was enthält die Audiodatei?</h2>
+        <p v-if="routingHint" id="crv-file-routing" role="status" class="m-0">{{ routingHint }}</p>
+        <div class="grid equal w-full items-stretch gap-2" role="group" aria-labelledby="crv-file-types">
           <button v-for="type in recordingTypes" :key="type.id" type="button" class="button"
                   :class="{ accent: m.recordingType === type.id }" :aria-pressed="m.recordingType === type.id"
                   :data-testid="'file-type-' + type.id" :disabled="!m.canSelectFile || (type.id === 'bericht' && !!m.routing)"
@@ -2170,21 +2185,27 @@ export const RECORDING_TEMPLATE = `
         </div>
         <input ref="filePicker" id="crv-file" type="file" accept="audio/*,.dss,.ds2" hidden aria-label="Datei auswählen"
                :disabled="!selectedType || !m.canSelectFile" @change="pick" />
-        <batch-import-panel v-if="!m.file" :client="client" @open-change="batchImportOpen = $event" />
-        <div v-if="m.file" data-testid="file-confirmation" style="display: grid; gap: var(--ui-space-2); min-width: 0">
-          <h2 ref="fileHeading" tabindex="-1" style="margin: 0; font-size: 1.25rem">Ausgewählte Datei</h2>
+        <batch-import-panel :client="client" @open-change="batchImportOpen = $event" />
+        <dialog v-if="m.file" ref="fileDialog" class="clinic-dialog" aria-labelledby="crv-file-confirm-title"
+                data-testid="file-confirmation" @cancel.prevent="m.canCancelFile && cancelSelection()">
+          <header class="clinic-dialog__head"><h2 id="crv-file-confirm-title" class="clinic-dialog__title">Ausgewählte Datei</h2></header>
+          <div class="clinic-dialog__body">
           <p data-testid="file-name" style="margin: 0; overflow-wrap: anywhere">{{ m.file.name }}</p>
           <p style="margin: 0">{{ selectedType.label }}</p>
           <p data-testid="file-destination" style="margin: 0; overflow-wrap: anywhere">{{ m.fileDestination }}</p>
           <p v-if="!m.isPrivate" style="margin: 0">Der Bericht wird als Entwurf gespeichert. Sie reichen ihn separat ein.</p>
-        </div>
-        <div v-if="m.file" class="actions">
-          <button type="button" class="button primary" style="${TOUCH}" data-testid="file-upload"
-                  :disabled="!selectedType || !m.canUpload" @click="c.sendFile()">{{ m.uploadLabel }}</button>
-          <button type="button" class="button quiet" style="${TOUCH}" data-testid="file-cancel"
+          <p role="status" aria-live="polite" data-testid="status">{{ status }}<span
+             v-if="m.uploadPercent !== null && status === c.text.sendingBytes" data-testid="upload-percent" aria-hidden="true">{{ ' ' + m.uploadPercent + ' %' }}</span></p>
+          <p v-if="m.slowUpload" role="status" data-testid="upload-slow">{{ m.slowUpload }}</p>
+          </div>
+          <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+          <button type="button" class="button" autofocus data-testid="file-cancel"
                   :disabled="!m.canCancelFile" @click="cancelSelection">Abbrechen</button>
-        </div>
-        <div v-else class="actions">
+          <button type="button" class="button accent" data-testid="file-upload"
+                  :disabled="!selectedType || !m.canUpload" @click="c.sendFile()">{{ m.uploadLabel }}</button>
+          </div></footer>
+        </dialog>
+        <div class="actions">
           <button ref="fileChooseButton" type="button" class="button" :class="{ primary: !batchImportOpen }" style="${TOUCH}"
                   :disabled="!selectedType || !m.canSelectFile" @click="filePicker?.click()">Datei auswählen</button>
           <button type="button" class="button quiet" style="${TOUCH}" data-testid="file-back"
@@ -2199,22 +2220,27 @@ export const RECORDING_TEMPLATE = `
         <button v-if="!recorderOnly" type="button" class="button" style="${TOUCH}" data-testid="another" @click="c.another()">{{ c.text.another }}</button>
       </div>
       <div v-else-if="m.created && !m.isPrivate" data-testid="created">
-        <p v-if="m.showStatusBySend" role="status" aria-live="polite" tabindex="-1" data-testid="status" style="margin: 0 0 var(--ui-space-2)">{{ m.message }}</p>
-        <p v-if="m.draft && !m.sendPreview && m.phase === 'sent' && m.plannedDestination"
+        <p v-if="m.showStatusBySend && !m.sendPreview" role="status" aria-live="polite" tabindex="-1" data-testid="status">{{ m.message }}</p>
+        <p v-if="m.draft && m.plannedDestination && (m.phase === 'sent' || m.phase === 'checkingTarget' || m.sendPreview)"
            data-testid="send-destination" style="margin: 0; overflow-wrap: anywhere">{{ m.plannedDestination }}</p>
-        <draft-send-fields v-if="m.draft && !m.sendPreview && !['retryPending', 'submitted', 'notDraft'].includes(m.phase)" :m="m" :c="c" @reload="reloadDraft" />
-        <required-categories v-if="!m.sendPreview && m.categories.length && (m.canSubmit || m.phase === 'checkingTarget')"
+        <draft-send-fields v-if="m.draft && !['submitted', 'notDraft'].includes(m.phase)" :m="m" :c="c" @reload="reloadDraft" />
+        <required-categories v-if="m.categories.length && (m.canSubmit || m.sendPreview || m.phase === 'checkingTarget')"
                              :items="m.categories" :disabled="!m.canSelectCategory" @select="c.selectCategory" />
-        <details v-if="m.canSubmit && !m.sendPreview" class="draft-protection" style="margin-bottom: var(--ui-space-3); text-align: left">
-          <summary class="button" style="${TOUCH}; cursor: pointer; align-content: center">Diktat-Schutz (optional)</summary>
+        <template v-if="m.canSubmit || m.sendPreview || m.phase === 'checkingTarget'">
+          ${recorderPopup('draftProtection', 'Diktat-Schutz (optional)', 'Diktat-Schutz (optional)', `
           <component :is="Protection" ref="protection" :key="m.created.dictationId"
                      :client="client" :dictation-id="m.created.dictationId" />
-        </details>
+          `, { cancel: '!protecting() && $refs.draftProtection.close()' })}
+        </template>
         <span class="sr-only" data-testid="created-id">{{ m.created.dictationId }}</span>
-        <template v-if="!m.privateTake && !m.sendPreview">${AUDIENCE_DETAILS}</template>
-        <p v-if="!recorderOnly" role="status" data-testid="default-notice" style="margin: 0">{{ m.defaultNotice }}</p>
-        <div v-if="m.sendPreview" data-testid="send-preview" style="display: grid; gap: var(--ui-space-3); margin-bottom: var(--ui-space-3)">
-          <h2 ref="previewHeading" tabindex="-1" style="margin: 0">Diktat einreichen</h2>
+        <template v-if="!recorderOnly && !m.privateTake">
+          <span :class="{ invisible: m.sendPreview }">${recorderPopupButton('draftAudience', AUDIENCE_TITLE)}</span>
+          ${audienceDialog('draftAudience')}
+        </template>
+        <dialog v-if="m.sendPreview" ref="previewDialog" class="clinic-dialog" data-testid="send-preview"
+                aria-labelledby="crv-submit-title" @cancel.prevent="c.cancelSubmit()">
+          <header class="clinic-dialog__head"><h2 id="crv-submit-title" class="clinic-dialog__title" :autofocus="m.retrySend" tabindex="-1">Diktat einreichen</h2></header>
+          <div class="clinic-dialog__body">
           <p v-if="m.sendPreview.default_label" style="margin: 0; overflow-wrap: anywhere">
             Vorgabe <strong data-testid="send-default">{{ m.sendPreview.default_label }}</strong>
           </p>
@@ -2227,24 +2253,26 @@ export const RECORDING_TEMPLATE = `
               <option v-for="(target, index) in m.sendPreview.options" :key="index" :value="index">{{ target.label }}</option>
             </select>
           </template>
-          ${AUDIENCE_DETAILS}
-          <div class="actions" style="justify-content: center">
-            <button v-if="m.sendPreview.default_label || m.sendPreview.options.length" type="button" class="button primary"
-                    style="${TOUCH}" data-testid="confirm-send" :aria-keyshortcuts="shortcuts.send" :disabled="!m.canConfirm" @click="c.submit()">{{ m.retrySend && m.phase !== 'submitting' ? 'Erneut einreichen' : 'Jetzt einreichen' }}</button>
-            <button v-if="!m.retrySend" type="button" class="button quiet" style="${TOUCH}"
+          <template v-if="!recorderOnly">${recorderPopupButton('submitAudience', AUDIENCE_TITLE)}</template>
+          <p v-if="m.showStatusBySend" role="status" data-testid="status">{{ m.message }}</p>
+          <p v-if="!recorderOnly && m.defaultNotice" role="status" data-testid="default-notice">{{ m.defaultNotice }}</p>
+          </div>
+          <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+            <button v-if="!m.retrySend" type="button" class="button" autofocus
                     :disabled="m.phase === 'submitting' || m.savingDefault" @click="c.cancelSubmit()">{{ c.text.cancel }}</button>
-          </div>
-          <div v-if="!recorderOnly && m.sendPreview.options.length && !m.retrySend" class="actions" role="group"
-               aria-label="Standard für künftige Diktate" style="justify-content: center; padding-top: var(--ui-space-3); border-top: 1px solid var(--ui-border)">
-            <button type="button" class="button quiet" style="${TOUCH}" :disabled="!m.canSaveDefault" @click="c.saveRecipientDefault()">Als Standard speichern</button>
-          </div>
-        </div>
+            <button v-if="!recorderOnly && m.sendPreview.options.length && !m.retrySend" type="button" class="button"
+                    :disabled="!m.canSaveDefault" @click="c.saveRecipientDefault()">Als Standard speichern</button>
+            <button v-if="m.sendPreview.default_label || m.sendPreview.options.length" type="button" class="button accent"
+                    data-testid="confirm-send" :aria-keyshortcuts="shortcuts.send" :disabled="!m.canConfirm" @click="c.submit()">{{ m.retrySend && m.phase !== 'submitting' ? 'Erneut einreichen' : 'Jetzt einreichen' }}</button>
+          </div></footer>
+        </dialog>
+        <template v-if="!recorderOnly && m.sendPreview">${audienceDialog('submitAudience')}</template>
         <fieldset class="actions" :disabled="protecting()" style="justify-content: center; border: 0; padding: 0; margin: 0; min-inline-size: 0">
-          <button v-if="!m.privateTake && !m.sendPreview && !['submitted', 'notDraft'].includes(m.phase)" ref="submitOpener"
+          <button v-if="!m.privateTake && !['submitted', 'notDraft'].includes(m.phase)" ref="submitOpener"
                   type="button" class="button primary" style="${TOUCH}" data-testid="submit-draft" :aria-keyshortcuts="shortcuts.send" :disabled="!m.canSubmit || m.categoriesLoading"
                   @click="c.prepareSubmit()">{{ recorderOnly ? 'Senden' : c.text.submit }}</button>
           <button v-if="!recorderOnly" type="button" class="button quiet" style="${TOUCH}" data-testid="open-created" @click="c.openCreated()">{{ m.mode === 'file' ? c.text.open : 'Diktat öffnen' }}</button>
-          <template v-if="!recorderOnly && !m.sendPreview && m.phase !== 'checkingTarget'">
+          <template v-if="!recorderOnly">
             <button v-if="m.mode === 'file'" type="button" class="button" style="${TOUCH}" data-testid="to-worklist" @click="c.toWorklist()">{{ c.text.toWorklist }}</button>
             <button type="button" class="button" style="${TOUCH}" data-testid="another" :disabled="m.draft?.saving || m.draft?.loading" @click="c.another()">{{ c.text.title }}</button>
           </template>
@@ -2260,9 +2288,9 @@ export const RECORDING_TEMPLATE = `
         {{ m.phase === 'review' ? c.text.upload : c.text.retrySave }}
       </button>
     </div>
-    <div v-if="!recorderOnly && !m.isPrivate && m.editableDraftId" class="actions" style="justify-content: center; margin-top: var(--ui-space-3)">
-      <button ref="audioEditButton" type="button" class="button" style="${TOUCH}"
-              data-testid="edit-created-audio" @click="openAudioEdits">Audio bearbeiten</button>
+    <div v-if="!recorderOnly && !m.isPrivate && (m.editableDraftId || m.sendPreview || m.phase === 'checkingTarget')" class="actions justify-center mt-3">
+      <button ref="audioEditButton" type="button" class="button !min-h-12"
+              :class="{ invisible: !m.editableDraftId }" data-testid="edit-created-audio" @click="openAudioEdits">Audio bearbeiten</button>
     </div>
   </div>
   <teleport v-if="showOpenTakeFacts" to="#clinic-open-take-facts">
@@ -2380,7 +2408,7 @@ export const RecordingView = {
         V.watch?.(authorized, () => c.handmic.sync());
         const root = V.ref(null);
         const filePicker = V.ref(null);
-        const fileHeading = V.ref(null);
+        const fileDialog = V.ref(null);
         const fileChooseButton = V.ref(null);
         V.watch?.(() => recorderOnly.value && m.value.mode === 'file' && m.value.canSwitchMode, (returnToRecording) => {
             if (returnToRecording) c.setMode('record');
@@ -2390,7 +2418,7 @@ export const RecordingView = {
             target.value = '';
             if (file && c.selectFile(file).ok) {
                 await V.nextTick();
-                fileHeading.value?.focus();
+                fileDialog.value?.showModal();
             }
         }
         async function cancelSelection() {
@@ -2398,10 +2426,11 @@ export const RecordingView = {
             await V.nextTick();
             fileChooseButton.value?.focus();
         }
-        const previewHeading = V.ref(null);
+        const previewDialog = V.ref(null);
         const submitOpener = V.ref(null);
         V.watch?.(() => !!m.value.sendPreview, (open) => {
-            (open ? previewHeading.value : submitOpener.value)?.focus();
+            if (open) previewDialog.value?.showModal();
+            else submitOpener.value?.focus();
         }, { flush: 'post' });
         const reviewHeading = V.ref(null);
         function sendReviewed() {
@@ -2409,6 +2438,11 @@ export const RecordingView = {
         }
         const localPicker = V.ref(null);
         const microphonePicker = V.ref(null);
+        function closeMicrophoneDialog(dialog) {
+            if (m.value.microphoneSwitching) return;
+            c.cancelMicrophone();
+            dialog.close();
+        }
         async function finishMicrophoneChoice(confirm) {
             if (confirm) await c.confirmMicrophone();
             else c.cancelMicrophone();
@@ -2586,6 +2620,8 @@ export const RecordingView = {
         });
         function onKeydown(event) {
             if (!canUseShortcuts()) return;
+            const dialog = event.target?.closest?.('dialog:modal');
+            if (dialog?.tagName === 'DIALOG' && dialog !== previewDialog.value) return;
             const { phase, created } = m.value;
             const toggle = !created && CAPTURE_TOGGLE[phase];
             const review = postCapture.value && !reviewComplete.value && enabled('play');
@@ -2675,9 +2711,9 @@ export const RecordingView = {
             c,
             m,
             root,
-            recorderOnly, batchImportOpen, filePicker, fileHeading, fileChooseButton, pick, cancelSelection,
-            previewHeading, submitOpener, reviewHeading, sendReviewed,
-            microphonePicker, finishMicrophoneChoice,
+            recorderOnly, batchImportOpen, filePicker, fileDialog, fileChooseButton, pick, cancelSelection,
+            previewDialog, submitOpener, reviewHeading, sendReviewed,
+            microphonePicker, finishMicrophoneChoice, closeMicrophoneDialog,
             Protection, protection, protecting,
             selectedType, chosenType, preparingRecording, purposeTypes, purposeIcons: RECORDING_TYPE_ICON_KEYS,
             recorderScreen, recorderTitle, captureReady, chooseType: c.selectRecordingType, beginRecording, openFileMode, routingHint, status,
@@ -2764,8 +2800,6 @@ export const ReportSend = {
         const tick = V.ref(0);
         const off = c.subscribe(() => { tick.value += 1; });
         const m = V.computed(() => (tick.value, c.model()));
-        const targetExpanded = V.ref(false);
-        const targetPicker = V.ref(null);
         const rememberTarget = V.ref(false);
         const protection = V.ref(null);
         const Protection = { ...DictationProtectionComponent(V), mounted() { void this.model.load(); } };
@@ -2782,13 +2816,6 @@ export const ReportSend = {
                 return c.loadDraft();
             }
         }
-        async function toggleTarget() {
-            targetExpanded.value = !targetExpanded.value;
-            if (targetExpanded.value) {
-                await V.nextTick();
-                targetPicker.value?.focus();
-            }
-        }
         async function sendReviewed() {
             if (!canSend.value) return;
             if ((await c.sendReviewed(rememberTarget.value)).ok) {
@@ -2803,9 +2830,9 @@ export const ReportSend = {
         V.onMounted(() => { if (props.active) void c.loadCategories(); });
         V.onBeforeUnmount(() => { off(); void c.dispose(); });
         return {
-            c, m, canSend, canLeave, targetExpanded, targetPicker, rememberTarget, Protection, protection, completion,
+            c, m, canSend, canLeave, rememberTarget, Protection, protection, completion,
             secretariatName,
-            reloadDraft, toggleTarget, sendReviewed,
+            reloadDraft, sendReviewed,
         };
     },
     template: `
@@ -2838,18 +2865,26 @@ export const ReportSend = {
     </div>
     <p v-else-if="m.targetLabel" data-testid="recipient-audience">{{ m.targetAudience ? 'Keine Personen mit Ton- oder Textzugriff aufgeführt.' : c.text.audienceUnknown }}</p>
     <button v-if="m.sendPreview?.options.length" type="button" class="button quiet" aria-controls="crv-recipient-choice"
-            :aria-expanded="targetExpanded" :disabled="m.retrySend || m.savingDefault || m.phase === 'submitting'"
-            @click="toggleTarget">{{ targetExpanded ? 'Auswahl schliessen' : 'Ändern' }}</button>
-    <div v-if="m.sendPreview?.options.length" v-show="targetExpanded" id="crv-recipient-choice" class="field">
+            aria-haspopup="dialog" :disabled="m.retrySend || m.savingDefault || m.phase === 'submitting'"
+            @click="$refs.targetDialog.showModal()">Ändern</button>
+    <dialog v-if="m.sendPreview?.options.length" ref="targetDialog" id="crv-recipient-choice" class="clinic-dialog" aria-labelledby="crv-review-target-title">
+      <header class="clinic-dialog__head"><h2 id="crv-review-target-title" class="clinic-dialog__title">Ziel wählen</h2></header>
+      <div class="clinic-dialog__body">
+      <div class="clinic-dialog__field">
       <label for="crv-review-target">Ziel wählen</label>
-      <select id="crv-review-target" ref="targetPicker" :value="m.selectedTarget"
+      <select id="crv-review-target" autofocus :value="m.selectedTarget"
               :disabled="m.retrySend || m.savingDefault || m.phase === 'submitting'"
               @change="c.selectTarget(Number($event.target.value)); rememberTarget = false">
         <option :value="-1" :disabled="!m.sendPreview.default_label">{{ m.sendPreview.default_label || 'Bitte wählen' }}</option>
         <option v-for="(target, index) in m.sendPreview.options" :key="index" :value="index">{{ target.label }}</option>
       </select>
       <label class="recorder-check-option"><input v-model="rememberTarget" type="checkbox" :disabled="!m.canSaveDefault"> Als Standard speichern</label>
-    </div>
+      </div>
+      </div>
+      <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+        <button type="button" class="button" @click="$refs.targetDialog.close()">Auswahl schliessen</button>
+      </div></footer>
+    </dialog>
     <p v-if="m.defaultNotice" role="status" data-testid="default-notice">{{ m.defaultNotice }}</p>
     <p v-if="m.sendPreview && !m.targetLabel">{{ c.text.targetUnavailable }}</p>
     <button v-if="m.canReviewTarget && !m.sendPreview" type="button" class="button quiet" @click="c.prepareSubmit()">Ziel erneut prüfen</button>
@@ -2858,14 +2893,15 @@ export const ReportSend = {
     <button v-if="m.draft?.stale" type="button" class="button quiet" @click="reloadDraft">Gespeicherten Stand laden</button>
   </section>
   <required-categories v-if="m.categories.length" :items="m.categories" :disabled="!m.canSelectCategory" @select="c.selectCategory" />
-  <details v-if="m.draft && m.phase !== 'notDraft'" class="recorder-settings recorder-review-details">
-    <summary class="button">Details (optional)</summary>
+  <template v-if="m.draft && m.phase !== 'notDraft'">
+    ${recorderPopup('reportDetails', 'Details (optional)', 'Details (optional)', `
     <draft-send-fields :m="m" :c="c" :inline="true" @reload="reloadDraft" />
     <p v-if="m.draft.dirty">Speichern Sie Ihre Änderungen vor dem Senden.</p>
     <div v-if="m.authorized" v-show="m.canSubmit && !m.retrySend" class="draft-protection">
       <component :is="Protection" ref="protection" :client="client" :dictation-id="dictationId" />
     </div>
-  </details>
+    `, { cancel: '!(protection?.model.state.status === \'busy\' || m.draft?.saving) && $refs.reportDetails.close()' })}
+  </template>
     <p v-if="m.draft?.fields && !m.draft.canSend" role="status">Sie können diesen Entwurf nicht senden.</p>
     <p v-if="editorBusy" role="status">Speichern Sie Ihre Textänderungen vor dem Senden.</p>
     <p v-if="m.message && m.message !== c.text.sent" role="status">{{ m.message }}</p>

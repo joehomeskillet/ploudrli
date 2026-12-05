@@ -270,60 +270,17 @@
       "type": "app",
       "page": "P01",
       "role": "author",
-      "scope": "body",
+      "scope": "dialog[data-testid=load-error]:modal",
       "readySelector": "[data-testid=clinic-recordings-view]",
       "viewports": [
         "desktop-1440"
       ],
       "inventory": [
         {
-          "selector": "a.brand-link",
-          "kind": "brand",
-          "appearance": "brand",
-          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); templates/components/clinic-header.html brand-link"
-        },
-        {
-          "selector": "[data-testid=nav-recordings],[data-testid=nav-clinic-worklist]",
-          "kind": "navigation",
-          "appearance": "tab",
-          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Hauptnavigation, Owner-Korrektur 1.1: flach mit Unterlinie"
-        },
-        {
-          "selector": "button.topavatar",
-          "kind": "account",
-          "appearance": "avatar",
-          "avatarSelector": ".topavatar",
-          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Konto-Avatar, keine zweite Box"
-        },
-        {
-          "selector": "[data-testid=start-recording],button.record-refresh,[data-testid=trash-toggle],[data-testid=more-filters-toggle]",
+          "selector": "button",
           "kind": "operation",
           "appearance": "button",
-          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Aktionen der Aufnahmen-Ansicht"
-        },
-        {
-          "selector": "[data-testid=filter-search],[data-testid=filter-status],[data-testid=filter-period],[data-testid=filter-pool],[data-testid=filter-author],[data-testid=filter-type]",
-          "kind": "field",
-          "appearance": "field",
-          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Filterfelder"
-        },
-        {
-          "selector": "[data-testid=open-link]",
-          "kind": "navigation",
-          "appearance": "record-link",
-          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Aufnahmetitel/Zeile: flach, kein Kasten (Owner-Korrektur 1.1)"
-        },
-        {
-          "selector": "[data-testid=load-error] button",
-          "kind": "operation",
-          "appearance": "button",
-          "evidence": "Gerenderte Ansicht im Browser-Test-Server beobachtet (UNCLASSIFIED-Liste des Audits); Wiederholen-Knopf im Ladefehler-Banner (Aufnahmen)"
-        }
-      ],
-      "excluded": [
-        {
-          "selector": ".v8-quick > button",
-          "reason": "Unsichtbare 6-px-Testhaken am Seitenrand (.v8-quick in static/css/clinic-v8.css); der bestehende Phone-Control-Floor in v8_browser_support.py nimmt sie ebenfalls aus. Designschuld: Haken entfernen oder ausblenden."
+          "evidence": "Fehlerdialog der Aufnahmenliste: Schliessen und erneut versuchen."
         }
       ],
       "steps": [

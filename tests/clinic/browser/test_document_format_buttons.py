@@ -410,7 +410,8 @@ def test_toolbar_document_saves_reopens_cancels_and_exports(browser, toolbar_bas
             assert raw not in xml, raw
 
         more = doc.get_by_test_id("document-more-formats")
-        more.locator("summary").click()
+        doc.get_by_role("button", name="Weitere Formate", exact=True).click()
+        expect(more).to_be_visible()
         with page.expect_download() as markdown:
             doc.get_by_role("button", name="Markdown herunterladen", exact=True).click()
         assert markdown.value.path().read_text(encoding="utf-8") == DOCUMENT

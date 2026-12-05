@@ -122,13 +122,12 @@ def open_details(page, did):
 
 
 def expand_audience(view):
-    details = view.get_by_test_id("recipient-audience")
-    summary = details.locator("summary")
-    expect(summary).to_have_text("Wer sieht Ton und Text?")
-    expect(details).not_to_have_attribute("open", "")
-    summary.focus()
-    summary.press("Enter")
-    expect(details).to_have_attribute("open", "")
+    opener = view.get_by_role("button", name="Wer sieht Ton und Text?", exact=True)
+    expect(opener).to_be_visible()
+    opener.press("Enter")
+    details = view.locator('dialog[data-testid="recipient-audience"]:modal')
+    expect(details).to_have_accessible_name("Wer sieht Ton und Text?")
+    expect(details.get_by_role("button", name="Schliessen")).to_be_focused()
     return details
 
 
@@ -210,7 +209,10 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
         expect(view.get_by_test_id("status")).to_contain_text("Gespeichert. Noch nicht eingereicht.")
         expect(draft).to_contain_text("konnte nicht bestätigt werden")
         capture(page, view, stem, "draft")
-        stage.click()
+        page.keyboard.press("Escape")
+        stage.focus()
+        position = view.get_by_test_id("draft-metadata").bounding_box()
+        stage.press("Enter")
         preview = view.get_by_test_id("send-preview")
         default_label, label, mode = {
             "person": ("Mira Schreib", "Mira Schreib", "person"),
@@ -221,7 +223,9 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
             "retry": ("Schreibdienst V860", "Noah Schreib", "person"),
         }[scenario]
         expect(preview.get_by_test_id("send-default")).to_have_text(default_label)
-        expect(preview.get_by_role("heading", name="Diktat einreichen")).to_be_focused()
+        expect(preview.get_by_role("button", name="Abbrechen")).to_be_focused()
+        assert preview.evaluate("d => d.matches(':modal')")
+        assert view.get_by_test_id("draft-metadata").bounding_box() == position
         choice = preview.get_by_label("Anderes Ziel wählen")
         if scenario == "person":
             expect(choice).to_have_count(0)
@@ -239,6 +243,8 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
             expect(before).to_contain_text("Mira Schreib")
         assert workflow_posts == []
         capture(page, view, stem, "preview")
+        page.keyboard.press("Escape")
+        expect(preview).to_be_visible()
 
         confirm = preview.get_by_role("button", name="Jetzt einreichen")
         if scenario == "retry":
@@ -282,6 +288,7 @@ def test_send_and_reload_routing_target(browser, recipient_server, audio, size, 
         expect(after).not_to_contain_text("angekommen")
         assert workflow_posts == [path + "/send"] * (2 if scenario == "retry" else 1)
         capture(page, view, stem, "receipt")
+        page.keyboard.press("Escape")
         if width < 768:
             phone = context.new_page()
             support._open_shell_view(phone, base, "#/diktat/details")
@@ -343,10 +350,10 @@ def test_selecting_and_saving_an_audience_default_never_submits(browser, recipie
         page.on("request", lambda req: writes.append((req.method, req.url)) if req.method in ("PUT", "POST") else None)
         details = expand_audience(view)
         expect(details).to_contain_text("Sekretariat Nord")
+        page.keyboard.press("Escape")
         preference = base + "/api/clinic/v1/preferences/recipient-default"
-        default_group = preview.get_by_role("group", name="Standard für künftige Diktate")
         with page.expect_response(preference) as saved:
-            default_group.get_by_role("button", name="Als Standard speichern").click()
+            preview.get_by_role("button", name="Als Standard speichern").click()
         assert saved.value.ok, saved.value.text()
         expect(view.get_by_test_id("default-notice")).to_have_text("Standard gespeichert.")
         expect(preview.get_by_test_id("send-default")).to_have_text("Sekretariat Nord")

@@ -25,7 +25,10 @@ function insert(item, parent, before) {
     parent.children.splice(index, 0, item);
 }
 const renderer = Vue.createRenderer({
-    createElement: (tag) => ({ ...node(), tag }),
+    createElement: (tag) => ({
+        ...node(), tag,
+        ...(tag === 'dialog' ? { open: false, showModal() { this.open = true; }, close() { this.open = false; } } : {}),
+    }),
     createText: node,
     createComment: () => node(),
     setText: (item, text) => { item.text = text; },
@@ -195,16 +198,17 @@ describe('f1-08 «Word herunterladen» visible, further formats grouped', () => 
             await vi.waitFor(() => expect(findAll(root, (item) => item.props['data-testid'] === 'document-word')).toHaveLength(1));
             const word = findAll(root, (item) => item.props['data-testid'] === 'document-word')[0];
             const [details] = findAll(root, (item) => item.props['data-testid'] === 'document-more-formats');
-            expect(details.tag).toBe('details');
+            expect(details.tag).toBe('dialog');
+            expect(classOf(details)).toContain('clinic-dialog');
             expect(details.props.open).toBeUndefined();
             expect(findAll(details, (item) => item === word)).toEqual([]);
-            const [summary] = findAll(details, (item) => item.tag === 'summary');
+            const [summary] = findAll(root, (item) => item.tag === 'button' && item.props['aria-haspopup'] === 'dialog');
             expect(textOf(summary)).toBe('Weitere Formate');
             expect(classOf(summary)).toContain('button');
             expect(classOf(summary)).toContain('!min-h-12');
             const inside = findAll(details, (item) => item.tag === 'button');
-            expect(inside.map(textOf)).toEqual(['Text herunterladen', 'Markdown herunterladen']);
-            for (const button of inside) {
+            expect(inside.map(textOf)).toEqual(['Text herunterladen', 'Markdown herunterladen', 'Schliessen']);
+            for (const button of inside.slice(0, 2)) {
                 expect(classOf(button)).toContain('button');
                 expect(classOf(button)).toContain('!min-h-12');
             }
@@ -215,10 +219,11 @@ describe('f1-08 «Word herunterladen» visible, further formats grouped', () => 
             expect(findAll(details, (item) => item === opencloud)).toEqual([]);
             expect(textOf(word)).toBe('Word herunterladen');
             expect(events).toEqual([false, true]);
-            // While the document is edited the group is gone; the parent is told so it can show its own text download.
+            // While the dialog is open the background layout and single Text download stay in place.
             findAll(root, (item) => item.tag === 'button' && textOf(item) === 'Dokument bearbeiten')[0].props.onClick();
-            await vi.waitFor(() => expect(events).toEqual([false, true, false]));
-            expect(findAll(root, (item) => item.props['data-testid'] === 'document-more-formats')).toEqual([]);
+            await vi.waitFor(() => expect(findAll(root, (item) => item.tag === 'dialog' && item.open)).toHaveLength(1));
+            expect(events).toEqual([false, true]);
+            expect(findAll(root, (item) => item.props['data-testid'] === 'document-more-formats')).toEqual([details]);
         } finally {
             app.unmount();
         }
