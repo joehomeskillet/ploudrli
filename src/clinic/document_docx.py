@@ -10,6 +10,10 @@ footers and images included, is copied byte for byte.
 Without a letterhead a plain DOCX is built with ``new_document`` and the Word
 styles ``Heading 1..3``, ``List Bullet`` and ``List Number``.
 
+Strikethrough becomes ``w:strike``, a check item a paragraph that starts with
+``☐`` or ``☑`` (text, not a form field) and the rule ``---`` an empty paragraph
+with a bottom border. Quotes stay italic paragraphs.
+
 The output is deterministic: fixed ZIP timestamps and no clock-dependent
 metadata. Nothing is read from the database; the caller passes the values.
 """
@@ -41,6 +45,7 @@ OPTIONAL_MARKS = ('DICTATION_TITLE', 'DATE', 'PROVIDER_NAME', 'PATIENT_NAME')
 FIXED_ZIP_TIME = (1980, 1, 1, 0, 0, 0)
 _ZONE = ZoneInfo('Europe/Zurich')
 _FALLBACK_HEADING_SIZE = '24'  # half-points: 12 pt
+_CHECK_BOX = {False: '☐ ', True: '☑ '}
 # Letterheads are uploaded files: no entities, no DTD, no network, no huge trees.
 _PARSER = etree.XMLParser(resolve_entities=False, no_network=True, load_dtd=False, dtd_validation=False, huge_tree=False)
 
@@ -106,16 +111,21 @@ def _plain(blocks: list[Block], values: dict, *, draft: bool) -> bytes:
     for block in blocks:
         if block.kind == 'heading':
             paragraph = doc.add_paragraph(style=f'Heading {block.level}')
-        elif block.kind == 'bullet':
+        elif block.kind == 'bullet' and block.checked is None:
             paragraph = doc.add_paragraph(style='List Bullet')
         elif block.kind == 'number':
             paragraph = doc.add_paragraph(style='List Number')
         else:
             paragraph = doc.add_paragraph()
+        if block.kind == 'rule':
+            paragraph._p.get_or_add_pPr().append(_rule_border())
+        if block.checked is not None:
+            paragraph.add_run(_CHECK_BOX[block.checked])
         for run in block.runs:
             added = paragraph.add_run(run.text)
             added.bold = run.bold or None
             added.italic = (run.italic or block.kind == 'quote') or None
+            added.font.strike = run.strike or None
     # Pin the core property dates so no clock time reaches the file.
     doc.core_properties.created = doc.core_properties.modified = datetime(2000, 1, 1)
     buffer = BytesIO()
@@ -211,45 +221,67 @@ def _replace(anchor: etree._Element, blocks: list[Block], styles: set[str], *, d
 
 def _block_paragraph(block: Block, styles: set[str]) -> etree._Element:
     runs = list(block.runs)
+    box = [] if block.checked is None else [Run(_CHECK_BOX[block.checked], False, False)]
     if block.kind == 'heading':
         style = f'Heading{block.level}'
         if style in styles:
             return _paragraph(runs, style=style)
-        return _paragraph([Run(run.text, True, run.italic) for run in runs], size=_FALLBACK_HEADING_SIZE)
+        return _paragraph([run._replace(bold=True) for run in runs], size=_FALLBACK_HEADING_SIZE)
     if block.kind == 'bullet':
+        if box:
+            return _paragraph(box + runs)
         if 'ListBullet' in styles:
             return _paragraph(runs, style='ListBullet')
         return _paragraph([Run('• ', False, False)] + runs)
     if block.kind == 'number':
-        return _paragraph([Run(f'{block.number}. ', False, False)] + runs)
+        return _paragraph([Run(f'{block.number}. ', False, False)] + box + runs)
     if block.kind == 'quote':
-        return _paragraph([Run(run.text, run.bold, True) for run in runs])
+        return _paragraph([run._replace(italic=True) for run in runs])
+    if block.kind == 'rule':
+        return _paragraph([], border=True)
     return _paragraph(runs)
 
 
-def _paragraph(runs: list[Run], *, style: str | None = None, size: str | None = None) -> etree._Element:
+def _rule_border() -> etree._Element:
+    """Bottom border of an empty paragraph: the Markdown rule ``---``."""
+    borders = OxmlElement('w:pBdr')
+    bottom = OxmlElement('w:bottom')
+    for name, value in (('w:val', 'single'), ('w:sz', '6'), ('w:space', '1'), ('w:color', 'auto')):
+        bottom.set(qn(name), value)
+    borders.append(bottom)
+    return borders
+
+
+def _paragraph(runs: list[Run], *, style: str | None = None, size: str | None = None,
+               border: bool = False) -> etree._Element:
     paragraph = OxmlElement('w:p')
-    if style:
+    if style or border:
         props = OxmlElement('w:pPr')
-        style_node = OxmlElement('w:pStyle')
-        style_node.set(qn('w:val'), style)
-        props.append(style_node)
+        if style:
+            style_node = OxmlElement('w:pStyle')
+            style_node.set(qn('w:val'), style)
+            props.append(style_node)
+        if border:
+            props.append(_rule_border())
         paragraph.append(props)
     for run in runs:
-        paragraph.append(_run(run.text, bold=run.bold, italic=run.italic, size=size))
+        paragraph.append(_run(run.text, bold=run.bold, italic=run.italic, strike=run.strike, size=size))
     return paragraph
 
 
-def _run(text: str, *, bold: bool = False, italic: bool = False, size: str | None = None, props=None) -> etree._Element:
+def _run(text: str, *, bold: bool = False, italic: bool = False, strike: bool = False, size: str | None = None,
+         props=None) -> etree._Element:
     node = OxmlElement('w:r')
     if props is not None:
         node.append(props)
-    elif bold or italic or size:
+    elif bold or italic or strike or size:
         props = OxmlElement('w:rPr')
         if bold:
             props.append(OxmlElement('w:b'))
         if italic:
             props.append(OxmlElement('w:i'))
+        if strike:
+            props.append(OxmlElement('w:strike'))
         if size:
             for tag in ('w:sz', 'w:szCs'):
                 size_node = OxmlElement(tag)

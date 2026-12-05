@@ -1980,6 +1980,7 @@
         import { registerCommandsTemplatesView } from "{{ url_for('static', filename='js/clinic/compose-commands-templates.js', v=app_version) }}";
         import { registerAsrProfilesView } from "{{ url_for('static', filename='js/clinic/compose-asr-profiles.js', v=app_version) }}";
         import { registerImportView } from "{{ url_for('static', filename='js/clinic/compose-import.js', v=app_version) }}";
+        import { registerDevicesView } from "{{ url_for('static', filename='js/clinic/compose-devices.js', v=app_version) }}";
         import { registerJobsView } from "{{ url_for('static', filename='js/clinic/compose-jobs.js', v=app_version) }}";
         import { registerActivityView } from "{{ url_for('static', filename='js/clinic/compose-activity.js', v=app_version) }}";
         import { useAcceptancePolicyEditor } from "{{ url_for('static', filename='js/clinic/acceptance-policy-ui.js', v=app_version) }}";
@@ -1992,7 +1993,7 @@
         const CentralPreferences = markRaw(createCentralPreferencesComponent(window.Vue, client));
 
         // Same-origin client for the admin routes outside /api/clinic/v1 (same call shape as the clinic client):
-        // /admin/users (src/api/admin.py) and /api/admin/clinic/training/* (routes_training.py, written as /admin/clinic/training/*).
+        // /admin/users (src/api/admin.py) and /api/admin/clinic/* (training, devices), written as /admin/clinic/*.
         function createAdminClient() {
             let controllers = new Set();
             const OUTCOME = { 400: 'validation', 422: 'validation', 401: 'permission', 403: 'permission', 409: 'conflict', 412: 'conflict' };
@@ -2298,6 +2299,7 @@
             { id: 'commands-templates', label: 'Befehle und Vorlagen', probe: '/resources/commands', comp: 'clinic-commands-templates-view', props: v8props },
             { id: 'asr-profiles', label: 'Sprachprofile', probe: '/admin/clinic/training/schedule', probeVia: adminClient, comp: 'clinic-asr-profiles-view', props: { ...v8props, adminClient } },
             { id: 'import', label: 'Import', probe: '/imports/intents', comp: 'clinic-import-view', props: v8props },
+            { id: 'devices', label: 'Diktiergeräte', probe: '/admin/clinic/devices', probeVia: adminClient, comp: 'clinic-devices-view', props: { ...v8props, client: adminClient, adminClient } },
             { id: 'jobs', label: 'Verarbeitung', probe: '/jobs/health', comp: 'clinic-jobs-view', props: { client, canRetry: !team, adminLayout: true } },
             { id: 'activity', label: 'Diktatverlauf und Statistik', probe: '/statistics/aggregates', probeVia: { request: probeActivity }, comp: 'clinic-activity-view', props: v8props },
         ].map((d) => Object.assign(d, { v8: true }));
@@ -2311,7 +2313,7 @@
         const NAV_GROUPS = [
             { id: 'people', label: 'Personen', ids: ['users', 'admin-pools', 'authors', 'directory'] },
             { id: 'dictations', label: 'Diktate', ids: ['categories', 'regex', 'columns', 'vocabulary', 'commands-templates', 'recording-templates', 'acceptance'] },
-            { id: 'operations', label: 'Betrieb', ids: ['asr-profiles', 'import', 'jobs', 'services'],
+            { id: 'operations', label: 'Betrieb', ids: ['asr-profiles', 'import', 'devices', 'jobs', 'services'],
                 more: { label: 'Weitere Einstellungen', ids: ['preferences', 'settings', 'models'] } },
             { id: 'reports', label: 'Auswertungen', ids: ['stats'],
                 more: { label: 'Protokolle', ids: ['activity', 'audit'] } },
@@ -2322,7 +2324,7 @@
         const SLUG_BY_ID = {
             'admin-pools': 'schreibkraefte-pools', authors: 'diktierende', users: 'benutzer',
             vocabulary: 'wortschatz', 'commands-templates': 'befehle-vorlagen', 'asr-profiles': 'sprachprofile',
-            import: 'import', jobs: 'verarbeitung', activity: 'diktatverlauf',
+            import: 'import', devices: 'diktiergeraete', jobs: 'verarbeitung', activity: 'diktatverlauf',
             directory: 'verzeichnis', categories: 'kategorien', regex: 'regeln', columns: 'spalten',
             preferences: 'vorgaben', acceptance: 'abnahme',
         };
@@ -2483,7 +2485,7 @@
             const app = createApp(Root);
             registerDirectoryReview(app);
             [registerAdminPoolsView, registerAuthorsView, registerUsersView, registerVocabularyView, registerCommandsTemplatesView,
-                registerAsrProfilesView, registerImportView, registerJobsView, registerActivityView].forEach((register) => register(app));
+                registerAsrProfilesView, registerImportView, registerDevicesView, registerJobsView, registerActivityView].forEach((register) => register(app));
             app.mount(document.getElementById('clinic-admin-root'));
         }
         const host = document.getElementById('app');

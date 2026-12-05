@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import {
-    ENDPOINTS, ImportView, IMPORT_TEMPLATE, createImportController, mayClarify, registerImportView, statusView,
+    ENDPOINTS, ImportView, IMPORT_TEMPLATE, countOlderDevices, createImportController, mayClarify,
+    olderDeviceLabel, registerImportView, statusView,
 } from '../../../static/js/clinic/compose-import.js';
 import {
     ImportSourceRouting, LANGUAGE_OPTIONS, languageLabel, priorityLabel,
@@ -234,7 +235,50 @@ describe('import view composition', () => {
         expect(c.firmwareStatusView().label).toBe('Unbekannt');
         expect(c.firmwareStatusView('constructor').label).toBe('Unbekannt');
         expect(c.text.firmwareBlocked).toBe('Die Gerätesoftware kann hier nicht aktualisiert werden.');
+        expect(c.olderFirmwareCount).toBe(1);
+        expect(c.olderFirmwareLabel).toBe('1 Gerät betroffen.');
+        expect(c.text.firmwareOlderHint).toBe('Gerätesoftware ist älter als die Vorgabe. Bitte der IT melden – die Aktualisierung über Ploudrli folgt, sobald sie freigegeben ist.');
+        expect(c.isAdmin).toBe(true);
+        expect(c.text.firmwareDevices).toBe('Zu den Diktiergeräten');
+        expect(IMPORT_TEMPLATE).toContain('data-testid="firmware-older"');
+        expect(IMPORT_TEMPLATE).toContain('v-if="c.isAdmin"');
+        expect(IMPORT_TEMPLATE).toContain('href="/admin#/diktiergeraete"');
+        expect(IMPORT_TEMPLATE).toContain('<a v-if="c.isAdmin" class="button inline-flex min-h-12');
         expect(client.command).not.toHaveBeenCalled();
+    });
+
+    it('counts each older device once and hides the devices link from people who are not admins', async () => {
+        const items = [
+            { source_id: 'dev-b', comparison_status: 'older' },
+            { source_id: 'dev-b', comparison_status: 'older' },
+            { source_id: 'dev-d', comparison_status: 'older' },
+            { comparison_status: 'older' },
+            { source_id: '  ', comparison_status: 'older' },
+            { source_id: 'dev-a', comparison_status: 'equal' },
+            { source_id: 'dev-n', comparison_status: 'newer' },
+        ];
+        expect(countOlderDevices(items)).toBe(4);
+        expect(countOlderDevices(null)).toBe(0);
+        expect(olderDeviceLabel(0)).toBe('');
+        expect(olderDeviceLabel(2)).toBe('2 Geräte betroffen.');
+        const typist = createImportController({
+            client: fakeClient({ [ENDPOINTS.firmware]: () => ok({ catalog: [], items }) }),
+            currentUser: { id: 5, role: 'typist' },
+        });
+        await typist.load();
+        expect(typist.olderFirmwareCount).toBe(4);
+        expect(typist.olderFirmwareLabel).toBe('4 Geräte betroffen.');
+        expect(typist.isAdmin).toBe(false);
+        const current = createImportController({
+            client: fakeClient({
+                [ENDPOINTS.firmware]: () => ok({ catalog: FIRMWARE_CATALOG, items: FIRMWARE_REPORTS.filter((row) => row.comparison_status !== 'older') }),
+            }),
+            currentUser: { id: 1, is_admin: true },
+        });
+        await current.load();
+        expect(current.olderFirmwareCount).toBe(0);
+        expect(current.olderFirmwareLabel).toBe('');
+        expect(current.isAdmin).toBe(true);
     });
 
     it('refreshes firmware independently and clears old rows on refusal or failure', async () => {

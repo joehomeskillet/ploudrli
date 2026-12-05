@@ -14,6 +14,7 @@ Die Zuordnung liegt in `static/css/clinic-icons.css`. Vue und Jinja verwenden di
 ## Strukturzeichen und Marken
 
 - Browserpfeile in Auswahlfeldern und Aufklappmarken in `details` zeigen den Zustand des jeweiligen Controls. Die eigenen Pfeile für solche Controls in `primitives.css`, `styles.css`, den Verwaltungstemplates und dem Schreibplatz gehören zu dessen Darstellung.
+- Die Markdown-Toolbar zeichnet ihre Symbole in `markdown-toolbar-ui.js` aus den Lucide-Elementdaten; ihre Schlüssel sind die Bedeutungen dieser Karte.
 - Wellenformen und ihre Legenden zeigen Audiodaten und Erkennungsmarkierungen. Die zwei SVG-Diagramme werden aus diesen Daten gezeichnet.
 - Ploudrli und die Marken GitHub, macOS, Windows und Linux behalten ihre Originalsymbole. Lucide führt keine Markenlogos.
 - `fa-spin` ist eine bestehende Animation. Die betreffenden Glyphen stammen aus der Icon-Karte.
@@ -34,6 +35,7 @@ Die Zuordnung liegt in `static/css/clinic-icons.css`. Vue und Jinja verwenden di
 | `back` | `arrow-left` | Zurück |
 | `backstep` | `skip-back` | Zurückspringen |
 | `block` | `ban` | Sperren |
+| `bold` | `bold` | Fett |
 | `breadcrumb` | `chevron-right` | Pfadtrennung |
 | `cancel` | `circle-minus` | Abbrechen |
 | `change-layout` | `columns-3` | Ansicht ändern |
@@ -55,6 +57,7 @@ Die Zuordnung liegt in `static/css/clinic-icons.css`. Vue und Jinja verwenden di
 | `delete` | `trash-2` | Löschen |
 | `desktop` | `monitor` | Desktop |
 | `dismiss` | `bell-off` | Mitteilung ausblenden |
+| `divider` | `separator-horizontal` | Trennlinie |
 | `document` | `file-text` | Dokument |
 | `download` | `download` | Herunterladen |
 | `duplicates` | `files` | Doppelte Einträge |
@@ -75,6 +78,9 @@ Die Zuordnung liegt in `static/css/clinic-icons.css`. Vue und Jinja verwenden di
 | `font-up` | `a-arrow-up` | Grössere Schrift |
 | `forwardstep` | `skip-forward` | Vorspringen |
 | `generate` | `wand-sparkles` | Erstellen |
+| `heading-1` | `heading-1` | Überschrift 1 |
+| `heading-2` | `heading-2` | Überschrift 2 |
+| `heading-3` | `heading-3` | Überschrift 3 |
 | `help` | `circle-help` | Hilfe |
 | `hide-password` | `eye-off` | Passwort verbergen |
 | `hide-video` | `video-off` | Video ausblenden |
@@ -85,6 +91,7 @@ Die Zuordnung liegt in `static/css/clinic-icons.css`. Vue und Jinja verwenden di
 | `information` | `info` | Hinweis |
 | `install` | `import` | App installieren |
 | `interview` | `message-circle` | Patientengespräch |
+| `italic` | `italic` | Kursiv |
 | `jump-down` | `arrow-down` | Nach unten springen |
 | `jump-up` | `arrow-up` | Nach oben springen |
 | `keyboard` | `keyboard` | Tastenkürzel |
@@ -122,6 +129,7 @@ Die Zuordnung liegt in `static/css/clinic-icons.css`. Vue und Jinja verwenden di
 | `open-external` | `external-link` | Extern öffnen |
 | `open-folder` | `folder-open` | Offener Ordner |
 | `options` | `sliders-vertical` | Optionen |
+| `ordered-list` | `list-ordered` | Nummerierte Liste |
 | `paragraph` | `pilcrow` | Absatz einfügen |
 | `password` | `key-round` | Passwort ändern |
 | `pause-playback` | `pause` | Wiedergabe pausieren |
@@ -137,6 +145,7 @@ Die Zuordnung liegt in `static/css/clinic-icons.css`. Vue und Jinja verwenden di
 | `protected` | `shield` | Geschützt |
 | `queue` | `list-todo` | Verarbeitungsliste |
 | `quick-date` | `zap` | Schnellauswahl für Datum |
+| `quote` | `quote` | Zitat |
 | `read-only` | `book-open-check` | Nur lesen |
 | `record` | `circle` | Aufnahme starten |
 | `recording-saved` | `circle-check-big` | Aufnahme gespeichert |
@@ -175,6 +184,7 @@ Die Zuordnung liegt in `static/css/clinic-icons.css`. Vue und Jinja verwenden di
 | `stop-playback` | `square` | Wiedergabe beenden |
 | `stop-recording` | `circle-stop` | Aufnahme beenden |
 | `storage` | `hard-drive` | Speicher |
+| `strikethrough` | `strikethrough` | Durchgestrichen |
 | `success` | `circle-check` | Erfolgreich |
 | `summarising` | `file-pen-line` | Zusammenfassung wird erstellt |
 | `tag` | `tag` | Schlagwort |

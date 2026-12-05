@@ -94,7 +94,7 @@ describe('Klinik-Icon-Karte', () => {
                 if (key !== 'fa-spin' && !marks[name]?.includes(key)) invalid.push(`${path}: ${key}`);
             }
             if (path.endsWith('.css')) continue;
-            for (const [tag] of source.matchAll(/<svg\b[^>]+>/g)) {
+            for (const [tag] of source.matchAll(/<svg\b(?:[^>"']|"[^"]*"|'[^']*')+>/g)) {
                 if (!tag.includes('data-clinic-icon=') && !diagrams[name]?.test(tag)) invalid.push(`${path}: freies SVG`);
             }
         }

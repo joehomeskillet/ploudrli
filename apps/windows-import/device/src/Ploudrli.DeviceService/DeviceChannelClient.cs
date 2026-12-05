@@ -94,8 +94,30 @@ public sealed class DeviceChannelClient : IDeviceChannel
             writer.WriteString("observed_state_sha256", observedStateSha256);
             writer.WriteEndObject();
         }
-        var json = await Send("POST", Prefix + "/jobs/" + Escape(jobId) + "/claim", stream.ToArray(), idempotencyKey, cancellationToken);
-        return ClaimedJob.Parse(json);
+        var bytes = await SendBytes("POST", Prefix + "/jobs/" + Escape(jobId) + "/claim", stream.ToArray(), idempotencyKey, cancellationToken);
+        try
+        {
+            return ClaimedJob.Parse(bytes);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(bytes);
+        }
+    }
+
+    public async Task<WritePermit> PermitWriteAsync(string jobId, string leaseId, CancellationToken cancellationToken)
+    {
+        if (!WireRules.IsToken(leaseId, 36))
+            throw new SchemaException("Schema ungültig.");
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            writer.WriteStartObject();
+            writer.WriteString("lease_id", leaseId);
+            writer.WriteEndObject();
+        }
+        var json = await Send("POST", Prefix + "/jobs/" + Escape(jobId) + "/write-permit", stream.ToArray(), null, cancellationToken);
+        return WritePermit.Parse(json);
     }
 
     public async Task ReportResultAsync(string jobId, JobResult result, string idempotencyKey, CancellationToken cancellationToken)
@@ -117,8 +139,14 @@ public sealed class DeviceChannelClient : IDeviceChannel
             writer.WriteEndArray();
             writer.WriteString("before_state_sha256", result.BeforeStateSha256);
             writer.WriteString("after_state_sha256", result.AfterStateSha256);
+            writer.WritePropertyName("after_state");
+            if (result.AfterState is null)
+                writer.WriteNullValue();
+            else
+                WriteState(writer, result.AfterState);
             writer.WriteString("firmware_version_after", result.FirmwareVersionAfter);
             writer.WriteString("detail", result.Detail);
+            writer.WriteString("lease_id", result.LeaseId);
             writer.WriteEndObject();
         }
         _ = await Send("POST", Prefix + "/jobs/" + Escape(jobId) + "/result", stream.ToArray(), idempotencyKey, cancellationToken);
@@ -149,7 +177,10 @@ public sealed class DeviceChannelClient : IDeviceChannel
         return bytes;
     }
 
-    private async Task<string> Send(string method, string path, byte[]? body, string? idempotencyKey, CancellationToken cancellationToken)
+    private async Task<string> Send(string method, string path, byte[]? body, string? idempotencyKey, CancellationToken cancellationToken) =>
+        Encoding.UTF8.GetString(await SendBytes(method, path, body, idempotencyKey, cancellationToken));
+
+    private async Task<byte[]> SendBytes(string method, string path, byte[]? body, string? idempotencyKey, CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(new HttpMethod(method), path);
         if (body is not null)
@@ -161,10 +192,20 @@ public sealed class DeviceChannelClient : IDeviceChannel
             request.Headers.TryAddWithoutValidation("Idempotency-Key", idempotencyKey);
         using var response = await _http.SendAsync(request, cancellationToken);
         _log.Info(method + " " + path + " " + (int)response.StatusCode);
+        if (response.StatusCode == HttpStatusCode.TooManyRequests)
+            throw new DeviceChannelBusyException(RetryAfter(response));
         var bytes = await ReadLimited(response.Content, CanonicalJson.MaxDocumentBytes, cancellationToken);
         if (!response.IsSuccessStatusCode)
             throw new DeviceChannelException("Antwort abgelehnt.");
-        return Encoding.UTF8.GetString(bytes);
+        return bytes;
+    }
+
+    /// <summary>Retry-After in seconds, bounded to 1 s .. 1 h (M5).</summary>
+    public static TimeSpan RetryAfter(HttpResponseMessage response)
+    {
+        var delta = response.Headers.RetryAfter?.Delta;
+        var seconds = delta is { } value ? value.TotalSeconds : 60;
+        return TimeSpan.FromSeconds(Math.Clamp(seconds, 1, 3600));
     }
 
     private static async Task<byte[]> ReadLimited(HttpContent content, int max, CancellationToken cancellationToken)

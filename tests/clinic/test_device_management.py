@@ -3,7 +3,6 @@ import hmac
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from cryptography.fernet import Fernet
 from sqlalchemy import inspect
 from sqlalchemy.exc import IntegrityError
 
@@ -85,7 +84,7 @@ def test_additive_migration_and_machine_fingerprint_separation(dm):
     create_clinic_tables()
     create_clinic_tables()
     assert {"clinic_device", "clinic_device_station", "clinic_device_profile", "clinic_device_assignment",
-            "clinic_device_job", "clinic_firmware_package", "clinic_device_state", "clinic_device_secret"} <= set(
+            "clinic_device_job", "clinic_firmware_package", "clinic_device_state", "clinic_device_station_binding"} <= set(
         inspect(db.engine).get_table_names()
     )
     db.session.add(ClinicAgent(display_name="import", allowed_sources="[]", credential_fingerprint="a" * 64))
@@ -177,21 +176,16 @@ def test_lease_releases_job_and_rejects_old_result(dm, device):
     assert dm.finish_job(job.id, station.id, "claim-3", "result-3", "refused", now=now).status == "FAILED"
 
 
-def test_encryption_password_is_bound_and_stored_as_ciphertext(dm, device, people, monkeypatch, tmp_path):
+def test_encryption_on_and_password_fields_are_rejected(dm, device):
     row, _ = device
-    password = "SYNTH-encryption-password"
-    old_key = Fernet.generate_key()
-    key_file = tmp_path / "device-keys"
-    key_file.write_bytes(old_key)
-    monkeypatch.setenv("PLOUDRLI_DEVICE_SECRET_KEY_FILE", str(key_file))
-    assert dm.set_encryption_password(row.id, password, people[2], now=NOW) == 1
-    saved = db.session.get(dm.ClinicDeviceSecret, row.id)
-    assert password.encode() not in saved.ciphertext
-    key_file.write_bytes(Fernet.generate_key() + b"\n" + old_key)
-    assert dm.get_encryption_password(row.id) == password
-    saved.revision += 1
-    with pytest.raises(dm.DeviceManagementError, match="secret"):
-        dm.get_encryption_password(row.id)
+    on = {"recording_encryption": {"enabled": True}}
+    off = {"recording_encryption": {"enabled": False}}
+    with pytest.raises(dm.DeviceManagementError, match="recording_encryption"):
+        dm.enqueue_job(row.id, "apply_settings", desired_revision=1, expected_settings=on, now=NOW)
+    with pytest.raises(dm.DeviceManagementError, match="recording_encryption"):
+        dm.validate_settings({"recording_encryption": {"enabled": False, "password": "synthetic"}})
+    assert dm.validate_settings(on, reported=True) == on
+    assert dm.enqueue_job(row.id, "apply_settings", desired_revision=1, expected_settings=off, now=NOW).expected_settings == off
 
 
 def test_assignment_history_and_author_list(dm, device, people):
@@ -211,3 +205,142 @@ def test_assignment_history_and_author_list(dm, device, people):
     rows = dm.ClinicDeviceAssignment.query.filter_by(device_id=row.id).all()
     assert len(rows) == 3
     assert next(item for item in rows if item.kind == "personal").valid_to is not None
+
+
+def _admin(user_id):
+    from src.models import User
+
+    user = db.session.get(User, user_id)
+    user.is_admin = True
+    return user
+
+
+def _device_source(actor_id, fingerprint, target_id):
+    from src.clinic.import_source_config import create_source_config
+
+    return create_source_config(
+        actor_user_id=actor_id, source_kind="device", source_ref=fingerprint,
+        approved_root="/synthetic/device", target_author_user_id=target_id,
+        may_assign_author=lambda *_args: True, commit=False,
+    )
+
+
+def _report(dm, station, when, fingerprint, settings=None):
+    return dm.record_state(
+        station.id, device_type="DPM8000", serial="SYNTH-07", adapter="simulator",
+        settings=settings if settings is not None else {},
+        capabilities={"power_saving": True, "author_list": True},
+        pnp_instance_id_sha256=fingerprint, now=when,
+    )
+
+
+def test_reported_fingerprint_links_and_personal_assignment_retargets(dm, device, people, monkeypatch):
+    from src.clinic.import_source_config import ClinicImportSourceConfig
+
+    row, station = device
+    owner, other, actor = people
+    _admin(actor)
+    monkeypatch.setenv("CLINIC_IMPORT_ROOT_ALLOWLIST", "/synthetic")
+    fingerprint = "ab" * 32
+    created = _device_source(actor, fingerprint, actor)
+    linked, _ = _report(dm, station, NOW + timedelta(seconds=1), fingerprint)
+    assert linked.id == row.id
+    assert linked.import_root_id == created["id"]
+
+    dm.replace_assignments(linked.id, [other], "personal", actor, now=NOW + timedelta(seconds=2))
+    assert dm.sync_import_author(linked, [other], "personal", actor) == (actor, other, created["id"])
+    source = db.session.get(ClinicImportSourceConfig, created["id"])
+    assert source.target_author_user_id == other
+    assert source.policy_version == 2
+    assert dm.sync_import_author(linked, [other], "personal", actor) is None
+
+    dm.replace_assignments(linked.id, [owner, other], "shared", actor, now=NOW + timedelta(seconds=3))
+    assert dm.sync_import_author(linked, [owner, other], "shared", actor) is None
+    assert source.target_author_user_id == other
+
+
+def test_missing_fingerprint_keeps_the_link_and_an_unknown_one_clears_it(dm, device, people, monkeypatch):
+    row, station = device
+    _, _, actor = people
+    _admin(actor)
+    monkeypatch.setenv("CLINIC_IMPORT_ROOT_ALLOWLIST", "/synthetic")
+    created = _device_source(actor, "ab" * 32, actor)
+    row.import_root_id = created["id"]
+    kept, _ = _report(dm, station, NOW + timedelta(seconds=1), None)
+    assert kept.import_root_id == created["id"]
+    cleared, _ = _report(dm, station, NOW + timedelta(seconds=2), "cd" * 32)
+    assert cleared.import_root_id is None
+
+
+def test_foreign_import_source_rolls_the_assignment_back(dm, device, people, monkeypatch):
+    from src.clinic.import_source_config import ClinicImportSourceConfig
+
+    row, station = device
+    owner, other, actor = people
+    _admin(owner)
+    monkeypatch.setenv("CLINIC_IMPORT_ROOT_ALLOWLIST", "/synthetic")
+    created = _device_source(owner, "ab" * 32, owner)
+    db.session.commit()
+    source_id = created["id"]
+    try:
+        linked, _ = _report(dm, station, NOW + timedelta(seconds=1), "ab" * 32)
+        dm.replace_assignments(linked.id, [other], "personal", actor, now=NOW + timedelta(seconds=2))
+        with pytest.raises(dm.DeviceManagementError, match="import source"):
+            dm.sync_import_author(linked, [other], "personal", actor)
+        assert dm._assignments(row.id) == []
+        source = db.session.get(ClinicImportSourceConfig, source_id)
+        assert source.target_author_user_id == owner
+        assert source.policy_version == 1
+    finally:
+        from src.models import User
+
+        db.session.rollback()
+        source = db.session.get(ClinicImportSourceConfig, source_id)
+        if source is not None:
+            db.session.delete(source)
+        if db.session.get(dm.ClinicDevice, row.id) is not None:
+            dm.ClinicDeviceAssignment.query.filter_by(device_id=row.id).delete(synchronize_session=False)
+            dm.ClinicDeviceState.query.filter_by(device_id=row.id).delete(synchronize_session=False)
+            db.session.delete(db.session.get(dm.ClinicDevice, row.id))
+        station_row = db.session.get(dm.ClinicDeviceStation, station.id)
+        if station_row is not None:
+            db.session.delete(station_row)
+        User.query.filter(User.username.in_(("dm-a", "dm-b", "dm-admin"))).delete(synchronize_session=False)
+        db.session.commit()
+
+
+def test_author_mismatch_compares_the_reported_default_with_one_alias(dm, device, people):
+    from src.clinic.author_aliases import ClinicAuthorAlias
+    from src.clinic.device_admin_view import build_device_items
+
+    row, station = device
+    person, other, actor = people
+    db.session.add(ClinicAuthorAlias(kind="author", code="ab", author_user_id=person,
+                                    created_by_user_id=actor, provenance="synthetic"))
+    dm.replace_assignments(row.id, [person], "personal", actor, now=NOW)
+    reported = {"author_list": {"authors": ["CD"], "default": "CD"}}
+    _report(dm, station, NOW + timedelta(seconds=1), None, reported)
+    item = build_device_items([row])[0]
+    assert item["reported_author"] == "CD"
+    assert item["assigned_author"] == "ab"
+    assert item["author_mismatch"] is True
+
+    _report(dm, station, NOW + timedelta(seconds=2), None, {"author_list": {"authors": ["AB"], "default": "AB"}})
+    item = build_device_items([row])[0]
+    assert item["author_mismatch"] is False
+
+    db.session.add(ClinicAuthorAlias(kind="author", code="ZZ", author_user_id=person,
+                                    created_by_user_id=actor, provenance="synthetic"))
+    item = build_device_items([row])[0]
+    assert item["assigned_author"] is None
+    assert item["author_mismatch"] is True
+
+    dm.replace_assignments(row.id, [other], "personal", actor, now=NOW + timedelta(seconds=3))
+    item = build_device_items([row])[0]
+    assert item["assigned_author"] is None
+    assert item["author_mismatch"] is True
+
+    dm.replace_assignments(row.id, [person, other], "shared", actor, now=NOW + timedelta(seconds=4))
+    item = build_device_items([row])[0]
+    assert item["author_mismatch"] is False
+    assert item["assigned_author"] is None
