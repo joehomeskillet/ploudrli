@@ -80,6 +80,7 @@
 .v8-ui .panel-header h2{margin:0}
 .v8-ui .muted,.v8-ui .hint{color:var(--v8-muted)}
 .v8-ui .hint{font-size:var(--ui-font-meta);line-height:1.6}
+.v8-ui label>small.hint{font-weight:400}
 .v8-ui .note{padding:var(--ui-space-3) var(--ui-v8-space-14);border:1px solid var(--line);background:var(--v8-s1);border-radius:var(--ui-radius-sm);font-size:var(--ui-font-meta);line-height:1.6;margin-top:var(--ui-v8-space-14)}
 .v8-ui .note.warning{background:var(--ui-warning-bg);border-color:var(--line);color:var(--ui-warning)}
 .v8-ui .note.burgundy{background:var(--v8-accent-tint);border-color:var(--line);color:var(--burgundy)}

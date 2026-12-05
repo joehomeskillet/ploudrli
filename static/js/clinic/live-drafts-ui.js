@@ -495,7 +495,7 @@ const LiveDraftPicker = {
                     <input v-model="title" type="text" data-testid="clinic-live-title" maxlength="200" autocomplete="off"
                            aria-describedby="clinic-live-title-hint"
                            :style="minTarget + '; border-color: var(--v8-text-2)'" :disabled="busy">
-                    <small id="clinic-live-title-hint" class="hint" style="font-weight: 400">ohne Patientennamen</small>
+                    <small id="clinic-live-title-hint" class="hint">ohne Patientennamen</small>
                 </label>
                 <button type="submit" data-testid="clinic-live-open" class="button" :class="{ primary: readyToCreate && !busy }" :style="minTarget"
                         :disabled="busy || !readyToCreate">Entwurf anlegen</button>
