@@ -34,6 +34,7 @@ JOB_QUEUE_OWNER_LOCK = 'speakr.job_queue_owner'
 AUTO_DELETION_OWNER_LOCK = 'speakr.auto_deletion_owner'
 SESSION_CLEANUP_OWNER_LOCK = 'speakr.session_cleanup_owner'
 VOICE_EMBEDDING_CHECK_OWNER_LOCK = 'speakr.voice_embedding_check_owner'
+ASR_WARMUP_OWNER_LOCK = 'speakr.asr_warmup_owner'
 
 # Every lock name this module elects on. The test suite asserts that each
 # background starter in run_startup_tasks() goes through one of these.
@@ -42,6 +43,7 @@ SINGLE_INSTANCE_LOCKS = (
     AUTO_DELETION_OWNER_LOCK,
     SESSION_CLEANUP_OWNER_LOCK,
     VOICE_EMBEDDING_CHECK_OWNER_LOCK,
+    ASR_WARMUP_OWNER_LOCK,
 )
 
 
@@ -326,6 +328,63 @@ def initialize_voice_embedding_check(app):
     threading.Thread(target=_run, daemon=True, name="VoiceEmbeddingCheck").start()
 
 
+# Guards a second start inside one process (reload). Cross-process election is
+# ASR_WARMUP_OWNER_LOCK via start_single_instance().
+_asr_warmup_thread_started = False
+
+
+def initialize_asr_warmup(app):
+    """Warm the Speaches ASR model on start and on a configurable interval (NS-11).
+
+    Uses the existing daemon-thread scheduler pattern (no new queue). The first
+    run happens immediately so a fresh Speaches process is primed before the
+    first live utterance. Failures stay in the logs.
+    """
+    import threading
+    import time
+
+    from src.clinic.asr_warmup import (
+        run_warmup,
+        warmup_disabled,
+        warmup_interval_minutes,
+    )
+
+    global _asr_warmup_thread_started
+    if _asr_warmup_thread_started:
+        app.logger.info("ASR warmup thread already running; skipping duplicate init")
+        return
+
+    if warmup_disabled():
+        app.logger.info("ASR warmup disabled (DISABLE_ASR_WARMUP=true)")
+        return
+
+    interval_minutes = warmup_interval_minutes()
+    if interval_minutes <= 0:
+        app.logger.info("ASR warmup disabled (ASR_WARMUP_INTERVAL_MINUTES <= 0)")
+        return
+
+    interval_seconds = interval_minutes * 60
+
+    def _loop():
+        app.logger.info(
+            "ASR warmup scheduler started (interval=%s min)", interval_minutes,
+        )
+        while True:
+            try:
+                with app.app_context():
+                    run_warmup(app)
+            except Exception as exc:
+                app.logger.warning("ASR warmup loop error: %s", exc, exc_info=True)
+                time.sleep(60)
+                continue
+            time.sleep(interval_seconds)
+
+    thread = threading.Thread(target=_loop, daemon=True, name="AsrWarmupScheduler")
+    thread.start()
+    _asr_warmup_thread_started = True
+    app.logger.info("ASR warmup scheduler initialized")
+
+
 def run_startup_tasks(app):
     """Run all startup tasks that need to happen after app creation."""
     from src.models import SystemSetting
@@ -385,6 +444,11 @@ def run_startup_tasks(app):
         start_single_instance(
             app, VOICE_EMBEDDING_CHECK_OWNER_LOCK,
             lambda: initialize_voice_embedding_check(app), 'voice embedding check')
+
+        # Keeps Speaches ASR weights loaded after a service restart (NS-11).
+        start_single_instance(
+            app, ASR_WARMUP_OWNER_LOCK,
+            lambda: initialize_asr_warmup(app), 'ASR warmup')
 
 
 # Hot-applied System Settings (high priority) with environment fallback.
