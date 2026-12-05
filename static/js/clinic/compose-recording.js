@@ -32,7 +32,7 @@ import { dispatchBinding, scopedKeyEvent, useKeyBindings } from './key-bindings-
 import { createHandmicView } from './handmic-webhid.js';
 import { DictationProtectionComponent } from './dictation-protection-ui.js';
 import {
-    BACKGROUND_TRANSCRIPTION_HINT, createRecorderPhases, formatRecordingDuration, hasUploadReceipt, isTitleEditable,
+    BACKGROUND_TRANSCRIPTION_HINT, TEXT_PENDING_LABEL, createRecorderPhases, formatRecordingDuration, hasUploadReceipt, isTitleEditable,
     LABELS, receiptDictationId, UPLOAD_PROGRESS,
 } from './recorder-phases-ui.js';
 import { createRecordLevelController, RECORD_LEVEL_TEMPLATE } from './record-level-ui.js';
@@ -1922,8 +1922,13 @@ const RECORDER_REVIEW = `
       {{ m.savedRouting }}
     </p>
     <p v-if="m.phase === 'submitted' && m.confirmedTarget" data-testid="saved-destination">Versandziel: {{ m.destinationName || secretariatName(m.confirmedTarget) }}</p>
-    <p v-if="m.savedText" :class="{ 'text-base': m.noSpeech }" role="status" data-testid="saved-text">{{ m.savedText }}</p>
-    <p v-if="m.textPending" class="hint">${BACKGROUND_TRANSCRIPTION_HINT}</p>
+    <p v-if="m.textPending" class="clinic-ki-wait" role="status" aria-live="polite" data-testid="saved-text">
+      <i class="cl-spin" data-clinic-icon="loading" aria-hidden="true"></i>
+      <span class="clinic-ki-wait__text">{{ m.savedText || '${TEXT_PENDING_LABEL}' }}
+        <span class="clinic-ki-wait__hint">${BACKGROUND_TRANSCRIPTION_HINT}</span>
+      </span>
+    </p>
+    <p v-else-if="m.savedText" :class="{ 'text-base': m.noSpeech }" role="status" data-testid="saved-text">{{ m.savedText }}</p>
     <p v-if="reviewDuration" data-testid="receipt-duration">Aufnahmedauer {{ reviewDuration }}</p>
     <p v-if="recorderOnly && m.privateTake">Sie finden die Aufnahme am Computer unter «Aufnahmen».</p>
     <p v-else-if="recorderOnly && m.phase === 'submitted'">Sie finden den Bericht am Computer unter «Aufnahmen».</p>
@@ -2220,7 +2225,12 @@ export const RECORDING_TEMPLATE = `
       <div v-if="m.privateSaved && m.created" data-testid="created" style="display: grid; justify-items: center; gap: var(--ui-space-2)">
         <span class="sr-only" data-testid="created-id">{{ m.created.dictationId }}</span>
         <p role="status" data-testid="private-saved" style="margin: 0; font-size: 1.25rem; font-weight: 650">{{ c.text.privateSaved }}</p>
-        <p v-if="m.textPending" class="hint">${BACKGROUND_TRANSCRIPTION_HINT}</p>
+        <p v-if="m.textPending" class="clinic-ki-wait" role="status" aria-live="polite" data-testid="saved-text">
+          <i class="cl-spin" data-clinic-icon="loading" aria-hidden="true"></i>
+          <span class="clinic-ki-wait__text">{{ m.savedText || '${TEXT_PENDING_LABEL}' }}
+            <span class="clinic-ki-wait__hint">${BACKGROUND_TRANSCRIPTION_HINT}</span>
+          </span>
+        </p>
         <button v-if="!recorderOnly" type="button" class="button quiet" style="${TOUCH}" data-testid="open-created" @click="c.openCreated()">Aufnahme öffnen</button>
         <button v-if="!recorderOnly" type="button" class="button" style="${TOUCH}" data-testid="another" @click="c.another()">{{ c.text.another }}</button>
       </div>
@@ -2846,8 +2856,13 @@ export const ReportSend = {
     ${CHECK_ICON}
     <h2 id="ccv-report-sent" ref="completion" tabindex="-1">Aufnahme gespeichert</h2>
     <p role="status" data-testid="saved-routing">{{ m.savedRouting }}</p>
-    <p v-if="m.savedText" role="status" data-testid="saved-text">{{ m.savedText }}</p>
-    <p v-if="m.textPending" class="hint">${BACKGROUND_TRANSCRIPTION_HINT}</p>
+    <p v-if="m.textPending" class="clinic-ki-wait" role="status" aria-live="polite" data-testid="saved-text">
+      <i class="cl-spin" data-clinic-icon="loading" aria-hidden="true"></i>
+      <span class="clinic-ki-wait__text">{{ m.savedText || '${TEXT_PENDING_LABEL}' }}
+        <span class="clinic-ki-wait__hint">${BACKGROUND_TRANSCRIPTION_HINT}</span>
+      </span>
+    </p>
+    <p v-else-if="m.savedText" role="status" data-testid="saved-text">{{ m.savedText }}</p>
     <p v-if="m.confirmedTarget">{{ m.destinationName || secretariatName(m.confirmedTarget) }}</p>
     <p v-if="m.duration">Dauer {{ m.duration }}</p>
     <div class="recorder-complete-actions">
@@ -2913,7 +2928,11 @@ export const ReportSend = {
     <template v-if="m.saveConfirmed">
       <p>Aufnahme gespeichert</p>
       <p role="status" data-testid="saved-routing">{{ m.savedRouting }}</p>
-      <p v-if="m.savedText" role="status" data-testid="saved-text">{{ m.savedText }}</p>
+      <p v-if="m.textPending" class="clinic-ki-wait" role="status" aria-live="polite" data-testid="saved-text">
+        <i class="cl-spin" data-clinic-icon="loading" aria-hidden="true"></i>
+        <span class="clinic-ki-wait__text">{{ m.savedText || '${TEXT_PENDING_LABEL}' }}</span>
+      </p>
+      <p v-else-if="m.savedText" role="status" data-testid="saved-text">{{ m.savedText }}</p>
     </template>
     <div class="actions">
       <button v-if="m.draft?.canSend" type="button" class="button primary" data-testid="confirm-send"

@@ -33,7 +33,7 @@ import { useCorrectionPlayerPosition } from './correction-player-position.js';
 import { formatDictationReference, STATUS_LABELS } from './worklist-ui.js';
 import { isPrivateRecordingType } from './recordings-ui.js';
 import { createClinicApiClient } from './api-client.js';
-import { BACKGROUND_TRANSCRIPTION_HINT } from './recorder-phases-ui.js';
+import { BACKGROUND_TRANSCRIPTION_HINT, TEXT_PENDING_LABEL } from './recorder-phases-ui.js';
 import { FOCUS_INDICATOR, surfaceFor } from './tokens.js';
 import { CorrectionAudioPanel, DictationSummary, createCorrectionToolbar, useCorrectionEditor, vTip, createRepeatTranscription, REPEAT_TEXT, insertDocumentChoiceRun } from './correction-editor-ui.js';
 import { LABELS as ALIGN_LABELS, createPlaybackHighlighter, useCorrectionAlignment } from './correction-alignment-ui.js';
@@ -2552,8 +2552,11 @@ export const CorrectionBody = {
       <div><dt>{{ TEXT.editing }}</dt><dd data-worker-name>{{ workerLabel() }}</dd></div>
     </dl>
 
-    <div v-if="asrWait || asrSkipStatus" class="live-inline-status asr-wait-status">
-      <span id="ccv-asr-status" role="status">{{ asrSkipStatus || asrWait.asr_wait_message }}</span>
+    <div v-if="asrWait || asrSkipStatus" class="live-inline-status asr-wait-status"
+         :class="{ 'is-waiting': !asrSkipStatus && ['PENDING', 'RUNNING'].includes(asrWait?.status_axes?.processing) }">
+      <i v-if="!asrSkipStatus && ['PENDING', 'RUNNING'].includes(asrWait?.status_axes?.processing)"
+         class="cl-spin" data-clinic-icon="loading" aria-hidden="true"></i>
+      <span id="ccv-asr-status" role="status" aria-live="polite">{{ asrSkipStatus || asrWait.asr_wait_message || '${TEXT_PENDING_LABEL}' }}</span>
       <p v-if="!asrSkipStatus && ['PENDING', 'RUNNING'].includes(asrWait?.status_axes?.processing)"
          class="hint">${BACKGROUND_TRANSCRIPTION_HINT}</p>
       <button v-if="asrWait?.can_start_manual === true && asrWait.etag && !asrSkipStatus" type="button"

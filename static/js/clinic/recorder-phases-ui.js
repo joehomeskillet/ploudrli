@@ -22,6 +22,10 @@ import { encodeWav, gateAudioBlob } from './vox-gate.js';
  */
 export const UPLOAD_PROGRESS = new EventTarget();
 export const BACKGROUND_TRANSCRIPTION_HINT = 'Sie können die Seite verlassen – der Text wird im Hintergrund erstellt.';
+/** Plain status while ASR runs; detail views append the duration hint separately. */
+export const TEXT_PENDING_LABEL = 'Text wird erstellt …';
+/** Summary wait copy for authors (owner: 1–3 minutes is normal). */
+export const SUMMARY_PENDING_LABEL = 'Zusammenfassung wird erstellt – das kann 1 bis 3 Minuten dauern.';
 
 function reportUpload(event) {
     UPLOAD_PROGRESS.dispatchEvent(new CustomEvent(event.type, {

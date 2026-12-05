@@ -279,6 +279,67 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
 /* Processing is its own statement in the subtitle line: icon + text, informational tone while running. */
 .v8-ui .clinic-list-page .record-processing { display: inline-block; max-width: 100%; }
 .v8-ui .clinic-list-page .record-processing.is-active { color: var(--ui-info); }
+/* Reserved icon box so a spin start does not shift the subtitle text. */
+.v8-ui .clinic-list-page .record-processing > i {
+    display: inline-block;
+    inline-size: 1em;
+    block-size: 1em;
+    vertical-align: -0.125em;
+}
+
+/* KI wait placeholder: icon + text, reserved height, calm spin via .cl-spin. */
+.clinic-ki-wait {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--ui-space-2);
+    min-block-size: 2.75rem;
+    margin: 0;
+    color: var(--ui-info, var(--v8-text-2));
+    font-size: var(--ui-font-body, var(--fs-body));
+    line-height: 1.45;
+}
+.clinic-ki-wait > i,
+.clinic-ki-wait > [data-clinic-icon] {
+    flex: none;
+    display: inline-block;
+    inline-size: 1.125rem;
+    block-size: 1.125rem;
+    margin-block-start: var(--ui-space-1);
+}
+.clinic-ki-wait__text { min-inline-size: 0; }
+.clinic-ki-wait__hint {
+    display: block;
+    margin-block-start: var(--ui-space-1);
+    color: var(--v8-muted, var(--text-muted));
+    font-size: var(--ui-font-meta, var(--fs-label));
+}
+.cl-processing.is-active {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ui-space-1);
+    color: var(--ui-info);
+}
+.cl-processing.is-active > i {
+    display: inline-block;
+    inline-size: 1em;
+    block-size: 1em;
+    vertical-align: -0.125em;
+}
+.live-inline-status.asr-wait-status,
+.v8-ui .recorder-caption.is-waiting {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ui-space-2);
+    min-block-size: 2.75rem;
+}
+.live-inline-status.asr-wait-status > i,
+.v8-ui .recorder-caption.is-waiting > i {
+    flex: none;
+    display: inline-block;
+    inline-size: 1.125rem;
+    block-size: 1.125rem;
+}
 .v8-ui .clinic-list-page .record-subtitle-item {
     display: inline-block;
     max-width: 100%;
