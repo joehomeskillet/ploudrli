@@ -394,15 +394,23 @@ describe('compose-review blockers (W11)', () => {
         const id = '120cf73d-15d1-5d93-bb1c-f14cedde5699';
         const path = '/dictations/d1/correction/review-markers';
         let open = true;
+        const submitMarker = vi.fn()
+            .mockReturnValueOnce(fail('conflict', 409, 'Prüfmarke konnte nicht bestätigt werden.'))
+            .mockImplementation(() => { open = false; return ok({ confirmed: true }); });
+        const onMarkerError = vi.fn();
         const { c, client } = await opened(server(), {
             ['GET ' + path]: () => ok({
                 text_revision_id: 'r1', review_markers: open ? [{ id, label: 'Hallo', anchor_offset: 0 }] : [],
             }),
-            ['POST ' + path + '/' + id + '/confirm']: () => { open = false; return ok({ confirmed: true }); },
-        });
+            ['POST ' + path + '/' + id + '/confirm']: submitMarker,
+        }, { onMarkerError });
         expect(c.actions().find((a) => a.id === 'release').why).toBe(TEXT.blockers);
         expect(await c.confirmMarker(id)).toBe(false);
+        expect(onMarkerError).not.toHaveBeenCalled();
         await c.editor.acquire();
+        expect(await c.confirmMarker(id)).toBe(false);
+        expect(onMarkerError).toHaveBeenCalledTimes(1);
+        expect(onMarkerError).toHaveBeenCalledWith('Prüfmarke konnte nicht bestätigt werden.');
         expect(await c.confirmMarker(id)).toBe(true);
         expect(client.calls.find((call) => call.path.endsWith('/' + id + '/confirm')).options).toMatchObject({
             idempotencyKey: id, body: { expected_text_revision_id: 'r1', lease_generation: 1 },

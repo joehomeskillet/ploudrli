@@ -51,7 +51,7 @@ def _open_recorder(capture, base, size, theme):
 
 
 @pytest.mark.parametrize("size,root_px", [("390x844", 16), ("390x844", 32), ("320x640", 16), ("1440x900", 16)])
-def test_recorder_settings_disclosures_are_secondary_buttons(browser, tmp_path, size, root_px):
+def test_recorder_settings_dialogs_open_from_secondary_buttons(browser, tmp_path, size, root_px):
     with _serve(tmp_path) as base, _capture_browser(browser) as capture:
         context, page = _open_recorder(capture, base, size, "light")
         with context:
@@ -59,7 +59,7 @@ def test_recorder_settings_disclosures_are_secondary_buttons(browser, tmp_path, 
             for name in ("Weitere Einstellungen", "Mikrofon wechseln", "Aufnahmeeinstellungen"):
                 if name == "Mikrofon wechseln":
                     _record(page)
-                toggle = page.locator("summary").filter(has_text=name)
+                toggle = page.locator('button[aria-haspopup="dialog"]').filter(has_text=name)
                 toggle.scroll_into_view_if_needed()
                 assert toggle.bounding_box()["height"] >= 48
                 assert toggle.evaluate("""el => {
@@ -67,10 +67,16 @@ def test_recorder_settings_disclosures_are_secondary_buttons(browser, tmp_path, 
                     return parseFloat(s.borderTopWidth) >= 1 && s.borderTopStyle === 'solid'
                         && r.left >= 0 && r.right <= innerWidth && el.scrollWidth <= el.clientWidth;
                 }""")
+                main = page.get_by_test_id("rec-begin" if name == "Weitere Einstellungen" else "rec-stop")
+                before = main.bounding_box()
                 toggle.press("Enter")
-                assert toggle.evaluate("el => el.parentElement.open")
-                toggle.press("Space")
-                assert toggle.evaluate("""el => !el.parentElement.open && el.matches(':focus-visible')
+                modal = page.locator("dialog.clinic-dialog:modal")
+                expect(modal).to_have_accessible_name(name)
+                expect(modal.get_by_role("button", name="Schliessen")).to_be_focused()
+                assert main.bounding_box() == before
+                page.keyboard.press("Escape")
+                expect(modal).to_have_count(0)
+                assert toggle.evaluate("""el => el.matches(':focus-visible')
                     && parseFloat(getComputedStyle(el).outlineWidth) >= 2""")
                 if name != "Mikrofon wechseln":
                     phase = "ready" if name == "Weitere Einstellungen" else "active"

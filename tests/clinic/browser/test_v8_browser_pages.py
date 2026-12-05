@@ -9,6 +9,7 @@ Screenshots: <out>/<build commit>__<page>_<view>_<role>_<viewport>_<theme>.png
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 
 import pytest
@@ -283,8 +284,10 @@ def test_tablet_header_does_not_overflow(browser, app_base, role_states, page_id
             # RX-152 places the settings beside the recording purpose controls.
             recorder = page.get_by_test_id("clinic-recording-view")
             recorder.get_by_test_id("rec-start-notiz").click()
-            recorder.get_by_text("Weitere Einstellungen", exact=True).click()
-            label = recorder.get_by_test_id("vox-status")
+            recorder.get_by_role("button", name=re.compile(r"^Weitere Einstellungen")).click()
+            dialog = recorder.locator("dialog.clinic-dialog:modal")
+            expect(dialog).to_have_accessible_name("Weitere Einstellungen")
+            label = dialog.get_by_test_id("vox-status")
             expect(label).to_be_visible()
         else:
             label = page.locator(".v8-page h1:visible").first
@@ -297,6 +300,9 @@ def test_tablet_header_does_not_overflow(browser, app_base, role_states, page_id
             bounds = control.bounding_box()
             assert bounds and bounds["x"] >= 0 and bounds["x"] + bounds["width"] <= 769
         assert label.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+        if page_id == "P04":
+            page.keyboard.press("Escape")
+            expect(dialog).to_have_count(0)
         for control in controls.all():
             control.click(trial=True)
     finally:

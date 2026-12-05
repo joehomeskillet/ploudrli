@@ -70,7 +70,8 @@ export const RecordingsView = {
         if (!V) throw new Error('Vue is required to mount the recordings view');
         const scroller = V.ref(null);
         const root = V.ref(null);
-        const trashOpen = V.ref(false);
+        const trashDialog = V.ref(null);
+        const loadErrorDialog = V.ref(null);
         const trashItems = V.ref([]);
         const trashBusy = V.ref(false);
         const trashError = V.ref('');
@@ -84,10 +85,9 @@ export const RecordingsView = {
             else trashError.value = 'Der Papierkorb konnte nicht geladen werden.';
         }
 
-        function toggleTrash() {
-            trashOpen.value = !trashOpen.value;
-            if (trashOpen.value) void loadTrash();
-            else trashItems.value = [];
+        function openTrash() {
+            trashDialog.value?.showModal();
+            void loadTrash();
         }
 
         async function restore(row) {
@@ -101,6 +101,9 @@ export const RecordingsView = {
                 return;
             }
             trashItems.value = trashItems.value.filter(item => item.dictation_id !== row.dictation_id);
+            await V.nextTick();
+            const dialog = trashDialog.value;
+            (dialog?.querySelector('li button:not(:disabled)') || dialog?.querySelector('button[autofocus]'))?.focus();
             await c.refresh({ afterMutation: true });
         }
 
@@ -258,22 +261,15 @@ export const RecordingsView = {
         }
         const empty = () => c.state.loaded && !c.visibleRows().length && !c.state.error;
         const showFilterReset = () => c.canReset() && !empty();
-        const hasSecondaryFilter = () => Boolean(
-            c.state.filters.from || c.state.filters.to || c.state.filters.recording_type
-            || c.state.filters.pool_id || c.state.filters.author_id
-            || c.state.draft.from || c.state.draft.to || c.state.draft.recording_type
-            || c.state.draft.pool_id || c.state.draft.author_id
-            || c.picker.pool || c.picker.author || c.picker.period !== 'all',
-        );
         const secondaryFilterCount = () => {
             const f = c.state.filters;
             return (f.from || f.to ? 1 : 0) + (f.recording_type ? 1 : 0) + (f.pool_id ? 1 : 0) + (f.author_id ? 1 : 0);
         };
-        const moreFiltersOpen = V.ref(hasSecondaryFilter());
         if (typeof V.watch === 'function') {
-            V.watch(hasSecondaryFilter, (active) => {
-                if (active) moreFiltersOpen.value = true;
-            });
+            V.watch(() => [c.state.loading || c.state.loadingMore, c.state.error], ([busy, error]) => {
+                const dialog = loadErrorDialog.value;
+                if (!busy && error && dialog && !dialog.open) dialog.showModal();
+            }, { flush: 'post' });
         }
         // The removed chip leaves the DOM: keep keyboard focus inside the filter area.
         async function removeChip(key) {
@@ -283,7 +279,7 @@ export const RecordingsView = {
             (form?.querySelector('[data-testid="remove-filter"]') || form?.querySelector('[data-testid="filter-search"]'))?.focus?.();
         }
         return { c, removeChip, rowContext, captureReturn, recordingLabel, empty, showFilterReset, jumpToPending, scroller, root, onScroll, t: TEXT, periods: PERIODS,
-            types: RECORDING_TYPES, trashOpen, trashItems, trashBusy, trashError, toggleTrash, restore, formatDay, moreFiltersOpen, secondaryFilterCount };
+            types: RECORDING_TYPES, trashDialog, loadErrorDialog, trashItems, trashBusy, trashError, openTrash, restore, formatDay, secondaryFilterCount };
     },
     template: `
 <section ref="root" class="clinic-recordings-view clinic-list-page cl-view content-inner v8-page" data-testid="clinic-recordings-view"
@@ -303,21 +299,27 @@ export const RecordingsView = {
           data-testid="pending-shortcut" aria-controls="crv-pending" @click="jumpToPending">
     {{ c.pendingLabel() }} <i data-clinic-icon="jump-down" aria-hidden="true"></i>
   </button>
-  <section v-if="trashOpen" id="crv-trash" class="panel" aria-labelledby="crv-trash-title" :aria-busy="trashBusy">
-    <h2 id="crv-trash-title">Papierkorb</h2>
+  <dialog ref="trashDialog" id="crv-trash" class="clinic-dialog" aria-labelledby="crv-trash-title" :aria-busy="trashBusy"
+          @cancel.prevent="!trashBusy && trashDialog.close()">
+    <header class="clinic-dialog__head"><h2 id="crv-trash-title" class="clinic-dialog__title">Papierkorb</h2></header>
+    <div class="clinic-dialog__body">
     <p v-if="trashError" role="alert">{{ trashError }}</p>
     <p v-else-if="!trashBusy && !trashItems.length">Der Papierkorb ist leer.</p>
     <ul v-if="trashItems.length">
       <li v-for="row in trashItems" :key="row.dictation_id">
         <strong>{{ row.title || types[row.recording_type] }} · {{ formatDay(row.recorded_day) }}</strong>
         <p>Wird am {{ formatDay(row.purge_day) }} endgültig gelöscht.</p>
-        <button type="button" class="btn btn--primary" :disabled="trashBusy" @click="restore(row)">Wiederherstellen</button>
+        <button type="button" class="button" :disabled="trashBusy" @click="restore(row)">Wiederherstellen</button>
       </li>
     </ul>
-  </section>
+    </div>
+    <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+      <button type="button" class="button" autofocus :disabled="trashBusy" @click="trashDialog.close()">Schliessen</button>
+    </div></footer>
+  </dialog>
   <!-- The server filters by author, pool, status, period and type; the search runs over the loaded rows. -->
   <form id="crv-filters" role="search" :aria-label="t.filters" data-testid="filters"
-        @submit.prevent="c.hasDraftChanges() && c.applyFilters()">
+        @submit.prevent="if (c.hasDraftChanges()) { c.applyFilters(); $refs.moreFilters.close(); }">
     <div id="crv-role-filters" class="record-filter-grid">
       <label><span>{{ t.searchLabel }}</span>
         <span class="record-search-field">
@@ -334,18 +336,19 @@ export const RecordingsView = {
       </label>
       <div class="record-filter-field">
         <button type="button" class="record-select record-more-filters-btn" data-testid="more-filters-toggle"
-                aria-controls="crv-more-filters" :aria-expanded="moreFiltersOpen ? 'true' : 'false'"
-                @click="moreFiltersOpen = !moreFiltersOpen">
+                aria-controls="crv-more-filters" aria-haspopup="dialog" @click="$refs.moreFilters.showModal()">
           <i data-clinic-icon="filter" aria-hidden="true"></i>
           <span>Weitere Filter</span>
           <span v-if="secondaryFilterCount()" class="num-circle" data-testid="more-filters-count"><span class="cl-sr-only">Aktive Kriterien: </span>{{ secondaryFilterCount() }}</span>
         </button>
       </div>
     </div>
-    <div v-show="moreFiltersOpen" id="crv-more-filters" class="record-more-filters" data-testid="more-filters-panel">
-      <div class="record-filter-grid record-more-filters-grid">
+    <dialog ref="moreFilters" id="crv-more-filters" class="clinic-dialog" data-testid="more-filters-panel" aria-labelledby="crv-more-title">
+      <header class="clinic-dialog__head"><h2 id="crv-more-title" class="clinic-dialog__title">Weitere Filter</h2></header>
+      <div class="clinic-dialog__body">
+      <div class="record-filter-grid">
         <label><span>{{ t.periodLabel }}</span>
-          <select class="record-select" data-testid="filter-period" :value="c.picker.period"
+          <select class="record-select" data-testid="filter-period" autofocus :value="c.picker.period"
                   @change="c.setPeriod($event.target.value); if ($event.target.value !== 'custom') c.applyFilters()">
             <option v-for="p in periods" :key="p.key" :value="p.key">{{ p.label }}</option>
           </select>
@@ -375,7 +378,12 @@ export const RecordingsView = {
           <input type="date" lang="de-CH" class="record-select" data-testid="filter-to" v-model="c.state.draft.to">
         </label>
       </div>
-    </div>
+      </div>
+      <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+        <button type="button" class="button" @click="$refs.moreFilters.close()">Schliessen</button>
+        <button v-if="c.hasDraftChanges()" type="submit" class="button accent" data-testid="apply">{{ t.apply }}</button>
+      </div></footer>
+    </dialog>
     <ul v-if="c.activeCriteria().length" class="record-active-filters" data-testid="active-filters" :aria-label="t.activeFilters">
       <li v-for="chip in c.activeCriteria()" :key="chip.key">
         <button type="button" class="record-filter-chip" data-testid="remove-filter" :data-filter="chip.key"
@@ -387,7 +395,6 @@ export const RecordingsView = {
     <div class="record-list-actions">
       <div class="record-filter-actions">
         <button v-if="showFilterReset()" type="button" class="button quiet" data-testid="reset" @click="c.resetFilters()">{{ t.resetFilters }}</button>
-        <button v-if="c.hasDraftChanges()" type="submit" class="button" data-testid="apply">{{ t.apply }}</button>
       </div>
       <span v-if="c.state.loading && c.state.loaded" role="status">{{ t.refreshing }}</span>
       <span class="sort-label" data-testid="recordings-sort">{{ t.sortFixed }}</span>
@@ -399,11 +406,15 @@ export const RecordingsView = {
   </form>
   <div v-if="c.state.denied" role="alert" class="cl-alert" data-testid="denied-state">{{ t.denied }}</div>
   <template v-else>
-    <div v-if="c.state.error" role="alert" class="cl-alert" data-testid="load-error">
-      <span>{{ c.state.stale ? t.stale + ' ' : '' }}{{ c.state.error }}</span>
-      <button type="button" class="btn btn--ghost btn--sm" data-recordings-retry
-              :aria-disabled="c.state.loading || c.state.loadingMore" @click="c.retry()">{{ t.retry }}</button>
-    </div>
+    <dialog v-if="c.state.error" ref="loadErrorDialog" class="clinic-dialog" role="alertdialog" data-testid="load-error" aria-labelledby="crv-load-error">
+      <header class="clinic-dialog__head"><h2 id="crv-load-error" class="clinic-dialog__title">{{ c.state.error }}</h2></header>
+      <div class="clinic-dialog__body"><p v-if="c.state.stale">{{ t.stale }}</p></div>
+      <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+        <button type="button" class="button" @click="loadErrorDialog.close()">Schliessen</button>
+        <button type="button" class="button accent" autofocus data-recordings-retry
+                @click="loadErrorDialog.close(); c.retry()">{{ t.retry }}</button>
+      </div></footer>
+    </dialog>
     <p v-if="c.searchPartial() && c.visibleRows().length" class="sort-label" data-testid="search-hint">{{ t.searchLoadedHint }}</p>
     <div v-if="c.state.loaded && (!c.state.error || c.visibleRows().length)" class="record-column-head record-row-grid" aria-hidden="true">
       <span class="record-time">{{ t.time }}</span>
@@ -476,8 +487,8 @@ export const RecordingsView = {
       </button>
     </div>
     <div class="record-list-actions">
-      <button type="button" class="record-list-link" data-testid="trash-toggle" aria-controls="crv-trash"
-              :aria-expanded="trashOpen" :disabled="trashBusy" @click="toggleTrash">Papierkorb</button>
+      <button type="button" class="button" data-testid="trash-toggle" aria-controls="crv-trash"
+              aria-haspopup="dialog" :disabled="trashBusy" @click="openTrash">Papierkorb</button>
     </div>
   </template>
 </section>`,
