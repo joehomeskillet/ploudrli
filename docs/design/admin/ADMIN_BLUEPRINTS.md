@@ -253,6 +253,23 @@ Ein blosses Dokument in Google Drive erzwingt keine Befolgung. Deshalb enthält 
 
 Die Ist→Soll-Zuordnung in `IST_ANALYSE_ADMIN.md` und `ADMIN_REGISTRY.json` ist Pflicht. Eine neue Bezeichnung erklärt die vorhandene Funktion. Sie behauptet keine neue Transaktion, Modellverfügbarkeit, Verbindung, Freigabe oder Speicherung. Unklare Anschlusslücken werden dokumentiert und separat bearbeitet.
 
-## 7. Quellen und Abnahme
+## 7. Musterbausteine nach dem flask-tabler-starter (Stufe A, 5. Dezember 2026)
+
+Owner 05.12.2026: Die Navigation bleibt, die Seiten übernehmen die Muster aus `../flask-tabler-starter` (`app/templates/gallery/specimens/`: `profile-admin-list`, `data-table`, `form-settings`, `form-sections`, `page-detail`, `empty-states`). Übernommen wird die Anordnung, nicht der Stack: kein Tabler-CSS oder -JS, keine zweite Palette. Die Bausteine liegen in `static/css/clinic-admin.css` (Abschnitt «Musterbausteine») und als Vue-Hülle in `static/js/clinic/admin-shell.js` (`AdminCard`) sowie `static/js/clinic/admin-list.js` (`AdminListState`); Inventar in `docs/design/COMPONENT_INVENTORY.md` 5.2.
+
+| Muster | Baustein | Regel |
+|---|---|---|
+| Inhaltskarte | `.cadm-card.cadm-card--zones` mit `__head`, `__body` (`--flush` für Tabellen), `__foot`; `AdminCard` | Weisse beziehungsweise dunkle Fläche auf dem Seitenhintergrund, Rahmen, 12 px Radius, kein Schatten. Keine Karte in einer Karte (DM-07). |
+| Liste (ABP-01) | Karte: Suche und häufige Filter im Kopf, Tabelle bündig im Körper, Anzahl und Seitennavigation in der Fusszeile | Die Erstellaktion bleibt im Seitenkopf (ADM-04). Die Ergebniszahl steht in der Fusszeile neben der Seitennavigation; aktive Filter und «Filter zurücksetzen» bleiben im Kopf sichtbar. Zeilenaktionen bleiben beschriftete Knöpfe, wo ein Test oder die Bedeutung den Text verlangt. |
+| Einstellungsübersicht (ABP-02) | Eine Karte je fachlicher Gruppe (`.cadm-card-columns`), eine Zeile je Schlüssel (`.cadm-setting-row`: Name, Wert, Stift) | Der Stift öffnet weiterhin den Editor für genau einen Schlüssel. Keine seitenweite Sammelspeicherung. |
+| Formular mit Abschnitten (ABP-02) | Formularkarte `.cadm-card--form` (höchstens 60 rem), Abschnitte `.cadm-form-section`, Feldraster `.cadm-form.cadm-form--fields` | Zwei Feldspalten nur, solange jede Spalte mindestens 18 rem breit ist; sonst eine Spalte. Fusszeile: die eine Hauptaktion der Speichergrenze, «Änderungen verwerfen» und der Änderungsstand. Ergänzt ADM-03 «eine Spalte» ausdrücklich für kurze, voneinander unabhängige Felder. |
+| Detail | Karte «Überblick» mit Begriffsliste `.cadm-terms` (Begriff links, Wert rechts, schmal untereinander) | Nur gelieferte Werte; Erklärungen zur Wirkung in der Fusszeile. |
+| Leerzustand | `AdminListState` mit `title` und `icon` (`.cadm-list-state--block`) | Symbol aus `ICON_MAP.md`, Titel, Erklärung, höchstens eine passende Aktion. Leer, Nulltreffer und Ladefehler bleiben getrennt (ADM-06). |
+
+Umgestellt in Stufe A: Benutzer (Liste), Systemeinstellungen (Einstellungsübersicht), Modellwahl (Formular mit Abschnitten), Diktiergeräte (Liste und Detail). Umgestellt in Stufe B1: Benutzer (Zeilenaktionen als Symbolknöpfe mit Tooltip), Sekretariate, Diktierende, Verzeichnisabgleich, Kategorien, Regeln, Spalten, Abnahme je Diktat, Wortschatz (Reiter «Wörter»), Befehle und Vorlagen, Diktatvorlagen, Sprachprofile. Dazu gehören `AdminIconAction`, `.cadm-row` und `.cadm-metrics`; häufige Zeilenaktionen mit eindeutigem Symbol aus `ICON_MAP.md` dürfen als Symbolknopf mit Tooltip und zugänglichem Namen erscheinen. Die übrigen Seiten folgen in eigenen Paketen; bis dahin gelten ihre bisherigen Bausteine.
+
+Umgestellt in Stufe B2: Verarbeitung, Vorgaben, Import (mit Importzuordnung im Dialog), Andere Dienste, Systemstatistik (Kennzahl-Karten), Diktatverlauf, Systemprotokoll.
+
+## 8. Quellen und Abnahme
 
 Die Quellen S1–S11 sind in `IST_ANALYSE_ADMIN.md` mit gepinnten Repositorypfaden und Referenzbildern aufgelöst. `ADMIN_PAGE_CONTENT.json` ergänzt das Inventar um 71 wesentliche Unteransichten. Implementierung und Prüffälle stehen in `SDD_ADMIN.md`, `WPS_ADMIN.md` und `ABNAHME_ADMIN.md`. Das Register enthält bewusst noch keine behaupteten Laufzeitnachweise. Die vorhandene Manifestbasis 1.1 wird im begleitenden Integrationspatch um diesen Admin-Vertrag ergänzt und als Manifest 1.2 geführt; die bisherigen DM-Regeln bleiben erhalten.

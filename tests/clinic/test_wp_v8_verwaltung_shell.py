@@ -242,16 +242,53 @@ def test_admin_menu_entries_and_view_markup_exist_only_in_clinic_mode():
     assert 'href="/admin#' not in clinic_header
 
 
+# Computed styling of the first content surface of a page: a plain panel or a card with zones (admin card pattern of
+# static/css/clinic-admin.css). For a card with zones, "zone" is the zone at its top edge (inside a form card, the first
+# zone of the form).
+_SURFACE_STYLE = """el => {
+    const style = getComputedStyle(el);
+    let zone = el.firstElementChild;
+    if (zone && zone.tagName === 'FORM') zone = zone.firstElementChild;
+    const zoneClass = zone ? ['cadm-card__head', 'cadm-card__body'].find((name) => zone.classList.contains(name)) : null;
+    return {
+        zones: el.classList.contains('cadm-card--zones'),
+        padding: parseFloat(style.paddingTop),
+        border: parseFloat(style.borderTopWidth),
+        background: style.backgroundColor,
+        zone: zoneClass || (zone ? zone.tagName + '.' + zone.className : null),
+        zonePadding: zone ? parseFloat(getComputedStyle(zone).paddingTop) : 0,
+    };
+}"""
+
+
+def _assert_styled_surface(view, surface):
+    # A plain panel keeps its inner padding. A card with zones carries the inner padding in its zones instead
+    # (head, body, foot; the card itself has none): its border and background stay set, and the zone at its top
+    # edge keeps its padding, so the content does not touch the card edge.
+    style = surface.evaluate(_SURFACE_STYLE)
+    if not style["zones"]:
+        assert style["padding"] > 0, (view, style)
+        return
+    assert style["border"] > 0, (view, style)
+    assert style["background"] not in ("transparent", "rgba(0, 0, 0, 0)"), (view, style)
+    assert style["zone"] in ("cadm-card__head", "cadm-card__body"), (view, style)
+    assert style["zonePadding"] > 0, (view, style)
+
+
 def test_owned_page_heads_and_panels_survive_reloads(live_server, browser):
     base, _ids = live_server
     page, errors = _login(browser, base, ADMIN_EMAIL)
     _grant_statistics(page)
-    for view in ("clinic-admin-vocabulary", "clinic-admin-commands", "clinic-admin-asr", "clinic-admin-jobs", "clinic-admin-activity"):
+    for view in PAGES:
         page.goto(_canonical(base, PAGES[view][0]))
         shell = _wait_page(page, view)
         expect(shell.locator(".pagehead")).to_have_count(1)
         expect(shell.locator(".pagehead h1")).to_have_count(1)
         assert shell.locator(".pagehead h1").bounding_box()["height"] > 20
+        # The first visible content surface of every admin page stays styled.
+        surface = shell.locator(".panel, .cadm-card--zones").filter(visible=True).first
+        expect(surface).to_be_visible()
+        _assert_styled_surface(view, surface)
         if view == "clinic-admin-commands":
             command_form = shell.locator("dialog.command-editor")
             expect(command_form).to_be_hidden()
@@ -264,9 +301,6 @@ def test_owned_page_heads_and_panels_survive_reloads(live_server, browser):
             command_form.get_by_role("button", name="Abbrechen").click()
             expect(command_form).to_be_hidden()
             continue
-        panel = shell.locator(".panel").first
-        expect(panel).to_be_visible()
-        assert panel.evaluate("el => parseFloat(getComputedStyle(el).paddingTop)") > 0
         if view == "clinic-admin-jobs":
             shell.get_by_test_id("reload").click()
             expect(shell.locator(".pagehead")).to_have_count(1)

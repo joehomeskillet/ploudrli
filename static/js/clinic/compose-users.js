@@ -205,8 +205,8 @@ export const USERS_TEMPLATE = `
     <p v-else-if="accounts.loaded && !accounts.accounts.length && state.active !== 'accounts'" role="status" aria-live="polite" class="empty">{{ labels.empty }}</p>
     <p v-if="accounts.error && !accounts.loaded" role="alert" class="note burgundy">{{ accounts.message }}
       <button type="button" class="small" @click="load()">{{ labels.retry }}</button></p>
-    <div v-if="accounts.loaded" role="region" class="cadm-section" :aria-labelledby="'usr-sec-' + state.active">
-      <div v-if="state.active !== 'accounts'" class="cadm-subsection-head">
+    <div v-if="accounts.loaded" role="region" :class="state.active === 'accounts' ? 'cadm-section' : 'cadm-card cadm-card--zones'" :aria-labelledby="'usr-sec-' + state.active">
+      <div v-if="state.active !== 'accounts'" class="cadm-subsection-head cadm-card__head">
         <div class="field">
           <label for="usr-pick">{{ labels.user }}</label>
           <select id="usr-pick" :style="state.active === 'statistics' ? { minHeight: 'var(--sp-7)', borderColor: 'var(--v8-text-2)' } : null" :value="state.selectedId === null ? '' : String(state.selectedId)" @change="selectUser($event.target.value)">
@@ -215,6 +215,7 @@ export const USERS_TEMPLATE = `
           </select>
         </div>
       </div>
+      <div :class="state.active === 'accounts' ? 'cadm-section' : 'cadm-card__body'">
       <p v-if="(state.active === 'grants' || state.active === 'statistics') && state.selectedId === null" class="hint" role="status">{{ labels.pickUser }}</p>
       <component v-else :is="activeComponent" v-bind="activeProps" :key="state.epoch + ':' + state.active + ':' + state.selectedId"></component>
       <div v-if="state.active === 'accounts'" class="cadm-login-shortcut">
@@ -226,8 +227,9 @@ export const USERS_TEMPLATE = `
         <button type="button" class="button" :disabled="state.selectedId === null || accounts.busy || (accounts.draft && accounts.draft.id !== state.selectedId)" @click="openLoginPolicy">{{ labels.identityLink }}</button>
       </div>
       <p v-if="state.active === 'grants'" class="hint">{{ labels.rolesNote }}</p>
+      </div>
     </div>
-    <div v-if="accounts.loaded && state.active === 'accounts'" class="stats cadm-account-summary" data-testid="user-stats">
+    <div v-if="accounts.loaded && state.active === 'accounts'" class="stats cadm-metrics" data-testid="user-stats">
       <div class="stat"><span>{{ labels.statAccounts }}</span><strong>{{ stats.total }}</strong></div>
       <div class="stat"><span>{{ labels.statActive }}</span><strong>{{ stats.active }}</strong></div>
       <div class="stat"><span>{{ labels.statDisabled }}</span><strong>{{ stats.disabled }}</strong></div>

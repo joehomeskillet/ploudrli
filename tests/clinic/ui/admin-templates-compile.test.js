@@ -72,6 +72,7 @@ beforeAll(async () => {
     const grants = await load('grants-ui.js');
     const statisticsGrants = await load('statistics-grants-ui.js');
     const acceptance = await load('acceptance-policy-ui.js');
+    const devices = await load('compose-devices.js');
     const shell = await load('admin-shell.js');
     const shellComponents = shell.createAdminShellComponents(Vue);
     Object.assign(components, {
@@ -102,6 +103,7 @@ beforeAll(async () => {
         Fachrechte: grants.createGrantsComponent(Vue, client, { userId: 1, canEdit: true }),
         Statistikrechte: statisticsGrants.createStatisticsGrantsPanel(Vue),
         'Abnahme je Diktat': acceptance.acceptancePolicyComponent(Vue, { client }),
+        Diktiergeräte: devices.DevicesView,
         ...Object.fromEntries(Object.entries(shellComponents).map(([name, value]) => ['Shell ' + name, value])),
     });
 });

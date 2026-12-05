@@ -153,6 +153,33 @@ export const AdminPageHeader = {
 </header>`,
 };
 
+/**
+ * Inhaltskarte (Muster aus dem flask-tabler-starter, DM-07): weisse Fläche mit Kopf, Körper und Fusszeile.
+ * Kopf nur mit Titel, Slot «head» (Suche, Filter) oder Slot «actions»; «flush» lässt Tabellen und Zeilenlisten
+ * bis an den Kartenrand laufen; Slot «footer» trägt Anzahl, Seitennavigation oder die Aktionen derselben
+ * Speichergrenze. Mit Titel ist die Karte ein benannter Bereich. Nur v-text, damit die Vorlage auch in einer
+ * App mit eigenen Begrenzern kompiliert. Die gleichen Klassen gelten für Vorlagen ohne diese Hülle.
+ */
+export const AdminCard = {
+    name: 'AdminCard',
+    props: {
+        title: { type: String, default: '' },
+        titleId: { type: String, default: null },
+        flush: { type: Boolean, default: false },
+        tag: { type: String, default: '' },
+    },
+    template: `
+<component :is="tag || (title ? 'section' : 'div')" class="cadm-card cadm-card--zones" :aria-labelledby="title ? titleId : null">
+  <header v-if="title || $slots.head || $slots.actions" class="cadm-card__head">
+    <h2 v-if="title" :id="titleId" class="cadm-card__title" v-text="title"></h2>
+    <slot name="head"></slot>
+    <div v-if="$slots.actions" class="cadm-card__tools"><slot name="actions"></slot></div>
+  </header>
+  <div class="cadm-card__body" :class="{ 'cadm-card__body--flush': flush }"><slot></slot></div>
+  <footer v-if="$slots.footer" class="cadm-card__foot"><slot name="footer"></slot></footer>
+</component>`,
+};
+
 /** Vue-Komponenten der Shell; Vue ist das globale window.Vue (keine Abhängigkeit beim Import). */
 export function createAdminShellComponents(Vue) {
     const { computed, nextTick, ref, watch } = Vue;
@@ -355,5 +382,5 @@ export function createAdminShellComponents(Vue) {
 </div>`,
     };
 
-    return { AdminShell, AdminBreadcrumb, AdminPageHeader, AdminStatus, AdminSaveBar };
+    return { AdminShell, AdminBreadcrumb, AdminPageHeader, AdminStatus, AdminSaveBar, AdminCard };
 }

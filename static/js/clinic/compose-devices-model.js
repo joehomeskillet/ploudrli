@@ -189,7 +189,7 @@ export function firmwareText(device) {
 }
 
 export const DEVICES_TEMPLATE = `
-<section class="v8-page v8-admin-page clinic-devices-view min-w-0 break-words" data-testid="clinic-devices-view" aria-labelledby="devices-title">
+<section class="v8-page v8-admin-page clinic-devices-view min-w-0 break-words" data-testid="clinic-devices-view" data-admin-blueprint="ABP-01" aria-labelledby="devices-title">
   <template v-if="!c.state.selectedId">
     <header class="pagehead flex-wrap">
       <div class="min-w-0 break-words">
@@ -197,7 +197,7 @@ export const DEVICES_TEMPLATE = `
         <p class="hint">Geräte erscheinen, sobald sie an einem Südhang-Computer angeschlossen wurden.</p>
       </div>
       <div class="head-actions">
-        <button type="button" class="button" data-testid="device-refresh" @click="c.load()">Aktualisieren</button>
+        <button type="button" class="button" data-testid="device-refresh" @click="c.load()"><i data-clinic-icon="reload" aria-hidden="true"></i> Aktualisieren</button>
       </div>
     </header>
     <p v-if="c.state.phase === 'loading'" role="status">Geräte werden geladen …</p>
@@ -209,52 +209,59 @@ export const DEVICES_TEMPLATE = `
     <template v-else>
       <p v-if="c.state.readOnly" class="note" role="status">Sie können diese Geräte ansehen, aber nichts ändern.</p>
       <p v-if="c.state.notice" class="note" role="status">{{ c.state.notice }}</p>
-      <div class="filterbar">
-        <label class="field search">Suche
-          <input v-model="c.state.query" type="search" data-testid="device-search" autocomplete="off" placeholder="Bezeichnung, Person oder Seriennummer">
-        </label>
-        <button type="button" class="button" data-testid="device-deviations" :aria-pressed="c.state.deviations ? 'true' : 'false'" @click="c.state.deviations = !c.state.deviations">Nur Abweichungen</button>
-      </div>
-      <p class="result-count" role="status">{{ c.visible.length }} von {{ c.state.items.length }} Geräten</p>
-      <p v-if="!c.state.items.length" class="empty" data-testid="device-empty">Noch keine Diktiergeräte. Ein Gerät erscheint, sobald es an einem Südhang-Computer angeschlossen wurde.</p>
-      <template v-else-if="!c.visible.length">
-        <p class="empty" data-testid="device-filter-empty">Keine Geräte für diese Suche.</p>
-        <button type="button" class="button" data-testid="device-reset" @click="c.resetFilters()">Filter zurücksetzen</button>
-      </template>
-      <div v-else class="table-wrap w-full max-w-full overflow-x-auto">
-        <table>
-          <thead>
-            <tr>
-              <th>Bezeichnung</th><th>Modell</th><th>Seriennummer</th><th>Person</th><th>Zuletzt gesehen</th><th>Soll/Ist</th><th>Übertragung</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="row in c.visible" :key="row.device_id">
-              <td>
-                <button type="button" class="quiet" data-testid="device-open" @click="c.openDevice(row.device_id)">{{ c.title(row) }}</button>
-                <span v-if="row.newly_detected" class="tag burgundy">Neu erkannt</span>
-              </td>
-              <td>{{ row.device_type }}</td>
-              <td>{{ row.serial }}</td>
-              <td>{{ c.personLabel(row) }}<p v-if="row.author_mismatch" class="hint" data-testid="device-author-mismatch">{{ c.authorMismatchText(row) }}</p></td>
-              <td>{{ c.when(row.last_seen_at) }}</td>
-              <td data-testid="device-sync">{{ c.syncLabel(row.sync_status) }}</td>
-              <td data-testid="device-transfer">{{ c.transferLabel(row) }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <admin-card flush>
+        <template #head>
+          <div class="filterbar">
+            <label class="field search">Suche
+              <input v-model="c.state.query" type="search" data-testid="device-search" autocomplete="off" placeholder="Bezeichnung, Person oder Seriennummer">
+            </label>
+            <button type="button" class="button" data-testid="device-deviations" :aria-pressed="c.state.deviations ? 'true' : 'false'" @click="c.state.deviations = !c.state.deviations">Nur Abweichungen</button>
+          </div>
+        </template>
+        <admin-list-state v-if="!c.state.items.length" state="empty" icon="empty" title="Noch keine Diktiergeräte"
+          text="Ein Gerät erscheint, sobald es an einem Südhang-Computer angeschlossen wurde." data-testid="device-empty"></admin-list-state>
+        <admin-list-state v-else-if="!c.visible.length" state="no-results" icon="no-match" title="Keine Geräte für diese Suche"
+          text="Suchbegriff ändern oder Filter zurücksetzen." data-testid="device-filter-empty">
+          <button type="button" class="button" data-testid="device-reset" @click="c.resetFilters()">Filter zurücksetzen</button>
+        </admin-list-state>
+        <div v-else class="table-wrap w-full max-w-full overflow-x-auto">
+          <table>
+            <thead>
+              <tr>
+                <th>Bezeichnung</th><th>Modell</th><th>Seriennummer</th><th>Person</th><th>Zuletzt gesehen</th><th>Soll/Ist</th><th>Übertragung</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in c.visible" :key="row.device_id">
+                <td>
+                  <button type="button" class="quiet" data-testid="device-open" @click="c.openDevice(row.device_id)">{{ c.title(row) }}</button>
+                  <span v-if="row.newly_detected" class="tag burgundy">Neu erkannt</span>
+                </td>
+                <td>{{ row.device_type }}</td>
+                <td>{{ row.serial }}</td>
+                <td>{{ c.personLabel(row) }}<p v-if="row.author_mismatch" class="hint" data-testid="device-author-mismatch">{{ c.authorMismatchText(row) }}</p></td>
+                <td>{{ c.when(row.last_seen_at) }}</td>
+                <td data-testid="device-sync">{{ c.syncLabel(row.sync_status) }}</td>
+                <td data-testid="device-transfer">{{ c.transferLabel(row) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <template #footer>
+          <p class="result-count" role="status">{{ c.visible.length }} von {{ c.state.items.length }} Geräten</p>
+        </template>
+      </admin-card>
     </template>
   </template>
   <template v-else>
-    <button type="button" class="back-link" data-testid="device-back" @click="c.closeDevice()">Zur Liste</button>
+    <button type="button" class="back-link" data-testid="device-back" @click="c.closeDevice()"><i data-clinic-icon="back" aria-hidden="true"></i> Zur Liste</button>
     <header class="pagehead flex-wrap">
       <div class="min-w-0 break-words">
         <h1 id="devices-title">{{ c.state.detail ? c.title(c.state.detail) : 'Gerät' }}</h1>
         <p v-if="c.state.detail" class="hint">{{ c.state.detail.device_type }} · {{ c.state.detail.serial }}</p>
       </div>
       <div v-if="c.state.detail && !c.state.readOnly" class="head-actions">
-        <button type="button" class="button" data-testid="device-rename" @click="c.askLabel()">Bezeichnung ändern</button>
+        <button type="button" class="button" data-testid="device-rename" @click="c.askLabel()"><i data-clinic-icon="edit" aria-hidden="true"></i> Bezeichnung ändern</button>
       </div>
     </header>
     <p v-if="c.state.detailPhase === 'loading'" role="status">Gerät wird geladen …</p>
@@ -265,14 +272,25 @@ export const DEVICES_TEMPLATE = `
     <template v-else-if="c.state.detail">
       <p v-if="c.state.readOnly" class="note" role="status">Sie können dieses Gerät ansehen, aber nichts ändern.</p>
       <p v-if="c.state.notice" class="note" role="status">{{ c.state.notice }}</p>
-      <p class="hint">Übertragung: {{ c.transferLabel(c.state.detail) }}. Eine Übertragung ist vorgesehen, sobald das Gerät an einem Südhang-Computer angeschlossen ist und bereits ein Auftrag vorliegt. Vorher wird der Stand gesichert. Dieser Bildschirm startet keinen Auftrag.</p>
+      <admin-card title="Überblick" title-id="device-overview-title">
+        <dl class="cadm-terms" data-testid="device-overview">
+          <div><dt>Modell</dt><dd>{{ c.state.detail.device_type }}</dd></div>
+          <div><dt>Seriennummer</dt><dd>{{ c.state.detail.serial }}</dd></div>
+          <div><dt>Zuletzt gesehen</dt><dd>{{ c.when(c.state.detail.last_seen_at) }}<template v-if="c.state.detail.last_station_name"> · {{ c.state.detail.last_station_name }}</template></dd></div>
+          <div><dt>Soll/Ist</dt><dd>{{ c.syncLabel(c.state.detail.sync_status) }}</dd></div>
+          <div><dt>Übertragung</dt><dd>{{ c.transferLabel(c.state.detail) }}</dd></div>
+        </dl>
+        <template #footer>
+          <p>Eine Übertragung ist vorgesehen, sobald das Gerät an einem Südhang-Computer angeschlossen ist und bereits ein Auftrag vorliegt. Vorher wird der Stand gesichert. Dieser Bildschirm startet keinen Auftrag.</p>
+        </template>
+      </admin-card>
       <nav class="tabs" aria-label="Bereiche des Geräts">
         <button type="button" class="cadm-tab" data-testid="device-tab-assign" :aria-current="c.state.tab === 'assign' ? 'true' : null" @click="c.state.tab = 'assign'">Zuordnung</button>
         <button type="button" class="cadm-tab" data-testid="device-tab-settings" :aria-current="c.state.tab === 'settings' ? 'true' : null" @click="c.state.tab = 'settings'">Einstellungen</button>
         <button type="button" class="cadm-tab" data-testid="device-tab-history" :aria-current="c.state.tab === 'history' ? 'true' : null" @click="c.state.tab = 'history'">Verlauf</button>
       </nav>
       <p v-if="c.state.formError && !c.state.dialog" class="note warning" role="alert">{{ c.state.formError }}</p>
-      <section v-if="c.state.tab === 'assign'" class="max-w-xl" aria-label="Zuordnung">
+      <admin-card v-if="c.state.tab === 'assign'" tag="section" class="cadm-card--form" aria-label="Zuordnung">
         <p class="hint">Aufnahmen von diesem Gerät gehen an die zugeordneten Personen. Die Zuordnung gibt keine zusätzlichen Rechte.</p>
         <p v-if="c.state.detail.author_mismatch" class="hint" data-testid="device-author-mismatch">{{ c.authorMismatchText(c.state.detail) }}</p>
         <label class="field"><span>Art</span>
@@ -281,21 +299,23 @@ export const DEVICES_TEMPLATE = `
             <option value="shared">Geteilt (mehrere Personen)</option>
           </select>
         </label>
-        <h2 id="device-selected-title">Ausgewählt</h2>
-        <ul v-if="c.selectedUsers.length" class="list-none space-y-2 mb-4" aria-labelledby="device-selected-title">
-          <li v-for="person in c.selectedUsers" :key="person.id" class="actions">
-            <strong class="min-w-0 break-words">{{ person.name }}</strong>
-            <button v-if="!c.state.readOnly" type="button" class="button" :aria-label="person.name + ' entfernen'"
-              @click="c.removeUser(person.id); ($refs.devicePersonSearch || $refs.deviceKind).focus()">Entfernen</button>
-          </li>
-        </ul>
-        <p v-else class="hint">Noch niemand ausgewählt.</p>
+        <div>
+          <h2 id="device-selected-title" class="cadm-form-section__title">Ausgewählt</h2>
+          <ul v-if="c.selectedUsers.length" class="list-none space-y-2" aria-labelledby="device-selected-title">
+            <li v-for="person in c.selectedUsers" :key="person.id" class="actions">
+              <strong class="min-w-0 break-words">{{ person.name }}</strong>
+              <button v-if="!c.state.readOnly" type="button" class="button" :aria-label="person.name + ' entfernen'"
+                @click="c.removeUser(person.id); ($refs.devicePersonSearch || $refs.deviceKind).focus()">Entfernen</button>
+            </li>
+          </ul>
+          <p v-else class="hint">Noch niemand ausgewählt.</p>
+        </div>
         <template v-if="!c.state.readOnly">
           <p v-if="c.state.usersLoading" role="status">Personen werden geladen …</p>
           <p v-else-if="c.state.usersError" class="note warning" role="status">{{ c.state.usersError }}</p>
           <p v-else-if="!c.state.users.length" class="hint">Keine Personen vorhanden.</p>
           <template v-else>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4">
+            <div class="cadm-form cadm-form--fields">
               <label class="field min-w-0 mb-0"><span>Person suchen</span>
                 <input ref="devicePersonSearch" v-model="c.state.userQuery" type="search" autocomplete="off" @input="c.state.userChoice = null">
               </label>
@@ -307,48 +327,62 @@ export const DEVICES_TEMPLATE = `
               </label>
             </div>
             <p v-if="!c.userChoices.length" class="hint" role="status">{{ c.state.userQuery.trim() ? 'Keine passende Person gefunden.' : 'Keine weiteren Personen vorhanden.' }}</p>
+            <div class="actions">
+              <button type="button" class="button" :disabled="c.state.userChoice === null"
+                @click="c.chooseUser(); $refs.devicePersonSearch.focus()">{{ c.state.kind === 'shared' ? 'Hinzufügen' : 'Auswählen' }}</button>
+            </div>
           </template>
         </template>
-        <div v-if="!c.state.readOnly" class="actions">
-          <button v-if="c.state.users.length" type="button" class="button" :disabled="c.state.userChoice === null"
-            @click="c.chooseUser(); $refs.devicePersonSearch.focus()">{{ c.state.kind === 'shared' ? 'Hinzufügen' : 'Auswählen' }}</button>
-          <button v-if="c.assignDirty && !c.state.usersError" type="button" class="button primary" data-testid="device-assign-save" @click="c.askAssign()">Zuordnung speichern</button>
-        </div>
-      </section>
-      <section v-else-if="c.state.tab === 'settings'" aria-label="Einstellungen">
-        <dl class="keyvalues">
-          <div v-for="row in c.rows" :key="row.key">
-            <dt>{{ row.key === 'recording_encryption' ? 'Verschlüsselung: aus' : row.label }}</dt>
-            <dd v-if="row.key === 'recording_encryption'">
-              <span>Gerät: {{ row.match === 'Kann dieses Gerät nicht' ? row.match : row.actual }}</span>
-              <span v-if="row.desired === 'Ein'" class="block">Gespeicherte Vorgabe: Ein</span>
-            </dd>
-            <dd v-else>Vorgabe {{ row.desired }} · Gerät {{ row.actual }} · {{ row.match }}</dd>
+        <template v-if="!c.state.readOnly && c.assignDirty && !c.state.usersError" #footer>
+          <div class="cadm-card__actions">
+            <button type="button" class="button primary" data-testid="device-assign-save" @click="c.askAssign()">Zuordnung speichern</button>
           </div>
-          <div><dt>Gerätesoftware</dt><dd>Vorgabe {{ c.firmware.want }} · Gerät {{ c.firmware.have }} · {{ c.firmware.status }}</dd></div>
-        </dl>
-        <template v-if="!c.state.readOnly">
-          <label class="field">Name der Vorgabe<input v-model="c.state.draft.name" type="text" data-testid="device-profile-name" autocomplete="off"></label>
-          <label class="field">Autorenkürzel<input v-model="c.state.draft.authors" type="text" data-testid="device-authors" autocomplete="off" placeholder="Zum Beispiel AB, CD"></label>
-          <label class="field">Standardkürzel<input v-model="c.state.draft.defaultAuthor" type="text" autocomplete="off"></label>
-          <p class="hint">Bei einem persönlichen Gerät das Kürzel der zugeordneten Person eintragen.</p>
-          <label class="field">Energiesparen
-            <select v-model="c.state.draft.minutes" data-testid="device-minutes">
-              <option :value="5">5 Minuten</option>
-              <option :value="10">10 Minuten</option>
-              <option :value="15">15 Minuten</option>
-              <option :value="30">30 Minuten</option>
-            </select>
-          </label>
-          <button v-if="c.profileDirty" type="button" class="button primary" data-testid="device-profile-save" @click="c.askProfile()">Vorgabe speichern</button>
+          <span class="cadm-card__note">Ungespeicherte Änderungen.</span>
         </template>
+      </admin-card>
+      <section v-else-if="c.state.tab === 'settings'" class="cadm-card-stack" aria-label="Einstellungen">
+        <admin-card title="Stand des Geräts" title-id="device-state-title">
+          <dl class="cadm-terms">
+            <div v-for="row in c.rows" :key="row.key">
+              <dt>{{ row.key === 'recording_encryption' ? 'Verschlüsselung: aus' : row.label }}</dt>
+              <dd v-if="row.key === 'recording_encryption'">
+                <span>Gerät: {{ row.match === 'Kann dieses Gerät nicht' ? row.match : row.actual }}</span>
+                <span v-if="row.desired === 'Ein'" class="block">Gespeicherte Vorgabe: Ein</span>
+              </dd>
+              <dd v-else>Vorgabe {{ row.desired }} · Gerät {{ row.actual }} · {{ row.match }}</dd>
+            </div>
+            <div><dt>Gerätesoftware</dt><dd>Vorgabe {{ c.firmware.want }} · Gerät {{ c.firmware.have }} · {{ c.firmware.status }}</dd></div>
+          </dl>
+        </admin-card>
+        <admin-card v-if="!c.state.readOnly" class="cadm-card--form" title="Vorgabe für dieses Gerät" title-id="device-profile-title">
+          <div class="cadm-form cadm-form--fields">
+            <label class="field">Name der Vorgabe<input v-model="c.state.draft.name" type="text" data-testid="device-profile-name" autocomplete="off"></label>
+            <label class="field">Energiesparen
+              <select v-model="c.state.draft.minutes" data-testid="device-minutes">
+                <option :value="5">5 Minuten</option>
+                <option :value="10">10 Minuten</option>
+                <option :value="15">15 Minuten</option>
+                <option :value="30">30 Minuten</option>
+              </select>
+            </label>
+            <label class="field">Autorenkürzel<input v-model="c.state.draft.authors" type="text" data-testid="device-authors" autocomplete="off" placeholder="Zum Beispiel AB, CD"></label>
+            <label class="field">Standardkürzel<input v-model="c.state.draft.defaultAuthor" type="text" autocomplete="off"></label>
+          </div>
+          <p class="hint">Bei einem persönlichen Gerät das Kürzel der zugeordneten Person eintragen.</p>
+          <template v-if="c.profileDirty" #footer>
+            <div class="cadm-card__actions">
+              <button type="button" class="button primary" data-testid="device-profile-save" @click="c.askProfile()">Vorgabe speichern</button>
+            </div>
+            <span class="cadm-card__note">Noch nicht gespeichert.</span>
+          </template>
+        </admin-card>
       </section>
-      <section v-else aria-label="Verlauf">
-        <p v-if="!(c.state.detail.jobs || []).length" class="empty">Noch keine Aufträge.</p>
-        <ul v-else>
+      <admin-card v-else tag="section" aria-label="Verlauf">
+        <admin-list-state v-if="!(c.state.detail.jobs || []).length" state="empty" text="Noch keine Aufträge."></admin-list-state>
+        <ul v-else class="cadm-rows cadm-rows--plain">
           <li v-for="job in c.state.detail.jobs" :key="job.job_id" data-testid="device-job">{{ c.jobPhrase(job) }} · {{ c.when(job.created_at) }}</li>
         </ul>
-      </section>
+      </admin-card>
     </template>
   </template>
   <dialog ref="dlg" class="clinic-dialog" data-testid="device-dialog" aria-labelledby="device-dialog-title" @cancel.prevent="c.closeDialog">

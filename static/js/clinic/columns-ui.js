@@ -457,19 +457,32 @@ export function columnsComponent(vue, options) {
       </form>
     </dialog>
     <p v-if="feedback.message && !createOpen && editName === null" :role="feedback.ok ? 'status' : 'alert'" class="hint">{{ feedback.message }}</p>
-    <div class="cadm-list-filters">
-      <label for="col-search" class="field search">Spalten suchen<input id="col-search" type="search" v-model="query"></label>
-      <button v-if="query" type="button" class="btn btn--ghost" @click="query = ''">Filter zurücksetzen</button>
+    <div class="cadm-card cadm-card--zones">
+      <div class="cadm-card__head">
+        <div class="cadm-list-filters">
+          <label for="col-search" class="field search">Spalten suchen<input id="col-search" type="search" v-model="query"></label>
+          <button v-if="query && visible.length" type="button" class="btn btn--ghost" @click="query = ''">Filter zurücksetzen</button>
+        </div>
+      </div>
+      <div class="cadm-card__body cadm-card__body--flush">
+        <admin-list-state v-if="!editor.state.fields.length" state="empty" icon="empty" title="Noch keine Spalten" text="Noch keine Spalten vorhanden."></admin-list-state>
+        <admin-list-state v-else-if="!visible.length" state="no-results" icon="no-match" title="Keine Treffer" text="Keine Spalten für diese Suche.">
+          <button type="button" class="btn btn--ghost" @click="query = ''">Filter zurücksetzen</button>
+        </admin-list-state>
+        <ul v-if="editor.state.fields.length" v-show="visible.length" role="list" aria-label="${LABELS.list}" class="cadm-rows">
+          <li v-for="row in editor.state.fields" v-show="visible.includes(row)" :key="row.name" class="cadm-list-item cadm-row">
+            <span class="cadm-row__main">{{ row.label || row.name }}</span>
+            <span class="cadm-row__side">
+              <span v-if="!row.available || !row.readable || !row.active" class="pill-status pill-status--pending">Nur lesen</span>
+              <admin-icon-action icon="edit" label="Bearbeiten" :aria-label="(row.label || row.name) + ' bearbeiten'" aria-haspopup="dialog" @click="openEdit(row)"></admin-icon-action>
+            </span>
+          </li>
+        </ul>
+      </div>
+      <div v-if="editor.state.fields.length" class="cadm-card__foot">
+        <p role="status" class="hint">{{ visible.length }} von {{ editor.state.fields.length }} Spalten</p>
+      </div>
     </div>
-    <p v-if="editor.state.fields.length" role="status" class="hint">{{ visible.length }} von {{ editor.state.fields.length }} Spalten</p>
-    <admin-list-state v-if="!editor.state.fields.length" state="empty" text="Noch keine Spalten vorhanden."></admin-list-state>
-    <admin-list-state v-else-if="!visible.length" state="no-results" text="Keine Spalten für diese Suche."></admin-list-state>
-    <ul v-if="editor.state.fields.length" role="list" aria-label="${LABELS.list}" class="cadm-rows cadm-rows--plain">
-      <li v-for="row in editor.state.fields" v-show="visible.includes(row)" :key="row.name" class="cadm-list-item flex flex-wrap items-center justify-between gap-2">
-        <span class="min-w-0 break-words">{{ row.label || row.name }}</span>
-        <button type="button" class="btn btn--ghost" aria-haspopup="dialog" :aria-label="(row.label || row.name) + ' bearbeiten'" @click="openEdit(row)">Bearbeiten</button>
-      </li>
-    </ul>
     <dialog ref="editDialog" class="clinic-dialog clinic-dialog--wide" aria-labelledby="clinic-col-edit-title" data-testid="popup-columns-edit" @cancel.prevent="cancelEditDialog()">
       <div v-if="editRow">
         <header class="clinic-dialog__head"><h2 id="clinic-col-edit-title" class="clinic-dialog__title">{{ editRow.label || editRow.name }}</h2></header>

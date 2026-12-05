@@ -394,8 +394,9 @@ export const DirectoryReview = {
     </label>
   </fieldset>
   <div v-if="state.preview && !state.stale && hasChanges()" class="cadm-section">
-    <section v-if="ctrl.groups().additions.length" class="cadm-section">
-      <h2 class="cadm-subtitle">${LABELS.additions}</h2>
+    <section v-if="ctrl.groups().additions.length" class="cadm-card cadm-card--zones">
+      <header class="cadm-card__head"><h2 class="cadm-card__title">${LABELS.additions}</h2></header>
+      <div class="cadm-card__body cadm-card__body--flush">
       <ul role="list" aria-label="${LABELS.additions}" class="cadm-rows">
         <li v-for="a in ctrl.groups().additions" :key="key.a(a)">
           <span>{{ actionText(a) }}</span>
@@ -404,10 +405,12 @@ export const DirectoryReview = {
           <span v-else>${LABELS.linkRequired}</span>
         </li>
       </ul>
+      </div>
     </section>
     <template v-for="group in ['modifications', 'disabled']" :key="group">
-      <section v-if="ctrl.groups()[group].length" class="cadm-section">
-        <h2 class="cadm-subtitle">{{ labels[group] }}</h2>
+      <section v-if="ctrl.groups()[group].length" class="cadm-card cadm-card--zones">
+        <header class="cadm-card__head"><h2 class="cadm-card__title">{{ labels[group] }}</h2></header>
+        <div class="cadm-card__body cadm-card__body--flush">
         <ul role="list" :aria-label="labels[group]" class="cadm-rows">
           <li v-for="a in ctrl.groups()[group]" :key="key.a(a)">
             <label class="cadm-check"><input type="checkbox" :checked="state.selected[key.a(a)]" @change="ctrl.toggle(key.a(a))">
@@ -415,10 +418,12 @@ export const DirectoryReview = {
             </label>
           </li>
         </ul>
+        </div>
       </section>
     </template>
-    <section v-if="ctrl.groups().memberships.length" class="cadm-section">
-      <h2 class="cadm-subtitle">${LABELS.memberships}</h2>
+    <section v-if="ctrl.groups().memberships.length" class="cadm-card cadm-card--zones">
+      <header class="cadm-card__head"><h2 class="cadm-card__title">${LABELS.memberships}</h2></header>
+      <div class="cadm-card__body cadm-card__body--flush">
       <ul role="list" aria-label="${LABELS.memberships}" class="cadm-rows">
         <li v-for="m in ctrl.groups().memberships" :key="key.m(m)">
           <label class="cadm-check"><input type="checkbox" :checked="state.selected[key.m(m)]" @change="ctrl.toggle(key.m(m))">
@@ -426,6 +431,7 @@ export const DirectoryReview = {
           </label>
         </li>
       </ul>
+      </div>
     </section>
     <div v-if="ctrl.groups().modifications.length || ctrl.groups().disabled.length || ctrl.groups().memberships.length" class="cadm-form__actions">
       <button type="button" class="btn btn--primary" :disabled="!Object.keys(state.selected).length" @click="openConfirmation($refs.confirmDialog)">${LABELS.review}</button>
