@@ -73,13 +73,19 @@ export function createLiveCapture({ position, clientId, onPartial, onSaved, onFa
         current.socket.close();
         current.done(saved);
         frames = quiet = speechHeld = 0;
-        lead = held = outbox = [];
+        // Three separate arrays: a shared one would send leading silence through the outbox.
+        lead = [];
+        held = [];
+        outbox = [];
     }
 
     function close() {
         closed = true;
         silenceInput();
-        queue = lead = held = outbox = [];
+        queue = [];
+        lead = [];
+        held = [];
+        outbox = [];
         speechHeld = 0;
         if (turn) endTurn(turn, false);
         readyWait?.(false);

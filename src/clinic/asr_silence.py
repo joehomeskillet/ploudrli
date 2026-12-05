@@ -64,16 +64,20 @@ def live_pcm_rms(pcm):
 
 
 def live_buffer_untrusted(pcm, rate=LIVE_RATE):
-    """Short or without speech energy: do not send to recognition / do not keep its text."""
+    """Short or without speech energy: a known silence floskel on it is invented."""
     return live_pcm_seconds(pcm, rate) < MIN_LIVE_SECONDS or live_pcm_rms(pcm) < LIVE_SPEECH_RMS
 
 
 def reject_live_transcript(text, pcm, rate=LIVE_RATE):
-    """Discard ASR text from short or silent live buffers (defense after streaming)."""
-    if not live_buffer_untrusted(pcm, rate):
-        # Real speech length: keep even a farewell that was actually dictated.
-        return False
-    return True
+    """Discard invented text after recognition (second line behind the browser speech gate).
+
+    Digital silence carries no speech, so no text on it is kept. Other short or quiet
+    buffers only lose a known silence floskel: quiet microphones keep their sentences.
+    """
+    if not live_pcm_rms(pcm):
+        return True
+    # Real speech length and level: keep even a farewell that was actually dictated.
+    return is_silence_artifact(text) and live_buffer_untrusted(pcm, rate)
 
 
 def _finite(value):

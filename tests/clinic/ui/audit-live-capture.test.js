@@ -322,6 +322,18 @@ describe('browser live capture', () => {
         h.c.dispose();
     });
 
+    it('keeps the speech gate closed on the turn after a saved phrase', async () => {
+        const { h, first } = await finishedTurn();
+        h.save(first, 1);
+        const second = await h.ready(1);
+        second.send.mockClear();
+        for (let i = 0; i < 40; i += 1) h.frame(0);
+        for (let i = 0; i < 15; i += 1) h.frame(0.1);
+        for (let i = 0; i < 33; i += 1) h.frame(0);
+        expect(second.send).not.toHaveBeenCalled();
+        h.c.dispose();
+    });
+
     it('does not send a 0.3 s remnant or silence to recognition', async () => {
         const h = harness();
         const start = h.c.start();

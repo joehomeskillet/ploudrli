@@ -28,12 +28,7 @@ from src.models import Recording, User
 from test_audit_live_asr_transport import _FakeSpeaches, _MODEL
 
 NOW = datetime(2026, 11, 28, 9, tzinfo=timezone.utc)
-# One near-silent frame still exercises the wire; saved turns need speech-level audio.
 PCM = b"\x01\x00" * (stream.FRAME_BYTES // 2)
-LOUD_FRAME = (3000).to_bytes(2, "little", signed=True) * (stream.FRAME_BYTES // 2)
-# 1.0 s of mid-level samples (above LIVE_SPEECH_RMS and MIN_LIVE_SECONDS).
-SPEECH_PCM = (3000).to_bytes(2, "little", signed=True) * stream.RATE
-SPEECH_MS = 1000
 BEGIN = {"client_id": "tab-1", "generation": 1, "after_sequence": 0}
 ORIGIN = "http://localhost:8899"
 
@@ -180,15 +175,9 @@ def _persisted(w):
         return (row.ack_seq, row.audio_offset_ms), phrases, texts
 
 
-def _send_frames(wire, audio):
-    frame = stream.FRAME_BYTES
-    for offset in range(0, len(audio), frame):
-        wire.send(audio[offset:offset + frame])
-
-
 def _send_audio(wire, session_id):
     assert wire.receive()["status"] == "ready"
-    wire.send(LOUD_FRAME)
+    wire.send(PCM)
     assert wire.receive() == {"status": "partial", "session_id": session_id,
                               "generation": 1, "sequence": 1, "text": "Guten"}
 
@@ -243,18 +232,15 @@ def test_partial_does_not_save_final_is_durable_and_resume_replays_once(world):
     with _wire(w) as wire:
         _send_audio(wire, w.sid)
         assert _persisted(w) == ((0, 0), [], [])
-        _send_frames(wire, SPEECH_PCM)
+        wire.send(PCM)
         wire.send("finish")
         saved = wire.receive()
         assert saved["status"] == "server_saved"
-        total = LOUD_FRAME + SPEECH_PCM
-        total_ms = len(total) * 1000 // (2 * stream.RATE)
         assert (saved["session_id"], saved["generation"], saved["sequence"], saved["audio_end_ms"]) == (
-            w.sid, 1, 1, total_ms)
-        wav_size = len(total) + 44
-        assert _persisted(w) == ((1, total_ms), [(saved["phrase_id"], wav_size,
+            w.sid, 1, 1, 200)
+        assert _persisted(w) == ((1, 200), [(saved["phrase_id"], len(PCM) * 2 + 44,
                                               saved["transcript_revision_id"])], ["Guten Tag"])
-    assert w.peer.audio == total
+    assert w.peer.audio == PCM * 2
     assert w.peer.session["session"]["turn_detection"] is None
 
     resumed = w.owner.post(f"{routes_live.PREFIX}/dictations/{w.did}/resume", base_url=ORIGIN,
@@ -304,7 +290,6 @@ def test_final_never_acknowledges_failed_commit(world, monkeypatch, failure, cod
     w.peer = ManualSpeaches()
     with _wire(w) as wire:
         _send_audio(wire, w.sid)
-        _send_frames(wire, SPEECH_PCM)
         with monkeypatch.context() as patch:
             if failure == "storage":
                 def fail_publish(*_args):
@@ -354,7 +339,7 @@ def test_audio_after_fence_change_never_reaches_asr(world):
             db.session.commit()
         wire.send(PCM)
         assert wire.receive()["code"] == "POLICY_DENIED"
-    assert w.peer.audio == LOUD_FRAME
+    assert w.peer.audio == PCM
     assert _persisted(w) == ((0, 0), [], [])
 
 
@@ -416,11 +401,9 @@ def test_duplicate_open_turns_can_only_commit_one_phrase(world):
     try:
         with _wire(w) as first:
             _send_audio(first, w.sid)
-            _send_frames(first, SPEECH_PCM)
             w.peer = ManualSpeaches()
             with _wire(w) as second:
                 _send_audio(second, w.sid)
-                _send_frames(second, SPEECH_PCM)
                 first.send("finish")
                 second.send("finish")
                 results = (first.receive(), second.receive())
@@ -431,21 +414,20 @@ def test_duplicate_open_turns_can_only_commit_one_phrase(world):
         first_peer.close()
 
 
-@pytest.mark.parametrize("audio", [
-    b"\x00\x00" * (stream.RATE // 4),  # 0.25 s silence
-    b"\x01\x00" * (stream.RATE // 4),  # 0.25 s near-silence
-    (80).to_bytes(2, "little", signed=True) * stream.RATE,  # 1 s below LIVE_SPEECH_RMS
+@pytest.mark.parametrize("audio,floskel", [
+    (b"\x00\x00" * (stream.FRAME_BYTES // 2), False),  # digital silence: no text is kept
+    (PCM, True),  # short, quiet buffer: a known silence floskel is not kept
 ])
-def test_short_or_quiet_live_audio_is_discarded_not_saved(world, audio):
+def test_invented_text_on_silent_live_audio_is_discarded_not_saved(world, monkeypatch, audio, floskel):
     w = world
     w.peer = ManualSpeaches()
+    if floskel:  # the peer always answers «Guten Tag»
+        monkeypatch.setattr("src.clinic.asr_silence._ARTIFACT_PHRASES", frozenset({"guten tag"}))
     with _wire(w) as wire:
         assert wire.receive()["status"] == "ready"
-        _send_frames(wire, audio)
-        partial = wire.receive()
-        assert partial["status"] == "partial"
+        wire.send(audio)
+        assert wire.receive()["status"] == "partial"
         wire.send("finish")
         result = wire.receive()
-        assert result["status"] == "discarded"
-        assert result["reason"] == "untrusted_buffer"
+        assert (result["status"], result["reason"]) == ("discarded", "untrusted_buffer")
     assert _persisted(w) == ((0, 0), [], [])

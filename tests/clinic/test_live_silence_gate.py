@@ -67,6 +67,10 @@ def test_noise_and_silence_buffers_are_rejected():
     remnant = _pcm(0.3, 3000)
     assert live_pcm_rms(soft) < LIVE_SPEECH_RMS
     assert reject_live_transcript("Bis zum nächsten Mal.", soft) is True
-    assert reject_live_transcript("Ein erfundener Satz.", remnant) is True
+    # Unknown text on a short or quiet, but not digitally silent, buffer is kept by the server:
+    # quiet microphones and short phrases are saved as before. The browser speech gate holds them back.
+    assert reject_live_transcript("Ein kurzer Satz.", remnant) is False
+    assert reject_live_transcript("Ein leiser Satz.", soft) is False
+    assert reject_live_transcript("Ein erfundener Satz.", _pcm(1.0, 0)) is True
     assert reject_live_transcript("Thank you for watching.", remnant) is True
     assert reject_live_transcript("Der Patient schläft ruhig.", _pcm(2.0, 3000)) is False
