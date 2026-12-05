@@ -150,24 +150,30 @@ def unguarded_warmup():
 
 
 def test_run_startup_tasks_elects_asr_warmup(unguarded_warmup, monkeypatch):
-    """Warmup must go through the single-instance election like other schedulers."""
+    """Warmup must go through a single-instance election like other schedulers.
+
+    It shares the voice embedding check election: no new durable lock name.
+    """
     monkeypatch.setenv('CLINIC_WEB_ONLY', '0')
     monkeypatch.setenv('SPEAKR_SKIP_BACKGROUND_TASKS', 'false')
     monkeypatch.setenv('PLOUDRLI_SKIP_BACKGROUND_TASKS', 'false')
 
     from src.app import app
 
-    used = []
+    elected = {}
 
     def capture(app_, lock_name, start, description):
-        used.append((lock_name, description))
+        elected[lock_name] = start
         return False
 
-    with patch.object(startup, 'start_single_instance', capture):
-        with patch.object(startup, 'bind_job_queue'):
-            startup.run_startup_tasks(app)
+    with patch.object(startup, 'start_single_instance', capture), \
+            patch.object(startup, 'bind_job_queue'), \
+            patch.object(startup, 'initialize_asr_warmup') as warmup, \
+            patch.object(startup, 'initialize_voice_embedding_check') as voice_check:
+        startup.run_startup_tasks(app)
+        warmup.assert_not_called()
 
-    assert any(
-        lock == startup.ASR_WARMUP_OWNER_LOCK for lock, _ in used
-    ), f'ASR warmup was not elected: {used}'
-    assert startup.ASR_WARMUP_OWNER_LOCK in startup.SINGLE_INSTANCE_LOCKS
+        elected[startup.VOICE_EMBEDDING_CHECK_OWNER_LOCK]()
+
+    warmup.assert_called_once_with(app)
+    voice_check.assert_called_once_with(app)

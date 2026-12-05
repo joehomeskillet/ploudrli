@@ -34,7 +34,6 @@ JOB_QUEUE_OWNER_LOCK = 'speakr.job_queue_owner'
 AUTO_DELETION_OWNER_LOCK = 'speakr.auto_deletion_owner'
 SESSION_CLEANUP_OWNER_LOCK = 'speakr.session_cleanup_owner'
 VOICE_EMBEDDING_CHECK_OWNER_LOCK = 'speakr.voice_embedding_check_owner'
-ASR_WARMUP_OWNER_LOCK = 'speakr.asr_warmup_owner'
 
 # Every lock name this module elects on. The test suite asserts that each
 # background starter in run_startup_tasks() goes through one of these.
@@ -43,7 +42,6 @@ SINGLE_INSTANCE_LOCKS = (
     AUTO_DELETION_OWNER_LOCK,
     SESSION_CLEANUP_OWNER_LOCK,
     VOICE_EMBEDDING_CHECK_OWNER_LOCK,
-    ASR_WARMUP_OWNER_LOCK,
 )
 
 
@@ -329,7 +327,7 @@ def initialize_voice_embedding_check(app):
 
 
 # Guards a second start inside one process (reload). Cross-process election is
-# ASR_WARMUP_OWNER_LOCK via start_single_instance().
+# VOICE_EMBEDDING_CHECK_OWNER_LOCK via start_asr_backend_tasks().
 _asr_warmup_thread_started = False
 
 
@@ -383,6 +381,17 @@ def initialize_asr_warmup(app):
     thread.start()
     _asr_warmup_thread_started = True
     app.logger.info("ASR warmup scheduler initialized")
+
+
+def start_asr_backend_tasks(app):
+    """Background work that calls the ASR backend. Owner process only.
+
+    Both run under the voice embedding check election, so the durable lock
+    names stay as they are (SA-50).
+    """
+    initialize_voice_embedding_check(app)
+    # Keeps Speaches ASR weights loaded after a service restart (NS-11).
+    initialize_asr_warmup(app)
 
 
 def run_startup_tasks(app):
@@ -439,16 +448,12 @@ def run_startup_tasks(app):
             lambda: initialize_recording_session_cleanup(app), 'recording-session cleanup')
 
         # Checks that the backend still returns voice embeddings compatible
-        # with the stored profiles (#380). Runs on a thread because it makes a
-        # real transcription request and must not hold up the boot.
+        # with the stored profiles (#380) and warms the ASR model (NS-11). Both
+        # run on threads because they make real transcription requests and must
+        # not hold up the boot.
         start_single_instance(
             app, VOICE_EMBEDDING_CHECK_OWNER_LOCK,
-            lambda: initialize_voice_embedding_check(app), 'voice embedding check')
-
-        # Keeps Speaches ASR weights loaded after a service restart (NS-11).
-        start_single_instance(
-            app, ASR_WARMUP_OWNER_LOCK,
-            lambda: initialize_asr_warmup(app), 'ASR warmup')
+            lambda: start_asr_backend_tasks(app), 'voice embedding check')
 
 
 # Hot-applied System Settings (high priority) with environment fallback.
