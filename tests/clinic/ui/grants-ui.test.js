@@ -151,6 +151,9 @@ describe('grants ui', () => {
         expect(GRANTS_TEMPLATE).toContain('grants-authors');
         expect(GRANTS_TEMPLATE).toContain('grants-exceptions');
         expect(GRANTS_TEMPLATE).not.toContain('<fieldset>');
+        // The grouping semantics of the former fieldsets stay: each checkbox group is a named group.
+        expect(GRANTS_TEMPLATE).toContain('role="group" aria-labelledby="grants-authors"');
+        expect(GRANTS_TEMPLATE).toContain('role="group" aria-labelledby="grants-exceptions"');
         expect(label('clinic.grants.only')).toBe('Nur');
         expect(label('clinic.grants.except')).toBe('Ausser');
         const src = readFileSync(new URL('../../../static/js/clinic/grants-ui.js', import.meta.url), 'utf8');
