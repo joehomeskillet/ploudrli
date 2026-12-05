@@ -111,6 +111,9 @@ def test_summary_template_settings(browser, summary_app, tmp_path, theme, width,
         expect(note).to_have_value(global_note)
         expect(panel.get_by_role('status')).to_have_text('Sie verwenden wieder die Klinik-Vorlage.')
         expect(card).to_contain_text('Sie verwenden die Klinik-Vorlagen.')
+        # The section is a modal dialog (owner 2026-12-04): close it before opening the next one.
+        card.get_by_role('button', name='Schliessen', exact=True).click()
+        expect(panel).to_be_hidden()
         page.get_by_test_id('settings-toggle-shortcuts').click()
         expect(panel).to_be_hidden()
     finally:

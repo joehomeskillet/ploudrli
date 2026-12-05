@@ -24,8 +24,10 @@ describe('v8-118 settings page structure', () => {
         expect(SETTINGS_TEMPLATE).toContain('<h1>{{ labels.title }}</h1>');
         expect(SETTINGS_TEMPLATE).toContain('class="subline"');
         expect(SETTINGS_TEMPLATE).toContain('v-for="card in cards"');
-        expect(SETTINGS_TEMPLATE).toContain('v-show="open === card"');
-        expect(SETTINGS_TEMPLATE.match(/class="panel[ "]/g).length).toBeGreaterThanOrEqual(3);
+        // Owner 2026-12-04: the section opens as a dialog, so the list under it does not move.
+        expect(SETTINGS_TEMPLATE).toContain('class="clinic-dialog clinic-dialog--wide"');
+        // The card is a panel. The old inline expander was the extra panel; it is the dialog now.
+        expect(SETTINGS_TEMPLATE.match(/class="panel[ "]/g).length).toBeGreaterThanOrEqual(2);
     });
 
     it('keeps the origin rows, the empty state and the section mounts', () => {
@@ -56,11 +58,15 @@ describe('v8-118 settings page structure', () => {
     });
 
     it('keeps denied, unsaved pedal and revoke warnings readable under both dark theme selectors', () => {
-        for (const template of [SETTINGS_TEMPLATE, createPedalSettingsComponent({}).template, createConsentComponent({}, {}).template]) {
+        for (const template of [SETTINGS_TEMPLATE, createPedalSettingsComponent({}).template]) {
             const warning = template.match(/class="(note warning[^"]*)"/);
             expect(warning).not.toBeNull();
             expectDarkWarning(warning[1]);
         }
+        // The revoke question is a dialog. Its error uses the dialog token, which is readable in both themes.
+        const consent = createConsentComponent({}, {}).template;
+        expect(consent).toContain('class="clinic-dialog__error"');
+        expect(consent).toContain('role="alertdialog"');
     });
 });
 

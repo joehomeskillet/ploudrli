@@ -592,6 +592,8 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
     white-space: nowrap;
 }
 .cl-condition > .cl-alert { grid-column: 3; }
+dialog.clinic-dialog .cl-condition { grid-template-columns: minmax(0, 1fr); }
+dialog.clinic-dialog .cl-condition > .cl-alert { grid-column: 1; }
 .cl-namefield { max-width: 28rem; }
 
 /* View popover (Ansicht) */

@@ -245,7 +245,10 @@ describe('accounts admin', () => {
     it('panel has labelled controls, alert region and Escape handling', () => {
         const t = AccountsAdminPanel.template;
         expect(t).toContain('role="alert"');
-        expect(t).toContain('@keydown.esc.prevent');
+        // Escape closes the dialog, and closing it discards the draft.
+        expect(t).toContain('@close="s.draft && controller.cancel()"');
+        // A refused save is reported inside the open dialog.
+        expect(t).toContain('class="clinic-dialog__error" role="alert"');
         expect(t).toContain('<label for="acc-username">');
         expect(t.match(/<input id="acc-username"[^>]*>/)[0]).not.toContain('maxlength=');
         expect(t).toContain('scope="col"');

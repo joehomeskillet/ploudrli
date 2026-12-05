@@ -462,14 +462,25 @@ export const AccountsAdminPanel = {
         's.notice'(notice) {
             if (notice) this.$nextTick(() => this.$refs.notice?.focus());
         },
-        's.draft'(draft) {
-            if (draft || !this.opener) return;
+        // After the render, so a caller's own $nextTick focus (login policy) comes last and wins.
+        's.draft': { flush: 'post', handler() { this.syncDialog(); } },
+    },
+    methods: {
+        syncDialog() {
+            const dialog = this.$refs.editorDialog;
+            if (this.s.draft) {
+                if (dialog && !dialog.open) {
+                    dialog.showModal();
+                    this.$refs.username?.focus();
+                }
+                return;
+            }
+            if (dialog?.open) dialog.close();
+            if (!this.opener) return;
             const opener = this.opener;
             this.opener = null;
             this.$nextTick(() => { if (opener.isConnected) opener.focus(); });
         },
-    },
-    methods: {
         openEditor(event, id) {
             if (id == null) this.controller.startCreate();
             else if (!this.controller.startEdit(id)) return;
@@ -517,6 +528,8 @@ export const AccountsAdminPanel = {
         seen(value) { return value ? new Date(value).toLocaleString('de-CH') : 'Noch nie'; },
     },
     async mounted() {
+        // «Konto anlegen» from another section mounts this panel with the draft already there.
+        if (this.s.draft) this.syncDialog();
         if (!this.s.loaded && !await this.controller.load()) return;
         if (!this.s.filters.sort) await this.browse();
     },
@@ -532,11 +545,11 @@ export const AccountsAdminPanel = {
     </div>
   </header>
   <p v-if="!embedded" class="cadm-hint">{{ labels.noImplicitAccess }}</p>
-  <div v-if="s.error" role="alert" class="banner banner--danger">
+  <div v-if="s.error && !s.draft" role="alert" class="banner banner--danger">
     <span>{{ s.message }}</span>
     <button type="button" class="btn btn--sm btn--ghost" v-if="s.error === 'network' || s.error === 'UNKNOWN'" @click="controller.load()">{{ labels.reload }}</button>
   </div>
-  <div v-if="s.notice" ref="notice" tabindex="-1" role="status" class="banner banner--success">{{ s.notice }}</div>
+  <div v-if="s.notice && !s.draft" ref="notice" tabindex="-1" role="status" class="banner banner--success">{{ s.notice }}</div>
   <div v-if="s.recoveryCode" role="status" class="cadm-code">
     <p>{{ labels.recoveryCode }}</p>
     <output><code>{{ s.recoveryCode }}</code></output>
@@ -609,64 +622,79 @@ export const AccountsAdminPanel = {
     <span aria-live="polite">Seite {{ s.table.page }} von {{ s.table.pages }}</span>
     <button type="button" class="btn btn--sm btn--ghost" :disabled="s.tableLoading || s.table.page >= s.table.pages" @click="browse(s.table.page + 1)">Weiter</button>
   </nav>
-  <form v-if="s.draft" class="cadm-editor" aria-labelledby="acc-editor-title" @submit.prevent="controller.confirm()" @keydown.esc.prevent="controller.cancel()" novalidate>
-    <h3 id="acc-editor-title" class="cadm-subtitle">{{ s.draft.mode === 'create' ? labels.createTitle : labels.editTitle + ': ' + s.base.username }}</h3>
-    <div class="cadm-form">
-      <div class="cadm-field">
-        <label for="acc-username">{{ labels.username }}</label>
-        <input id="acc-username" ref="username" class="field" type="text" autocomplete="off" v-model="s.draft.username"
-               :aria-invalid="['username_required', 'invalid_username_length'].includes(s.error) ? 'true' : 'false'">
-      </div>
-      <div class="cadm-field">
-        <label for="acc-email">{{ labels.email }}</label>
-        <input id="acc-email" class="field" type="email" autocomplete="off" inputmode="email" v-model="s.draft.email"
-               :aria-invalid="s.error === 'email_required' ? 'true' : 'false'">
-      </div>
-        <div class="cadm-field">
-          <label for="acc-name">{{ labels.name }}</label>
-          <input id="acc-name" class="field" type="text" autocomplete="off" maxlength="100" v-model="s.draft.name">
+  <dialog ref="editorDialog" class="clinic-dialog clinic-dialog--wide" aria-labelledby="acc-editor-title" @close="s.draft && controller.cancel()">
+    <form v-if="s.draft" aria-labelledby="acc-editor-title" @submit.prevent="controller.confirm()" novalidate>
+      <header class="clinic-dialog__head">
+        <div class="clinic-dialog__titles">
+          <h2 id="acc-editor-title" class="clinic-dialog__title">{{ s.draft.mode === 'create' ? labels.createTitle : labels.editTitle + ': ' + s.base.username }}</h2>
         </div>
-        <div v-if="s.draft.mode === 'edit'" class="cadm-field cadm-field--wide">
-          <label for="acc-account-note">{{ labels.accountNote }}</label>
-          <textarea id="acc-account-note" class="field" rows="4" maxlength="4000" v-model="s.draft.account_note"></textarea>
-        </div>
-      <template v-if="s.draft.mode === 'edit'">
-        <label v-if="s.base.login_locked" class="cadm-check cadm-field--wide"><input type="checkbox" v-model="s.draft.unlock_login"> Anmeldesperre aufheben</label>
-        <div class="cadm-field">
-          <label for="acc-policy">{{ labels.loginPolicy }}</label>
-          <select id="acc-policy" class="field" v-model="s.draft.login_policy" :disabled="!s.base.login_policy" aria-describedby="acc-entra">
-            <option v-if="!policies.includes(s.base.login_policy)" :value="s.base.login_policy" disabled>{{ policyLabel(s.base.login_policy) }}</option>
-            <option v-for="p in policies" :key="p" :value="p" :disabled="!selectable.includes(p) && p !== s.base.login_policy">{{ labels.policies[p] }}</option>
-          </select>
-          <p id="acc-entra" class="cadm-hint">{{ labels.entraNote }}</p>
-        </div>
-        <fieldset class="cadm-fieldset cadm-field--wide">
-          <legend>{{ labels.roles }}</legend>
-          <label v-if="s.base.group_grants_available && !s.draft.is_admin" class="cadm-check"><input type="checkbox" v-model="s.draft.create_groups_granted"> Gruppen erstellen</label>
-          <label class="cadm-check"><input type="checkbox" v-model="s.draft.is_admin"> {{ labels.isAdmin }}</label>
-          <label class="cadm-check"><input type="checkbox" v-model="s.draft.is_identity_admin"> {{ labels.isIdentityAdmin }}</label>
-        </fieldset>
-      </template>
-      <details class="cadm-field--wide" :open="s.error === 'invalid_profile'">
-        <summary>Weitere Einstellungen</summary>
-        <div class="cadm-form mt-3">
-          <div v-for="limit in limits" :key="limit.key" class="cadm-field">
-            <label :for="'acc-' + limit.key">{{ limit.label }}</label>
-            <input :id="'acc-' + limit.key" class="field" type="number" min="1" max="2147483647" step="1"
-              :placeholder="s.draft.mode === 'create' && limit.key === 'storage_quota_mb' ? 'Systemstandard' : 'Unbegrenzt'" v-model="s.draft[limit.key]">
+      </header>
+      <div class="clinic-dialog__body">
+        <p v-if="s.error" class="clinic-dialog__error" role="alert">{{ s.message }}</p>
+        <p v-if="s.notice" ref="notice" tabindex="-1" role="status">{{ s.notice }}</p>
+        <a v-if="embedded && s.draft.mode === 'edit'" class="button" :href="'/admin#/system/audit?konto=' + encodeURIComponent(s.draft.id)">Systemaktivität dieses Kontos</a>
+        <div class="cadm-editor">
+          <div class="cadm-form">
+            <div class="cadm-field">
+              <label for="acc-username">{{ labels.username }}</label>
+              <input id="acc-username" ref="username" class="field" type="text" autocomplete="off" autofocus v-model="s.draft.username"
+                     :aria-invalid="['username_required', 'invalid_username_length'].includes(s.error) ? 'true' : 'false'">
+            </div>
+            <div class="cadm-field">
+              <label for="acc-email">{{ labels.email }}</label>
+              <input id="acc-email" class="field" type="email" autocomplete="off" inputmode="email" v-model="s.draft.email"
+                     :aria-invalid="s.error === 'email_required' ? 'true' : 'false'">
+            </div>
+            <div class="cadm-field">
+              <label for="acc-name">{{ labels.name }}</label>
+              <input id="acc-name" class="field" type="text" autocomplete="off" maxlength="100" v-model="s.draft.name">
+            </div>
+            <div v-if="s.draft.mode === 'edit'" class="cadm-field cadm-field--wide">
+              <label for="acc-account-note">{{ labels.accountNote }}</label>
+              <textarea id="acc-account-note" class="field" rows="4" maxlength="4000" v-model="s.draft.account_note"></textarea>
+            </div>
+            <template v-if="s.draft.mode === 'edit'">
+              <label v-if="s.base.login_locked" class="cadm-check cadm-field--wide"><input type="checkbox" v-model="s.draft.unlock_login"> Anmeldesperre aufheben</label>
+              <div class="cadm-field">
+                <label for="acc-policy">{{ labels.loginPolicy }}</label>
+                <select id="acc-policy" class="field" v-model="s.draft.login_policy" :disabled="!s.base.login_policy" aria-describedby="acc-entra">
+                  <option v-if="!policies.includes(s.base.login_policy)" :value="s.base.login_policy" disabled>{{ policyLabel(s.base.login_policy) }}</option>
+                  <option v-for="p in policies" :key="p" :value="p" :disabled="!selectable.includes(p) && p !== s.base.login_policy">{{ labels.policies[p] }}</option>
+                </select>
+                <p id="acc-entra" class="cadm-hint">{{ labels.entraNote }}</p>
+              </div>
+              <fieldset class="cadm-fieldset cadm-field--wide">
+                <legend>{{ labels.roles }}</legend>
+                <label v-if="s.base.group_grants_available && !s.draft.is_admin" class="cadm-check"><input type="checkbox" v-model="s.draft.create_groups_granted"> Gruppen erstellen</label>
+                <label class="cadm-check"><input type="checkbox" v-model="s.draft.is_admin"> {{ labels.isAdmin }}</label>
+                <label class="cadm-check"><input type="checkbox" v-model="s.draft.is_identity_admin"> {{ labels.isIdentityAdmin }}</label>
+              </fieldset>
+            </template>
+            <details class="cadm-field--wide" :open="s.error === 'invalid_profile'">
+              <summary>Weitere Einstellungen</summary>
+              <div class="cadm-form mt-3">
+                <div v-for="limit in limits" :key="limit.key" class="cadm-field">
+                  <label :for="'acc-' + limit.key">{{ limit.label }}</label>
+                  <input :id="'acc-' + limit.key" class="field" type="number" min="1" max="2147483647" step="1"
+                    :placeholder="s.draft.mode === 'create' && limit.key === 'storage_quota_mb' ? 'Systemstandard' : 'Unbegrenzt'" v-model="s.draft[limit.key]">
+                </div>
+                <div v-if="s.draft.mode === 'edit'" class="cadm-field cadm-field--wide">
+                  <p class="cadm-hint">Zuletzt aktiv: {{ seen(s.base.last_seen_at) }} · Diktate: {{ s.base.recordings_count }} · Speicher: {{ (s.base.storage_used / 1048576).toLocaleString('de-CH', { maximumFractionDigits: 1 }) }} MB</p>
+                  <p class="cadm-hint">Diesen Monat: {{ s.base.current_token_usage }} Token · {{ s.base.current_transcription_usage_minutes }} Minuten transkribiert</p>
+                </div>
+              </div>
+            </details>
           </div>
-          <div v-if="s.draft.mode === 'edit'" class="cadm-field cadm-field--wide">
-            <p class="cadm-hint">Zuletzt aktiv: {{ seen(s.base.last_seen_at) }} · Diktate: {{ s.base.recordings_count }} · Speicher: {{ (s.base.storage_used / 1048576).toLocaleString('de-CH', { maximumFractionDigits: 1 }) }} MB</p>
-            <p class="cadm-hint">Diesen Monat: {{ s.base.current_token_usage }} Token · {{ s.base.current_transcription_usage_minutes }} Minuten transkribiert</p>
-          </div>
         </div>
-      </details>
-      <div class="cadm-form__actions">
-        <button type="submit" class="btn btn--primary" :disabled="s.busy">{{ s.draft.mode === 'create' ? labels.create : embedded ? 'Speichern und schliessen' : labels.ok }}</button>
-        <button v-if="s.draft.mode === 'edit'" type="button" class="btn btn--ghost" :disabled="s.busy" @click="controller.apply()">{{ labels.apply }}</button>
-        <button type="button" class="btn btn--quiet" @click="controller.cancel()">{{ labels.cancel }}</button>
       </div>
-    </div>
-  </form>
+      <footer class="clinic-dialog__foot">
+        <div class="clinic-dialog__actions cadm-form__actions">
+          <button type="button" class="button" @click="controller.cancel()">{{ labels.cancel }}</button>
+          <button v-if="s.draft.mode === 'edit'" type="button" class="button" :disabled="s.busy" @click="controller.apply()">{{ labels.apply }}</button>
+          <button type="submit" class="button accent" :disabled="s.busy">{{ s.draft.mode === 'create' ? labels.create : embedded ? 'Speichern und schliessen' : labels.ok }}</button>
+        </div>
+      </footer>
+    </form>
+  </dialog>
 </section>`,
 };

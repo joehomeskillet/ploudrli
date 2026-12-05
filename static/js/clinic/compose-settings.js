@@ -372,6 +372,20 @@ export function createConsentComponent(Vue, client, props = {}) {
             Vue.onMounted(async () => { await controller.load(); view.value = controller.view(); });
             Vue.onBeforeUnmount(() => unsubscribe());
             const recording = Vue.ref(false);
+            const revokeDialog = Vue.ref(null);
+            Vue.watch(() => view.value.confirmingRevoke, (on) => {
+                const dialog = revokeDialog.value;
+                if (!dialog) return;
+                if (on) {
+                    if (!dialog.open) dialog.showModal();
+                } else if (dialog.open) dialog.close();
+            });
+            function dismissRevoke() {
+                controller.cancel();
+            }
+            function onRevokeClose() {
+                if (view.value.confirmingRevoke) controller.cancel();
+            }
             const recorder = props.recorder !== undefined ? props.recorder : createSampleRecorder();
             const toggleRecord = async () => {
                 if (!recorder) return;
@@ -389,6 +403,7 @@ export function createConsentComponent(Vue, client, props = {}) {
             };
             return {
                 controller, view, labels: CONSENT_LABELS, recording, canRecord: !!recorder, toggleRecord, upload, history: historyRows, pill: (s) => PILL[s] || PILL.none, tagClass: (s) => TAG[s] || TAG.none,
+                revokeDialog, dismissRevoke, onRevokeClose,
                 onKeydown: (event) => controller.onKeydown(event),
             };
         },
@@ -405,7 +420,8 @@ const NOTE_WARNING = 'note warning [.dark_&]:!bg-[var(--v8-s2)] [.dark_&]:!borde
     + '[[data-theme=dark]_&]:!bg-[var(--v8-s2)] [[data-theme=dark]_&]:!border-[color:var(--line)] [[data-theme=dark]_&]:!text-[color:var(--v8-text)]';
 const PRIMARY = 'primary !bg-[var(--ink)] !border-[color:var(--ink)] !text-[13px] !font-semibold !px-[13px] hover:!bg-[var(--brand2)]';
 const CHILD_BUTTONS = '[&_.btn]:!min-h-12 [&_.btn]:rounded-lg [&_.btn]:border [&_.btn]:border-[color:var(--line)] [&_.btn]:bg-[var(--surface)] [&_.btn]:px-[13px] [&_.btn]:text-[13px] [&_.btn]:font-semibold [&_.btn]:text-[color:var(--v8-text)] [&_.btn:disabled]:opacity-50 '
-    + '[&_button[type=submit]]:!bg-[var(--ink)] [&_button[type=submit]]:!border-[color:var(--ink)] [&_button[type=submit]]:!text-[color:var(--v8-on-ink,var(--ui-surface))]';
+    // A dialog's main action (.accent) keeps the dialog colour.
+    + '[&_button[type=submit]:not(.accent)]:!bg-[var(--ink)] [&_button[type=submit]:not(.accent)]:!border-[color:var(--ink)] [&_button[type=submit]:not(.accent)]:!text-[color:var(--v8-on-ink,var(--ui-surface))]';
 const CHOICES = '[&_legend]:mb-2 [&_legend]:text-[12px] [&_legend]:font-bold [&_fieldset]:m-0 [&_fieldset]:mb-4 [&_fieldset]:min-w-0 [&_fieldset]:border-0 [&_fieldset]:p-0 '
     + '[&_label.block]:flex [&_label.block]:items-center [&_label.block]:gap-2 [&_label.block]:text-[13px] [&_label.block]:font-medium';
 
@@ -650,7 +666,7 @@ function createHandmicSettingsComponent(Vue, hid) {
     };
 }
 
-const CONSENT_TEMPLATE = `
+export const CONSENT_TEMPLATE = `
 <section class="panel" role="region" aria-labelledby="clinic-settings-consent-title" data-testid="clinic-settings-consent"
          :aria-busy="String(view.busy)" @keydown="onKeydown">
   <div class="actions mb-3">
@@ -676,15 +692,23 @@ const CONSENT_TEMPLATE = `
     <button v-if="view.error.retryable" type="button" class="ml-2" @click="controller.load()">{{ view.labels.retry }}</button>
   </div>
   <p v-if="view.notice" class="note" role="status" aria-live="polite">{{ view.notice }}</p>
-  <div v-if="view.confirmingRevoke" class="${NOTE_WARNING}" role="alertdialog" :aria-label="view.labels.confirm">
-    <p class="font-semibold">{{ view.labels.confirm }}</p>
-    <div class="actions">
-      <button type="button" class="${DANGER}" :disabled="view.busy" data-testid="clinic-settings-consent-confirm"
-              @click="controller.confirmRevoke()">{{ view.labels.confirm }}</button>
-      <button type="button" data-testid="clinic-settings-consent-cancel"
-              @click="controller.cancel()">{{ view.labels.cancel }}</button>
+  <dialog ref="revokeDialog" class="clinic-dialog" role="alertdialog" aria-labelledby="clinic-settings-consent-confirm-title" @close="onRevokeClose">
+    <header class="clinic-dialog__head">
+      <div class="clinic-dialog__titles">
+        <h2 id="clinic-settings-consent-confirm-title" class="clinic-dialog__title">{{ view.labels.confirm }}</h2>
+      </div>
+    </header>
+    <div class="clinic-dialog__body">
+      <p>{{ view.labels.confirm }}</p>
+      <p v-if="view.error" class="clinic-dialog__error" role="alert">{{ view.error.message }}</p>
     </div>
-  </div>
+    <footer class="clinic-dialog__foot">
+      <div class="clinic-dialog__actions">
+        <button type="button" class="button" autofocus data-testid="clinic-settings-consent-cancel" @click="dismissRevoke">{{ view.labels.cancel }}</button>
+        <button type="button" class="button accent" :disabled="view.busy" data-testid="clinic-settings-consent-confirm" @click="controller.confirmRevoke()">{{ view.labels.confirm }}</button>
+      </div>
+    </footer>
+  </dialog>
   <div v-if="view.canEnroll && !view.confirmingRevoke" class="mt-4" data-testid="clinic-settings-consent-enroll">
     <p class="hint mb-2">{{ view.labels.enrollHint }}</p>
     <div class="actions">
@@ -915,10 +939,17 @@ export const SETTINGS_TEMPLATE = `
                   :aria-expanded="open === card" :aria-controls="'clinic-settings-panel-' + card"
                   :aria-describedby="'clinic-settings-title-' + card"
                   :data-testid="'settings-toggle-' + card" @click="toggle(card)">
-            {{ open === card ? 'Schliessen' : cardLabels[card].action }}
+            {{ cardLabels[card].action }}
           </button>
         </div>
-        <div v-show="open === card" :id="'clinic-settings-panel-' + card" class="mt-4 space-y-3 min-w-0">
+        <dialog :id="'clinic-settings-panel-' + card" class="clinic-dialog clinic-dialog--wide"
+                :aria-labelledby="'clinic-settings-dialog-title-' + card" @close="onSettingsClose(card)">
+          <header class="clinic-dialog__head">
+            <div class="clinic-dialog__titles">
+              <h2 :id="'clinic-settings-dialog-title-' + card" class="clinic-dialog__title" tabindex="-1" autofocus>{{ cardLabels[card].title }}</h2>
+            </div>
+          </header>
+          <div class="clinic-dialog__body">
           <div v-if="card === 'recipient'" id="clinic-settings-recipient-content" class="clinic-settings-prefs ${CHILD_BUTTONS} ${CHOICES}"></div>
           <div v-else-if="card === 'summaries'" data-testid="summary-template-settings">
             <form v-if="summaryTemplates.selected" class="space-y-3" @submit.prevent="summaryTemplates.request('PUT')">
@@ -941,16 +972,16 @@ export const SETTINGS_TEMPLATE = `
                           :aria-describedby="summaryTemplates.kind === 'bericht' ? 'summary-template-hint' : null"></textarea>
               </div>
               <div class="actions">
-                <button type="submit" class="primary" :disabled="summaryTemplates.busy || !summaryTemplates.selected.draft.trim()
-                        || summaryTemplates.selected.draft === summaryTemplates.selected.body_markdown">Speichern</button>
-                <button type="button" :disabled="summaryTemplates.busy || !summaryTemplates.selected.personal"
+                <button type="button" class="button" :disabled="summaryTemplates.busy || !summaryTemplates.selected.personal"
                         @click="summaryTemplates.request('DELETE')">Klinik-Vorlage verwenden</button>
+                <button type="submit" class="button accent" :disabled="summaryTemplates.busy || !summaryTemplates.selected.draft.trim()
+                        || summaryTemplates.selected.draft === summaryTemplates.selected.body_markdown">Speichern</button>
               </div>
             </form>
             <p role="status" :class="summaryTemplates.message && (summaryTemplates.failed ? '${NOTE_WARNING}' : 'note')">
               {{ summaryTemplates.message }}
             </p>
-            <button v-if="!summaryTemplates.templates && summaryTemplates.failed" class="secondary" type="button"
+            <button v-if="!summaryTemplates.templates && summaryTemplates.failed" class="button" type="button"
                     @click="summaryTemplates.request()">Erneut laden</button>
           </div>
           <template v-else-if="card === 'devices'">
@@ -967,12 +998,24 @@ export const SETTINGS_TEMPLATE = `
             <component :is="notifications" ref="notificationPanel" :key="'n:' + state.epoch"></component>
             <component :is="consent" ref="consentPanel" :key="'v:' + state.epoch"></component>
           </template>
-        </div>
+          </div>
+          <footer class="clinic-dialog__foot">
+            <div class="clinic-dialog__actions">
+              <button type="button" class="button" @click="closeSettings(card)">Schliessen</button>
+            </div>
+          </footer>
+        </dialog>
       </section>
     </div>
     <button type="button" class="mt-3" data-testid="settings-toggle-display" aria-controls="clinic-settings-display"
             :aria-expanded="open === 'display'" @click="toggle('display')">Schreibplatz-Darstellung</button>
-    <section v-show="open === 'display'" id="clinic-settings-display" class="panel mt-3 ${CHILD_BUTTONS} ${CHOICES}">
+    <dialog id="clinic-settings-display" class="clinic-dialog clinic-dialog--wide" aria-labelledby="clinic-settings-display-title" @close="onSettingsClose('display')">
+      <header class="clinic-dialog__head">
+        <div class="clinic-dialog__titles">
+          <h2 id="clinic-settings-display-title" class="clinic-dialog__title" tabindex="-1" autofocus>Schreibplatz-Darstellung</h2>
+        </div>
+      </header>
+      <div class="clinic-dialog__body ${CHILD_BUTTONS} ${CHOICES}">
       <component :is="preferences" :key="'p:' + state.epoch" :recipient-revision="state.recipientRevision"
                  recipient-target="#clinic-settings-recipient-content">
         <section v-show="showActivePool" class="mt-4" aria-labelledby="active-pool-title" data-testid="active-pool-settings">
@@ -986,7 +1029,7 @@ export const SETTINGS_TEMPLATE = `
               <option v-for="pool in state.activePool.pools" :key="pool.id" :value="pool.id">{{ pool.name }}</option>
             </select>
             <p id="active-pool-status" data-testid="active-pool-status" class="hint" role="status">{{ activePoolLabels[state.activePool.status] }}</p>
-            <button v-if="state.activePool.status === 'readError'" type="button" class="secondary" style="min-height: 48px"
+            <button v-if="state.activePool.status === 'readError'" type="button" class="button"
                     @click="loadActivePool()">Erneut laden</button>
           </div>
         </section>
@@ -1001,7 +1044,13 @@ export const SETTINGS_TEMPLATE = `
             </div>
           </dl>
         </section>
-    </section>
+      </div>
+      <footer class="clinic-dialog__foot">
+        <div class="clinic-dialog__actions">
+          <button type="button" class="button" @click="closeSettings('display')">Schliessen</button>
+        </div>
+      </footer>
+    </dialog>
   </template>
 </div>`;
 
@@ -1076,11 +1125,28 @@ export const SettingsView = {
                 notices: `${noticeStatus} · Stimmprofil: ${voiceStatus}`,
             };
         });
-        const toggle = (card) => { open.value = open.value === card ? null : card; };
+        const settingsDialogId = (card) => card === 'display' ? 'clinic-settings-display' : 'clinic-settings-panel-' + card;
+        const onSettingsClose = (card) => { if (open.value === card) open.value = null; };
+        const settingsDialog = (card) => globalThis.document?.getElementById(settingsDialogId(card));
+        const closeSettings = (card) => {
+            const dialog = settingsDialog(card);
+            if (dialog?.open) dialog.close();
+            if (open.value === card) open.value = null;
+        };
+        const toggle = (card) => {
+            if (open.value && open.value !== card) closeSettings(open.value);
+            if (open.value === card) {
+                closeSettings(card);
+                return;
+            }
+            open.value = card;
+            const dialog = settingsDialog(card);
+            if (dialog && !dialog.open) dialog.showModal();
+        };
         const s = surfaceFor('error');
         const errorStyle = { background: s.background, color: s.color, borderColor: s.border };
         Vue.watch(() => userIdOf(props.currentUser), () => {
-            open.value = null;
+            if (open.value) closeSettings(open.value);
             ctrl.setUser(props.currentUser);
             summaryTemplates.reset();
             if (ctrl.state.denied) return;
@@ -1092,7 +1158,7 @@ export const SettingsView = {
             audio: NO_AUDIO, preferences, correction, pedal, handmic, consent, notifications, keyBindings, errorStyle,
             activePoolLabels: ACTIVE_POOL_LABELS, loadActivePool: ctrl.loadActivePool, saveActivePool: ctrl.saveActivePool,
             fieldLabels: WORKSTATION_FIELDS,
-            open, toggle, cards, hasRecipientCard, showActivePool, canChooseActivePool, cardLabels: SETTINGS_CARDS, summaries,
+            open, toggle, closeSettings, onSettingsClose, cards, hasRecipientCard, showActivePool, canChooseActivePool, cardLabels: SETTINGS_CARDS, summaries,
             pedalPanel, handmicPanel, shortcutPanel, notificationPanel, consentPanel,
             summaryTemplates, summaryKinds: SUMMARY_KINDS,
         };

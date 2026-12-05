@@ -26,7 +26,7 @@ import { WorklistFiltersPanel, createWorklistFilters } from './worklist-filters-
 import { WorklistLayoutControls, useWorklistLayout } from './worklist-layout-ui.js';
 import { DISPLAY_TYPES } from './columns-ui.js';
 import { DictationProtectionComponent } from './dictation-protection-ui.js';
-import { WORKFLOW_ACTIONS_TEMPLATE, createWorkflowActions } from './workflow-actions-ui.js';
+import { ClinicWorkflowPanel, createWorkflowActions } from './workflow-actions-ui.js';
 import { acceptancePolicyComponent } from './acceptance-policy-ui.js';
 import { createHistoryComponent, isHistoryShortcut } from './history-ui.js';
 import { createLeaseController, createLeaseStatusComponent } from './lease-ui.js';
@@ -1074,7 +1074,7 @@ function buildParts(V, detailClient) {
         Metadata: MetadataEdit,
         Layout: WorklistLayoutControls(V),
         Lease: createLeaseStatusComponent(V),
-        Workflow: { name: 'ClinicWorkflowPanel', props: { wf: { type: Object, required: true } }, template: WORKFLOW_ACTIONS_TEMPLATE },
+        Workflow: ClinicWorkflowPanel,
         Protection: { ...DictationProtectionComponent(V), mounted() { this.model.load(); } },
         Acceptance: acceptancePolicyComponent(V, { client: detailClient }),
         History: createHistoryComponent(V),
