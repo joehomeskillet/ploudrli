@@ -105,6 +105,6 @@ Promote only when the runner exits zero and all six entries in `receipt.json` sh
 - The last line of the report is `WP-REPORT: DONE — <summary>` or `WP-REPORT: BLOCKED — <reason>`.
 - Shell calls: every call is `rtk <cmd>`, one command per call. No `rtk proxy`, no `&&`, `;` or `||` chains, no pipes.
 
-## Known baseline issue
+## Resolved baseline issue (NS-15)
 
-`tests/test_audit_log_coverage.py::test_no_marker_reaches_a_row_or_a_fallback_line` fails order-dependently in the parallel gate run (`-n 4 --dist loadfile`) since the Speakr base commit, and passes when run alone. The root cause is not established. Do not weaken or alter the test to hide it. When it fails, report the verbatim output.
+`tests/test_audit_log_coverage.py::test_no_marker_reaches_a_row_or_a_fallback_line` used to fail order-dependently in the parallel gate run (`-n 4 --dist loadfile`). Root cause: the audit writer backoff used `time.sleep`, which ignored `flush()` setting `_wake`, so a later test saw an empty queue, a non-idle writer, and `flush(timeout=20)` timed out before fallback lines appeared. Fixed by using `_wake.wait` for backoff (`8eaba5911`); regression: `tests/test_audit_log_core.py::test_flush_wakes_the_writer_out_of_the_backoff`.
