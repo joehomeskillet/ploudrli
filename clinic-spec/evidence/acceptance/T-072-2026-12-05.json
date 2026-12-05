@@ -1,0 +1,46 @@
+{
+  "run_id": "ACC-T-072-20261205T182201Z",
+  "test_id": "T-072",
+  "requirement_ids": [
+    "R-051"
+  ],
+  "status": "passed",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "2bab1eca393f032cf669997b01f6d1243fcc5976",
+  "build_hash": {
+    "git_tree": "ebf71f62b0be95fb945e5cd1b2e583b536bbdec0",
+    "stylesheet_sha256": "a2c295bec515a973d0caa0824252df6a8e79b4463af2b60d0720dee5210b2559"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/test_acc_05_acl_pools.py": "54325ee268ef61a4cc32e6cc16539808a7be8d8321786fa547e709b1f33c33ad"
+  },
+  "expected": "Erlaubte Verwaltungsaktionen auditiert; Autor sieht trotz Standardpool keine fremden Diktate.",
+  "actual": "Alle 1 Testfälle bestanden.",
+  "lab_gap": null,
+  "command": "venv/bin/python -m pytest tests/clinic/test_acc_05_acl_pools.py::test_t_072_audited_account_lifecycle_and_pool_rights -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "1 passed in 1.68s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_acc_05_acl_pools::test_t_072_audited_account_lifecycle_and_pool_rights",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "faa6fbf2c36cbfd5fcd2722fbc0a0bf355b513efd3012ae1c4563fdc4127b14f",
+    "junit_sha256": "3dc4ef3003d2c276df0faef9b113ef40b479b1c346f52572e53dee13b92ee46a"
+  },
+  "started_utc": "2026-12-05T18:22:01.102614+00:00",
+  "finished_utc": "2026-12-05T18:22:07.088900+00:00",
+  "scope": "T-072 only, as far as the listed pytest nodes exercise it."
+}

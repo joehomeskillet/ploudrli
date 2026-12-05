@@ -34,6 +34,12 @@ from wsproto.events import BytesMessage, CloseConnection, Ping, TextMessage
 from wsproto.utilities import LocalProtocolError, generate_accept_token
 
 from src.clinic import audio_revisions, live_phrases, live_session, revisions
+from src.clinic.asr_silence import (
+    is_silence_artifact,
+    live_pcm_rms,
+    live_pcm_seconds,
+    reject_live_transcript,
+)
 from src.clinic.live_commit import commit_asr_phrase
 from src.clinic.models import ClinicDictation
 from src.clinic.parity_dispatch import CommandProblem, _problem
@@ -291,7 +297,23 @@ def register_stream_route(blueprint, authorize_dictation, store, adapter_for, no
                                                      on_final=lambda _result: None, timeout=TURN_TIMEOUT)
                 if turn.cancelled():
                     raise turn.failure
-                if not turn.finished or not final.text.strip():
+                if not turn.finished:
+                    raise CommandProblem("DEPENDENCY_UNAVAILABLE")
+                text = (final.text or "").strip()
+                if reject_live_transcript(text, bytes(turn.audio), RATE):
+                    ms = int(live_pcm_seconds(turn.audio, RATE) * 1000)
+                    rms = live_pcm_rms(turn.audio)
+                    if is_silence_artifact(text):
+                        logger.info(
+                            "live ASR discarded silence hallucination %r (%d ms, rms=%.0f)",
+                            text, ms, rms)
+                    else:
+                        logger.info(
+                            "live ASR discarded untrusted buffer text %r (%d ms, rms=%.0f)",
+                            text, ms, rms)
+                    turn.emit("discarded", **position, reason="untrusted_buffer")
+                    return
+                if not text:
                     raise CommandProblem("DEPENDENCY_UNAVAILABLE")
                 pcm = BytesIO()
                 with wave.open(pcm, "wb") as wav:

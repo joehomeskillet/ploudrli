@@ -1,0 +1,58 @@
+{
+  "run_id": "ACC-X4-022-20261205T183531Z",
+  "test_id": "X4-022",
+  "requirement_ids": [
+    "V4-001"
+  ],
+  "status": "passed",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "2bab1eca393f032cf669997b01f6d1243fcc5976",
+  "build_hash": {
+    "git_tree": "ebf71f62b0be95fb945e5cd1b2e583b536bbdec0",
+    "stylesheet_sha256": "a2c295bec515a973d0caa0824252df6a8e79b4463af2b60d0720dee5210b2559"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/test_acc_17_supply_chain_training_refusal.py": "0cbcea41497e8f086834db3e8b0d8a2c3d46fb254a4beb2892cee5c41016a1e4"
+  },
+  "expected": [
+    "Validator lehnt ab; Quellen- und Aktivreferenzmenge bleiben 101."
+  ],
+  "actual": "Alle 3 Testfälle bestanden.",
+  "lab_gap": null,
+  "command": "venv/bin/python -m pytest 'tests/clinic/test_acc_17_supply_chain_training_refusal.py::test_x4_022_validator_rejects_mandatory_catalog_changes[remove]' 'tests/clinic/test_acc_17_supply_chain_training_refusal.py::test_x4_022_validator_rejects_mandatory_catalog_changes[downgrade]' 'tests/clinic/test_acc_17_supply_chain_training_refusal.py::test_x4_022_validator_rejects_mandatory_catalog_changes[pass_without_evidence]' -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "3 passed in 0.67s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_acc_17_supply_chain_training_refusal::test_x4_022_validator_rejects_mandatory_catalog_changes[remove]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_acc_17_supply_chain_training_refusal::test_x4_022_validator_rejects_mandatory_catalog_changes[downgrade]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_acc_17_supply_chain_training_refusal::test_x4_022_validator_rejects_mandatory_catalog_changes[pass_without_evidence]",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "3711bd02b977e923db01c9f2f53cd127eaa6cc10d9659f7db2dc5eebd8309385",
+    "junit_sha256": "ea80f8519538c8716f4277c69c3fff604db1773d28b7988606635fbea679a772"
+  },
+  "started_utc": "2026-12-05T18:35:31.889115+00:00",
+  "finished_utc": "2026-12-05T18:35:38.171740+00:00",
+  "scope": "X4-022 only, as far as the listed pytest nodes exercise it."
+}

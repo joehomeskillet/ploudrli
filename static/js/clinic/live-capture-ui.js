@@ -7,6 +7,8 @@ const SAMPLE_RATE = 24000;
 const FRAME_BYTES = 960;
 const MIN_FRAMES = 5;
 const MAX_FRAMES = 500;
+// Hold at least 0.5 s of speech before the first byte reaches Speaches. Shorter remnants invent text.
+const MIN_SPEECH_FRAMES = 25;
 // «ready» names turn_timeout_seconds: the server answers each turn within that time, counted from
 // before «ready». Waiting 5 s longer after «finish» lets the server's own error arrive first; the timer
 // only fires when no answer at all arrives. A server without the field ends turns after 45 s.
@@ -40,6 +42,9 @@ export function createLiveCapture({ position, clientId, onPartial, onSaved, onFa
     let draining = false;
     let queue = [];
     let lead = [];
+    let held = [];
+    let outbox = [];
+    let speechHeld = 0;
     let frames = 0;
     let quiet = 0;
     let opening;
@@ -67,16 +72,42 @@ export function createLiveCapture({ position, clientId, onPartial, onSaved, onFa
         current.socket.onopen = current.socket.onmessage = current.socket.onerror = current.socket.onclose = null;
         current.socket.close();
         current.done(saved);
-        frames = quiet = 0;
+        frames = quiet = speechHeld = 0;
+        // Three separate arrays: a shared one would send leading silence through the outbox.
         lead = [];
+        held = [];
+        outbox = [];
     }
 
     function close() {
         closed = true;
         silenceInput();
-        queue = lead = [];
+        queue = [];
+        lead = [];
+        held = [];
+        outbox = [];
+        speechHeld = 0;
         if (turn) endTurn(turn, false);
         readyWait?.(false);
+    }
+
+    function armStreaming() {
+        outbox = lead.concat(held);
+        lead = [];
+        held = [];
+    }
+
+    function dropShortTurn(current) {
+        held = [];
+        outbox = [];
+        speechHeld = 0;
+        lead = [];
+        quiet = 0;
+        endTurn(current, true);
+    }
+
+    function openNextTurn() {
+        if (!closed && (!draining || queue.length)) opening = openTurn();
     }
 
     function fail(code) {
@@ -136,26 +167,47 @@ export function createLiveCapture({ position, clientId, onPartial, onSaved, onFa
         const current = turn;
         if (!current?.ready || current.finishing) return;
         try {
-            while (queue.length && !current.finishing) {
+            while ((outbox.length || queue.length) && !current.finishing && turn === current) {
                 if (current.socket.bufferedAmount > SOCKET_BYTES) return waitForSocket(current);
                 current.blockedSince = undefined;
-                const { pcm, peak } = queue.shift();
-                const voice = peak >= SPEECH_PEAK;
-                if (!frames && !voice) {
-                    lead.push(pcm);
-                    if (lead.length > MIN_FRAMES) lead.shift();
+                if (outbox.length) {
+                    current.socket.send(outbox.shift());
+                    frames += 1;
+                    if (frames >= MAX_FRAMES) finish(current);
                     continue;
                 }
-                for (const frame of lead) current.socket.send(frame);
-                frames += lead.length + 1;
-                lead = [];
+                const { pcm, peak } = queue.shift();
+                const voice = peak >= SPEECH_PEAK;
+                if (!frames && !outbox.length) {
+                    if (!held.length && !voice) {
+                        lead.push(pcm);
+                        if (lead.length > MIN_FRAMES) lead.shift();
+                        continue;
+                    }
+                    held.push(pcm);
+                    if (voice) speechHeld += 1;
+                    quiet = voice ? 0 : quiet + 1;
+                    if (speechHeld >= MIN_SPEECH_FRAMES) {
+                        armStreaming();
+                        continue;
+                    }
+                    if (quiet >= QUIET_FRAMES || held.length >= MAX_FRAMES) {
+                        dropShortTurn(current);
+                        openNextTurn();
+                        return;
+                    }
+                    continue;
+                }
                 current.socket.send(pcm);
+                frames += 1;
                 quiet = voice ? 0 : quiet + 1;
                 if (frames >= MAX_FRAMES || quiet >= QUIET_FRAMES) finish(current);
             }
-            if (draining && !current.finishing) {
+            if (draining && !current.finishing && turn === current) {
+                if (!frames && !outbox.length && speechHeld >= MIN_SPEECH_FRAMES) armStreaming();
+                if (outbox.length) return flush();
                 if (frames) finish(current);
-                else endTurn(current, true);
+                else dropShortTurn(current);
             }
         } catch {
             fail('network');
@@ -202,12 +254,24 @@ export function createLiveCapture({ position, clientId, onPartial, onSaved, onFa
                 current.ready = true;
                 clearTimeout(current.timer);
                 current.timer = setTimeout(() => {
-                    if (frames) { try { finish(current); } catch { fail('network'); } return; }
-                    endTurn(current, true);
+                    if (frames || outbox.length) {
+                        try {
+                            if (!frames && speechHeld >= MIN_SPEECH_FRAMES) armStreaming();
+                            flush();
+                            if (frames && !current.finishing) finish(current);
+                        } catch { fail('network'); }
+                        return;
+                    }
+                    if (speechHeld >= MIN_SPEECH_FRAMES) {
+                        try { armStreaming(); flush(); if (!current.finishing) finish(current); }
+                        catch { fail('network'); }
+                        return;
+                    }
+                    dropShortTurn(current);
                     opening = (async () => {
                         try {
                             if (!await renew()) return fail('network');
-                            if (!closed && (!draining || queue.length)) await openTurn();
+                            openNextTurn();
                         } catch { fail('network'); }
                     })();
                 }, 20000);
@@ -218,7 +282,10 @@ export function createLiveCapture({ position, clientId, onPartial, onSaved, onFa
             } else if (current.finishing && event.status === 'server_saved') {
                 if (!onSaved(event)) return fail('network');
                 endTurn(current, true);
-                if (!draining || queue.length) opening = openTurn();
+                openNextTurn();
+            } else if (current.finishing && event.status === 'discarded') {
+                endTurn(current, true);
+                openNextTurn();
             }
         };
         return true;

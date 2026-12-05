@@ -39,7 +39,7 @@
       "status": "in_progress",
       "needs_production_access": false,
       "real_lab_evidence_required": true,
-      "evidence": "Anzeige umgesetzt: 616418927 (leere Sitzungsrubriken zusammengefasst) und 1cf68a3ee (CC-05e, «In der Quelle nicht genannt»; DD-17, Owner-Entscheid 04.12.2026: kein eigener Zustand «kurze Quelle»). Staging (Stand 04.12.2026): App-Image main-83c11132c enthält die genannten Commits; keine Rollen- oder Geräteabnahme auf diesem Stand. Offen: für den Vergleich von wirksamer Vorlage, gespeicherter Transkriptrevision und Zusammenfassung mit synthetischen Diktaten ist kein Beleg abgelegt; M6 auf echtem iPhone."
+      "evidence": "Anzeige umgesetzt: 616418927 (leere Sitzungsrubriken zusammengefasst) und 1cf68a3ee (CC-05e, «In der Quelle nicht genannt»; DD-17, Owner-Entscheid 04.12.2026: kein eigener Zustand «kurze Quelle»). Vergleich wirksame Vorlage / Transkriptrevision / Zusammenfassung mit synthetischen Diktaten (leer, teilweise mit Verneinung/Unsicherheit, lang, zentrale «Nicht genannt»-Vorlage): tests/clinic/test_ux_handy_a3_compare.py und clinic-spec/evidence/ux-handy-a3/. Staging (Stand 04.12.2026): App-Image main-83c11132c enthält die Anzeige-Commits; keine Rollen- oder Geräteabnahme auf diesem Stand. Offen: M6 auf echtem iPhone."
     },
     {
       "id": "UX-HANDY-A4",
@@ -84,7 +84,7 @@
       "deliverable": "Lock, tatsächliche Pfade, Buildresultat, route-map und Reuse-inventar.",
       "status": "in_progress",
       "needs_production_access": false,
-      "evidence": "Laut tests/acceptance.json 1 von 3 zugeordneten Tests passed (T-051). Eine Gesamtabnahme des Pakets ist nicht belegt."
+      "evidence": "NS-09 Abnahmewelle 2026-12-05 (Commit 2bab1eca393): 1 von 3 zugeordneten Tests in acceptance.json passed (T-051). Nicht bestanden/offen: T-035, T-057. Nachweise unter evidence/acceptance/*-2026-12-05.json. Eine Gesamtabnahme des Pakets ist nicht belegt."
     },
     {
       "id": "S01",
@@ -109,7 +109,7 @@
       "deliverable": "Deny-by-default Endpointinventar und negative Zugriffschecks.",
       "status": "in_progress",
       "needs_production_access": false,
-      "evidence": "Laut tests/acceptance.json 3 von 5 zugeordneten Tests passed (T-011, T-052, T-066). Eine Gesamtabnahme des Pakets ist nicht belegt."
+      "evidence": "NS-09 Abnahmewelle 2026-12-05 (Commit 2bab1eca393): 3 von 5 zugeordneten Tests in acceptance.json passed (T-011, T-052, T-066). Nicht bestanden/offen: T-058, T-060. Nachweise unter evidence/acceptance/*-2026-12-05.json. Eine Gesamtabnahme des Pakets ist nicht belegt."
     },
     {
       "id": "S02",
@@ -134,7 +134,7 @@
       "deliverable": "Originalschutz, atomare Fachintents, bestehende Queue, fehlertoleranter Eingang.",
       "status": "in_progress",
       "needs_production_access": false,
-      "evidence": "Laut tests/acceptance.json 1 von 5 zugeordneten Tests passed (T-059). Eine Gesamtabnahme des Pakets ist nicht belegt."
+      "evidence": "NS-09 Abnahmewelle 2026-12-05 (Commit 2bab1eca393): 1 von 5 zugeordneten Tests in acceptance.json passed (T-059). Nicht bestanden/offen: T-007, T-036, T-054, T-068. Nachweise unter evidence/acceptance/*-2026-12-05.json. Eine Gesamtabnahme des Pakets ist nicht belegt."
     },
     {
       "id": "S03",
@@ -201,7 +201,7 @@
       "deliverable": "Lokaler Benutzerlebenszyklus und Fachrechte, stabiles User-ID-Modell, deaktivierter vollständiger Entra-Adapter, sichere Link-/Reset-/Sessionregeln und Tests. Zusätzlich P01 getrennte Autoren-/Staff-Pools und Berechtigungsmatrix.",
       "status": "in_progress",
       "needs_production_access": false,
-      "evidence": "Laut tests/acceptance.json 13 von 34 zugeordneten Tests passed (T-009, T-011, T-012, T-052, T-066, T-071, T-072, T-073, T-074, T-075, T-076, T-077, T-079). Eine Gesamtabnahme des Pakets ist nicht belegt."
+      "evidence": "NS-09 Abnahmewelle 2026-12-05 (Commit 2bab1eca393): 13 von 34 zugeordneten Tests in acceptance.json passed (T-009, T-011, T-012, T-052, T-066, T-071, T-072, T-073, T-074, T-075, T-076, T-077, T-079). Nicht bestanden/offen: T-053, T-078, T-080, T-081, T-082, T-083, T-084, T-085, T-086, T-087, T-088, T-089, T-090, T-091, T-092, T-093, T-094, T-095, T-096, T-097, T-098. Nachweise unter evidence/acceptance/*-2026-12-05.json. Eine Gesamtabnahme des Pakets ist nicht belegt."
     },
     {
       "id": "S04",
@@ -230,7 +230,7 @@
       "deliverable": "Vorhandener Editor/Player/Documentservice plus klinische Guards.",
       "status": "in_progress",
       "needs_production_access": false,
-      "evidence": "Laut tests/acceptance.json 4 von 7 zugeordneten Tests passed (T-020, T-021, T-061, T-062). Eine Gesamtabnahme des Pakets ist nicht belegt."
+      "evidence": "NS-09 Abnahmewelle 2026-12-05 (Commit 2bab1eca393): 4 von 7 zugeordneten Tests in acceptance.json passed (T-020, T-021, T-061, T-062). Nicht bestanden/offen: T-017, T-018, T-019. Nachweise unter evidence/acceptance/*-2026-12-05.json. Eine Gesamtabnahme des Pakets ist nicht belegt."
     },
     {
       "id": "S05",
@@ -263,7 +263,7 @@
       "deliverable": "Vollständiger synthetischer End-to-End-Fachablauf mit UNKNOWN-Abgleich.",
       "status": "in_progress",
       "needs_production_access": false,
-      "evidence": "Laut tests/acceptance.json 2 von 10 zugeordneten Tests passed (T-013, T-056). Eine Gesamtabnahme des Pakets ist nicht belegt."
+      "evidence": "NS-09 Abnahmewelle 2026-12-05 (Commit 2bab1eca393): 2 von 10 zugeordneten Tests in acceptance.json passed (T-013, T-056). Nicht bestanden/offen: T-026, T-027, T-028, T-029, T-030, T-063, T-065, T-069. Nachweise unter evidence/acceptance/*-2026-12-05.json. Eine Gesamtabnahme des Pakets ist nicht belegt."
     },
     {
       "id": "S06",
@@ -291,7 +291,7 @@
       "deliverable": "Gepinnte lokale Pipeline, Parameter/Modellevidenz, manuelle Alternative. Batchfähigkeit nicht als Nachweis für Live/Training/Profilparität verwenden.",
       "status": "in_progress",
       "needs_production_access": false,
-      "evidence": "Laut tests/acceptance.json 1 von 6 zugeordneten Tests passed (T-039). Eine Gesamtabnahme des Pakets ist nicht belegt."
+      "evidence": "NS-09 Abnahmewelle 2026-12-05 (Commit 2bab1eca393): 1 von 6 zugeordneten Tests in acceptance.json passed (T-039). Nicht bestanden/offen: T-006, T-014, T-015, T-016, T-037. Nachweise unter evidence/acceptance/*-2026-12-05.json. Eine Gesamtabnahme des Pakets ist nicht belegt."
     },
     {
       "id": "S07",
@@ -318,8 +318,9 @@
       ],
       "implementation_inputs": "Ordnersimulator; reale Geräte nach separatem Gate.",
       "deliverable": ".NET10, Manifest, Spool, Dry-Run, mTLS, idempotenter Upload.",
-      "status": "not_started",
-      "needs_production_access": false
+      "status": "in_progress",
+      "needs_production_access": false,
+      "evidence": "NS-09 Abnahmewelle 2026-12-05 (Commit 2bab1eca393): 0 von 7 Tests passed. Softwareteil belegt für T-003, T-004, T-005, T-063, T-067 (Laborlücke: Philips/.NET/echte Quellen; evidence/acceptance/*-2026-12-05.json). T-002 und T-008 ohne ACC-Knoten in diesem Lauf. Gesamtabnahme nicht belegt."
     },
     {
       "id": "S08",
@@ -513,10 +514,11 @@
         "X4-018"
       ],
       "deliverable": "Lokale User/Mehrfachrollen; getrennte Pools, ACL-Ausnahmen, empfängerbasierte Verteilung; externe Authadapter vorbereitet, nicht erforderlich für lokalen Start.",
-      "status": "not_started",
+      "status": "in_progress",
       "needs_production_access": false,
       "real_lab_evidence_required": false,
-      "no_routine_clarification": true
+      "no_routine_clarification": true,
+      "evidence": "NS-09 Abnahmewelle 2026-12-05 (Commit 2bab1eca393): 0 von 13 Tests passed. X4-017 und X4-018 Softwareteil bestanden mit Laborlücke echter Entra-Tenant (evidence/acceptance/X4-017-2026-12-05.json, X4-018-2026-12-05.json); alle BT-ADM-001–011 bleiben not_run (Original-BT, kein ACC-Softwareknoten). Gesamtabnahme nicht belegt."
     },
     {
       "id": "P02",
@@ -561,7 +563,8 @@
       "status": "not_started",
       "needs_production_access": false,
       "real_lab_evidence_required": false,
-      "no_routine_clarification": true
+      "no_routine_clarification": true,
+      "evidence": "NS-09 Abnahmewelle 2026-12-05 (Commit 2bab1eca393): 0 von 14 Tests passed. Alle BT-WF-001–014 bleiben not_run (Original-BT ohne ACC-Softwareknoten in diesem Lauf). Gesamtabnahme nicht belegt."
     },
     {
       "id": "P03",
