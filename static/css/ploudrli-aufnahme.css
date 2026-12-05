@@ -1,0 +1,570 @@
+/*
+ * Ploudrli · Aufnahmevorbereitung · 05.12.2026
+ * Basis: joehomeskillet/ploudrli, dev 2c8c99c6c09380fbccbe1336a92e8f10dd32014d
+ * Nach ALLEN bestehenden Stylesheets und dem Account-Theme laden.
+ * Verwendet vorhandene Klassen und Tokens; kein Produktions-JavaScript nötig.
+ * Geltung: .recorder-preparation. Aufnahme, Review und Editor bleiben ausserhalb.
+ * Designbasis: Manifest 1.2 / flache Gestaltung B1.
+ * Nach der Browserabnahme korrigiert: Kartenspalten (CC-06 R3), Breite der
+ * Einstellungsspalte bei grosser Schrift, Titelzeile ohne Rücklink (Handy),
+ * eigene Hover-Mischfarbe entfernt (design:tokens), Radio über der Karte.
+ */
+
+/* Der aktive Vorbereitungsbildschirm nutzt die ganze vorhandene Arbeitsfläche.
+ * Vue kann andere Ansichten mit display:none im DOM behalten; diese zählen hier
+ * nicht als aktive Aufnahmevorbereitung. Keine globale main-/body-Korrektur. */
+html body .v8-ui main.main-content:has(
+  > [data-testid="clinic-menu-view"]:not([hidden]):not([style*="display: none"])
+  > div:not([hidden]):not([style*="display: none"]) > .recorder-preparation
+) {
+  min-inline-size: 0;
+  max-inline-size: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--brand-canvas);
+}
+
+.v8-ui [data-testid="clinic-menu-view"]:has(> div:not([hidden]):not([style*="display: none"]) > .recorder-preparation) {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-inline-size: none;
+  margin: 0;
+  padding: var(--ui-space-6) var(--ui-space-8) var(--ui-space-8);
+}
+
+.v8-ui .clinic-recording-view.recorder-preparation {
+  display: block;
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-inline-size: none;
+  min-block-size: 0;
+  max-block-size: none;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  background: var(--brand-canvas);
+  color: var(--ui-text);
+}
+
+.v8-ui .recorder-preparation > .clinic-recording-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--ui-space-2) var(--ui-space-6);
+  align-items: start;
+  justify-items: stretch;
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-inline-size: none;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  text-align: start;
+}
+
+.v8-ui .recorder-preparation > .clinic-recording-body > * {
+  min-inline-size: 0;
+  grid-column: 1 / -1;
+}
+
+.v8-ui .recorder-preparation > .clinic-recording-body > h1 {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: center;
+  margin: 0;
+  font-size: var(--ui-font-h1);
+  font-weight: var(--ui-weight-heading);
+  line-height: var(--ui-line-heading);
+  letter-spacing: normal;
+}
+
+.v8-ui .recorder-preparation .recorder-overview {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+  min-block-size: var(--ui-touch-min);
+  margin: 0;
+  padding: var(--ui-space-2) var(--ui-space-3);
+  border: 0;
+  border-radius: var(--ui-radius-sm);
+  background: transparent;
+  box-shadow: none;
+  color: var(--ui-text-muted);
+  font-size: var(--ui-font-control-scalable);
+  font-weight: var(--ui-weight-semibold);
+  text-decoration: none;
+}
+
+.v8-ui .clinic-recording-view.recorder-preparation .recorder-overview:hover {
+  background: var(--ui-hover);
+  color: var(--ui-text);
+  text-decoration: underline;
+  text-underline-offset: var(--ui-space-1);
+}
+
+.v8-ui .recorder-preparation > .clinic-recording-body > .recorder-status {
+  margin: 0;
+  font-size: var(--ui-font-control-scalable);
+  line-height: var(--ui-line-body);
+  color: var(--ui-text-muted);
+}
+
+/* Eine breite Auswahlfläche und eine ruhigere, feste Einstellungsspalte. */
+.v8-ui .recorder-preparation .recorder-setup {
+  display: grid;
+  /* Höchstens ein Drittel: bei grosser Schrift bliebe der Auswahl sonst kein Platz. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, min(20rem, 33%));
+  gap: var(--ui-space-8);
+  align-items: start;
+  margin-block-start: var(--ui-space-6);
+}
+
+.v8-ui .recorder-preparation :is(.recorder-setup-main, .recorder-setup-settings) {
+  min-inline-size: 0;
+}
+
+.v8-ui .recorder-preparation :is(.recorder-purposes, .recorder-recognition) {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.v8-ui .recorder-preparation :is(.recorder-purposes, .recorder-recognition) > legend {
+  position: static;
+  inline-size: auto;
+  block-size: auto;
+  overflow: visible;
+  clip-path: none;
+  white-space: normal;
+  padding: 0;
+  margin-block-end: var(--ui-space-3);
+  font-size: var(--ui-font-body-scalable);
+  font-weight: var(--ui-weight-semibold);
+  line-height: var(--ui-line-body);
+  color: var(--ui-text);
+}
+
+.v8-ui .recorder-preparation .recorder-purpose-grid {
+  display: grid;
+  /* Vier Spalten; bei grosser Schrift weniger, bevor Wörter zerbrechen. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(11rem, calc(25% - var(--ui-space-3)))), 1fr));
+  gap: var(--ui-space-3);
+  align-items: stretch;
+}
+
+/* Das unsichtbare Radio liegt über der positionierten Karte und bleibt selbst anklickbar. */
+.v8-ui .recorder-preparation .recorder-purpose > input {
+  z-index: 1;
+}
+
+.v8-ui .recorder-preparation .recorder-purpose > span {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: var(--ui-space-3);
+  box-sizing: border-box;
+  min-block-size: calc(var(--ui-space-16) * 2 + var(--ui-space-4));
+  block-size: 100%;
+  padding: var(--ui-space-4);
+  border: var(--ui-border-width) solid var(--ui-input-border-strong);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  text-align: start;
+  font-size: var(--ui-font-body-scalable);
+  font-weight: var(--ui-weight-body);
+  line-height: var(--ui-line-body);
+  box-shadow: none;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+/* Sichtbare Radio-Markierung zusätzlich zu Rand und Auswahlfarbe.
+ * Leere Pseudoelemente ergänzen keinen vorgelesenen Text. */
+.v8-ui .recorder-preparation .recorder-purpose > span::after {
+  content: "";
+  position: absolute;
+  inset-block-start: var(--ui-space-3);
+  inset-inline-end: var(--ui-space-3);
+  inline-size: var(--ui-icon-size);
+  block-size: var(--ui-icon-size);
+  box-sizing: border-box;
+  border: var(--ui-border-width) solid var(--ui-input-border-strong);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.v8-ui .recorder-preparation .recorder-purpose input:checked + span::before {
+  content: "";
+  position: absolute;
+  inset-block-start: var(--ui-space-4);
+  inset-inline-end: var(--ui-space-4);
+  inline-size: var(--ui-space-3);
+  block-size: var(--ui-space-3);
+  border-radius: 50%;
+  background: var(--ui-primary);
+  pointer-events: none;
+}
+
+.v8-ui .recorder-preparation .recorder-purpose > span > svg {
+  inline-size: var(--ui-space-8);
+  block-size: var(--ui-space-8);
+  margin-inline-end: var(--ui-space-8);
+  color: var(--ui-primary);
+}
+
+.v8-ui .recorder-preparation .recorder-purpose-label {
+  font-size: var(--ui-font-body-scalable);
+  font-weight: var(--ui-weight-semibold);
+  line-height: var(--ui-line-body);
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
+.v8-ui .recorder-preparation .recorder-purpose .recorder-routing {
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: var(--ui-space-2);
+  margin-block-start: auto;
+  font-size: var(--ui-font-control-scalable);
+  font-weight: var(--ui-weight-body);
+  line-height: var(--ui-line-body);
+  color: var(--ui-text-muted);
+}
+
+.v8-ui .recorder-preparation .recorder-purpose .recorder-routing svg {
+  margin-block-start: var(--ui-space-1);
+}
+
+.v8-ui .recorder-preparation .recorder-purpose:not(:has(input:disabled)):hover > span {
+  background: var(--ui-hover);
+  border-color: var(--ui-primary);
+}
+
+.v8-ui .recorder-preparation .recorder-purpose input:checked + span {
+  border-color: var(--ui-primary);
+  outline: 2px solid var(--ui-primary);
+  outline-offset: -2px;
+  background: var(--ui-hover);
+}
+
+.v8-ui .recorder-preparation .recorder-purpose-note {
+  max-inline-size: var(--ui-read-max);
+  margin: var(--ui-space-3) 0 var(--ui-space-6);
+  font-size: var(--ui-font-body-scalable);
+  line-height: var(--ui-line-body);
+  color: var(--ui-text-muted);
+}
+
+/* Ja/Nein bleibt die vorhandene Radio-Gruppe, als zusammengehörige Auswahl. */
+.v8-ui .recorder-preparation .recorder-recognition-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ui-space-1);
+  inline-size: min(100%, 18rem);
+  max-inline-size: 100%;
+  padding: var(--ui-space-1);
+  border: var(--ui-border-width) solid var(--ui-input-border-strong);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-hover);
+}
+
+.v8-ui .recorder-preparation .recorder-recognition-options span {
+  min-block-size: var(--ui-touch-min);
+  padding: var(--ui-space-2) var(--ui-space-3);
+  border: var(--ui-border-width) solid transparent;
+  border-radius: var(--ui-radius-xs);
+  background: transparent;
+  color: var(--ui-text);
+  font-size: var(--ui-font-body-scalable);
+  line-height: var(--ui-line-body);
+}
+
+.v8-ui .recorder-preparation .recorder-recognition input:checked + span {
+  border-color: var(--ui-primary);
+  outline: var(--ui-border-width) solid var(--ui-primary);
+  outline-offset: -1px;
+  background: var(--ui-surface);
+  font-weight: var(--ui-weight-semibold);
+}
+
+.v8-ui .recorder-preparation .recorder-recognition p {
+  max-inline-size: var(--ui-read-max);
+  margin: var(--ui-space-2) 0 0;
+  color: var(--ui-text-muted);
+  font-size: var(--ui-font-control-scalable);
+  line-height: var(--ui-line-body);
+}
+
+/* Empfängerhinweis und Hauptaktion teilen dieselbe linke Kante. */
+.v8-ui .recorder-preparation .recorder-start-destination {
+  justify-content: flex-start;
+  align-items: center;
+  gap: var(--ui-space-2);
+  margin: var(--ui-space-6) 0 var(--ui-space-2);
+  color: var(--ui-text-muted);
+  text-align: start;
+  font-size: var(--ui-font-control-scalable);
+  line-height: var(--ui-line-body);
+}
+
+.v8-ui .recorder-preparation .recorder-start {
+  inline-size: min(100%, 24rem);
+  min-block-size: calc(var(--ui-touch-min) + var(--ui-space-2));
+  margin: 0;
+  padding: var(--ui-space-3) var(--ui-space-6);
+  border: var(--ui-border-width) solid var(--brand-accent);
+  border-radius: var(--ui-radius-sm);
+  background: var(--brand-accent);
+  color: var(--ui-on-accent);
+  font-size: var(--ui-font-body-scalable);
+  font-weight: var(--ui-weight-semibold);
+  line-height: var(--ui-line-body);
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Die Hover-Farbe liefert clinic-v8.css (.recorder-primary:hover). */
+
+.v8-ui .recorder-preparation .recorder-start[aria-disabled="true"] {
+  cursor: wait;
+}
+
+/* Keine zusätzliche Aussenkarte: eine senkrechte Trennlinie genügt. */
+.v8-ui .recorder-preparation .recorder-setup-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--ui-space-4);
+  padding: 0 0 0 var(--ui-space-6);
+  border: 0;
+  border-inline-start: var(--ui-border-width) solid var(--ui-border);
+  background: transparent;
+  box-shadow: none;
+}
+
+.v8-ui .recorder-preparation .recorder-setup-settings > h2 {
+  margin: 0;
+  font-size: var(--ui-font-h2-scalable);
+  font-weight: var(--ui-weight-semibold);
+  line-height: var(--ui-line-body);
+  color: var(--ui-text);
+}
+
+/* Das Account-Theme "cards" rahmt .field selbst ein. Nur diesen bestehenden
+ * Wrapper flach stellen; das eigentliche Select behält seinen sichtbaren Rand. */
+.v8-ui .recorder-preparation .recorder-setup-settings > .field {
+  display: grid;
+  gap: var(--ui-space-2);
+  min-inline-size: 0;
+  min-block-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.v8-ui .recorder-preparation .recorder-setup-settings > .field > label {
+  color: var(--ui-text);
+  font-size: var(--ui-font-control-scalable);
+  font-weight: var(--ui-weight-semibold);
+  line-height: var(--ui-line-body);
+}
+
+.v8-ui .recorder-preparation .recorder-setup-settings > .field > select {
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-block-size: var(--ui-touch-min);
+  padding: var(--ui-space-3);
+  border: var(--ui-border-width) solid var(--ui-input-border-strong);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  font-size: var(--ui-font-body-scalable);
+}
+
+.v8-ui .recorder-preparation .recorder-setup-settings > :is(.recorder-popup-trigger, .recorder-upload) {
+  display: flex;
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: var(--ui-touch-min);
+  margin: 0;
+  padding: var(--ui-space-3) var(--ui-space-4);
+  border: var(--ui-border-width) solid var(--ui-input-border-strong);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  font-size: var(--ui-font-body-scalable);
+  font-weight: var(--ui-weight-semibold);
+  line-height: var(--ui-line-body);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.v8-ui .recorder-preparation .recorder-setup-settings > .recorder-popup-trigger {
+  align-items: flex-start;
+  gap: var(--ui-space-1);
+  text-align: start;
+}
+
+.v8-ui .recorder-preparation .recorder-settings-summary {
+  font-size: var(--ui-font-control-scalable);
+  font-weight: var(--ui-weight-body);
+  line-height: var(--ui-line-body);
+  color: var(--ui-text-muted);
+}
+
+.v8-ui .recorder-preparation .recorder-setup-settings > .recorder-upload {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--ui-space-2);
+}
+
+.v8-ui .recorder-preparation .recorder-setup-settings > :is(.recorder-popup-trigger, .recorder-upload):hover:not(:disabled):not([aria-disabled="true"]) {
+  background: var(--ui-hover);
+  border-color: var(--ui-primary);
+}
+
+/* Handmikrofon: eigener ruhiger Abschluss in der vorhandenen DOM-Reihenfolge.
+ * Kein Verschieben in die Seitenleiste durch display:contents/order. */
+.v8-ui .recorder-preparation > .clinic-recording-body > div:has(> [data-testid="handmic-pair"], > [data-testid="handmic-status"]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-space-3) var(--ui-space-4);
+  padding-block-start: var(--ui-space-4);
+  border-block-start: var(--ui-border-width) solid var(--ui-border);
+}
+
+.v8-ui .recorder-preparation [data-testid="handmic-pair"] {
+  min-block-size: var(--ui-touch-min);
+  padding: var(--ui-space-3) var(--ui-space-4);
+  border: var(--ui-border-width) solid var(--ui-input-border-strong);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  font-size: var(--ui-font-control-scalable);
+}
+
+.v8-ui .recorder-preparation [data-testid="handmic-status"] {
+  max-inline-size: var(--ui-read-max);
+  color: var(--ui-text-muted);
+  font-size: var(--ui-font-control-scalable);
+  line-height: var(--ui-line-body);
+  overflow-wrap: anywhere;
+}
+
+/* Tastaturfokus bleibt von Auswahl unterscheidbar. Keine Zustände verstecken. */
+.v8-ui .clinic-recording-view.recorder-preparation :is(a, button, select, summary):focus-visible,
+.v8-ui .recorder-preparation :is(.recorder-purpose, .recorder-recognition) input:focus-visible + span {
+  outline: var(--ui-focus-width) solid var(--ui-focus);
+  outline-offset: var(--ui-focus-offset);
+  box-shadow: none;
+}
+
+.v8-ui .recorder-preparation :is(.recorder-purpose, .recorder-recognition) input:disabled + span {
+  cursor: default;
+  opacity: .65;
+}
+
+@media (max-width: 79.99rem) {
+  .v8-ui [data-testid="clinic-menu-view"]:has(> div:not([hidden]):not([style*="display: none"]) > .recorder-preparation) {
+    padding-inline: var(--ui-space-6);
+  }
+
+  /* Höchstens zwei Spalten; eine, sobald je 7.5rem nicht mehr passen (CC-06 R3). */
+  .v8-ui .recorder-preparation .recorder-purpose-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(7.5rem, calc(50% - var(--ui-space-3)))), 1fr));
+  }
+}
+
+@media (max-width: 63.99rem) {
+  .v8-ui .recorder-preparation .recorder-setup {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ui-space-6);
+  }
+
+  .v8-ui .recorder-preparation .recorder-setup-settings {
+    padding: var(--ui-space-6) 0 0;
+    border-inline-start: 0;
+    border-block-start: var(--ui-border-width) solid var(--ui-border);
+  }
+}
+
+@media (max-width: 47.99rem) {
+  .v8-ui [data-testid="clinic-menu-view"]:has(> div:not([hidden]):not([style*="display: none"]) > .recorder-preparation) {
+    padding: var(--ui-space-4) var(--ui-space-4)
+      max(var(--ui-space-6), env(safe-area-inset-bottom));
+  }
+
+  .v8-ui .recorder-preparation > .clinic-recording-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .v8-ui .recorder-preparation .recorder-overview {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: start;
+    padding-inline: 0;
+  }
+
+  /* Nur unter dem Rücklink in Zeile 2. Ohne ihn (Handy) bleibt der Titel oben. */
+  .v8-ui .recorder-preparation > .clinic-recording-body > .recorder-overview ~ h1 {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .v8-ui .recorder-preparation .recorder-setup {
+    margin-block-start: var(--ui-space-4);
+  }
+
+  .v8-ui .recorder-preparation .recorder-purpose > span {
+    min-block-size: calc(var(--ui-space-16) * 2);
+    gap: var(--ui-space-2);
+    padding: var(--ui-space-3);
+  }
+
+  .v8-ui .recorder-preparation .recorder-purpose-note {
+    margin-block-end: var(--ui-space-4);
+  }
+
+  .v8-ui .recorder-preparation .recorder-start {
+    inline-size: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v8-ui .recorder-preparation .recorder-purpose > span {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .v8-ui .recorder-preparation :is(.recorder-purpose, .recorder-recognition) input:checked + span {
+    border-color: Highlight;
+    outline-color: Highlight;
+  }
+
+  .v8-ui .recorder-preparation .recorder-purpose input:checked + span::before {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .v8-ui .clinic-recording-view.recorder-preparation :is(a, button, select, summary):focus-visible,
+  .v8-ui .recorder-preparation :is(.recorder-purpose, .recorder-recognition) input:focus-visible + span {
+    outline-color: Highlight;
+  }
+}

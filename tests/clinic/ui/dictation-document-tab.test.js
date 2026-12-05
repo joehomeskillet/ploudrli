@@ -312,8 +312,9 @@ describe('cards instead of tabs', () => {
         expect(priv).not.toMatch(/DocumentTabs|role="tablist"/);
         expect(priv).toMatch(/<h2 id="private-transcript-title">Text<\/h2>/);
         expect(priv).toMatch(/<ClinicPlayer[^>]+:src="state\.audio\.src"[\s\S]*<h2 id="private-transcript-title">[\s\S]*<DictationSummary[\s\S]*<DictationDocument ref="doc"/);
-        expect(priv).toMatch(/@has-document="state.hasDocument = \$event"/);
-        expect(priv).toMatch(/:class="\{ primary: !state.hasDocument \}"[^>]*>?[\s\S]{0,200}Text herunterladen/);
+        // ICON-02 (DM-06): the document card owns the one filled action; the text download stays outlined.
+        expect(priv).toMatch(/<button class="button !min-h-12" type="button" :disabled="!state\.text"[^>]*data-testid="private-text-download"/);
+        expect(priv).not.toMatch(/primary/);
         expect(priv).toMatch(/doc\.value\.confirmLeave\(\)/);
         expect(priv).toMatch(/@click="back\(\)"><i data-clinic-icon="back" aria-hidden="true"><\/i> Zurück zu Aufnahmen/);
         const ui = read('static/js/clinic/document-ui.js');

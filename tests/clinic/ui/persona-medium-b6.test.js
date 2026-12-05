@@ -269,7 +269,8 @@ describe('f1-04 context buttons under the summary show a short text', () => {
             expect(full.startsWith(visible)).toBe(true);
         });
         expect([CORRECTION_TEXT.ctxAssignmentShort, CORRECTION_TEXT.ctxMarksShort, CORRECTION_TEXT.ctxOptionsShort, CORRECTION_TEXT.reload])
-            .toEqual(['Zuständigkeit', 'Prüfmarken', 'Diktatdetails', 'Neu laden']);
+            // ICON-02: no second «Diktatdetails» on the Schreibplatz; the tab of that name stays.
+            .toEqual(['Zuständigkeit', 'Prüfmarken', 'Wiedergabeoptionen', 'Neu laden']);
         // Nothing removed: the drawers, test hooks and tooltips stay.
         for (const hook of ['data-context-toggle="assignment"', 'data-context-toggle="marks"', 'data-context-toggle="options"', 'data-testid="reload"']) {
             expect(tools).toContain(hook);

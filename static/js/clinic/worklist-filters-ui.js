@@ -37,7 +37,7 @@ export const LABELS = Object.freeze({
     op: 'Operator',
     value: 'Wert',
     search: 'Name, Team oder Fallnummer',
-    filter: 'Erweiterte Filter',
+    filter: 'Weitere Filter',
     editor: 'Filter bearbeiten',
     activeCount: 'Aktive Bedingungen',
     noConditions: 'Noch keine Bedingung. Mit «Bedingung hinzufügen» lässt sich der Filter eingrenzen.',
@@ -364,7 +364,7 @@ export function createWorklistFilters(options) {
  * with Vue's `reactive`. All controls are native elements, so Tab, Enter,
  * Space and arrow keys behave as the browser defines. Errors use role="alert".
  * Search, status and saved filters are direct; the rule editor is the
- * "Erweiterte Filter" area. Active criteria stay visible and removable while
+ * "Weitere Filter" area. Active criteria stay visible and removable while
  * the editor is closed. Styling comes from shared classes, not inline styles.
  */
 export const WorklistFiltersPanel = {
