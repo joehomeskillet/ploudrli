@@ -684,16 +684,15 @@
 }
 /* Stufe B2 (System, Integrationen, Protokolle): Erweiterungen derselben Karte. Ein bestehendes «panel» kann
    die Karte mit Zonen tragen; zwei Körper trennt eine Linie; Suche und Felder stehen im Kartenkopf. */
+/* Wie jede Karte mit Zonen hat auch ein «panel» als Karte kein eigenes Polster; Kopf, Körper und Fusszeile tragen
+   es (gleiche Abstände wie auf allen Admin-Seiten, auch in .v8-ui .cadm). */
 .panel.cadm-card.cadm-card--zones {
     gap: 0;
-    padding: var(--sp-4) 0;
+    padding: 0;
     background: var(--bg-secondary);
     border-radius: var(--radius-lg);
     box-shadow: none;
 }
-/* Das Panel behält seinen Innenabstand oben und unten; Kopf und Fusszeile zählen ihn mit. */
-.panel.cadm-card--zones > .cadm-card__head:first-child { padding-top: 0; }
-.panel.cadm-card--zones > .cadm-card__foot:last-child { padding-bottom: 0; }
 .cadm-card--zones > .cadm-card__head > .cadm-card__title { margin: 0; }
 .cadm-card--zones > .cadm-card__body + .cadm-card__body { border-top: var(--border-hairline) solid var(--border-primary); }
 .cadm-card--zones > .cadm-card__body > :is(h3, p, .note, .hint, .empty, .actions) { margin: 0; }

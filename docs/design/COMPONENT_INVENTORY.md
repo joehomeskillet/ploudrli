@@ -171,7 +171,7 @@ Vorlage: `../flask-tabler-starter/app/templates/gallery/specimens/` (nur Anordnu
 | Listenzeile in der Karte (Stufe B1) | `.cadm-rows > li.cadm-row` mit `.cadm-row__main`, `__meta`, `__side` | Kategorien, Regeln, Spalten, Befehle und Vorlagen (Vorlagen), Abnahme (Entscheidungen) | Status als `.pill-status` in `__side`. |
 | Kennzahl-Karten (Stufe B1) | `.stats.cadm-metrics` | Benutzer, Sekretariate, Diktierende | Ersetzt `.cadm-account-summary`. |
 | Kennzahl-Karten (Stufe B2) | `.cadm-metrics`, `.cadm-metric`, `__label`, `__value`, `__note` | Verarbeitung, Systemstatistik, Diktatverlauf «Erfassung im Zeitraum» | Direkt auf dem Seitenhintergrund, nie in einer Karte (DM-07). |
-| Panel als Karte, Suche im Kopf (Stufe B2) | `.panel.cadm-card.cadm-card--zones`, `.cadm-card__search`, zwei `.cadm-card__body` | Verarbeitung, Diktatverlauf, Import, Andere Dienste, Systemprotokoll | Das Panel behält oben und unten seinen Innenabstand. |
+| Panel als Karte, Suche im Kopf (Stufe B2) | `.panel.cadm-card.cadm-card--zones`, `.cadm-card__search`, zwei `.cadm-card__body` | Verarbeitung, Diktatverlauf, Import, Andere Dienste, Systemprotokoll | Wie jede Karte mit Zonen ohne eigenes Polster; Kopf, Körper und Fusszeile tragen den Innenabstand (gilt auch für Sprachprofile und Diktierende). |
 | Zeilen und Symbolknopf (Stufe B2) | `.cadm-row__main`, `.cadm-row__full`, `.cadm-icon-btn` (mindestens 44 px, Touch 48 px) | Importzuordnung, Geräte- und Stationszeilen, Protokolleinträge | Symbol aus `ICON_MAP.md`, `title` und `aria-label`; folgenreiche Aktionen bleiben beschriftet. |
 
 ## 6. Reiter-Inventar (Designschuld UI-FIX-01/-02/-08)
