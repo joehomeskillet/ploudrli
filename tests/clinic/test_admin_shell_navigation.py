@@ -53,7 +53,7 @@ def test_direct_call_of_every_route_opens_its_area_and_marks_one_page(live_serve
     base, _ids = live_server
     page, errors = _login(browser, base, ADMIN_EMAIL)
     page.set_viewport_size({"width": 1440, "height": 900})
-    assert len(PAGES) == 21
+    assert len(PAGES) == 22
     for entry in PAGES:
         _load(page, base, "/admin" + _hash(entry))
         current = _current(page)

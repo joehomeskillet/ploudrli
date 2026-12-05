@@ -286,6 +286,14 @@ const DIALOGS = {
       closeCleanup: shut, submitCleanup: main('submitCleanup'),
     }) };
   },
+  async 'device'() {
+    const { DEVICES_TEMPLATE } = await load('compose-devices-model.js');
+    return { template: pick(DEVICES_TEMPLATE), refs: ['dlg'], scope: () => ({
+      c: { state: Vue.reactive({ dialog: { type: 'label', title: 'Bezeichnung ändern', confirm: 'Bezeichnung speichern',
+             text: 'Der Name erscheint in der Liste. Die Zuordnung bleibt gleich.' }, labelDraft: 'Sprechzimmer Nord', formError: '', busy: false }),
+           closeDialog: shut, confirmDialog: main('confirmDialog') },
+    }) };
+  },
   async 'directory'() {
     const { DirectoryReview, LABELS } = await load('directory-ui.js');
     return { template: pick(DirectoryReview.template), refs: ['confirmDialog'], scope: () => ({
@@ -525,7 +533,7 @@ def _side_by_side(page, left: Path, right: Path, name: str) -> None:
 
 
 NAMES = ["opencloud", "assign", "archive", "correction-reload", "vocabulary-entry", "vocabulary-delete", "import-cleanup",
-         "directory", "finish", "live-draft", "metadata", "vocabulary-review", "case-context", "user-switch", "departure",
+         "device", "directory", "finish", "live-draft", "metadata", "vocabulary-review", "case-context", "user-switch", "departure",
          "categories-create", "categories-edit", "columns-create", "columns-edit", "regex-rule", "command",
          "template-upload", "template-assign", "import-assign", "import-enroll",
          "account-editor", "pool-create", "pool-detail", "author-pool-create"]
@@ -596,7 +604,7 @@ def test_focus_ring_and_escape(page, name):
 START_FOCUS = {
     "opencloud": "title", "assign": "field", "archive": "field", "correction-reload": "button:Weiter bearbeiten",
     "vocabulary-entry": "field", "vocabulary-delete": "button:Abbrechen", "import-cleanup": "button:Abbrechen",
-    "directory": None, "finish": None, "live-draft": "button:Abbrechen", "metadata": "field",
+    "device": "field", "directory": None, "finish": None, "live-draft": "button:Abbrechen", "metadata": "field",
     "vocabulary-review": "title", "case-context": "field", "user-switch": "button:Abbrechen", "departure": "button:Weiter bearbeiten",
     # Admin form dialogs (AWP-07): none discards or deletes on Enter, so each starts on its first field
     # (the command dialog has only its Cancel button here, because its editor is a separate component).

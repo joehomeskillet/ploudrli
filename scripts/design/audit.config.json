@@ -335,6 +335,33 @@
         }
       ]
     },
+    "diktiergeraete": {
+      "type": "static",
+      "file": "scripts/design/fixtures/diktiergeraete.html",
+      "scope": "[data-testid=clinic-devices-view]",
+      "readySelector": "[data-testid=clinic-devices-view]",
+      "viewports": ["desktop-1440", "phone-390"],
+      "inventory": [
+        {
+          "selector": "[data-testid=device-search]",
+          "kind": "field",
+          "appearance": "field",
+          "evidence": "Statische Prüfvorlage der Geräte-Liste (synthetische Zeilen); Suchfeld Bezeichnung, Person oder Seriennummer"
+        },
+        {
+          "selector": "[data-testid=device-refresh],[data-testid=device-deviations]",
+          "kind": "operation",
+          "appearance": "button",
+          "evidence": "Statische Prüfvorlage der Geräte-Liste; Aktualisieren und Nur Abweichungen sind sichtbare Aktionen"
+        },
+        {
+          "selector": "[data-testid=device-open]",
+          "kind": "navigation",
+          "appearance": "record-link",
+          "evidence": "Statische Prüfvorlage der Geräte-Liste; Bezeichnung öffnet das Gerät, flach ohne Kasten (DM-10)"
+        }
+      ]
+    },
     "login": {
       "type": "app",
       "page": "P20",
@@ -719,6 +746,20 @@
       ],
       "inventory": [
         {
+          "selector": ".clinic-player button",
+          "kind": "operation",
+          "appearance": "button",
+          "evidence": "P03: gemeinsame Bedienelemente bei verfügbarer Audiodatei",
+          "optional": true
+        },
+        {
+          "selector": ".clinic-player input[type=range]",
+          "kind": "field",
+          "appearance": "field",
+          "evidence": "P03: Positions- und Lautstärkeregler bei verfügbarer Audiodatei",
+          "optional": true
+        },
+        {
           "selector": "a.brand-link",
           "kind": "brand",
           "appearance": "brand",
@@ -771,6 +812,13 @@
       "readySelector": "[data-testid=actions]",
       "viewports": ["desktop-1440"],
       "inventory": [
+        {
+          "selector": ".clinic-player input[type=range]",
+          "kind": "field",
+          "appearance": "field",
+          "evidence": "P07: Positions- und Lautstärkeregler des gemeinsamen Players",
+          "optional": true
+        },
         {
           "selector": "button,summary,a.button",
           "kind": "operation",

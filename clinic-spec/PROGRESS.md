@@ -125,6 +125,7 @@ Die Pakete liefen ohne gemeinsamen vollen Suitenlauf. Wo keine Prüfung auf echt
 
 - Reviewbefunde zur Upload-Integrität auf `b1ff67e24`, drei als schwer eingestuft und mit lokalen Proben belegt: Ein wiederholter Abschluss vergleicht nur die gespeicherte Manifest-Angabe statt der Stücke; der Zusammenbau schreibt ersetzte Bytes und löscht die angenommene Prüfsumme; eine Aufnahme ohne Manifest wird vor dem Speichern um führende Bytes gekürzt. Eine Korrektur auf `fix/chunk-review-findings` ist hier nicht bewertet.
 - Laborlücken: echtes iPhone (M-Prüfungen), Philips-Geräte und Importagent am Gerät, Pedal und Mikrofone, Entra-Tenant, Windows-Domäne, KIS, Word und Writer, Referenzvergleich mit DNS Comfort, ASR-Qualität und Betrieb vor Ort.
+- Geräteverwaltung (DM-11): Die Owner-Entscheide vom 4. Dezember 2026 zu OQ-1 bis OQ-9 stehen im [Geräteplan](planning/device-management-plan.md); PIN und Aufnahmeverschlüsselung sind als [Scope-Abweichungen](planning/owner-scope-deviations.json) eingetragen, WG-IMP-009/010 bleiben `open`, ohne Produktänderung und ohne Gerätenachweis.
 - Weblücken: Die 13 WG bleiben `open`. Der AD-Abgleich braucht lesenden Zugriff auf eine Testdomäne, die Philips-Schreibwege brauchen einen geprüften Gerätevertrag, PAR-EXP-010 braucht eine ausdrückliche Entscheidung im Verhältnis zu OSD-Q-10 und OSD-Q-13.
 
 ### Fragen an den Owner

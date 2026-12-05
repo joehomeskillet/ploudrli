@@ -59,7 +59,8 @@ public class SessionTests
 
         Assert.DoesNotContain("claim", harness.Channel.Order);
         Assert.Equal(0, harness.Device.ApplyCalls);
-        Assert.Equal(["Falsches Gerät.", "Auftrag abgelaufen.", "Signatur ungültig."], harness.Channel.Results.Select(item => item.Detail).ToArray());
+        Assert.Equal(["Falsches Gerät.", "Auftrag abgelaufen.", "Signatur ungültig."], harness.Log);
+        Assert.Empty(harness.Channel.Results);
     }
 
     [Fact]
@@ -140,7 +141,7 @@ public class SessionTests
     }
 
     [Fact]
-    public async Task Open_import_transfer_blocks_a_write_and_encryption_password_is_not_logged()
+    public async Task Open_import_transfer_blocks_a_write_and_encryption_can_be_turned_off()
     {
         var blocked = Harness.Create(new OpenLock());
         const string payload = "{\"desired_revision\":1,\"settings\":{\"power_saving\":{\"standby_after_minutes\":10}}}";
@@ -151,15 +152,14 @@ public class SessionTests
         Assert.DoesNotContain("claim", blocked.Channel.Order);
         Assert.Equal(0, blocked.Device.ApplyCalls);
 
-        var harness = Harness.Create(settings: new DeviceSettings { EncryptionEnabled = false });
-        var secretPayload = "{\"desired_revision\":1,\"encryption_password\":\"" + Secret + "\",\"settings\":{\"recording_encryption\":{\"enabled\":true}}}";
-        harness.Channel.PayloadJson = secretPayload;
-        var secretJob = Support.Job(JobKinds.ApplySettings, secretPayload);
-        harness.Channel.Jobs = [secretJob];
+        var harness = Harness.Create(settings: new DeviceSettings { EncryptionEnabled = true });
+        const string off = "{\"desired_revision\":1,\"settings\":{\"recording_encryption\":{\"enabled\":false}}}";
+        harness.Channel.PayloadJson = off;
+        var offJob = Support.Job(JobKinds.ApplySettings, off);
+        harness.Channel.Jobs = [offJob];
         snapshot = await harness.Adapter.ReadStateAsync(harness.Device.Serial, CancellationToken.None);
-        Assert.Equal(JobOutcomes.Applied, await harness.Session.ExecuteAsync(snapshot, secretJob, Support.Now, CancellationToken.None));
-        Assert.True(harness.Device.SawEncryptionPassword);
-        Assert.True(harness.Device.Settings.EncryptionEnabled);
+        Assert.Equal(JobOutcomes.Applied, await harness.Session.ExecuteAsync(snapshot, offJob, Support.Now, CancellationToken.None));
+        Assert.False(harness.Device.Settings.EncryptionEnabled);
         Assert.DoesNotContain(Secret, harness.Device.Settings.Canonical(), StringComparison.Ordinal);
         Assert.DoesNotContain(Secret, string.Join('\n', harness.Log), StringComparison.Ordinal);
         Assert.DoesNotContain(Secret, harness.Channel.Results[0].Detail, StringComparison.Ordinal);
@@ -170,7 +170,7 @@ public class SessionTests
     {
         var harness = Harness.Create();
         harness.Device.Recordings.Add(new DeviceRecording { Name = "a.dss", Sha256 = new string('a', 64) });
-        var same = Firmware("1.0.0", [1, 2, 3, 4], stored: true);
+        var same = Firmware(harness, "1.0.0", [1, 2, 3, 4], stored: true);
         harness.Channel.PayloadJson = same;
         harness.Channel.Firmware = [1, 2, 3, 4];
         var sameJob = Support.Job(JobKinds.UpdateFirmware, same);
@@ -180,7 +180,7 @@ public class SessionTests
         Assert.DoesNotContain("firmware", harness.Channel.Order);
         Assert.Equal(0, harness.Device.FirmwareCalls);
 
-        var missing = Firmware("2.34", [1, 2, 3, 4], stored: false);
+        var missing = Firmware(harness, "2.34", [1, 2, 3, 4], stored: false);
         harness.Channel.PayloadJson = missing;
         var missingJob = Support.Job(JobKinds.UpdateFirmware, missing);
         harness.Channel.Jobs = [missingJob];
@@ -188,7 +188,7 @@ public class SessionTests
         Assert.Equal(JobOutcomes.Refused, await harness.Session.ExecuteAsync(snapshot, missingJob, Support.Now, CancellationToken.None));
         Assert.Equal(0, harness.Device.FirmwareCalls);
 
-        var bad = Firmware("2.34", [9, 9, 9, 9], stored: true);
+        var bad = Firmware(harness, "2.34", [9, 9, 9, 9], stored: true);
         harness.Channel.PayloadJson = bad;
         harness.Channel.Firmware = [1, 2, 3, 4];
         var badJob = Support.Job(JobKinds.UpdateFirmware, bad);
@@ -199,12 +199,12 @@ public class SessionTests
         Assert.Equal(0, harness.Device.FirmwareCalls);
     }
 
-    private static string Firmware(string version, byte[] bytes, bool stored)
+    // H5: the stored recordings come fresh from the write permit, not from the payload.
+    private static string Firmware(Harness harness, string version, byte[] bytes, bool stored)
     {
         var hash = CanonicalJson.Sha256Hex(bytes);
-        var recording = new string('a', 64);
-        return "{\"desired_revision\":1,\"package_id\":\"pkg-1\",\"recordings\":[{\"name\":\"a.dss\",\"sha256\":\""
-            + recording + "\",\"stored\":" + (stored ? "true" : "false") + "}],\"sha256\":\"" + hash
+        harness.Channel.PermitRecordings = stored ? [new StoredRecording("a.dss", new string('a', 64), true)] : [];
+        return "{\"desired_revision\":1,\"package_id\":\"pkg-1\",\"sha256\":\"" + hash
             + "\",\"size\":" + bytes.Length + ",\"version\":\"" + version + "\"}";
     }
 }

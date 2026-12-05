@@ -71,7 +71,7 @@ describe('Bereichsnavigation aus dem Register', () => {
         const navIds = ADMIN_NAV_GROUPS.flatMap((g) => g.ids);
         expect(new Set(navIds).size).toBe(navIds.length);
         expect(navIds.slice().sort()).toEqual(sourceIds().sort());
-        expect(navIds).toHaveLength(21);
+        expect(navIds).toHaveLength(22);
     });
 
     it('verwendet in templates/admin.html die Registerbeschriftungen als Navigationstext', () => {
@@ -101,13 +101,13 @@ describe('Suche nach Admin-Zielen', () => {
         expect(matchAdminTargets('Abnahme', visible).map((t) => t.id)).toEqual(['acceptance']);
         expect(matchAdminTargets('Verzeichnis', visible).map((t) => t.id)).toEqual(['directory']);
         expect(matchAdminTargets('Diktatverlauf und Statistik', visible).map((t) => t.id)).toEqual(['activity']);
-        expect(matchAdminTargets('Integrationen', visible).map((t) => t.id)).toEqual(['import', 'services']);
+        expect(matchAdminTargets('Integrationen', visible).map((t) => t.id)).toEqual(['import', 'devices', 'services']);
         expect(matchAdminTargets('Aktivität', visible).map((t) => t.id)).toEqual(['activity']);
         expect(matchAdminTargets('gerateimport', visible).map((t) => t.id)).toEqual(['import']);
     });
 
     it('liefert bei leerer Suche alle und bei unbekanntem Begriff keine Ziele', () => {
-        expect(matchAdminTargets('   ', visible)).toHaveLength(21);
+        expect(matchAdminTargets('   ', visible)).toHaveLength(22);
         expect(matchAdminTargets('Patientin Muster', visible)).toEqual([]);
     });
 

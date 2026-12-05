@@ -93,6 +93,8 @@ export const TEXT = Object.freeze({
     sendFailed: 'Vormerkung nicht bestätigt. Sie können es erneut versuchen.',
     firmware: 'Gerätesoftware',
     firmwareBlocked: 'Die Gerätesoftware kann hier nicht aktualisiert werden.',
+    firmwareOlderHint: 'Gerätesoftware ist älter als die Vorgabe. Bitte der IT melden – die Aktualisierung über Ploudrli folgt, sobald sie freigegeben ist.',
+    firmwareDevices: 'Zu den Diktiergeräten',
     firmwareFailed: 'Die Angaben zur Gerätesoftware konnten nicht geladen werden.',
     firmwareCatalog: 'Vorgesehene Versionen',
     firmwareCatalogEmpty: 'Keine Versionen hinterlegt.',
@@ -176,6 +178,25 @@ export function statusView(status) {
 
 function firmwareStatusView(status) {
     return badgeView(FIRMWARE_COMPARISON.get(status) ?? FIRMWARE_UNKNOWN);
+}
+
+/** Devices whose reported software is older than the catalog version. One source counts once. */
+export function countOlderDevices(reports) {
+    if (!Array.isArray(reports)) return 0;
+    const named = new Set();
+    let unnamed = 0;
+    for (const row of reports) {
+        if (!row || row.comparison_status !== 'older') continue;
+        const id = row.source_id;
+        if (id == null || String(id).trim() === '') unnamed += 1;
+        else named.add(String(id));
+    }
+    return named.size + unnamed;
+}
+
+export function olderDeviceLabel(count) {
+    if (!count) return '';
+    return count === 1 ? '1 Gerät betroffen.' : count + ' Geräte betroffen.';
 }
 
 export function completionView(source, revokedAt) {
@@ -667,6 +688,9 @@ export function createImportController(deps) {
             if (!state.loading && state.deviceCount === 0 && state.inventoryLoaded) return { kind: 'info', label: 'Keine Meldungen' };
             return { kind: 'warn', label: 'Status unbekannt' };
         },
+        get olderFirmwareCount() { return countOlderDevices(state.firmware && state.firmware.reports); },
+        get olderFirmwareLabel() { return olderDeviceLabel(this.olderFirmwareCount); },
+        get isAdmin() { return isImportAdmin(user); },
     };
 }
 
@@ -713,7 +737,8 @@ export const IMPORT_TEMPLATE = `
         </template>
       </template>
       <p v-if="c.state.canManageAgents" class="hint mt-3">Der Modellfilter ändert nur diese Ansicht. Welche Gerätetypen die Station überwacht, lässt sich hier nicht ändern.</p>
-      <p class="hint mt-3">Geräteeinstellungen sind hier nur lesbar. Autorenlisten, PIN, Verschlüsselung, Energiesparen und Firmware können hier nicht geändert werden.</p>
+      <p class="hint mt-3">Geräteeinstellungen sind hier nur lesbar. Autorenlisten, Verschlüsselung und Energiesparen ändern Sie auf der Seite Diktiergeräte. Die Gerätesoftware bleibt hier nur zum Lesen.</p>
+      <a class="button quiet" href="/admin#/diktiergeraete">Diktiergeräte öffnen</a>
     </section>
 
     <section v-if="c.state.canManageAgents || c.state.agentsError" class="panel" aria-labelledby="civ-agents">
@@ -908,6 +933,14 @@ export const IMPORT_TEMPLATE = `
 
     <section class="border-t border-ui-border pt-4" aria-labelledby="civ-firmware" data-testid="firmware-panel">
       <h2 id="civ-firmware">{{ c.text.firmware }}</h2>
+      <template v-if="c.olderFirmwareCount">
+        <p class="note warning" role="status" data-testid="firmware-older">
+          <strong data-testid="firmware-older-count">{{ c.olderFirmwareLabel }}</strong>
+          {{ c.text.firmwareOlderHint }}
+        </p>
+        <a v-if="c.isAdmin" class="button inline-flex min-h-12 items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-ui-text"
+           href="/admin#/diktiergeraete" data-testid="firmware-devices">{{ c.text.firmwareDevices }}</a>
+      </template>
       <p class="note warning" data-testid="firmware-blocked">{{ c.text.firmwareBlocked }}</p>
       <p v-if="c.state.loading" class="hint">{{ c.text.loading }}</p>
       <p v-if="c.state.firmwareError" class="note warning" role="alert">{{ c.state.firmwareError }}</p>

@@ -5,10 +5,10 @@
   "automatic_on_connect": true,
   "adapter": "simulator",
   "notes": [
-    "Der Client meldet den Ist-Zustand, sobald ein freigegebenes Gerät sichtbar wird, und überträgt danach einen offenen Auftrag. Sicherung vorher, Vergleich nachher, Abbruch bei Fehler.",
+    "Der Client meldet den Ist-Zustand. Eine bestätigte Gerätezuordnung und ein gebundener Arbeitsplatz erlauben die automatische Übertragung. Der Client sichert den Ist-Zustand, prüft die Schreibfreigabe und liest das Gerät danach erneut aus.",
     "PIN-Felder gibt es nicht. Ein Auftrag mit pin oder pin_lock wird abgelehnt und nichts wird geschrieben.",
     "payload_sha256 ist SHA-256 der kanonischen JSON-Form: Schlüssel sortiert, ohne Leerzeichen, UTF-8.",
-    "capabilities ist ein Objekt aus Wahrheitswerten, nicht eine Liste. pin_lock wird nicht gemeldet."
+    "capabilities ist ein Objekt aus Wahrheitswerten. Die Aufnahmeverschlüsselung lässt sich nur ausschalten. Die Signatur ist ein synthetischer Platzhalter."
   ],
   "endpoints": [
     {
@@ -40,9 +40,10 @@
             "station_id": "station-1",
             "device_type": "DPM8000",
             "serial": "SYNTH-07",
-            "payload_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "payload_sha256": "184cf046be7c4796906b5ccb154eef18647251c7f50874592d8c7d12609a9d12",
             "expires_at": "2026-12-04T12:01:00Z",
-            "signature": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            "signature": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "import_transfer_open": false
           }
         ]
       }
@@ -53,7 +54,7 @@
       "headers": { "Idempotency-Key": "00000000-0000-0000-0000-000000000001" },
       "request": {
         "serial": "SYNTH-07",
-        "observed_state_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        "observed_state_sha256": "f96d14b61a4bf40ea36bea33c3b633fb893d1dc4416b029d4ad8d33ab40998da"
       },
       "response": {
         "job_id": "job-1",
@@ -61,15 +62,23 @@
         "station_id": "station-1",
         "device_type": "DPM8000",
         "serial": "SYNTH-07",
-        "payload_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "payload_sha256": "184cf046be7c4796906b5ccb154eef18647251c7f50874592d8c7d12609a9d12",
         "expires_at": "2026-12-04T12:01:00Z",
         "signature": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-        "lease_until": "2026-12-04T12:06:00Z",
+        "import_transfer_open": false,
+        "lease_until": "2026-12-04T12:00:50Z",
+        "lease_id": "00000000-0000-0000-0000-000000000003",
         "payload": {
           "desired_revision": 1,
-          "settings": { "power_saving": { "standby_after_minutes": 5 } }
+          "settings": { "power_saving": { "standby_after_minutes": 10 } }
         }
       }
+    },
+    {
+      "method": "POST",
+      "path": "/jobs/job-1/write-permit",
+      "request": { "lease_id": "00000000-0000-0000-0000-000000000003" },
+      "response": { "lease_until": "2026-12-04T12:00:50Z", "import_transfer_open": false }
     },
     {
       "method": "POST",
@@ -78,10 +87,20 @@
       "request": {
         "outcome": "applied",
         "results": [{ "key": "power_saving", "status": "applied" }],
-        "before_state_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
-        "after_state_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "before_state_sha256": "f96d14b61a4bf40ea36bea33c3b633fb893d1dc4416b029d4ad8d33ab40998da",
+        "after_state_sha256": "cce08faf458006258dff99f8c368631dcaaf674355332a816aa874d1783c57b7",
+        "after_state": {
+          "adapter": "simulator",
+          "capabilities": { "author_list": true, "power_saving": true, "recording_encryption": true },
+          "device_type": "DPM8000",
+          "firmware_version": "1.0.0",
+          "pnp_instance_id_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "serial": "SYNTH-07",
+          "settings": { "power_saving": { "standby_after_minutes": 10 } }
+        },
         "firmware_version_after": "1.0.0",
-        "detail": "Übertragen."
+        "detail": "Übertragen.",
+        "lease_id": "00000000-0000-0000-0000-000000000003"
       },
       "response": { "status": "DONE" }
     },

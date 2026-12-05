@@ -3671,6 +3671,193 @@
       "contentInventoryKey": "import"
     },
     {
+      "id": "devices",
+      "route": "/admin#/diktiergeraete",
+      "label": "Diktiergeräte",
+      "title": "Diktiergeräte",
+      "groupId": "integrations",
+      "order": 15,
+      "blueprintId": "ABP-01",
+      "blueprintVersion": "1.0",
+      "componentRef": {
+        "path": "templates/admin.html",
+        "symbol": "clinic-devices-view"
+      },
+      "capabilityRef": {
+        "path": "templates/admin.html",
+        "anchor": "id: 'devices'",
+        "note": "UI-Verfügbarkeit aus vorhandenem Vertrag (/api/admin/clinic/devices); serverseitige Autorisierung je Ziel/Mutation bleibt in der Integration nachzuweisen."
+      },
+      "primaryAction": "none",
+      "saveBoundary": "Bezeichnung (PATCH Gerät), Zuordnung (PUT assignments) und Vorgabe (POST Profil mit PATCH Gerät beziehungsweise PUT Profil mit expected_revision) je getrennt nach Rückfrage. Kein Geräteauftrag und keine Übertragung aus dieser Oberfläche.",
+      "stateCoverage": {
+        "loading": {
+          "status": "not_run",
+          "evidence": null
+        },
+        "load-error": {
+          "status": "not_run",
+          "evidence": null
+        },
+        "access-denied": {
+          "status": "not_run",
+          "evidence": null
+        },
+        "read-only": {
+          "status": "not_run",
+          "evidence": null
+        },
+        "long-content": {
+          "status": "not_run",
+          "evidence": null
+        },
+        "keyboard": {
+          "status": "not_run",
+          "evidence": null
+        },
+        "data": {
+          "status": "not_run",
+          "evidence": null
+        },
+        "empty": {
+          "status": "not_run",
+          "evidence": null
+        },
+        "no-results": {
+          "status": "not_run",
+          "evidence": null
+        },
+        "busy": {
+          "status": "not_run",
+          "evidence": null
+        },
+        "device-label-clean": {
+          "status": "not_run",
+          "evidence": null,
+          "evidenceTask": "Bezeichnung eines Geräts ändern — Bestätigten Ausgangsstand anzeigen; kein vorgetäuschter Speicherbedarf."
+        },
+        "device-label-dirty": {
+          "status": "not_run",
+          "evidence": null,
+          "evidenceTask": "Bezeichnung eines Geräts ändern — Geänderten Entwurf und seine Speichergrenze anzeigen."
+        },
+        "device-label-invalid": {
+          "status": "not_run",
+          "evidence": null,
+          "evidenceTask": "Bezeichnung eines Geräts ändern — Vorhandene Pflichtfelder prüfen; ungültige Eingabe nicht senden."
+        },
+        "device-label-saving": {
+          "status": "not_run",
+          "evidence": null,
+          "evidenceTask": "Bezeichnung eines Geräts ändern — Ausstehenden Request anzeigen und Doppelauslösung verhindern."
+        },
+        "device-label-saved": {
+          "status": "not_run",
+          "evidence": null,
+          "evidenceTask": "Bezeichnung eines Geräts ändern — Erfolg erst nach bestätigter Antwort anzeigen."
+        },
+        "device-label-save-error": {
+          "status": "not_run",
+          "evidence": null,
+          "evidenceTask": "Bezeichnung eines Geräts ändern — Bestätigte Ablehnung prüfen; Entwurf erhalten, keine Erfolgsanzeige."
+        },
+        "device-label-save-unknown": {
+          "status": "not_run",
+          "evidence": null,
+          "evidenceTask": "Bezeichnung eines Geräts ändern — Verbindungsverlust nach Sendebeginn prüfen; Erfolg nicht behaupten."
+        },
+        "device-assignment-clean": {
+          "status": "not_run",
+          "evidence": null,
+          "evidenceTask": "Zuordnung eines Geräts speichern — Bestätigten Ausgangsstand anzeigen; kein vorgetäuschter Speicherbedarf."
+        },
+        "device-assignment-dirty": {
+          "status": "not_run",
+          "evidence": null,
+          "evidenceTask": "Zuordnung eines Geräts speichern — Geänderten Entwurf und seine Speichergrenze anzeigen."
+        },
+        "device-assignment-invalid": {
+          "status": "not_run",
+          "evidence": null,
+          "evidenceTask": "Zuordnung eines Geräts speichern — Vorhandene Pflichtfelder prüfen; ungültige Eingabe nicht senden."
+        },
+        "device-assignment-saving": {
+          "status": "not_run",
+          "evidence": null,
+          "evidenceTask": "Zuordnung eines Geräts speichern — Ausstehenden Request anzeigen und Doppelauslösung verhindern."
+        },
+        "device-assignment-saved": {
+          "status": "not_run",
+          "evidence": null,
+          "evidenceTask": "Zuordnung eines Geräts speichern — Erfolg erst nach bestätigter Antwort anzeigen."
+        },
+        "device-assignment-save-error": {
+          "status": "not_run",
+          "evidence": null,
+          "evidenceTask": "Zuordnung eines Geräts speichern — Bestätigte Ablehnung prüfen; Entwurf erhalten, keine Erfolgsanzeige."
+        },
+        "device-assignment-save-unknown": {
+          "status": "not_run",
+          "evidence": null,
+          "evidenceTask": "Zuordnung eines Geräts speichern — Verbindungsverlust nach Sendebeginn prüfen; Erfolg nicht behaupten."
+        },
+        "device-profile-clean": {
+          "status": "not_run",
+          "evidence": null,
+          "evidenceTask": "Vorgabe eines Geräts speichern — Bestätigten Ausgangsstand anzeigen; kein vorgetäuschter Speicherbedarf."
+        },
+        "device-profile-dirty": {
+          "status": "not_run",
+          "evidence": null,
+          "evidenceTask": "Vorgabe eines Geräts speichern — Geänderten Entwurf und seine Speichergrenze anzeigen."
+        },
+        "device-profile-invalid": {
+          "status": "not_run",
+          "evidence": null,
+          "evidenceTask": "Vorgabe eines Geräts speichern — Vorhandene Pflichtfelder prüfen; ungültige Eingabe nicht senden."
+        },
+        "device-profile-saving": {
+          "status": "not_run",
+          "evidence": null,
+          "evidenceTask": "Vorgabe eines Geräts speichern — Ausstehenden Request anzeigen und Doppelauslösung verhindern."
+        },
+        "device-profile-saved": {
+          "status": "not_run",
+          "evidence": null,
+          "evidenceTask": "Vorgabe eines Geräts speichern — Erfolg erst nach bestätigter Antwort anzeigen."
+        },
+        "device-profile-save-error": {
+          "status": "not_run",
+          "evidence": null,
+          "evidenceTask": "Vorgabe eines Geräts speichern — Bestätigte Ablehnung prüfen; Entwurf erhalten, keine Erfolgsanzeige."
+        },
+        "device-profile-save-unknown": {
+          "status": "not_run",
+          "evidence": null,
+          "evidenceTask": "Vorgabe eines Geräts speichern — Verbindungsverlust nach Sendebeginn prüfen; Erfolg nicht behaupten."
+        },
+        "device-profile-conflict": {
+          "status": "not_run",
+          "evidence": null,
+          "evidenceTask": "Vorgabe eines Geräts speichern — Vorhandene expected_revision erhalten; veralteten Stand nicht überschreiben."
+        }
+      },
+      "implementationStatus": "planned",
+      "featureInventory": [
+        "Geräteliste mit Suche und Filter «Nur Abweichungen»",
+        "Soll/Ist-Stand und Übertragungsstand je Gerät",
+        "Bezeichnung ändern",
+        "Zuordnung persönlich oder geteilt mit Personenwahl",
+        "Vorgabe: Name, Autorenkürzel, Standardkürzel, Energiesparen",
+        "Gerätesoftware lesend",
+        "Auftragsverlauf lesend",
+        "Nur-Lesen-Ansicht für Konten ohne Schreibrecht",
+        "Kein PIN- und kein Kennwortfeld, kein Auftragsstart"
+      ],
+      "contentInventoryRef": "ADMIN_PAGE_CONTENT.json",
+      "contentInventoryKey": "devices"
+    },
+    {
       "id": "services",
       "route": "/admin#/system/andere-dienste",
       "label": "Andere Dienste",
@@ -4290,6 +4477,16 @@
         "R-05"
       ],
       "note": "Gemeinsame Admin-Shell (ABP-00): sechs aufklappbare Bereiche in Registerreihenfolge, Suche über Admin-Ziele mit Synonymen, Kontextpfad, Seitenkopf-, Status- und Speicherleisten-Bausteine. Seiteninhalte sind nicht migriert; implementationStatus und stateCoverage bleiben unverändert (AWP-04 bis AWP-06)."
+    },
+    {
+      "package": "AWP-07",
+      "source": "fork/dev bedf9e194 (DM-05/05b)",
+      "basis": "f943a2a85269fc877cda3d261aa0aa392f357a33",
+      "items": [
+        "ADM-01",
+        "ADM-02"
+      ],
+      "note": "Seite «Diktiergeräte» aus dem Entwicklungsstand ins Register aufgenommen. Der frühere Bereich «Betrieb» ist in den sechs Bereichen aufgegangen; die Seite liegt neben dem Import unter «Integrationen». implementationStatus planned, alle Zustände not_run."
     }
   ],
   "additionalMounts": [
@@ -4345,6 +4542,12 @@
           "label": "Import",
           "target": "/admin#/import",
           "id": "import"
+        },
+        {
+          "hash": "#/verwaltung/diktiergeraete",
+          "label": "Diktiergeräte",
+          "target": "/admin#/diktiergeraete",
+          "id": "devices"
         },
         {
           "hash": "#/verwaltung/verarbeitung",

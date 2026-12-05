@@ -1,4 +1,4 @@
-"""P03 uses verified revision peaks as its only visible seek control."""
+"""P03 shows verified revision peaks alongside its independent seek control."""
 import os
 import re
 from pathlib import Path
@@ -28,6 +28,7 @@ def test_wave_transport_and_theme_use_actual_cut_revision(detail_server, width, 
             expect(panel.locator("audio")).to_be_hidden()
             assert not panel.locator("audio").evaluate("a => a.controls")
             expect(panel.locator("audio")).to_have_js_property("duration", 3)
+            expect(panel.locator("svg.p03-wave")).to_be_visible()
             assert ("GET", f"/api/clinic/v1/dictations/{did}/audio-revisions/{rev}/peaks") in calls
             heights = panel.locator("svg line").evaluate_all("nodes => nodes.map(n => n.y2.baseVal.value - n.y1.baseVal.value)")
             assert 5 < len(heights) <= 105 and len(set(heights)) > 4

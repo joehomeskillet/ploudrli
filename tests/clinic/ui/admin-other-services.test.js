@@ -189,7 +189,7 @@ describe('Andere Dienste admin page', () => {
         // Admin-Shell (AWP-03): «Andere Dienste» liegt im Bereich «Integrationen» neben dem Import.
         expect(adminSource).toContain('<admin-shell :targets="targets"');
         expect(shellSource).toContain("'clinic-admin-system-nav-' + d.id");
-        expect(shellSource).toContain("{ id: 'integrations', label: 'Integrationen', ids: ['import', 'services'] }");
+        expect(shellSource).toContain("{ id: 'integrations', label: 'Integrationen', ids: ['import', 'devices', 'services'] }");
         expect(adminSource).toContain("'opencloud_enabled'");
     });
 });

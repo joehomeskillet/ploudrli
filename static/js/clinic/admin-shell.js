@@ -14,7 +14,7 @@ export const ADMIN_NAV_GROUPS = Object.freeze([
     { id: 'workflow', label: 'Diktat & Workflow', ids: ['categories', 'regex', 'columns', 'acceptance'] },
     { id: 'language', label: 'Sprache & Vorlagen', ids: ['vocabulary', 'commands-templates', 'recording-templates', 'asr-profiles'] },
     { id: 'system', label: 'System & Verarbeitung', ids: ['jobs', 'settings', 'models', 'preferences'] },
-    { id: 'integrations', label: 'Integrationen', ids: ['import', 'services'] },
+    { id: 'integrations', label: 'Integrationen', ids: ['import', 'devices', 'services'] },
     { id: 'reports', label: 'Protokolle & Auswertungen', ids: ['stats', 'activity', 'audit'] },
 ].map((group) => Object.freeze({ ...group, ids: Object.freeze(group.ids) })));
 

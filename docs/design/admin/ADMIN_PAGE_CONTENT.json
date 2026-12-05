@@ -2217,6 +2217,100 @@
       "blueprintId": "ABP-04"
     },
     {
+      "id": "devices",
+      "registryId": "devices",
+      "title": "Diktiergeräte",
+      "subviews": [
+        {
+          "title": "Geräteliste",
+          "fields": [
+            "Suche nach Bezeichnung, Person oder Seriennummer"
+          ],
+          "columns": [
+            "Bezeichnung",
+            "Modell",
+            "Seriennummer",
+            "Person",
+            "Zuletzt gesehen",
+            "Soll/Ist",
+            "Übertragung"
+          ],
+          "actions": [
+            "Aktualisieren",
+            "Nur Abweichungen",
+            "Filter zurücksetzen",
+            "Gerät öffnen",
+            "Erneut laden"
+          ],
+          "saveBoundary": "Lesend.",
+          "notes": []
+        },
+        {
+          "title": "Zuordnung",
+          "fields": [
+            "Art",
+            "Person suchen",
+            "Person"
+          ],
+          "columns": [],
+          "actions": [
+            "Auswählen/Hinzufügen",
+            "Entfernen",
+            "Zuordnung speichern",
+            "Bezeichnung ändern",
+            "Zur Liste"
+          ],
+          "saveBoundary": "PUT /admin/clinic/devices/<id>/assignments; Bezeichnung getrennt per PATCH.",
+          "notes": [
+            "Die Zuordnung gibt keine zusätzlichen Rechte."
+          ]
+        },
+        {
+          "title": "Einstellungen",
+          "fields": [
+            "Name der Vorgabe",
+            "Autorenkürzel",
+            "Standardkürzel",
+            "Energiesparen"
+          ],
+          "columns": [],
+          "actions": [
+            "Vorgabe speichern"
+          ],
+          "saveBoundary": "Profil anlegen und verknüpfen oder PUT mit expected_revision.",
+          "notes": [
+            "Keine Übertragung aus dieser Oberfläche."
+          ]
+        },
+        {
+          "title": "Verlauf",
+          "fields": [],
+          "columns": [],
+          "actions": [],
+          "saveBoundary": "Lesend.",
+          "notes": []
+        }
+      ],
+      "sourceRefs": [
+        {
+          "path": "static/js/clinic/compose-devices.js",
+          "lines": "34–335",
+          "revision": "bedf9e194c2035286ac18d5428758ee3c5cb0e80"
+        },
+        {
+          "path": "static/js/clinic/compose-devices-model.js",
+          "lines": "191–377",
+          "revision": "bedf9e194c2035286ac18d5428758ee3c5cb0e80"
+        }
+      ],
+      "permissionHints": [
+        "Lesen und Ändern nach Serverentscheid von /api/admin/clinic/devices; read_only blendet Aktionen aus."
+      ],
+      "route": "/admin#/diktiergeraete",
+      "groupId": "integrations",
+      "blueprintId": "ABP-01"
+    },
+    {
       "id": "dienste",
       "route": "/admin#/system/andere-dienste",
       "title": "Andere Dienste",
@@ -2965,8 +3059,8 @@
       "blueprintId": "ABP-06"
     }
   ],
-  "pageCount": 21,
-  "subviewCount": 71,
+  "pageCount": 22,
+  "subviewCount": 75,
   "schemaNote": "Die ersten 15 Seiten beschreiben Aktionen und Speichergrenzen meist innerhalb der Unteransichten; die sechs Systemseiten enthalten zusätzlich präzise actions/saveBoundaries auf Seitenebene. sourceRefs beziehen sich ausschliesslich auf den gepinnten Quellstand.",
   "globalBoundaries": [
     "Die URL-Slugs bleiben unverändert. Neue Gruppierung der Navigation darf Funktionen nicht entfernen.",

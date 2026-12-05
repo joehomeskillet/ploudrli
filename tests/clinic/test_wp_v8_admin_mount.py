@@ -34,6 +34,7 @@ V8_PAGES = {
     "asr-profiles": ("Sprachprofile", "Sprachprofile"),
     "jobs": ("Verarbeitung", "Verarbeitung"),
     "import": ("Import", "Import"),
+    "devices": ("Diktiergeräte", "Diktiergeräte"),
     "activity": ("Diktatverlauf", "Diktatverlauf"),
 }
 
@@ -123,7 +124,7 @@ def test_render_always_carries_the_v8_modules(tmp_path, clinic):
     html = _render(tmp_path, clinic)["/admin"]
     assert 'id="clinic-admin-root"' in html
     for module in ("compose-admin-pools", "compose-authors", "compose-users", "compose-vocabulary",
-                   "compose-commands-templates", "compose-asr-profiles", "compose-import", "compose-jobs",
+                   "compose-commands-templates", "compose-asr-profiles", "compose-import", "compose-devices", "compose-jobs",
                    "compose-activity"):
         assert f"/static/js/clinic/{module}.js" in html, module
 
