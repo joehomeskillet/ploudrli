@@ -13,14 +13,15 @@ Rules:
   statistics accounts and every other user are refused, so none of them can
   give themselves clinical access.
 * Reading a grant list needs an active site or identity admin, or the user's
-  own id (identity-web contract, ``getClinicUserGrants``). A team lead may
-  also read, never change, the list of a person in the lead's own teams
-  (owner decision O-ADM-LEAD-PICKER, ``team_people``).
+  own id (identity-web contract, ``getClinicUserGrants``). Leading a team
+  gives no access to another person's list: its entries name pools and
+  accounts that may belong to other teams.
 * ``GET /identity/grant-people`` names the people a team lead may pick on the
-  team page: id and display name only, of the active accounts in the lead's
-  own teams. An active site admin gets every account. Anyone else is refused.
-  Like the other account and grant reads it writes no audit row: the audit log
-  records access to recordings and to the log itself (``src/services/audit.py``).
+  team page (owner decision O-ADM-LEAD-PICKER): id and display name only, of
+  the active accounts in the lead's own teams (``team_people``). An active site
+  admin gets every account. Anyone else is refused. Every list that is handed
+  out is audited (``clinic.team.people.read``): who, when and how many people,
+  never an id or a name from the list.
 * An action grant names its actions explicitly (no implicit "all actions").
   PUT sets the separate recipient_choice grant. Every change must send the
   revision it last read. A stale or replayed change gets 409.
@@ -51,6 +52,7 @@ from src.clinic.parity_dispatch import CommandProblem, _problem
 from src.clinic.worklist_entries import LEAD_ROLE
 from src.database import db
 from src.models import GroupMembership, User
+from src.services import audit
 
 logger = logging.getLogger(__name__)
 
@@ -233,6 +235,8 @@ class GrantsApi:
             query = query.filter(User.id.in_(ids))
         people = [{"id": user_id, "name": name} for user_id, name in query]
         people.sort(key=lambda person: ((person["name"] or "").casefold(), person["id"]))
+        audit.record('clinic.team.people.read', actor_kind='session', actor_user_id=actor.id,
+                     details={'count': len(people)})
         return jsonify(people=people)
 
     def _read(self, user_id: int):
@@ -240,7 +244,7 @@ class GrantsApi:
         if actor is None:
             return _problem("UNAUTHORIZED")
         if not (actor.id == user_id or _is_active_site_admin(db.session, actor)
-                or _is_active_identity_admin(actor) or user_id in team_people(actor.id)):
+                or _is_active_identity_admin(actor)):
             return _problem("FORBIDDEN")
         if db.session.get(User, user_id) is None:
             return _not_found()

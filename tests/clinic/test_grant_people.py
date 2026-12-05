@@ -1,13 +1,15 @@
 """Person picker for the team lead's Fachrechte page (owner decision O-ADM-LEAD-PICKER).
 
 GET /api/clinic/v1/identity/grant-people names the people of the lead's own teams with id and
-display name only; a site admin gets every account. A lead may read, never change, the grants of
-exactly these people. Synthetic users and pools in the shared clinic test database.
+display name only; a site admin gets every account. Every list handed out is audited with its size.
+Being listed does not open a person's grants to the lead: they name pools and accounts of other teams.
+Synthetic users and pools in the shared clinic test database.
 """
 
 from src.app import db
-from src.clinic import pools
-from src.models import GroupMembership
+from src.clinic import pools, recipient_defaults as rd
+from src.models import AuditEvent, GroupMembership
+from src.services import audit
 
 from test_pools import _suffix, _user, pool_db as pool_db  # noqa: F401
 from test_wp_grants_api import _account, _change, _login, _url, _writes, grants_app as grants_app  # noqa: F401
@@ -66,22 +68,71 @@ def test_lead_gets_only_id_and_name_of_active_people_in_own_teams(grants_app):
     assert listed == [{'id': user.id, 'name': user.name} for user in expected]
 
 
-def test_lead_reads_but_never_changes_grants_of_own_team_only(grants_app):
+def test_lead_reads_and_changes_no_grants_of_anyone_else(grants_app):
     admin, people, _ = _teams()
     pools.allow(people['typist'].id, 'own', actor_id=admin.id, actions=['export'])
     client, headers = _login(grants_app, people['lead'])
-    for key in ('typist', 'author'):
-        resp = client.get(_url(people[key]) + '?entries=1')
-        assert resp.status_code == 200, key
-        assert all('id' not in item for item in resp.json['items']), key
-    assert client.get(_url(people['typist'])).json['items'] == [
-        {'effect': 'allow', 'scope': 'own', 'actions': ['export']}]
-    for key in ('foreign_typist', 'foreign_author', 'idle_author', 'disabled_typist', 'disabled_author', 'plain'):
-        assert client.get(_url(people[key])).status_code == 403, key
+    for key in ('typist', 'author', 'foreign_typist', 'foreign_author', 'idle_author', 'disabled_typist',
+                'disabled_author', 'plain'):
+        for query in ('', '?entries=1'):
+            assert client.get(_url(people[key]) + query).status_code == 403, key
+    assert client.get(_url(people['lead'])).status_code == 200
     before = _writes()
     for key in ('typist', 'lead'):
         assert client.post(_url(people[key]), headers=headers, json=_change(rev=1)).status_code == 403, key
     assert _writes() == before
+
+
+def test_lead_learns_no_foreign_pool_or_account_from_a_team_members_grants(grants_app):
+    """Review finding B1: a team member's grants name a foreign pool, a foreign author and a bystander."""
+    admin, people, _ = _teams()
+    typist = people['typist']
+    foreign_pool = pools.create_author_pool(f'X-{_suffix()}', actor_id=admin.id)
+    pools.allow(typist.id, 'pool', actor_id=admin.id, pool_id=foreign_pool.id, actions=['view'])
+    pools.set_author_scope(typist.id, actor_id=admin.id, actions=['view'],
+                           explicit_users=[people['foreign_author'].id])
+    pools.set_author_scope(typist.id, actor_id=admin.id, actions=['view'], deny_user_ids=[people['plain'].id])
+    db.session.add(rd.ClinicRecipientChoiceGrant(user_id=typist.id, choice='open'))
+    db.session.commit()
+    # The data is there: the site admin reads it.
+    full = _login(grants_app, admin)[0].get(_url(typist)).get_data(as_text=True)
+    assert foreign_pool.id in full and 'author_ids' in full
+    client, _ = _login(grants_app, people['lead'])
+    for query in ('', '?entries=1'):
+        resp = client.get(_url(typist) + query)
+        assert (resp.status_code, resp.json['code']) == (403, 'FORBIDDEN')
+        assert not {'items', 'recipient_choice', 'revision', 'user_id'} & set(resp.json)
+        assert foreign_pool.id not in resp.get_data(as_text=True)
+    listed = client.get(PEOPLE).get_data(as_text=True)
+    assert foreign_pool.id not in listed
+    assert not {people['foreign_author'].id, people['plain'].id} & {
+        person['id'] for person in client.get(PEOPLE).json['people']}
+
+
+def _list_reads(actor):
+    assert audit.flush(timeout=15)
+    db.session.rollback()
+    return AuditEvent.query.filter_by(event='clinic.team.people.read', actor_user_id=actor.id).order_by(
+        AuditEvent.id).all()
+
+
+def test_every_people_list_handed_out_is_audited_without_its_content(grants_app):
+    admin, people, _ = _teams()
+    lead = people['lead']
+    client, _ = _login(grants_app, lead)
+    assert _list_reads(lead) == []
+    sizes = [len(client.get(PEOPLE).json['people']) for _ in range(2)]
+    rows = _list_reads(lead)
+    assert [row.details for row in rows] == [{'count': size} for size in sizes] == [{'count': 3}] * 2
+    for row in rows:
+        assert (row.event_group, row.actor_kind, row.outcome) == ('access', 'session', 'success')
+        assert row.created_at is not None
+        assert (row.target_user_id, row.group_id, row.recording_id) == (None, None, None)
+    size = len(_login(grants_app, admin)[0].get(PEOPLE).json['people'])
+    assert [row.details for row in _list_reads(admin)] == [{'count': size}]
+    # A refused request hands out no list and writes no such row.
+    assert _login(grants_app, people['typist'])[0].get(PEOPLE).status_code == 403
+    assert _list_reads(people['typist']) == []
 
 
 def test_people_list_refuses_everyone_but_leads_and_site_admins(grants_app):

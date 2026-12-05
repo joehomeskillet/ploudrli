@@ -49,7 +49,7 @@
                 {{ message }}
             </div>
         {% endfor %}
-        <div id="clinic-admin-root" data-mode="team" data-user-id="{{ current_user.id }}"></div>
+        <div id="clinic-admin-root" data-mode="team" data-user-id="{{ current_user.id }}" data-reads-team-grants="{{ 'true' if reads_team_grants else 'false' }}"></div>
     </main>
     <footer class="text-center py-4 text-xs text-[var(--text-light)] border-t border-[var(--border-primary)]">
         Ploudrli &copy; {{ now.year }}
@@ -71,10 +71,13 @@
         const root = document.getElementById('clinic-admin-root');
         const team = root.dataset.mode === 'team';
         const userId = Number(root.dataset.userId);
+        const readsTeamGrants = root.dataset.readsTeamGrants === 'true';
         const client = createClinicApiClient();
 
         // Grants are read per person: the panel starts on the viewer. The person list holds id and display name of
-        // the viewer's own teams only (O-ADM-LEAD-PICKER); the API decides who may read or change.
+        // the viewer's own teams only (O-ADM-LEAD-PICKER). A team lead reads no other person's grants, so none are
+        // requested; an identity admin among the leads may. The API decides who may read or change.
+        const mayRead = (id) => id === userId || readsTeamGrants;
         const GrantsHost = {
             name: 'ClinicGrantsHost',
             setup() {
@@ -112,9 +115,10 @@
                     status.value = 'ready';
                     search();
                 }
+                const withheld = computed(() => draft.value !== null && !mayRead(draft.value));
                 function open() {
                     const id = draft.value;
-                    panel.value = Number.isInteger(id) && id > 0
+                    panel.value = Number.isInteger(id) && id > 0 && mayRead(id)
                         ? markRaw(createGrantsComponent(window.Vue, client, { userId: id, canEdit: !team }))
                         : null;
                     shownId.value = panel.value ? id : null;
@@ -124,7 +128,7 @@
                     open();
                     load();
                 });
-                return { status, query, draft, choices, panel, key, shown, current, load, open };
+                return { status, query, draft, choices, panel, key, shown, current, withheld, readsTeamGrants, load, open };
             },
             template: `
 <div>
@@ -144,11 +148,12 @@
         <option v-for="person in choices" :key="person.id" :value="person.id" v-text="person.label"></option>
       </select>
     </div>
-    <button type="submit" class="btn btn--primary min-h-12" :disabled="draft === null">Fachrechte laden</button>
+    <button type="submit" class="btn btn--primary min-h-12" :disabled="draft === null || withheld">Fachrechte laden</button>
     <p v-if="!choices.length" class="cadm-hint" role="status">Keine passende Person gefunden.</p>
   </form>
-  <p class="t-meta mb-3" data-testid="clinic-grants-hint">Zur Auswahl stehen Sie selbst und die Personen Ihrer eigenen Teams. Ändern kann die Fachrechte nur die Administration.</p>
+  <p class="t-meta mb-3" data-testid="clinic-grants-hint">Zur Auswahl stehen Sie selbst und die Personen Ihrer eigenen Teams. <template v-if="!readsTeamGrants">Angezeigt werden nur Ihre eigenen Fachrechte. </template>Ändern macht die Administration.</p>
   <p v-if="shown && current" class="mb-3" role="status" data-testid="clinic-grants-shown" v-text="'Angezeigt werden die Fachrechte von: ' + shown"></p>
+  <p v-else-if="withheld" class="mb-3" role="status" data-testid="clinic-grants-withheld">Die Fachrechte dieser Person werden Ihnen nicht angezeigt. Ändern macht die Administration.</p>
   <p v-else-if="panel && draft !== null" class="mb-3" role="status" data-testid="clinic-grants-pending">Mit «Fachrechte laden» erscheinen die Fachrechte der gewählten Person.</p>
   <component :is="panel" v-if="panel" v-show="current" :key="key"></component>
 </div>`,

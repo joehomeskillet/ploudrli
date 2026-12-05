@@ -133,6 +133,11 @@ if "clinic_pool_admin" in app.blueprints:
                           headers={"X-CSRF-Token": csrf}, json={"name": "Forbidden rename"}),
         "admin_inventory": admin.get(prefix),
     }
+# Last, so no check above runs with the extra role: a lead who is also identity admin.
+with app.app_context():
+    db.session.get(identity.ClinicAccountPolicy, ids["lead"]).is_identity_admin = True
+    db.session.commit()
+pages["identity_lead"] = signed_in("lead").get(team_path)
 print("BODY:" + json.dumps({
     "ids": ids,
     "pages": {k: [r.status_code, r.location, r.get_data(as_text=True)] for k, r in pages.items()},
@@ -157,6 +162,13 @@ def _http_results(tmp_path: Path, clinic: bool) -> dict:
                           cwd=ROOT, env=_env(tmp_path, clinic), capture_output=True, text=True, timeout=300)
     assert done.returncode == 0 and "BODY:" in done.stdout, done.stderr[-3000:]
     return json.loads(done.stdout.split("BODY:", 1)[1])
+
+
+def test_team_page_offers_other_peoples_grants_only_to_an_identity_admin(http_results):
+    pages = http_results["pages"]
+    for name, reads in (("lead", "false"), ("identity_lead", "true")):
+        assert pages[name][0] == 200, name
+        assert f'data-reads-team-grants="{reads}"' in pages[name][2], name
 
 
 def _render(tmp_path: Path, clinic: bool) -> dict:
@@ -305,7 +317,7 @@ def test_team_admin_sees_only_authorised_panels_and_denied_state(live_server, br
     assert "Konten" in withheld and "Verzeichnisabgleich" in withheld
 
     # Own rights are readable (read-only). The person picker (O-ADM-LEAD-PICKER) offers the active people of the
-    # lead's own teams by name, never a disabled account or anyone outside them; their rights stay read-only.
+    # lead's own teams by name, never a disabled account or anyone outside them. It opens nobody else's rights.
     page.locator("[data-testid=clinic-panel-grants]").click()
     view = page.locator("[data-testid=clinic-view-grants]")
     view.get_by_text("Nur Lesezugriff").wait_for(state="visible", timeout=20000)
@@ -324,17 +336,26 @@ def test_team_admin_sees_only_authorised_panels_and_denied_state(live_server, br
     # Without a chosen person no rights stay on screen that could be read as the search result.
     expect(view.locator("#grants-title")).to_be_hidden()
     view.get_by_label("Person suchen").fill("")
+    requested = []
+    page.on("request", lambda request: requested.append(request.url))
     picker.select_option(str(member))
-    view.get_by_role("button", name="Fachrechte laden").click()
     # The synthetic accounts carry no display name; the picker then names them by account number.
-    expect(view.get_by_test_id("clinic-grants-shown")).to_contain_text(f"(Nr. {member})")
-    view.get_by_text("Keine Einträge").wait_for(state="visible", timeout=20000)
-    view.get_by_text("Nur Lesezugriff").wait_for(state="visible", timeout=20000)
+    expect(picker.locator("option:checked")).to_contain_text(f"(Nr. {member})")
+    expect(view.get_by_test_id("clinic-grants-withheld")).to_contain_text("Ändern macht die Administration.")
+    expect(view.get_by_role("button", name="Fachrechte laden")).to_be_disabled()
+    expect(view.locator("#grants-title")).to_be_hidden()
+    expect(view.get_by_test_id("clinic-grants-shown")).to_have_count(0)
     assert view.get_by_role("button", name="Speichern").count() == 0
-    # A person outside the lead's teams stays refused by the server.
-    for outsider in ("legacy_admin", "disabled_lead"):
-        status = page.evaluate(f"fetch('/api/clinic/v1/identity/users/{ids[outsider]}/grants').then(r => r.status)")
-        assert status == 403, outsider
+    assert not [url for url in requested if url.split("?")[0].endswith("/grants")], requested
+    # Back on the own name the own rights load again, read-only.
+    picker.select_option(str(ids["lead"]))
+    view.get_by_role("button", name="Fachrechte laden").click()
+    expect(view.get_by_test_id("clinic-grants-shown")).to_contain_text("(Sie)")
+    view.get_by_text("Nur Lesezugriff").wait_for(state="visible", timeout=20000)
+    # The server refuses everyone else, inside and outside the lead's teams.
+    for other in (member, ids["legacy_admin"], ids["disabled_lead"]):
+        status = page.evaluate(f"fetch('/api/clinic/v1/identity/users/{other}/grants').then(r => r.status)")
+        assert status == 403, other
     assert not js_errors, js_errors
 
 

@@ -4608,7 +4608,7 @@
           "groupId": "people",
           "blueprintId": "ABP-01",
           "component": "GrantsHost / createGrantsComponent",
-          "access": "Eigene Fachrechte und die der aktiven Personen in eigenen Teams lesbar (O-ADM-LEAD-PICKER), fremde Teams verweigert",
+          "access": "Eigene Fachrechte lesbar, fremde verweigert; Personenwahl nennt nur Anzeigenamen eigener Teams (O-ADM-LEAD-PICKER)",
           "primaryAction": "Fachrechte laden",
           "saveBoundary": "für die Teamleitung nur lesen",
           "preserved": "Fachrechte je Person; Personenwahl nach Anzeigename statt Benutzer-ID"
