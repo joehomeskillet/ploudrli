@@ -13,6 +13,7 @@ import io
 import json
 import socket
 import threading
+import time
 
 import pytest
 from wsproto import ConnectionType, WSConnection
@@ -93,6 +94,7 @@ class Speaches083:
     def __init__(self, mode="commit"):
         self.mode = mode
         self.updates, self.audio, self.commits = [], bytearray(), 0
+        self.appends = []
         self.session = json.loads(json.dumps(CREATED["session"]))
         self._listen = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self._listen.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -149,7 +151,9 @@ class Speaches083:
             return self._update(payload["session"], say)
         if kind == "input_audio_buffer.append":
             first = not self.audio
-            self.audio.extend(base64.b64decode(payload["audio"]))
+            chunk = base64.b64decode(payload["audio"])
+            self.appends.append(len(chunk))
+            self.audio.extend(chunk)
             if first and self.mode == "sections" and self.session["turn_detection"]["threshold"] < 1:
                 say(STARTED, STOPPED, _committed(SECTION), _created(SECTION))
             if first and self.mode == "open":
@@ -306,3 +310,22 @@ def test_browser_turn_is_saved_without_partial_text(world):  # noqa: F811
     assert _persisted(w)[2] == [TEXT]
     assert [u["session"]["turn_detection"] for u in w.peer.updates][0] is None
     assert w.peer.updates[1]["session"]["turn_detection"]["threshold"] == 1.0
+
+
+def test_browser_backlog_reaches_speaches_faster_than_real_time(world):  # noqa: F811
+    # Staging 2026-12-05: 10 s of 20 ms frames took 25.8 s to reach Speaches (one frame per 50 ms).
+    w = world
+    w.peer = Speaches083("commit")
+    frame = b"\x01\x00" * 480
+    with _wire(w) as wire:
+        assert wire.receive()["status"] == "ready"
+        started = time.monotonic()
+        for _ in range(500):
+            wire.send(frame)
+        wire.send("finish")
+        saved = wire.receive()
+        elapsed = time.monotonic() - started
+    assert saved["status"] == "server_saved", saved
+    assert elapsed < 10, elapsed
+    assert bytes(w.peer.audio) == frame * 500 and w.peer.commits == 1
+    assert max(w.peer.appends) <= transport._CHUNK_BYTES
