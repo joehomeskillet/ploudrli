@@ -91,7 +91,7 @@ def test_navigation_stays_in_place_across_dictation_views(live_server, width, he
                     page.get_by_role("button", name="Zurück zum Editor", exact=True)
                     if view == "detail" else back_to_worklist
                 )
-                expect(back.locator(".fa-arrow-left[aria-hidden=true]")).to_be_visible()
+                expect(back.locator("[data-clinic-icon=back][aria-hidden=true]")).to_be_visible()
                 for el, initial in zip((back, nav), start):
                     rect = el.bounding_box()
                     for axis in ("x", "y"):

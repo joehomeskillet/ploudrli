@@ -3,7 +3,7 @@
     <div class="modal-panel modal-panel--sm">
         <div class="modal-header">
             <h3 class="modal-title" v-text="t('modal.addSpeaker')"></h3>
-            <button @click="closeAddSpeakerModal" class="modal-close" :title="t('buttons.close')"><i class="fas fa-times"></i></button>
+            <button @click="closeAddSpeakerModal" class="modal-close" :title="t('buttons.close')"><i data-clinic-icon="close" aria-hidden="true"></i></button>
         </div>
         <div class="modal-body">
             <!-- "This is Me" checkbox -->
@@ -47,7 +47,7 @@
                                     <span v-if="suggestion.last_used" v-text="' • ' + t('speakerModal.lastUsed', { date: parseServerInstant(suggestion.last_used).toLocaleDateString(uiLocale()) })"></span>
                                 </div>
                             </div>
-                            <i class="fas fa-user text-[var(--text-muted)] ml-2"></i>
+                            <i class="text-[var(--text-muted)] ml-2" data-clinic-icon="person" aria-hidden="true"></i>
                         </div>
                     </div>
                 </div>

@@ -2,14 +2,14 @@ import { openCloudSave, nameError } from './opencloud-save.js';
 
 const RESULT = ['sending', 'saved', 'checking', 'unconfirmed'];
 const KINDS = {
-    personal: ['Persönliche Ablage', 'fa-user'],
-    project: ['Gemeinsame Ablage', 'fa-building'], clinic: ['Gemeinsame Ablage', 'fa-building'],
-    team: ['Gemeinsame Ablage', 'fa-users'], shared: ['Freigegeben', 'fa-share-nodes'],
-    share: ['Freigegeben', 'fa-share-nodes'], mountpoint: ['Freigegeben', 'fa-share-nodes'],
+    personal: ['Persönliche Ablage', 'personal-storage'],
+    project: ['Gemeinsame Ablage', 'shared-storage'], clinic: ['Gemeinsame Ablage', 'shared-storage'],
+    team: ['Gemeinsame Ablage', 'shared-storage'], shared: ['Freigegeben', 'shared'],
+    share: ['Freigegeben', 'shared'], mountpoint: ['Freigegeben', 'shared'],
 };
 const FORMATS = { docx: 'Word (.docx)', md: 'Markdown (.md)' };
 const kindLabel = value => Object.hasOwn(KINDS, value) ? KINDS[value][0] : '';
-const kindIcon = value => Object.hasOwn(KINDS, value) ? KINDS[value][1] : 'fa-folder';
+const kindIcon = value => Object.hasOwn(KINDS, value) ? KINDS[value][1] : 'folder';
 
 export const OpenCloudSaveDialog = {
     name: 'ClinicOpenCloudSaveDialog',
@@ -69,7 +69,7 @@ export const OpenCloudSaveDialog = {
         });
         const fileCaption = computed(() => FORMATS[s.savedFormat] || '');
         const markTone = computed(() => (s.page === 'saved' ? 'ok' : s.page === 'sending' ? 'busy' : 'warn'));
-        const markGlyph = computed(() => (s.page === 'saved' ? 'fa-circle-check' : s.page === 'sending' ? 'fa-file' : 'fa-circle-question'));
+        const markGlyph = computed(() => (s.page === 'saved' ? 'saved' : s.page === 'sending' ? 'sending' : 'unknown'));
         const shownName = computed(() => s.savedName || (s.page === 'sending' ? s.filename : ''));
         const shownPath = computed(() => s.savedPath || (s.page === 'sending' ? currentPath.value : ''));
         function rowNote(item) { return item.origin_label || (!s.here ? kindLabel(item.kind) : ''); }
@@ -119,10 +119,10 @@ export const OpenCloudSaveDialog = {
     template: `
 <dialog ref="dialog" class="clinic-dialog oc-save-dialog" :aria-labelledby="uid + '-title'" @cancel.prevent="close" data-testid="opencloud-dialog">
   <header class="clinic-dialog__head">
-    <span v-if="isResult" class="oc-mark" :data-tone="markTone" aria-hidden="true"><i class="oc-icon fa-solid" :class="markGlyph"></i></span>
+    <span v-if="isResult" class="oc-mark" :data-tone="markTone" aria-hidden="true"><i class="oc-icon" :data-clinic-icon="markGlyph"></i></span>
     <div class="clinic-dialog__titles"><h2 class="clinic-dialog__title" :id="uid + '-title'" ref="heading" tabindex="-1">{{ headingText }}</h2>
       <p v-if="subtitle" class="clinic-dialog__subtitle">{{ subtitle }}</p></div>
-    <button type="button" class="button clinic-dialog__close" :disabled="dismissLocked" aria-label="Dialog schliessen" @click="close"><i class="oc-icon fa-solid fa-xmark" aria-hidden="true"></i></button>
+    <button type="button" class="button clinic-dialog__close" :disabled="dismissLocked" aria-label="Dialog schliessen" @click="close"><i class="oc-icon" data-clinic-icon="close" aria-hidden="true"></i></button>
   </header>
   <div class="clinic-dialog__body">
     <template v-if="s.page === 'browse'">
@@ -136,9 +136,9 @@ export const OpenCloudSaveDialog = {
         <p v-else-if="!s.items.length" class="oc-empty">{{ emptyText }}</p>
         <ul v-else class="oc-save-list">
           <li v-for="item in s.items" :key="item.id"><button type="button" class="button oc-row" :disabled="s.busy" @click="move(() => c.navigate(item.id))">
-            <i class="oc-icon fa-solid" :class="s.here ? 'fa-folder' : kindIcon(item.kind)" aria-hidden="true"></i>
+            <i class="oc-icon" :data-clinic-icon="s.here ? 'folder' : kindIcon(item.kind)" aria-hidden="true"></i>
             <span class="oc-row-text"><span class="oc-row-name">{{ item.label }}</span><span v-if="rowNote(item)" class="oc-row-note">{{ rowNote(item) }}</span><span v-if="item.canWrite === false" class="oc-row-read">Nur lesen</span></span>
-            <i class="oc-icon oc-chevron fa-solid fa-chevron-right" aria-hidden="true"></i>
+            <i class="oc-icon oc-chevron" data-clinic-icon="open-folder" aria-hidden="true"></i>
           </button></li>
         </ul>
       </section>
@@ -154,7 +154,7 @@ export const OpenCloudSaveDialog = {
     </template>
     <section v-else-if="isResult" class="oc-result">
       <div class="oc-file">
-        <i class="oc-icon fa-regular fa-file-lines" aria-hidden="true"></i>
+        <i class="oc-icon" data-clinic-icon="document" aria-hidden="true"></i>
         <div><p v-if="shownName" class="oc-file-name">{{ shownName }}</p><p v-if="shownPath" class="oc-file-path">{{ shownPath }}</p>
           <p v-if="fileCaption || kindLabel(s.savedKind)" class="oc-file-path">{{ [fileCaption, kindLabel(s.savedKind)].filter(Boolean).join(' · ') }}</p></div>
       </div>
@@ -173,7 +173,7 @@ export const OpenCloudSaveDialog = {
     <div v-if="s.page === 'browse'" class="oc-target" aria-live="polite">
       <p class="oc-kicker">{{ s.here ? 'Kopie speichern in' : 'Speicherort' }}</p>
       <p :id="uid + '-target'" class="oc-target-name">{{ currentPath || 'Wählen Sie einen Arbeitsbereich.' }}</p>
-      <p v-if="kindLabel(s.targetKind)" class="oc-target-kind"><i class="oc-icon fa-solid" :class="kindIcon(s.targetKind)" aria-hidden="true"></i>{{ kindLabel(s.targetKind) }}</p>
+      <p v-if="kindLabel(s.targetKind)" class="oc-target-kind"><i class="oc-icon" :data-clinic-icon="kindIcon(s.targetKind)" aria-hidden="true"></i>{{ kindLabel(s.targetKind) }}</p>
       <p v-if="targetHint" :id="uid + '-rights'" class="oc-rights">{{ targetHint }}</p>
     </div>
     <div class="clinic-dialog__actions">

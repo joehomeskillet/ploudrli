@@ -263,7 +263,7 @@ describe('f1-04 context buttons under the summary show a short text', () => {
         ];
         pairs.forEach(([name, short], index) => {
             expect(buttons[index]).toContain(`:aria-label="${name}"`);
-            expect(buttons[index]).toMatch(new RegExp(`<UiIcon name="[a-z-]+" /><span>\\{\\{ ${short.replace('.', '\\.')} \\}\\}</span></button>$`));
+            expect(buttons[index]).toMatch(new RegExp(`<ClinicUiIcon name="[a-z-]+" /><span>\\{\\{ ${short.replace('.', '\\.')} \\}\\}</span></button>$`));
             const full = CORRECTION_TEXT[name.slice(5)];
             const visible = CORRECTION_TEXT[short.slice(5)];
             expect(full.startsWith(visible)).toBe(true);

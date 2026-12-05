@@ -8,7 +8,7 @@ import { DictationSummary } from './dictation-summary-ui.js';
 import { DictationDocument, saveTextFile } from './document-ui.js';
 import { createLeaseController } from './lease-ui.js';
 import { BACKGROUND_TRANSCRIPTION_HINT } from './recorder-phases-ui.js';
-import { isPrivateRecordingType, RECORDING_TYPES, RECORDING_TYPE_ICONS } from './recordings-ui.js';
+import { isPrivateRecordingType, RECORDING_TYPES, RECORDING_TYPE_ICON_KEYS } from './recordings-ui.js';
 import { postTranscription } from './repeat-transcription-ui.js';
 import { formatAudioDuration } from './worklist-ui.js';
 
@@ -156,7 +156,7 @@ export const PrivateRecordingView = {
             userId: props.currentUser.id, state });
         const type = V.computed(() => RECORDING_TYPES[state.detail?.recording_type]);
         const title = V.computed(() => state.detail?.private_title?.trim() || type.value || 'Private Aufnahme');
-        const icon = V.computed(() => RECORDING_TYPE_ICONS[state.detail?.recording_type]);
+        const icon = V.computed(() => RECORDING_TYPE_ICON_KEYS[state.detail?.recording_type]);
         const date = V.computed(() => formatRecordingTime(state.detail?.recording_time).text);
         const duration = V.computed(() => {
             const seconds = state.audio?.duration || state.detail?.duration_seconds;
@@ -179,16 +179,15 @@ export const PrivateRecordingView = {
     components: { ClinicPlayer, DictationDocument, DictationSummary },
     template: `
       <section class="v8-page space-y-4" aria-labelledby="private-recording-title" data-testid="clinic-private-recording">
-        <button class="button !min-h-12" type="button" @click="back()">← Zurück zu Aufnahmen</button>
+        <button class="button !min-h-12" type="button" @click="back()"><i data-clinic-icon="back" aria-hidden="true"></i> Zurück zu Aufnahmen</button>
         <header>
           <h1 id="private-recording-title" class="break-words">{{ title }}</h1>
           <div v-if="state.detail" class="flex flex-wrap gap-x-4 gap-y-1">
             <span class="inline-flex items-center gap-2">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"
-                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="icon" /></svg>
+              <svg class="ui-icon" :data-clinic-icon="icon" aria-hidden="true" focusable="false"></svg>
               {{ type }}
             </span>
-            <span><i class="fa-solid fa-lock" aria-hidden="true"></i> Nur für mich</span>
+            <span><i data-clinic-icon="private" aria-hidden="true"></i> Nur für mich</span>
             <button type="button" class="button !min-h-12" aria-haspopup="dialog" @click="$refs.access.showModal()">Wer hat Zugriff?</button>
             <dialog ref="access" class="clinic-dialog" aria-labelledby="private-access-title">
               <header class="clinic-dialog__head"><h2 id="private-access-title" class="clinic-dialog__title">Wer hat Zugriff?</h2></header>

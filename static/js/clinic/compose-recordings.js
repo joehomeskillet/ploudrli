@@ -32,14 +32,11 @@ export const RecordingTypeDetails = {
     template: `
       <template v-if="r.typeLabel">
         <span class="record-subtitle-item" data-testid="recording-type">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-            <path :d="r.typeIcon" />
-          </svg>
+          <svg :data-clinic-icon="r.typeIcon" aria-hidden="true" focusable="false"></svg>
           {{ r.typeLabel }}
         </span>
         <span class="record-subtitle-item" data-testid="recording-routing">
-          <i :class="r.isReport ? 'fa-regular fa-envelope' : 'fa-solid fa-lock'" aria-hidden="true"></i>
+          <i :data-clinic-icon="r.isReport ? 'send-to-office' : 'private'" aria-hidden="true"></i>
           {{ r.routingLabel }}
         </span>
       </template>`,
@@ -294,13 +291,13 @@ export const RecordingsView = {
             :aria-label="c.countLabel()" :title="c.countLabel()">{{ c.visibleRows().length }}</span>
     </div>
     <a href="/#/neu" data-testid="start-recording" class="button primary">
-      <i class="fa-solid fa-microphone" aria-hidden="true"></i>{{ t.startRecording }}
+      <i data-clinic-icon="new-recording" aria-hidden="true"></i>{{ t.startRecording }}
     </a>
   </div>
   <p v-if="c.state.startNotice" class="break-words" role="status" data-testid="start-selection-status">{{ c.state.startNotice }}</p>
   <button v-if="c.pendingLabel()" type="button" class="btn btn--ghost record-pending-shortcut"
           data-testid="pending-shortcut" aria-controls="crv-pending" @click="jumpToPending">
-    {{ c.pendingLabel() }} <i class="fa-solid fa-arrow-down" aria-hidden="true"></i>
+    {{ c.pendingLabel() }} <i data-clinic-icon="jump-down" aria-hidden="true"></i>
   </button>
   <dialog ref="trashDialog" id="crv-trash" class="clinic-dialog" aria-labelledby="crv-trash-title" :aria-busy="trashBusy"
           @cancel.prevent="!trashBusy && trashDialog.close()">
@@ -326,7 +323,7 @@ export const RecordingsView = {
     <div id="crv-role-filters" class="record-filter-grid">
       <label><span>{{ t.searchLabel }}</span>
         <span class="record-search-field">
-          <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+          <i data-clinic-icon="search" aria-hidden="true"></i>
           <input type="search" class="record-select" data-testid="filter-search" :placeholder="t.searchPlaceholder"
                  autocomplete="off" v-model="c.state.query">
         </span>
@@ -340,7 +337,7 @@ export const RecordingsView = {
       <div class="record-filter-field">
         <button type="button" class="record-select record-more-filters-btn" data-testid="more-filters-toggle"
                 aria-controls="crv-more-filters" aria-haspopup="dialog" @click="$refs.moreFilters.showModal()">
-          <i class="fa-solid fa-sliders" aria-hidden="true"></i>
+          <i data-clinic-icon="filter" aria-hidden="true"></i>
           <span>Weitere Filter</span>
           <span v-if="secondaryFilterCount()" class="num-circle" data-testid="more-filters-count"><span class="cl-sr-only">Aktive Kriterien: </span>{{ secondaryFilterCount() }}</span>
         </button>
@@ -391,7 +388,7 @@ export const RecordingsView = {
       <li v-for="chip in c.activeCriteria()" :key="chip.key">
         <button type="button" class="record-filter-chip" data-testid="remove-filter" :data-filter="chip.key"
                 :aria-label="chip.removeLabel" :title="chip.removeLabel" @click="removeChip(chip.key)">
-          <span>{{ chip.label }}</span><span class="cl-sr-only"> entfernen</span><i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          <span>{{ chip.label }}</span><span class="cl-sr-only"> entfernen</span><i data-clinic-icon="remove" aria-hidden="true"></i>
         </button>
       </li>
     </ul>
@@ -403,7 +400,7 @@ export const RecordingsView = {
       <span class="sort-label" data-testid="recordings-sort">{{ t.sortFixed }}</span>
       <button type="button" class="record-refresh" data-recordings-refresh :aria-label="t.refresh" :title="t.refresh"
               :aria-disabled="c.state.loading || c.state.loadingMore" @click="c.refresh()">
-        <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
+        <i data-clinic-icon="reload" aria-hidden="true"></i>
       </button>
     </div>
   </form>
@@ -428,11 +425,11 @@ export const RecordingsView = {
       <span class="record-duration">{{ t.duration }}</span>
     </div>
     <div v-if="c.state.loading && !c.state.loaded" class="record-empty" role="status" aria-live="polite" data-testid="loading-state">
-      <i class="fa-solid fa-spinner cl-spin" aria-hidden="true"></i>
+      <i class="cl-spin" data-clinic-icon="loading" aria-hidden="true"></i>
       <p>{{ t.loading }}</p>
     </div>
     <div v-else-if="empty()" class="record-empty" data-testid="empty-state">
-      <i class="fa-solid record-empty-icon" :class="c.hasFilters() || c.hasQuery() ? 'fa-magnifying-glass' : 'fa-microphone'" aria-hidden="true"></i>
+      <i class="record-empty-icon" :data-clinic-icon="c.hasFilters() || c.hasQuery() ? 'no-match' : 'empty'" aria-hidden="true"></i>
       <h2>{{ c.searchPartial() ? t.noMatchLoaded : (c.hasFilters() || c.hasQuery() ? t.noMatch : t.empty) }}</h2>
       <p :data-testid="c.searchPartial() ? 'search-hint' : null">{{ c.searchPartial() ? t.searchLoadedHint : (c.hasFilters() || c.hasQuery() ? t.noMatchHint : t.emptyHint) }}</p>
       <button v-if="c.canReset()" type="button" class="button quiet" data-testid="reset" @click="c.resetFilters()">{{ t.resetFilters }}</button>
@@ -460,7 +457,7 @@ export const RecordingsView = {
                 <span class="record-subtitle" :id="'crv-processing-' + r.key">
                   <RecordingTypeDetails :kind="r.recordingType" />
                   <span class="record-processing" :class="{ 'is-active': r.processingActive }">
-                    <i class="fa-regular" :class="r.processingActive ? 'fa-clock' : 'fa-file-lines'" aria-hidden="true"></i>
+                    <i :data-clinic-icon="r.processingIcon" aria-hidden="true"></i>
                     <span class="cl-sr-only">Spracherkennung: </span>
                     <span data-testid="recording-text-state">{{ r.processing || r.processingDetail || t.noText }}</span>
                     <span v-if="r.processingActive && r.processingDetail"
@@ -473,7 +470,7 @@ export const RecordingsView = {
               <span class="record-team" data-cell="pool">{{ r.isReport ? r.poolText : t.none }}</span>
               <span class="record-workflow" :id="'crv-workflow-' + r.key">
                 <span class="status record-status" data-testid="recording-status" :class="r.statusClass || 'neu'">
-                  <i class="fa-regular" :class="r.statusClass === 'erledigt' ? 'fa-circle-check' : 'fa-clock'" aria-hidden="true"></i>
+                  <i :data-clinic-icon="r.sendAttention ? 'warning' : !r.isReport ? 'private' : r.statusClass === 'erledigt' ? 'completed' : 'pending'" aria-hidden="true"></i>
                   <span class="cl-sr-only">Arbeitsstand: </span>
                   {{ r.sendAttention === 'unconfirmed' ? t.receiptOpen : r.sendAttention ? t.notSent : r.isReport ? r.status : t.privateRecording }}
                 </span>

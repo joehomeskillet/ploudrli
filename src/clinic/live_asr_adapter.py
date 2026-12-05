@@ -23,6 +23,7 @@ import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Set, Callable
+from urllib.parse import urlsplit
 
 import httpx
 from typing_extensions import TypedDict
@@ -207,10 +208,12 @@ class LiveAsrAdapter(BaseTranscriptionConnector):
         return capability in self.CAPABILITIES
 
     def health_check(self) -> bool:
-        """Check if the live ASR endpoint is reachable and configured."""
+        """Check if the live ASR server is reachable on its host-level /health."""
+        parts = urlsplit(self._base_url)
+        scheme = {'ws': 'http', 'wss': 'https'}.get(parts.scheme.lower(), parts.scheme)
         try:
             with httpx.Client(timeout=5.0, trust_env=False, follow_redirects=False) as client:
-                resp = client.get(f"{self._base_url}/health")
+                resp = client.get(f"{scheme}://{parts.netloc}/health")
                 if resp.status_code < 500:
                     return True
         except Exception as e:

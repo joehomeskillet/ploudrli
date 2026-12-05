@@ -6,14 +6,14 @@
    open below the actions, inside the card, so nothing beside them moves. #}
 <div class="notice" :class="'notice--' + (processedTranscription.error.level || 'danger')"
      :data-notice-level="processedTranscription.error.level || 'danger'">
-    <div class="notice__icon"><i :class="['fas', processedTranscription.error.icon]"></i></div>
+    <div class="notice__icon"><i :data-clinic-icon="processedTranscription.error.level === 'warning' ? 'warning' : 'error'" aria-hidden="true"></i></div>
     <div class="notice__body">
         <h3 class="notice__title">${processedTranscription.error.title}</h3>
         <p class="notice__message">${processedTranscription.error.message}</p>
         <p v-if="processedTranscription.error.guidance" class="notice__hint">${processedTranscription.error.guidance}</p>
         <div v-if="selectedRecording.can_edit !== false" class="notice__actions">
             <button class="btn btn--primary" @click="reprocessTranscription(selectedRecording.id)">
-                <i class="fas fa-redo-alt"></i>
+                <i data-clinic-icon="retry" aria-hidden="true"></i>
                 <span v-text="t('buttons.reprocessTranscription')"></span>
             </button>
         </div>
@@ -24,7 +24,7 @@
                 <button class="btn btn--quiet btn--icon btn--sm notice__copy"
                         @click="copyMessage(processedTranscription.error.technical, $event)"
                         :title="t('buttons.copyToClipboard')" :aria-label="t('buttons.copyToClipboard')">
-                    <i class="fas fa-copy"></i>
+                    <i data-clinic-icon="copy" aria-hidden="true"></i>
                 </button>
             </div>
         </details>

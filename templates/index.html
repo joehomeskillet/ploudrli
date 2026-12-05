@@ -137,13 +137,13 @@
                 <button v-if="recorderOnly && currentView === 'clinic-recording'" type="button" class="button recorder-home-button"
                         aria-label="Aufnahmen – Zu meinen offenen Aufnahmen" title="Zu meinen offenen Aufnahmen"
                         :disabled="clinicRecorderBusy" @click="recorderOnlyHome()">
-                    <i class="fas fa-arrow-left" aria-hidden="true"></i>
+                    <i data-clinic-icon="back" aria-hidden="true"></i>
                     <span>Aufnahmen</span>
                 </button>
                 <span class="topspacer"></span>
                 <details class="v6-admin" data-close-outside>
                     <summary class="!min-h-12 !min-w-12" aria-label="Benutzermenü">
-                        <i class="fas fa-user" aria-hidden="true"></i>
+                        <i data-clinic-icon="show-account-menu" aria-hidden="true"></i>
                     </summary>
                     <div class="v6-menu">
                         <form method="POST" action="/logout">
@@ -302,7 +302,7 @@
                 {% macro dictation_chrome(back_id, close, show_tabs='true') -%}
                 <div class="dictation-chrome v8-chrome"{% if back_id == 'clinic-dictation-back' %} id="clinic-dictation-chrome"{% endif %}>
                     <button type="button" class="button" data-testid="{{ back_id }}" @click="{{ close }}()">
-                        <i class="fas fa-arrow-left" aria-hidden="true"></i>
+                        <i data-clinic-icon="back" aria-hidden="true"></i>
                         <span data-testid="{{ 'close' if back_id == 'clinic-correction-back' else 'clinic-dictation-back-label' }}" v-text="clinicDetailsOverEditor ? 'Zurück zum Editor' : clinicOrigin === 'clinic-live' ? 'Zurück zum Live-Diktat' : clinicOrigin === 'clinic-recordings' ? 'Zurück zu Aufnahmen' : 'Zurück zur Arbeitsliste'"></span>
                     </button>
                     <nav v-if="{{ show_tabs }}" aria-label="Diktat" data-testid="clinic-dictation-nav" class="record-tabs">
@@ -431,7 +431,7 @@
                      :class="{cadm: ['clinic-admin-pools', 'clinic-admin-authors', 'clinic-admin-users', 'clinic-admin-asr'].includes(clinicAdminView.view)}"
                      class="flex-1 overflow-y-auto content v8-page">
                     <div class="breadcrumb" data-testid="clinic-admin-breadcrumb">
-                        <a href="#/aufnahmen" @click.prevent="goClinicView('clinic-recordings')">Ploudrli</a><span>›</span><span>Verwaltung</span><span>›</span><span v-text="clinicAdminView.label"></span>
+                        <a href="#/aufnahmen" @click.prevent="goClinicView('clinic-recordings')">Ploudrli</a><i data-clinic-icon="breadcrumb" aria-hidden="true"></i><span>Verwaltung</span><i data-clinic-icon="breadcrumb" aria-hidden="true"></i><span v-text="clinicAdminView.label"></span>
                     </div>
                     <p v-if="clinicAdminAccess === null" role="status" aria-live="polite" data-testid="clinic-admin-probing">Berechtigungen werden geprüft …</p>
                     <div v-else-if="!clinicAdminAllowed(clinicAdminView)" role="alert" class="note warning" data-testid="clinic-admin-denied">
