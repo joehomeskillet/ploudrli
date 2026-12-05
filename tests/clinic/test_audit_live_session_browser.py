@@ -348,18 +348,15 @@ def test_mounted_capture_renders_live_results_and_leaves_no_browser_copy() -> No
             assert commands[-1]['payload']['last_sequence'] == 3
             assert page.evaluate('window.inputs.every(x => x.track.readyState === "ended")')
             assert begins and wire_frames and receipts == [1, 2, 3]
+            # Owner F1 (2026-12-05): without proposals no window appears after «Beenden».
             review = page.get_by_test_id('session-vocabulary-review')
-            expect(review).to_be_visible()
-            expect(review.get_by_test_id('session-review-empty')).to_be_visible()
-            expect(view.get_by_role('button', name='Starten')).to_be_disabled()
+            expect(view.get_by_role('button', name='Starten')).to_be_focused()
+            expect(review).to_have_count(0)
             for width, height in VIEWPORTS:
                 page.set_viewport_size({'width': width, 'height': height})
                 for theme in ('light', 'dark'):
                     _theme(page, theme)
-                    page.screenshot(path=str(ART / f'live-review-empty-{width}x{height}-{theme}.png'))
-            review.get_by_test_id('session-review-close').click()
-            expect(review).not_to_be_visible()
-            expect(view.get_by_role('button', name='Starten')).to_be_focused()
+                    page.screenshot(path=str(ART / f'live-stopped-no-review-{width}x{height}-{theme}.png'))
             review_items.append({'id': 'synthetic-word', 'written_form': 'Testwort', 'revision': 1,
                                  'resource_type': 'vocabulary', 'operation': 'ADD', 'status': 'PENDING'})
             view.get_by_role('button', name='Starten').click()

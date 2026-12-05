@@ -9,6 +9,7 @@ Die Zuordnung liegt in `static/css/clinic-icons.css`. Vue und Jinja verwenden di
 - «Neue Aufnahme», «Aufnahme starten» und «Abspielen» erhalten eigene Symbole. Aufnahme und Wiedergabe haben jeweils eigene Pausensymbole.
 - Uhrzeit, laufende Verarbeitung und offener Arbeitsstand sind getrennt. Speicherung, erfolgreicher technischer Abschluss und «Erledigt» verwenden eigene Symbole.
 - Gemeinsame Ablagen verwenden für Klinik, Projekt und Team dasselbe Symbol. Bericht, Zugriff «Nur für mich» und Weiterleitung ans Sekretariat bleiben unterscheidbar.
+- Die Fahne bedeutet nur «Prüfmarke einfügen». Der Knopf «Prüfmarken» öffnet einen Bereich und trägt nur Text (Owner-Entscheid F4, 5.12.2026).
 - «Aktualisieren», «Erneut versuchen», «Filter zurücksetzen» und «Playerposition zurücksetzen» verwenden eigene Symbole. Schliessen, Entfernen und Löschen sind getrennt.
 
 ## Strukturzeichen und Marken
@@ -25,7 +26,7 @@ Die Zuordnung liegt in `static/css/clinic-icons.css`. Vue und Jinja verwenden di
 | --- | --- | --- |
 | `account` | `circle-user-round` | Konto |
 | `add` | `plus` | Hinzufügen |
-| `add-marker` | `flag-triangle-right` | Marke setzen |
+| `add-marker` | `flag-triangle-right` | Prüfmarke einfügen |
 | `administration` | `shield-ellipsis` | Verwaltung |
 | `align-left` | `align-left` | Text links ausrichten |
 | `announcement` | `megaphone` | Mitteilung |
@@ -105,7 +106,6 @@ Die Zuordnung liegt in `static/css/clinic-icons.css`. Vue und Jinja verwenden di
 | `lower-case` | `case-lower` | Kleinbuchstaben |
 | `manage-team` | `user-cog` | Team verwalten |
 | `markdown` | `file-code` | Markdown-Datei |
-| `marks` | `flag` | Marken anzeigen |
 | `meeting` | `presentation` | Sitzung |
 | `menu` | `menu` | Menü öffnen |
 | `merge` | `git-merge` | Zusammenführen |

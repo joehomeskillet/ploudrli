@@ -2526,7 +2526,7 @@ export const CorrectionBody = {
         </span>
         <span class="tool-wrap" v-tip="{ label: TEXT.ctxMarks }">
           <button type="button" class="icon-button" :style="FOCUS" :disabled="!ready" :aria-label="TEXT.ctxMarks" :aria-expanded="String(drawer === 'marks')"
-                  aria-haspopup="dialog" aria-controls="ccv-drawer" data-context-toggle="marks" @click="toggleDrawer('marks', $event.currentTarget)"><ClinicUiIcon name="marks" /><span>{{ TEXT.ctxMarksShort }}</span></button>
+                  aria-haspopup="dialog" aria-controls="ccv-drawer" data-context-toggle="marks" @click="toggleDrawer('marks', $event.currentTarget)"><span>{{ TEXT.ctxMarksShort }}</span></button>
         </span>
         <span class="tool-wrap" v-tip="{ label: TEXT.ctxOptions }">
           <button type="button" class="icon-button" :style="FOCUS" :disabled="!ready" :aria-label="TEXT.ctxOptions" :aria-expanded="String(drawer === 'options')"
