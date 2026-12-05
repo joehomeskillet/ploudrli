@@ -477,6 +477,9 @@ def test_finish_binding_opens_the_dialog_for_the_focused_editor(browser: Browser
         expect(no_output).to_be_disabled()
         expect(choose_output).to_be_disabled()
         _shoot(page, "finish-dialog")
+        # The phone shots switch to recorder-only, which closes the dialog. The app reopens it only after
+        # the desktop width is applied, so wait for that before cancelling; otherwise it reopens later.
+        expect(dialog).to_be_visible()
         _dialog_closed(page)
         assert path + "/releases" not in releases
 
