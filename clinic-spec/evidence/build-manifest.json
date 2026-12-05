@@ -1727,6 +1727,11 @@
       "sha256": "1907ccd190a58a9141a4bd09ff84f674482aaa96958e682a3dc85782b634a1b6"
     },
     {
+      "path": "planning/next-steps-2026-12-05.md",
+      "bytes": 11811,
+      "sha256": "01d60c6026e6915661291970366d771ae3463c22abcb5b2c4418ae8e8399b35c"
+    },
+    {
       "path": "planning/opencloud-wps.json",
       "bytes": 38750,
       "sha256": "5c9285c7dbc268d8c0ec11bfa656c67f2d2f939dbc14f891d246544346e2ea83"
