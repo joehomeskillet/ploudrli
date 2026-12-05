@@ -169,7 +169,7 @@ def _open_editor(page, base, did):
 
 
 def _cut(page, editor, base, did):
-    editor.get_by_role("button", name="Diktatdetails und Wiedergabeoptionen", exact=True).click()
+    editor.get_by_role("button", name="Wiedergabeoptionen und Audio", exact=True).click()
     drawer = editor.get_by_test_id("context-drawer")
     expect(drawer).to_have_attribute("data-open", "true")
     drawer.get_by_role("button", name="Audio bearbeiten", exact=True).click()

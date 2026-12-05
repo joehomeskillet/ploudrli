@@ -55,7 +55,7 @@ def test_dark_worklist_filter(browser, live_server, width, height):
         page.add_init_script("localStorage.setItem('darkMode', 'true')")
         page.goto(base + "/#/arbeitsliste")
         page.reload()
-        page.get_by_role("button", name="Erweiterte Filter").click()
+        page.get_by_role("button", name="Weitere Filter").click()
         name = page.get_by_label("Name des Filters")
         expect(name).to_be_visible()
         expect(name).to_have_css("font-size", "14px")

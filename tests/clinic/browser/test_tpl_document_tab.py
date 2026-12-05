@@ -215,9 +215,12 @@ def test_private_owner_downloads_markdown_and_word(browser, document_base, state
         expect(view.get_by_role("tablist")).to_have_count(0)
         expect(view.get_by_role("heading", name="Text", exact=True)).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
         text_download = view.get_by_test_id("private-text-download")
-        expect(text_download).to_have_class(re.compile(r"\bprimary\b"))
         doc = view.get_by_test_id("dictation-document")
         expect(doc.get_by_role("heading", name="Word-Dokument «Sitzung»", exact=True)).to_be_visible()
+        # ICON-02 (DM-06): before a document exists, only the document card carries the filled action.
+        expect(text_download).not_to_have_class(re.compile(r"\bprimary\b"))
+        expect(view.locator("button.primary:visible")).to_have_count(1)
+        expect(doc.locator("button.primary:visible")).to_have_count(1)
         _fill_and_save(page, SESSION_TEXT, 1)
         # DD-11: editing the saved document is primary, while downloads remain secondary.
         expect(text_download).not_to_have_class(re.compile(r"\bprimary\b"))

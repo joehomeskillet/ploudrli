@@ -682,7 +682,7 @@ const DetailBody = {
         <p v-if="c.canDownloadOriginal() && c.downloadNotice.value" class="hint" role="status"
            data-testid="original-download-notice">{{ c.downloadNotice.value }}</p>
       </div>
-      <span class="status" :class="tone(c.header().axes)">{{ axisText(c.header().axes) }}</span>
+      <span class="status" :class="tone(c.header().axes)"><i :data-clinic-icon="tone(c.header().axes) === 'erledigt' ? 'completed' : 'pending'" aria-hidden="true"></i>{{ axisText(c.header().axes) }}</span>
     </header>
 
     <section v-if="status === 'ready'" class="record-player" :aria-label="TEXT.listen" data-testid="detail-playback">

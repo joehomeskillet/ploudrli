@@ -254,7 +254,7 @@ describe('worklist filters ui: grouped filters and active criteria (DM-11)', () 
         expect(t).toContain('role="group" :aria-label="labels.directGroup"');
         for (const part of ['id="wf-search"', '<slot name="status">', 'id="wf-select"', 'data-testid="filter-toggle"', 'id="wf-editor"']) expect(t).toContain(part);
         expect(t.indexOf('id="wf-editor"')).toBeGreaterThan(t.indexOf('data-testid="active-filters"'));
-        expect(LABELS.filter).toBe('Erweiterte Filter');
+        expect(LABELS.filter).toBe('Weitere Filter');
         expect(t).toContain('class="clinic-dialog clinic-dialog--wide"');
     });
 
@@ -300,7 +300,7 @@ describe('worklist filters ui: grouped filters and active criteria (DM-11)', () 
         expect(focus).toHaveBeenCalledTimes(2);
     });
 
-    it('unifies Erweiterte Filter without Filterregeln and guides missing name or condition on Save (f2-01/f2-04)', async () => {
+    it('unifies Weitere Filter without Filterregeln and guides missing name or condition on Save (f2-01/f2-04)', async () => {
         expect(t).not.toContain('Filterregeln');
         expect(t).toContain('{{ labels.filter }}');
         expect(t).toContain('data-testid="wf-name-error"');
