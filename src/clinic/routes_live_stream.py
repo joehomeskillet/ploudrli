@@ -3,6 +3,8 @@
 Offer ``clinic-live-v1`` and the Flask CSRF token as subprotocols. After the
 upgrade, send {client_id, generation, after_sequence}, wait for ``ready``,
 send mono PCM16LE frames at 24 kHz and end with the text message ``finish``.
+``ready`` names ``turn_timeout_seconds`` (CLINIC_LIVE_TURN_TIMEOUT_SECONDS):
+the server answers each turn within that time, with the phrase or an error.
 Only ``server_saved`` advances the checkpoint. After a lost reply, use resume
 and its stored events before opening another turn.
 """
@@ -11,6 +13,8 @@ from __future__ import annotations
 
 import binascii
 import json
+import logging
+import os
 import socket
 import wave
 from base64 import b64decode
@@ -43,7 +47,29 @@ PROTOCOL = "clinic-live-v1"
 RATE = 24_000
 FRAME_BYTES = RATE * 2 // 10
 MAX_AUDIO_SECONDS = 30
-TURN_TIMEOUT = 45
+# Seconds from the start of a turn to the saved phrase or the error. Staging on CPU (2026-12-05,
+# heavy host load): up to 20 s of capture (browser limit), 18.3 s recognition and 9.9 s for loading
+# the model after a restart, about 49 s in total. A browser that goes silent is only stopped by this
+# deadline, and T-081 ends the stream of a revoked account within 60 s: at most 58 s.
+TURN_TIMEOUT_DEFAULT = 55
+TURN_TIMEOUT_LIMITS = (30, 58)
+
+logger = logging.getLogger(__name__)
+
+
+def _turn_timeout() -> int:
+    raw = os.environ.get("CLINIC_LIVE_TURN_TIMEOUT_SECONDS", "").strip()
+    if not raw:
+        return TURN_TIMEOUT_DEFAULT
+    low, high = TURN_TIMEOUT_LIMITS
+    if raw.isascii() and raw.isdigit() and low <= int(raw) <= high:
+        return int(raw)
+    logger.warning("CLINIC_LIVE_TURN_TIMEOUT_SECONDS=%r is not a whole number from %d to %d; using %d s",
+                   raw, low, high, TURN_TIMEOUT_DEFAULT)
+    return TURN_TIMEOUT_DEFAULT
+
+
+TURN_TIMEOUT = _turn_timeout()
 
 
 def stream_csrf() -> str | None:
@@ -134,7 +160,7 @@ class BrowserTurn:
             if not self.audio:
                 self.check()
                 self.emit("ready", **self.position, sample_rate=RATE, max_frame_bytes=FRAME_BYTES,
-                          max_audio_seconds=MAX_AUDIO_SECONDS)
+                          max_audio_seconds=MAX_AUDIO_SECONDS, turn_timeout_seconds=TURN_TIMEOUT)
             chunk = self.next_message()
             if chunk == "finish" and len(self.audio) >= FRAME_BYTES:
                 self.finished = True

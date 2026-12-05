@@ -372,6 +372,29 @@ def test_timeout_closes_the_turn_without_a_receipt(world, monkeypatch):
     assert _persisted(w) == ((0, 0), [], [])
 
 
+def test_ready_names_the_turn_time_the_server_keeps(world, monkeypatch):
+    w = world
+    w.peer = ManualSpeaches()
+    monkeypatch.setattr(stream, "TURN_TIMEOUT", 1)
+    with _wire(w) as wire:
+        ready = wire.receive()
+        assert (ready["status"], ready["turn_timeout_seconds"]) == ("ready", 1)
+        assert wire.receive()["code"] == "DEPENDENCY_UNAVAILABLE"
+
+
+# T-081: a silent browser is only stopped by the turn deadline, so it stays below 60 s.
+@pytest.mark.parametrize("raw,seconds", [
+    (None, 55), ("", 55), (" 45 ", 45), ("30", 30), ("58", 58),
+    ("29", 55), ("59", 55), ("90", 55), ("50s", 55), ("-50", 55), ("50.5", 55), ("²", 55),
+])
+def test_turn_time_comes_from_the_environment(monkeypatch, raw, seconds):
+    if raw is None:
+        monkeypatch.delenv("CLINIC_LIVE_TURN_TIMEOUT_SECONDS", raising=False)
+    else:
+        monkeypatch.setenv("CLINIC_LIVE_TURN_TIMEOUT_SECONDS", raw)
+    assert stream._turn_timeout() == seconds
+
+
 def test_duplicate_open_turns_can_only_commit_one_phrase(world):
     w = world
     first_peer = w.peer = ManualSpeaches()

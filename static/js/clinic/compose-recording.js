@@ -298,6 +298,7 @@ export function createRecordingViewController(options) {
     let sendPreview = null;
     let selectedTarget = -1;
     let confirmedTarget = '';
+    let announcedTarget = ''; // the secretariat name shown before an automatic send
     let confirmedAudience = null;
     let savingDefault = false;
     let defaultNotice = '';
@@ -1000,6 +1001,9 @@ export function createRecordingViewController(options) {
             const label = res.data?.routing_target?.label;
             if (res.outcome === 'ok' && res.data?.dictation_id === id && res.data.status && typeof label === 'string' && label) {
                 confirmedTarget = label;
+                // «Alle berechtigten Schreibkräfte» of the default is the secretariat the author was shown: keep that name.
+                announcedTarget = res.data.routing_target.mode === 'all_eligible' && !pendingSend.body.override
+                    ? takeSecretariat?.label || '' : '';
                 confirmedAudience = res.data.audience ?? null;
                 defaultNotice = '';
                 sendPreview = null;
@@ -1234,7 +1238,7 @@ export function createRecordingViewController(options) {
         pendingSend = null;
         sendPreview = null;
         selectedTarget = -1;
-        confirmedTarget = '';
+        confirmedTarget = announcedTarget = '';
         confirmedAudience = null;
         defaultNotice = '';
         clearTimeout(retryTimer);
@@ -1558,6 +1562,7 @@ export function createRecordingViewController(options) {
             selectedTarget,
             retrySend: !!pendingSend,
             confirmedTarget,
+            destinationName: announcedTarget || secretariatName(confirmedTarget),
             audience: audience ?? null,
             canOpenLocal: canOpenLocal(),
             canSaveLocal: canSaveLocal(),
@@ -1730,7 +1735,7 @@ export function createRecordingViewController(options) {
             recordingType = null;
             retriedAutomatically = false;
             confirmedAudience = null;
-            confirmedTarget = submitError = defaultNotice = localMessage = '';
+            confirmedTarget = announcedTarget = submitError = defaultNotice = localMessage = '';
             plannedServices = [];
             plannedDirectDestination = '';
             resetUploadChoice();
@@ -1916,7 +1921,7 @@ const RECORDER_REVIEW = `
       <template v-else>${ENVELOPE_ICON}</template>
       {{ m.savedRouting }}
     </p>
-    <p v-if="m.phase === 'submitted' && m.confirmedTarget" data-testid="saved-destination">Versandziel: {{ secretariatName(m.confirmedTarget) }}</p>
+    <p v-if="m.phase === 'submitted' && m.confirmedTarget" data-testid="saved-destination">Versandziel: {{ m.destinationName || secretariatName(m.confirmedTarget) }}</p>
     <p v-if="m.savedText" :class="{ 'text-base': m.noSpeech }" role="status" data-testid="saved-text">{{ m.savedText }}</p>
     <p v-if="m.textPending" class="hint">${BACKGROUND_TRANSCRIPTION_HINT}</p>
     <p v-if="reviewDuration" data-testid="receipt-duration">Aufnahmedauer {{ reviewDuration }}</p>
@@ -2843,7 +2848,7 @@ export const ReportSend = {
     <p role="status" data-testid="saved-routing">{{ m.savedRouting }}</p>
     <p v-if="m.savedText" role="status" data-testid="saved-text">{{ m.savedText }}</p>
     <p v-if="m.textPending" class="hint">${BACKGROUND_TRANSCRIPTION_HINT}</p>
-    <p v-if="m.confirmedTarget">{{ secretariatName(m.confirmedTarget) }}</p>
+    <p v-if="m.confirmedTarget">{{ m.destinationName || secretariatName(m.confirmedTarget) }}</p>
     <p v-if="m.duration">Dauer {{ m.duration }}</p>
     <div class="recorder-complete-actions">
       <button type="button" class="button primary" @click="$emit('again')">${TEXT.another}</button>

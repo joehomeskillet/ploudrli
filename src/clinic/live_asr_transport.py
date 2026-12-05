@@ -431,21 +431,31 @@ def _exchange(
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 raise TranscriptionError("Live ASR streaming timed out")
+            sent_audio = False
             if not commit_sent and not pending:
-                item = _next_audio(incoming)
+                blob, item = _gather_audio(incoming)
                 if isinstance(item, BaseException):
                     raise TranscriptionError(
                         f"Live ASR streaming failed: {item}"
                     ) from item
+                if blob:
+                    pending.extend(ws.send(TextMessage(data=_append(blob))))
+                    sent_audio = True
                 if item is None:
                     pending.extend(ws.send(TextMessage(
                         data='{"type":"input_audio_buffer.commit"}',
                     )))
                     commit_sent = True
-                elif item is not _WAITING:
-                    pending.extend(ws.send(TextMessage(data=_append(item))))
             _flush(sock, pending, deadline)
-            wait = remaining if commit_sent and not pending and should_cancel is None else min(0.05, remaining)
+            # More audio may be queued: look again at once. Waiting 50 ms after each 20 ms
+            # browser frame delivered audio at 0.4x real time (staging, 2026-12-05). The queue
+            # holds four frames, so while audio is still expected the loop looks every 10 ms.
+            if sent_audio:
+                wait = 0.0
+            elif commit_sent and not pending and should_cancel is None:
+                wait = remaining
+            else:
+                wait = min(0.05 if commit_sent else 0.01, remaining)
             readable, _, _ = _select_read(sock, wait)
             if not readable:
                 continue
@@ -513,6 +523,23 @@ def _next_audio(incoming: queue.Queue):
         return incoming.get_nowait()
     except queue.Empty:
         return _WAITING
+
+
+def _gather_audio(incoming: queue.Queue) -> tuple[bytes, object]:
+    """Join queued audio into one append of at most about ``_CHUNK_BYTES`` (100 ms).
+
+    Speaches 0.8.3 runs its VAD over the last 3 s of the buffer on every append
+    (``input_audio_buffer_event_router.py``), so one append per 20 ms browser
+    frame repeats that work every 20 ms. Returns the audio and the item that
+    ended the gathering: ``_WAITING``, ``None`` (end of audio) or an exception.
+    """
+    blob = bytearray()
+    while len(blob) < _CHUNK_BYTES:
+        item = _next_audio(incoming)
+        if not isinstance(item, (bytes, bytearray)):
+            return bytes(blob), item
+        blob.extend(item)
+    return bytes(blob), _WAITING
 
 
 def _unblock_producer(incoming: queue.Queue) -> None:

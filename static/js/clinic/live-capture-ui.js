@@ -7,6 +7,19 @@ const SAMPLE_RATE = 24000;
 const FRAME_BYTES = 960;
 const MIN_FRAMES = 5;
 const MAX_FRAMES = 500;
+// «ready» names turn_timeout_seconds: the server answers each turn within that time, counted from
+// before «ready». Waiting 5 s longer after «finish» lets the server's own error arrive first; the timer
+// only fires when no answer at all arrives. A server without the field ends turns after 45 s.
+// Measured on staging (2026-12-05, CPU): 17 to 19 s from «finish» to the saved phrase.
+const LEGACY_TURN_SECONDS = 45;
+const FINISH_GRACE_SECONDS = 5;
+// The microphone keeps running while a phrase is recognised. The backlog covers the longest wait
+// for an answer plus 10 s to open the next turn and 5 s reserve (45 s turns: 60 s, 2.9 MB).
+const BACKLOG_EXTRA_SECONDS = 15;
+const FRAMES_PER_SECOND = 50;
+// Send the backlog no faster than the socket takes it. No progress for 10 s means the connection is dead.
+const SOCKET_BYTES = 48000;
+const STALL_MS = 10000;
 const QUIET_FRAMES = 33;
 const SPEECH_PEAK = 0.015;
 const PROTOCOL = 'clinic-live-v1';
@@ -32,6 +45,7 @@ export function createLiveCapture({ position, clientId, onPartial, onSaved, onFa
     let opening;
     let readyWait;
     let started = false;
+    let turnSeconds = LEGACY_TURN_SECONDS;
 
     function silenceInput() {
         if (node) node.port.onmessage = null;
@@ -49,6 +63,7 @@ export function createLiveCapture({ position, clientId, onPartial, onSaved, onFa
         if (turn !== current) return;
         turn = null;
         clearTimeout(current.timer);
+        clearTimeout(current.retry);
         current.socket.onopen = current.socket.onmessage = current.socket.onerror = current.socket.onclose = null;
         current.socket.close();
         current.done(saved);
@@ -93,7 +108,7 @@ export function createLiveCapture({ position, clientId, onPartial, onSaved, onFa
         node.port.onmessage = ({ data }) => {
             if (!started || draining || closed) return;
             if (!canWrite()) return fail('POLICY_DENIED');
-            if (queue.length >= MAX_FRAMES) return fail('network');
+            if (queue.length >= (turnSeconds + BACKLOG_EXTRA_SECONDS) * FRAMES_PER_SECOND) return fail('network');
             queue.push(data);
             flush();
         };
@@ -107,8 +122,14 @@ export function createLiveCapture({ position, clientId, onPartial, onSaved, onFa
         }
         current.finishing = true;
         clearTimeout(current.timer);
-        current.timer = setTimeout(() => fail('network'), 15000);
+        current.timer = setTimeout(() => fail('network'), (turnSeconds + FINISH_GRACE_SECONDS) * 1000);
         current.socket.send('finish');
+    }
+
+    function waitForSocket(current) {
+        current.blockedSince ??= Date.now();
+        if (Date.now() - current.blockedSince >= STALL_MS) return fail('network');
+        current.retry ??= setTimeout(() => { current.retry = undefined; flush(); }, 50);
     }
 
     function flush() {
@@ -116,6 +137,8 @@ export function createLiveCapture({ position, clientId, onPartial, onSaved, onFa
         if (!current?.ready || current.finishing) return;
         try {
             while (queue.length && !current.finishing) {
+                if (current.socket.bufferedAmount > SOCKET_BYTES) return waitForSocket(current);
+                current.blockedSince = undefined;
                 const { pcm, peak } = queue.shift();
                 const voice = peak >= SPEECH_PEAK;
                 if (!frames && !voice) {
@@ -123,7 +146,6 @@ export function createLiveCapture({ position, clientId, onPartial, onSaved, onFa
                     if (lead.length > MIN_FRAMES) lead.shift();
                     continue;
                 }
-                if (current.socket.bufferedAmount > 48000) return fail('network');
                 for (const frame of lead) current.socket.send(frame);
                 frames += lead.length + 1;
                 lead = [];
@@ -172,8 +194,11 @@ export function createLiveCapture({ position, clientId, onPartial, onSaved, onFa
             if (event.status === 'error' && event.generation === generation && event.sequence === checkpoint + 1) return fail(event.code);
             if (event.generation !== generation || event.sequence !== checkpoint + 1) return;
             if (!current.ready && event.status === 'ready') {
+                const seconds = event.turn_timeout_seconds ?? LEGACY_TURN_SECONDS;
                 if (event.sample_rate !== SAMPLE_RATE || event.max_frame_bytes < FRAME_BYTES
-                    || event.max_audio_seconds < MAX_FRAMES / 50) return fail('network');
+                    || event.max_audio_seconds < MAX_FRAMES / 50
+                    || !Number.isInteger(seconds) || seconds <= 0) return fail('network');
+                turnSeconds = seconds;
                 current.ready = true;
                 clearTimeout(current.timer);
                 current.timer = setTimeout(() => {
