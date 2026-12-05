@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.Json;
 
 namespace Ploudrli.DeviceService;
@@ -44,12 +43,12 @@ public sealed class JobSummary
         return jobs;
     }
 
-    public static JobSummary Parse(JsonElement element)
+    public static JobSummary Parse(JsonElement element, bool isClaim = false)
     {
         if (element.ValueKind != JsonValueKind.Object)
             throw new SchemaException("Schema ungültig.");
         string? jobId = null, kind = null, station = null, type = null, serial = null, hash = null, expires = null, signature = null;
-        bool importOpen = false;
+        bool? importOpen = null;
         foreach (var property in element.EnumerateObject())
         {
             switch (property.Name)
@@ -67,17 +66,21 @@ public sealed class JobSummary
                         throw new SchemaException("Schema ungültig.");
                     importOpen = property.Value.GetBoolean();
                     break;
+                case "payload" or "lease_until" or "lease_id" when isClaim:
+                    break;
                 default:
                     throw new SchemaException("Schema ungültig.");
             }
         }
+        // Without the import state the job is not trusted to be writable (H5): the field is required.
         if (!WireRules.IsToken(jobId, 80) || !WireRules.IsKind(kind) || !WireRules.IsToken(station, 80)
             || !WireRules.IsToken(type, 32) || !WireRules.IsToken(serial, 64)
-            || !WireRules.IsSha256(hash) || !WireRules.IsExpiry(expires) || !WireRules.IsSha256(signature))
+            || !WireRules.IsSha256(hash) || !WireRules.IsExpiry(expires) || !WireRules.IsSha256(signature)
+            || importOpen is null)
             throw new SchemaException("Schema ungültig.");
         return new JobSummary
         {
-            ImportTransferOpen = importOpen,
+            ImportTransferOpen = importOpen.Value,
             Head = new JobHead
             {
                 JobId = jobId!,
@@ -100,44 +103,42 @@ public sealed class ClaimedJob
 {
     public required JobHead Head { get; init; }
     public required string LeaseUntil { get; init; }
+    public required string LeaseId { get; init; }
+    public required bool ImportTransferOpen { get; init; }
     public required JsonElement Payload { get; init; }
 
     public static ClaimedJob Parse(string json)
     {
         using var document = CanonicalJson.ParseStrict(json);
-        var root = document.RootElement;
-        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("payload", out var payload) || payload.ValueKind != JsonValueKind.Object)
+        return Parse(document.RootElement);
+    }
+
+    internal static ClaimedJob Parse(byte[] json)
+    {
+        using var document = CanonicalJson.ParseStrict(json);
+        return Parse(document.RootElement);
+    }
+
+    private static ClaimedJob Parse(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object
+            || !root.TryGetProperty("payload", out var payload) || payload.ValueKind != JsonValueKind.Object
+            || !root.TryGetProperty("lease_until", out var lease) || lease.ValueKind != JsonValueKind.String
+            || !WireRules.IsExpiry(lease.GetString())
+            || !root.TryGetProperty("lease_id", out var leaseId) || leaseId.ValueKind != JsonValueKind.String
+            || !WireRules.IsToken(leaseId.GetString(), 36))
             throw new SchemaException("Schema ungültig.");
-        if (!root.TryGetProperty("lease_until", out var lease) || lease.ValueKind != JsonValueKind.String || !WireRules.IsExpiry(lease.GetString()))
-            throw new SchemaException("Schema ungültig.");
-        var headElement = Without(root, "payload", "lease_until");
-        var summary = JobSummary.Parse(headElement);
+        var summary = JobSummary.Parse(root, isClaim: true);
         return new ClaimedJob
         {
             Head = summary.Head,
             LeaseUntil = lease.GetString()!,
+            LeaseId = leaseId.GetString()!,
+            ImportTransferOpen = summary.ImportTransferOpen,
             Payload = payload.Clone()
         };
     }
 
-    private static JsonElement Without(JsonElement source, params string[] names)
-    {
-        using var stream = new MemoryStream();
-        using (var writer = new Utf8JsonWriter(stream))
-        {
-            writer.WriteStartObject();
-            foreach (var property in source.EnumerateObject())
-            {
-                if (names.Contains(property.Name, StringComparer.Ordinal))
-                    continue;
-                writer.WritePropertyName(property.Name);
-                property.Value.WriteTo(writer);
-            }
-            writer.WriteEndObject();
-        }
-        using var copy = JsonDocument.Parse(stream.ToArray());
-        return copy.RootElement.Clone();
-    }
 }
 
 public sealed class DeviceRecording
@@ -157,6 +158,7 @@ public sealed class DeviceSnapshot
     public required DeviceSettings Settings { get; init; }
     public required IReadOnlyList<DeviceRecording> Recordings { get; init; }
 
+    /// <summary>observed_state_sha256 over the shared canonical bytes (M7), equal to the server for any text.</summary>
     public string StateHash()
     {
         using var stream = new MemoryStream();
@@ -172,7 +174,7 @@ public sealed class DeviceSnapshot
             settings.RootElement.WriteTo(writer);
             writer.WriteEndObject();
         }
-        return CanonicalJson.Sha256Hex(Encoding.UTF8.GetString(stream.ToArray()));
+        return CanonicalJson.Sha256Hex(CanonicalJson.Canonicalize(stream.ToArray()));
     }
 }
 
@@ -190,6 +192,10 @@ public sealed class JobResult
     public required string AfterStateSha256 { get; init; }
     public required string FirmwareVersionAfter { get; init; }
     public required string Detail { get; init; }
+    /// <summary>lease_id of the claim; empty only for a refusal before any claim (H2).</summary>
+    public required string LeaseId { get; init; }
+    /// <summary>The device as read back after this lease; null for refused and unknown (H4).</summary>
+    public StateReport? AfterState { get; init; }
 }
 
 public sealed class StateReport

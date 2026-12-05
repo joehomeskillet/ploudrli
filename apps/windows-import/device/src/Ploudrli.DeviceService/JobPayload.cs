@@ -2,28 +2,18 @@ using System.Text.Json;
 
 namespace Ploudrli.DeviceService;
 
+/// <summary>Closed apply payload. Recording encryption can only be turned off.</summary>
 public sealed class ApplyPayload
 {
     public required int DesiredRevision { get; init; }
     public required DeviceSettings Settings { get; init; }
-    public string? EncryptionPassword { get; init; }
-    public bool ImportTransferOpen { get; init; }
 
-    public static ApplyPayload Parse(JsonElement payload) => Read(payload, static (revision, settings, password, importOpen) =>
-        new ApplyPayload
-        {
-            DesiredRevision = revision,
-            Settings = settings,
-            EncryptionPassword = password,
-            ImportTransferOpen = importOpen
-        });
-
-    private static ApplyPayload Read(JsonElement payload, Func<int, DeviceSettings, string?, bool, ApplyPayload> build)
+    public static ApplyPayload Parse(JsonElement payload)
     {
+        if (payload.ValueKind != JsonValueKind.Object)
+            throw new SchemaException("Schema ungültig.");
         int? revision = null;
         DeviceSettings? settings = null;
-        string? password = null;
-        var importOpen = false;
         foreach (var property in payload.EnumerateObject())
         {
             switch (property.Name)
@@ -34,19 +24,13 @@ public sealed class ApplyPayload
                 case "settings":
                     settings = DeviceSettings.Parse(property.Value);
                     break;
-                case "encryption_password":
-                    password = ReadPassword(property.Value);
-                    break;
-                case "import_transfer_open":
-                    importOpen = ReadFlag(property.Value);
-                    break;
                 default:
                     throw new SchemaException("Schema ungültig.");
             }
         }
-        if (revision is null || settings is null)
+        if (revision is null or 0 || settings is null || settings.EncryptionEnabled == true)
             throw new SchemaException("Schema ungültig.");
-        return build(revision.Value, settings, password, importOpen);
+        return new ApplyPayload { DesiredRevision = revision.Value, Settings = settings };
     }
 
     public static int ReadRevision(JsonElement element)
@@ -54,13 +38,6 @@ public sealed class ApplyPayload
         if (!element.TryGetInt32(out var value) || value < 0)
             throw new SchemaException("Schema ungültig.");
         return value;
-    }
-
-    public static string ReadPassword(JsonElement element)
-    {
-        if (element.ValueKind != JsonValueKind.String || element.GetString() is not { Length: <= 128 } password)
-            throw new SchemaException("Schema ungültig.");
-        return password;
     }
 
     public static bool ReadFlag(JsonElement element)
@@ -71,6 +48,7 @@ public sealed class ApplyPayload
     }
 }
 
+/// <summary>Closed firmware payload (M7). The list of stored recordings comes fresh from the write permit (H5).</summary>
 public sealed class FirmwarePayload
 {
     public const int MaxBytes = 32 * 1024 * 1024;
@@ -80,16 +58,14 @@ public sealed class FirmwarePayload
     public required string Version { get; init; }
     public required string Sha256 { get; init; }
     public required int Size { get; init; }
-    public required IReadOnlyList<StoredRecording> Recordings { get; init; }
-    public bool ImportTransferOpen { get; init; }
 
     public static FirmwarePayload Parse(JsonElement payload)
     {
+        if (payload.ValueKind != JsonValueKind.Object)
+            throw new SchemaException("Schema ungültig.");
         int? revision = null;
         string? packageId = null, version = null, hash = null;
         int? size = null;
-        IReadOnlyList<StoredRecording>? recordings = null;
-        var importOpen = false;
         foreach (var property in payload.EnumerateObject())
         {
             switch (property.Name)
@@ -113,17 +89,11 @@ public sealed class FirmwarePayload
                         throw new SchemaException("Schema ungültig.");
                     size = bytes;
                     break;
-                case "recordings":
-                    recordings = ReadRecordings(property.Value);
-                    break;
-                case "import_transfer_open":
-                    importOpen = ApplyPayload.ReadFlag(property.Value);
-                    break;
                 default:
                     throw new SchemaException("Schema ungültig.");
             }
         }
-        if (revision is null || packageId is null || version is null || hash is null || size is null || recordings is null)
+        if (revision is null || packageId is null || version is null || hash is null || size is null)
             throw new SchemaException("Schema ungültig.");
         return new FirmwarePayload
         {
@@ -131,17 +101,55 @@ public sealed class FirmwarePayload
             PackageId = packageId,
             Version = version,
             Sha256 = hash,
-            Size = size.Value,
-            Recordings = recordings,
-            ImportTransferOpen = importOpen
+            Size = size.Value
         };
     }
 
-    private static string Token(JsonElement element, int max)
+    public static string Token(JsonElement element, int max)
     {
         if (element.ValueKind != JsonValueKind.String || !WireRules.IsToken(element.GetString(), max))
             throw new SchemaException("Schema ungültig.");
         return element.GetString()!;
+    }
+}
+
+/// <summary>Answer of the write permit, asked right before each device write (H2, H5).</summary>
+public sealed class WritePermit
+{
+    public const int MaxRecordings = 512;
+
+    public required string LeaseUntil { get; init; }
+    public required IReadOnlyList<StoredRecording> Recordings { get; init; }
+
+    public static WritePermit Parse(string json)
+    {
+        using var document = CanonicalJson.ParseStrict(json);
+        var root = document.RootElement;
+        if (root.ValueKind != JsonValueKind.Object)
+            throw new SchemaException("Schema ungültig.");
+        string? lease = null;
+        bool? importOpen = null;
+        IReadOnlyList<StoredRecording> recordings = [];
+        foreach (var property in root.EnumerateObject())
+        {
+            switch (property.Name)
+            {
+                case "lease_until":
+                    lease = property.Value.ValueKind == JsonValueKind.String ? property.Value.GetString() : null;
+                    break;
+                case "import_transfer_open":
+                    importOpen = ApplyPayload.ReadFlag(property.Value);
+                    break;
+                case "recordings":
+                    recordings = ReadRecordings(property.Value);
+                    break;
+                default:
+                    throw new SchemaException("Schema ungültig.");
+            }
+        }
+        if (!WireRules.IsExpiry(lease) || importOpen is not false)
+            throw new SchemaException("Schema ungültig.");
+        return new WritePermit { LeaseUntil = lease!, Recordings = recordings };
     }
 
     private static string FileName(JsonElement element)
@@ -155,7 +163,7 @@ public sealed class FirmwarePayload
 
     private static IReadOnlyList<StoredRecording> ReadRecordings(JsonElement element)
     {
-        if (element.ValueKind != JsonValueKind.Array)
+        if (element.ValueKind != JsonValueKind.Array || element.GetArrayLength() > MaxRecordings)
             throw new SchemaException("Schema ungültig.");
         var rows = new List<StoredRecording>();
         foreach (var item in element.EnumerateArray())
@@ -172,7 +180,7 @@ public sealed class FirmwarePayload
                         name = FileName(property.Value);
                         break;
                     case "sha256":
-                        hash = Token(property.Value, 64);
+                        hash = FirmwarePayload.Token(property.Value, 64);
                         if (!WireRules.IsSha256(hash))
                             throw new SchemaException("Schema ungültig.");
                         break;

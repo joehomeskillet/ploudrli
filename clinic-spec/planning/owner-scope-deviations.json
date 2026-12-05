@@ -191,6 +191,42 @@
       "dropped_packages": ["PB-04", "PB-05", "RD-02"],
       "related_web_gaps": [],
       "status": "owner_scope_deviation"
+    },
+    {
+      "id": "OSD-OQ-4",
+      "owner_question": "OQ-4",
+      "date": "2026-12-04",
+      "quote": "Owner-Entscheid 4.12.2026: Keine PIN. PIN-Felder, PIN-Speicherung und die Einstellung «Sperre mit PIN» entfallen.",
+      "reason": "Owner-Entscheid",
+      "waived_clause": "PIN and PIN lock rules in the Philips device configuration.",
+      "par_ids": ["PAR-IMP-009"],
+      "bt_ids": ["BT-IMP-009"],
+      "clause_per_row": {
+        "PAR-IMP-009": "«PIN/Sperrregeln». Inventory, author and list values and power saving stay mandatory."
+      },
+      "mapping_note": "Source: clinic-spec/planning/device-management-plan.md, question OQ-4. BT-IMP-009 stays not_run.",
+      "related_clinic_requirements": [],
+      "dropped_packages": [],
+      "related_web_gaps": ["WG-IMP-009"],
+      "status": "owner_scope_deviation"
+    },
+    {
+      "id": "OSD-OQ-5",
+      "owner_question": "OQ-5",
+      "date": "2026-12-04",
+      "quote": "Owner 4.12.2026 19:52 CET: OQ-5 Aufnahmeverschlüsselung nie.",
+      "reason": "Owner-Entscheid",
+      "waived_clause": "Configuring recording encryption on Philips dictation devices.",
+      "par_ids": ["PAR-IMP-009"],
+      "bt_ids": ["BT-IMP-009"],
+      "clause_per_row": {
+        "PAR-IMP-009": "«Aufnahmeverschlüsselung». Inventory, author and list values and power saving stay mandatory."
+      },
+      "mapping_note": "Source: clinic-spec/planning/device-management-plan.md, question OQ-5. BT-IMP-009 stays not_run.",
+      "related_clinic_requirements": [],
+      "dropped_packages": [],
+      "related_web_gaps": ["WG-IMP-009"],
+      "status": "owner_scope_deviation"
     }
   ]
 }

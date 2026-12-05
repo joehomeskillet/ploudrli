@@ -9,6 +9,9 @@ public sealed class AllowEntry
 
 public sealed class DeviceOptions
 {
+    /// <summary>Lower bound for the polling interval; the server budget per station assumes it (M5).</summary>
+    public const int MinPollIntervalSeconds = 10;
+
     public string StationId { get; set; } = "";
     public string ServerBaseUrl { get; set; } = "";
     public string SecretFilePath { get; set; } = "";
@@ -24,7 +27,7 @@ public sealed class DeviceOptions
         if (!WireRules.IsToken(StationId, 80))
             throw new InvalidOperationException("Die Station ist nicht konfiguriert.");
         _ = RequireHttpsServer();
-        if (PollIntervalSeconds is < 1 or > 3600 || HttpTimeoutSeconds is < 1 or > 300)
+        if (PollIntervalSeconds < MinPollIntervalSeconds || PollIntervalSeconds > 3600 || HttpTimeoutSeconds is < 1 or > 300)
             throw new InvalidOperationException("Das Abholintervall ist ungültig.");
         if (!string.Equals(Adapter, "simulator", StringComparison.Ordinal))
             throw new InvalidOperationException("Nur der Simulator ist in diesem Paket enthalten.");

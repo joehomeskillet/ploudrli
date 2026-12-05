@@ -41,7 +41,7 @@ Die Positivliste schliesst Transkripte, Zusammenfassungen, Notizen, Titel, Datei
 | `recording.archived`, `recording.unarchived` | Archivübergang einer Aufnahme mit Regel und Geltungsbereich |
 | `recording.reprocessed`, `recording.job.canceled` | Angeforderte Verarbeitung oder Abbruch |
 | `admin.user.*`, `admin.setting.changed` | Konto- und Einstellungsverwaltung; das Register enthält auch historische Upstream-Vorgänge |
-| `admin.device.changed`, `admin.device.assigned`, `admin.device.secret_set`, `admin.device.job_created` | Verwaltung von Diktiergeräten: Änderungen an Gerät/Vorgabe/Arbeitsplatz, Benutzerzuordnungen, Setzen des Verschlüsselungskennworts (ohne Geheimwert) und Geräteaufträge |
+| `admin.device.changed`, `admin.device.assigned`, `admin.device.secret_set`, `admin.device.job_created` | Verwaltung von Diktiergeräten: Änderungen an Gerät/Vorgabe/Arbeitsplatz, Benutzerzuordnungen, abgewiesene Versuche zum Setzen eines Verschlüsselungskennworts (nur Geräte-ID und Typ) und Geräteaufträge |
 | Details zu `admin.device.changed` | `fields` nennt die Änderung; `device_id`, `profile_id`, `station_id` und `job_id` nennen das Objekt. Ein ersetzter oder abgebrochener Auftrag erhält eine eigene Zeile `job_cancelled`, eine durch den Schlüsselwechsel zurückgezogene Übernahme `job_reopened` und ein Schreibvorgang mit offenem Ausgang `job_unknown` |
 | Details zu `admin.device.job_created` | `device_id`, `job_id`, `kind`, `desired_revision` und `trigger`: `manual` (von der Administration ausgelöst) oder `auto` (vom Server erzeugt, zum Beispiel das neue Lesen des Gerätestands nach `job_unknown`) |
 | `admin.firmware.package_changed` | Gerätesoftware-Paket hochgeladen, freigegeben oder zurückgezogen (`device_type`, `version`, `status`) |

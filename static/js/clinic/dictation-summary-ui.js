@@ -8,11 +8,26 @@ export const SummaryText = {
         const lexer = globalThis.marked?.lexer;
         const blocks = lexer ? lexer(this.text) : [];
         const headingBase = blocks.reduce((level, t) => t.type === 'heading' ? Math.min(level, t.depth) : level, 6);
+        // The Word document (cls clinic-document-text) also shows what its editor writes and its Word export renders:
+        // ~~strikethrough~~ (two tildes, as on the server), check items, quotes and the rule. The summary keeps its rendering.
+        const extended = this.cls === 'clinic-document-text';
+        function renderItem(i) {
+            const content = i.tokens.map(renderToken);
+            if (!extended || !i.task) return h('li', content);
+            const box = h('span', { role: 'img', 'aria-label': i.checked ? 'erledigt' : 'offen' }, i.checked ? '☑' : '☐');
+            return h('li', { class: 'task' }, [box, ' ', ...content]);
+        }
+        function renderExtended(t, children) {
+            if (t.type === 'del' && String(t.raw).startsWith('~~')) return h('del', children());
+            if (t.type === 'blockquote') return h('blockquote', children());
+            if (t.type === 'hr') return h('hr');
+            return t.raw || '';
+        }
         function renderToken(t) {
             const children = () => t.tokens ? t.tokens.map(renderToken) : t.text;
             switch (t.type) {
             case 'heading': return h('h' + Math.min(6, 3 + t.depth - headingBase), children());
-            case 'list': return h(t.ordered ? 'ol' : 'ul', t.items.map(i => h('li', i.tokens.map(renderToken))));
+            case 'list': return h(t.ordered ? 'ol' : 'ul', t.items.map(renderItem));
             case 'paragraph': return h('p', children());
             case 'strong': return h('strong', children());
             case 'em': return h('em', children());
@@ -22,7 +37,7 @@ export const SummaryText = {
             case 'image':
             case 'codespan': return t.text;
             case 'space': return '\n';
-            default: return t.raw || '';
+            default: return extended ? renderExtended(t, children) : t.raw || '';
             }
         }
         return h('div', { class: this.cls }, blocks.length ? blocks.map(renderToken) : this.text);

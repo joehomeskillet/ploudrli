@@ -1,8 +1,10 @@
 """Restricted Markdown for recording templates, documents and model output.
 
 One shared rule (PLAN-templates section 6). Allowed: headings ``#`` to ``###``,
-paragraphs, bullets ``- ``/``* ``, numbered items ``1. ``, ``**bold**``,
-``*italic*``, block quotes ``> `` and blank lines. Everything else is refused
+paragraphs, bullets ``- ``/``* ``, numbered items ``1. ``, check items
+``- [ ] ``/``- [x] ``, ``**bold**``, ``*italic*``, ``~~strikethrough~~``, block
+quotes ``> ``, a rule ``---`` on its own line that does not follow a paragraph,
+item or quote line, and blank lines. Everything else is refused
 with ``invalid_markdown`` and the 1-based line number. Pure functions, no
 database and no third-party parser: the block model feeds the DOCX renderer.
 """
@@ -39,14 +41,16 @@ class Run(NamedTuple):
     text: str
     bold: bool
     italic: bool
+    strike: bool = False
 
 
 @dataclass(frozen=True)
 class Block:
-    """``kind`` is heading, paragraph, bullet, number or quote.
+    """``kind`` is heading, paragraph, bullet, number, quote or rule.
 
     ``level`` is 1-3 for headings and 0 otherwise; ``number`` is the source
-    number of a numbered item.
+    number of a numbered item; ``checked`` is False (``[ ]``) or True
+    (``[x]``) for a check item and None otherwise. A rule has no runs.
     """
 
     kind: str
@@ -54,6 +58,7 @@ class Block:
     runs: tuple[Run, ...]
     line: int
     number: int | None = None
+    checked: bool | None = None
 
     @property
     def text(self) -> str:
@@ -72,6 +77,8 @@ _HEADING = re.compile(r"^(#{1,6})(?:[ \t]+(.*?))?[ \t]*#*[ \t]*$")
 _BULLET = re.compile(r"^[-*][ \t]+(\S.*)$")
 _NUMBER = re.compile(r"^(\d{1,9})\.[ \t]+(\S.*)$")
 _OTHER_LIST = re.compile(r"^(?:\+[ \t]|\d{1,9}\)[ \t]|[-*+]$|\d{1,9}[.)]$)")
+_TASK = re.compile(r"^\[([ xX])\][ \t]+(\S.*)$")
+_RULE = "---"
 _BIDI = "‪‫‬‭‮⁦⁧⁨⁩"
 _PUNCTUATION = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"
 
@@ -138,15 +145,15 @@ def _check_line(raw: str, number: int) -> None:
 
 def _scan(text: str) -> list[Block]:
     blocks: list[Block] = []
-    # Open block that may take continuation lines: [kind, level, first line, number, lines].
+    # Open block that may take continuation lines: [kind, level, first line, number, lines, checked].
     current: list | None = None
 
     def close() -> None:
         nonlocal current
         if current is not None:
-            kind, level, first, item_number, lines = current
+            kind, level, first, item_number, lines, checked = current
             runs = _inline(" ".join(lines), first)
-            blocks.append(Block(kind, level, runs, first, item_number))
+            blocks.append(Block(kind, level, runs, first, item_number, checked))
             current = None
 
     for number, raw in enumerate(text.split("\n"), start=1):
@@ -154,6 +161,10 @@ def _scan(text: str) -> list[Block]:
         line = raw.lstrip(" ")
         if not line:
             close()
+            continue
+        if line == _RULE and current is None:
+            # Not under a paragraph line: there "---" would turn that line into a heading.
+            blocks.append(Block("rule", 0, (), number))
             continue
         if _THEMATIC_BREAK.match(line) or _SETEXT.match(line):
             raise _refuse("unsupported_block", number)
@@ -176,7 +187,7 @@ def _scan(text: str) -> list[Block]:
                 current[4].append(content)
             else:
                 close()
-                current = ["quote", 0, number, None, [content]]
+                current = ["quote", 0, number, None, [content], None]
             continue
         if _OTHER_LIST.match(line):
             raise _refuse("unsupported_list", number)
@@ -184,32 +195,61 @@ def _scan(text: str) -> list[Block]:
         item = _NUMBER.match(line)
         if bullet or item:
             close()
+            content = bullet.group(1) if bullet else item.group(2)
+            task = _TASK.match(content)
+            checked = None
+            if task:
+                content, checked = task.group(2), task.group(1) != " "
             if bullet:
-                current = ["bullet", 0, number, None, [bullet.group(1)]]
+                current = ["bullet", 0, number, None, [content], checked]
             else:
-                current = ["number", 0, number, int(item.group(1)), [item.group(2)]]
+                current = ["number", 0, number, int(item.group(1)), [content], checked]
             continue
         if current is not None:
             current[4].append(line)  # lazy continuation of a paragraph, item or quote
         else:
-            current = ["paragraph", 0, number, None, [line]]
+            current = ["paragraph", 0, number, None, [line], None]
     close()
     return blocks
 
 
+def _strike_mark(source: str, index: int, is_open: bool) -> bool:
+    """True when the ``~~`` at ``index`` closes or opens a strikethrough.
+
+    The rule of the Marked preview: no space inside the marks, no third tilde
+    next to them. A ``~~`` opens only when its closing ``~~`` follows; every
+    other tilde stays text, so text written before this rule still parses.
+    """
+    before = source[index - 1] if index else " "
+    after = source[index + 2] if index + 2 < len(source) else " "
+    if is_open:
+        return not before.isspace() and before != "~" and after != "~"
+    if after.isspace() or after == "~" or before == "~":
+        return False
+    scan = index + 2
+    while scan < len(source):
+        if source[scan] == "\\" and scan + 1 < len(source) and source[scan + 1] in _PUNCTUATION:
+            scan += 2
+            continue
+        if source.startswith("~~", scan) and _strike_mark(source, scan, True):
+            return True
+        scan += 1
+    return False
+
+
 def _inline(source: str, line: int) -> tuple[Run, ...]:
-    """Split ``**bold**`` and ``*italic*``; a star next to a space is a literal star."""
+    """Split ``**bold**``, ``*italic*`` and ``~~strike~~``; a star next to a space is a literal star."""
     runs: list[Run] = []
     buffer: list[str] = []
-    bold = italic = False
+    bold = italic = strike = False
 
     def flush() -> None:
         if buffer:
             text = "".join(buffer)
-            if runs and runs[-1].bold == bold and runs[-1].italic == italic:
-                runs[-1] = Run(runs[-1].text + text, bold, italic)
+            if runs and (runs[-1].bold, runs[-1].italic, runs[-1].strike) == (bold, italic, strike):
+                runs[-1] = runs[-1]._replace(text=runs[-1].text + text)
             else:
-                runs.append(Run(text, bold, italic))
+                runs.append(Run(text, bold, italic, strike))
             buffer.clear()
 
     index = 0
@@ -217,6 +257,11 @@ def _inline(source: str, line: int) -> tuple[Run, ...]:
         char = source[index]
         if char == "\\" and index + 1 < len(source) and source[index + 1] in _PUNCTUATION:
             buffer.append(source[index + 1])
+            index += 2
+            continue
+        if source.startswith("~~", index) and _strike_mark(source, index, strike):
+            flush()
+            strike = not strike
             index += 2
             continue
         if char == "*":
@@ -234,7 +279,7 @@ def _inline(source: str, line: int) -> tuple[Run, ...]:
                 continue
         buffer.append(char)
         index += 1
-    if bold or italic:
+    if bold or italic or strike:
         raise _refuse("unclosed_emphasis", line)
     flush()
     return tuple(runs)

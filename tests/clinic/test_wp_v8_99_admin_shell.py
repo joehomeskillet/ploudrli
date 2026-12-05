@@ -34,7 +34,7 @@ def test_one_grouped_navigation_with_every_panel_and_test_id(live_server, browse
         "clinic-panel-" + panel for panel in ("directory", "categories", "regex", "columns", "preferences")
     } | {
         "clinic-v8-panel-" + panel for panel in
-        ("users", "admin-pools", "authors", "vocabulary", "commands-templates", "asr-profiles", "import", "jobs")
+        ("users", "admin-pools", "authors", "vocabulary", "commands-templates", "asr-profiles", "import", "devices", "jobs")
     } | {"clinic-policy-panel-acceptance"}
     ids = nav.locator("button[data-testid^=clinic-]").evaluate_all("items => items.map(el => el.dataset.testid)")
     assert sorted(ids) == sorted(expected)

@@ -128,6 +128,8 @@ export const TEXT = Object.freeze({
     title: 'Korrektur',
     page: 'Schreibplatz',
     playerPage: 'Wiedergabe',
+    playerKind: 'Diktat',
+    listenKind: 'Aufnahme',
     playerSubline: 'Aufnahme anhören. Der Text bleibt sichtbar und wird hier nicht umgeschrieben.',
     subline: 'Diktat prüfen, Text korrigieren und mit der Aufnahme abgleichen.',
     toWorklist: 'Zur Arbeitsliste',
@@ -1548,12 +1550,28 @@ const LOCAL_CSS = `
 .v8-ui .editor-page .correction-backstep input{width:7ch;min-height:var(--ui-control-min);padding:6px var(--ui-space-2);border:1px solid var(--v8-input-line);border-radius:7px;color:var(--v8-text);background:var(--surface)}
 .v8-ui .editor-page :is(.panel-header h2,.clinic-correction-waveform h3){font-size:var(--ui-font-control);font-weight:700;letter-spacing:-.1px;color:var(--v8-text)}
 .v8-ui .editor-page .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
-.v8-ui .editor-page[data-open-mode="player"] .compact-player{border:1px solid var(--line);background:var(--v8-s2);border-radius:var(--ui-radius-sm);padding:var(--ui-space-2) 10px}
-.v8-ui .editor-page .player-dock .compact-player{box-sizing:border-box;flex-wrap:wrap}
-.v8-ui .editor-page .player-dock[data-player-moved] .compact-player{position:relative;z-index:30;width:min(100%, 640px);transform:translate(var(--player-x, 0px),var(--player-y, 0px));border:1px solid var(--line);border-radius:var(--ui-radius-sm);box-shadow:var(--shadow)}
+.v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player{display:flex;align-items:center;flex-wrap:wrap;gap:var(--ui-space-4);box-sizing:border-box;max-width:100%;min-width:0;margin:0 0 var(--ui-space-6);padding:var(--ui-space-3) var(--ui-space-4);background:var(--ui-surface);color:var(--ui-text);border:var(--ui-border-width) solid var(--ui-border);border-radius:var(--ui-radius-md)}
+.v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player .player-controls{order:1;gap:var(--ui-space-2)}
+.v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player .player-controls .icon-button:not(:hover):not([aria-pressed=true]):not([aria-expanded=true]){background:var(--ui-hover);border:var(--ui-border-width) solid var(--ui-border);color:var(--ui-text)}
+.v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player .icon-button{width:auto;height:auto;min-width:var(--ui-control-min);min-height:var(--ui-control-min);padding:var(--ui-space-1) var(--ui-space-2);border-radius:var(--ui-radius-sm)}
+.v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player .icon-button:not([aria-pressed=true]){border:var(--ui-border-width) solid var(--ui-border);background:var(--ui-hover);color:var(--ui-text)}
+.v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player .icon-button:hover:not(:disabled):not([aria-pressed=true]){border-color:var(--ui-input-border-strong);background:var(--ui-hover)}
+.v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player .player-divider{display:none}
+.v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player .time{order:2;font-size:var(--ui-font-control-scalable);color:var(--ui-text);white-space:nowrap;font-variant-numeric:tabular-nums}
+.v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player input[type=range]{order:3;flex:1 1 var(--ui-space-8);min-width:var(--ui-space-8);max-width:100%;height:var(--ui-control-min);margin:0;accent-color:var(--ui-text-muted);background:transparent}
+.v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player .tempo-speed{order:4;display:inline-flex;align-items:center;flex-wrap:wrap;gap:var(--ui-space-2);max-width:100%}
+.v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player .tempo-caption{color:var(--ui-text);font-size:var(--ui-font-control-scalable)}
+.v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player select{border:var(--ui-border-width) solid var(--ui-border);border-radius:var(--ui-radius-sm);background:var(--ui-surface);color:var(--ui-text);font-size:var(--ui-font-control-scalable);font-variant-numeric:tabular-nums;min-height:var(--ui-control-min);min-width:var(--ui-control-min);padding:var(--ui-space-2)}
+.v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player select:hover:not(:disabled){background:var(--ui-hover);border-color:var(--ui-input-border-strong)}
+.v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player .schreibplatz-player-kind{order:5;font-size:var(--ui-font-control-scalable);color:var(--ui-text-muted);white-space:nowrap}
+.v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player .word-sync-controls{order:6}
+.v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player :is(button,select,input):focus-visible{outline:var(--ui-focus-width) solid var(--ui-focus);outline-offset:var(--ui-focus-offset)}
+.v8-ui .editor-page .player-dock[data-player-moved] .schreibplatz-player{position:relative;z-index:30;width:min(100%,640px);transform:translate(var(--player-x, 0px),var(--player-y, 0px));box-shadow:var(--ui-shadow)}
 .v8-ui .editor-page .player-dock:not([data-player-moved]) .player-reset{display:none}
-.v8-ui .editor-page .player-dock .tempo-controls>input[type=range]{flex:1;min-width:100px}
-.v8-ui .editor-page .player-placement{display:flex;gap:2px;align-items:center;flex:none}
+@media (max-width:900px){.v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player .schreibplatz-player-kind{display:none}}
+@media (max-width:760px){.v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player{gap:var(--ui-space-2);padding:var(--ui-space-3)}.v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player input[type=range]{flex-basis:100%;min-width:var(--ui-space-12)}}
+@media (pointer:coarse){.v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player :is(button,select){min-width:var(--ui-touch-min);min-height:var(--ui-touch-min)}.v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player input[type=range]{min-height:var(--ui-touch-min)}}
+.v8-ui .editor-page .player-placement{display:flex;gap:var(--ui-v8-space-2);align-items:center;flex:none}
 .v8-ui .editor-page .player-move{cursor:grab;touch-action:none;user-select:none}
 .v8-ui .editor-page .player-move:active{cursor:grabbing}
 `;
@@ -2619,7 +2637,7 @@ export const CorrectionBody = {
       </details>
       <p role="status" :class="{ note: fileMessage }" :style="fileError ? box('error') : {}" data-testid="session-file-status">{{ fileMessage }}</p>
       <div class="player-dock" ref="playerDock">
-      <div class="player compact-player" data-testid="player-bar">
+      <div class="player compact-player" :class="'schreibplatz-player'" data-testid="player-bar">
         <span class="player-placement">
           <span class="tool-wrap" v-tip="{ label: 'Player verschieben', keys: 'Pfeiltasten · Pos1 zurücksetzen' }">
             <button type="button" class="icon-button player-move" :style="FOCUS" data-testid="player-move"
@@ -2634,6 +2652,7 @@ export const CorrectionBody = {
         </span>
         <audio preload="metadata" hidden :ref="bindEditorAudio" :src="audio.status === 'ready' ? audio.src : null" :aria-label="TEXT.audio"></audio>
         <PlaybackTempo v-if="audioEl" ref="player" :audio="audioEl" :step-seconds="c.stepSeconds" :on-sync="c.onSync" :on-toggle="c.togglePlayback" />
+        <span class="schreibplatz-player-kind">{{ openMode === 'player' ? TEXT.listenKind : TEXT.playerKind }}</span>
         <span class="word-sync-controls">
           <span class="tool-wrap" v-tip="{ label: highlightOn ? TEXT.highlightOn : TEXT.highlightOff }">
             <button type="button" class="icon-button" :style="FOCUS" :aria-pressed="String(highlightOn)" :aria-label="highlightOn ? TEXT.highlightOn : TEXT.highlightOff"

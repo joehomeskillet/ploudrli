@@ -18,8 +18,8 @@
     },
     {
       "path": "PROGRESS.md",
-      "bytes": 50029,
-      "sha256": "bc01bb9cf21e81f9400a8dcdd3d5b0af185c3f4c0daa4fce56179c5b0b8602c8"
+      "bytes": 50371,
+      "sha256": "a8f631ac0f44b796f02b0868b5fa1081b93625be67c57aba6d3ea3ac52e102c3"
     },
     {
       "path": "README.md",
@@ -1592,6 +1592,11 @@
       "sha256": "07d97f725fb298c427f4adf5f7c39212d9ab9c4b1cd2723cc38636c15eae9392"
     },
     {
+      "path": "evidence/persona/2026-12-04-b9/persona.md",
+      "bytes": 15613,
+      "sha256": "b54048e1ce6be9997ae88b0553745283069db042bb8524e6c697bde75d5a1a61"
+    },
+    {
       "path": "evidence/persona/2026-12-04/persona.md",
       "bytes": 11126,
       "sha256": "1c49bae0b084eef56597dbeb4209d36ac5ed4dcf277c4a6ec8c0037bcedeb8d7"
@@ -1718,8 +1723,8 @@
     },
     {
       "path": "planning/device-management-plan.md",
-      "bytes": 64040,
-      "sha256": "e9cccd72fe6542b5bbd050fc61291a6db6f1570140476c1e7539f7fcf1f51528"
+      "bytes": 64977,
+      "sha256": "1907ccd190a58a9141a4bd09ff84f674482aaa96958e682a3dc85782b634a1b6"
     },
     {
       "path": "planning/opencloud-wps.json",
@@ -1728,8 +1733,8 @@
     },
     {
       "path": "planning/owner-scope-deviations.json",
-      "bytes": 12128,
-      "sha256": "8ea269b7cff457271a13f52d9ae3d45673339ec27b1cf5d98c493c24cd9be461"
+      "bytes": 13768,
+      "sha256": "2fe5652eb7228473fcb3c301211e58cc645436eb11e0139f15bd4f8c9fe72804"
     },
     {
       "path": "planning/parity-matrix.csv",
@@ -1858,8 +1863,8 @@
     },
     {
       "path": "planning/web-parity-gaps.json",
-      "bytes": 9095,
-      "sha256": "c09f052bf13ae6a2247b9b89c4134ca4764dd56b99fdb5a5de11e014cadf7c05"
+      "bytes": 9530,
+      "sha256": "e2ba8d2f5ca72e541eec68bed6189b6630463c3fe1fcab74a25bf972f37f08c7"
     },
     {
       "path": "planning/wg-alternatives-plan.md",
