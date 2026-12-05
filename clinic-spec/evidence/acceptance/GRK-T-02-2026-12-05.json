@@ -1,0 +1,72 @@
+{
+  "run_id": "ACC-GRK-T-02-20261205T181159Z",
+  "test_id": "GRK-T-02",
+  "requirement_ids": [
+    "R-002",
+    "R-003",
+    "R-004",
+    "R-005",
+    "R-006"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "2bab1eca393f032cf669997b01f6d1243fcc5976",
+  "build_hash": {
+    "git_tree": "ebf71f62b0be95fb945e5cd1b2e583b536bbdec0",
+    "stylesheet_sha256": "a2c295bec515a973d0caa0824252df6a8e79b4463af2b60d0720dee5210b2559"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/test_acc_11_import_identity_eol.py": "f5b9fc708e6ce9efe6d472ab23825a9883a5e35474850c983c2e7cca0e6839e5",
+    "tests/clinic/test_acc_18_grok_governance_gates.py": "b74be33605305674401316ae42f9435f5b657bc4ed5d2f5213099fcbbbd5e30e",
+    "tests/clinic/test_wp_import_acc11_findings.py": "39b16af70cad2eeb1a954844adcdee0f1101906e5396ece6d70b26e10909e142"
+  },
+  "expected": "Keine automatische fälschliche Einreichung; Hardwaregate bleibt offen ohne reale Prüfung.",
+  "actual": "Softwareteil bestanden, Laborlücke: Keine Philips-Geräte, Firmware, Docks, echte EOL-Rücknahme oder echte verschlüsselte DS2-Datei mit/ohne Schlüssel. EOL ist ein Fixture-Signal, der Decoder ein synthetisches Stub-Skript. G-DEVICE bleibt offen.",
+  "lab_gap": "Keine Philips-Geräte, Firmware, Docks, echte EOL-Rücknahme oder echte verschlüsselte DS2-Datei mit/ohne Schlüssel. EOL ist ein Fixture-Signal, der Decoder ein synthetisches Stub-Skript. G-DEVICE bleibt offen.",
+  "command": "venv/bin/python -m pytest tests/clinic/test_acc_18_grok_governance_gates.py::test_grk_t_02_unknown_withdrawn_and_shared_never_auto_submit tests/clinic/test_acc_18_grok_governance_gates.py::test_grk_t_02_missing_key_yields_no_text_and_no_release tests/clinic/test_acc_18_grok_governance_gates.py::test_grk_t_02_register_cannot_gain_a_hardware_gate_silently tests/clinic/test_wp_import_acc11_findings.py::test_eol_removal_withdraws_the_autosend_pair_and_a_new_mark_reopens_it 'tests/clinic/test_acc_11_import_identity_eol.py::test_t_063_simulator_sidecar_counts_only_in_simulator_mode[production-server-refuses-fixture]' -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "5 passed in 2.26s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_acc_18_grok_governance_gates::test_grk_t_02_unknown_withdrawn_and_shared_never_auto_submit",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_acc_18_grok_governance_gates::test_grk_t_02_missing_key_yields_no_text_and_no_release",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_acc_18_grok_governance_gates::test_grk_t_02_register_cannot_gain_a_hardware_gate_silently",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_import_acc11_findings::test_eol_removal_withdraws_the_autosend_pair_and_a_new_mark_reopens_it",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_acc_11_import_identity_eol::test_t_063_simulator_sidecar_counts_only_in_simulator_mode[production-server-refuses-fixture]",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "bb0c8903213700f8131f73caf569d81f843dd645aa3afe8fa7c909c1a590f45f",
+    "junit_sha256": "22dc9b7bc4d8447d9f32fb3c831c618d4a39b89f6c3713273d236366fdda5e39"
+  },
+  "started_utc": "2026-12-05T18:11:59.277141+00:00",
+  "finished_utc": "2026-12-05T18:12:11.542502+00:00",
+  "scope": "GRK-T-02 only, as far as the listed pytest nodes exercise it."
+}

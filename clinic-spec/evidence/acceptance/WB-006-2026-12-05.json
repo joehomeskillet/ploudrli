@@ -1,0 +1,48 @@
+{
+  "run_id": "ACC-WB-006-20261205T182703Z",
+  "test_id": "WB-006",
+  "requirement_ids": [
+    "R-051"
+  ],
+  "status": "passed",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "2bab1eca393f032cf669997b01f6d1243fcc5976",
+  "build_hash": {
+    "git_tree": "ebf71f62b0be95fb945e5cd1b2e583b536bbdec0",
+    "stylesheet_sha256": "a2c295bec515a973d0caa0824252df6a8e79b4463af2b60d0720dee5210b2559"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/browser/test_acc_01_local_auth.py": "31d8cbb1ea14823e55f61476dcdbffc161289e466467973fc8215836ccfc5596"
+  },
+  "expected": [
+    "Keine Entra-/Keycloak-/Graph-/SMTP-Startabhängigkeit."
+  ],
+  "actual": "Alle 1 Testfälle bestanden.",
+  "lab_gap": null,
+  "command": "venv/bin/python -m pytest tests/clinic/browser/test_acc_01_local_auth.py::test_wb_006_bootstrap_local_pool_task_and_sign_out -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "1 passed in 29.86s",
+    "testcases": [
+      {
+        "test": "tests.clinic.browser.test_acc_01_local_auth::test_wb_006_bootstrap_local_pool_task_and_sign_out",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "6487372bfc598ada6076ba4bd426f5d304def791ebf4c48ab438304ac9b07901",
+    "junit_sha256": "3ed263e15f97b319823dfeea110b9c8eee18546b5ed4f9b145951ff632983f32"
+  },
+  "started_utc": "2026-12-05T18:27:03.774084+00:00",
+  "finished_utc": "2026-12-05T18:27:38.421658+00:00",
+  "scope": "WB-006 only, as far as the listed pytest nodes exercise it."
+}

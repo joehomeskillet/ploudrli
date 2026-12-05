@@ -1,0 +1,49 @@
+{
+  "run_id": "ACC-GRK-T-08-20261205T181241Z",
+  "test_id": "GRK-T-08",
+  "requirement_ids": [
+    "R-025",
+    "R-031",
+    "R-033",
+    "R-034"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "2bab1eca393f032cf669997b01f6d1243fcc5976",
+  "build_hash": {
+    "git_tree": "ebf71f62b0be95fb945e5cd1b2e583b536bbdec0",
+    "stylesheet_sha256": "a2c295bec515a973d0caa0824252df6a8e79b4463af2b60d0720dee5210b2559"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/test_acc_18_grok_governance_gates.py": "b74be33605305674401316ae42f9435f5b657bc4ed5d2f5213099fcbbbd5e30e"
+  },
+  "expected": "Echtdatenlauf bleibt nicht genehmigt; synthetische Entwicklung bleibt erlaubt.",
+  "actual": "Softwareteil bestanden, Laborlücke: Rechts-/Datenschutz-/Security-Freigabe ist menschlich. allow_real_data wird vom Paketvalidator geprüft, nicht zur Laufzeit von der App gelesen.",
+  "lab_gap": "Rechts-/Datenschutz-/Security-Freigabe ist menschlich. allow_real_data wird vom Paketvalidator geprüft, nicht zur Laufzeit von der App gelesen.",
+  "command": "venv/bin/python -m pytest tests/clinic/test_acc_18_grok_governance_gates.py::test_grk_t_08_filled_privacy_template_and_consent_are_no_approval -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "1 passed in 9.94s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_acc_18_grok_governance_gates::test_grk_t_08_filled_privacy_template_and_consent_are_no_approval",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "19b35a7ee686aaf128679bbafa9d34b7b9e3c98c417995f41e37e34671ffb270",
+    "junit_sha256": "af1cb5f4829e6d71a9679ee9338b38de967bf560852e3e79fb1c6b31e64bfa62"
+  },
+  "started_utc": "2026-12-05T18:12:41.635741+00:00",
+  "finished_utc": "2026-12-05T18:12:55.887149+00:00",
+  "scope": "GRK-T-08 only, as far as the listed pytest nodes exercise it."
+}

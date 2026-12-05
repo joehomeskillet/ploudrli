@@ -1,0 +1,46 @@
+{
+  "run_id": "ACC-T-089-20261205T182433Z",
+  "test_id": "T-089",
+  "requirement_ids": [
+    "R-058"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "2bab1eca393f032cf669997b01f6d1243fcc5976",
+  "build_hash": {
+    "git_tree": "ebf71f62b0be95fb945e5cd1b2e583b536bbdec0",
+    "stylesheet_sha256": "a2c295bec515a973d0caa0824252df6a8e79b4463af2b60d0720dee5210b2559"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/test_acc_16_entra_directory_iwa.py": "dbe5d9f5a9080e55244310a3bd7e4dd8cf68afbd03a726ae43a6300a97878e2b"
+  },
+  "expected": "Einheitliche Policy auf jedem Pfad, keine nur ausgeblendete UI-Sperre.",
+  "actual": "Softwareteil bestanden, Laborlücke: echter Entra-Tenant",
+  "lab_gap": "echter Entra-Tenant",
+  "command": "venv/bin/python -m pytest tests/clinic/test_acc_16_entra_directory_iwa.py::test_t089_entra_only_refused_on_every_login_reset_admin_unlink_path -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "1 passed in 1.90s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_acc_16_entra_directory_iwa::test_t089_entra_only_refused_on_every_login_reset_admin_unlink_path",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "17e3cd7a80b13de052d97615a43bc35acacc670838f19f8d5d4671db06e15fba",
+    "junit_sha256": "4e3a7783fa619fc06236a712df663abc9ae25aa3128b5ad710b525231ee6523d"
+  },
+  "started_utc": "2026-12-05T18:24:33.659647+00:00",
+  "finished_utc": "2026-12-05T18:24:39.983120+00:00",
+  "scope": "T-089 only, as far as the listed pytest nodes exercise it."
+}

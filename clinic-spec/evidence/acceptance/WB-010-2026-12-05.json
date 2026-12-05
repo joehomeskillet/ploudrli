@@ -1,0 +1,88 @@
+{
+  "run_id": "ACC-WB-010-20261205T182840Z",
+  "test_id": "WB-010",
+  "requirement_ids": [
+    "R-024"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "2bab1eca393f032cf669997b01f6d1243fcc5976",
+  "build_hash": {
+    "git_tree": "ebf71f62b0be95fb945e5cd1b2e583b536bbdec0",
+    "stylesheet_sha256": "a2c295bec515a973d0caa0824252df6a8e79b4463af2b60d0720dee5210b2559"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/browser/test_acc_13_byod_chunks_storage.py": "4947efb7896c254248d64ee4f834541881a96a509c61ba80f23a8825d833013d"
+  },
+  "expected": [
+    "Kein false STORED; Fehlergrenze und Wiederanlauf sichtbar."
+  ],
+  "actual": "Softwareteil bestanden, Laborlücke: Nur ein echter Browser (Chromium, WebM). Ogg und WAV sind synthetische Dateien. Safari und Edge bleiben T-024.",
+  "lab_gap": "Nur ein echter Browser (Chromium, WebM). Ogg und WAV sind synthetische Dateien. Safari und Edge bleiben T-024.",
+  "command": "venv/bin/python -m pytest 'tests/clinic/browser/test_acc_13_byod_chunks_storage.py::test_wb_010_lost_and_doubled_chunks_never_report_stored[webm]' 'tests/clinic/browser/test_acc_13_byod_chunks_storage.py::test_wb_010_lost_and_doubled_chunks_never_report_stored[ogg]' 'tests/clinic/browser/test_acc_13_byod_chunks_storage.py::test_wb_010_lost_and_doubled_chunks_never_report_stored[wav]' 'tests/clinic/browser/test_acc_13_byod_chunks_storage.py::test_t_064_wb_010_chunk_session_with_missing_end_is_refused[webm]' 'tests/clinic/browser/test_acc_13_byod_chunks_storage.py::test_t_064_wb_010_chunk_session_with_missing_end_is_refused[ogg]' 'tests/clinic/browser/test_acc_13_byod_chunks_storage.py::test_t_064_wb_010_chunk_session_with_missing_end_is_refused[wav]' 'tests/clinic/browser/test_acc_13_byod_chunks_storage.py::test_wb_010_truncated_single_upload_is_not_stored[webm]' 'tests/clinic/browser/test_acc_13_byod_chunks_storage.py::test_wb_010_truncated_single_upload_is_not_stored[ogg]' 'tests/clinic/browser/test_acc_13_byod_chunks_storage.py::test_wb_010_truncated_single_upload_is_not_stored[wav]' -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "9 passed in 39.72s",
+    "testcases": [
+      {
+        "test": "tests.clinic.browser.test_acc_13_byod_chunks_storage::test_wb_010_lost_and_doubled_chunks_never_report_stored[webm]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.browser.test_acc_13_byod_chunks_storage::test_wb_010_lost_and_doubled_chunks_never_report_stored[ogg]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.browser.test_acc_13_byod_chunks_storage::test_wb_010_lost_and_doubled_chunks_never_report_stored[wav]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.browser.test_acc_13_byod_chunks_storage::test_t_064_wb_010_chunk_session_with_missing_end_is_refused[webm]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.browser.test_acc_13_byod_chunks_storage::test_t_064_wb_010_chunk_session_with_missing_end_is_refused[ogg]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.browser.test_acc_13_byod_chunks_storage::test_t_064_wb_010_chunk_session_with_missing_end_is_refused[wav]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.browser.test_acc_13_byod_chunks_storage::test_wb_010_truncated_single_upload_is_not_stored[webm]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.browser.test_acc_13_byod_chunks_storage::test_wb_010_truncated_single_upload_is_not_stored[ogg]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.browser.test_acc_13_byod_chunks_storage::test_wb_010_truncated_single_upload_is_not_stored[wav]",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "8f02b2357c1bfcad51e43282cc3950055f85378acee1b056a8ab344c0a84fe0d",
+    "junit_sha256": "d568f31462f1c192fdfddbb9b1f2733fdd694b0210bc811e215b022cd240c988"
+  },
+  "started_utc": "2026-12-05T18:28:40.156768+00:00",
+  "finished_utc": "2026-12-05T18:29:24.992703+00:00",
+  "scope": "WB-010 only, as far as the listed pytest nodes exercise it."
+}

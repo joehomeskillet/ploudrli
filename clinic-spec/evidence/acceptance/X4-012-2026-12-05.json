@@ -1,0 +1,49 @@
+{
+  "run_id": "ACC-X4-012-20261205T183401Z",
+  "test_id": "X4-012",
+  "requirement_ids": [
+    "V4-002",
+    "PAR-REC-006"
+  ],
+  "status": "passed",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "2bab1eca393f032cf669997b01f6d1243fcc5976",
+  "build_hash": {
+    "git_tree": "ebf71f62b0be95fb945e5cd1b2e583b536bbdec0",
+    "stylesheet_sha256": "a2c295bec515a973d0caa0824252df6a8e79b4463af2b60d0720dee5210b2559"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/test_acc_06_security_guards.py": "58bbb346dfb8a7fe542474b207a14c86ae078502a02869e7d2a57f77cc5787e4"
+  },
+  "expected": [
+    "Kein Zugriff allein durch Passwort; keine Secrets in Logs/Cache."
+  ],
+  "actual": "Alle 1 Testfälle bestanden.",
+  "lab_gap": null,
+  "command": "venv/bin/python -m pytest tests/clinic/test_acc_06_security_guards.py::test_x4_012_valid_pin_without_acl_is_denied -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "1 passed in 0.69s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_acc_06_security_guards::test_x4_012_valid_pin_without_acl_is_denied",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "3b48e0860dc023141693c4f77181cda5b340fb20a1a3707eedab872d4f8fa2ba",
+    "junit_sha256": "9ece10ba34b4eb6366b2eaad298f812c0e640ebbf2d9b68f1ca32c4e5abc7c07"
+  },
+  "started_utc": "2026-12-05T18:34:01.846540+00:00",
+  "finished_utc": "2026-12-05T18:34:08.893289+00:00",
+  "scope": "X4-012 only, as far as the listed pytest nodes exercise it."
+}
