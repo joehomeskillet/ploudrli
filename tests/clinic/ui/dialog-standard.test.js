@@ -21,7 +21,7 @@ const BROWSER_TEST = readFileSync(`${ROOT}tests/clinic/browser/test_dialog_stand
 
 describe('dialog standard', () => {
     it('finds the dialogs of the clinic UI', () => {
-        expect(dialogs.length).toBe(26);
+        expect(dialogs.length).toBe(38);
     });
 
     it.each(dialogs.map((d) => [`${d.file} ${d.opening.slice(0, 60)}`, d]))('%s is the shared building block', (_, dialog) => {
@@ -30,8 +30,12 @@ describe('dialog standard', () => {
         for (const part of ['clinic-dialog__head', 'clinic-dialog__title', 'clinic-dialog__body', 'clinic-dialog__foot', 'clinic-dialog__actions']) {
             expect(dialog.markup).toContain(part);
         }
-        // Every action is a boxed button of the standard
-        for (const button of dialog.markup.matchAll(/<button\b[^>]*>/g)) expect(button[0]).toMatch(/class="button[ "]/);
+        // Every action is a boxed button of the standard; only the icon toolbar of the Markdown editor
+        // (owner 2026-12-04) brings its own compact buttons.
+        const toolbar = dialog.markup.includes('role="toolbar"');
+        for (const button of dialog.markup.matchAll(/<button\b[^>]*>/g)) {
+            expect(button[0]).toMatch(toolbar ? /class="(button[ "]|md-tool")/ : /class="button[ "]/);
+        }
     });
 
     it('renders every dialog in the browser test', () => {

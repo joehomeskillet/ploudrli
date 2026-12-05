@@ -103,7 +103,8 @@ def test_p01_checks_server_after_interrupted_send(unsubmitted_draft, committed):
             workflow.get_by_role("button", name="Bestätigen").click()
             expect(workflow.get_by_text("Die Verbindung ist fehlgeschlagen.", exact=True)).to_be_visible()
             # The question is a modal dialog (owner 2026-12-04) and stays open with the error: leave it first.
-            workflow.get_by_role("button", name="Abbrechen", exact=True).click()
+            workflow.get_by_role("dialog").or_(workflow.get_by_role("alertdialog")).get_by_role(
+                "button", name="Abbrechen", exact=True).click()
             page.get_by_test_id("clinic-dictation-back").click()
             with page.expect_response(lambda res: "/api/clinic/v1/recordings?" in res.url) as refreshed:
                 page.get_by_test_id("clinic-correction-back").click()

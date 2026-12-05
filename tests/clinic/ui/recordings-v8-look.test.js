@@ -259,10 +259,10 @@ describe('recordings design package CC-05a', () => {
         expect(tpl).toContain('@click="removeChip(chip.key)"');
     });
 
-    it('renders flat rows, one error banner and one empty component without inline styles', () => {
+    it('renders flat rows, one error dialog and one empty component without inline styles', () => {
         expect(tpl).not.toMatch(/style="/);
         expect(tpl).not.toContain('errorStyle');
-        expect(tpl).toContain('class="cl-alert" data-testid="load-error"');
+        expect(tpl).toMatch(/<dialog[^>]*class="clinic-dialog" role="alertdialog" data-testid="load-error"/);
         expect(tpl).toContain('data-recordings-retry');
         expect(css).toMatch(/\.recording-row \{[^}]*min-height: var\(--ui-row-min\)/);
         expect(css).toMatch(/\.cl-alert \{[^}]*var\(--ui-danger-bg\)/);
@@ -276,7 +276,7 @@ describe('recordings design package CC-05a', () => {
         expect(tpl).toContain('data-testid="more-filters-toggle"');
         expect(tpl).toContain('data-testid="more-filters-panel"');
         expect(tpl).toContain('data-testid="more-filters-count"');
-        expect(tpl).toContain('v-show="moreFiltersOpen"');
+        expect(tpl).toMatch(/<dialog[^>]*class="clinic-dialog" data-testid="more-filters-panel"/);
         expect(tpl.indexOf('data-testid="filter-status"')).toBeLessThan(tpl.indexOf('data-testid="more-filters-toggle"'));
         expect(tpl.indexOf('data-testid="more-filters-panel"')).toBeLessThan(tpl.indexOf('data-testid="filter-period"'));
         expect(css).toMatch(/#crv-role-filters\.record-filter-grid \{ grid-template-columns: minmax\(0, 2\.4fr\) minmax\(0, 1fr\) auto; \}/);
@@ -289,7 +289,7 @@ describe('recordings design package CC-05a', () => {
             onMounted: (fn) => mounted.push(fn), onBeforeUnmount: () => {}, nextTick: () => Promise.resolve(),
         };
         const emptySetup = RecordingsView.setup({ client: mk([item(1)]), currentUser: user, vue, memory: createRecordingsMemory(), autoStart: false }, { emit: vi.fn() });
-        expect(emptySetup.moreFiltersOpen.value).toBe(false);
+        expect(emptySetup.loadErrorDialog.value).toBeNull();
         expect(emptySetup.secondaryFilterCount()).toBe(0);
 
         const memory = createRecordingsMemory();
@@ -302,7 +302,7 @@ describe('recordings design package CC-05a', () => {
         const activeSetup = RecordingsView.setup({ client: mk([item(1)]), currentUser: user, vue, memory, autoStart: true }, { emit: vi.fn() });
         await mounted[0]();
         for (const w of watchers) w.cb(w.source());
-        expect(activeSetup.moreFiltersOpen.value).toBe(true);
+        expect(activeSetup.loadErrorDialog.value).toBeNull();
         expect(activeSetup.secondaryFilterCount()).toBe(2);
     });
 });

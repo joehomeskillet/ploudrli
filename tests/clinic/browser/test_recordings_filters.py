@@ -98,17 +98,23 @@ def test_filter_grid_at_desktop_breakpoints(browser, app_base, role_states, colo
             assert len({round(search_box["y"]), round(status_box["y"])}) == 1, (width, search_box, status_box)
             for secondary in ("period", "type", "pool", "author"):
                 expect(filters.get_by_test_id("filter-" + secondary)).not_to_be_visible()
+            row_before = listing.locator("[data-row]").first.bounding_box()
             more_btn.click()
-            expect(more_btn).to_have_attribute("aria-expanded", "true")
+            modal = listing.locator("dialog.clinic-dialog:modal")
+            expect(modal).to_have_accessible_name("Weitere Filter")
+            expect(modal.get_by_test_id("filter-period")).to_be_focused()
+            assert listing.locator("[data-row]").first.bounding_box() == row_before
             boxes = []
             for name, label in FILTERS.items():
                 control = filters.get_by_test_id("filter-" + name)
-                expect(control.and_(filters.get_by_role("searchbox" if name == "search" else "combobox",
-                                                        name=label, exact=True))).to_be_visible()
+                scope = filters if name in ("search", "status") else modal
+                expect(control).to_have_accessible_name(label)
+                expect(scope.get_by_test_id("filter-" + name)).to_be_visible()
                 boxes.append(control.bounding_box())
             assert all(box["height"] >= 48 for box in boxes), (width, boxes)
-            more_btn.click()
-            expect(more_btn).to_have_attribute("aria-expanded", "false")
+            page.keyboard.press("Escape")
+            expect(modal).to_have_count(0)
+            expect(more_btn).to_be_focused()
             row = result["first_row"]
             assert 0 <= row["y"] and row["y"] + row["height"] <= height, (width, row)
             assert not result["horizontal_overflow"]
@@ -126,11 +132,12 @@ def test_filters_stay_visible_at_desktop_sizes(browser, app_base, role_states):
         listing = open_recordings(page, app_base)
         filters = listing.get_by_test_id("filters")
         more_btn = listing.get_by_test_id("more-filters-toggle")
-        more_btn.click()
         for width, height in ((1440, 900), (1280, 720)):
             page.set_viewport_size({"width": width, "height": height})
+            more_btn.click()
             for name in FILTERS:
                 expect(filters.get_by_test_id(f"filter-{name}")).to_be_visible()
+            page.keyboard.press("Escape")
             expect(listing.get_by_test_id("filters-toggle")).to_have_count(0)
         page.set_viewport_size({"width": 390, "height": 844})
         expect(page.get_by_role("heading", name="Diese Seite ist nur am Computer verfügbar.")).to_be_visible()
@@ -171,12 +178,16 @@ def test_combined_filters_reset_and_open_template_step(browser, app_base, role_s
         more_btn.click()
         period = listing.get_by_test_id("filter-period")
         period.select_option("custom")
+        page.keyboard.press("Escape")
         with page.expect_response(
             lambda res: urlparse(res.url).path == "/api/clinic/v1/recordings"
             and parse_qs(urlparse(res.url).query).get("status") == [first["workflow_status"]]
         ) as status:
             listing.get_by_test_id("filter-status").select_option(first["workflow_status"])
         assert status.value.ok
+        search = listing.get_by_label("Suche", exact=True)
+        search.fill(first["own_title"] + " " + first["dictated_by"]["display_name"])
+        more_btn.click()
         expect(period).to_have_value("custom")
         pool = first["staff_pools"][0]
         author = first["dictated_by"]
@@ -188,8 +199,6 @@ def test_combined_filters_reset_and_open_template_step(browser, app_base, role_s
             date = listing.get_by_label(label, exact=True)
             date.fill(first["day"])
             assert date.bounding_box()["height"] >= 48
-        search = listing.get_by_label("Suche", exact=True)
-        search.fill(first["own_title"] + " " + author["display_name"])
         with page.expect_response(lambda res: urlparse(res.url).path == "/api/clinic/v1/recordings") as filtered:
             listing.get_by_test_id("apply").click()
         assert filtered.value.ok
@@ -200,11 +209,11 @@ def test_combined_filters_reset_and_open_template_step(browser, app_base, role_s
             "from": [first["day"]], "to": [first["day"]],
         }
         expect(listing.get_by_test_id("more-filters-count")).to_have_text("Aktive Kriterien: 3")
-        more_btn.click()
-        expect(more_btn).to_have_attribute("aria-expanded", "false")
+        expect(listing.get_by_test_id("more-filters-panel")).not_to_be_visible()
         expect(listing.get_by_test_id("more-filters-count")).to_be_visible()
         more_btn.click()
-        expect(more_btn).to_have_attribute("aria-expanded", "true")
+        expect(listing.get_by_test_id("more-filters-panel")).to_be_visible()
+        page.keyboard.press("Escape")
         count = listing.get_by_test_id("total-count")
         expect(count).to_be_visible()
         expect(count).to_have_text("1")
@@ -263,13 +272,13 @@ def test_filters_keep_keyboard_access_on_a_narrow_desktop(browser, app_base, rol
         expect(listing.get_by_test_id("filters-toggle")).to_have_count(0)
         expect(listing.get_by_test_id("filter-search")).to_be_visible()
         expect(listing.get_by_test_id("filter-status")).to_be_visible()
+        listing.get_by_test_id("filter-search").fill("author-v860")
         listing.get_by_test_id("more-filters-toggle").click()
         for name in FILTERS:
             expect(listing.get_by_test_id(f"filter-{name}")).to_be_visible()
         assert not measure(page, listing, "p01-narrow-desktop-filters")["horizontal_overflow"]
         count = len(requests)
         pool = source["staff_pools"][0]
-        listing.get_by_test_id("filter-search").fill("author-v860")
         listing.get_by_test_id("filter-author").fill(source["dictated_by"]["display_name"])
         listing.get_by_test_id("filter-pool").fill(pool["name"])
         listing.get_by_test_id("filter-period").select_option("custom")

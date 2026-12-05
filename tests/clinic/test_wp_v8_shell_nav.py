@@ -103,6 +103,8 @@ def test_shell_without_sidebar_two_tabs_and_history(live_server, width, height):
             # Keep a typed filter of Aufnahmen, switch, come back by the tab and by history: state is kept.
             page.locator("[data-testid=more-filters-toggle]").click()
             page.locator("[data-testid=filter-author]").fill("42")
+            page.keyboard.press("Escape")
+            assert not recordings.locator("dialog:modal").count()
             page.locator("[data-testid=nav-clinic-worklist]").click()
             worklist.wait_for(state="visible", timeout=30000)
             assert _hash(page) == "#/arbeitsliste"

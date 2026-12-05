@@ -387,11 +387,12 @@ export const WORKFLOW_ACTIONS_TEMPLATE = `
       <span v-if="a.target" :id="'wf-target-' + a.id" class="sr-only">Ziel: {{ a.target }}</span>
     </template>
   </div>
-  <dialog ref="confirmDialog" class="clinic-dialog" role="alertdialog" aria-labelledby="wf-confirm-text" @close="wf.state.confirming && wf.cancel()">
-    <form @submit.prevent="wf.confirm()" @keydown.esc="wf.cancel()">
+  <dialog ref="dialog" class="clinic-dialog" role="alertdialog" aria-labelledby="wf-confirm-text"
+          @cancel.prevent="!wf.state.busy && wf.cancel()" @close="wf.state.confirming && wf.cancel()">
+    <form @submit.prevent="wf.confirm()" @keydown.esc.prevent="!wf.state.busy && wf.cancel()">
       <header class="clinic-dialog__head">
         <div class="clinic-dialog__titles">
-          <h2 id="wf-confirm-text" class="clinic-dialog__title">{{ wf.confirmText(wf.state.confirming) || 'Aktion bestätigen' }}</h2>
+          <h2 id="wf-confirm-text" class="clinic-dialog__title">{{ wf.confirmText(wf.state.confirming) }}</h2>
         </div>
       </header>
       <div class="clinic-dialog__body">
@@ -406,8 +407,8 @@ export const WORKFLOW_ACTIONS_TEMPLATE = `
       </div>
       <footer class="clinic-dialog__foot">
         <div class="clinic-dialog__actions">
-          <button type="button" class="button" autofocus @click="wf.cancel(); $event.target.closest('dialog').close()">Abbrechen</button>
-          <button type="submit" class="button accent" :disabled="wf.state.busy">{{ wf.confirmButtonLabel(wf.state.confirming) || 'Bestätigen' }}</button>
+          <button type="button" class="button" autofocus :disabled="wf.state.busy" @click="wf.cancel()">Abbrechen</button>
+          <button type="submit" class="button accent" :disabled="wf.state.busy">{{ wf.confirmButtonLabel(wf.state.confirming) }}</button>
         </div>
       </footer>
     </form>
@@ -425,7 +426,7 @@ export const ClinicWorkflowPanel = {
             immediate: true,
             handler(value) {
                 this.$nextTick(() => {
-                    const dialog = this.$refs.confirmDialog;
+                    const dialog = this.$refs.dialog;
                     if (!dialog) return;
                     if (value) {
                         if (!dialog.open) dialog.showModal();

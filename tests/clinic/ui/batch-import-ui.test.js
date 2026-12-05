@@ -20,7 +20,10 @@ function insert(item, parent, before) {
     parent.children.splice(before ? parent.children.indexOf(before) : parent.children.length, 0, item);
 }
 const renderer = Vue.createRenderer({
-    createElement: (tag) => ({ ...node(), tag }),
+    createElement: (tag) => ({
+        ...node(), tag,
+        ...(tag === 'dialog' ? { open: false, showModal() { this.open = true; }, close() { this.open = false; } } : {}),
+    }),
     createText: node,
     createComment: () => node(),
     setText: (item, text) => { item.text = text; },
@@ -82,20 +85,22 @@ describe('Mehrfachimport', () => {
         const button = findAll(root, (item) => item.props['data-testid'] === 'files-select')[0];
         expect(textOf(button)).toBe('Dateien auswählen');
         expect(button.props.class).toContain('button');
-        expect(button.props.styleText).toContain('min-height:48px');
+        expect(button.props.class).toContain('!min-h-12');
+        expect(button.props['aria-haspopup']).toBe('dialog');
         const view = app._instance.proxy;
         view.open();
         await Vue.nextTick();
         const upload = findAll(root, (item) => item.props['data-testid'] === 'batch-upload')[0];
         expect(textOf(upload)).toBe('Hochladen');
-        expect(upload.props.class).toContain('primary');
-        expect(findAll(root, (item) => item.props.class?.includes('primary'))).toHaveLength(1);
+        expect(upload.props.class).toContain('accent');
+        expect(findAll(root, (item) => item.props.class?.includes('accent'))).toHaveLength(1);
+        expect(findAll(root, (item) => item.tag === 'dialog')[0].open).toBe(true);
         app.unmount();
     });
 
     it('hängt den Knopf nur im Dateimodus ein, nicht auf dem Rekorder', () => {
         expect(RecordingView.components.BatchImportPanel).toBe(BatchImportPanel);
-        expect(RecordingView.template).toContain('<batch-import-panel v-if="!m.file" :client="client" @open-change="batchImportOpen = $event" />');
+        expect(RecordingView.template).toContain('<batch-import-panel :client="client" @open-change="batchImportOpen = $event" />');
         const fileMode = RecordingView.template.slice(RecordingView.template.indexOf('v-else-if="!m.created && !recorderOnly"'));
         expect(fileMode.indexOf('batch-import-panel')).toBeLessThan(fileMode.indexOf('>Datei auswählen</button>'));
         expect(RecordingView.template).toContain('v-else-if="!m.created && !recorderOnly"');

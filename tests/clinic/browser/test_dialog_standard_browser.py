@@ -80,6 +80,7 @@ HARNESS = """<!DOCTYPE html>
     <h1>Dialogstandard</h1>
     <button type="button" id="trigger" class="button">Dialog öffnen</button>
     <div id="stage"></div>
+    <p id="layout-reference">Synthetischer Hauptinhalt</p>
   </main>
 </div>
 <script type="module" src="/harness.js"></script>
@@ -96,7 +97,68 @@ const warnings = [];
 const main = (name) => () => { calls.push(name); };
 const shut = () => { for (const node of document.querySelectorAll('#stage dialog[open]')) node.close(); };
 const ok = (data) => ({ outcome: 'ok', status: 200, data });
+async function sample(module, component, ref, scope) {
+  const exported = (await load(module))[component];
+  const markup = exported.template || exported;
+  const template = [...markup.matchAll(/<dialog[\s\S]*?<\/dialog>/g)]
+    .find(([text]) => text.slice(0, text.indexOf('>')).includes('ref="' + ref + '"'))?.[0];
+  if (!template) throw new Error('Dialog fehlt: ' + ref);
+  return { template, refs: [ref], scope: () => scope, components: exported.components || {}, directives: exported.directives || {} };
+}
 const DIALOGS = {
+  'recordings-trash': () => sample('compose-recordings.js', 'RecordingsView', 'trashDialog', {
+    trashBusy: false, trashItems: [], trashError: '', types: {}, restore: main('restore'),
+  }),
+  'recordings-filters': () => sample('compose-recordings.js', 'RecordingsView', 'moreFilters', {
+    t: { periodLabel: 'Zeitraum', typeLabel: 'Aufnahmeart', poolId: 'Sekretariat', authorId: 'Diktiert von', apply: 'Filter anwenden' },
+    c: { picker: { period: 'all' }, state: { draft: {} }, options: {}, hasDraftChanges: () => true },
+    periods: [{ key: 'all', label: 'Alle' }], types: {},
+  }),
+  'recordings-error': () => sample('compose-recordings.js', 'RecordingsView', 'loadErrorDialog', {
+    c: { state: { error: 'Die Aufnahmen konnten nicht geladen werden.', stale: true }, retry: main('retry') },
+    t: { retry: 'Erneut versuchen', stale: 'Angezeigt wird der zuletzt geladene Stand.' },
+  }),
+  'recorder-settings': () => sample('compose-recording.js', 'RecordingView', 'recorderSetupDialog', {
+    m: {}, microphone: null, captureFormat: 'Automatisch', c: { text: {} },
+  }),
+  'recording-file': () => sample('compose-recording.js', 'RecordingView', 'fileDialog', {
+    m: { file: { name: 'Aufnahme.wav' }, isPrivate: true, canUpload: true, canCancelFile: true, uploadLabel: 'Hochladen', uploadPercent: null },
+    selectedType: { label: 'Sitzung' }, status: '', c: { text: {}, sendFile: main('sendFile') }, cancelSelection: shut,
+  }),
+  'recording-submit': () => sample('compose-recording.js', 'RecordingView', 'previewDialog', {
+    m: { sendPreview: { default_label: 'Schreibdienst Bern', options: [] }, canConfirm: true },
+    shortcuts: {}, recorderOnly: true, c: { text: { cancel: 'Abbrechen' }, cancelSubmit: shut, submit: main('send') },
+  }),
+  'report-target': () => sample('compose-recording.js', 'ReportSend', 'targetDialog', {
+    m: { sendPreview: { default_label: 'Schreibdienst Bern', options: [{ label: 'Schreibdienst Thun' }] }, selectedTarget: -1 },
+    c: { selectTarget() {} }, rememberTarget: Vue.ref(false),
+  }),
+  'recording-batch': () => sample('batch-import-ui.js', 'BatchImportPanel', 'dialog', {
+    m: { files: [], items: [], canUpload: true }, close: shut, pick() {}, browse: main('browse'), send: main('upload'),
+  }),
+  'private-access': () => sample('private-recording-view.js', 'PrivateRecordingView', 'access', {}),
+  'document-edit': async () => {
+    const { MARKDOWN_TOOLS, moveToolbarFocus } = await load('markdown-toolbar-ui.js');
+    return sample('document-ui.js', 'DictationDocument', 'editDialog', {
+      doc: null, editing: true, draft: Vue.ref('Synthetischer Text.'), busy: false, conflict: false, actionError: '',
+      cancel: shut, save: main('save'), applyFormat() {}, onEditorKeydown() {}, MARKDOWN_TOOLS, moveToolbarFocus,
+    });
+  },
+  'document-formats': () => sample('document-ui.js', 'DictationDocument', 'formats', {
+    readOnly: false, downloadMarkdown: main('download'),
+  }),
+  'workflow-decision': () => sample('workflow-actions-ui.js', 'WORKFLOW_ACTIONS_TEMPLATE', 'dialog', {
+    wf: { state: { confirming: 'archive', busy: false, error: '' }, confirmText: () => 'Diktat archivieren?',
+          confirmButtonLabel: () => 'Archivieren', cancel: shut, confirm: main('archive') },
+  }),
+  'review-decision': async () => {
+    const { ReviewView, TEXT } = await load('compose-review.js');
+    return { template: pick(ReviewView.components.ReviewBody.template), refs: ['decisionDialog'], scope: () => ({
+      TEXT, EFFECT: { archive: 'Diktat archivieren?' }, confirming: 'archive', deciding: false, newer: false, error: '',
+      c: { confirmText: () => 'Synthetisches Diktat archivieren?' }, wf: { state: { busy: false } },
+      closeDecision: shut, confirmDecision: main('archive'),
+    }) };
+  },
   async 'assign'() {
     const { AssignmentPanel } = await load('assign-ui.js');
     return { template: pick(AssignmentPanel.template), refs: ['dialog'], scope: () => ({
@@ -120,7 +182,7 @@ const DIALOGS = {
   },
   async 'case-context'() {
     const { ReviewView, TEXT } = await load('compose-review.js');
-    return { template: pick(ReviewView.components.ReviewBody.template), refs: ['contextDialog'], scope: () => ({
+    return { template: pick(ReviewView.components.ReviewBody.template, 1), refs: ['contextDialog'], scope: () => ({
       TEXT, binding: { state: Vue.reactive({ busy: false, blocked: false, input: 'SYN-0107' }), writable: () => true },
       closeContext: shut, bindContext: main('bindContext'),
     }) };
@@ -212,14 +274,6 @@ const DIALOGS = {
         draft: { name: 'Synthetisch', conditions: [] } }),
       controller: { addCondition() {}, removeCondition() {}, remove() {} },
       saveDraft() {}, removeFilter() {}, closeEditor: shut,
-    }) };
-  },
-  async 'workflow-confirm'() {
-    const { WORKFLOW_ACTIONS_TEMPLATE } = await load('workflow-actions-ui.js');
-    return { template: pick(WORKFLOW_ACTIONS_TEMPLATE), refs: ['confirmDialog'], scope: () => ({
-      wf: { state: Vue.reactive({ confirming: 'archive', busy: false, reason: '', confirmedContent: false, confirmedContext: false }),
-        confirmText: () => 'Archivieren und den Arbeitsstand festschreiben?', confirmButtonLabel: () => 'Bestätigen',
-        confirm: main('confirm'), cancel() {} },
     }) };
   },
   async 'settings-card'() {
@@ -345,7 +399,7 @@ window.harness = {
     }
     const spec = await DIALOGS[name]();
     const refs = Object.fromEntries(spec.refs.map((ref) => [ref, Vue.ref(null)]));
-    app = Vue.createApp({ components: spec.components || {}, template: spec.template, setup: () => ({ ...refs, ...spec.scope() }) });
+    app = Vue.createApp({ template: spec.template, components: spec.components || {}, directives: spec.directives || {}, setup: () => ({ ...refs, ...spec.scope() }) });
     app.config.warnHandler = (message) => warnings.push(message);
     app.mount(stage());
     // A method=dialog form with an autofocus submit button can queue a close that
@@ -372,7 +426,10 @@ MEASURE = """(dialog) => {
   const frame = css(dialog);
   const named = dialog.getAttribute('aria-label')
     || (dialog.getAttribute('aria-labelledby') || '').split(' ').map((id) => document.getElementById(id)?.textContent.trim() || '').join(' ').trim();
-  const buttons = [...dialog.querySelectorAll('button')].filter(visible);
+  // The icon toolbar of the Markdown editor (owner 2026-12-04) has its own compact buttons.
+  const all = [...dialog.querySelectorAll('button')].filter(visible);
+  const isTool = (b) => b.matches('[role=toolbar] button.md-tool');
+  const buttons = all.filter((b) => !isTool(b));
   const foot = part('foot');
   const row = foot && [...foot.querySelectorAll(':scope > .clinic-dialog__actions, :scope > div.clinic-dialog__actions')].pop();
   const rowButtons = row ? [...row.querySelectorAll(':scope > button')].filter(visible) : [];
@@ -395,6 +452,8 @@ MEASURE = """(dialog) => {
     buttons: buttons.map((b) => ({ text: b.textContent.trim(), boxed: b.classList.contains('button'),
       height: b.getBoundingClientRect().height, width: b.getBoundingClientRect().width,
       border: css(b).borderTopStyle !== 'none' && parseFloat(css(b).borderTopWidth) > 0 })),
+    tools: all.filter(isTool).map((b) => ({ name: b.getAttribute('aria-label'), height: b.getBoundingClientRect().height,
+      width: b.getBoundingClientRect().width })),
     rowCount: rowButtons.length, accents: accents.length, lastIsAccent: accents.length ? rowButtons.at(-1) === accents[0] : null,
     focusInside: dialog.contains(document.activeElement),
   };
@@ -488,8 +547,10 @@ def _side_by_side(page, left: Path, right: Path, name: str) -> None:
 
 NAMES = ["opencloud", "assign", "archive", "correction-reload", "vocabulary-entry", "vocabulary-delete", "import-cleanup",
          "device", "directory", "finish", "live-draft", "metadata", "vocabulary-review", "case-context", "user-switch", "departure",
-         "filter", "workflow-confirm", "settings-card", "settings-display", "consent-revoke", "preferences-more",
-         "template-upload", "template-assign", "template-preview", "account-editor"]
+         "filter", "settings-card", "settings-display", "consent-revoke", "preferences-more",
+         "template-upload", "template-assign", "template-preview", "account-editor",
+         "recordings-trash", "recordings-filters", "recordings-error", "recorder-settings", "recording-file", "recording-submit",
+         "report-target", "recording-batch", "private-access", "document-edit", "document-formats", "workflow-decision", "review-decision"]
 
 
 def test_every_dialog_is_listed(page):
@@ -514,6 +575,9 @@ def test_every_dialog_has_the_frame_of_the_opencloud_dialog(page, dark):
         assert seen["focusInside"], name
         for button in seen["buttons"]:
             assert button["boxed"] and button["border"] and button["height"] >= 48, (name, button)
+        assert bool(seen["tools"]) == (name == "document-edit"), (name, seen["tools"])
+        for tool in seen["tools"]:
+            assert tool["name"] and tool["height"] >= 24 and tool["width"] >= 24, (name, tool)
         assert seen["rowCount"] >= 1 and seen["accents"] <= 1, (name, seen)
         if seen["accents"]:
             assert seen["lastIsAccent"], (name, seen)
@@ -526,7 +590,10 @@ def test_every_dialog_has_the_frame_of_the_opencloud_dialog(page, dark):
 
 @pytest.mark.parametrize("name", NAMES)
 def test_focus_ring_and_escape(page, name):
+    reference = page.locator("#layout-reference")
+    before = reference.bounding_box()
     dialog = _open(page, name)
+    assert reference.bounding_box() == before, name
     assert page.evaluate("!!document.activeElement.closest('#stage dialog[open]')"), name
     # Tab reaches every enabled button, and each shows the focus ring
     wanted = set(dialog.evaluate("""(dialog) => [...dialog.querySelectorAll('button')]
@@ -543,6 +610,12 @@ def test_focus_ring_and_escape(page, name):
     assert wanted and wanted <= set(rings), (name, wanted, rings)
     for ring in rings.values():
         assert ring["outline"] != "none" and ring["width"] >= 2, (name, ring)
+    tooltip = page.locator("#stage .tooltip[data-visible]")
+    if name == "document-edit" and tooltip.count():
+        # The first Escape closes only the tooltip of the focused toolbar button.
+        page.keyboard.press("Escape")
+        expect(tooltip).to_have_count(0)
+        expect(dialog).to_have_count(1)
     page.keyboard.press("Escape")
     expect(dialog).to_have_count(0)
     assert page.evaluate("window.harness.calls") == [], name
@@ -559,12 +632,17 @@ START_FOCUS = {
     "vocabulary-entry": "field", "vocabulary-delete": "button:Abbrechen", "import-cleanup": "button:Abbrechen",
     "device": "field", "directory": None, "finish": None, "live-draft": "button:Abbrechen", "metadata": "field",
     "vocabulary-review": "title", "case-context": "field", "user-switch": "button:Abbrechen", "departure": "button:Weiter bearbeiten",
-    "filter": "field", "workflow-confirm": "button:Abbrechen", "settings-card": "title", "settings-display": "title",
+    "filter": "field", "settings-card": "title", "settings-display": "title",
     "consent-revoke": "button:Abbrechen", "preferences-more": "title", "template-upload": "field", "template-assign": "field",
     "template-preview": "title", "account-editor": "field",
+    "recordings-trash": "button:Schliessen", "recordings-filters": "field", "recordings-error": "button:Erneut versuchen",
+    "recorder-settings": "button:Schliessen", "recording-file": "button:Abbrechen", "recording-submit": "button:Abbrechen",
+    "report-target": "field", "recording-batch": "button:Audiodateien wählen", "private-access": "button:Schliessen",
+    "document-edit": "field", "document-formats": "button:Schliessen", "workflow-decision": "button:Abbrechen",
+    "review-decision": "button:Abbrechen",
 }
 DESTRUCTIVE = ["correction-reload", "vocabulary-delete", "import-cleanup", "live-draft", "user-switch", "departure",
-               "workflow-confirm", "consent-revoke"]
+               "consent-revoke", "recording-file", "recording-submit", "workflow-decision", "review-decision"]
 FOCUSED = """() => { const a = document.activeElement; if (!a || !a.closest('dialog[open]')) return null;
     if (a.matches('.clinic-dialog__title, h2, h3')) return 'title';
     if (a.matches('input, textarea, select')) return 'field';
