@@ -942,6 +942,7 @@
     overflow-wrap: anywhere;
 }
 .cadm .clinic-model-selection .model-effective strong { color: var(--text-primary); }
+.cadm .clinic-model-selection .model-nolist { overflow-wrap: anywhere; }
 .cadm .clinic-model-selection .model-save {
     display: flex;
     flex-wrap: wrap;
