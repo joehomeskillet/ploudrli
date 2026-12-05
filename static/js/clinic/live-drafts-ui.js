@@ -161,8 +161,10 @@ const LiveDraftPicker = {
                     bindingUncertain.value = true;
                     if (active.value) remember(active.value.draft_id);
                 }
+                // A closed browser keeps the connection until the server lets it expire (about one minute).
                 error.value = result.outcome === 'conflict'
-                    ? 'Der Entwurf konnte nicht verbunden werden. Prüfen Sie, ob Sie in einem anderen Browserfenster diktieren.'
+                    ? 'Der Entwurf konnte nicht verbunden werden. Prüfen Sie, ob Sie in einem anderen Browserfenster diktieren. '
+                        + 'Haben Sie den Browser eben geschlossen? Dann warten Sie eine Minute und wählen Sie den Entwurf erneut.'
                     : 'Der Entwurf konnte nicht zum Diktieren verbunden werden.';
                 return false;
             }
@@ -396,6 +398,11 @@ const LiveDraftPicker = {
             if (!readyToCreate.value || active.value) return;
             const draft = await run(async () => {
                 const result = await request('', 'POST', { dictation_id: choices.resolve(dictation.value), title: title.value.trim() });
+                if (result.outcome === 'conflict') {
+                    // The server refuses a sent recording and one that had a draft before. Nothing was changed by the author.
+                    error.value = 'Für diese Aufnahme kann kein Entwurf angelegt werden. Sie wurde schon gesendet oder hatte bereits einen Entwurf. Wählen Sie eine andere Aufnahme.';
+                    return false;
+                }
                 if (result.outcome !== 'ok') return report(result, 'Der Entwurf konnte nicht angelegt werden. Wählen Sie eine eigene offene Aufnahme.');
                 upsert(result.data);
                 dictation.value = '';
