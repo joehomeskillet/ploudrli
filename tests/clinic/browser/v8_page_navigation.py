@@ -77,10 +77,13 @@ def show_output(page, base):
     show_detail(page, base)
     show_dictation_tab(page, "output", "output-targets?file_formats=all")
     view = page.get_by_test_id("output-view")
-    expect(view.get_by_test_id("not-released")).to_be_visible()
-    expect(view.locator("[data-target]").first).to_be_visible()
-    for button in view.locator("[data-target] button").all():
-        expect(button).to_be_disabled()
+    # Owner F2: without export permission show who exports; no locked table.
+    expect(view.get_by_test_id("who-exports")).to_have_text("Die Ausgabe macht das Sekretariat.")
+    expect(view.locator(".subline")).to_have_text("Dieses Diktat können Sie hier nicht ausgeben.")
+    expect(view.get_by_test_id("not-released")).to_have_count(0)
+    expect(view.locator("[data-target]")).to_have_count(0)
+    expect(view.get_by_role("button")).to_have_count(0)
+    expect(view.get_by_role("table")).to_have_count(0)
 
 
 def show_jobs(page, base):
