@@ -828,7 +828,7 @@
                                         <td class="whitespace-nowrap">${ row.recording_id != null ? '#' + row.recording_id : '' }</td>
                                         <td class="whitespace-nowrap">${ row.ip || '' }</td>
                                         <td class="whitespace-nowrap">
-                                            <span class="text-sm">${ t('auditLog.outcomes.' + row.outcome) }</span>
+                                            <span class="tag" :class="auditOutcomeClass(row.outcome)" data-audit-outcome>${ t('auditLog.outcomes.' + row.outcome) }</span>
                                         </td>
                                     </tr>
                                     <tr v-if="auditOpenRow === row.id" data-audit-details>
@@ -1951,11 +1951,8 @@
                     if (row.actor_user_id != null) return auditUserName(row.actor_user_id);
                     return t('auditLog.actors.' + row.actor_kind);
                 };
-                const auditOutcomeClass = (outcome) => ({
-                    success: 'bg-[var(--bg-success-light)] text-[var(--text-success-strong)]',
-                    denied: 'bg-[var(--bg-danger-light)] text-[var(--text-danger-strong)]',
-                    failed: 'bg-[var(--bg-warn-light)] text-[var(--text-warn-strong)]',
-                }[outcome] || 'bg-[var(--bg-pending-light)] text-[var(--text-pending-strong)]');
+                // Status-Chip der Ergebnisspalte: dieselben Töne wie in den übrigen Listen.
+                const auditOutcomeClass = (outcome) => ({ denied: 'error', failed: 'wait' }[outcome] || 'neutral');
                 const auditDetailValue = (value) => {
                     if (value === true) return t('common.yes');
                     if (value === false) return t('common.no');

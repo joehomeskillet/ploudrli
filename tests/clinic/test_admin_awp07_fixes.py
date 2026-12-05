@@ -92,6 +92,17 @@ def test_statistics_user_search_narrows_the_list_and_resets(live_server, browser
     assert not errors, errors
 
 
+def test_audit_log_result_is_a_status_chip(live_server, browser):
+    base, _ = live_server
+    page, errors = _login(browser, base, ADMIN_EMAIL)
+    page.goto(base + "/admin#/system/audit")
+    chip = page.locator("[data-audit-outcome]").first
+    expect(chip).to_be_visible()
+    expect(chip).to_have_class("tag neutral")
+    expect(chip).to_have_text("Erfolgreich")
+    assert not errors, errors
+
+
 @pytest.mark.parametrize("slug", ["schreibkraefte-pools", "kategorien", "regeln", "wortschatz", "import"])
 def test_every_admin_main_action_uses_the_brand_accent(live_server, browser, slug):
     base, _ = live_server
