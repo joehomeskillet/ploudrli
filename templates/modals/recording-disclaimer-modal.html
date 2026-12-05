@@ -2,9 +2,9 @@
 <div v-if="showRecordingDisclaimerModal" @click.self="cancelRecordingDisclaimer" class="modal-overlay">
     <div class="modal-panel modal-panel--lg">
         <div class="modal-header">
-            <i class="fas fa-info-circle text-2xl text-[var(--text-accent)]"></i>
+            <i class="text-2xl text-[var(--text-accent)]" data-clinic-icon="information" aria-hidden="true"></i>
             <h3 class="modal-title" v-text="t('modal.recordingNotice')"></h3>
-            <button @click="cancelRecordingDisclaimer" class="modal-close" :title="t('buttons.close')"><i class="fas fa-times"></i></button>
+            <button @click="cancelRecordingDisclaimer" class="modal-close" :title="t('buttons.close')"><i data-clinic-icon="close" aria-hidden="true"></i></button>
         </div>
         <div class="modal-body">
             <div class="prose-flush" v-html="recordingDisclaimerHtml"></div>
@@ -12,7 +12,7 @@
         <div class="modal-footer">
             <button @click="cancelRecordingDisclaimer" class="btn btn--ghost">${ t('buttons.cancel') }</button>
             <button @click="acceptRecordingDisclaimer" class="btn btn--primary">
-                <i class="fas fa-microphone"></i>
+                <i data-clinic-icon="microphone" aria-hidden="true"></i>
                 <span>${ t('buttons.startRecording') || 'Start recording' }</span>
             </button>
         </div>

@@ -68,13 +68,13 @@ export const TEXT = Object.freeze({
 const MOD = 'Strg/Cmd+';
 
 export const PRIMARY_TOOLS = Object.freeze([
-    { id: 'undo', name: TEXT.undo, shortcut: MOD + 'Z', icon: 'fa-undo', mutating: true },
-    { id: 'redo', name: TEXT.redo, shortcut: MOD + 'Umschalt+Z', icon: 'fa-redo', mutating: true },
-    { id: 'search', name: TEXT.search, shortcut: MOD + 'F', icon: 'fa-search', toggle: true },
+    { id: 'undo', name: TEXT.undo, shortcut: MOD + 'Z', icon: 'undo', mutating: true },
+    { id: 'redo', name: TEXT.redo, shortcut: MOD + 'Umschalt+Z', icon: 'redo', mutating: true },
+    { id: 'search', name: TEXT.search, shortcut: MOD + 'F', icon: 'search', toggle: true },
     { id: 'fontDown', name: TEXT.fontDown, shortcut: '', glyph: 'A−' },
     { id: 'fontUp', name: TEXT.fontUp, shortcut: '', glyph: 'A+' },
-    { id: 'focus', name: TEXT.focus, shortcut: MOD + 'Umschalt+F', icon: 'fa-expand', toggle: true },
-    { id: 'more', name: TEXT.more, shortcut: '', icon: 'fa-ellipsis-h', menu: true },
+    { id: 'focus', name: TEXT.focus, shortcut: MOD + 'Umschalt+F', icon: 'focus', toggle: true },
+    { id: 'more', name: TEXT.more, shortcut: '', icon: 'more', menu: true },
 ]);
 
 /** Literal search. The u flag folds case without changing string indices. */
@@ -445,7 +445,7 @@ export function mountCorrectionToolbar(hostElement, toolbar, mountOptions) {
     function iconButton(tool) {
         const children = tool.glyph
             ? [el(doc, 'span', { 'aria-hidden': 'true' }, [tool.glyph])]
-            : [el(doc, 'i', { class: 'fas ' + tool.icon, 'aria-hidden': 'true' })];
+            : [el(doc, 'i', { 'data-clinic-icon': tool.icon, 'aria-hidden': 'true' })];
         const btn = el(doc, 'button', {
             type: 'button', class: 'icon-button', 'aria-label': tool.name, title: tool.name,
             'data-tool': tool.id, 'aria-keyshortcuts': tool.shortcut ? tool.shortcut.replace('Strg/Cmd+', 'Control+') : null,

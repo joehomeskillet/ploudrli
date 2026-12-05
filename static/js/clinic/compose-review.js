@@ -735,7 +735,7 @@ const ReviewBody = {
     template: `
 <section class="clinic-review-view v8-page" data-testid="clinic-review-view" aria-labelledby="crv-title" :aria-busy="status === 'loading' ? 'true' : 'false'"
          @keydown.capture="onViewKeydown">
-  <nav class="breadcrumb" aria-label="Pfad"><span>Ploudrli</span><span aria-hidden="true">›</span><span>Arbeitsliste</span></nav>
+  <nav class="breadcrumb" aria-label="Pfad"><span>Ploudrli</span><i data-clinic-icon="breadcrumb" aria-hidden="true"></i><span>Arbeitsliste</span></nav>
   <div class="pagehead">
     <h1 id="crv-title" style="${H1}">{{ TEXT.title }}</h1>
     <div class="head-actions">
@@ -813,7 +813,7 @@ const ReviewBody = {
           <ol class="review-steps" role="list" aria-labelledby="crv-progress">
             <li :aria-current="progress.primary === 'begin' ? 'step' : null">
               <h3><span aria-hidden="true">1. </span>Prüfung beginnen</h3>
-              <p v-if="progress.started"><span class="review-step-check" aria-hidden="true">✓ </span>{{ progress.startMessage }}</p>
+              <p v-if="progress.started"><span class="review-step-check" data-clinic-icon="success" aria-hidden="true"></span> {{ progress.startMessage }}</p>
               <p v-if="lease.writable && lease.message && !progress.finished" class="hint" role="status">{{ lease.message }}</p>
               <div v-if="!progress.started" role="group" aria-label="Bearbeitungssperre">
                 <p role="status">{{ progress.startMessage }}</p>
@@ -824,7 +824,7 @@ const ReviewBody = {
             </li>
             <li :aria-current="progress.primary === 'accept' || confirming === 'accept' ? 'step' : null">
               <h3><span aria-hidden="true">2. </span>Fassung abnehmen</h3>
-              <p v-if="progress.acceptanceResult"><span v-if="progress.accepted" class="review-step-check" aria-hidden="true">✓ </span>{{ progress.acceptanceResult }}</p>
+              <p v-if="progress.acceptanceResult"><span v-if="progress.accepted" class="review-step-check" data-clinic-icon="success" aria-hidden="true"></span> {{ progress.acceptanceResult }}</p>
               <p v-else-if="!progress.accept || progress.accept.disabled" id="crv-why-accept">{{ progress.acceptanceWhy }}</p>
               <p v-else>Wenn der Text stimmt, geben Sie diese Fassung frei.</p>
               <button v-if="progress.accept" type="button" class="button" data-action="accept"
@@ -834,7 +834,7 @@ const ReviewBody = {
             </li>
             <li :aria-current="progress.primary === 'release' ? 'step' : null">
               <h3><span aria-hidden="true">3. </span>Diktat fertigstellen</h3>
-              <p v-if="progress.finished"><span class="review-step-check" aria-hidden="true">✓ </span>Das Diktat ist fertiggestellt.</p>
+              <p v-if="progress.finished"><span class="review-step-check" data-clinic-icon="completed" aria-hidden="true"></span> Das Diktat ist fertiggestellt.</p>
               <p v-else-if="!progress.release || progress.release.disabled || !lease.writable" id="crv-why-release">{{ progress.releaseWhy }}</p>
               <p v-else>Bestätigen Sie im nächsten Fenster den Inhalt und den Fallkontext.</p>
               <p v-if="wf.releaseMissing().includes('audio')" class="hint">{{ TEXT.audioHelp }}</p>
@@ -890,7 +890,7 @@ const ReviewBody = {
                 @cancel.prevent="closeContext">
           <header class="clinic-dialog__head">
             <div class="clinic-dialog__titles"><h2 id="crv-context-title" class="clinic-dialog__title">{{ TEXT.captureContext }}</h2></div>
-            <button type="button" class="button clinic-dialog__close" aria-label="Dialog schliessen" :disabled="binding.state.busy" @click="closeContext"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+            <button type="button" class="button clinic-dialog__close" aria-label="Dialog schliessen" :disabled="binding.state.busy" @click="closeContext"><i data-clinic-icon="close" aria-hidden="true"></i></button>
           </header>
           <form :aria-busy="binding.state.busy" @submit.prevent="bindContext">
             <div class="clinic-dialog__body">

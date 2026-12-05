@@ -185,9 +185,10 @@ describe('archive action boundaries', () => {
         expect(ArchiveView.template).toContain('<archive-resume-action v-if="canResume(row)"');
         expect(source).not.toMatch(/method:\s*'(POST|PUT|PATCH|DELETE)'/);
         expect(source).not.toMatch(/c\.(delete|remove|reopen|restore)\(/);
-        const labels = [...ArchiveView.template.matchAll(/<button[^>]*>\s*(?:\{\{ ([^}]+) \}\}|([^<]*))/g)].map((m) => (m[1] || m[2] || '').trim());
+        const textOnly = ArchiveView.template.replace('<i data-clinic-icon="back" aria-hidden="true"></i>', '');
+        const labels = [...textOnly.matchAll(/<button[^>]*>\s*(?:\{\{ ([^}]+) \}\}|([^<]*))/g)].map((m) => (m[1] || m[2] || '').trim());
         expect(labels.filter(Boolean).sort()).toEqual(
-            ['c.text.apply', '← {{ c.text.back }}', 'c.text.removeFilter', 'c.text.reset', 'c.text.retry', 'c.text.more', 'c.text.open'].sort(),
+            ['c.text.apply', 'c.text.back', 'c.text.removeFilter', 'c.text.reset', 'c.text.retry', 'c.text.more', 'c.text.open'].sort(),
         );
     });
 

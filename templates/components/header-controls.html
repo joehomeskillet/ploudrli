@@ -14,11 +14,11 @@
     <!-- Install PWA Button -->
     <button v-if="showInstallButton && !isPWAInstalled" type="button" @click="promptInstall"
             class="top-icon" :title="t('pwa.installApp')" :aria-label="t('pwa.installApp')">
-        <i class="fas fa-download" aria-hidden="true"></i>
+        <i data-clinic-icon="install" aria-hidden="true"></i>
     </button>
 
     <!-- New Recording Button -->
-    <a {% if request.endpoint in ('recordings.index', 'clinic_case.view') %}v-show="!['clinic-recordings', 'clinic-recording'].includes(currentView) && (currentView !== 'clinic-worklist' || (clinicUser?.role !== 'typist' && (Boolean(clinicExactTarget) || {{ 'true' if request.endpoint == 'clinic_case.view' else 'false' }})))" :class="{ 'top-action--secondary': ['clinic-correction', 'clinic-detail', 'clinic-private-recording', 'clinic-review', 'clinic-output', 'clinic-jobs', 'clinic-activity'].includes(currentView) }" {% endif %}href="/#/neu" data-testid="nav-clinic-new" data-clinic-tooltip aria-label="Neue Aufnahme" class="top-action{% if clinic_admin_header %} top-action--secondary{% endif %}"><svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4v16M4 12h16"/></svg><span>Neue Aufnahme</span></a>
+    <a {% if request.endpoint in ('recordings.index', 'clinic_case.view') %}v-show="!['clinic-recordings', 'clinic-recording'].includes(currentView) && (currentView !== 'clinic-worklist' || (clinicUser?.role !== 'typist' && (Boolean(clinicExactTarget) || {{ 'true' if request.endpoint == 'clinic_case.view' else 'false' }})))" :class="{ 'top-action--secondary': ['clinic-correction', 'clinic-detail', 'clinic-private-recording', 'clinic-review', 'clinic-output', 'clinic-jobs', 'clinic-activity'].includes(currentView) }" {% endif %}href="/#/neu" data-testid="nav-clinic-new" data-clinic-tooltip aria-label="Neue Aufnahme" class="top-action{% if clinic_admin_header %} top-action--secondary{% endif %}"><svg class="ui-icon" data-clinic-icon="new-recording" aria-hidden="true" focusable="false"></svg><span>Neue Aufnahme</span></a>
     <!-- User menu: the avatar shows the initials -->
     {% if current_user.is_authenticated %}
     <div class="v8-userwrap"
@@ -43,46 +43,48 @@
         <div v-show="isUserMenuOpen" data-user-menu-dropdown role="menu" class="v8-usermenu">
             <button type="button" @click="toggleNotifications" data-notifications-toggle class="v8-item"
                     style="min-height:var(--v8-action-min,44px); border:1px solid var(--v8-input-line)">
-                <i class="fas fa-bell" aria-hidden="true"></i><span v-text="t('nav.notifications')"></span>
+                <i data-clinic-icon="notifications" aria-hidden="true"></i><span v-text="t('nav.notifications')"></span>
                 <span v-if="unreadCount > 0" class="v8-badge" style="position: static; margin-left: auto"
                       v-text="unreadCount > 9 ? '9+' : unreadCount"></span>
             </button>
             <div v-if="isNotificationsOpen" data-notifications-panel class="v8-notes">
                 <p v-if="notifications.length === 0" v-text="t('notifications.empty')"></p>
                 <div v-for="n in notifications" :key="n.id" style="display: flex; gap: 8px; align-items: flex-start; padding: 6px 0">
-                    <i class="fas" :class="n.level === 'error' ? 'fa-circle-exclamation' : (n.level === 'warning' ? 'fa-triangle-exclamation' : 'fa-circle-info')" aria-hidden="true"></i>
+                    <i :data-clinic-icon="n.level === 'error' ? 'error' : (n.level === 'warning' ? 'warning' : 'information')" aria-hidden="true"></i>
                     <div style="flex: 1; min-width: 0">
                         <p style="margin: 0; overflow-wrap: anywhere" v-text="notificationText(n)"></p>
                         <a v-if="notificationLink(n)" :href="notificationLink(n)" data-notification-open style="padding: 0; min-height: 0" v-text="t('notifications.view')"></a>
                     </div>
                     <button type="button" class="v8-notification-dismiss" @click.stop="dismissNotification(n.id)" :title="t('notifications.dismiss')"
                             style="min-width:var(--v8-action-min,44px); min-height:var(--v8-action-min,44px); border:1px solid var(--v8-input-line); border-radius:var(--ui-radius-sm); background:transparent; cursor:pointer; padding:0">
-                        <i class="fas fa-xmark" aria-hidden="true"></i>
+                            <i data-clinic-icon="dismiss" aria-hidden="true"></i>
                     </button>
                 </div>
             </div>
             <hr>
             <a href="/#/einstellungen" data-testid="nav-clinic-settings" role="menuitem" @click="isUserMenuOpen = false">
-                <i class="fas fa-sliders" aria-hidden="true"></i><span>Einstellungen</span>
+                <i data-clinic-icon="settings" aria-hidden="true"></i><span>Einstellungen</span>
             </a>
             <a href="/#/offline" data-testid="nav-clinic-offline" role="menuitem" @click="isUserMenuOpen = false">
-                <i class="fas fa-plug" aria-hidden="true"></i><span>Verbindungsstatus / Entwürfe</span>
+                <i data-clinic-icon="connection" aria-hidden="true"></i><span>Verbindungsstatus / Entwürfe</span>
             </a>
-            <a href="/account" role="menuitem"><i class="fas fa-user-gear" aria-hidden="true"></i><span>Konto</span></a>
+            <a href="/account" role="menuitem"><i data-clinic-icon="account" aria-hidden="true"></i><span>Konto</span></a>
             {#- Ressourcen is a view of the clinic shell (index.html); the hash link works from every page. -#}
             <a href="/#/ressourcen" data-testid="nav-clinic-resources" role="menuitem" @click="isUserMenuOpen = false">
-                <i class="fas fa-book" aria-hidden="true"></i><span>Ressourcen</span>
+                <i data-clinic-icon="resources" aria-hidden="true"></i><span>Ressourcen</span>
             </a>
             {% if current_user.is_admin %}
-            <a href="/admin" role="menuitem"><i class="fas fa-user-shield" aria-hidden="true"></i><span v-text="t('admin.title')"></span></a>
+            <a href="/admin" role="menuitem"><i data-clinic-icon="administration" aria-hidden="true"></i><span v-text="t('admin.title')"></span></a>
             {% elif can_manage_clinic_team %}
-            <a href="/group-management" role="menuitem"><i class="fas fa-users-cog" aria-hidden="true"></i><span>Team verwalten</span></a>
+            <a href="/group-management" role="menuitem"><i data-clinic-icon="manage-team" aria-hidden="true"></i><span>Team verwalten</span></a>
             {% endif %}
             <div data-testid="clinic-pages-menu" @click="if ($event.target.closest('a')) isUserMenuOpen = false;">
                 <hr>
                 <div role="group" aria-label="Diktat und Ausgabe">
                     <p class="v8-group" aria-hidden="true">Diktat und Ausgabe</p>
-                    <a href="/#/neu" role="menuitem">Neue Aufnahme</a>
+                    {% if request.endpoint in ('recordings.index', 'clinic_case.view') %}
+                    <a v-if="currentView === 'clinic-recording' || (currentView === 'clinic-worklist' && clinicUser?.role === 'typist')" href="/#/neu" role="menuitem">Neue Aufnahme</a>
+                    {% endif %}
                     <a href="/#/live" role="menuitem">Live-Diktat</a>
                     <a href="/#/archiv" role="menuitem">Archiv</a>
                     <a href="/#/import" role="menuitem">Dateien und Geräteimport</a>
@@ -92,12 +94,12 @@
             {% if current_user.keyboard_shortcuts is not sameas false %}
             <button type="button" data-shortcuts-help @click="isUserMenuOpen = false; openShortcutsHelp()" class="v8-item hidden md:flex"
                     style="min-height:var(--v8-action-min,44px); border:1px solid var(--v8-input-line)">
-                <i class="fas fa-keyboard" aria-hidden="true"></i><span style="flex: 1" v-text="t('shortcuts.title')"></span><kbd class="kbd" aria-hidden="true">?</kbd>
+                <i data-clinic-icon="keyboard" aria-hidden="true"></i><span class="flex-1" v-text="t('shortcuts.title')"></span><kbd class="kbd" aria-hidden="true">?</kbd>
             </button>
             {% endif %}
             {% if help_center_url %}
             <a href="{{ help_center_url }}" target="_blank" rel="noopener noreferrer">
-                <i class="fas fa-question-circle" aria-hidden="true"></i>
+                <i data-clinic-icon="help" aria-hidden="true"></i>
                 {% if help_center_label %}<span>{{ help_center_label }}</span>{% else %}<span v-text="t('nav.helpCenter')"></span>{% endif %}
             </a>
             {% endif %}
@@ -105,24 +107,22 @@
             <div class="flex gap-2" role="group" aria-label="Darstellung">
                 <button type="button" @click="openColorSchemeModal" class="v8-item" role="menuitem"
                         style="min-height:var(--v8-action-min,44px); border:1px solid var(--v8-input-line)">
-                    <i class="fas fa-palette" aria-hidden="true"></i><span v-text="t('modal.colorScheme')"></span>
+                    <i data-clinic-icon="colour-scheme" aria-hidden="true"></i><span v-text="t('modal.colorScheme')"></span>
                 </button>
                 <button type="button" @click="toggleDarkMode" class="v8-theme"
                         style="flex:none; align-items:center; min-width:var(--v8-action-min,44px); min-height:var(--v8-action-min,44px); border-color:var(--v8-input-line)"
                         :title="isDarkMode ? t('nav.lightMode') : t('nav.darkMode')" :aria-label="isDarkMode ? t('nav.lightMode') : t('nav.darkMode')">
-                    <span :class="{ on: !isDarkMode }"><i class="fas fa-sun" aria-hidden="true" style="width: auto; color: inherit"></i></span>
-                    <span :class="{ on: isDarkMode }"><i class="fas fa-moon" aria-hidden="true" style="width: auto; color: inherit"></i></span>
+                    <span :class="{ on: !isDarkMode }"><i class="clinic-theme-icon" data-clinic-icon="light" aria-hidden="true"></i></span>
+                    <span :class="{ on: isDarkMode }"><i class="clinic-theme-icon" data-clinic-icon="dark" aria-hidden="true"></i></span>
                 </button>
             </div>
             <hr>
             {% if request.endpoint == 'recordings.index' or clinic_case_marker %}
-            <button type="submit" form="clinic-sign-out" class="v8-item" role="menuitem"
-                    style="min-height:var(--ui-touch-min); border:1px solid var(--v8-input-line)"><i class="fas fa-sign-out-alt" aria-hidden="true"></i><span>Abmelden</span></button>
+            <button type="submit" form="clinic-sign-out" class="v8-item clinic-menu-signout" role="menuitem"><i data-clinic-icon="logout" aria-hidden="true"></i><span>Abmelden</span></button>
             {% else %}
             <form method="POST" action="/logout" style="margin: 0">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit" class="v8-item" role="menuitem"
-                        style="min-height:var(--ui-touch-min); border:1px solid var(--v8-input-line)"><i class="fas fa-sign-out-alt" aria-hidden="true"></i><span>Abmelden</span></button>
+                <button type="submit" class="v8-item clinic-menu-signout" role="menuitem"><i data-clinic-icon="logout" aria-hidden="true"></i><span>Abmelden</span></button>
             </form>
             {% endif %}
         </div>
@@ -143,13 +143,13 @@
             class="btn btn--sm header-action"
             style="background: var(--bg-success); color: var(--text-button); border-color: transparent;"
             :title="t('pwa.installApp')">
-        <i class="fas fa-download"></i>
+        <i data-clinic-icon="install" aria-hidden="true"></i>
         <span class="hidden sm:inline" v-text="t('pwa.installApp')"></span>
     </button>
 
     <!-- New Recording Button -->
     <button @click="switchToUploadView" class="btn btn--sm btn--primary header-action" :aria-label="t('nav.newRecording')">
-        <i class="fas fa-plus"></i><span class="header-action__label hidden sm:inline" v-text="t('nav.newRecording')"></span>
+        <i data-clinic-icon="new-recording" aria-hidden="true"></i><span class="header-action__label hidden sm:inline" v-text="t('nav.newRecording')"></span>
     </button>
 
     <!-- User menu -->
@@ -163,7 +163,7 @@
             <!-- A plain user glyph: the button's own fill is the circle or
                  square (styles.css, page header set), so a user-circle glyph
                  would draw a circle inside a circle. -->
-            <i class="fas fa-user"></i>
+            <i data-clinic-icon="person" aria-hidden="true"></i>
             <!-- Unread badge. The menu is the only always-visible anchor
                  in the header, so the count rides on it rather than on the
                  admin link, which lives inside the dropdown. -->
@@ -185,7 +185,7 @@
                     data-notifications-toggle
                     class="w-full text-left px-4 py-2 hover:bg-[var(--bg-tertiary)] transition-colors flex items-center justify-between">
                 <span>
-                    <i class="fas fa-bell mr-2 w-4 text-center"></i><span v-text="t('nav.notifications')"></span>
+                    <i class="mr-2 w-4 text-center" data-clinic-icon="notifications" aria-hidden="true"></i><span v-text="t('nav.notifications')"></span>
                 </span>
                 <span v-if="unreadCount > 0"
                       class="ml-2 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[11px] font-semibold leading-[18px] text-center"
@@ -198,8 +198,8 @@
                    v-text="t('notifications.empty')"></p>
                 <div v-for="n in notifications" :key="n.id"
                      class="px-4 py-3 border-b border-[var(--border-secondary)] last:border-b-0 flex items-start gap-2">
-                    <i class="fas mt-0.5 w-4 text-center"
-                       :class="n.level === 'error' ? 'fa-circle-exclamation text-red-500' : (n.level === 'warning' ? 'fa-triangle-exclamation text-amber-500' : 'fa-circle-info text-[var(--text-accent)]')"></i>
+                    <i aria-hidden="true" class="mt-0.5 w-4 text-center"
+                       :data-clinic-icon="n.level === 'error' ? 'error' : (n.level === 'warning' ? 'warning' : 'information')" :class="n.level === 'error' ? 'clinic-icon-danger' : (n.level === 'warning' ? 'clinic-icon-warning' : 'text-[var(--text-accent)]')"></i>
                     <div class="flex-1 min-w-0">
                         <p class="text-xs text-[var(--text-primary)] break-words" v-text="notificationText(n)"></p>
                         <a v-if="notificationLink(n)" :href="notificationLink(n)" data-notification-open
@@ -209,22 +209,22 @@
                     <button @click.stop="dismissNotification(n.id)"
                             class="text-[var(--text-muted)] hover:text-[var(--text-primary)] text-xs"
                             :title="t('notifications.dismiss')">
-                        <i class="fas fa-xmark"></i>
+                        <i data-clinic-icon="dismiss" aria-hidden="true"></i>
                     </button>
                 </div>
             </div>
 
             <a href="/account" class="block px-4 py-2 hover:bg-[var(--bg-tertiary)] transition-colors">
-                <i class="fas fa-cog mr-2 w-4 text-center"></i><span v-text="t('nav.settings')"></span>
+                <i class="mr-2 w-4 text-center" data-clinic-icon="settings" aria-hidden="true"></i><span v-text="t('nav.settings')"></span>
             </a>
             {% if current_user.is_admin %}
             <a href="/admin" class="block px-4 py-2 hover:bg-[var(--bg-tertiary)] transition-colors">
-                <i class="fas fa-user-shield mr-2 w-4 text-center"></i>
+                <i class="mr-2 w-4 text-center" data-clinic-icon="administration" aria-hidden="true"></i>
                 <span v-text="t('admin.title')"></span>
             </a>
             {% elif can_manage_clinic_team %}
             <a href="/group-management" class="block px-4 py-2 hover:bg-[var(--bg-tertiary)] transition-colors">
-                <i class="fas fa-users-cog mr-2 w-4 text-center"></i>
+                <i class="mr-2 w-4 text-center" data-clinic-icon="manage-team" aria-hidden="true"></i>
                 <span>Team verwalten</span>
             </a>
             {% endif %}
@@ -233,13 +233,13 @@
             {% if current_user.keyboard_shortcuts is not sameas false %}
             <button type="button" data-shortcuts-help @click="isUserMenuOpen = false; openShortcutsHelp()"
                     class="hidden md:flex w-full text-left px-4 py-2 hover:bg-[var(--bg-tertiary)] transition-colors items-center">
-                <i class="fas fa-keyboard mr-2 w-4 text-center"></i><span class="flex-1" v-text="t('shortcuts.title')"></span><kbd class="kbd" aria-hidden="true">?</kbd>
+                <i class="mr-2 w-4 text-center" data-clinic-icon="keyboard" aria-hidden="true"></i><span class="flex-1" v-text="t('shortcuts.title')"></span><kbd class="kbd" aria-hidden="true">?</kbd>
             </button>
             {% endif %}
             {% if help_center_url %}
             <a href="{{ help_center_url }}" target="_blank" rel="noopener noreferrer"
                class="block px-4 py-2 hover:bg-[var(--bg-tertiary)] transition-colors">
-                <i class="fas fa-question-circle mr-2 w-4 text-center"></i>
+                <i class="mr-2 w-4 text-center" data-clinic-icon="help" aria-hidden="true"></i>
                 {% if help_center_label %}
                 <span>{{ help_center_label }}</span>
                 {% else %}
@@ -254,7 +254,7 @@
             <div @click="openColorSchemeModal"
                  class="w-full text-left px-4 py-2 hover:bg-[var(--bg-tertiary)] transition-colors flex items-center justify-between cursor-pointer">
                 <span class="flex items-center whitespace-nowrap">
-                    <i class="fas fa-palette mr-2 w-4 text-center"></i>
+                    <i class="mr-2 w-4 text-center" data-clinic-icon="colour-scheme" aria-hidden="true"></i>
                     <span v-text="t('modal.colorScheme')"></span>
                 </span>
                 <button @click.stop="toggleDarkMode"
@@ -262,11 +262,11 @@
                         :title="isDarkMode ? t('nav.lightMode') : t('nav.darkMode')">
                     <span :class="!isDarkMode ? 'bg-[var(--bg-accent)] text-white' : 'text-[var(--text-muted)]'"
                           class="w-6 h-6 rounded-full flex items-center justify-center text-[11px] transition-colors">
-                        <i class="fas fa-sun"></i>
+                        <i data-clinic-icon="light" aria-hidden="true"></i>
                     </span>
                     <span :class="isDarkMode ? 'bg-[var(--bg-accent)] text-white' : 'text-[var(--text-muted)]'"
                           class="w-6 h-6 rounded-full flex items-center justify-center text-[11px] transition-colors">
-                        <i class="fas fa-moon"></i>
+                        <i data-clinic-icon="dark" aria-hidden="true"></i>
                     </span>
                 </button>
             </div>
@@ -274,7 +274,7 @@
             <form method="POST" action="/logout" class="m-0">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button type="submit" class="w-full text-left block px-4 py-2 hover:bg-[var(--bg-tertiary)] transition-colors">
-                    <i class="fas fa-sign-out-alt mr-2 w-4 text-center"></i><span v-text="t('nav.signOut')"></span>
+                    <i class="mr-2 w-4 text-center" data-clinic-icon="logout" aria-hidden="true"></i><span v-text="t('nav.signOut')"></span>
                 </button>
             </form>
         </div>

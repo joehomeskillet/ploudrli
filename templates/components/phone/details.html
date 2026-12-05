@@ -9,7 +9,7 @@
             :title="phoneDetailsOpen ? t('tooltips.hideDetails') : t('tooltips.showDetails')">
         <span class="ph-details__when">
             <span v-if="phoneDates.meeting" class="ph-details__fact" data-phone-meeting-date :title="t('metadata.meetingDate')">
-                <i class="far fa-calendar" aria-hidden="true"></i><span class="sr-only" v-text="t('metadata.meetingDate')"></span>
+                <i data-clinic-icon="date" aria-hidden="true"></i><span class="sr-only" v-text="t('metadata.meetingDate')"></span>
                 <span v-text="phoneDates.meeting"></span>
             </span>
             <span v-if="phoneDates.uploaded" class="ph-details__fact" data-phone-uploaded-date
@@ -18,7 +18,7 @@
             <span v-if="selectedRecording.audio_duration || selectedRecording.duration" class="ph-details__fact" data-phone-duration v-text="formatDuration(selectedRecording.audio_duration || selectedRecording.duration)"></span>
             <span v-if="selectedRecording.file_size" class="ph-details__fact" data-phone-size v-text="formatFileSize(selectedRecording.file_size)"></span>
         </span>
-        <span class="ph-details__chev" aria-hidden="true"><i :class="['fas fa-chevron-down', { 'rotate-180': phoneDetailsOpen }]"></i></span>
+        <span class="ph-details__chev" aria-hidden="true"><i aria-hidden="true" data-clinic-icon="expand-section" :class="{ 'rotate-180': phoneDetailsOpen }"></i></span>
     </button>
     <div v-if="phoneDetailsOpen" class="ph-details__more">
         <div v-if="selectedRecording.status !== 'COMPLETED'" class="ph-details__state">
@@ -27,7 +27,7 @@
                   v-text="formatRecordingStatus(selectedRecording)"></span>
         </div>
         <div class="ph-details__people" data-phone-participants>
-            <i class="fas fa-users" aria-hidden="true"></i>
+            <i data-clinic-icon="people" aria-hidden="true"></i>
             <span dir="auto" v-text="selectedRecording.participants || t('help.noParticipants')"></span>
         </div>
         <div class="ph-details__chips">
@@ -36,23 +36,23 @@
                       class="ph-chip" data-phone-folder-chip
                       :style="{ '--tag': getFolderMarkColor(selectedRecording.folder_id) }"
                       :title="t('tooltips.folderLabel', { name: getFolderName(selectedRecording.folder_id) })">
-                    <i class="fas fa-folder" aria-hidden="true"></i>
+                    <i data-clinic-icon="folder" aria-hidden="true"></i>
                     <span class="ph-chip__label" v-text="getFolderName(selectedRecording.folder_id)"></span>
-                    <i v-if="selectedRecording.folder && selectedRecording.folder.is_foreign" class="fas fa-share-nodes ph-chip__shared" aria-hidden="true"></i>
+                    <i v-if="selectedRecording.folder && selectedRecording.folder.is_foreign" class="ph-chip__shared" data-clinic-icon="share" aria-hidden="true"></i>
                 </span>
                 <button v-for="tag in getRecordingTags(selectedRecording)" :key="tag.id" type="button"
                         class="ph-chip" data-phone-tag-chip
                         @click="phoneFilterByTag(tag)"
                         :style="{ '--tag': folderMarkColor(tag.color || '#6B7280') }"
                         :title="tag.group_id ? t('tooltips.groupLabel', { name: tag.group_name }) : t('tooltips.filterByName', { name: tag.name })">
-                    <i v-if="tag.group_id" class="fas fa-users" aria-hidden="true"></i>
+                    <i v-if="tag.group_id" data-clinic-icon="people" aria-hidden="true"></i>
                     <span v-else class="ph-chip__dot" aria-hidden="true"></span>
                     <span class="ph-chip__label" v-text="tag.name"></span>
-                    <i v-if="tag.is_foreign" class="fas fa-share-nodes ph-chip__shared" aria-hidden="true"></i>
+                    <i v-if="tag.is_foreign" class="ph-chip__shared" data-clinic-icon="share" aria-hidden="true"></i>
                 </button>
             </span>
             <button type="button" class="ph-tbtn" data-phone-info @click="openPhoneSheet('info')" aria-haspopup="dialog">
-                <i class="fas fa-circle-info" aria-hidden="true"></i><span v-text="t('common.info')"></span>
+                <i data-clinic-icon="information" aria-hidden="true"></i><span v-text="t('common.info')"></span>
             </button>
         </div>
     </div>

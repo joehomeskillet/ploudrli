@@ -13,7 +13,7 @@
 <div v-if="{{ _find }}.open" class="find-replace-bar transcript-find" data-transcript-find{% if find_name %}="{{ find_name }}"{% endif %} @click.stop @keydown.esc.stop.prevent="{{ _close }}">
     <div class="find-replace-bar__fields">
         <div class="find-replace-bar__field">
-            <i class="fas fa-search find-replace-bar__icon"></i>
+            <i class="find-replace-bar__icon" data-clinic-icon="search" aria-hidden="true"></i>
             <input type="text" class="field field--sm" v-model="{{ _find }}.query"
                    :placeholder="t('findReplace.find')" :aria-label="t('findReplace.find')"
                    @keydown.enter.exact.prevent="{{ _go }}(1)"
@@ -23,13 +23,13 @@
     </div>
     <div class="find-replace-bar__actions">
         <button type="button" class="btn btn--icon btn--sm" @click="{{ _go }}(-1)" :disabled="!{{ _find }}.total" :title="t('findReplace.previous')">
-            <i class="fas fa-chevron-up"></i>
+            <i data-clinic-icon="collapse-section" aria-hidden="true"></i>
         </button>
         <button type="button" class="btn btn--icon btn--sm" @click="{{ _go }}(1)" :disabled="!{{ _find }}.total" :title="t('findReplace.next')">
-            <i class="fas fa-chevron-down"></i>
+            <i data-clinic-icon="expand-section" aria-hidden="true"></i>
         </button>
         <button type="button" class="btn btn--icon btn--sm" @click="{{ _close }}" :title="t('buttons.close')">
-            <i class="fas fa-times"></i>
+            <i data-clinic-icon="close" aria-hidden="true"></i>
         </button>
     </div>
 </div>

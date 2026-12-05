@@ -23,20 +23,20 @@
     <div class="asr-tl__bar">
         <button type="button" class="asr-tl__toggle" data-asr-action="timeline-toggle" :aria-expanded="open ? 'true' : 'false'"
                 @click="toggleOpen" :title="open ? t('asrEditor.timeline.hide') : t('asrEditor.timeline.show')">
-            <i class="fas text-xs" :class="open ? 'fa-chevron-down' : 'fa-chevron-right'" aria-hidden="true"></i>
+            <i class="text-xs" :data-clinic-icon="open ? 'expand-section' : 'expand-side'" aria-hidden="true"></i>
             <span v-text="t('asrEditor.timeline.title')"></span>
         </button>
         <span v-if="open && waveState === 'loading'" class="asr-tl__status" role="status" data-asr-timeline-status>
-            <i class="fas fa-spinner fa-spin" aria-hidden="true"></i>
+            <i class="fa-spin" data-clinic-icon="loading" aria-hidden="true"></i>
             <span v-text="t('asrEditor.timeline.waveformLoading')"></span>
         </span>
         <div v-if="open" class="asr-tl__zoom">
             <button type="button" class="asr-tl__btn" data-asr-action="timeline-zoom-out" @click="zoomOut"
-                    :title="t('asrEditor.timeline.zoomOut')" :aria-label="t('asrEditor.timeline.zoomOut')"><i class="fas fa-magnifying-glass-minus"></i></button>
+                    :title="t('asrEditor.timeline.zoomOut')" :aria-label="t('asrEditor.timeline.zoomOut')"><i data-clinic-icon="zoom-out" aria-hidden="true"></i></button>
             <button type="button" class="asr-tl__btn" data-asr-action="timeline-zoom-in" @click="zoomIn"
-                    :title="t('asrEditor.timeline.zoomIn')" :aria-label="t('asrEditor.timeline.zoomIn')"><i class="fas fa-magnifying-glass-plus"></i></button>
+                    :title="t('asrEditor.timeline.zoomIn')" :aria-label="t('asrEditor.timeline.zoomIn')"><i data-clinic-icon="zoom-in" aria-hidden="true"></i></button>
             <button type="button" class="asr-tl__btn" data-asr-action="timeline-zoom-fit" @click="zoomFit"
-                    :title="t('asrEditor.timeline.zoomFit')" :aria-label="t('asrEditor.timeline.zoomFit')"><i class="fas fa-arrows-left-right"></i></button>
+                    :title="t('asrEditor.timeline.zoomFit')" :aria-label="t('asrEditor.timeline.zoomFit')"><i data-clinic-icon="horizontal-resize" aria-hidden="true"></i></button>
         </div>
     </div>
     <div v-if="open && narrow && lanes.some((lane) => lane.match)" class="asr-tl__matches" data-asr-timeline-matches>
@@ -45,9 +45,9 @@
             <span class="asr-tl__match-label" v-text="lane.label"></span>
             <span class="asr-suggest asr-suggest--lane" data-asr-lane-suggestion>
                 <button type="button" class="asr-suggest__name" @click="previewSpeaker(lane.name)" :title="t('asrEditor.suggestionPlay')">
-                    <i class="fas fa-wave-square" aria-hidden="true"></i>
+                    <i data-clinic-icon="waveform" aria-hidden="true"></i>
                     <span v-text="lane.match"></span>
-                    <i class="fas fa-play asr-suggest__play" aria-hidden="true"></i>
+                    <i class="asr-suggest__play" data-clinic-icon="play" aria-hidden="true"></i>
                 </button>
                 <button type="button" class="asr-suggest__accept" data-asr-action="timeline-accept" @click="acceptSuggestion(lane.name)"
                         :title="lane.merge || null" v-text="lane.merge ? t('asrEditor.merge') : t('asrEditor.suggestionAccept')"></button>
@@ -65,20 +65,20 @@
                     <button type="button" class="asr-tl__name" data-asr-action="lane-rename" aria-haspopup="dialog"
                             :title="lane.rename" :aria-label="lane.rename" @click="renameSpeaker(lane.name, $event)">
                         <span class="asr-tl__name-text" v-text="lane.label"></span>
-                        <i class="fas fa-pen asr-tl__name-edit" aria-hidden="true"></i>
+                        <i class="asr-tl__name-edit" data-clinic-icon="edit" aria-hidden="true"></i>
                     </button>
                     <span v-if="lane.match && !narrow" class="asr-suggest asr-suggest--lane" data-asr-lane-suggestion>
                         <button type="button" class="asr-suggest__name" @click="previewSpeaker(lane.name)" :title="t('asrEditor.suggestionPlay')">
-                            <i class="fas fa-wave-square" aria-hidden="true"></i>
+                            <i data-clinic-icon="waveform" aria-hidden="true"></i>
                             <span v-text="lane.match"></span>
-                            <i class="fas fa-play asr-suggest__play" aria-hidden="true"></i>
+                            <i class="asr-suggest__play" data-clinic-icon="play" aria-hidden="true"></i>
                         </button>
                         <button type="button" class="asr-suggest__accept" data-asr-action="timeline-accept" @click="acceptSuggestion(lane.name)"
                         :title="lane.merge || null" v-text="lane.merge ? t('asrEditor.merge') : t('asrEditor.suggestionAccept')"></button>
                     </span>
                     <button v-if="lane.empty" type="button" class="asr-tl__remove" data-asr-action="lane-remove"
                             :title="t('asrEditor.removeSpeaker')" :aria-label="t('asrEditor.removeSpeaker')" @click="removeSpeaker(lane.name)">
-                        <i class="fas fa-trash" aria-hidden="true"></i>
+                        <i data-clinic-icon="delete" aria-hidden="true"></i>
                     </button>
                 </div>
             </div>
@@ -89,7 +89,7 @@
                 <span class="asr-tl__mini-text" v-text="t('asrEditor.timeline.overview')"></span>
                 <button type="button" class="asr-tl__add-btn" data-asr-action="add-speaker" @click="addSpeaker"
                         :title="t('asrEditor.addSpeaker')" :aria-label="t('asrEditor.addSpeaker')">
-                    <i class="fas fa-plus" aria-hidden="true"></i>
+                    <i data-clinic-icon="add" aria-hidden="true"></i>
                     <span class="asr-tl__add-text" v-text="t('asrEditor.addSpeaker')"></span>
                 </button>
             </div>

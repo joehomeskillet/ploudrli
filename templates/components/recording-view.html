@@ -12,7 +12,7 @@
                            class="w-full max-h-48 md:max-h-64 rounded-lg bg-black object-contain"
                            muted autoplay playsinline></video>
                     <p class="text-[10px] text-[var(--text-muted)] mt-0.5">
-                        <i class="fas fa-video mr-1"></i>${ t('recording.videoPreviewLabel') }
+                        <i class="mr-1" data-clinic-icon="show-video" aria-hidden="true"></i>${ t('recording.videoPreviewLabel') }
                     </p>
                 </div>
                 <!-- Dual visualizer for 'both' mode -->
@@ -71,7 +71,7 @@
                          "approaching limit" banner would be wrong (#332). -->
                     <div v-if="!isServerStreamedRecording && estimatedFileSize > (maxRecordingMB * 1024 * 1024 * 0.8)" class="mt-0.5">
                         <div class="flex items-center text-xs text-amber-600 dark:text-amber-400">
-                            <i class="fas fa-exclamation-triangle mr-1"></i>
+                            <i class="mr-1" data-clinic-icon="warning" aria-hidden="true"></i>
                             <span v-text="t('help.approachingLimit', { limit: maxRecordingMB })"></span>
                         </div>
                     </div>
@@ -81,7 +81,7 @@
                 <div v-if="isRecording && isMobileDevice"
                      class="mt-2 p-2 bg-amber-50 dark:bg-amber-900 dark:bg-opacity-20 border border-amber-300 dark:border-amber-700 rounded">
                     <div class="flex items-start gap-1.5 text-left">
-                        <i class="fas fa-exclamation-triangle text-amber-600 dark:text-amber-400 flex-shrink-0 text-xs" style="margin-top: 2px;"></i>
+                        <i class="clinic-icon-warning flex-shrink-0 text-xs mt-0.5" data-clinic-icon="warning" aria-hidden="true"></i>
                         <div class="flex-1 min-w-0">
                             <div class="text-xs text-amber-800 dark:text-amber-200 leading-snug">
                                 <strong class="font-semibold" v-text="t('recording.keepAppVisible')"></strong>
@@ -100,7 +100,7 @@
             <template v-if="isRecording">
                 <div class="flex-1 min-h-0 flex flex-col p-2 md:p-3">
                     <label for="recordingNotes" class="block text-sm font-medium text-[var(--text-secondary)] mb-1.5 flex-shrink-0">
-                        <i class="fas fa-pencil-alt mr-1"></i>
+                        <i class="mr-1" data-clinic-icon="edit" aria-hidden="true"></i>
                         ${ t('recording.notesMarkdownLabel') }
                     </label>
                     <div class="recording-notes-editor recording-active" style="min-height: 150px;">
@@ -122,12 +122,11 @@
                             class="flex-shrink-0 flex items-center justify-between w-full px-3 md:px-6 py-2.5
                                    bg-[var(--bg-tertiary)] hover:bg-[var(--bg-accent)] transition-colors">
                         <span class="flex items-center gap-2 text-sm font-medium text-[var(--text-secondary)]">
-                            <i class="fas fa-pencil-alt text-[var(--text-muted)]"></i>
+                            <i class="text-[var(--text-muted)]" data-clinic-icon="edit" aria-hidden="true"></i>
                             ${ t('recording.notesLabel') }
                             <span v-if="recordingNotes" class="text-[10px] text-[var(--text-muted)]" v-text="t('recording.hasContent')"></span>
                         </span>
-                        <i :class="['fas text-[var(--text-muted)] transition-transform duration-200',
-                                    expandedSection === 'notes' ? 'fa-chevron-up' : 'fa-chevron-down']"></i>
+                        <i aria-hidden="true" :data-clinic-icon="expandedSection === 'notes' ? 'collapse-section' : 'expand-section'" class="text-[var(--text-muted)] transition-transform duration-200"></i>
                     </button>
                     <!-- Content (when expanded). Small padding so the
                          bordered editor reads as a defined card filling the
@@ -150,11 +149,10 @@
                                    bg-[var(--bg-tertiary)] border-b border-[var(--border-primary)]
                                    hover:bg-[var(--bg-accent)] transition-colors">
                         <span class="flex items-center gap-2 text-sm font-medium text-[var(--text-secondary)]">
-                            <i class="fas fa-sliders-h text-[var(--text-muted)]"></i>
+                            <i class="text-[var(--text-muted)]" data-clinic-icon="filter" aria-hidden="true"></i>
                             ${ t('recording.uploadSettings') }
                         </span>
-                        <i :class="['fas text-[var(--text-muted)] transition-transform duration-200',
-                                    expandedSection === 'settings' ? 'fa-chevron-up' : 'fa-chevron-down']"></i>
+                        <i aria-hidden="true" :data-clinic-icon="expandedSection === 'settings' ? 'collapse-section' : 'expand-section'" class="text-[var(--text-muted)] transition-transform duration-200"></i>
                     </button>
                     <!-- Content (when expanded) -->
                     <div v-show="expandedSection === 'settings'" class="flex-1 min-h-0 overflow-y-auto p-3 md:p-6">
@@ -170,10 +168,10 @@
                                 <button @click="showAdvancedOptions = !showAdvancedOptions"
                                         class="w-full flex items-center justify-between px-3 py-2 bg-[var(--bg-tertiary)] rounded-md hover:bg-[var(--bg-accent)] transition-colors text-xs font-medium">
                                     <span class="flex items-center gap-2 text-[var(--text-secondary)]">
-                                        <i class="fas fa-cog text-[var(--text-muted)]"></i>
+                                        <i class="text-[var(--text-muted)]" data-clinic-icon="settings" aria-hidden="true"></i>
                                         <span v-text="t('help.advancedAsrOptions')"></span>
                                     </span>
-                                    <i :class="['fas text-[var(--text-muted)]', showAdvancedOptions ? 'fa-chevron-up' : 'fa-chevron-down']"></i>
+                                    <i aria-hidden="true" :data-clinic-icon="showAdvancedOptions ? 'collapse-section' : 'expand-section'" class="text-[var(--text-muted)]"></i>
                                 </button>
 
                                 <div v-if="showAdvancedOptions" class="mt-2 p-3 bg-[var(--bg-tertiary)] rounded-md border border-[var(--border-secondary)] space-y-3">
@@ -201,15 +199,15 @@
                      recording without a silent gap. -->
                 <button v-if="!isPaused" @click="pauseRecording"
                         class="px-5 md:px-6 py-2.5 md:py-3 bg-[var(--bg-button)] text-[var(--text-button)] rounded-lg hover:bg-[var(--bg-button-hover)] transition-colors text-sm md:text-base flex items-center">
-                    <i class="fas fa-pause mr-2"></i><span v-text="t('recording.pauseRecording')"></span>
+                    <i class="mr-2" data-clinic-icon="pause-playback" aria-hidden="true"></i><span v-text="t('recording.pauseRecording')"></span>
                 </button>
                 <button v-else @click="resumeRecording"
                         class="px-5 md:px-6 py-2.5 md:py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors text-sm md:text-base flex items-center">
-                    <i class="fas fa-play mr-2"></i><span v-text="t('recording.resumeRecording')"></span>
+                    <i class="mr-2" data-clinic-icon="play" aria-hidden="true"></i><span v-text="t('recording.resumeRecording')"></span>
                 </button>
                 <button @click="stopRecording"
                         :class="['px-6 md:px-8 py-2.5 md:py-3 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors text-sm md:text-base flex items-center', isPaused ? '' : 'animate-pulse']">
-                    <i class="fas fa-stop mr-2"></i><span v-text="t('recording.stopRecording')"></span>
+                    <i class="mr-2" data-clinic-icon="stop-playback" aria-hidden="true"></i><span v-text="t('recording.stopRecording')"></span>
                 </button>
             </div>
             <div v-if="!isRecording && audioBlobURL" class="flex flex-col sm:flex-row gap-3 justify-center">
@@ -222,14 +220,14 @@
                     <button @click="uploadRecordedAudio"
                             :disabled="isFinalizingRecording"
                             class="flex-1 px-6 py-3 bg-[var(--bg-button)] text-[var(--text-button)] rounded-l-lg hover:bg-[var(--bg-button-hover)] disabled:opacity-60 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2">
-                        <i :class="isFinalizingRecording ? 'fas fa-spinner fa-spin' : 'fas fa-upload'"></i>
+                        <i aria-hidden="true" :data-clinic-icon="isFinalizingRecording ? 'loading' : 'upload'" :class="isFinalizingRecording ? 'fa-spin' : ''"></i>
                         <span v-text="isFinalizingRecording ? t('help.uploadingRecording') : t('help.uploadRecordingNotes')"></span>
                     </button>
                     <button @click="showUploadSplitMenu = !showUploadSplitMenu"
                             :disabled="isFinalizingRecording"
                             class="px-3 bg-[var(--bg-button)] text-[var(--text-button)] rounded-r-lg hover:bg-[var(--bg-button-hover)] disabled:opacity-60 disabled:cursor-not-allowed transition-colors border-l border-white/25 flex items-center justify-center"
                             :title="t('mergeRecordings.moreOptions')">
-                        <i class="fas fa-chevron-down text-xs"></i>
+                        <i class="text-xs" data-clinic-icon="expand-section" aria-hidden="true"></i>
                     </button>
                     <!-- Click-away backdrop -->
                     <div v-if="showUploadSplitMenu" @click="showUploadSplitMenu = false" class="fixed inset-0 z-40"></div>
@@ -243,7 +241,7 @@
                         <button @click="showUploadSplitMenu = false; mergeRecordedWithExisting()"
                                 class="w-full text-left px-2.5 py-2.5 rounded-lg hover:bg-[var(--bg-tertiary)] transition-colors flex items-center gap-3 group">
                             <span class="flex-shrink-0 w-9 h-9 rounded-lg flex items-center justify-center text-purple-400 bg-purple-500/15 group-hover:bg-purple-500/25 transition-colors">
-                                <i class="fas fa-object-group"></i>
+                                <i data-clinic-icon="merge" aria-hidden="true"></i>
                             </span>
                             <span class="text-sm font-medium text-[var(--text-primary)] min-w-0" v-text="t('mergeRecordings.mergeWithExisting')"></span>
                         </button>
@@ -255,7 +253,7 @@
                 <button @click="discardRecording"
                         :disabled="isFinalizingRecording"
                         class="px-6 py-3 bg-[var(--bg-danger)] text-white rounded-lg hover:bg-[var(--bg-danger-hover)] disabled:opacity-60 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2">
-                    <i class="fas fa-trash"></i>
+                    <i data-clinic-icon="delete" aria-hidden="true"></i>
                     <span v-text="t('help.discard')"></span>
                 </button>
             </div>

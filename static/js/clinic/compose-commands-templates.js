@@ -166,7 +166,7 @@ export const COMMANDS_TEMPLATES_TEMPLATE = `
     </div>
     <div class="head-actions">
       <button type="button" v-if="!state.denied" class="icon-button" data-testid="reload" aria-label="${TEXT.reload}" title="${TEXT.reload}" @click="reload">
-        <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.5M13 2v3h-3" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+        <svg width="16" height="16" data-clinic-icon="reload" aria-hidden="true" focusable="false"></svg>
       </button>
     </div>
   </header>

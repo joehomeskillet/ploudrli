@@ -4,7 +4,7 @@
 <div v-if="findReplace.open" class="find-replace-bar" @click.stop>
     <div class="find-replace-bar__fields">
         <div class="find-replace-bar__field">
-            <i class="fas fa-search find-replace-bar__icon"></i>
+            <i class="find-replace-bar__icon" data-clinic-icon="search" aria-hidden="true"></i>
             <input type="text" data-find-input class="field field--sm" v-model="findReplace.find"
                    :placeholder="t('findReplace.find')" :aria-label="t('findReplace.find')"
                    @keydown.enter.exact.prevent="goToMatch(1)"
@@ -27,15 +27,15 @@
             <span class="font-mono text-xs underline">ab</span>
         </button>
         <button type="button" class="btn btn--icon btn--sm" @click="goToMatch(-1)" :disabled="!findReplaceMatches.length" :title="t('findReplace.previous')">
-            <i class="fas fa-chevron-up text-xs"></i>
+            <i class="text-xs" data-clinic-icon="collapse-section" aria-hidden="true"></i>
         </button>
         <button type="button" class="btn btn--icon btn--sm" @click="goToMatch(1)" :disabled="!findReplaceMatches.length" :title="t('findReplace.next')">
-            <i class="fas fa-chevron-down text-xs"></i>
+            <i class="text-xs" data-clinic-icon="expand-section" aria-hidden="true"></i>
         </button>
         <button type="button" class="btn btn--ghost btn--sm" @click="replaceCurrentMatch" :disabled="!findReplaceMatches.length" v-text="t('findReplace.replace')"></button>
         <button type="button" class="btn btn--ghost btn--sm" @click="replaceAllMatches" :disabled="!findReplaceMatches.length" v-text="t('findReplace.replaceAll')"></button>
         <button type="button" class="btn btn--icon btn--sm" @click="closeFindReplace" :title="t('buttons.close')">
-            <i class="fas fa-times text-xs"></i>
+            <i class="text-xs" data-clinic-icon="close" aria-hidden="true"></i>
         </button>
     </div>
 </div>

@@ -3,7 +3,7 @@
     <div class="modal-panel modal-panel--md">
         <div class="modal-header">
             <h3 class="modal-title" v-text="t('modal.editRecording')"></h3>
-            <button @click="cancelEdit" class="modal-close" :title="t('buttons.close')"><i class="fas fa-times"></i></button>
+            <button @click="cancelEdit" class="modal-close" :title="t('buttons.close')"><i data-clinic-icon="close" aria-hidden="true"></i></button>
         </div>
         <div class="modal-body space-y-4">
             <div>
@@ -21,7 +21,7 @@
                     <span :class="editingRecording.meeting_date ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'">
                         ${editingRecording.meeting_date ? formatDisplayDate(editingRecording.meeting_date) : t('form.selectDateTime')}
                     </span>
-                    <i class="fas fa-calendar-alt text-[var(--text-muted)]"></i>
+                    <i class="text-[var(--text-muted)]" data-clinic-icon="date" aria-hidden="true"></i>
                 </div>
             </div>
             <div>

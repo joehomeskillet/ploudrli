@@ -308,10 +308,6 @@ export function statusStyle(kind) {
 }
 
 // Line icons of the V8 prototype icon set; decorative, the buttons carry the labels.
-const ICON = (path) => '<svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' + path + '"/></svg>';
-const ICONS = Object.freeze({
-    restart: ICON('M3 11a9 9 0 1 1 2 7M3 4v7h7'),
-});
 
 export const AUTHORS_TEMPLATE = `
 <section class="clinic-authors-view v8-page v8-admin-page" data-testid="clinic-authors-view" aria-labelledby="authors-title">
@@ -351,7 +347,7 @@ export const AUTHORS_TEMPLATE = `
               <option v-for="p in controller.poolOptions()" :key="p.id" :value="String(p.id)">{{ p.name }}</option>
             </select>
           </div>
-          <span class="tool-wrap"><button type="button" class="icon-button" :aria-label="labels.resetFilter" :title="labels.resetFilter" @click="controller.resetFilter()">${ICONS.restart}</button></span>
+          <span class="tool-wrap"><button type="button" class="icon-button" :aria-label="labels.resetFilter" :title="labels.resetFilter" @click="controller.resetFilter()"><svg class="ui-icon" data-clinic-icon="clear-filter" aria-hidden="true" focusable="false"></svg></button></span>
         </div>
         <p class="result-count" aria-live="polite">{{ controller.visible().length }} von {{ state.rows.length }} {{ labels.list }}</p>
         <p v-if="!controller.visible().length" class="empty">{{ labels.filterEmpty }}</p>

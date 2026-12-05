@@ -8,7 +8,7 @@
 <div data-mobile-player class="ph-player flex-shrink-0">
     <!-- Show message if audio has been deleted -->
     <div v-if="selectedRecording.audio_deleted_at" class="ph-player__note">
-        <i class="fas fa-info-circle"></i>
+        <i data-clinic-icon="information" aria-hidden="true"></i>
         <span v-text="t('help.audioDeletedMessage')"></span>
     </div>
     <!-- Custom Audio Player -->
@@ -73,14 +73,14 @@
                         <!-- Play/Pause -->
                         <button @click.stop="toggleAudioPlayback"
                                 class="w-10 h-10 flex items-center justify-center rounded-full text-white hover:bg-white/20 transition-all">
-                            <i :class="audioIsPlaying ? 'fas fa-pause' : 'fas fa-play'" class="text-lg" :style="!audioIsPlaying ? 'margin-left: 2px' : ''"></i>
+                            <i aria-hidden="true" :data-clinic-icon="audioIsPlaying ? 'pause-playback' : 'play'" class="text-lg" ></i>
                         </button>
 
                         <!-- Volume -->
                         <div class="flex items-center gap-2">
                             <button @click.stop="toggleAudioMute"
                                     class="w-8 h-8 flex items-center justify-center rounded-full text-white hover:bg-white/20 transition-all">
-                                <i :class="audioIsMuted || playerVolume === 0 ? 'fas fa-volume-mute' : playerVolume < 0.5 ? 'fas fa-volume-down' : 'fas fa-volume-up'" class="text-sm"></i>
+                                <i aria-hidden="true" :data-clinic-icon="audioIsMuted || playerVolume === 0 ? 'mute' : playerVolume < 0.5 ? 'volume-low' : 'volume-high'" class="text-sm"></i>
                             </button>
                             <input type="range" min="0" max="1" step="0.05"
                                    :value="audioIsMuted ? 0 : playerVolume"
@@ -109,7 +109,7 @@
                         <button @click.stop="exitVideoFullscreen"
                                 class="w-8 h-8 flex items-center justify-center rounded-full text-white hover:bg-white/20 transition-all"
                                 :title="t('tooltips.exitFullscreen')">
-                            <i class="fas fa-compress text-sm"></i>
+                            <i class="text-sm" data-clinic-icon="exit-focus" aria-hidden="true"></i>
                         </button>
                     </div>
                 </div>
@@ -123,14 +123,14 @@
                     :disabled="selectedRecording && selectedRecording.audio_ready === false"
                     :aria-label="(selectedRecording && selectedRecording.audio_ready === false) ? t('mergeRecordings.audioPreparing') : (audioIsPlaying ? t('tooltips.pause') : t('tooltips.play'))"
                     :title="(selectedRecording && selectedRecording.audio_ready === false) ? t('mergeRecordings.audioPreparing') : (audioIsPlaying ? t('tooltips.pause') : t('tooltips.play'))">
-                <i :class="audioIsPlaying ? 'fas fa-pause' : 'fas fa-play'" aria-hidden="true"></i>
+                <i :data-clinic-icon="audioIsPlaying ? 'pause-playback' : 'play'" aria-hidden="true"></i>
             </button>
             <button type="button" class="ph-mp__open" data-phone-player-open @click="openPhoneSheet('player')"
                     aria-haspopup="dialog" :aria-label="t('phone.openPlayer')">
                 <span class="ph-mp__time" data-phone-time>${ formatAudioTime(displayCurrentTime) } / ${ formatAudioTime(audioDuration) }</span>
                 <span class="ph-mp__who" data-phone-speaker dir="auto" v-text="phoneSpeaker"></span>
                 <span v-if="playbackRate !== 1" class="ph-mp__rate" v-text="formatPlaybackRate(playbackRate)"></span>
-                <span class="ph-mp__chev" aria-hidden="true"><i class="fas fa-chevron-up"></i></span>
+                <span class="ph-mp__chev" aria-hidden="true"><i data-clinic-icon="collapse-section" aria-hidden="true"></i></span>
             </button>
         </div>
     </div>
@@ -156,15 +156,15 @@
         </div>
         <div class="ph-ps__main">
             <button type="button" class="ph-ps__skip" data-phone-skip="-15" @click="skipAudio(-15)" :aria-label="t('phone.back15')" :title="t('phone.back15')">
-                <i class="fas fa-rotate-left" aria-hidden="true"></i><span>15</span>
+                <i data-clinic-icon="undo" aria-hidden="true"></i><span>15</span>
             </button>
             <button type="button" class="ph-ps__play" data-phone-sheet-play @click="toggleAudioPlayback"
                     :disabled="selectedRecording && selectedRecording.audio_ready === false"
                     :aria-label="audioIsPlaying ? t('tooltips.pause') : t('tooltips.play')">
-                <i :class="audioIsPlaying ? 'fas fa-pause' : 'fas fa-play'" aria-hidden="true"></i>
+                <i :data-clinic-icon="audioIsPlaying ? 'pause-playback' : 'play'" aria-hidden="true"></i>
             </button>
             <button type="button" class="ph-ps__skip" data-phone-skip="15" @click="skipAudio(15)" :aria-label="t('phone.forward15')" :title="t('phone.forward15')">
-                <span>15</span><i class="fas fa-rotate-right" aria-hidden="true"></i>
+                <span>15</span><i data-clinic-icon="redo" aria-hidden="true"></i>
             </button>
         </div>
         <div class="ph-ps__speeds" role="group" :aria-label="t('tooltips.playbackSpeed')" data-phone-speeds>
@@ -175,15 +175,15 @@
     </div>
     <template v-if="selectedRecording.mime_type && selectedRecording.mime_type.startsWith('video/')">
         <button type="button" class="ph-row" data-phone-action="video-toggle" @click="videoCollapsed = !videoCollapsed">
-            <i :class="!videoCollapsed ? 'fas fa-video' : 'fas fa-video-slash'" aria-hidden="true"></i>
+            <i :data-clinic-icon="!videoCollapsed ? 'show-video' : 'hide-video'" aria-hidden="true"></i>
             <span class="ph-row__label" v-text="!videoCollapsed ? t('tooltips.hideVideo') : t('tooltips.showVideo')"></span>
         </button>
         <button v-if="!videoCollapsed" type="button" class="ph-row" data-phone-action="video-fullscreen" @click="closePhoneSheet(); enterVideoFullscreen()">
-            <i class="fas fa-expand" aria-hidden="true"></i><span class="ph-row__label" v-text="t('tooltips.fullscreenVideo')"></span>
+            <i data-clinic-icon="focus" aria-hidden="true"></i><span class="ph-row__label" v-text="t('tooltips.fullscreenVideo')"></span>
         </button>
     </template>
     <a {% if clinic_mode %}v-if="selectedRecording.can_download_audio === true" {% endif %}class="ph-row" data-phone-action="player-download" :href="'/audio/' + selectedRecording.id + '?download=true'" download>
-        <i class="fas fa-download" aria-hidden="true"></i><span class="ph-row__label" v-text="t('buttons.downloadAudio')"></span>
+        <i data-clinic-icon="download" aria-hidden="true"></i><span class="ph-row__label" v-text="t('buttons.downloadAudio')"></span>
     </a>
     {% endcall %}
 </div>
