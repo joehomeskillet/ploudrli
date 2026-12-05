@@ -412,3 +412,22 @@ def test_duplicate_open_turns_can_only_commit_one_phrase(world):
         assert len(_persisted(w)[1]) == 1
     finally:
         first_peer.close()
+
+
+@pytest.mark.parametrize("audio,floskel", [
+    (b"\x00\x00" * (stream.FRAME_BYTES // 2), False),  # digital silence: no text is kept
+    (PCM, True),  # short, quiet buffer: a known silence floskel is not kept
+])
+def test_invented_text_on_silent_live_audio_is_discarded_not_saved(world, monkeypatch, audio, floskel):
+    w = world
+    w.peer = ManualSpeaches()
+    if floskel:  # the peer always answers «Guten Tag»
+        monkeypatch.setattr("src.clinic.asr_silence._ARTIFACT_PHRASES", frozenset({"guten tag"}))
+    with _wire(w) as wire:
+        assert wire.receive()["status"] == "ready"
+        wire.send(audio)
+        assert wire.receive()["status"] == "partial"
+        wire.send("finish")
+        result = wire.receive()
+        assert (result["status"], result["reason"]) == ("discarded", "untrusted_buffer")
+    assert _persisted(w) == ((0, 0), [], [])
