@@ -605,6 +605,51 @@
     .cadm-setting-row__value { grid-column: 1; grid-row: 2; max-width: none; text-align: start; }
     .cadm-setting-row > :last-child { grid-column: 2; grid-row: 1 / span 2; }
 }
+/* Stufe B2 (System, Integrationen, Protokolle): Erweiterungen derselben Karte. Ein bestehendes «panel» kann
+   die Karte mit Zonen tragen; zwei Körper trennt eine Linie; Suche und Felder stehen im Kartenkopf. */
+.panel.cadm-card.cadm-card--zones {
+    gap: 0;
+    padding: var(--sp-4) 0;
+    background: var(--bg-secondary);
+    border-radius: var(--radius-lg);
+    box-shadow: none;
+}
+/* Das Panel behält seinen Innenabstand oben und unten; Kopf und Fusszeile zählen ihn mit. */
+.panel.cadm-card--zones > .cadm-card__head:first-child { padding-top: 0; }
+.panel.cadm-card--zones > .cadm-card__foot:last-child { padding-bottom: 0; }
+.cadm-card--zones > .cadm-card__head > .cadm-card__title { margin: 0; }
+.cadm-card--zones > .cadm-card__body + .cadm-card__body { border-top: var(--border-hairline) solid var(--border-primary); }
+.cadm-card--zones > .cadm-card__body > :is(h3, p, .note, .hint, .empty, .actions) { margin: 0; }
+.cadm-card--zones > .cadm-card__body--flush > :is(.note, .banner, .hint, .empty, h3) { margin: var(--sp-4) var(--sp-5); }
+.cadm-card--zones > .cadm-card__head > .cadm-list-filters { display: flex; flex-wrap: wrap; align-items: end; gap: var(--sp-3); }
+.cadm-list-filters > .cadm-field { flex: 1 1 11rem; min-width: 0; margin: 0; }
+.cadm-card__search { flex: 0 1 18rem; min-width: 0; }
+.cadm-card--zones > .cadm-card__head > .tag { margin: 0; }
+.cadm-card--zones > .cadm-card__body--flush > .cadm-rows > li { padding-inline: var(--sp-5); }
+.cadm-list-filters > .cadm-field > span { font-size: var(--fs-meta); font-weight: 600; color: var(--text-secondary); }
+.cadm .clinic-import-view .cadm-availability { margin-bottom: var(--sp-3); }
+.cadm [data-stats-users] .table-wrap :is(th, td) { padding-inline: var(--sp-2); }
+.cadm [data-stats-users] .table-wrap :is(th, td).text-right { text-align: right; }
+.cadm .cadm-card__search :is(input, select), .cadm-card__search :is(input, select) { width: 100%; min-width: 0; margin-bottom: 0; }
+/* Kennzahl-Karten: eine Zahl je Karte, direkt auf dem Seitenhintergrund (keine Karte in einer Karte). */
+.cadm-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: var(--sp-4); margin: 0; }
+.cadm-metric {
+    min-width: 0;
+    padding: var(--sp-4) var(--sp-5);
+    background: var(--bg-secondary);
+    border: var(--border-hairline) solid var(--border-primary);
+    border-radius: var(--radius-lg);
+}
+.cadm-metric__label { margin: 0 0 var(--sp-1); font-size: var(--fs-meta); font-weight: 600; color: var(--text-muted); }
+.cadm-metric__value { margin: 0; font-size: var(--fs-title); font-weight: 700; line-height: var(--lh-tight); color: var(--text-primary); overflow-wrap: anywhere; }
+.cadm-metric__note { margin: var(--sp-1) 0 0; font-size: var(--fs-meta); color: var(--text-muted); }
+/* Kompakter Symbolknopf in einer Zeile: sichtbarer Rahmen, mindestens 44 px, auf Touch 48 px. */
+.cadm .cadm-icon-btn, .cadm-icon-btn { min-width: var(--ui-control-min); min-height: var(--ui-control-min); padding-inline: var(--sp-2); flex: 0 0 auto; }
+@media (pointer: coarse) { .cadm .cadm-icon-btn, .cadm-icon-btn { min-width: var(--ui-touch-min); min-height: var(--ui-touch-min); } }
+.cadm-row__main { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+.cadm-row__main > :is(h3, p) { margin: 0; }
+.cadm-row__full { flex: 1 1 100%; min-width: 0; }
+.cadm-table td.cadm-cell-wrap { overflow-wrap: anywhere; white-space: normal; }
 .cadm-dialog {
     display: flex;
     flex-wrap: wrap;

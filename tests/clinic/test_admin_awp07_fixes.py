@@ -77,6 +77,21 @@ def test_statistics_range_is_a_selection_and_refresh_is_named(live_server, brows
     assert not errors, errors
 
 
+def test_statistics_user_search_narrows_the_list_and_resets(live_server, browser):
+    base, _ = live_server
+    page, errors = _login(browser, base, ADMIN_EMAIL)
+    page.goto(base + "/admin#/system/statistik")
+    users = page.locator("[data-stats-users]")
+    rows = users.locator("tbody tr")
+    expect(rows.first).to_be_visible()
+    total = rows.count()
+    users.locator("[data-stats-user-search]").fill("gibt-es-nicht")
+    expect(users.get_by_text("Kein passender Benutzer", exact=True)).to_be_visible()
+    users.get_by_role("button", name="Suche zurücksetzen", exact=True).click()
+    expect(rows).to_have_count(total)
+    assert not errors, errors
+
+
 @pytest.mark.parametrize("slug", ["schreibkraefte-pools", "kategorien", "regeln", "wortschatz", "import"])
 def test_every_admin_main_action_uses_the_brand_accent(live_server, browser, slug):
     base, _ = live_server

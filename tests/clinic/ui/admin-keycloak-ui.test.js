@@ -177,6 +177,18 @@ describe('Keycloak-Admin Bedienung', () => {
         ]);
     });
 
+    it('narrows only the shown group list by name or path and resets it', async () => {
+        const page = await boot();
+        page.api.groupQuery.value = 'klinik/sekre';
+        assert.deepEqual(page.api.shownGroups.value.map((group) => group.name), ['Sekretariat']);
+        assert.equal(page.api.groups.value.length, 2);
+        page.api.groupQuery.value = 'gibt es nicht';
+        assert.equal(page.api.shownGroups.value.length, 0);
+        page.api.resetGroupSearch();
+        assert.equal(page.api.shownGroups.value.length, 2);
+        assert.equal(page.calls.length, 1);
+    });
+
     it('keeps the draft on 409 and reloads explicitly', async () => {
         let revision = 3;
         const page = await boot({

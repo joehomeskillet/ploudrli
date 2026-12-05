@@ -268,6 +268,8 @@ Owner 05.12.2026: Die Navigation bleibt, die Seiten übernehmen die Muster aus `
 
 Umgestellt in Stufe A: Benutzer (Liste), Systemeinstellungen (Einstellungsübersicht), Modellwahl (Formular mit Abschnitten), Diktiergeräte (Liste und Detail). Die übrigen Seiten folgen in eigenen Paketen; bis dahin gelten ihre bisherigen Bausteine.
 
+Umgestellt in Stufe B2: Verarbeitung, Vorgaben, Import (mit Importzuordnung im Dialog), Andere Dienste, Systemstatistik (Kennzahl-Karten), Diktatverlauf, Systemprotokoll.
+
 ## 8. Quellen und Abnahme
 
 Die Quellen S1–S11 sind in `IST_ANALYSE_ADMIN.md` mit gepinnten Repositorypfaden und Referenzbildern aufgelöst. `ADMIN_PAGE_CONTENT.json` ergänzt das Inventar um 71 wesentliche Unteransichten. Implementierung und Prüffälle stehen in `SDD_ADMIN.md`, `WPS_ADMIN.md` und `ABNAHME_ADMIN.md`. Das Register enthält bewusst noch keine behaupteten Laufzeitnachweise. Die vorhandene Manifestbasis 1.1 wird im begleitenden Integrationspatch um diesen Admin-Vertrag ergänzt und als Manifest 1.2 geführt; die bisherigen DM-Regeln bleiben erhalten.

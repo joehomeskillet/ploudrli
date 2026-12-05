@@ -698,50 +698,58 @@ const PRESET_VALUE_LABELS = new Map([
 ]);
 
 const CENTRAL_TEMPLATE = `
-<section v-if="!denied" class="mb-6 border-b border-ui-border pb-6" aria-labelledby="clinic-central-title" data-testid="clinic-central-preferences">
+<section v-if="!denied" class="mb-6" aria-labelledby="clinic-central-title" data-testid="clinic-central-preferences">
   <admin-page-header title="Vorgaben"></admin-page-header>
-  <h2 id="clinic-central-title" class="t-subhead mb-3">Zentrale Vorgaben</h2>
-  <p class="hint mb-3">Jede Schaltfläche speichert nur die ausgewählte Einstellung. Persönliche Werte stehen hier nicht.</p>
   <p v-if="error" role="alert" class="banner banner--danger mb-3">{{ error }}</p>
   <p v-if="notice" role="status" class="banner banner--success mb-3">{{ notice }}</p>
-  <p v-if="!data && busy" role="status">Zentrale Vorgaben werden geladen …</p>
-  <button v-else-if="!data" type="button" class="btn btn--ghost min-h-12" @click="load">Erneut laden</button>
-  <form v-else @submit.prevent="save" :aria-busy="busy">
-    <fieldset :disabled="busy" class="min-w-0 max-w-lg space-y-3">
-      <div>
-        <label for="clinic-central-field" class="block text-sm font-medium mb-1">Einstellung</label>
-        <select id="clinic-central-field" class="field min-h-12 !border-ui-text-muted" :value="key" @change="select($event.target.value)">
-          <optgroup label="Arbeitsplatz">
-            <option v-for="f in workstationFields" :key="f.key" :value="f.key">{{ f.label }}</option>
-          </optgroup>
-          <optgroup v-if="presetFields.length" label="Diktatablauf">
-            <option v-for="f in presetFields" :key="f.key" :value="f.key">{{ f.label }}</option>
-          </optgroup>
-        </select>
-      </div>
-      <div v-if="field" :key="key" class="space-y-3">
-        <h3 class="t-subhead">{{ isPreset ? 'Diktatablauf' : 'Arbeitsplatz' }}</h3>
-        <p class="hint">{{ isPreset ? 'Gilt für neue Diktate der Einrichtung.' : 'Gilt für die Arbeitsplätze der Einrichtung.' }}</p>
-        <p class="hint" role="status">{{ currentStatus }}</p>
-        <div>
-          <label for="clinic-central-value" class="block text-sm font-medium mb-1">Neuer Wert</label>
-          <select v-if="options" id="clinic-central-value" class="field min-h-12 !border-ui-text-muted" v-model="draftValue">
-            <option v-for="[value, label] in options" :key="value" :value="value">{{ label }}</option>
-          </select>
-          <input v-else id="clinic-central-value" class="field min-h-12 !border-ui-text-muted" type="text" maxlength="128"
-                 :required="key !== 'typist'" v-model.trim="draftValue">
+  <form class="cadm-card cadm-card--zones cadm-card--form" @submit.prevent="save" :aria-busy="busy">
+    <header class="cadm-card__head"><h2 id="clinic-central-title" class="cadm-card__title">Zentrale Vorgaben</h2></header>
+    <div class="cadm-card__body">
+      <p class="hint">Jede Schaltfläche speichert nur die ausgewählte Einstellung. Persönliche Werte stehen hier nicht.</p>
+      <p v-if="!data && busy" role="status">Zentrale Vorgaben werden geladen …</p>
+      <div v-else-if="!data"><button type="button" class="btn btn--ghost min-h-12" @click="load">Erneut laden</button></div>
+      <fieldset v-else :disabled="busy" class="min-w-0 border-0 p-0 m-0">
+        <div class="cadm-form cadm-form--fields">
+          <div class="cadm-field">
+            <label for="clinic-central-field">Einstellung</label>
+            <select id="clinic-central-field" class="field min-h-12 !border-ui-text-muted" :value="key" @change="select($event.target.value)">
+              <optgroup label="Arbeitsplatz">
+                <option v-for="f in workstationFields" :key="f.key" :value="f.key">{{ f.label }}</option>
+              </optgroup>
+              <optgroup v-if="presetFields.length" label="Diktatablauf">
+                <option v-for="f in presetFields" :key="f.key" :value="f.key">{{ f.label }}</option>
+              </optgroup>
+            </select>
+          </div>
+          <div v-if="field" :key="key" class="cadm-field">
+            <label for="clinic-central-value">Neuer Wert</label>
+            <select v-if="options" id="clinic-central-value" class="field min-h-12 !border-ui-text-muted" v-model="draftValue">
+              <option v-for="[value, label] in options" :key="value" :value="value">{{ label }}</option>
+            </select>
+            <input v-else id="clinic-central-value" class="field min-h-12 !border-ui-text-muted" type="text" maxlength="128"
+                   :required="key !== 'typist'" v-model.trim="draftValue">
+          </div>
         </div>
-        <label v-if="isPreset" class="flex items-center gap-2 min-h-12 text-sm cursor-pointer">
-          <input type="checkbox" v-model="draftLocked"> Persönliche Änderungen sperren
-        </label>
-        <div class="actions">
-          <button type="submit" class="btn btn--primary min-h-12" :disabled="busy || !dirty">{{ isPreset ? 'Vorgabe speichern' : 'Wert festlegen und sperren' }}</button>
-          <button v-if="hasOverride" type="button" class="btn btn--ghost min-h-12" :disabled="busy" @click="remove">
-            {{ isPreset ? 'Vorgabe entfernen' : 'Sperre aufheben' }}
-          </button>
+        <div v-if="field" class="mt-4 space-y-2">
+          <h3 class="t-subhead">{{ isPreset ? 'Diktatablauf' : 'Arbeitsplatz' }}</h3>
+          <p class="hint">{{ isPreset ? 'Gilt für neue Diktate der Einrichtung.' : 'Gilt für die Arbeitsplätze der Einrichtung.' }}</p>
+          <p class="hint" role="status">{{ currentStatus }}</p>
+          <label v-if="isPreset" class="flex items-center gap-2 min-h-12 text-sm cursor-pointer">
+            <input type="checkbox" v-model="draftLocked"> Persönliche Änderungen sperren
+          </label>
         </div>
+      </fieldset>
+    </div>
+    <footer v-if="data && field" class="cadm-card__foot">
+      <div class="cadm-card__actions">
+        <button type="submit" class="btn btn--primary min-h-12" :disabled="busy || !dirty">{{ isPreset ? 'Vorgabe speichern' : 'Wert festlegen und sperren' }}</button>
+        <button type="button" class="btn btn--ghost min-h-12" data-testid="central-discard" :disabled="busy || !dirty" @click="discard">Änderungen verwerfen</button>
+        <button v-if="hasOverride" type="button" class="btn btn--ghost min-h-12" :disabled="busy" @click="remove">
+          {{ isPreset ? 'Vorgabe entfernen' : 'Sperre aufheben' }}
+        </button>
       </div>
-    </fieldset>
+      <p v-if="dirty">Ungespeicherte Änderungen.</p>
+    </footer>
   </form>
 </section>`;
 
@@ -883,6 +891,8 @@ export function createCentralPreferencesComponent(Vue, client) {
             });
             return { data, denied, busy, error, notice, key, field, options, workstationFields, presetFields,
                 isPreset, hasOverride, currentStatus, dirty, draftValue, draftLocked, select, load,
+                // Entwurf zurück auf den zuletzt bestätigten Stand; sendet nichts.
+                discard: () => { draftValue.value = current.value; draftLocked.value = locked.value; error.value = ''; notice.value = ''; },
                 save: () => change('PUT'), remove: () => change('DELETE') };
         },
     };

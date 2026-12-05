@@ -167,6 +167,9 @@ Vorlage: `../flask-tabler-starter/app/templates/gallery/specimens/` (nur Anordnu
 | Begriffsliste | `.cadm-terms` (`dl` mit `div > dt + dd`) | Gerätedetail «Überblick» und «Stand des Geräts» | Ersetzt dort `.keyvalues`. Unter 40 rem untereinander. |
 | Leerzustand | `AdminListState` in `admin-list.js` mit `title` und `icon` → `.cadm-list-state--block` | Diktiergeräte (keine Geräte, keine Treffer) | Ohne Titel unverändert eine Zeile; Fehler bleibt `role="alert"`. |
 | Einstellungszeile | `.cadm-setting-row`, `__label`, `__source`, `__value` | Systemeinstellungen | Stift `data-setting-edit` unverändert; `aria-describedby` nennt den Schlüssel. |
+| Kennzahl-Karten (Stufe B2) | `.cadm-metrics`, `.cadm-metric`, `__label`, `__value`, `__note` | Verarbeitung, Systemstatistik, Diktatverlauf «Erfassung im Zeitraum» | Direkt auf dem Seitenhintergrund, nie in einer Karte (DM-07). |
+| Panel als Karte, Suche im Kopf (Stufe B2) | `.panel.cadm-card.cadm-card--zones`, `.cadm-card__search`, zwei `.cadm-card__body` | Verarbeitung, Diktatverlauf, Import, Andere Dienste, Systemprotokoll | Das Panel behält oben und unten seinen Innenabstand. |
+| Zeilen und Symbolknopf (Stufe B2) | `.cadm-row__main`, `.cadm-row__full`, `.cadm-icon-btn` (mindestens 44 px, Touch 48 px) | Importzuordnung, Geräte- und Stationszeilen, Protokolleinträge | Symbol aus `ICON_MAP.md`, `title` und `aria-label`; folgenreiche Aktionen bleiben beschriftet. |
 
 ## 6. Reiter-Inventar (Designschuld UI-FIX-01/-02/-08)
 

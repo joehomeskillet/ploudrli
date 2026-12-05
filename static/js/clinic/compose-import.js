@@ -19,8 +19,8 @@
  * The agent HTTP routes belong to package v8-13.
  */
 
+import { AdminListState, useAdminFormDialog, useAdminListSearch } from './admin-list.js';
 import { AdminPageHeader } from './admin-shell.js';
-import { useAdminFormDialog } from './admin-list.js';
 import { surfaceFor } from './tokens.js';
 import { ImportSourceRouting } from './import-source-routing.js';
 
@@ -706,106 +706,139 @@ export const IMPORT_TEMPLATE = `
   <p v-if="c.state.loading" class="result-count" role="status" aria-live="polite">{{ c.text.loading }}</p>
 
   <div class="stack">
-    <section class="panel" aria-labelledby="civ-devices">
-      <h2 id="civ-devices">Diktiergeräte <span v-if="c.state.deviceCount !== null" class="count-pill" data-testid="device-count">{{ c.state.deviceCount }}</span></h2>
-      <p v-if="c.state.devicesError" class="note warning" role="alert">{{ c.state.devicesError }}</p>
-      <p v-if="c.state.devicesError && !c.state.devices.length" class="hint" data-testid="devices-unknown">Datenstand unbekannt. Es wird keine leere Liste angezeigt.</p>
-      <template v-else-if="!c.state.loading">
-        <p v-if="!c.state.lastReport" class="empty">{{ c.text.devicesEmpty }}</p>
-        <p v-else class="hint">Zuletzt gemeldet: {{ c.when(c.state.lastReport) }}. Keine Live-Anzeige.</p>
-        <p v-if="c.state.deviceCount === 0" class="empty">In den letzten Meldungen wurden keine Geräte gefunden.</p>
-        <template v-if="c.state.devices.length">
-          <label class="block mb-3 sm:max-w-xs">Nach Modell filtern
+    <section class="cadm-card cadm-card--zones" aria-labelledby="civ-devices">
+      <header class="cadm-card__head">
+        <h2 id="civ-devices" class="cadm-card__title">Diktiergeräte <span v-if="c.state.deviceCount !== null" class="count-pill" data-testid="device-count">{{ c.state.deviceCount }}</span></h2>
+        <div v-if="c.state.devices.length" class="cadm-card__search">
+          <label class="block">Nach Modell filtern
             <select v-model="c.state.model" class="mt-1 ${CONTROL}" data-testid="device-model-filter">
               <option value="">Alle Modelle</option>
               <option v-for="model in c.models" :key="model" :value="model">{{ model }}</option>
             </select>
           </label>
-          <p class="hint" role="status">Angezeigte Geräte: {{ c.visibleDevices.length }}.</p>
-          <ul class="grid gap-3 sm:grid-cols-2">
-            <li v-for="row in c.visibleDevices" :key="JSON.stringify([row.agent_id, row.root_id, row.device_id])" class="stat break-words" data-testid="device-card">
-              <h3>{{ c.deviceModel(row) }}</h3>
-              <p>{{ row.device_id }} · {{ row.root_id }}</p>
+        </div>
+      </header>
+      <div class="cadm-card__body cadm-card__body--flush">
+        <p v-if="c.state.devicesError" class="note warning" role="alert">{{ c.state.devicesError }}</p>
+        <p v-if="c.state.devicesError && !c.state.devices.length" class="hint" data-testid="devices-unknown">Datenstand unbekannt. Es wird keine leere Liste angezeigt.</p>
+        <template v-else-if="!c.state.loading">
+          <admin-list-state v-if="!c.state.lastReport && !c.state.devices.length" state="empty" icon="empty" title="Keine Geräte gemeldet" :text="c.text.devicesEmpty"></admin-list-state>
+          <p v-else-if="!c.state.lastReport" class="empty">{{ c.text.devicesEmpty }}</p>
+          <p v-else class="hint">Zuletzt gemeldet: {{ c.when(c.state.lastReport) }}. Keine Live-Anzeige.</p>
+          <p v-if="c.state.deviceCount === 0" class="empty">In den letzten Meldungen wurden keine Geräte gefunden.</p>
+          <ul v-if="c.state.devices.length" class="cadm-rows">
+            <li v-for="row in c.visibleDevices" :key="JSON.stringify([row.agent_id, row.root_id, row.device_id])" data-testid="device-card">
+              <div class="cadm-row__main">
+                <h3>{{ c.deviceModel(row) }}</h3>
+                <p>{{ row.device_id }} · {{ row.root_id }}</p>
+                <p class="hint">Gemeldet: {{ c.when(row.last_report_at) }}</p>
+              </div>
               <p class="tag dot" :class="row.driver_status === 'missing' ? 'error' : 'neutral'">{{ c.driverLabel(row) }}</p>
-              <p class="hint">Gemeldet: {{ c.when(row.last_report_at) }}</p>
-              <ul v-if="row.capabilities" class="mt-2">
+              <ul v-if="row.capabilities" class="cadm-row__full">
                 <li v-for="(label, key) in c.capabilities" :key="key">{{ label }}: {{ row.capabilities[key] === true ? 'unterstützt' : row.capabilities[key] === false ? 'nicht unterstützt' : 'nicht gemeldet' }}</li>
               </ul>
-              <p v-else class="hint">Gerätefunktionen nicht gemeldet.</p>
+              <p v-else class="hint cadm-row__full">Gerätefunktionen nicht gemeldet.</p>
             </li>
           </ul>
         </template>
-      </template>
-      <p v-if="c.state.canManageAgents" class="hint mt-3">Der Modellfilter ändert nur diese Ansicht. Welche Gerätetypen die Station überwacht, lässt sich hier nicht ändern.</p>
-      <p class="hint mt-3">Geräteeinstellungen sind hier nur lesbar. Autorenlisten, Verschlüsselung und Energiesparen ändern Sie auf der Seite Diktiergeräte. Die Gerätesoftware bleibt hier nur zum Lesen.</p>
-      <a class="button quiet" href="/admin#/diktiergeraete">Diktiergeräte öffnen</a>
-    </section>
-
-    <section v-if="c.state.canManageAgents || c.state.agentsError" class="panel" aria-labelledby="civ-agents">
-      <h2 id="civ-agents">Importstationen</h2>
-      <p v-if="c.state.agentsError" class="note warning" role="alert">{{ c.state.agentsError }}</p>
-      <p v-if="c.state.agentError && c.state.canManageAgents && !c.state.enrollmentOpen" class="note warning" role="alert">{{ c.state.agentError }}</p>
-      <p v-if="c.state.agentNotice && c.state.canManageAgents" class="note" role="status">{{ c.state.agentNotice }}</p>
-      <template v-if="c.state.canManageAgents">
-        <p v-if="!c.state.loading && !c.state.agentsError && !c.state.agents.length" class="empty">Keine Importstation registriert.</p>
-        <ul class="grid gap-3 mb-3 sm:grid-cols-2">
-          <li v-for="agent in c.state.agents" :key="agent.agent_id" class="stat break-words">
-            <h3>{{ agent.display_name }}</h3>
-            <p class="tag dot neutral whitespace-normal" data-testid="agent-status">{{ agent.enabled ? 'Aktiviert' : 'Deaktiviert' }}</p>
-            <template v-if="agent.enabled">
-              <p v-if="c.agentReport(agent.agent_id)" class="hint">Letzter Geräteeintrag: {{ c.when(c.agentReport(agent.agent_id)) }}</p>
-              <p v-else class="hint">Verbindung unbekannt.</p>
-            </template>
-            <button v-if="!agent.enabled" type="button" class="${AGENT_BUTTON} mt-2" :aria-label="'Aktivieren: ' + agent.display_name"
-                    :disabled="c.state.agentBusy || c.state.loading || !!c.state.enrollment" @click="c.enableAgent(agent)">Aktivieren</button>
-          </li>
-        </ul>
-        <div v-if="c.state.enrollment" class="note break-words">
-          <p>Stations-ID: {{ c.state.enrollment.id }}</p>
-          <label class="block">Einmal angezeigter Schlüssel
-            <input class="${CONTROL}" type="text" :value="c.state.enrollment.key" readonly autocomplete="off" spellcheck="false">
-          </label>
-          <p>Hinterlegen Sie den Schlüssel im geschützten Schlüsselspeicher der Station. Nach dem Ausblenden wird er hier nicht mehr angezeigt.</p>
-          <button type="button" class="min-h-12 mt-2" @click="c.hideEnrollment()">Schlüssel gesichert, ausblenden</button>
-        </div>
-        <template v-else>
-          <button type="button" class="${AGENT_BUTTON}" aria-haspopup="dialog" aria-controls="civ-enroll"
-                  :disabled="c.state.agentBusy || c.state.loading" @click="c.state.enrollmentOpen = true">Importstation registrieren</button>
-        </template>
-      </template>
-    </section>
-
-    <section class="panel" aria-labelledby="civ-list">
-      <h2 id="civ-list">{{ c.text.list }} (<span data-testid="intent-count">{{ c.state.intents.length }}</span>)</h2>
-      <p v-if="c.state.intentsError" class="note warning" role="alert" data-testid="intents-error">{{ c.state.intentsError }}</p>
-      <p v-if="!c.state.intents.length && !c.state.intentsError" class="empty" data-testid="intents-empty">{{ c.text.listEmpty }}</p>
-      <p v-else-if="!c.state.intents.length" class="hint" data-testid="intents-unknown">Datenstand unbekannt. Es wird keine leere Liste angezeigt.</p>
-      <div v-if="c.state.intents.length" class="table-wrap">
-        <table aria-label="Importaufträge" data-testid="intent-list">
-          <thead><tr><th scope="col">{{ c.text.colSource }}</th><th scope="col">{{ c.text.colFiles }}</th><th scope="col">{{ c.text.colStatus }}</th><th scope="col">{{ c.text.colCreated }}</th><th scope="col" :aria-label="c.text.colAction"></th></tr></thead>
-          <tbody>
-            <tr v-for="row in c.state.intents" :key="row.id" data-intent :data-id="row.id">
-              <td><strong>{{ row.source_ref }}</strong></td>
-              <td>{{ (row.expected_files || []).length }}</td>
-              <td><span class="tag" :class="c.statusView(row.status).tag">{{ c.statusView(row.status).label }}</span></td>
-              <td :title="row.created_at">{{ c.when(row.created_at) }}</td>
-              <td>
-                <button v-if="c.retryable(row)" type="button" class="small" data-testid="retry"
-                        :disabled="c.isBusy('retry', row.id)" @click="c.retry(row.id)">{{ c.text.retry }}</button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
       </div>
+      <div class="cadm-card__body">
+        <p v-if="c.state.canManageAgents" class="hint">Der Modellfilter ändert nur diese Ansicht. Welche Gerätetypen die Station überwacht, lässt sich hier nicht ändern.</p>
+        <p class="hint">Geräteeinstellungen sind hier nur lesbar. Autorenlisten, Verschlüsselung und Energiesparen ändern Sie auf der Seite Diktiergeräte. Die Gerätesoftware bleibt hier nur zum Lesen.</p>
+      </div>
+      <footer class="cadm-card__foot">
+        <a class="button" href="/admin#/diktiergeraete">Diktiergeräte öffnen</a>
+        <p v-if="c.state.devices.length" role="status">Angezeigte Geräte: {{ c.visibleDevices.length }}.</p>
+      </footer>
     </section>
 
-    <section class="panel" aria-labelledby="civ-inv">
-      <h2 id="civ-inv">{{ c.text.inventory }}</h2>
+    <section v-if="c.state.canManageAgents || c.state.agentsError" class="cadm-card cadm-card--zones" aria-labelledby="civ-agents">
+      <header class="cadm-card__head"><h2 id="civ-agents" class="cadm-card__title">Importstationen</h2></header>
+      <div class="cadm-card__body cadm-card__body--flush">
+        <p v-if="c.state.agentsError" class="note warning" role="alert">{{ c.state.agentsError }}</p>
+        <p v-if="c.state.agentError && c.state.canManageAgents && !c.state.enrollmentOpen" class="note warning" role="alert">{{ c.state.agentError }}</p>
+        <p v-if="c.state.agentNotice && c.state.canManageAgents" class="note" role="status">{{ c.state.agentNotice }}</p>
+        <template v-if="c.state.canManageAgents">
+          <admin-list-state v-if="!c.state.loading && !c.state.agentsError && !c.state.agents.length" state="empty" icon="empty"
+              title="Keine Importstation registriert." text="Registrieren Sie unten die erste Station."></admin-list-state>
+          <ul v-if="c.state.agents.length" class="cadm-rows">
+            <li v-for="agent in c.state.agents" :key="agent.agent_id">
+              <div class="cadm-row__main">
+                <h3>{{ agent.display_name }}</h3>
+                <template v-if="agent.enabled">
+                  <p v-if="c.agentReport(agent.agent_id)" class="hint">Letzter Geräteeintrag: {{ c.when(c.agentReport(agent.agent_id)) }}</p>
+                  <p v-else class="hint">Verbindung unbekannt.</p>
+                </template>
+              </div>
+              <p class="tag dot neutral whitespace-normal" data-testid="agent-status">{{ agent.enabled ? 'Aktiviert' : 'Deaktiviert' }}</p>
+              <button v-if="!agent.enabled" type="button" class="${AGENT_BUTTON}" :aria-label="'Aktivieren: ' + agent.display_name"
+                      :disabled="c.state.agentBusy || c.state.loading || !!c.state.enrollment" @click="c.enableAgent(agent)">Aktivieren</button>
+            </li>
+          </ul>
+        </template>
+      </div>
+      <div v-if="c.state.canManageAgents && c.state.enrollment" class="cadm-card__body break-words">
+        <p>Stations-ID: {{ c.state.enrollment.id }}</p>
+        <label class="block">Einmal angezeigter Schlüssel
+          <input class="${CONTROL}" type="text" :value="c.state.enrollment.key" readonly autocomplete="off" spellcheck="false">
+        </label>
+        <p>Hinterlegen Sie den Schlüssel im geschützten Schlüsselspeicher der Station. Nach dem Ausblenden wird er hier nicht mehr angezeigt.</p>
+        <div><button type="button" class="min-h-12" @click="c.hideEnrollment()">Schlüssel gesichert, ausblenden</button></div>
+      </div>
+      <footer v-if="c.state.canManageAgents" class="cadm-card__foot">
+        <button v-if="!c.state.enrollment" type="button" class="${AGENT_BUTTON}" aria-haspopup="dialog" aria-controls="civ-enroll"
+                :disabled="c.state.agentBusy || c.state.loading" @click="c.state.enrollmentOpen = true">Importstation registrieren</button>
+        <p>{{ c.state.agents.length }} {{ c.state.agents.length === 1 ? 'Station' : 'Stationen' }}</p>
+      </footer>
+    </section>
+
+    <section class="cadm-card cadm-card--zones" aria-labelledby="civ-list">
+      <header class="cadm-card__head">
+        <h2 id="civ-list" class="cadm-card__title">{{ c.text.list }}</h2>
+        <div v-if="c.state.intents.length" class="cadm-card__search">
+          <input type="search" class="${CONTROL}" data-testid="intent-search" aria-label="Importauftrag suchen" placeholder="Quelle oder Status suchen" autocomplete="off" v-model="intentQuery">
+        </div>
+      </header>
+      <div class="cadm-card__body cadm-card__body--flush">
+        <p v-if="c.state.intentsError" class="note warning" role="alert" data-testid="intents-error">{{ c.state.intentsError }}</p>
+        <admin-list-state v-if="!c.state.intents.length && !c.state.intentsError" state="empty" icon="empty" data-testid="intents-empty"
+            :title="c.text.listEmpty" text="Neue Aufträge erscheinen hier, sobald eine Station Dateien meldet."></admin-list-state>
+        <p v-else-if="!c.state.intents.length" class="hint" data-testid="intents-unknown">Datenstand unbekannt. Es wird keine leere Liste angezeigt.</p>
+        <admin-list-state v-if="c.state.intents.length && !shownIntents().length" state="no-match" icon="no-match" title="Kein passender Auftrag" text="Ändern Sie den Suchbegriff.">
+          <button type="button" class="btn btn--ghost min-h-12" @click="intentQuery = ''">Suche zurücksetzen</button>
+        </admin-list-state>
+        <div v-if="shownIntents().length" class="table-wrap">
+          <table aria-label="Importaufträge" data-testid="intent-list">
+            <thead><tr><th scope="col">{{ c.text.colSource }}</th><th scope="col">{{ c.text.colFiles }}</th><th scope="col">{{ c.text.colStatus }}</th><th scope="col">{{ c.text.colCreated }}</th><th scope="col" :aria-label="c.text.colAction"></th></tr></thead>
+            <tbody>
+              <tr v-for="row in shownIntents()" :key="row.id" data-intent :data-id="row.id">
+                <td><strong>{{ row.source_ref }}</strong></td>
+                <td>{{ (row.expected_files || []).length }}</td>
+                <td><span class="tag" :class="c.statusView(row.status).tag">{{ c.statusView(row.status).label }}</span></td>
+                <td :title="row.created_at">{{ c.when(row.created_at) }}</td>
+                <td>
+                  <button v-if="c.retryable(row)" type="button" class="small" data-testid="retry"
+                          :disabled="c.isBusy('retry', row.id)" @click="c.retry(row.id)">{{ c.text.retry }}</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <footer class="cadm-card__foot">
+        <p><span data-testid="intent-count">{{ c.state.intents.length }}</span> {{ c.state.intents.length === 1 ? 'Auftrag' : 'Aufträge' }}<span v-if="shownIntents().length !== c.state.intents.length"> · {{ shownIntents().length }} angezeigt</span></p>
+      </footer>
+    </section>
+
+    <section class="cadm-card cadm-card--zones" aria-labelledby="civ-inv">
+      <header class="cadm-card__head"><h2 id="civ-inv" class="cadm-card__title">{{ c.text.inventory }}</h2></header>
+      <div class="cadm-card__body cadm-card__body--flush">
       <p v-if="c.state.cleanupNotice" class="note" role="status" aria-live="polite"
          data-testid="cleanup-notice">{{ c.state.cleanupNotice }}</p>
       <p v-if="c.state.instructionAudio === 'unsupported'" class="note" data-testid="instruction-unsupported">{{ c.text.instructionUnsupported }}</p>
       <p v-if="c.state.inventoryError" class="note warning" role="alert" data-testid="inventory-error">{{ c.state.inventoryError }}</p>
-      <p v-if="!c.state.inventory.length && !c.state.inventoryError" class="empty" data-testid="inventory-empty">{{ c.text.inventoryEmpty }}</p>
+      <admin-list-state v-if="!c.state.inventory.length && !c.state.inventoryError" state="empty" icon="empty" data-testid="inventory-empty"
+          :title="c.text.inventoryEmpty" text="Gefundene Dateien erscheinen hier nach der nächsten Meldung einer Station."></admin-list-state>
       <p v-else-if="!c.state.inventory.length" class="hint" data-testid="inventory-unknown">Datenstand unbekannt. Es wird keine leere Liste angezeigt.</p>
       <template v-if="c.state.inventory.length">
       <div class="table-wrap focus-visible:outline-ui-text" role="region" aria-labelledby="civ-inv" tabindex="0">
@@ -838,7 +871,10 @@ export const IMPORT_TEMPLATE = `
           </tbody>
         </table>
       </div>
-      <form v-if="c.state.inventory.some(c.canSendDevice)" class="mt-4" @submit.prevent="c.sendSelected()">
+      </template>
+      </div>
+      <div v-if="c.state.inventory.some(c.canSendDevice)" class="cadm-card__body">
+      <form @submit.prevent="c.sendSelected()">
         <fieldset :disabled="c.state.loading || c.state.sending || !c.state.selectedSnapshots.length">
           <legend class="sr-only">Ausgewählte Dateien senden</legend>
           <details class="mb-3">
@@ -874,7 +910,10 @@ export const IMPORT_TEMPLATE = `
           {{ c.state.sending ? 'Dateien werden vorgemerkt …' : c.state.deviceNotice || c.state.selectedSnapshots.length + ' ausgewählt' }}
         </div>
       </form>
-      </template>
+      </div>
+      <footer v-if="c.state.inventory.length" class="cadm-card__foot">
+        <p>{{ c.state.inventory.length }} {{ c.state.inventory.length === 1 ? 'Datei' : 'Dateien' }}</p>
+      </footer>
     </section>
 
     <dialog id="civ-assign" ref="assignDialog" class="clinic-dialog" aria-labelledby="civ-assign-title" @cancel.prevent="cancelAssignDialog()">
@@ -931,8 +970,9 @@ export const IMPORT_TEMPLATE = `
       </div></footer>
     </dialog>
 
-    <section class="border-t border-ui-border pt-4" aria-labelledby="civ-firmware" data-testid="firmware-panel">
-      <h2 id="civ-firmware">{{ c.text.firmware }}</h2>
+    <section class="cadm-card cadm-card--zones" aria-labelledby="civ-firmware" data-testid="firmware-panel">
+      <header class="cadm-card__head"><h2 id="civ-firmware" class="cadm-card__title">{{ c.text.firmware }}</h2></header>
+      <div class="cadm-card__body">
       <template v-if="c.olderFirmwareCount">
         <p class="note warning" role="status" data-testid="firmware-older">
           <strong data-testid="firmware-older-count">{{ c.olderFirmwareLabel }}</strong>
@@ -977,6 +1017,7 @@ export const IMPORT_TEMPLATE = `
           </table>
         </div>
       </template>
+      </div>
     </section>
 
     <import-source-routing :client="client" :can-configure-backup="canConfigureBackup"></import-source-routing>
@@ -987,12 +1028,14 @@ export const IMPORT_TEMPLATE = `
       <a href="https://www.dictation.philips.com/fileadmin/Products/lfh9600/ifu/lfh96x0_ifu_en.pdf#page=22"
          target="_blank" rel="noopener noreferrer">Philips-Handbuch, Seite 22 (PDF, Englisch)</a>
     </details>
-    <section v-if="c.canClarify" class="panel" aria-labelledby="civ-clar" data-testid="clarification">
-      <h2 id="civ-clar">{{ c.text.clarification }}</h2>
+    <section v-if="c.canClarify" class="cadm-card cadm-card--zones" aria-labelledby="civ-clar" data-testid="clarification">
+      <header class="cadm-card__head"><h2 id="civ-clar" class="cadm-card__title">{{ c.text.clarification }}</h2></header>
+      <div class="cadm-card__body cadm-card__body--flush">
       <p v-if="c.state.notice === c.text.assigned" class="note" role="status" data-testid="notice">{{ c.state.notice }}</p>
       <p v-if="c.state.clarificationDenied" class="note warning" role="alert" data-testid="clarification-denied">{{ c.text.denied }}</p>
       <p v-else-if="c.state.unassignedError" class="note warning" role="alert">{{ c.state.unassignedError }}</p>
-      <p v-else-if="!c.state.unassigned.length" class="empty" data-testid="clarification-empty">{{ c.text.clarificationEmpty }}</p>
+      <admin-list-state v-else-if="!c.state.unassigned.length" state="empty" icon="empty" data-testid="clarification-empty"
+          :title="c.text.clarificationEmpty" text="Dateien ohne eindeutige Zuordnung erscheinen hier."></admin-list-state>
       <div v-else class="table-wrap">
         <table aria-label="Klärliste">
           <thead><tr><th scope="col">{{ c.text.colFile }}</th><th scope="col">{{ c.text.colAction }}</th></tr></thead>
@@ -1010,13 +1053,17 @@ export const IMPORT_TEMPLATE = `
           </tbody>
         </table>
       </div>
+      </div>
+      <footer v-if="c.state.unassigned.length" class="cadm-card__foot">
+        <p>{{ c.state.unassigned.length }} {{ c.state.unassigned.length === 1 ? 'Datei' : 'Dateien' }}</p>
+      </footer>
     </section>
   </div>
 </section>`;
 
 export const ImportView = {
     name: 'ClinicImportView',
-    components: { ImportSourceRouting, AdminPageHeader },
+    components: { ImportSourceRouting, AdminPageHeader, AdminListState },
     props: {
         client: { type: Object, required: true },
         currentUser: { type: Object, required: true },
@@ -1042,8 +1089,11 @@ export const ImportView = {
             () => { if (!c.state.agentBusy) c.state.enrollmentOpen = false; });
         const pendingItem = V.computed(() => c.state.pending == null ? null : c.state.unassigned.find((item) => String(item.id) === c.state.pending) || null);
         const { dialog: assignDialog, cancel: cancelAssignDialog } = useAdminFormDialog(V, () => pendingItem.value !== null, () => c.cancelAssign());
+        // Die Suche grenzt nur die Anzeige der Aufträge ein (Quelle oder Status).
+        const { query: intentQuery, matches } = useAdminListSearch(V);
+        const shownIntents = () => c.state.intents.filter((row) => matches(row.source_ref, c.statusView(row.status).label));
         const canConfigureBackup = V.computed(() => isImportAdmin(props.currentUser));
-        return { c, canConfigureBackup, cleanupDialog, openCleanup, closeCleanup, submitCleanup, enrollDialog, cancelEnroll, pendingItem, assignDialog, cancelAssignDialog };
+        return { c, intentQuery, shownIntents, canConfigureBackup, cleanupDialog, openCleanup, closeCleanup, submitCleanup, enrollDialog, cancelEnroll, pendingItem, assignDialog, cancelAssignDialog };
     },
     template: IMPORT_TEMPLATE,
 };
