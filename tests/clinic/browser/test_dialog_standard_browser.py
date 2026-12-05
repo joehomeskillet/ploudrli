@@ -296,6 +296,17 @@ const DIALOGS = {
       cancelEnroll: shut,
     }) };
   },
+  async 'import-source'() {
+    const { ImportSourceRouting, LANGUAGE_OPTIONS, languageLabel } = await load('import-source-routing.js');
+    const { PRIORITY_OPTIONS } = await load('dictation-properties-ui.js');
+    return { template: pick(ImportSourceRouting.template), refs: ['formDialog'], scope: () => ({
+      creating: true, choice: null, error: '', busy: false, canConfigureBackup: false, controlStyle: '', fieldStyle: '',
+      form: Vue.reactive({ source_ref: '', approved_root: '', target_author_user_id: null, target_pool_id: null, file_pattern: '*',
+                           priority: 1, language_id: 1031, asr_profile_id: '' }),
+      authors: [{ id: 1, name: 'Dr. med. Muster Testperson' }], pools: [], priorityOptions: PRIORITY_OPTIONS,
+      languageOptions: LANGUAGE_OPTIONS, languageLabel, onAuthorChange() {}, save: main('save'), cancelForm: shut, cancelDialog: shut,
+    }) };
+  },
   async 'account-editor'() {
     const { AccountsAdminPanel, LABELS, LOGIN_POLICIES, SELECTABLE_POLICIES } = await load('accounts-ui.js');
     return { template: pick(AccountsAdminPanel.template), refs: ['dialog', 'username'], scope: () => ({
@@ -687,7 +698,7 @@ def _side_by_side(page, left: Path, right: Path, name: str) -> None:
 NAMES = ["opencloud", "assign", "archive", "correction-reload", "vocabulary-entry", "vocabulary-delete", "import-cleanup",
          "device", "directory", "finish", "live-draft", "metadata", "vocabulary-review", "case-context", "user-switch", "departure",
          "categories-create", "categories-edit", "columns-create", "columns-edit", "regex-rule", "command",
-         "template-upload", "template-assign", "template-preview", "import-assign", "import-enroll",
+         "template-upload", "template-assign", "template-preview", "import-assign", "import-enroll", "import-source",
          "account-editor", "pool-create", "pool-detail", "author-pool-create",
          "filter", "settings-card", "settings-display", "consent-revoke", "preferences-more",
          "recordings-trash", "recordings-filters", "recordings-error", "recorder-settings", "recording-file", "recording-submit",
@@ -778,7 +789,7 @@ START_FOCUS = {
     # (the command dialog has only its Cancel button here, because its editor is a separate component).
     "categories-create": "field", "categories-edit": "field", "columns-create": "field", "columns-edit": "field",
     "regex-rule": "field", "command": "button:Abbrechen", "template-upload": "field", "template-assign": "field",
-    "template-preview": "title", "import-assign": "field", "import-enroll": "field",
+    "template-preview": "title", "import-assign": "field", "import-enroll": "field", "import-source": "field",
     "account-editor": "field", "pool-create": "field", "pool-detail": "field", "author-pool-create": "field",
     "filter": "field", "settings-card": "title", "settings-display": "title",
     "consent-revoke": "button:Abbrechen", "preferences-more": "title",

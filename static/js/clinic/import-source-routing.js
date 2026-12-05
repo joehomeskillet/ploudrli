@@ -1,4 +1,5 @@
 /** Routes files from locally approved devices and dropfolders to an author and pool. */
+import { useAdminFormDialog } from './admin-list.js';
 import { PRIORITY_OPTIONS } from './dictation-properties-ui.js';
 
 export const LANGUAGE_OPTIONS = Object.freeze([
@@ -112,6 +113,16 @@ export const ImportSourceRouting = {
             retry = null;
             restoreFocus();
         }
+
+        // Anlegen und Bearbeiten im Dialog (Owner 2026-12-04: keine springenden Bereiche). Ohne watch (Test-Attrappe)
+        // gibt es keinen Dialog, nur den Zustand.
+        const { dialog: formDialog, cancel: cancelDialog } = typeof V.watch === 'function'
+            ? useAdminFormDialog(V, () => creating.value || Boolean(choice.value), () => {
+                if (busy.value) return;
+                error.value = '';
+                cancelForm();
+            })
+            : { dialog: ref(null), cancel: () => {} };
 
         function onAuthorChange() {
             form.value.target_pool_id = null;
@@ -302,7 +313,7 @@ export const ImportSourceRouting = {
 
         onMounted(load);
         return {
-            access, sources, authors, pools, creating, choice, confirmDeleteId, form,
+            formDialog, cancelDialog, access, sources, authors, pools, creating, choice, confirmDeleteId, form,
             notice, error, errorElement, busy, formElement, addButton, controlStyle: CONTROL_STYLE, fieldStyle: FIELD_STYLE,
             priorityOptions: PRIORITY_OPTIONS, languageOptions: LANGUAGE_OPTIONS,
             startCreate, edit, cancelForm, onAuthorChange, askRemove, cancelRemove, confirmRemove,
@@ -310,22 +321,29 @@ export const ImportSourceRouting = {
         };
     },
     template: `
-    <section v-if="access" class="panel" aria-labelledby="source-routing-title" data-testid="import-source-routing">
-      <div class="panel-header flex-wrap">
-        <h2 id="source-routing-title">Importzuordnung</h2>
-        <button v-show="!creating && !choice && !confirmDeleteId" ref="addButton" type="button" class="primary !text-ui-surface"
-                :class="controlStyle" data-testid="add-dropfolder" :disabled="busy" @click="startCreate($event.currentTarget)">
-          Ordner hinzufügen
-        </button>
-      </div>
+    <section v-if="access" class="cadm-card cadm-card--zones" aria-labelledby="source-routing-title" data-testid="import-source-routing">
+      <header class="cadm-card__head">
+        <h2 id="source-routing-title" class="cadm-card__title">Importzuordnung</h2>
+        <div class="cadm-card__tools">
+          <button v-show="!confirmDeleteId" ref="addButton" type="button" class="primary !text-ui-surface"
+                  :class="controlStyle" data-testid="add-dropfolder" :disabled="busy" @click="startCreate($event.currentTarget)">
+            Ordner hinzufügen
+          </button>
+        </div>
+      </header>
 
+      <div class="cadm-card__body cadm-card__body--flush">
       <p v-if="notice" role="status" class="note" data-testid="source-routing-notice">{{ notice }}</p>
-      <p v-if="error" ref="errorElement" role="alert" tabindex="-1" class="note warning" data-testid="source-routing-error">{{ error }}</p>
+      <p v-if="error && !creating && !choice" ref="errorElement" role="alert" tabindex="-1" class="note warning" data-testid="source-routing-error">{{ error }}</p>
 
-      <form v-if="creating || choice" ref="formElement" @submit.prevent="save"
-            novalidate class="state-box mb-4"
+      <dialog ref="formDialog" class="clinic-dialog" aria-labelledby="isr-form-title" @cancel.prevent="cancelDialog()">
+      <form v-if="creating || choice" ref="formElement" @submit.prevent="save" novalidate
             :data-testid="creating ? 'dropfolder-create-form' : 'source-edit-form'" aria-labelledby="isr-form-title">
-        <h3 id="isr-form-title" class="break-words">{{ creating ? 'Neuer Eingangsordner' : choice.source_ref }}</h3>
+        <header class="clinic-dialog__head"><div class="clinic-dialog__titles">
+          <h2 id="isr-form-title" class="clinic-dialog__title break-words">{{ creating ? 'Neuer Eingangsordner' : choice.source_ref }}</h2>
+        </div></header>
+        <div class="clinic-dialog__body">
+        <p v-if="error" ref="errorElement" role="alert" tabindex="-1" class="clinic-dialog__error" data-testid="source-routing-error">{{ error }}</p>
         <div class="field-grid items-start">
           <div v-if="creating" class="field min-w-0">
             <label for="isr-name">Kurzname</label>
@@ -431,35 +449,42 @@ export const ImportSourceRouting = {
             </div>
           </div>
         </fieldset>
-        <div class="actions">
-          <button type="submit" class="primary !text-ui-surface" :class="controlStyle"
+        </div>
+        <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+          <button type="button" class="button" :class="controlStyle" :data-testid="creating ? 'cancel-new-dropfolder' : null" :disabled="busy"
+                  @click="error = ''; cancelForm()">Abbrechen</button>
+          <button type="submit" class="button accent" :class="controlStyle"
                   :data-testid="creating ? 'save-new-dropfolder' : null" :disabled="busy">
             {{ creating ? 'Ordner anlegen' : 'Speichern' }}
           </button>
-          <button type="button" :class="controlStyle" :data-testid="creating ? 'cancel-new-dropfolder' : null" :disabled="busy"
-                  @click="error = ''; cancelForm()">Abbrechen</button>
-        </div>
+        </div></footer>
       </form>
+      </dialog>
 
-      <p v-if="!sources.length && !creating" class="empty" data-testid="source-routing-empty">Keine Geräte oder Ordner eingerichtet.</p>
+      <div v-if="!sources.length && !creating" class="cadm-list-state cadm-list-state--block" data-list-state="empty">
+        <i class="cadm-list-state__icon" data-clinic-icon="empty" aria-hidden="true"></i>
+        <p class="cadm-list-state__title" data-testid="source-routing-empty">Keine Geräte oder Ordner eingerichtet.</p>
+        <p>Mit «Ordner hinzufügen» richten Sie den ersten Eingangsordner ein.</p>
+      </div>
 
-      <div v-for="source in sources" :key="source.id" class="state-box mt-3" :data-source-id="source.id">
-        <div class="actions justify-between">
-          <button type="button" class="min-w-0 max-w-full text-left" :class="controlStyle"
-                  :disabled="busy || creating || !!choice || !!confirmDeleteId" @click="edit(source, $event.currentTarget)">
-            <span class="min-w-0 break-words">
-              {{ source.source_kind === 'device' ? 'Gerät ' + source.source_ref + ' zuordnen' : 'Ordner ' + source.source_ref + ' bearbeiten' }}
-            </span>
-          </button>
-          <button v-if="source.source_kind === 'folder'" v-show="confirmDeleteId !== source.id" type="button"
-                  :class="controlStyle" data-testid="remove-dropfolder" :disabled="busy || creating || !!choice || !!confirmDeleteId"
-                  @click="askRemove(source, $event.currentTarget)">
-            Konfiguration entfernen
-          </button>
-        </div>
+      <ul v-if="sources.length" class="cadm-rows">
+      <li v-for="source in sources" :key="source.id" :data-source-id="source.id">
+        <div class="cadm-row__main"><h3>{{ source.source_ref }}</h3></div>
+        <span class="tag">{{ source.source_kind === 'device' ? 'Gerät' : 'Ordner' }}</span>
+        <button type="button" class="btn btn--ghost cadm-icon-btn" :class="controlStyle"
+                :aria-label="source.source_kind === 'device' ? 'Gerät ' + source.source_ref + ' zuordnen' : 'Ordner ' + source.source_ref + ' bearbeiten'"
+                :title="source.source_kind === 'device' ? 'Gerät zuordnen' : 'Ordner bearbeiten'"
+                :disabled="busy || creating || !!choice || !!confirmDeleteId" @click="edit(source, $event.currentTarget)">
+          <i data-clinic-icon="edit" aria-hidden="true"></i>
+        </button>
+        <button v-if="source.source_kind === 'folder'" v-show="confirmDeleteId !== source.id" type="button" class="btn btn--ghost"
+                :class="controlStyle" data-testid="remove-dropfolder" :disabled="busy || creating || !!choice || !!confirmDeleteId"
+                @click="askRemove(source, $event.currentTarget)">
+          Konfiguration entfernen
+        </button>
 
         <div v-if="confirmDeleteId === source.id" role="region" aria-label="Entfernen bestätigen"
-             class="note warning break-words" data-testid="confirm-remove-box">
+             class="note warning break-words cadm-row__full" data-testid="confirm-remove-box">
           <p>Import für „{{ source.source_ref }}“ beenden? Die Dateien im Ordner bleiben erhalten.</p>
           <div class="actions">
             <button type="button" :class="controlStyle" data-testid="cancel-remove-dropfolder" :disabled="busy" @click="cancelRemove">Abbrechen</button>
@@ -467,7 +492,7 @@ export const ImportSourceRouting = {
           </div>
         </div>
 
-        <template v-if="choice?.id !== source.id">
+        <div class="cadm-row__full">
           <p class="note break-words">{{ source.source_kind === 'device' ? 'Importautor' : 'Diktiert von' }} · {{ authorName(source.target_author_user_id) }}</p>
           <p v-if="source.can_set_source_delete" class="note" :data-testid="'source-delete-state-' + source.source_ref">Automatisches Löschen: {{ source.allow_source_delete === true ? 'erlaubt' : 'aus' }}</p>
           <p v-if="canConfigureBackup" class="note" data-testid="backup-expiry">
@@ -476,7 +501,7 @@ export const ImportSourceRouting = {
             <span v-else-if="source.backup_retention_days == null">Keine Aufbewahrungsfrist festgelegt.</span>
             <span v-else>Datum nicht verfügbar. Aufbewahrungsfrist: {{ source.backup_retention_days }} {{ source.backup_retention_days === 1 ? 'Tag' : 'Tage' }}.</span>
           </p>
-          <dl v-if="source.source_kind === 'folder'" class="keyvalues" :data-testid="'folder-details-' + source.source_ref">
+          <dl v-if="source.source_kind === 'folder'" class="cadm-terms" :data-testid="'folder-details-' + source.source_ref">
             <div><dt>Ordnerpfad</dt><dd class="min-w-0 break-words">{{ source.approved_root }}</dd></div>
             <div><dt>Autorengruppe</dt><dd class="min-w-0 break-words">{{ poolName(source.target_pool_id) }}</dd></div>
             <div><dt>Dateimuster</dt><dd class="min-w-0 break-words">{{ source.file_pattern || '*' }}</dd></div>
@@ -484,7 +509,12 @@ export const ImportSourceRouting = {
             <div><dt>Sprache</dt><dd>{{ languageLabel(source.language_id) }}</dd></div>
             <div><dt>Sprachprofil</dt><dd class="min-w-0 break-words">{{ source.asr_profile_id || 'Standard' }}</dd></div>
           </dl>
-        </template>
+        </div>
+      </li>
+      </ul>
       </div>
+      <footer class="cadm-card__foot">
+        <p>{{ sources.length }} {{ sources.length === 1 ? 'Quelle' : 'Quellen' }}</p>
+      </footer>
     </section>`,
 };

@@ -484,19 +484,38 @@ export function templatesComponent(vue, options) {
     </form>
   </dialog>
   <p v-if="manager.state.status === 'processing'" role="status" class="text-sm text-ui-text-muted">{{ manager.state.loaded ? 'Bitte warten …' : 'Vorlagen werden geladen.' }}</p>
-  <p v-else-if="manager.state.loaded && !manager.state.items.length" role="status" class="text-sm text-ui-text-muted">Keine Vorlagen vorhanden.</p>
-  <div v-if="management && form.ready" class="cadm-list-filters">
-    <label for="tpl-search" class="field search">Vorlagen suchen<input id="tpl-search" type="search" v-model="query"></label>
-    <button v-if="query" type="button" class="btn btn--ghost" @click="query = ''">Filter zurücksetzen</button>
+  <p v-else-if="!management && manager.state.loaded && !manager.state.items.length" role="status" class="text-sm text-ui-text-muted">Keine Vorlagen vorhanden.</p>
+  <div v-if="management && form.ready" class="cadm-card cadm-card--zones">
+    <div class="cadm-card__head">
+      <div class="cadm-list-filters">
+        <label for="tpl-search" class="field search">Vorlagen suchen<input id="tpl-search" type="search" v-model="query"></label>
+        <button v-if="query && visible.length" type="button" class="btn btn--ghost" @click="query = ''">Filter zurücksetzen</button>
+      </div>
+    </div>
+    <div class="cadm-card__body cadm-card__body--flush">
+      <div v-if="manager.state.loaded && !manager.state.items.length" class="cadm-list-state cadm-list-state--block" data-list-state="empty">
+        <i class="cadm-list-state__icon" data-clinic-icon="empty" aria-hidden="true"></i>
+        <p class="cadm-list-state__title">Noch keine Vorlagen</p>
+        <p role="status">Keine Vorlagen vorhanden.</p>
+      </div>
+      <div v-else-if="manager.state.items.length && !visible.length" class="cadm-list-state cadm-list-state--block">
+        <i class="cadm-list-state__icon" data-clinic-icon="no-match" aria-hidden="true"></i>
+        <p class="cadm-list-state__title">Keine Treffer</p>
+        <p role="status" data-list-state="no-results">Keine Vorlagen für diese Suche.</p>
+        <button type="button" class="btn btn--ghost" @click="query = ''">Filter zurücksetzen</button>
+      </div>
+      <ul v-if="visible.length" class="cadm-rows" aria-label="${LABELS.list}">
+        <li v-for="row in visible" :key="row.id" class="cadm-row">
+          <span class="cadm-row__main">
+            <button type="button" class="btn btn--ghost" :aria-expanded="row.id === manager.state.selectedId" @click="manager.select(row.id)">{{ row.name }}</button>
+            <span class="cadm-row__meta">{{ scopeLabels[row.scope] || 'Unbekannter Bereich' }} · Version {{ row.version }}</span>
+          </span>
+          <span class="cadm-row__side"><span class="pill-status" :class="row.active ? 'pill-status--success' : 'pill-status--warn'">{{ row.active ? 'Aktiv' : 'Deaktiviert' }}</span></span>
+        </li>
+      </ul>
+    </div>
+    <div v-if="manager.state.items.length" class="cadm-card__foot"><p role="status" class="hint">{{ visible.length }} von {{ manager.state.items.length }} Vorlagen</p></div>
   </div>
-  <p v-if="management && form.ready && manager.state.items.length" role="status" class="hint">{{ visible.length }} von {{ manager.state.items.length }} Vorlagen</p>
-  <p v-if="management && form.ready && manager.state.items.length && !visible.length" role="status" data-list-state="no-results">Keine Vorlagen für diese Suche.</p>
-  <ul v-if="management && form.ready && visible.length" class="cadm-rows" aria-label="${LABELS.list}">
-    <li v-for="row in visible" :key="row.id">
-      <button type="button" class="btn btn--ghost" :aria-expanded="row.id === manager.state.selectedId" @click="manager.select(row.id)">{{ row.name }}</button>
-      <span>{{ scopeLabels[row.scope] || 'Unbekannter Bereich' }} · Version {{ row.version }}<template v-if="!row.active"> · Deaktiviert</template></span>
-    </li>
-  </ul>
   <ul v-if="!management" role="listbox" aria-label="${LABELS.list}" tabindex="0" :aria-activedescendant="manager.state.selectedId ? 'tpl-' + manager.state.selectedId : undefined" class="grid gap-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)]" @keydown="onKey">
     <li v-for="row in manager.state.items" :key="row.id" :id="'tpl-' + row.id" role="option" :aria-selected="row.id === manager.state.selectedId"
         class="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 border-b border-ui-border px-2 py-3 text-sm hover:bg-ui-hover aria-selected:bg-ui-hover"
@@ -507,8 +526,9 @@ export function templatesComponent(vue, options) {
       <span v-if="!row.active" class="cadm-muted">Deaktiviert</span>
     </li>
   </ul>
-  <div v-if="manager.state.selectedId && (!management || form.ready)" role="group" :aria-label="selected().name" class="space-y-3 border-t border-ui-border pt-3">
-    <h3 class="cadm-subtitle">{{ selected().name }}</h3>
+  <div v-if="manager.state.selectedId && (!management || form.ready)" role="group" :aria-label="selected().name" :class="management ? 'cadm-card cadm-card--zones' : 'space-y-3 border-t border-ui-border pt-3'">
+    <header :class="management ? 'cadm-card__head' : 'contents'"><h3 :class="management ? 'cadm-card__title' : 'cadm-subtitle'">{{ selected().name }}</h3></header>
+    <div :class="management ? 'cadm-card__body' : 'contents'">
     <p v-if="selected().notes" class="break-words">{{ selected().notes }}</p>
     <div class="cadm-inline">
       <a v-if="selected().active" class="btn btn--ghost" :href="contentUrl(manager.state.selectedId)" download>Vorlage herunterladen</a>
@@ -527,6 +547,7 @@ export function templatesComponent(vue, options) {
     <ul role="alert" aria-label="Hinweise" class="space-y-2 empty:hidden">
       <li v-for="issue in manager.issues(manager.state.selectedId)" :key="issue.code" class="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-tertiary)] p-3 text-sm text-[var(--text-secondary)]">{{ issue.message }}</li>
     </ul>
+    </div>
   </div>
   <dialog ref="assignDialog" class="clinic-dialog" aria-labelledby="tpl-assign-title" @cancel.prevent="cancelAssign()">
     <form v-if="assignOpen && manager.state.selectedId" aria-label="Vorlage zuweisen" @submit.prevent="assign">

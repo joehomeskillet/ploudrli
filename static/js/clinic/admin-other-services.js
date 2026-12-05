@@ -117,6 +117,14 @@ export default {
             message.value = '';
         }
 
+        // Entwurf zurück auf den zuletzt bestätigten Stand; sendet nichts.
+        function discard() {
+            if (busy.value || !dirty.value) return;
+            draft.value = enabled.value;
+            announce();
+            message.value = '';
+        }
+
         async function save() {
             if (busy.value || !dirty.value) return;
             const wanted = draft.value;
@@ -145,7 +153,7 @@ export default {
             if (ownsClient) client.switchContext({ accountId: 'leave' });
         });
         return {
-            loaded, busy, draft, dirty, leads, loadError, message, statusText, originText, loginText, clientText, edit, save, load,
+            loaded, busy, draft, dirty, leads, loadError, message, statusText, originText, loginText, clientText, edit, discard, save, load,
         };
     },
     template: `
@@ -154,33 +162,36 @@ export default {
         <h1 id="oc-title">Andere Dienste</h1>
         <p class="subline">Jeder Dienst hat eine eigene Einstellung und wird für sich gespeichert.</p>
     </div></header>
-    <section class="panel" aria-labelledby="oc-opencloud-title">
-        <div class="panel-header">
-            <h2 id="oc-opencloud-title">OpenCloud</h2>
-            <p class="hint" role="status" data-testid="oc-status" v-text="statusText"></p>
-        </div>
-        <p class="subline" data-testid="oc-summary">Die Administration gibt den Dienst für Ploudrli frei. Jede Person verbindet danach ihr eigenes Konto. Die Instanzadresse hinterlegt die technische Betreuung.</p>
-        <dl class="keyvalues">
-            <div><dt>Registrierte Instanz</dt><dd data-testid="oc-origin" v-text="originText"></dd></div>
-            <div><dt>Anmeldung</dt><dd data-testid="oc-issuer" v-text="loginText"></dd></div>
-            <div><dt>Client</dt><dd data-testid="oc-client" v-text="clientText"></dd></div>
-        </dl>
-        <template v-if="loadError">
-            <p class="note warning" role="alert" data-testid="oc-load-error" v-text="loadError"></p>
-            <button type="button" class="btn btn--ghost min-h-12" data-testid="oc-reload" :disabled="busy" @click="load">Erneut laden</button>
-        </template>
-        <form v-else @submit.prevent="save">
-            <div class="mt-4">
+    <section class="cadm-card cadm-card--zones" aria-labelledby="oc-opencloud-title">
+        <header class="cadm-card__head">
+            <h2 id="oc-opencloud-title" class="cadm-card__title">OpenCloud</h2>
+            <p class="tag" role="status" data-testid="oc-status" v-text="statusText"></p>
+        </header>
+        <div class="cadm-card__body">
+            <p class="subline" data-testid="oc-summary">Die Administration gibt den Dienst für Ploudrli frei. Jede Person verbindet danach ihr eigenes Konto. Die Instanzadresse hinterlegt die technische Betreuung.</p>
+            <dl class="cadm-terms">
+                <div><dt>Registrierte Instanz</dt><dd data-testid="oc-origin" v-text="originText"></dd></div>
+                <div><dt>Anmeldung</dt><dd data-testid="oc-issuer" v-text="loginText"></dd></div>
+                <div><dt>Client</dt><dd data-testid="oc-client" v-text="clientText"></dd></div>
+            </dl>
+            <template v-if="loadError">
+                <p class="note warning" role="alert" data-testid="oc-load-error" v-text="loadError"></p>
+                <div><button type="button" class="btn btn--ghost min-h-12" data-testid="oc-reload" :disabled="busy" @click="load">Erneut laden</button></div>
+            </template>
+            <form v-else id="oc-form" @submit.prevent="save">
                 <label class="inline-label min-h-12 cursor-pointer" for="oc-enabled">
                     <input id="oc-enabled" type="checkbox" data-testid="oc-enabled" :checked="draft" :disabled="busy || !loaded" @change="edit">
                     OpenCloud in Ploudrli anbieten
                 </label>
+            </form>
+        </div>
+        <footer v-if="!loadError" class="cadm-card__foot">
+            <div class="cadm-card__actions">
+                <button type="submit" form="oc-form" class="btn btn--lg min-h-12" :class="leads ? 'btn--primary primary' : 'btn--ghost'" data-testid="oc-save" :disabled="busy || !dirty">Einstellung übernehmen</button>
+                <button type="button" class="btn btn--ghost btn--lg min-h-12" data-testid="oc-discard" :disabled="busy || !dirty" @click="discard">Änderungen verwerfen</button>
             </div>
-            <div class="actions">
-                <button type="submit" class="btn btn--lg min-h-12" :class="leads ? 'btn--primary primary' : 'btn--ghost'" data-testid="oc-save" :disabled="busy || !dirty">Einstellung übernehmen</button>
-                <p v-if="message" class="note" role="status" data-testid="oc-message" v-text="message"></p>
-            </div>
-        </form>
+            <p v-if="message" class="note" role="status" data-testid="oc-message" v-text="message"></p>
+        </footer>
     </section>
 </section>`,
 };

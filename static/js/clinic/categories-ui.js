@@ -325,25 +325,35 @@ export function categoriesComponent(vue, options) {
       </form>
     </dialog>
     <admin-list-state v-if="!canManage" state="read-only" text="Sie können die Kategorien ansehen."></admin-list-state>
-    <div class="cadm-list-filters">
-      <label for="cat-search" class="field search">Kategorien suchen<input id="cat-search" type="search" v-model="query"></label>
-      <button v-if="query" type="button" class="btn btn--ghost" @click="query = ''">Filter zurücksetzen</button>
-    </div>
-    <p v-if="editor.state.sets.length" role="status" class="hint">{{ visible.length }} von {{ editor.state.sets.length }} Gruppen</p>
-    <admin-list-state v-if="!editor.state.sets.length" state="empty" text="Noch keine Kategoriegruppen vorhanden."></admin-list-state>
-    <admin-list-state v-else-if="!visible.length" state="no-results" text="Keine Kategoriegruppen für diese Suche."></admin-list-state>
     <p v-if="(feedback || editor.state.status === 'processing') && !editOpen" :role="editor.state.status === 'error' ? 'alert' : 'status'" class="hint">{{ editor.state.status === 'processing' ? 'Bitte warten …' : feedback }}</p>
     <button v-if="editor.state.sets.some(row => row.stale)" type="button" class="button" :disabled="editor.state.status === 'processing'" @click="load">Kategorien neu laden</button>
-    <ul v-if="editor.state.sets.length" role="list" aria-label="${LABELS.list}" class="cadm-rows cadm-rows--plain">
-      <li v-for="row in editor.state.sets" v-show="visible.includes(row)" :key="row.id" class="cadm-list-item flex flex-wrap items-center justify-between gap-2">
-        <span class="min-w-0 break-words">{{ row.name }}</span>
-        <span class="flex items-center gap-2">
-          <span v-if="row.id === null" class="text-sm text-[var(--text-secondary)]">Entwurf</span>
-          <span v-if="row.required" class="text-sm text-[var(--text-secondary)]">${LABELS.required}</span>
-          <button type="button" class="btn btn--ghost" aria-haspopup="dialog" :aria-label="row.name + ' bearbeiten'" @click="openEdit(row)">Bearbeiten</button>
-        </span>
-      </li>
-    </ul>
+    <div class="cadm-card cadm-card--zones">
+      <div class="cadm-card__head">
+        <div class="cadm-list-filters">
+          <label for="cat-search" class="field search">Kategorien suchen<input id="cat-search" type="search" v-model="query"></label>
+          <button v-if="query && visible.length" type="button" class="btn btn--ghost" @click="query = ''">Filter zurücksetzen</button>
+        </div>
+      </div>
+      <div class="cadm-card__body cadm-card__body--flush">
+        <admin-list-state v-if="!editor.state.sets.length" state="empty" icon="empty" title="Noch keine Kategorien" text="Noch keine Kategoriegruppen vorhanden."></admin-list-state>
+        <admin-list-state v-else-if="!visible.length" state="no-results" icon="no-match" title="Keine Treffer" text="Keine Kategoriegruppen für diese Suche.">
+          <button type="button" class="btn btn--ghost" @click="query = ''">Filter zurücksetzen</button>
+        </admin-list-state>
+        <ul v-if="editor.state.sets.length" v-show="visible.length" role="list" aria-label="${LABELS.list}" class="cadm-rows">
+          <li v-for="row in editor.state.sets" v-show="visible.includes(row)" :key="row.id" class="cadm-list-item cadm-row">
+            <span class="cadm-row__main">{{ row.name }}</span>
+            <span class="cadm-row__side">
+              <span v-if="row.id === null" class="pill-status pill-status--pending">Entwurf</span>
+              <span v-if="row.required" class="pill-status pill-status--info">${LABELS.required}</span>
+              <admin-icon-action icon="edit" label="Bearbeiten" :aria-label="row.name + ' bearbeiten'" aria-haspopup="dialog" @click="openEdit(row)"></admin-icon-action>
+            </span>
+          </li>
+        </ul>
+      </div>
+      <div v-if="editor.state.sets.length" class="cadm-card__foot">
+        <p role="status" class="hint">{{ visible.length }} von {{ editor.state.sets.length }} Gruppen</p>
+      </div>
+    </div>
     <dialog ref="editDialog" class="clinic-dialog clinic-dialog--wide" aria-labelledby="clinic-cat-edit-title" data-testid="popup-categories-edit" @cancel.prevent="cancelEditDialog()">
       <div v-if="editRow">
         <header class="clinic-dialog__head"><h2 id="clinic-cat-edit-title" class="clinic-dialog__title">{{ editRow.name }}</h2></header>

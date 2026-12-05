@@ -26,6 +26,8 @@ const indirect = {
     'compose-recordings.js': ['r.typeIcon', 'r.processingIcon'],
     'compose-worklist.js': ['c.sortMark(col.key)'],
     'private-recording-view.js': ['icon'],
+    // AdminListState: the caller passes a literal key (compose-devices-model.js: empty, no-match).
+    'admin-list.js': ['icon'],
     'opencloud-save-dialog.js': ['markGlyph', 'kindIcon(s.targetKind)', "s.here ? 'folder' : kindIcon(item.kind)"],
     '_queue.html': ['item.view.mark.icon'],
     'asr-editor-pane.html': ['item.icon'],

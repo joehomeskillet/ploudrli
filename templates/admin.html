@@ -196,10 +196,11 @@
                      /admin/stats. -->
                 <div class="tab-content" :class="{ hidden: activeTab !== 'stats' }">
                   <div class="tab-scroll break-words">
-                    <div class="flex flex-wrap items-center justify-between gap-3 mb-1">
-                        <header class="pagehead"><h1>Systemstatistik</h1></header>
-
-                        <div class="flex flex-wrap items-center gap-1.5">
+                    <header class="pagehead cadm-pagehead">
+                        <div class="min-w-0">
+                            <h1>Systemstatistik</h1>
+                        </div>
+                        <div class="head-actions">
                             <!-- AWP-07 M-06/M-07: the range is a selection (pressed state), not a main action; refresh is named. -->
                             <div role="group" aria-label="Zeitraum" class="flex flex-wrap items-center gap-1.5">
                                 <button v-for="d in [7, 30, 90]" :key="d" type="button" @click="setStatsDays(d)"
@@ -212,28 +213,28 @@
                                 <span v-text="t('buttons.refresh')"></span>
                             </button>
                         </div>
-                    </div>
+                    </header>
                     <p class="text-sm text-[var(--text-muted)] mb-2" v-if="overview" data-stats-range
                        v-text="formatDay(overview.start) + ' – ' + formatDay(overview.end)"></p>
                     <p v-if="statsFailed || overviewFailed" role="alert" class="banner banner--warn mb-4" data-stats-stale v-text="statsStaleText"></p>
                     <p v-else-if="overviewLoadedAt" class="text-sm text-[var(--text-muted)] mb-4" data-stats-stand v-text="'Stand: ' + dataStandAt(overviewLoadedAt)"></p>
 
                     <!-- Overview: the range against the range before it -->
-                    <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 mb-6">
-                        <div v-for="card in overviewCards" :key="card.key"
-                             class="border-t border-[var(--border-primary)] pt-3 min-w-0">
-                            <p class="text-xs font-medium text-[var(--text-muted)]" v-text="card.label"></p>
-                            <p class="text-2xl font-semibold text-[var(--text-primary)] mt-1 truncate" v-text="card.value"></p>
-                            <p v-if="card.note" class="text-xs mt-0.5 leading-snug text-[var(--text-muted)]" v-text="card.note"></p>
+                    <div class="cadm-metrics mb-6">
+                        <div v-for="card in overviewCards" :key="card.key" class="cadm-metric">
+                            <p class="cadm-metric__label" v-text="card.label"></p>
+                            <p class="cadm-metric__value" v-text="card.value"></p>
+                            <p v-if="card.note" class="cadm-metric__note" v-text="card.note"></p>
                         </div>
                     </div>
 
                     <!-- Activity and health -->
                     <div class="grid grid-cols-1 lg:grid-cols-3 lg:items-start gap-6 mb-6">
-                        <div class="lg:col-span-2 border-t border-[var(--border-primary)] pt-4 min-w-0">
-                            <h2 class="text-base font-semibold mb-3">${t('adminDashboard.statsPage.recordingsPerDay')}</h2>
+                        <section class="cadm-card cadm-card--zones lg:col-span-2" aria-labelledby="stats-activity-title">
+                            <header class="cadm-card__head"><h2 id="stats-activity-title" class="cadm-card__title">${t('adminDashboard.statsPage.recordingsPerDay')}</h2></header>
+                            <div class="cadm-card__body">
                             <div class="h-56"><canvas id="statsRecordingsChart"></canvas></div>
-                            <div class="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
+                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
                                 <div>
                                     <p class="text-xs text-[var(--text-muted)]">${t('adminDashboard.statsPage.created')}</p>
                                     <p class="font-semibold text-[var(--text-primary)]" v-text="overview ? overview.activity.created.toLocaleString(uiLocale()) : (overviewFailed ? 'Nicht geladen' : 'Wird geladen …')"></p>
@@ -248,13 +249,15 @@
                                        v-text="overview && overview.activity.failure_rate != null ? t('adminDashboard.statsPage.failedOf', { failed: overview.activity.failed, total: overview.activity.created, pct: formatNumber(overview.activity.failure_rate, { maximumFractionDigits: 1 }) }) : (overview ? 'Nicht erhoben' : (overviewFailed ? 'Nicht geladen' : 'Wird geladen …'))"></p>
                                 </div>
                             </div>
-                        </div>
+                            </div>
+                        </section>
 
                         <div class="flex flex-col gap-6 min-w-0">
                             <!-- Health: states now, the job queue, the latest failures -->
-                            <div class="border-t border-[var(--border-primary)] pt-4">
-                                <h2 class="text-base font-semibold mb-3">Verarbeitung</h2>
-                                <dl class="grid gap-y-1.5 text-sm">
+                            <section class="cadm-card cadm-card--zones" aria-labelledby="stats-health-title">
+                                <header class="cadm-card__head"><h2 id="stats-health-title" class="cadm-card__title">Verarbeitung</h2></header>
+                                <div class="cadm-card__body">
+                                <dl class="grid gap-y-1.5 text-sm m-0">
                                     <template v-for="s in statusRows" :key="s.key">
                                         <div class="flex items-center justify-between gap-2 min-w-0">
                                             <dt class="min-w-0 text-[var(--text-secondary)]">
@@ -264,11 +267,6 @@
                                         </div>
                                     </template>
                                 </dl>
-                                <p v-if="statsLoadedAt" class="mt-3 text-sm text-[var(--text-secondary)]">
-                                    <span v-text="t('adminDashboard.jobQueue', { queued: stats.jobs.queued, running: stats.jobs.running })"></span>
-                                    <span v-if="stats.jobs.failed_7d" class="ml-2 text-[var(--text-danger-strong)]"
-                                          v-text="t('adminDashboard.jobsFailed7d', { count: stats.jobs.failed_7d })"></span>
-                                </p>
                                 <details v-if="overview && overview.failed_recent.length" class="mt-3 border-t border-[var(--border-primary)] pt-3">
                                     <summary class="btn btn--ghost cadm-disclosure text-sm">${t('adminDashboard.statsPage.latestFailures')}</summary>
                                     <ul class="space-y-1.5 mt-2">
@@ -282,19 +280,28 @@
                                         </li>
                                     </ul>
                                 </details>
-                            </div>
+                                </div>
+                                <footer v-if="statsLoadedAt" class="cadm-card__foot">
+                                    <p>
+                                        <span v-text="t('adminDashboard.jobQueue', { queued: stats.jobs.queued, running: stats.jobs.running })"></span>
+                                        <span v-if="stats.jobs.failed_7d" class="ml-2 text-[var(--text-danger-strong)]"
+                                              v-text="t('adminDashboard.jobsFailed7d', { count: stats.jobs.failed_7d })"></span>
+                                    </p>
+                                </footer>
+                            </section>
 
                             <!-- Voice embedding compatibility (#380). The admin
                                  notification's link lands on this anchor. -->
-                            <div id="voice-embeddings" v-if="voiceEmbedding.supported !== false"
-                                 class="border-t border-[var(--border-primary)] pt-4">
-                                <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
-                                    <h2 class="text-base font-semibold">Stimmprofile</h2>
-                                    <span class="text-xs font-semibold"
+                            <section id="voice-embeddings" v-if="voiceEmbedding.supported !== false"
+                                 class="cadm-card cadm-card--zones">
+                                <header class="cadm-card__head">
+                                    <h2 class="cadm-card__title">Stimmprofile</h2>
+                                    <span class="tag"
                                           :class="voiceEmbedding.status === 'changed' ? 'text-[var(--text-danger-strong)]' : 'text-[var(--text-muted)]'"
                                           v-text="voiceEmbedding.status === 'ok' ? t('adminDashboard.voiceEmbedding.statusOk') : (voiceEmbedding.status === 'changed' ? t('adminDashboard.voiceEmbedding.statusChanged') : t('adminDashboard.voiceEmbedding.statusUnknown'))"></span>
-                                </div>
-                                <p class="text-xs text-[var(--text-secondary)] mb-2 flex flex-wrap gap-x-3">
+                                </header>
+                                <div class="cadm-card__body">
+                                <p class="text-xs text-[var(--text-secondary)] flex flex-wrap gap-x-3 m-0">
                                     <span v-if="voiceEmbedding.checked_at" class="text-[var(--text-muted)]">${t('adminDashboard.voiceEmbedding.lastChecked')}: <span v-text="formatDate(voiceEmbedding.checked_at)"></span></span>
                                 </p>
                                 <!-- Diagnostic string and voice spaces, one per embedding model
@@ -329,7 +336,9 @@
                                     </table>
                                     </div>
                                 </details>
-                                <div class="flex flex-wrap gap-2">
+                                </div>
+                                <footer class="cadm-card__foot">
+                                <div class="cadm-card__actions">
                                     <button @click="checkVoiceEmbedding" :disabled="voiceEmbeddingBusy" class="btn btn--sm btn--ghost">
                                         ${t('adminDashboard.voiceEmbedding.checkNow')}
                                     </button>
@@ -338,35 +347,36 @@
                                         ${t('adminDashboard.voiceEmbedding.rebaseline')}
                                     </button>
                                 </div>
-                            </div>
+                                </footer>
+                            </section>
                         </div>
                     </div>
 
                     <!-- Usage and cost -->
-                    <details class="border-t border-[var(--border-primary)] pt-4 mb-6">
+                    <details class="mb-6">
                     <summary class="btn btn--ghost cadm-disclosure text-base font-semibold">${t('adminDashboard.statsPage.usageAndCost')}</summary>
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-4">
-                        <div class="lg:col-span-2 bg-[var(--bg-tertiary)] p-4 rounded-lg border border-[var(--border-primary)] shadow-sm min-w-0">
-                            <h5 class="text-md font-medium text-[var(--text-secondary)] mb-3">Sprachmodell: Tokens pro Tag</h5>
+                        <div class="cadm-card lg:col-span-2">
+                            <h5 class="cadm-card__title">Sprachmodell: Tokens pro Tag</h5>
                             <div class="h-64"><canvas id="statsOperationsChart"></canvas></div>
                             <p v-if="overview && overview.usage.cache_reads" class="text-xs text-[var(--text-muted)] mt-2">
                                 <span v-text="t('adminDashboard.statsPage.cacheLine', { reads: formatCompact(overview.usage.cache_reads), writes: formatCompact(overview.usage.cache_writes) })"></span>
                             </p>
                         </div>
-                        <div class="bg-[var(--bg-tertiary)] p-4 rounded-lg border border-[var(--border-primary)] shadow-sm min-w-0">
-                            <h5 class="text-md font-medium text-[var(--text-secondary)] mb-3">${t('adminDashboard.statsPage.minutesPerDay')}</h5>
+                        <div class="cadm-card">
+                            <h5 class="cadm-card__title">${t('adminDashboard.statsPage.minutesPerDay')}</h5>
                             <div class="h-48"><canvas id="statsMinutesChart"></canvas></div>
                         </div>
-                        <div class="bg-[var(--bg-tertiary)] p-4 rounded-lg border border-[var(--border-primary)] shadow-sm min-w-0">
-                            <h5 class="text-md font-medium text-[var(--text-secondary)] mb-3">Textsuche: Tokens pro Tag</h5>
+                        <div class="cadm-card">
+                            <h5 class="cadm-card__title">Textsuche: Tokens pro Tag</h5>
                             <div class="h-48"><canvas id="statsEmbeddingChart"></canvas></div>
                         </div>
-                        <div class="bg-[var(--bg-tertiary)] p-4 rounded-lg border border-[var(--border-primary)] shadow-sm min-w-0">
-                            <h5 class="text-md font-medium text-[var(--text-secondary)] mb-3">${t('adminDashboard.statsPage.monthlyCost')}</h5>
+                        <div class="cadm-card">
+                            <h5 class="cadm-card__title">${t('adminDashboard.statsPage.monthlyCost')}</h5>
                             <div class="h-56"><canvas id="statsMonthlyCostChart"></canvas></div>
                         </div>
-                        <div class="bg-[var(--bg-tertiary)] p-4 rounded-lg border border-[var(--border-primary)] shadow-sm min-w-0">
-                            <h5 class="text-md font-medium text-[var(--text-secondary)] mb-3">${t('adminDashboard.statsPage.costByModel')}</h5>
+                        <div class="cadm-card">
+                            <h5 class="cadm-card__title">${t('adminDashboard.statsPage.costByModel')}</h5>
                             <div v-if="!overview || !overview.usage.by_model.length" class="text-sm text-[var(--text-muted)]">${t('adminDashboard.tokenUsage.noUsage')}</div>
                             <div v-else class="overflow-x-auto">
                                 <table class="w-full text-sm">
@@ -398,9 +408,22 @@
                     </details>
 
                     <!-- Users: one sortable table, budgets are monthly -->
-                    <h2 class="text-base font-semibold mb-4">${t('adminDashboard.statsPage.users')}</h2>
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-sm">
+                    <section class="cadm-card cadm-card--zones" aria-labelledby="stats-users-title" data-stats-users>
+                    <header class="cadm-card__head">
+                        <h2 id="stats-users-title" class="cadm-card__title">${t('adminDashboard.statsPage.users')}</h2>
+                        <div class="cadm-card__search">
+                            <input type="search" v-model="statsUserQuery" class="field min-h-12" aria-label="Benutzer suchen" placeholder="Benutzername suchen" autocomplete="off" data-stats-user-search>
+                        </div>
+                    </header>
+                    <div class="cadm-card__body cadm-card__body--flush">
+                    <div v-if="statsUserQuery && !shownStatsUsers.length" class="cadm-list-state cadm-list-state--block" data-list-state="no-match">
+                        <i class="cadm-list-state__icon" data-clinic-icon="no-match" aria-hidden="true"></i>
+                        <p class="cadm-list-state__title">Kein passender Benutzer</p>
+                        <p role="status">Ändern Sie den Suchbegriff.</p>
+                        <button type="button" class="btn btn--ghost min-h-12" @click="statsUserQuery = ''">Suche zurücksetzen</button>
+                    </div>
+                    <div v-else class="table-wrap">
+                        <table class="w-full text-sm" :class="{ 'cadm-table': activeTab === 'stats' }">
                             <thead>
                                 <tr class="text-left text-xs text-[var(--text-muted)] border-b border-[var(--border-primary)]">
                                     <th v-for="col in userColumns" :key="col.key" class="py-2 px-3 font-medium whitespace-nowrap" :class="col.align === 'right' ? 'text-right' : ''"
@@ -413,7 +436,7 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                <tr v-for="u in sortedStatsUsers" :key="u.id" class="border-t border-[var(--border-primary)] first:border-t-0">
+                                <tr v-for="u in shownStatsUsers" :key="u.id">
                                     <td class="py-2 px-3 font-medium text-[var(--text-primary)] whitespace-nowrap">
                                         <span v-text="u.username"></span>
                                         <i v-if="(u.token_pct || 0) >= 80 || (u.minutes_pct || 0) >= 80 || (u.storage_pct || 0) >= 80" class="ml-1.5" data-clinic-icon="warning" aria-hidden="true"
@@ -445,6 +468,11 @@
                             </tbody>
                         </table>
                     </div>
+                    </div>
+                    <footer class="cadm-card__foot">
+                        <p data-stats-user-count v-text="shownStatsUsers.length === sortedStatsUsers.length ? sortedStatsUsers.length + (sortedStatsUsers.length === 1 ? ' Konto' : ' Konten') : shownStatsUsers.length + ' von ' + sortedStatsUsers.length + ' Konten'"></p>
+                    </footer>
+                    </section>
                   </div><!-- /.tab-scroll -->
 
                 </div>
@@ -497,61 +525,70 @@
                     'sso_api_scopes', 'sso_api_tokens_enabled', 'webhook_delivery_retention_days', 'webhook_omit_titles', 'opencloud_enabled',
                 ] %}
                 <div class="tab-content" :class="{ hidden: activeTab !== 'settings' }">
-                  <div class="tab-scroll">
-                    <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
-                        <header class="pagehead min-w-0"><h1>System<wbr>einstellungen</h1></header>
+                  <div class="tab-scroll" data-admin-blueprint="ABP-02">
+                    <header class="pagehead cadm-pagehead">
+                        <div class="min-w-0">
+                            <h1>System<wbr>einstellungen</h1>
+                            <p class="subline">Jede Einstellung wird einzeln mit ihrem Stift geändert und gespeichert.</p>
+                        </div>
+                        <div class="head-actions">
+                            <button @click="refreshSettings" class="btn btn--ghost"><i data-clinic-icon="reload" aria-hidden="true"></i> ${t('buttons.refresh')}</button>
+                        </div>
+                    </header>
 
-                        <button @click="refreshSettings" class="btn btn--ghost">${t('buttons.refresh')}</button>
-                    </div>
-
+                    <div class="cadm-card-stack">
                     <!-- Read-only transcription model catalogue. -->
-                    <div class="mb-6 border-t border-[var(--border-primary)]">
-                        <div class="min-w-0 py-3">
-                            <h2 class="text-base font-semibold">Modelle für die Aufnahme</h2>
-                            <p class="t-meta">Die Standardwahl gilt für den Prozessor, bis Sie unter «Modellwahl» ein anderes Modell festlegen.</p>
+                    <section class="cadm-card cadm-card--zones" aria-labelledby="settings-models-title">
+                        <header class="cadm-card__head">
+                            <h2 id="settings-models-title" class="cadm-card__title">Modelle für die Aufnahme</h2>
+                        </header>
+                        <div class="cadm-card__body" :class="{ 'cadm-card__body--flush': visibleTranscriptionModels.length }">
+                            <div v-if="visibleTranscriptionModels.length" class="cadm-tablewrap">
+                                <table class="cadm-table">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">${ t('transcriptTemplates.default') }</th>
+                                            <th scope="col">Modell</th>
+                                            <th scope="col">${ t('adminDashboard.friendlyLabel') }</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr v-for="row in visibleTranscriptionModels" :key="row.value">
+                                            <td>${ row.value === transcriptionDefaultModel ? 'Ja' : '—' }</td>
+                                            <td class="font-mono text-[var(--text-primary)]">${ row.value }</td>
+                                            <td>${ row.label }</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <p v-else-if="transcriptionModelsFailed" role="alert" class="banner banner--warn" data-settings-models-error>
+                                Die Modelle konnten nicht geladen werden.
+                                <button type="button" class="btn btn--sm btn--ghost ml-2" @click="refreshSettings">Erneut laden</button>
+                            </p>
+                            <p v-else class="text-[var(--text-muted)]">Keine Modelle eingerichtet.</p>
                         </div>
-                        <div v-if="visibleTranscriptionModels.length" class="overflow-x-auto py-2">
-                            <table class="w-full text-sm">
-                                <thead>
-                                    <tr class="text-left t-label">
-                                        <th class="py-2 px-3 w-16">${ t('transcriptTemplates.default') }</th>
-                                        <th class="py-2 px-3">Modell</th>
-                                        <th class="py-2 px-3">${ t('adminDashboard.friendlyLabel') }</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr v-for="row in visibleTranscriptionModels" :key="row.value"
-                                        class="border-t border-[var(--border-primary)]">
-                                        <td class="py-2 px-3 text-center">${ row.value === transcriptionDefaultModel ? 'Ja' : '—' }</td>
-                                        <td class="py-2 px-3 font-mono text-xs text-[var(--text-primary)]">${ row.value }</td>
-                                        <td class="py-2 px-3">${ row.label }</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                        <p v-else-if="transcriptionModelsFailed" role="alert" class="banner banner--warn my-3" data-settings-models-error>
-                            Die Modelle konnten nicht geladen werden.
+                        <footer class="cadm-card__foot">
+                            <p>Nur zum Lesen. Die Standardwahl gilt für den Prozessor, bis Sie unter «Modellwahl» ein anderes Modell festlegen.</p>
+                        </footer>
+                    </section>
+
+                        <p v-if="settingsFailed && settings.length" role="alert" class="banner banner--warn" data-settings-stale>
+                            Aktualisierung fehlgeschlagen. Angezeigt ist der zuletzt geladene Stand; er ist möglicherweise veraltet.
                             <button type="button" class="btn btn--sm btn--ghost ml-2" @click="refreshSettings">Erneut laden</button>
                         </p>
-                        <p v-else class="py-3 text-sm text-[var(--text-muted)]">Keine Modelle eingerichtet.</p>
-                    </div>
-
-                    <!-- Model catalogue settings stay read-only here and in the API. -->
-                    <p class="t-meta">Jede Schaltfläche speichert nur diese eine Einstellung. Die Modelle für die Aufnahme oben sind nur zum Lesen.</p>
-                    <section v-for="group in settingGroups" :key="group.id" class="cadm-section settings-group" :aria-labelledby="'settings-group-' + group.id">
-                        <h2 class="text-base font-semibold" :id="'settings-group-' + group.id" v-text="group.label"></h2>
-                        <div v-for="setting in group.items"
-                             :key="setting.id" class="py-3 border-b border-[var(--border-primary)]">
-                            <div class="flex justify-between items-start gap-2">
-                                <div class="flex-grow min-w-0">
-
-                                    <h3 class="text-sm font-semibold break-words" v-text='({{ clinic_setting_labels | tojson }})[setting.key] || getSettingLabel(setting)'></h3>
-
-                                    <p v-if="setting.source === 'env'" class="text-xs text-[var(--text-muted)]">Systemvorgabe</p>
+                    <!-- Model catalogue settings stay read-only here and in the API. Each pen edits exactly one key. -->
+                    <div v-if="settingGroups.length" class="cadm-card-columns">
+                    <section v-for="group in settingGroups" :key="group.id" class="cadm-card cadm-card--zones" :aria-labelledby="'settings-group-' + group.id">
+                        <header class="cadm-card__head">
+                            <h2 class="cadm-card__title" :id="'settings-group-' + group.id" v-text="group.label"></h2>
+                        </header>
+                        <div class="cadm-card__body cadm-card__body--flush">
+                        <div v-for="setting in group.items" :key="setting.id" class="cadm-setting-row">
+                                <div class="min-w-0">
+                                    <h3 class="cadm-setting-row__label" :id="'setting-label-' + setting.key" v-text='({{ clinic_setting_labels | tojson }})[setting.key] || getSettingLabel(setting)'></h3>
+                                    <p v-if="setting.source === 'env'" class="cadm-setting-row__source">Systemvorgabe</p>
                                 </div>
-                                <div class="ml-4 flex basis-1/3 min-w-0 items-center justify-end gap-2 shrink-0">
-                                    <div class="text-right min-w-0 break-words">
-                                        <div class="text-sm font-medium text-[var(--text-primary)]">
+                                    <div class="cadm-setting-row__value">
                                             <span v-if="setting.setting_type === 'boolean'">
                                                 <span v-if="setting.value === 'true'" class="text-[var(--text-success-strong)]">
                                                     ${ t('webhooks.enabled') }
@@ -581,23 +618,18 @@
 
                                             <span v-else-if="setting.value && setting.value.length > 80" class="text-[var(--text-muted)] italic">${ setting.value.substring(0, 80) }...</span>
                                             <span v-else>${ setting.value || t('adminDashboard.notSet') }</span>
-                                        </div>
                                     </div>
                                     <!-- AWP-07 M-07: the same pen as every other admin «Bearbeiten». -->
-                                    <button type="button" @click="editSetting(setting)" class="btn btn--quiet min-h-12 min-w-12 shrink-0" data-setting-edit :title="t('buttons.editSetting')" :aria-label="t('buttons.editSetting')">
+                                    <button type="button" @click="editSetting(setting)" class="btn btn--quiet min-h-12 min-w-12 shrink-0" data-setting-edit :title="t('buttons.editSetting')" :aria-label="t('buttons.editSetting')" :aria-describedby="'setting-label-' + setting.key">
                                         <svg class="ui-icon" data-clinic-icon="edit" aria-hidden="true" focusable="false"></svg>
                                     </button>
-                                </div>
-                            </div>
+                        </div>
                         </div>
                     </section>
-
-                        <p v-if="settingsFailed && settings.length" role="alert" class="banner banner--warn my-4" data-settings-stale>
-                            Aktualisierung fehlgeschlagen. Angezeigt ist der zuletzt geladene Stand; er ist möglicherweise veraltet.
-                            <button type="button" class="btn btn--sm btn--ghost ml-2" @click="refreshSettings">Erneut laden</button>
-                        </p>
-                        <div v-if="settings.length === 0" class="text-center py-8">
-                            <div v-if="isLoadingSettings">
+                    </div>
+                        <div v-if="settings.length === 0" class="cadm-card cadm-card--zones">
+                            <div class="cadm-card__body">
+                            <div v-if="isLoadingSettings" role="status">
                                 <i class="fa-spin mr-2" data-clinic-icon="loading" aria-hidden="true"></i> ${ t('adminDashboard.loadingSettings') }
                             </div>
                             <div v-else-if="settingsFailed" role="alert" class="banner banner--warn text-left" data-settings-error>
@@ -607,7 +639,9 @@
                             <div v-else class="text-[var(--text-muted)]">
                                 ${ t('adminDashboard.noSettingsFound') }
                             </div>
+                            </div>
                         </div>
+                    </div>
                   </div><!-- /.tab-scroll -->
 
                 </div>
@@ -665,10 +699,9 @@
                 } %}
                 <div class="tab-content" :class="{ hidden: activeTab !== 'audit' }" data-audit-log>
                   <div class="tab-scroll">
-                    <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
-                        <header class="pagehead"><h1>Systemprotokoll</h1></header>
-
-                        <div class="flex flex-wrap items-center gap-2">
+                    <header class="pagehead cadm-pagehead">
+                        <div class="min-w-0"><h1>Systemprotokoll</h1></div>
+                        <div class="head-actions">
                             <button type="button" @click="loadAuditLog('refresh')" :disabled="isLoadingAudit" class="btn btn--sm btn--ghost" data-audit-refresh>
                                 ${t('buttons.refresh')}
                             </button>
@@ -679,7 +712,7 @@
                                 ${t('auditLog.exportJsonl')}
                             </a>
                         </div>
-                    </div>
+                    </header>
 
                     <!-- Shown once per installation, until an admin dismisses it -->
                     <div v-if="auditNotice" class="bg-[var(--bg-info-light)] text-[var(--text-info-strong)] p-3 rounded-lg mb-4 flex flex-wrap items-start justify-between gap-3 text-sm" data-audit-notice>
@@ -701,23 +734,25 @@
                         <p v-else>Schutz der Einträge: Fehlt. Einträge sind nicht gegen Ändern und Löschen gesperrt. Bitte melden Sie das sofort der IT.</p>
                     </div>
 
+                    <section class="cadm-card cadm-card--zones cadm-list" aria-label="Protokolleinträge">
+                    <header class="cadm-card__head">
                     <!-- Filters -->
-                    <div class="flex flex-wrap items-end gap-3 mb-4" data-audit-filters>
-                        <label class="flex flex-col text-xs text-[var(--text-muted)]">
-                            <span class="mb-1">${t('auditLog.from')}</span>
-                            <input type="date" lang="de-CH" v-model="auditFilters.from" class="h-9 px-2 border border-[var(--border-secondary)] rounded-lg bg-[var(--bg-input)] text-[var(--text-primary)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)]" data-audit-filter="from">
+                    <div class="cadm-list-filters" data-audit-filters>
+                        <label class="cadm-field">
+                            <span>${t('auditLog.from')}</span>
+                            <input type="date" lang="de-CH" v-model="auditFilters.from" class="field min-h-12" data-audit-filter="from">
                         </label>
-                        <label class="flex flex-col text-xs text-[var(--text-muted)]">
-                            <span class="mb-1">${t('auditLog.to')}</span>
-                            <input type="date" lang="de-CH" v-model="auditFilters.to" class="h-9 px-2 border border-[var(--border-secondary)] rounded-lg bg-[var(--bg-input)] text-[var(--text-primary)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)]" data-audit-filter="to">
+                        <label class="cadm-field">
+                            <span>${t('auditLog.to')}</span>
+                            <input type="date" lang="de-CH" v-model="auditFilters.to" class="field min-h-12" data-audit-filter="to">
                         </label>
-                        <label class="flex flex-col text-xs text-[var(--text-muted)]">
-                            <span class="mb-1">${t('auditLog.user')}</span>
-                            <input type="text" v-model.trim="auditFilters.user" placeholder="Name oder Kontonummer" class="h-9 px-2 border border-[var(--border-secondary)] rounded-lg bg-[var(--bg-input)] text-[var(--text-primary)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] w-40" data-audit-filter="user">
+                        <label class="cadm-field">
+                            <span>${t('auditLog.user')}</span>
+                            <input type="text" v-model.trim="auditFilters.user" placeholder="Name oder Kontonummer" class="field min-h-12" data-audit-filter="user">
                         </label>
-                        <label class="flex flex-col text-xs text-[var(--text-muted)]">
-                            <span class="mb-1">${t('auditLog.events')}</span>
-                            <select v-model="auditFilters.group" class="h-9 px-2 border border-[var(--border-secondary)] rounded-lg bg-[var(--bg-input)] text-[var(--text-primary)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)]" data-audit-filter="group">
+                        <label class="cadm-field">
+                            <span>${t('auditLog.events')}</span>
+                            <select v-model="auditFilters.group" class="field min-h-12" data-audit-filter="group">
                                 <option value="">${t('auditLog.all')}</option>
                                 <option v-for="name in auditGroups" :key="name" :value="name">${ t('auditLog.groups.' + name) }</option>
                             </select>
@@ -727,20 +762,20 @@
                             <summary class="btn btn--ghost cadm-disclosure text-sm">Weitere Filter</summary>
                             <div class="flex flex-wrap items-end gap-3 mt-2">
 
-                        <label class="flex flex-col text-xs text-[var(--text-muted)]">
-                            <span class="mb-1">Aufnahmenummer</span>
-                            <input type="number" min="1" v-model.trim="auditFilters.recording_id" class="h-9 px-2 border border-[var(--border-secondary)] rounded-lg bg-[var(--bg-input)] text-[var(--text-primary)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] w-28" data-audit-filter="recording_id">
+                        <label class="cadm-field">
+                            <span>Aufnahmenummer</span>
+                            <input type="number" min="1" v-model.trim="auditFilters.recording_id" class="field min-h-12" data-audit-filter="recording_id">
                         </label>
-                        <label class="flex flex-col text-xs text-[var(--text-muted)]">
-                            <span class="mb-1">${t('auditLog.result')}</span>
-                            <select v-model="auditFilters.outcome" class="h-9 px-2 border border-[var(--border-secondary)] rounded-lg bg-[var(--bg-input)] text-[var(--text-primary)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)]" data-audit-filter="outcome">
+                        <label class="cadm-field">
+                            <span>${t('auditLog.result')}</span>
+                            <select v-model="auditFilters.outcome" class="field min-h-12" data-audit-filter="outcome">
                                 <option value="">${t('auditLog.all')}</option>
                                 <option v-for="name in auditOutcomes" :key="name" :value="name">${ t('auditLog.outcomes.' + name) }</option>
                             </select>
                         </label>
-                        <label class="flex flex-col text-xs text-[var(--text-muted)]">
-                            <span class="mb-1">${t('auditLog.accessBy')}</span>
-                            <select v-model="auditFilters.actor_kind" class="h-9 px-2 border border-[var(--border-secondary)] rounded-lg bg-[var(--bg-input)] text-[var(--text-primary)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)]" data-audit-filter="actor_kind">
+                        <label class="cadm-field">
+                            <span>${t('auditLog.accessBy')}</span>
+                            <select v-model="auditFilters.actor_kind" class="field min-h-12" data-audit-filter="actor_kind">
                                 <option value="">${t('auditLog.all')}</option>
                                 <option v-for="name in auditActorKinds" :key="name" :value="name">${ t('auditLog.actors.' + name) }</option>
                             </select>
@@ -749,50 +784,55 @@
                             </div>
                         </details>
 
-                        <button v-if="auditHasFilters" type="button" @click="clearAuditFilters" class="btn btn--sm btn--ghost" data-audit-clear>
+                        <button v-if="auditHasFilters && !(auditEvents.length === 0 && !isLoadingAudit && !auditError)" type="button" @click="clearAuditFilters" class="btn btn--sm btn--ghost" data-audit-clear>
                             ${t('auditLog.clear')}
                         </button>
                     </div>
+                    </header>
 
+                    <div class="cadm-card__body cadm-card__body--flush">
                     <p v-if="auditStale" role="alert" class="banner banner--warn mb-4" data-audit-stale
                        v-text="'Aktualisierung fehlgeschlagen. Angezeigt ist der Stand vom ' + dataStandAt(auditLoadedAt) + '; er ist möglicherweise veraltet.'"></p>
-                    <p v-else-if="auditLoadedAt && !auditError" class="text-sm text-[var(--text-muted)] mb-2" data-audit-stand
-                       v-text="'Stand: ' + dataStandAt(auditLoadedAt)"></p>
-                    <div class="overflow-x-auto">
-                        <table class="min-w-full divide-y divide-[var(--border-primary)]" data-audit-table>
-                            <thead class="bg-[var(--bg-tertiary)]">
+                    <div class="table-wrap">
+                        <table class="w-full text-sm" :class="{ 'cadm-table': activeTab === 'audit' }" data-audit-table>
+                            <thead>
                                 <tr>
-                                    <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-[var(--text-muted)]">${t('auditLog.time')}</th>
-                                    <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-[var(--text-muted)]">${t('auditLog.user')}</th>
-                                    <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-[var(--text-muted)]">${t('auditLog.event')}</th>
-                                    <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-[var(--text-muted)]">${t('auditLog.recording')}</th>
-                                    <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-[var(--text-muted)]">${t('auditLog.address')}</th>
-                                    <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-[var(--text-muted)]">${t('auditLog.result')}</th>
+                                    <th scope="col">${t('auditLog.time')}</th>
+                                    <th scope="col">${t('auditLog.user')}</th>
+                                    <th scope="col">${t('auditLog.event')}</th>
+                                    <th scope="col">${t('auditLog.recording')}</th>
+                                    <th scope="col">${t('auditLog.address')}</th>
+                                    <th scope="col">${t('auditLog.result')}</th>
                                 </tr>
                             </thead>
-                            <tbody class="bg-[var(--bg-secondary)] divide-y divide-[var(--border-primary)]">
+                            <tbody>
                                 <template v-for="row in auditEvents" :key="row.id">
-                                    <tr class="hover:bg-[var(--bg-tertiary)] cursor-pointer" @click="toggleAuditRow(row.id)"
+                                    <tr class="cursor-pointer" @click="toggleAuditRow(row.id)"
                                         :aria-expanded="auditOpenRow === row.id ? 'true' : 'false'" data-audit-row>
-                                        <td class="px-4 py-3 whitespace-nowrap text-sm text-[var(--text-muted)]">
+                                        <td class="whitespace-nowrap">
                                             <time :datetime="row.created_at" :title="formatDate(row.created_at)">${ formatRelativeTime(row.created_at) }</time>
                                         </td>
-                                        <td class="px-4 py-3 whitespace-nowrap text-sm font-medium text-[var(--text-primary)]">${ auditActor(row) }</td>
-                                        <td class="px-4 py-3 whitespace-nowrap text-sm text-[var(--text-secondary)]">
+                                        <td class="whitespace-nowrap font-medium">${ auditActor(row) }</td>
+                                        <td class="whitespace-nowrap">
 
-                                            <button type="button" class="text-left underline" @click.stop="toggleAuditRow(row.id)"
-                                                    :aria-expanded="auditOpenRow === row.id"
-                                                    v-text='({{ clinic_audit_events | tojson }})[row.event] || t("auditLog.groups." + row.event_group)'></button>
+                                            <span class="inline-flex items-center gap-2">
+                                                <button type="button" class="btn btn--ghost cadm-icon-btn" @click.stop="toggleAuditRow(row.id)"
+                                                        :aria-expanded="auditOpenRow === row.id" title="Einzelheiten"
+                                                        :aria-label='"Einzelheiten: " + (({{ clinic_audit_events | tojson }})[row.event] || t("auditLog.groups." + row.event_group))'>
+                                                    <i :data-clinic-icon="auditOpenRow === row.id ? 'collapse-section' : 'expand-section'" aria-hidden="true"></i>
+                                                </button>
+                                                <span v-text='({{ clinic_audit_events | tojson }})[row.event] || t("auditLog.groups." + row.event_group)'></span>
+                                            </span>
 
                                         </td>
-                                        <td class="px-4 py-3 whitespace-nowrap text-sm text-[var(--text-secondary)]">${ row.recording_id != null ? '#' + row.recording_id : '' }</td>
-                                        <td class="px-4 py-3 whitespace-nowrap text-sm text-[var(--text-secondary)]">${ row.ip || '' }</td>
-                                        <td class="px-4 py-3 whitespace-nowrap text-sm text-[var(--text-secondary)]">
-                                            <span class="text-sm">${ t('auditLog.outcomes.' + row.outcome) }</span>
+                                        <td class="whitespace-nowrap">${ row.recording_id != null ? '#' + row.recording_id : '' }</td>
+                                        <td class="whitespace-nowrap">${ row.ip || '' }</td>
+                                        <td class="whitespace-nowrap">
+                                            <span class="tag" :class="auditOutcomeClass(row.outcome)" data-audit-outcome>${ t('auditLog.outcomes.' + row.outcome) }</span>
                                         </td>
                                     </tr>
-                                    <tr v-if="auditOpenRow === row.id" class="bg-[var(--bg-tertiary)]" data-audit-details>
-                                        <td colspan="6" class="px-4 py-3 text-sm text-[var(--text-secondary)]">
+                                    <tr v-if="auditOpenRow === row.id" data-audit-details>
+                                        <td colspan="6">
                                             <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1">
 
                                                 <div class="flex gap-2"><dt class="text-[var(--text-muted)]">Ereigniscode</dt><dd><code class="text-xs">${ row.event }</code></dd></div>
@@ -809,17 +849,29 @@
                                     </tr>
                                 </template>
                                 <tr v-if="auditEvents.length === 0">
-                                    <td colspan="6" class="px-4 py-4 text-center text-sm text-[var(--text-muted)]" data-audit-empty>
-                                        <span v-if="isLoadingAudit"><i class="fa-spin mr-2" data-clinic-icon="loading" aria-hidden="true"></i>${ t('common.loading') }</span>
-                                        <span v-else-if="auditError">${ t('auditLog.loadFailed') }</span>
-                                        <span v-else>${ t('auditLog.empty') }</span>
+                                    <td colspan="6">
+                                        <div class="cadm-list-state cadm-list-state--block">
+                                            <i v-if="!isLoadingAudit" class="cadm-list-state__icon" :data-clinic-icon="auditError ? 'error' : (auditHasFilters ? 'no-match' : 'empty')" aria-hidden="true"></i>
+                                            <p class="cadm-list-state__title" data-audit-empty>
+                                                <span v-if="isLoadingAudit"><i class="fa-spin mr-2" data-clinic-icon="loading" aria-hidden="true"></i>${ t('common.loading') }</span>
+                                                <span v-else-if="auditError">${ t('auditLog.loadFailed') }</span>
+                                                <span v-else>${ t('auditLog.empty') }</span>
+                                            </p>
+                                            <p v-if="!isLoadingAudit" v-text="auditError ? 'Mit «Aktualisieren» laden Sie das Protokoll erneut.' : (auditHasFilters ? 'Zu diesen Filtern gibt es keinen Eintrag.' : 'Neue Ereignisse erscheinen hier von selbst nach dem Aktualisieren.')"></p>
+                                            <button v-if="auditHasFilters && !isLoadingAudit && !auditError" type="button" @click="clearAuditFilters" class="btn btn--ghost min-h-12" data-audit-clear>
+                                                ${t('auditLog.clear')}
+                                            </button>
+                                        </div>
                                     </td>
                                 </tr>
                             </tbody>
                         </table>
                     </div>
-
-                    <div class="mt-4 flex items-center justify-end gap-2">
+                    </div>
+                    <footer class="cadm-card__foot">
+                        <p v-if="auditLoadedAt && !auditError && !auditStale" data-audit-stand v-text="'Stand: ' + dataStandAt(auditLoadedAt)"></p>
+                        <p v-text="auditEvents.length + (auditEvents.length === 1 ? ' Eintrag auf dieser Seite' : ' Einträge auf dieser Seite')"></p>
+                        <div class="cadm-card__actions">
                         <button type="button" @click="loadAuditLog('newer')" :disabled="!auditHasNewer || isLoadingAudit" class="btn btn--sm btn--ghost" :class="{ 'opacity-50 cursor-not-allowed': !auditHasNewer }" data-audit-newer>
                             ${t('auditLog.newer')}
                         </button>
@@ -827,6 +879,8 @@
                             ${t('auditLog.older')}
                         </button>
                     </div>
+                    </footer>
+                    </section>
                   </div><!-- /.tab-scroll -->
 
                 </div>
@@ -1423,6 +1477,13 @@
                         return (typeof x === 'string' ? x.localeCompare(y) : x - y) * dir;
                     });
                 });
+                // Die Suche grenzt nur die Anzeige der Konten ein; Zahlen und Sortierung bleiben unverändert.
+                const statsUserQuery = ref('');
+                const shownStatsUsers = computed(() => {
+                    const needle = statsUserQuery.value.trim().toLocaleLowerCase('de-CH');
+                    if (!needle) return sortedStatsUsers.value;
+                    return sortedStatsUsers.value.filter((u) => String(u.username).toLocaleLowerCase('de-CH').includes(needle));
+                });
                 const budgetBarClass = (pct) => pct >= 100 ? 'bg-[var(--text-danger-strong)]'
                     : (pct >= 80 ? 'bg-[var(--text-warn-strong)]' : 'bg-[var(--text-success-strong)]');
 
@@ -1890,11 +1951,8 @@
                     if (row.actor_user_id != null) return auditUserName(row.actor_user_id);
                     return t('auditLog.actors.' + row.actor_kind);
                 };
-                const auditOutcomeClass = (outcome) => ({
-                    success: 'bg-[var(--bg-success-light)] text-[var(--text-success-strong)]',
-                    denied: 'bg-[var(--bg-danger-light)] text-[var(--text-danger-strong)]',
-                    failed: 'bg-[var(--bg-warn-light)] text-[var(--text-warn-strong)]',
-                }[outcome] || 'bg-[var(--bg-pending-light)] text-[var(--text-pending-strong)]');
+                // Status-Chip der Ergebnisspalte: dieselben Töne wie in den übrigen Listen.
+                const auditOutcomeClass = (outcome) => ({ denied: 'error', failed: 'wait' }[outcome] || 'neutral');
                 const auditDetailValue = (value) => {
                     if (value === true) return t('common.yes');
                     if (value === false) return t('common.no');
@@ -1958,7 +2016,7 @@
                     stats, statsDays, overview, overviewLoading, overviewCards, statusRows,
                     statsLoadedAt, statsFailed, overviewLoadedAt, overviewFailed, statsStaleText, dataStandAt,
                     auditLoadedAt, auditStale, auditNoticeSave, auditNoticeSaveText,
-                    userColumns, statsSort, sortUsersBy, sortedStatsUsers, budgetBarClass,
+                    userColumns, statsSort, sortUsersBy, sortedStatsUsers, statsUserQuery, shownStatsUsers, budgetBarClass,
                     voiceEmbedding, voiceEmbeddingBusy, voiceEmbeddingLoaded, checkVoiceEmbedding, rebaselineVoiceEmbedding,
                     setStatsDays, refreshStats,
                     formatCompact, formatUsageCost, formatModelCost, formatSeconds, formatDay,
@@ -2025,28 +2083,28 @@
         }
 
         /* Abnahme page of the clinic admin panel set: layout only, colours come from the theme variables. */
-        .acc-host { max-width: 44rem; display: flex; flex-direction: column; gap: var(--sp-3); }
+        .acc-host { max-width: 60rem; display: flex; flex-direction: column; gap: var(--sp-5); }
         .acc-lead { margin: 0; }
         .acc-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
         .acc-form--inline { margin-top: var(--sp-3); }
         .acc-id { flex: 1 1 18rem; min-width: 0; font-family: var(--font-mono, ui-monospace, monospace); }
         .acc-num { width: 8rem; }
-        .acc-card { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4); border: 1px solid var(--border-primary); border-radius: var(--radius-md, 8px); }
-        .acc-card__head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
         .acc-check { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 2.75rem; color: var(--text-primary); cursor: pointer; }
         .acc-check input { width: 1.125rem; height: 1.125rem; accent-color: var(--bg-button); }
         .acc-approvers { border: 0; margin: 0; padding: 0; min-width: 0; }
         .acc-approvers legend { padding: 0; margin-bottom: var(--sp-2); }
+        .acc-scopes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); align-items: start; gap: var(--sp-5); }
+        .acc-scopes .cadm-form-section + .cadm-form-section { margin: 0; padding-top: 0; border-top: 0; }
+        .acc-scopes { padding-top: var(--sp-5); border-top: 1px solid var(--border-primary); }
         .acc-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border-primary); border-radius: var(--radius-md, 8px); }
         .acc-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); color: var(--text-primary); }
         .acc-row + .acc-row { border-top: 1px solid var(--border-primary); }
         .acc-row__name { overflow-wrap: anywhere; }
-        .acc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
         .acc-note { margin: 0; font-size: var(--fs-meta, 0.875rem); color: var(--text-secondary); }
         .acc-note[data-kind="ok"] { color: var(--tint-success-fg, var(--text-primary)); }
         .acc-note[data-kind="warn"] { color: var(--tint-warn-fg, var(--text-primary)); }
         .acc-note[data-kind="error"] { color: var(--text-danger); }
-        .acc-decisions-title { margin: var(--sp-2) 0 0; }
+        .acc-decisions-title { margin: 0; }
         .acc-host input:focus-visible, .acc-host button:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; }
         /* Sprachprofile page (v8-56 markup is classless): element selectors under the view root, colours from theme tokens only. */
         /* Keep the tab rows from widening the panel: a wide row let a tab click scroll the whole page container sideways. */
@@ -2088,7 +2146,7 @@
         :is(.clinic-authors-view, .clinic-directory-host) :is(h3, h4) { font-size: var(--fs-subhead); }
         .clinic-authors-view > :is(button, p, table, section),
         .clinic-directory-host :is(h3, p, ul, button:not(.button)) { margin-block-start: var(--sp-3); }
-        .clinic-authors-view > section, .clinic-authors-view .pools-ui article,
+        .clinic-authors-view > section:not(.cadm-card), .clinic-authors-view .pools-ui article,
         .clinic-directory-host [role="alertdialog"] {
             padding: var(--sp-4); border: 1px solid var(--border-primary); border-radius: var(--radius-md);
         }
@@ -2242,11 +2300,15 @@
         <button type="button" class="btn btn--primary" @click="$emit('open-accounts')">Lokale Konten verwalten</button>
       </template>
     </admin-page-header>
-    <p class="cadm-availability" data-testid="directory-availability"><span class="cadm-availability__label">Status</span> <strong class="cadm-availability__state" :data-kind="view.kind" v-text="view.label"></strong></p>
-    <p :role="status === 'error' ? 'alert' : 'status'" v-text="view.text"></p>
-    <p v-if="view.next" class="hint" v-text="view.next"></p>
-    <button v-if="status === 'error' || status === 'unknown'" type="button" class="btn btn--ghost min-h-12" @click="checkCapability">Status erneut prüfen</button>
-    <p class="hint cadm-integration__limit">${WINDOWS_GAP}</p>
+    <div class="cadm-card cadm-card--zones">
+      <div class="cadm-card__body">
+        <p class="cadm-availability" data-testid="directory-availability"><span class="cadm-availability__label">Status</span> <strong class="cadm-availability__state" :data-kind="view.kind" v-text="view.label"></strong></p>
+        <p :role="status === 'error' ? 'alert' : 'status'" v-text="view.text"></p>
+        <p v-if="view.next" class="hint" v-text="view.next"></p>
+        <div v-if="status === 'error' || status === 'unknown'" class="cadm-card__actions"><button type="button" class="btn btn--ghost min-h-12" @click="checkCapability">Status erneut prüfen</button></div>
+      </div>
+      <div class="cadm-card__foot"><p class="hint cadm-integration__limit">${WINDOWS_GAP}</p></div>
+    </div>
   </section>
 </div>`,
         };
@@ -2431,62 +2493,85 @@
             template: `
 <div class="acc-host" data-testid="clinic-acceptance">
   <admin-page-header title="Abnahme je Diktat" title-id="acc-title" lead="Legt je Diktat fest, ob eine Freigabe erforderlich ist und wer freigeben darf."></admin-page-header>
-  <p class="t-meta">Gilt nur für dieses Diktat.</p>
-  <form class="acc-form" @submit.prevent="open">
-    <label for="acc-dictation" class="t-label">Diktat-ID</label>
-    <input id="acc-dictation" class="field field--sm acc-id" type="text" autocomplete="off" spellcheck="false" v-model="draft">
-    <button type="submit" class="btn btn--sm btn--ghost" data-testid="acc-load" :disabled="editor.state.status === 'processing'">Richtlinie laden</button>
-  </form>
-  <p v-if="note && !opened" role="status" class="acc-note" :data-kind="noteKind" data-testid="acc-note" v-text="note"></p>
-  <p v-if="!opened && !note" class="t-meta" data-testid="acc-empty">Noch kein Diktat geöffnet.</p>
-  <section v-if="opened" class="surface acc-card" aria-labelledby="acc-card-title" data-testid="acc-card">
-    <div class="acc-card__head">
-      <h4 class="t-subhead" id="acc-card-title">Pflichtfreigabe</h4>
-      <span class="chip-meta" data-testid="acc-version" v-text="'Version ' + editor.state.version"></span>
-    </div>
-    <p class="t-meta" data-testid="acc-dictation-id">Diktat-ID: <span v-text="editor.state.dictationId"></span></p>
-    <label class="acc-check"><input type="checkbox" data-testid="acc-required" :checked="editor.state.required" @change="editor.setRequired($event.target.checked)"> Freigabe erforderlich</label>
-    <fieldset class="acc-approvers">
-      <legend class="t-label">Berechtigte Freigebende</legend>
-      <ul v-if="editor.participants().length" class="acc-list" data-testid="acc-approvers">
-        <li v-for="p in editor.participants()" :key="p.userId" class="acc-row">
-          <span class="acc-row__name" v-text="'Benutzer ' + p.name"></span>
-          <button type="button" class="btn btn--sm btn--ghost" :aria-label="'Benutzer ' + p.name + ' entfernen'" @click="removeApprover(p.userId)">Entfernen</button>
-        </li>
-      </ul>
-      <p v-else class="t-meta" data-testid="acc-no-approvers">Keine freigebenden Personen ausgewählt.</p>
-      <div class="acc-form acc-form--inline">
-        <label for="acc-approver" class="t-label">Benutzer-ID</label>
-        <input id="acc-approver" class="field field--sm acc-num" type="number" min="1" step="1" inputmode="numeric" v-model="approverDraft" @keydown.enter.prevent="addApprover">
-        <button type="button" class="btn btn--sm btn--ghost" data-testid="acc-add" @click="addApprover">Hinzufügen</button>
-      </div>
-    </fieldset>
-    <fieldset v-for="scope in scopes" :key="scope.key" class="acc-approvers" :data-testid="scope.id + '-scope'">
-      <legend class="t-label" v-text="scope.title"></legend>
-      <ul v-if="editor.state[scope.key].length" class="acc-list">
-        <li v-for="id in editor.state[scope.key]" :key="id" class="acc-row">
-          <span class="acc-row__name" v-text="scope.rowLabel + ' ' + id"></span>
-          <button type="button" class="btn btn--sm btn--ghost" :aria-label="scope.rowLabel + ' ' + id + ' entfernen'" @click="removeScope(scope, id)">Entfernen</button>
-        </li>
-      </ul>
-      <p v-else class="t-meta" v-text="scope.empty"></p>
-      <form class="acc-form acc-form--inline" novalidate @submit.prevent="addScope(scope)">
-        <label :for="scope.id" class="t-label" v-text="scope.label"></label>
-        <input :id="scope.id" class="field field--sm" :class="scope.id === 'acc-pool' ? 'acc-id' : 'acc-num'"
-          type="text" :inputmode="scope.id === 'acc-deny' ? 'numeric' : null" autocomplete="off" spellcheck="false" v-model="scopeDrafts[scope.key]">
-        <button type="submit" class="btn btn--sm btn--ghost" :data-testid="scope.id + '-add'" v-text="scope.action"></button>
+  <div class="cadm-card cadm-card--zones">
+    <div class="cadm-card__body">
+      <p class="t-meta">Gilt nur für dieses Diktat.</p>
+      <form class="acc-form" @submit.prevent="open">
+        <label for="acc-dictation" class="t-label">Diktat-ID</label>
+        <input id="acc-dictation" class="field field--sm acc-id" type="text" autocomplete="off" spellcheck="false" v-model="draft">
+        <button type="submit" class="btn btn--sm btn--ghost" data-testid="acc-load" :disabled="editor.state.status === 'processing'">Richtlinie laden</button>
       </form>
-    </fieldset>
-    <div class="acc-actions">
-      <button type="button" class="btn btn--primary" data-testid="acc-save" :disabled="editor.state.status === 'processing' || editor.state.stale || !dirty" @click="save">Speichern</button>
-      <button v-if="editor.state.stale" type="button" class="btn btn--ghost" data-testid="acc-reload" @click="reloadCurrent">Aktuellen Stand laden</button>
-      <p v-if="note" role="status" class="acc-note" :data-kind="noteKind" data-testid="acc-note" v-text="note"></p>
+      <p v-if="note && !opened" role="status" class="acc-note" :data-kind="noteKind" data-testid="acc-note" v-text="note"></p>
     </div>
-    <h4 class="t-subhead acc-decisions-title">Entscheidungen</h4>
-    <ul v-if="editor.state.decisions.length" class="acc-list" data-testid="acc-decisions">
-      <li v-for="(d, i) in editor.state.decisions" :key="i" class="acc-row"><span v-text="d.label + ' - Verantwortlich: ' + d.actorName"></span></li>
-    </ul>
-    <p v-else class="t-meta" data-testid="acc-no-decisions">Keine Entscheidungen.</p>
+  </div>
+  <div v-if="!opened && !note" class="cadm-card cadm-card--zones">
+    <div class="cadm-list-state cadm-list-state--block" data-list-state="empty">
+      <i class="cadm-list-state__icon" data-clinic-icon="document" aria-hidden="true"></i>
+      <p class="cadm-list-state__title" data-testid="acc-empty">Noch kein Diktat geöffnet.</p>
+      <p>Geben Sie oben die Diktat-ID ein und wählen Sie «Richtlinie laden».</p>
+    </div>
+  </div>
+  <section v-if="opened" class="cadm-card-stack" aria-labelledby="acc-card-title" data-testid="acc-card">
+    <div class="cadm-card cadm-card--zones">
+      <header class="cadm-card__head">
+        <h2 class="cadm-card__title" id="acc-card-title">Pflichtfreigabe</h2>
+        <span class="pill-status pill-status--info" data-testid="acc-version" v-text="'Version ' + editor.state.version"></span>
+      </header>
+      <div class="cadm-card__body">
+        <p class="t-meta" data-testid="acc-dictation-id">Diktat-ID: <span v-text="editor.state.dictationId"></span></p>
+        <label class="acc-check"><input type="checkbox" data-testid="acc-required" :checked="editor.state.required" @change="editor.setRequired($event.target.checked)"> Freigabe erforderlich</label>
+        <fieldset class="acc-approvers cadm-form-section">
+          <legend class="cadm-form-section__title">Berechtigte Freigebende</legend>
+          <ul v-if="editor.participants().length" class="acc-list" data-testid="acc-approvers">
+            <li v-for="p in editor.participants()" :key="p.userId" class="acc-row">
+              <span class="acc-row__name" v-text="'Benutzer ' + p.name"></span>
+              <button type="button" class="btn btn--sm btn--ghost" :aria-label="'Benutzer ' + p.name + ' entfernen'" @click="removeApprover(p.userId)">Entfernen</button>
+            </li>
+          </ul>
+          <p v-else class="t-meta" data-testid="acc-no-approvers">Keine freigebenden Personen ausgewählt.</p>
+          <div class="acc-form acc-form--inline">
+            <label for="acc-approver" class="t-label">Benutzer-ID</label>
+            <input id="acc-approver" class="field field--sm acc-num" type="number" min="1" step="1" inputmode="numeric" v-model="approverDraft" @keydown.enter.prevent="addApprover">
+            <button type="button" class="btn btn--sm btn--ghost" data-testid="acc-add" @click="addApprover">Hinzufügen</button>
+          </div>
+        </fieldset>
+        <div class="acc-scopes">
+          <fieldset v-for="scope in scopes" :key="scope.key" class="acc-approvers cadm-form-section" :data-testid="scope.id + '-scope'">
+            <legend class="cadm-form-section__title" v-text="scope.title"></legend>
+            <ul v-if="editor.state[scope.key].length" class="acc-list">
+              <li v-for="id in editor.state[scope.key]" :key="id" class="acc-row">
+                <span class="acc-row__name" v-text="scope.rowLabel + ' ' + id"></span>
+                <button type="button" class="btn btn--sm btn--ghost" :aria-label="scope.rowLabel + ' ' + id + ' entfernen'" @click="removeScope(scope, id)">Entfernen</button>
+              </li>
+            </ul>
+            <p v-else class="t-meta" v-text="scope.empty"></p>
+            <form class="acc-form acc-form--inline" novalidate @submit.prevent="addScope(scope)">
+              <label :for="scope.id" class="t-label" v-text="scope.label"></label>
+              <input :id="scope.id" class="field field--sm" :class="scope.id === 'acc-pool' ? 'acc-id' : 'acc-num'"
+                type="text" :inputmode="scope.id === 'acc-deny' ? 'numeric' : null" autocomplete="off" spellcheck="false" v-model="scopeDrafts[scope.key]">
+              <button type="submit" class="btn btn--sm btn--ghost" :data-testid="scope.id + '-add'" v-text="scope.action"></button>
+            </form>
+          </fieldset>
+        </div>
+      </div>
+      <footer class="cadm-card__foot">
+        <div class="cadm-card__actions acc-actions">
+          <button type="button" class="btn btn--primary" data-testid="acc-save" :disabled="editor.state.status === 'processing' || editor.state.stale || !dirty" @click="save">Speichern</button>
+          <button v-if="dirty && !editor.state.stale" type="button" class="btn btn--ghost" data-testid="acc-discard" :disabled="editor.state.status === 'processing'" @click="reloadCurrent">Abbrechen</button>
+          <button v-if="editor.state.stale" type="button" class="btn btn--ghost" data-testid="acc-reload" @click="reloadCurrent">Aktuellen Stand laden</button>
+        </div>
+        <p v-if="note" role="status" class="acc-note" :data-kind="noteKind" data-testid="acc-note" v-text="note"></p>
+      </footer>
+    </div>
+    <div class="cadm-card cadm-card--zones">
+      <header class="cadm-card__head"><h3 class="cadm-card__title acc-decisions-title">Entscheidungen</h3></header>
+      <div class="cadm-card__body cadm-card__body--flush">
+        <ul v-if="editor.state.decisions.length" class="cadm-rows" data-testid="acc-decisions">
+          <li v-for="(d, i) in editor.state.decisions" :key="i" class="cadm-row"><span class="cadm-row__main" v-text="d.label + ' - Verantwortlich: ' + d.actorName"></span></li>
+        </ul>
+        <p v-else class="t-meta cadm-card__empty" data-testid="acc-no-decisions">Keine Entscheidungen.</p>
+      </div>
+    </div>
   </section>
 </div>`,
         };

@@ -1,5 +1,6 @@
 import { createClinicApiClient } from './api-client.js';
 import { confirmDialog } from '../modules/utils/dialogs.js';
+import { AdminCard, AdminPageHeader } from './admin-shell.js';
 
 const PATH = '/admin/task-models';
 const sections = [
@@ -16,8 +17,14 @@ const sources = {
 };
 const keys = sections.flatMap(section => section.rows.map(row => row.id));
 
+/** Entwurf aus dem bestätigten Serverstand: die gespeicherte eigene Vorgabe je Modell oder leer. */
+export function draftFrom(config) {
+    return Object.fromEntries(keys.map(key => [key, config?.models?.[key]?.override || '']));
+}
+
 export default {
     name: 'ClinicModelSelection',
+    components: { AdminCard, AdminPageHeader },
     setup() {
         const { ref, computed, onMounted, onBeforeUnmount } = window.Vue;
         const client = createClinicApiClient();
@@ -57,7 +64,7 @@ export default {
                     return;
                 }
                 config.value = res.data;
-                draft.value = Object.fromEntries(keys.map(key => [key, res.data.models[key].override || '']));
+                draft.value = draftFrom(res.data);
                 conflict.value = false;
                 forbidden.value = false;
                 saved.value = save;
@@ -92,22 +99,25 @@ export default {
             }
             client.switchContext();
         });
-        return { sections, sources, config, draft, changed, busy, error, saved, conflict, forbidden, request, unlisted };
+        // Verwirft nur den Entwurf dieser Seite; gespeichert ist weiterhin der zuletzt bestätigte Serverstand.
+        const discard = () => {
+            if (busy.value || !config.value) return;
+            draft.value = draftFrom(config.value);
+            saved.value = false;
+        };
+        return { sections, sources, config, draft, changed, busy, error, saved, conflict, forbidden, request, unlisted, discard };
     },
     template: `
-<section class="v8-page clinic-model-selection" aria-labelledby="model-title">
-    <header class="pagehead"><div>
-        <h1 id="model-title">Modellwahl</h1>
-        <p class="subline">Gilt für die ganze Einrichtung. Eine gespeicherte Vorgabe ist noch kein Modell, das gerade arbeitet.</p>
-    </div></header>
+<section class="v8-page clinic-model-selection" aria-labelledby="model-title" data-admin-blueprint="ABP-02">
+    <admin-page-header title="Modellwahl" title-id="model-title" lead="Gilt für die ganze Einrichtung. Eine gespeicherte Vorgabe ist noch kein Modell, das gerade arbeitet."></admin-page-header>
     <p v-if="busy && !config" role="status" class="note">Modellwahl wird geladen …</p>
     <div v-if="error" class="note warning" role="alert">
-        <span v-text="error"></span> <button v-if="!config || conflict" type="button" class="quiet" :disabled="busy" @click="request()">Neu laden</button>
+        <span v-text="error"></span> <button v-if="!config || conflict" type="button" class="button" :disabled="busy" @click="request()">Neu laden</button>
     </div>
-    <form v-if="config" @submit.prevent="request(true)">
-        <div class="grid equal">
-            <section v-for="section in sections" :key="section.title" :aria-label="section.title">
-                <h2 v-text="section.title"></h2>
+    <admin-card v-if="config" tag="form" class="cadm-card--form" @submit.prevent="request(true)">
+            <section v-for="section in sections" :key="section.title" class="cadm-form-section" :aria-label="section.title">
+                <h2 class="cadm-form-section__title" v-text="section.title"></h2>
+                <div class="cadm-form cadm-form--fields">
                 <div v-for="row in section.rows" :key="row.id" class="model-setting">
                     <div class="model-input">
                         <label :for="'model-' + row.id" v-text="row.label"></label>
@@ -143,14 +153,18 @@ export default {
                         Der Modelldienst meldet keine Liste; verwendet wird das konfigurierte Modell {{ config.models[row.id].effective }}.
                     </p>
                 </div>
+                </div>
             </section>
-        </div>
-        <div class="model-save">
-            <button type="submit" class="primary" :disabled="busy || forbidden || !changed || conflict">
-                {{ busy ? 'Wird gespeichert …' : 'Modellwahl speichern' }}
-            </button>
+        <template #footer>
+            <div class="cadm-card__actions model-save">
+                <button type="submit" class="primary" :disabled="busy || forbidden || !changed || conflict">
+                    {{ busy ? 'Wird gespeichert …' : 'Modellwahl speichern' }}
+                </button>
+                <button type="button" class="button" :disabled="busy || !changed" @click="discard">Änderungen verwerfen</button>
+            </div>
             <span v-if="saved" role="status">Modellwahl gespeichert.</span>
-        </div>
-    </form>
+            <span v-else-if="changed && !busy" class="cadm-card__note">Ungespeicherte Änderungen.</span>
+        </template>
+    </admin-card>
 </section>`,
 };

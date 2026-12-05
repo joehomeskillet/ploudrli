@@ -10,6 +10,7 @@
  */
 
 import { readDirectory } from './account-pages.js';
+import { adminListComponents } from './admin-list.js';
 import { formatMoment } from './compose-archive.js';
 import {
     assignmentError, authorMismatchText, filterDevices, firmwareText, jobPhrase, personLabel, profileDraft,
@@ -335,6 +336,7 @@ export function createDevicesController(deps) {
 }
 
 export const DevicesView = {
+    components: adminListComponents(globalThis.Vue || {}),
     props: {
         client: { type: Object, required: true },
         adminClient: { type: Object, default: null },

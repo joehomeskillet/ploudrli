@@ -188,30 +188,36 @@ export const COMMANDS_TEMPLATES_TEMPLATE = `
         <button type="button" class="btn btn--ghost" v-if="state.status === 'error'" data-testid="retry" @click="reload">${TEXT.retry}</button>
       </admin-list-state>
       <p v-else-if="state.status === 'unavailable'" role="status" data-testid="state-message" class="note warning">{{ state.message }}</p>
-      <section v-if="showChild && state.kind === 'commands'" class="command-catalog" aria-labelledby="cct-overview">
-        <h2 id="cct-overview">Gespeicherte Befehle</h2>
-        <div class="cadm-list-filters">
-          <label for="cct-search" class="field search">Befehle suchen<input id="cct-search" type="search" v-model="query"></label>
-          <button v-if="query" type="button" class="btn btn--ghost" @click="query = ''">Filter zurücksetzen</button>
+      <section v-if="showChild && state.kind === 'commands'" class="command-catalog cadm-card cadm-card--zones" aria-labelledby="cct-overview">
+        <header class="cadm-card__head">
+          <h2 id="cct-overview" class="cadm-card__title">Gespeicherte Befehle</h2>
+          <div class="cadm-list-filters">
+            <label for="cct-search" class="field search">Befehle suchen<input id="cct-search" type="search" v-model="query"></label>
+            <button v-if="query && commands.length" type="button" class="btn btn--ghost" @click="query = ''">Filter zurücksetzen</button>
+          </div>
+        </header>
+        <div class="cadm-card__body cadm-card__body--flush">
+          <admin-list-state v-if="!state.commands.length" state="empty" icon="empty" title="Noch keine Befehle" :text="state.message"></admin-list-state>
+          <admin-list-state v-else-if="!commands.length" state="no-results" icon="no-match" title="Keine Treffer" text="Keine Befehle für diese Suche.">
+            <button type="button" class="btn btn--ghost" @click="query = ''">Filter zurücksetzen</button>
+          </admin-list-state>
+          <div v-else class="table-wrap">
+            <table class="cadm-list-table" aria-labelledby="cct-overview">
+              <thead><tr><th scope="col">Gesprochener Befehl</th><th scope="col">Aktion</th></tr></thead>
+              <tbody>
+                <template v-for="item in commands" :key="item.id">
+                  <tr>
+                    <th scope="row"><button type="button" class="btn btn--ghost command-phrase" :aria-expanded="state.selectedId === item.id"
+                      @click="state.selectedId = state.selectedId === item.id ? null : item.id">{{ item.trigger_phrase }}</button></th>
+                    <td>{{ actionLabel(item.action_type) }}</td>
+                  </tr>
+                  <tr v-if="state.selectedId === item.id"><td colspan="2" class="command-description">{{ item.description || 'Keine Beschreibung hinterlegt.' }}</td></tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
         </div>
-        <p v-if="state.commands.length" role="status" class="hint">{{ commands.length }} von {{ state.commands.length }} Befehlen</p>
-        <admin-list-state v-if="!state.commands.length" state="empty" :text="state.message"></admin-list-state>
-        <admin-list-state v-else-if="!commands.length" state="no-results" text="Keine Befehle für diese Suche."></admin-list-state>
-        <div v-else class="table-wrap">
-          <table class="cadm-list-table" aria-labelledby="cct-overview">
-            <thead><tr><th scope="col">Gesprochener Befehl</th><th scope="col">Aktion</th></tr></thead>
-            <tbody>
-              <template v-for="item in commands" :key="item.id">
-                <tr>
-                  <th scope="row"><button type="button" class="btn btn--ghost command-phrase" :aria-expanded="state.selectedId === item.id"
-                    @click="state.selectedId = state.selectedId === item.id ? null : item.id">{{ item.trigger_phrase }}</button></th>
-                  <td>{{ actionLabel(item.action_type) }}</td>
-                </tr>
-                <tr v-if="state.selectedId === item.id"><td colspan="2" class="command-description">{{ item.description || 'Keine Beschreibung hinterlegt.' }}</td></tr>
-              </template>
-            </tbody>
-          </table>
-        </div>
+        <footer v-if="state.commands.length" class="cadm-card__foot"><p role="status" class="hint">{{ commands.length }} von {{ state.commands.length }} Befehlen</p></footer>
       </section>
       <dialog id="cct-command-editor" ref="commandDialog" class="clinic-dialog clinic-dialog--wide command-editor" aria-labelledby="cct-command-title" @cancel.prevent="cancelCommand()">
         <header class="clinic-dialog__head"><div class="clinic-dialog__titles"><h2 id="cct-command-title" class="clinic-dialog__title">Befehl anlegen</h2></div></header>
@@ -222,7 +228,7 @@ export const COMMANDS_TEMPLATES_TEMPLATE = `
           <button type="button" class="button" @click="cancelCommand()">Abbrechen</button>
         </div></footer>
       </dialog>
-      <div v-if="visited.templates" v-show="showChild && state.kind === 'templates'" class="panel cadm-list-panel">
+      <div v-if="visited.templates" v-show="showChild && state.kind === 'templates'" class="panel cadm-list-panel" data-bare>
         <component :is="components.templates" ref="child"></component>
       </div>
     </div>

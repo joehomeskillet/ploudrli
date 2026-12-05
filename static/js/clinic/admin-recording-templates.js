@@ -520,9 +520,10 @@ export default {
         <button type="button" class="rt-part" role="tab" :aria-selected="pane === 'types' ? 'true' : 'false'" @click="pane = 'types'">Aufnahmearten</button>
         <button type="button" class="rt-part" role="tab" data-testid="rt-pane-agent" :aria-selected="pane === 'agent' ? 'true' : 'false'" @click="pane = 'agent'">Globale Anweisung</button>
     </div>
-    <section v-if="agentKnown && !loadError" :hidden="pane !== 'agent'" aria-labelledby="rt-agent-title" data-testid="rt-agent">
-        <h2 id="rt-agent-title">Globale Anweisung</h2>
+    <section v-if="agentKnown && !loadError" :hidden="pane !== 'agent'" class="cadm-card cadm-card--zones cadm-card--form" aria-labelledby="rt-agent-title" data-testid="rt-agent">
+        <header class="cadm-card__head"><h2 id="rt-agent-title" class="cadm-card__title">Globale Anweisung</h2></header>
         <form @submit.prevent="saveAgent()">
+          <div class="cadm-card__body">
             <div class="field">
                 <label for="rt-agent-prompt">Anweisung für Zusammenfassungen</label>
                 <small id="rt-agent-help">Gilt für alle Zusammenfassungen. Sie wird nicht zusammen mit einer Aufnahmeart gespeichert.</small>
@@ -531,13 +532,14 @@ export default {
                     data-testid="rt-agent-prompt" @input="agentDraft = $event.target.value; agentSaved = ''; agentError = ''"></textarea>
             </div>
             <p v-if="agentError" class="note warning" role="alert" data-testid="rt-agent-error" v-text="agentError"></p>
-            <div class="actions">
+          </div>
+            <div class="cadm-card__foot"><div class="cadm-card__actions">
                 <button type="submit" class="!min-h-12" data-testid="rt-agent-save"
                     :disabled="busy || agentBusy || !agentDirty || !agentDraft.trim()">Anweisung speichern</button>
                 <button type="button" class="btn btn--ghost min-h-12" data-testid="rt-agent-restore" @click="saveAgent(true)"
                     :disabled="busy || agentBusy || (agentCurrent === agentDefault && !agentDirty)">Standard wiederherstellen</button>
                 <span v-if="agentSaved" role="status" data-testid="rt-agent-saved" v-text="agentSaved"></span>
-            </div>
+            </div></div>
         </form>
     </section>
     <p v-if="loaded && !items.length && !loadError" class="note" role="status" data-testid="rt-empty">
@@ -561,9 +563,12 @@ export default {
                 <option v-for="row in items" :key="row.recording_type" :value="row.recording_type" v-text="row.label"></option>
             </select>
         </div>
-        <section v-if="selected" class="cadm-section" aria-labelledby="rt-edit-title" data-testid="rt-editor">
-            <h2 id="rt-edit-title" v-text="'Vorlage «' + selected.label + '»'"></h2>
-            <p class="hint" v-text="'Aktuell Version ' + selected.version + ' · ' + changedText(selected)"></p>
+        <section v-if="selected" class="cadm-card cadm-card--zones" aria-labelledby="rt-edit-title" data-testid="rt-editor">
+            <header class="cadm-card__head">
+                <h2 id="rt-edit-title" class="cadm-card__title" v-text="'Vorlage «' + selected.label + '»'"></h2>
+                <p class="hint" v-text="'Aktuell Version ' + selected.version + ' · ' + changedText(selected)"></p>
+            </header>
+            <div class="cadm-card__body">
             <p v-if="privacyMissing" class="note warning !mt-0" role="status" data-testid="rt-privacy-warning">
                 Der Hinweis «{{ PRIVACY_HINT }}» fehlt. Bitte diese Zeile wieder an den Anfang setzen:
                 <strong>&gt; Nur für Sie sichtbar. {{ PRIVACY_HINT }}.</strong>
@@ -617,14 +622,15 @@ export default {
                 <span v-text="error"></span>
                 <button v-if="conflict" type="button" class="!min-h-12 ml-2" :disabled="busy" @click="reload">Neu laden</button>
             </div>
-            <div class="actions mt-4">
+            </div>
+            <div class="cadm-card__foot"><div class="cadm-card__actions">
                 <button type="button" class="primary min-h-12" data-testid="rt-save"
                     :disabled="busy || !dirty || conflict || !!check.issue || summaryBlank"
                     @click="save(draft.markdown, draft.letterheadId, draft.summaryMarkdown)">{{ busy ? 'Wird gespeichert …' : 'Als neue Version speichern' }}</button>
                 <button type="button" class="btn btn--ghost min-h-12" data-testid="rt-versions" :disabled="busy" @click="showVersions">Frühere Versionen</button>
                 <span v-if="saved" role="status" data-testid="rt-saved" v-text="saved"></span>
-            </div>
-            <section v-if="versions" class="mt-5" aria-labelledby="rt-versions-title" data-testid="rt-version-list">
+            </div></div>
+            <section v-if="versions" class="cadm-card__body cadm-card__extra" aria-labelledby="rt-versions-title" data-testid="rt-version-list">
                 <h3 id="rt-versions-title">Frühere Versionen</h3>
                 <ul class="flex flex-col gap-2">
                     <li v-for="v in versions" :key="v.version" class="flex flex-wrap items-center gap-3">
@@ -635,7 +641,7 @@ export default {
                     </li>
                 </ul>
             </section>
-            <section v-if="viewing" class="note mt-5" aria-labelledby="rt-old-title" data-testid="rt-old-version">
+            <section v-if="viewing" class="note cadm-card__extra-note" aria-labelledby="rt-old-title" data-testid="rt-old-version">
                 <h3 id="rt-old-title" v-text="'Version ' + viewing.version + ' (nur ansehen)'"></h3>
                 <p class="hint" v-text="'Briefkopf: ' + letterheadName(viewing)"></p>
                 <p v-if="viewingCheck.issue" class="hint" v-text="viewingCheck.issue.text"></p>

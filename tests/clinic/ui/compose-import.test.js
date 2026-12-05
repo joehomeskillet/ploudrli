@@ -916,6 +916,21 @@ describe('import findings of WP-ACC-11', () => {
     });
 });
 
+describe('import list search', () => {
+    it('narrows the shown intents by source or status label and leaves the loaded list untouched', async () => {
+        const { ImportView } = await import('../../../static/js/clinic/compose-import.js');
+        const intents = [{ id: '1', source_ref: 'station-nord', status: 'OPEN' }, { id: '2', source_ref: 'station-sued', status: 'OPEN' }];
+        const vue = { ref: (value) => ({ value }), computed: (get) => ({ get value() { return get(); } }), reactive: (o) => o };
+        const view = ImportView.setup({ client: fakeClient({}), currentUser: { id: 1 }, vue: { ...vue, watch: () => {} } });
+        view.c.state.intents = intents;
+        view.intentQuery.value = 'NORD';
+        expect(view.shownIntents().map((row) => row.id)).toEqual(['1']);
+        view.intentQuery.value = '';
+        expect(view.shownIntents()).toHaveLength(2);
+        expect(view.c.state.intents).toBe(intents);
+    });
+});
+
 describe('import registration and assignment dialogs', () => {
     it('keeps the station form and the assignment picker in dialog.clinic-dialog with one trigger each', () => {
         const T = IMPORT_TEMPLATE;
