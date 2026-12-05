@@ -1632,6 +1632,16 @@
       "sha256": "ccc32a374f4f498c05d0e44402888fa0d1e23a801129c9337b3c775a51c6cc04"
     },
     {
+      "path": "evidence/ux-handy-a3/vergleich.json",
+      "bytes": 3289,
+      "sha256": "d9ed94e29fd0e28cea24c1cf82ea3f62dc5dcd83399c4f71d010011996b79872"
+    },
+    {
+      "path": "evidence/ux-handy-a3/vergleich.md",
+      "bytes": 2436,
+      "sha256": "6bcdf14d29abbb90480a53e077ce6c56c7dde5e17eec2e53d6c94d69b663aaca"
+    },
+    {
       "path": "evidence/v4-source-review.json",
       "bytes": 495,
       "sha256": "490dcf1b793a5aceba5da8a5a9f35495741baf42957ddcbf3979f08967c050e4"
@@ -1708,8 +1718,8 @@
     },
     {
       "path": "planning/backlog.json",
-      "bytes": 36080,
-      "sha256": "9381dd03a4c58654515c43561f0408313658c9927db14834ad6c0aacdc455a18"
+      "bytes": 36193,
+      "sha256": "227a463edb3d0f415f3806feee4b02945bba8ff51029946c401583945b8bbb23"
     },
     {
       "path": "planning/blockers.json",

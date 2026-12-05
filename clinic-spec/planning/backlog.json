@@ -39,7 +39,7 @@
       "status": "in_progress",
       "needs_production_access": false,
       "real_lab_evidence_required": true,
-      "evidence": "Anzeige umgesetzt: 616418927 (leere Sitzungsrubriken zusammengefasst) und 1cf68a3ee (CC-05e, «In der Quelle nicht genannt»; DD-17, Owner-Entscheid 04.12.2026: kein eigener Zustand «kurze Quelle»). Staging (Stand 04.12.2026): App-Image main-83c11132c enthält die genannten Commits; keine Rollen- oder Geräteabnahme auf diesem Stand. Offen: für den Vergleich von wirksamer Vorlage, gespeicherter Transkriptrevision und Zusammenfassung mit synthetischen Diktaten ist kein Beleg abgelegt; M6 auf echtem iPhone."
+      "evidence": "Anzeige umgesetzt: 616418927 (leere Sitzungsrubriken zusammengefasst) und 1cf68a3ee (CC-05e, «In der Quelle nicht genannt»; DD-17, Owner-Entscheid 04.12.2026: kein eigener Zustand «kurze Quelle»). Vergleich wirksame Vorlage / Transkriptrevision / Zusammenfassung mit synthetischen Diktaten (leer, teilweise mit Verneinung/Unsicherheit, lang, zentrale «Nicht genannt»-Vorlage): tests/clinic/test_ux_handy_a3_compare.py und clinic-spec/evidence/ux-handy-a3/. Staging (Stand 04.12.2026): App-Image main-83c11132c enthält die Anzeige-Commits; keine Rollen- oder Geräteabnahme auf diesem Stand. Offen: M6 auf echtem iPhone."
     },
     {
       "id": "UX-HANDY-A4",

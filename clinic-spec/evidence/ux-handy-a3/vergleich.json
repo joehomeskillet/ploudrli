@@ -1,0 +1,67 @@
+{
+  "id": "UX-HANDY-A3",
+  "title": "Vergleich wirksame Vorlage, Transkriptrevision und Zusammenfassung",
+  "synthetic_only": true,
+  "patient_data": false,
+  "iphone_m6": "open",
+  "display_decision": "Owner 04.12.2026 / CC-05e / DD-17: leere Rubriken als «In der Quelle nicht genannt»; kein eigener Zustand «kurze Quelle».",
+  "tests": [
+    "tests/clinic/test_ux_handy_a3_compare.py",
+    "static/js/clinic/dictation-summary-ui.test.js",
+    "tests/clinic/test_summary_placeholder_storage.py"
+  ],
+  "cases": [
+    {
+      "case": "empty",
+      "recording_type": "sitzung",
+      "effective_template": "shipped SUMMARY_TEMPLATES['sitzung'] (omits empty sections)",
+      "effective_template_sha256": "e616a725db2130f7f2341046a96a7f22e20a13c6a6a5327c7287f80dd8f7de1e",
+      "transcript_sha256": "3d020ff17ba161ed7f4364ebd3748b1aac9cfae60bbaf6e820afeb75cdd057f2",
+      "transcript_preview": "Synthetische Sitzung ohne inhaltliche Angaben. Es wurde nichts zu Teilnehmenden, Themen oder Beschlüssen gesagt.",
+      "summary_sha256": "6d671699225f383f8c30baeffd02f3ea397986fb3f5296e8da8c1691ce74bab9",
+      "summary_preview": "### Teilnehmende\\nNicht genannt … (alle sieben Rubriken)",
+      "prompt_contains_template_and_transcript": true,
+      "stored_summary_keeps_nicht_genannt": true,
+      "display_ui_absent_from_store": true,
+      "audio_and_transcript_unchanged": true
+    },
+    {
+      "case": "partial",
+      "recording_type": "sitzung",
+      "effective_template_sha256": "e616a725db2130f7f2341046a96a7f22e20a13c6a6a5327c7287f80dd8f7de1e",
+      "transcript_sha256": "df74ad3fdc435007a4143b20b56455babf665e4624d78446b6f281c472edca81",
+      "transcript_preview": "Synthetische Teilsitzung. Thema Alkoholentzug. Der Patient verneint Suizidgedanken. Nächster Termin unklar.",
+      "summary_sha256": "ec6679edb003c996bd76f35a793b6de20529602457da90cad57f9deb6b8e967f",
+      "kept_in_store": [
+        "Alkoholentzug",
+        "keine Suizidgedanken",
+        "unklar",
+        "fraglich"
+      ],
+      "display_keeps_negation_and_uncertainty": true,
+      "display_collapses_empty_rubrics_only": true,
+      "audio_and_transcript_unchanged": true
+    },
+    {
+      "case": "long",
+      "recording_type": "sitzung",
+      "effective_template_sha256": "e616a725db2130f7f2341046a96a7f22e20a13c6a6a5327c7287f80dd8f7de1e",
+      "transcript_sha256": "ba9c8de15b2024f6f0a08a9a3f793db51860534cd88b180c08c7ecde99245e00",
+      "summary_sha256": "ac4c6a874be9e67704074d702ac09404f887c07c9e98213282745eb9be35e944",
+      "kept_in_store": [
+        "Der Verlauf wurde ausführlich besprochen."
+      ],
+      "display_keeps_long_rubric_in_full": true,
+      "audio_and_transcript_unchanged": true
+    },
+    {
+      "case": "empty_with_central_nicht_genannt_template",
+      "recording_type": "sitzung",
+      "effective_template_sha256": "9f97abf909eaed8ed17059e13baeaee2dc8067bf75be7e790fceccfe8b1b45c0",
+      "transcript_sha256": "3d020ff17ba161ed7f4364ebd3748b1aac9cfae60bbaf6e820afeb75cdd057f2",
+      "summary_sha256": "6d671699225f383f8c30baeffd02f3ea397986fb3f5296e8da8c1691ce74bab9",
+      "note": "Zentrale Vorlage verlangt «Nicht genannt»; Anzeige bleibt getrennt vom Speicher und vom Word-Download.",
+      "audio_and_transcript_unchanged": true
+    }
+  ]
+}
