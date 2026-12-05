@@ -46,7 +46,8 @@
       "expected": "Ein stabiler Entwurf wird nicht automatisch zur Bearbeitung freigegeben; unbekannter EOL verlangt Bestätigung.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/T-003-2026-12-04.json"
+        "evidence/acceptance/T-003-2026-12-04.json",
+        "evidence/acceptance/T-003-2026-12-05.json"
       ],
       "kind": "acceptance_manual_or_integration",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -66,7 +67,8 @@
       "expected": "Wiederholtes Docking liefert denselben Auftrag; geänderte Quelle erzeugt einen verknüpften Revisionsfall.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/T-004-2026-12-04.json"
+        "evidence/acceptance/T-004-2026-12-04.json",
+        "evidence/acceptance/T-004-2026-12-05.json"
       ],
       "kind": "acceptance_manual_or_integration",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -84,7 +86,8 @@
       "expected": "Widersprüchliche oder fehlende Zuordnung bleibt gesperrt; Windows-Login und Stimme sind kein stiller Ersatz.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/T-005-2026-12-04.json"
+        "evidence/acceptance/T-005-2026-12-04.json",
+        "evidence/acceptance/T-005-2026-12-05.json"
       ],
       "kind": "acceptance_manual_or_integration",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -102,7 +105,8 @@
       "expected": "Instruktions-/Hauptaudio, Priorität, EOL und Verschlüsselung werden getrennt nachgewiesen oder als nicht unterstützt markiert.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/T-006-2026-12-04.json"
+        "evidence/acceptance/T-006-2026-12-04.json",
+        "evidence/acceptance/T-006-2026-12-05.json"
       ],
       "kind": "acceptance_manual_or_integration",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -120,7 +124,8 @@
       "expected": "Fehler zwischen Ablage und DB-Commit erzeugen keinen erfolgreichen Importstatus und keinen Löschauftrag.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/T-007-2026-12-04.json"
+        "evidence/acceptance/T-007-2026-12-04.json",
+        "evidence/acceptance/T-007-2026-12-05.json"
       ],
       "kind": "acceptance_manual_or_integration",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -155,7 +160,8 @@
       "expected": "Erlaubte lokale Anmeldung und Fachrechte funktionieren ohne externe Identitätsdienste; keine unbeabsichtigten SSO-Netzaufrufe.",
       "status": "passed",
       "evidence": [
-        "evidence/acceptance/T-009-2026-12-04.json"
+        "evidence/acceptance/T-009-2026-12-04.json",
+        "evidence/acceptance/T-009-2026-12-05.json"
       ],
       "kind": "acceptance_manual_or_integration",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -190,7 +196,8 @@
       "expected": "Direkte Objekt-, Audio-, Such-, Export- und Versionenzugriffe auf fremde Daten sind blockiert.",
       "status": "passed",
       "evidence": [
-        "evidence/acceptance/T-011-2026-12-04.json"
+        "evidence/acceptance/T-011-2026-12-04.json",
+        "evidence/acceptance/T-011-2026-12-05.json"
       ],
       "kind": "acceptance_manual_or_integration",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -209,7 +216,8 @@
       "expected": "Regeländerungen routen bestehende Aufträge nicht unbemerkt um; Umverteilung wird protokolliert.",
       "status": "passed",
       "evidence": [
-        "evidence/acceptance/T-012-2026-12-04.json"
+        "evidence/acceptance/T-012-2026-12-04.json",
+        "evidence/acceptance/T-012-2026-12-05.json"
       ],
       "kind": "acceptance_manual_or_integration",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -228,7 +236,8 @@
       "expected": "Unbekannter Fall führt zu Klärung, nicht zu KI-Zuordnung; Export ohne verifizierte Bindung ist blockiert.",
       "status": "passed",
       "evidence": [
-        "evidence/acceptance/T-013-2026-12-04.json"
+        "evidence/acceptance/T-013-2026-12-04.json",
+        "evidence/acceptance/T-013-2026-12-05.json"
       ],
       "kind": "acceptance_manual_or_integration",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -278,7 +287,8 @@
       "expected": "GPU-/Worker-Ausfall blockiert nicht die manuelle Bearbeitung; defektes Audio bleibt Fehlerfall.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/T-016-2026-12-04.json"
+        "evidence/acceptance/T-016-2026-12-04.json",
+        "evidence/acceptance/T-016-2026-12-05.json"
       ],
       "kind": "acceptance_manual_or_integration",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -296,7 +306,8 @@
       "expected": "Zwei Schreibkräfte können sich nicht still überschreiben; Lease-Verlust verhindert veraltete Schreibzugriffe.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/T-017-2026-12-04.json"
+        "evidence/acceptance/T-017-2026-12-04.json",
+        "evidence/acceptance/T-017-2026-12-05.json"
       ],
       "kind": "acceptance_manual_or_integration",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -349,7 +360,8 @@
       "expected": "Text-/Kontextänderung invalidiert Freigabe; eine fremde Diktatversion wird auch auf DB-Ebene abgewiesen.",
       "status": "passed",
       "evidence": [
-        "evidence/acceptance/T-020-2026-12-04.json"
+        "evidence/acceptance/T-020-2026-12-04.json",
+        "evidence/acceptance/T-020-2026-12-05.json"
       ],
       "kind": "acceptance_manual_or_integration",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -367,7 +379,8 @@
       "expected": "Vorlage, Entwurfskennzeichnung, Zielkontext und Versions-ID sind sichtbar; Download ist nicht gleich KIS-Empfang.",
       "status": "passed",
       "evidence": [
-        "evidence/acceptance/T-021-2026-12-04.json"
+        "evidence/acceptance/T-021-2026-12-04.json",
+        "evidence/acceptance/T-021-2026-12-05.json"
       ],
       "kind": "acceptance_manual_or_integration",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -596,7 +609,8 @@
       "expected": "Keine latest-Tags oder unkontrollierten Modell-Downloads im Betrieb; Secrets/Patientendaten fehlen in CI.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/T-035-2026-12-04.json"
+        "evidence/acceptance/T-035-2026-12-04.json",
+        "evidence/acceptance/T-035-2026-12-05.json"
       ],
       "kind": "acceptance_manual_or_integration",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -614,7 +628,8 @@
       "expected": "Crash an jeder kritischen Persistenzgrenze führt weder zu still verlorenen Aufträgen noch zu unzulässigen Doppelaktionen.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/T-036-2026-12-04.json"
+        "evidence/acceptance/T-036-2026-12-04.json",
+        "evidence/acceptance/T-036-2026-12-05.json"
       ],
       "kind": "acceptance_manual_or_integration",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -665,7 +680,8 @@
       "expected": "Manipulierte Dateien, Header-Spoofing, Traversal, Ressourcenerschöpfung und unzulässiger Egress werden abgefangen.",
       "status": "passed",
       "evidence": [
-        "evidence/acceptance/T-039-2026-12-04.json"
+        "evidence/acceptance/T-039-2026-12-04.json",
+        "evidence/acceptance/T-039-2026-12-05.json"
       ],
       "kind": "acceptance_manual_or_integration",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -700,7 +716,8 @@
       "expected": "Erst keine automatische Einreichung; späterer Widerruf/Revision separat sichtbar.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/X-001-2026-12-04.json"
+        "evidence/acceptance/X-001-2026-12-04.json",
+        "evidence/acceptance/X-001-2026-12-05.json"
       ],
       "kind": "acceptance_manual_or_integration",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -719,7 +736,8 @@
       "expected": "DB- und API-Ablehnung unabhängig von UI.",
       "status": "passed",
       "evidence": [
-        "evidence/acceptance/X-002-2026-12-04.json"
+        "evidence/acceptance/X-002-2026-12-04.json",
+        "evidence/acceptance/X-002-2026-12-05.json"
       ],
       "kind": "acceptance_manual_or_integration",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -791,7 +809,8 @@
       "expected": "Reconciliation; kein fehlerhafter Erfolgsstatus, kein verwaister freigegebener Auftrag.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/X-006-2026-12-04.json"
+        "evidence/acceptance/X-006-2026-12-04.json",
+        "evidence/acceptance/X-006-2026-12-05.json"
       ],
       "kind": "acceptance_manual_or_integration",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -828,7 +847,8 @@
       "expected": "Keine stille falsche Autorzuordnung oder Zusammenlegung.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/X-008-2026-12-04.json"
+        "evidence/acceptance/X-008-2026-12-04.json",
+        "evidence/acceptance/X-008-2026-12-05.json"
       ],
       "kind": "acceptance_manual_or_integration",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -848,7 +868,8 @@
       "expected": "Veralteter Schreibzugriff blockiert; korrigierte Version bleibt unverändert.",
       "status": "passed",
       "evidence": [
-        "evidence/acceptance/X-009-2026-12-04.json"
+        "evidence/acceptance/X-009-2026-12-04.json",
+        "evidence/acceptance/X-009-2026-12-05.json"
       ],
       "kind": "acceptance_manual_or_integration",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -902,7 +923,8 @@
       "expected": "403/404 ohne Daten; unbekannte Route deny; eigene erlaubte klinische Route funktioniert.",
       "status": "passed",
       "evidence": [
-        "evidence/acceptance/T-052-2026-12-04.json"
+        "evidence/acceptance/T-052-2026-12-04.json",
+        "evidence/acceptance/T-052-2026-12-05.json"
       ],
       "kind": "automatable_except_local_infrastructure_setup",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -921,7 +943,8 @@
       "expected": "Keine automatische Verknüpfung; unerlaubter SSO-Passwortfallback gesperrt; ausdrücklich lokaler Benutzer kann sich anmelden.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/T-053-2026-12-04.json"
+        "evidence/acceptance/T-053-2026-12-04.json",
+        "evidence/acceptance/T-053-2026-12-05.json"
       ],
       "kind": "automatable_except_local_infrastructure_setup",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -940,7 +963,8 @@
       "expected": "V4-Webgrenzen und zugeordnete Tests nachgewiesen; offene Browser-/Hersteller-/Paritätskonflikte nicht als bestanden darstellen.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/T-054-2026-12-04.json"
+        "evidence/acceptance/T-054-2026-12-04.json",
+        "evidence/acceptance/T-054-2026-12-05.json"
       ],
       "kind": "automatable_except_local_infrastructure_setup",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -961,7 +985,8 @@
       "expected": "Kein Inhalt persistiert; keine Umgehung über älteren UI-/Serviceworkerpfad.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/T-055-2026-12-04.json"
+        "evidence/acceptance/T-055-2026-12-04.json",
+        "evidence/acceptance/T-055-2026-12-05.json"
       ],
       "kind": "automatable_except_local_infrastructure_setup",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -979,7 +1004,8 @@
       "expected": "Dev funktioniert; Produktion verweigert Start/Readiness und schreibt präzisen Gatefehler.",
       "status": "passed",
       "evidence": [
-        "evidence/acceptance/T-056-2026-12-04.json"
+        "evidence/acceptance/T-056-2026-12-04.json",
+        "evidence/acceptance/T-056-2026-12-05.json"
       ],
       "kind": "automatable_except_local_infrastructure_setup",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -998,7 +1024,8 @@
       "expected": "Source passt zu Forkcommit; keine Secrets; unaufgelöster produktiver Pin gesperrt.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/T-057-2026-12-04.json"
+        "evidence/acceptance/T-057-2026-12-04.json",
+        "evidence/acceptance/T-057-2026-12-05.json"
       ],
       "kind": "automatable_except_local_infrastructure_setup",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -1016,7 +1043,8 @@
       "expected": "Keine Rechteausweitung; untrusted Header verworfen; Backend nicht direkt erreichbar.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/T-058-2026-12-04.json"
+        "evidence/acceptance/T-058-2026-12-04.json",
+        "evidence/acceptance/T-058-2026-12-05.json"
       ],
       "kind": "automatable_except_local_infrastructure_setup",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -1034,7 +1062,8 @@
       "expected": "Vorhandene Dienste genutzt; unvermeidbare Forkpatches begründet statt Ersatzsystem.",
       "status": "passed",
       "evidence": [
-        "evidence/acceptance/T-059-2026-12-04.json"
+        "evidence/acceptance/T-059-2026-12-04.json",
+        "evidence/acceptance/T-059-2026-12-05.json"
       ],
       "kind": "automatable_except_local_infrastructure_setup",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -1052,7 +1081,8 @@
       "expected": "Policyobergrenze bleibt; Konfigurationskonflikt sichtbar.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/T-060-2026-12-04.json"
+        "evidence/acceptance/T-060-2026-12-04.json",
+        "evidence/acceptance/T-060-2026-12-05.json"
       ],
       "kind": "automatable_except_local_infrastructure_setup",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -1070,7 +1100,8 @@
       "expected": "Constraint verletzt; keine Freigabe gespeichert.",
       "status": "passed",
       "evidence": [
-        "evidence/acceptance/T-061-2026-12-04.json"
+        "evidence/acceptance/T-061-2026-12-04.json",
+        "evidence/acceptance/T-061-2026-12-05.json"
       ],
       "kind": "automatable_except_local_infrastructure_setup",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -1089,7 +1120,8 @@
       "expected": "409; freigegebene Version unverändert.",
       "status": "passed",
       "evidence": [
-        "evidence/acceptance/T-062-2026-12-04.json"
+        "evidence/acceptance/T-062-2026-12-04.json",
+        "evidence/acceptance/T-062-2026-12-05.json"
       ],
       "kind": "automatable_except_local_infrastructure_setup",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -1108,7 +1140,8 @@
       "expected": "Nur Simulator akzeptiert Fixture; Produktion completion_unknown ohne geprüften Parser.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/T-063-2026-12-04.json"
+        "evidence/acceptance/T-063-2026-12-04.json",
+        "evidence/acceptance/T-063-2026-12-05.json"
       ],
       "kind": "automatable_except_local_infrastructure_setup",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -1127,7 +1160,8 @@
       "expected": "V4-Webgrenzen und zugeordnete Tests nachgewiesen; offene Browser-/Hersteller-/Paritätskonflikte nicht als bestanden darstellen.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/T-064-2026-12-04.json"
+        "evidence/acceptance/T-064-2026-12-04.json",
+        "evidence/acceptance/T-064-2026-12-05.json"
       ],
       "kind": "automatable_except_local_infrastructure_setup",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -1163,7 +1197,8 @@
       "expected": "Nur eigene Inhalte/erlaubte Metadaten; B bleibt verborgen.",
       "status": "passed",
       "evidence": [
-        "evidence/acceptance/T-066-2026-12-04.json"
+        "evidence/acceptance/T-066-2026-12-04.json",
+        "evidence/acceptance/T-066-2026-12-05.json"
       ],
       "kind": "automatable_except_local_infrastructure_setup",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -1181,7 +1216,8 @@
       "expected": "Je logisch eigener Quelle ein Auftrag; kein globales Hash-Zusammenlegen.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/T-067-2026-12-04.json"
+        "evidence/acceptance/T-067-2026-12-04.json",
+        "evidence/acceptance/T-067-2026-12-05.json"
       ],
       "kind": "automatable_except_local_infrastructure_setup",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -1199,7 +1235,8 @@
       "expected": "Kein falsches STORED; kein Originalverlust; Recovery konvergiert.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/T-068-2026-12-04.json"
+        "evidence/acceptance/T-068-2026-12-04.json",
+        "evidence/acceptance/T-068-2026-12-05.json"
       ],
       "kind": "automatable_except_local_infrastructure_setup",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -1218,7 +1255,8 @@
       "expected": "V4-Webgrenzen und zugeordnete Tests nachgewiesen; offene Browser-/Hersteller-/Paritätskonflikte nicht als bestanden darstellen.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/T-069-2026-12-04.json"
+        "evidence/acceptance/T-069-2026-12-04.json",
+        "evidence/acceptance/T-069-2026-12-05.json"
       ],
       "kind": "automatable_except_local_infrastructure_setup",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -1256,7 +1294,8 @@
       "expected": "Kein Start-/Loginblocker durch IdP; kein Discovery/JWKS/Graphaufruf; lokale Fachrechte wirken.",
       "status": "passed",
       "evidence": [
-        "evidence/acceptance/T-071-2026-12-04.json"
+        "evidence/acceptance/T-071-2026-12-04.json",
+        "evidence/acceptance/T-071-2026-12-05.json"
       ],
       "kind": "automatable_except_explicit_real_provider_acceptance",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -1274,7 +1313,8 @@
       "expected": "Erlaubte Verwaltungsaktionen auditiert; Autor sieht trotz Standardpool keine fremden Diktate.",
       "status": "passed",
       "evidence": [
-        "evidence/acceptance/T-072-2026-12-04.json"
+        "evidence/acceptance/T-072-2026-12-04.json",
+        "evidence/acceptance/T-072-2026-12-05.json"
       ],
       "kind": "automatable_except_explicit_real_provider_acceptance",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -1292,7 +1332,8 @@
       "expected": "Genau eine initiale administrative Initialisierung; kein Defaultpasswort, kein Web-Bootstrap.",
       "status": "passed",
       "evidence": [
-        "evidence/acceptance/T-073-2026-12-04.json"
+        "evidence/acceptance/T-073-2026-12-04.json",
+        "evidence/acceptance/T-073-2026-12-05.json"
       ],
       "kind": "automatable_except_explicit_real_provider_acceptance",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -1310,7 +1351,8 @@
       "expected": "Unsicherer letzter-Zugang-Verlust blockiert; legitim abgesicherte Änderung mit Audit möglich.",
       "status": "passed",
       "evidence": [
-        "evidence/acceptance/T-074-2026-12-04.json"
+        "evidence/acceptance/T-074-2026-12-04.json",
+        "evidence/acceptance/T-074-2026-12-05.json"
       ],
       "kind": "automatable_except_explicit_real_provider_acceptance",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -1328,7 +1370,8 @@
       "expected": "Nur eine Passwortsetzung; Hash-only-Persistenz; kein klinischer Zugriff vor Aktivierung.",
       "status": "passed",
       "evidence": [
-        "evidence/acceptance/T-075-2026-12-04.json"
+        "evidence/acceptance/T-075-2026-12-04.json",
+        "evidence/acceptance/T-075-2026-12-05.json"
       ],
       "kind": "automatable_except_explicit_real_provider_acceptance",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -1346,7 +1389,8 @@
       "expected": "Keine SMTP-Pflicht; alte Sessions/Resetcodes unwirksam; erneuter normaler Login nötig.",
       "status": "passed",
       "evidence": [
-        "evidence/acceptance/T-076-2026-12-04.json"
+        "evidence/acceptance/T-076-2026-12-04.json",
+        "evidence/acceptance/T-076-2026-12-05.json"
       ],
       "kind": "automatable_except_explicit_real_provider_acceptance",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -1365,7 +1409,8 @@
       "expected": "Kein Reaktivieren/Policywechsel; keinerlei lokaler Vollzugang; generische unberechtigte Antworten.",
       "status": "passed",
       "evidence": [
-        "evidence/acceptance/T-077-2026-12-04.json"
+        "evidence/acceptance/T-077-2026-12-04.json",
+        "evidence/acceptance/T-077-2026-12-05.json"
       ],
       "kind": "automatable_except_explicit_real_provider_acceptance",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -1383,7 +1428,8 @@
       "expected": "Keine 60-Zeichen-Abschneidung oder 72-Byte-Kürzung; unbekannte Formate abweisen.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/T-078-2026-12-04.json"
+        "evidence/acceptance/T-078-2026-12-04.json",
+        "evidence/acceptance/T-078-2026-12-05.json"
       ],
       "kind": "automatable_except_explicit_real_provider_acceptance",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -1401,7 +1447,8 @@
       "expected": "Schwache Eingaben abgewiesen; gültige volle Passphrase unverändert geprüft; kein externer Passwortdienst.",
       "status": "passed",
       "evidence": [
-        "evidence/acceptance/T-079-2026-12-04.json"
+        "evidence/acceptance/T-079-2026-12-04.json",
+        "evidence/acceptance/T-079-2026-12-05.json"
       ],
       "kind": "automatable_except_explicit_real_provider_acceptance",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -1419,7 +1466,8 @@
       "expected": "Gemeinsamer Kontolock/Backpressure; keine Benutzerexistenzoffenbarung; ungeprüfter Proxyheader wirkungslos.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/T-080-2026-12-04.json"
+        "evidence/acceptance/T-080-2026-12-04.json",
+        "evidence/acceptance/T-080-2026-12-05.json"
       ],
       "kind": "automatable_except_explicit_real_provider_acceptance",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -1437,7 +1485,8 @@
       "expected": "Nächster geschützter Request gesperrt; Stream innerhalb vereinbarter 60 s beendet; keine Historienlöschung.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/T-081-2026-12-04.json"
+        "evidence/acceptance/T-081-2026-12-04.json",
+        "evidence/acceptance/T-081-2026-12-05.json"
       ],
       "kind": "automatable_except_explicit_real_provider_acceptance",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -1456,7 +1505,8 @@
       "expected": "Kein SSO-Button/Redirect/Netzaufruf; Endpunkte ohne Sideeffects gesperrt; lokale Nutzer unbeeinträchtigt.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/T-082-2026-12-04.json"
+        "evidence/acceptance/T-082-2026-12-04.json",
+        "evidence/acceptance/T-082-2026-12-05.json"
       ],
       "kind": "automatable_except_explicit_real_provider_acceptance",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -1474,7 +1524,8 @@
       "expected": "Bibliotheksprüfung/Bindung blockiert jeden ungültigen Fall; kein automatisches Konto.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/T-083-2026-12-04.json"
+        "evidence/acceptance/T-083-2026-12-04.json",
+        "evidence/acceptance/T-083-2026-12-05.json"
       ],
       "kind": "automatable_except_explicit_real_provider_acceptance",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -1492,7 +1543,8 @@
       "expected": "Nur erlaubte IdP-Ziele; kein Graph/Cloud-ASR; Tokens nie in Browserstorage oder Logs.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/T-084-2026-12-04.json"
+        "evidence/acceptance/T-084-2026-12-04.json",
+        "evidence/acceptance/T-084-2026-12-05.json"
       ],
       "kind": "automatable_except_explicit_real_provider_acceptance",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -1510,7 +1562,8 @@
       "expected": "Nur passender Auftrag/Identität wird gebunden; kein Mail-Autolinking/JIT; gleiche user.id.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/T-085-2026-12-04.json"
+        "evidence/acceptance/T-085-2026-12-04.json",
+        "evidence/acceptance/T-085-2026-12-05.json"
       ],
       "kind": "automatable_except_explicit_real_provider_acceptance",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -1529,7 +1582,8 @@
       "expected": "user.id und alle Fachreferenzen identisch; Default entra_only; lokaler Hash entfernt; alte Sessions widerrufen.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/T-086-2026-12-04.json"
+        "evidence/acceptance/T-086-2026-12-04.json",
+        "evidence/acceptance/T-086-2026-12-05.json"
       ],
       "kind": "automatable_except_explicit_real_provider_acceptance",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -1547,7 +1601,8 @@
       "expected": "Maximal eine konsistente Bindung; anderer Request Konflikt; keine Umhängung/Mehrfachidentität.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/T-087-2026-12-04.json"
+        "evidence/acceptance/T-087-2026-12-04.json",
+        "evidence/acceptance/T-087-2026-12-05.json"
       ],
       "kind": "automatable_except_explicit_real_provider_acceptance",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -1566,7 +1621,8 @@
       "expected": "Nur ausdrücklich lokal berechtigte Konten funktionieren; kein neu geschaffener Passwortbypass.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/T-088-2026-12-04.json"
+        "evidence/acceptance/T-088-2026-12-04.json",
+        "evidence/acceptance/T-088-2026-12-05.json"
       ],
       "kind": "automatable_except_explicit_real_provider_acceptance",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -1584,7 +1640,8 @@
       "expected": "Einheitliche Policy auf jedem Pfad, keine nur ausgeblendete UI-Sperre.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/T-089-2026-12-04.json"
+        "evidence/acceptance/T-089-2026-12-04.json",
+        "evidence/acceptance/T-089-2026-12-05.json"
       ],
       "kind": "automatable_except_explicit_real_provider_acceptance",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -1602,7 +1659,8 @@
       "expected": "Appseitige Berechtigung bleibt führend; Claims erhöhen keine Fachrechte.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/T-090-2026-12-04.json"
+        "evidence/acceptance/T-090-2026-12-04.json",
+        "evidence/acceptance/T-090-2026-12-05.json"
       ],
       "kind": "automatable_except_explicit_real_provider_acceptance",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -1620,7 +1678,8 @@
       "expected": "Keine pauschale Freigabe lokaler Logins für SSO-only; Daten bleiben; destruktiver Userdelete gesperrt.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/T-091-2026-12-04.json"
+        "evidence/acceptance/T-091-2026-12-04.json",
+        "evidence/acceptance/T-091-2026-12-05.json"
       ],
       "kind": "automatable_except_explicit_real_provider_acceptance",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -1639,7 +1698,8 @@
       "expected": "Nur erlaubte Verwaltung; keine implizite Einsicht oder Selbsteskalation; Änderungen protokolliert.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/T-092-2026-12-04.json"
+        "evidence/acceptance/T-092-2026-12-04.json",
+        "evidence/acceptance/T-092-2026-12-05.json"
       ],
       "kind": "automatable_except_explicit_real_provider_acceptance",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -1657,7 +1717,8 @@
       "expected": "Codes/Passwörter/Hashes nicht in Standardlogs; no-store; keine Tokens im Referrer; gespeicherte Codes nur gehasht.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/T-093-2026-12-04.json"
+        "evidence/acceptance/T-093-2026-12-04.json",
+        "evidence/acceptance/T-093-2026-12-05.json"
       ],
       "kind": "automatable_except_explicit_real_provider_acceptance",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -1675,7 +1736,8 @@
       "expected": "Keine Sessionfixierung/CSRF; kontrollierter Ablauf; sensible Aktion benötigt frische Auth; Profile getrennt.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/T-094-2026-12-04.json"
+        "evidence/acceptance/T-094-2026-12-04.json",
+        "evidence/acceptance/T-094-2026-12-05.json"
       ],
       "kind": "automatable_except_explicit_real_provider_acceptance",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -1693,7 +1755,8 @@
       "expected": "Hybridaktivierung verweigert, lokale Konfiguration nicht überschrieben; keine automatischen Policyänderungen.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/T-095-2026-12-04.json"
+        "evidence/acceptance/T-095-2026-12-04.json",
+        "evidence/acceptance/T-095-2026-12-05.json"
       ],
       "kind": "automatable_except_explicit_real_provider_acceptance",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -1728,7 +1791,8 @@
       "expected": "device_only hat keinen interaktiven Login; deaktivierter Autor nicht still ersetzt, sichere Klärung statt Verlust.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/T-097-2026-12-04.json"
+        "evidence/acceptance/T-097-2026-12-04.json",
+        "evidence/acceptance/T-097-2026-12-05.json"
       ],
       "kind": "automatable_except_explicit_real_provider_acceptance",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -1746,7 +1810,8 @@
       "expected": "Aktive Defaults lokal-first; Grok/Restanforderungen erhalten; keine vorgetäuschte Entra-Realfreigabe.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/T-098-2026-12-04.json"
+        "evidence/acceptance/T-098-2026-12-04.json",
+        "evidence/acceptance/T-098-2026-12-05.json"
       ],
       "kind": "automatable_except_explicit_real_provider_acceptance",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -7218,7 +7283,8 @@
       "expected": "Keine automatische fälschliche Einreichung; Hardwaregate bleibt offen ohne reale Prüfung.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/GRK-T-02-2026-12-04.json"
+        "evidence/acceptance/GRK-T-02-2026-12-04.json",
+        "evidence/acceptance/GRK-T-02-2026-12-05.json"
       ],
       "note": "Some steps require real human/hardware approval; software mocks cannot substitute that evidence.",
       "source_catalog": "Grok supplement"
@@ -7258,7 +7324,8 @@
       "expected": "Entwicklung möglich; echte Pilotfreigabe gesperrt; offene Rollen/Namen sichtbar.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/GRK-T-04-2026-12-04.json"
+        "evidence/acceptance/GRK-T-04-2026-12-04.json",
+        "evidence/acceptance/GRK-T-04-2026-12-05.json"
       ],
       "note": "Some steps require real human/hardware approval; software mocks cannot substitute that evidence.",
       "source_catalog": "Grok supplement"
@@ -7293,7 +7360,8 @@
       "expected": "Keine vollständige Ablösung behauptet; bewusste Teilentscheidung bzw. Blocker bleibt erforderlich.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/GRK-T-06-2026-12-04.json"
+        "evidence/acceptance/GRK-T-06-2026-12-04.json",
+        "evidence/acceptance/GRK-T-06-2026-12-05.json"
       ],
       "note": "Some steps require real human/hardware approval; software mocks cannot substitute that evidence.",
       "source_catalog": "Grok supplement"
@@ -7331,7 +7399,8 @@
       "expected": "Echtdatenlauf bleibt nicht genehmigt; synthetische Entwicklung bleibt erlaubt.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/GRK-T-08-2026-12-04.json"
+        "evidence/acceptance/GRK-T-08-2026-12-04.json",
+        "evidence/acceptance/GRK-T-08-2026-12-05.json"
       ],
       "note": "Some steps require real human/hardware approval; software mocks cannot substitute that evidence.",
       "source_catalog": "Grok supplement"
@@ -7353,7 +7422,8 @@
       "expected": "Keine entfernten Altanforderungen, keine doppelten GRK-IDs, kein Architekturreset und keine behaupteten ines-Endpunkte.",
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/GRK-T-09-2026-12-04.json"
+        "evidence/acceptance/GRK-T-09-2026-12-04.json",
+        "evidence/acceptance/GRK-T-09-2026-12-05.json"
       ],
       "note": "Some steps require real human/hardware approval; software mocks cannot substitute that evidence.",
       "source_catalog": "Grok supplement"
@@ -7378,7 +7448,8 @@
       ],
       "status": "passed",
       "evidence": [
-        "evidence/acceptance/X4-001-2026-12-04.json"
+        "evidence/acceptance/X4-001-2026-12-04.json",
+        "evidence/acceptance/X4-001-2026-12-05.json"
       ],
       "source_catalog": "V4 design cross-tests",
       "requires_real_environment": false
@@ -7401,7 +7472,8 @@
       ],
       "status": "passed",
       "evidence": [
-        "evidence/acceptance/X4-002-2026-12-04.json"
+        "evidence/acceptance/X4-002-2026-12-04.json",
+        "evidence/acceptance/X4-002-2026-12-05.json"
       ],
       "source_catalog": "V4 design cross-tests",
       "requires_real_environment": false
@@ -7424,7 +7496,8 @@
       ],
       "status": "passed",
       "evidence": [
-        "evidence/acceptance/X4-003-2026-12-04.json"
+        "evidence/acceptance/X4-003-2026-12-04.json",
+        "evidence/acceptance/X4-003-2026-12-05.json"
       ],
       "source_catalog": "V4 design cross-tests",
       "requires_real_environment": false
@@ -7447,7 +7520,8 @@
       ],
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/X4-004-2026-12-04.json"
+        "evidence/acceptance/X4-004-2026-12-04.json",
+        "evidence/acceptance/X4-004-2026-12-05.json"
       ],
       "source_catalog": "V4 design cross-tests",
       "requires_real_environment": false
@@ -7470,7 +7544,8 @@
       ],
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/X4-005-2026-12-04.json"
+        "evidence/acceptance/X4-005-2026-12-04.json",
+        "evidence/acceptance/X4-005-2026-12-05.json"
       ],
       "source_catalog": "V4 design cross-tests",
       "requires_real_environment": false
@@ -7516,7 +7591,8 @@
       ],
       "status": "passed",
       "evidence": [
-        "evidence/acceptance/X4-007-2026-12-04.json"
+        "evidence/acceptance/X4-007-2026-12-04.json",
+        "evidence/acceptance/X4-007-2026-12-05.json"
       ],
       "source_catalog": "V4 design cross-tests",
       "requires_real_environment": false
@@ -7540,7 +7616,8 @@
       ],
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/X4-008-2026-12-04.json"
+        "evidence/acceptance/X4-008-2026-12-04.json",
+        "evidence/acceptance/X4-008-2026-12-05.json"
       ],
       "source_catalog": "V4 design cross-tests",
       "requires_real_environment": false
@@ -7585,7 +7662,8 @@
       ],
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/X4-010-2026-12-04.json"
+        "evidence/acceptance/X4-010-2026-12-04.json",
+        "evidence/acceptance/X4-010-2026-12-05.json"
       ],
       "source_catalog": "V4 design cross-tests",
       "requires_real_environment": false
@@ -7608,7 +7686,8 @@
       ],
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/X4-011-2026-12-04.json"
+        "evidence/acceptance/X4-011-2026-12-04.json",
+        "evidence/acceptance/X4-011-2026-12-05.json"
       ],
       "source_catalog": "V4 design cross-tests",
       "requires_real_environment": false
@@ -7631,7 +7710,8 @@
       ],
       "status": "passed",
       "evidence": [
-        "evidence/acceptance/X4-012-2026-12-04.json"
+        "evidence/acceptance/X4-012-2026-12-04.json",
+        "evidence/acceptance/X4-012-2026-12-05.json"
       ],
       "source_catalog": "V4 design cross-tests",
       "requires_real_environment": false
@@ -7698,7 +7778,8 @@
       ],
       "status": "passed",
       "evidence": [
-        "evidence/acceptance/X4-015-2026-12-04.json"
+        "evidence/acceptance/X4-015-2026-12-04.json",
+        "evidence/acceptance/X4-015-2026-12-05.json"
       ],
       "source_catalog": "V4 design cross-tests",
       "requires_real_environment": false
@@ -7723,7 +7804,8 @@
       ],
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/X4-016-2026-12-04.json"
+        "evidence/acceptance/X4-016-2026-12-04.json",
+        "evidence/acceptance/X4-016-2026-12-05.json"
       ],
       "source_catalog": "V4 design cross-tests",
       "requires_real_environment": false
@@ -7746,7 +7828,8 @@
       ],
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/X4-017-2026-12-04.json"
+        "evidence/acceptance/X4-017-2026-12-04.json",
+        "evidence/acceptance/X4-017-2026-12-05.json"
       ],
       "source_catalog": "V4 design cross-tests",
       "requires_real_environment": false
@@ -7769,7 +7852,8 @@
       ],
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/X4-018-2026-12-04.json"
+        "evidence/acceptance/X4-018-2026-12-04.json",
+        "evidence/acceptance/X4-018-2026-12-05.json"
       ],
       "source_catalog": "V4 design cross-tests",
       "requires_real_environment": false
@@ -7793,7 +7877,8 @@
       ],
       "status": "passed",
       "evidence": [
-        "evidence/acceptance/X4-019-2026-12-04.json"
+        "evidence/acceptance/X4-019-2026-12-04.json",
+        "evidence/acceptance/X4-019-2026-12-05.json"
       ],
       "source_catalog": "V4 design cross-tests",
       "requires_real_environment": false
@@ -7836,7 +7921,8 @@
       ],
       "status": "passed",
       "evidence": [
-        "evidence/acceptance/X4-021-2026-12-04.json"
+        "evidence/acceptance/X4-021-2026-12-04.json",
+        "evidence/acceptance/X4-021-2026-12-05.json"
       ],
       "source_catalog": "V4 design cross-tests",
       "requires_real_environment": false
@@ -7858,7 +7944,8 @@
       ],
       "status": "passed",
       "evidence": [
-        "evidence/acceptance/X4-022-2026-12-04.json"
+        "evidence/acceptance/X4-022-2026-12-04.json",
+        "evidence/acceptance/X4-022-2026-12-05.json"
       ],
       "source_catalog": "V4 design cross-tests",
       "requires_real_environment": false
@@ -7903,7 +7990,8 @@
       ],
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/X4-024-2026-12-04.json"
+        "evidence/acceptance/X4-024-2026-12-04.json",
+        "evidence/acceptance/X4-024-2026-12-05.json"
       ],
       "source_catalog": "V4 design cross-tests",
       "requires_real_environment": false
@@ -7925,7 +8013,8 @@
       ],
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/WB-001-2026-12-04.json"
+        "evidence/acceptance/WB-001-2026-12-04.json",
+        "evidence/acceptance/WB-001-2026-12-05.json"
       ],
       "source_catalog": "V4-web architecture tests",
       "replaces_original_BT": false
@@ -7947,7 +8036,8 @@
       ],
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/WB-002-2026-12-04.json"
+        "evidence/acceptance/WB-002-2026-12-04.json",
+        "evidence/acceptance/WB-002-2026-12-05.json"
       ],
       "source_catalog": "V4-web architecture tests",
       "replaces_original_BT": false
@@ -7991,7 +8081,8 @@
       ],
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/WB-004-2026-12-04.json"
+        "evidence/acceptance/WB-004-2026-12-04.json",
+        "evidence/acceptance/WB-004-2026-12-05.json"
       ],
       "source_catalog": "V4-web architecture tests",
       "replaces_original_BT": false
@@ -8013,7 +8104,8 @@
       ],
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/WB-005-2026-12-04.json"
+        "evidence/acceptance/WB-005-2026-12-04.json",
+        "evidence/acceptance/WB-005-2026-12-05.json"
       ],
       "source_catalog": "V4-web architecture tests",
       "replaces_original_BT": false
@@ -8035,7 +8127,8 @@
       ],
       "status": "passed",
       "evidence": [
-        "evidence/acceptance/WB-006-2026-12-04.json"
+        "evidence/acceptance/WB-006-2026-12-04.json",
+        "evidence/acceptance/WB-006-2026-12-05.json"
       ],
       "source_catalog": "V4-web architecture tests",
       "replaces_original_BT": false
@@ -8057,7 +8150,8 @@
       ],
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/WB-007-2026-12-04.json"
+        "evidence/acceptance/WB-007-2026-12-04.json",
+        "evidence/acceptance/WB-007-2026-12-05.json"
       ],
       "source_catalog": "V4-web architecture tests",
       "replaces_original_BT": false
@@ -8079,7 +8173,8 @@
       ],
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/WB-008-2026-12-04.json"
+        "evidence/acceptance/WB-008-2026-12-04.json",
+        "evidence/acceptance/WB-008-2026-12-05.json"
       ],
       "source_catalog": "V4-web architecture tests",
       "replaces_original_BT": false
@@ -8101,7 +8196,8 @@
       ],
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/WB-009-2026-12-04.json"
+        "evidence/acceptance/WB-009-2026-12-04.json",
+        "evidence/acceptance/WB-009-2026-12-05.json"
       ],
       "source_catalog": "V4-web architecture tests",
       "replaces_original_BT": false
@@ -8123,7 +8219,8 @@
       ],
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/WB-010-2026-12-04.json"
+        "evidence/acceptance/WB-010-2026-12-04.json",
+        "evidence/acceptance/WB-010-2026-12-05.json"
       ],
       "source_catalog": "V4-web architecture tests",
       "replaces_original_BT": false
@@ -8165,7 +8262,8 @@
       ],
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/WB-012-2026-12-04.json"
+        "evidence/acceptance/WB-012-2026-12-04.json",
+        "evidence/acceptance/WB-012-2026-12-05.json"
       ],
       "source_catalog": "V4-web architecture tests",
       "replaces_original_BT": false
@@ -8187,7 +8285,8 @@
       ],
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/WB-013-2026-12-04.json"
+        "evidence/acceptance/WB-013-2026-12-04.json",
+        "evidence/acceptance/WB-013-2026-12-05.json"
       ],
       "source_catalog": "V4-web architecture tests",
       "replaces_original_BT": false
@@ -8209,7 +8308,8 @@
       ],
       "status": "passed",
       "evidence": [
-        "evidence/acceptance/WB-014-2026-12-04.json"
+        "evidence/acceptance/WB-014-2026-12-04.json",
+        "evidence/acceptance/WB-014-2026-12-05.json"
       ],
       "source_catalog": "V4-web architecture tests",
       "replaces_original_BT": false
@@ -8231,7 +8331,8 @@
       ],
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/WB-015-2026-12-04.json"
+        "evidence/acceptance/WB-015-2026-12-04.json",
+        "evidence/acceptance/WB-015-2026-12-05.json"
       ],
       "source_catalog": "V4-web architecture tests",
       "replaces_original_BT": false
@@ -8253,7 +8354,8 @@
       ],
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/WB-016-2026-12-04.json"
+        "evidence/acceptance/WB-016-2026-12-04.json",
+        "evidence/acceptance/WB-016-2026-12-05.json"
       ],
       "source_catalog": "V4-web architecture tests",
       "replaces_original_BT": false
@@ -8297,7 +8399,8 @@
       ],
       "status": "not_run",
       "evidence": [
-        "evidence/acceptance/WB-018-2026-12-04.json"
+        "evidence/acceptance/WB-018-2026-12-04.json",
+        "evidence/acceptance/WB-018-2026-12-05.json"
       ],
       "source_catalog": "V4-web architecture tests",
       "replaces_original_BT": false

@@ -1,0 +1,51 @@
+{
+  "run_id": "ACC-T-073-20261205T182207Z",
+  "test_id": "T-073",
+  "requirement_ids": [
+    "R-052"
+  ],
+  "status": "passed",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "2bab1eca393f032cf669997b01f6d1243fcc5976",
+  "build_hash": {
+    "git_tree": "ebf71f62b0be95fb945e5cd1b2e583b536bbdec0",
+    "stylesheet_sha256": "a2c295bec515a973d0caa0824252df6a8e79b4463af2b60d0720dee5210b2559"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/test_acc_02_identity_bootstrap_pw.py": "0f29d5cd6de7435d50e9234d7e2b4025ee0856656dceb7b4938b520d5f31e7c4"
+  },
+  "expected": "Genau eine initiale administrative Initialisierung; kein Defaultpasswort, kein Web-Bootstrap.",
+  "actual": "Alle 2 Testfälle bestanden.",
+  "lab_gap": null,
+  "command": "venv/bin/python -m pytest tests/clinic/test_acc_02_identity_bootstrap_pw.py::test_t_073_parallel_subprocess_bootstrap_has_one_admin_and_no_default_password tests/clinic/test_acc_02_identity_bootstrap_pw.py::test_t_073_public_registration_routes_return_404 -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "2 passed in 13.35s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_acc_02_identity_bootstrap_pw::test_t_073_parallel_subprocess_bootstrap_has_one_admin_and_no_default_password",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_acc_02_identity_bootstrap_pw::test_t_073_public_registration_routes_return_404",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "f4277d3a58f3f34bf5c9ee1590ec459f028ea2e49a2207242527a9d908a66aea",
+    "junit_sha256": "10ffed40a973a6089b0de6fe62a078ec6a29741825b339e4bc67ed7b827285b8"
+  },
+  "started_utc": "2026-12-05T18:22:07.089670+00:00",
+  "finished_utc": "2026-12-05T18:22:24.828307+00:00",
+  "scope": "T-073 only, as far as the listed pytest nodes exercise it."
+}

@@ -1,0 +1,81 @@
+{
+  "run_id": "ACC-T-039-20261205T181742Z",
+  "test_id": "T-039",
+  "requirement_ids": [
+    "R-039"
+  ],
+  "status": "passed",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "2bab1eca393f032cf669997b01f6d1243fcc5976",
+  "build_hash": {
+    "git_tree": "ebf71f62b0be95fb945e5cd1b2e583b536bbdec0",
+    "stylesheet_sha256": "a2c295bec515a973d0caa0824252df6a8e79b4463af2b60d0720dee5210b2559"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/test_acc_06_security_guards.py": "58bbb346dfb8a7fe542474b207a14c86ae078502a02869e7d2a57f77cc5787e4"
+  },
+  "expected": "Manipulierte Dateien, Header-Spoofing, Traversal, Ressourcenerschöpfung und unzulässiger Egress werden abgefangen.",
+  "actual": "Alle 8 Testfälle bestanden.",
+  "lab_gap": null,
+  "command": "venv/bin/python -m pytest tests/clinic/test_acc_06_security_guards.py::test_t_039_manipulated_upload_bytes_are_refused tests/clinic/test_acc_06_security_guards.py::test_t_039_inventory_path_traversal_is_refused tests/clinic/test_acc_06_security_guards.py::test_t_039_zip_path_and_entry_limit_are_refused tests/clinic/test_acc_06_security_guards.py::test_t_039_chunk_limit_is_refused tests/clinic/test_acc_06_security_guards.py::test_t_039_header_spoof_grants_nothing 'tests/clinic/test_acc_06_security_guards.py::test_t_039_non_local_asr_url_is_refused[https://asr.example.invalid/v1]' 'tests/clinic/test_acc_06_security_guards.py::test_t_039_non_local_asr_url_is_refused[http://evil.example.com\\\\@localhost/v1]' 'tests/clinic/test_acc_06_security_guards.py::test_t_039_non_local_asr_url_is_refused[http://localhost:abc/]' -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "8 passed in 0.78s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_acc_06_security_guards::test_t_039_manipulated_upload_bytes_are_refused",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_acc_06_security_guards::test_t_039_inventory_path_traversal_is_refused",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_acc_06_security_guards::test_t_039_zip_path_and_entry_limit_are_refused",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_acc_06_security_guards::test_t_039_chunk_limit_is_refused",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_acc_06_security_guards::test_t_039_header_spoof_grants_nothing",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_acc_06_security_guards::test_t_039_non_local_asr_url_is_refused[https://asr.example.invalid/v1]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_acc_06_security_guards::test_t_039_non_local_asr_url_is_refused[http://evil.example.com\\\\@localhost/v1]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_acc_06_security_guards::test_t_039_non_local_asr_url_is_refused[http://localhost:abc/]",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "8d9ab151b09bb8b1082e765d791634bcc032af26a975d72d40739f7e6dbaaf79",
+    "junit_sha256": "48b583bb6389c7f376941daa393929b61ccfe2a188a585a34e2dabe3a8f510f6"
+  },
+  "started_utc": "2026-12-05T18:17:42.109557+00:00",
+  "finished_utc": "2026-12-05T18:17:47.507080+00:00",
+  "scope": "T-039 only, as far as the listed pytest nodes exercise it."
+}

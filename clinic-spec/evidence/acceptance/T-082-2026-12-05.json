@@ -1,0 +1,47 @@
+{
+  "run_id": "ACC-T-082-20261205T182349Z",
+  "test_id": "T-082",
+  "requirement_ids": [
+    "R-009",
+    "R-056"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "2bab1eca393f032cf669997b01f6d1243fcc5976",
+  "build_hash": {
+    "git_tree": "ebf71f62b0be95fb945e5cd1b2e583b536bbdec0",
+    "stylesheet_sha256": "a2c295bec515a973d0caa0824252df6a8e79b4463af2b60d0720dee5210b2559"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/test_acc_15_entra_oidc_linking.py": "0631c4cab6e6946e6c038977d9cb6db3183b0e8df18111c1a1ec9f058076d9eb"
+  },
+  "expected": "Kein SSO-Button/Redirect/Netzaufruf; Endpunkte ohne Sideeffects gesperrt; lokale Nutzer unbeeinträchtigt.",
+  "actual": "Softwareteil bestanden, Laborlücke: echter Entra-Tenant",
+  "lab_gap": "echter Entra-Tenant",
+  "command": "venv/bin/python -m pytest tests/clinic/test_acc_15_entra_oidc_linking.py::test_t082_disabled_entra_fails_closed_and_local_login_still_works -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "1 passed in 1.35s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_acc_15_entra_oidc_linking::test_t082_disabled_entra_fails_closed_and_local_login_still_works",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "77867685350b6877d0d59307683c52e13b4367bc73e0ba811df040b46ae5a6c7",
+    "junit_sha256": "18cd676cc9077f1e6bd740aa9a18eccc68360a32d6c3ca2990832bdd5eaf61bd"
+  },
+  "started_utc": "2026-12-05T18:23:49.554307+00:00",
+  "finished_utc": "2026-12-05T18:23:55.438202+00:00",
+  "scope": "T-082 only, as far as the listed pytest nodes exercise it."
+}

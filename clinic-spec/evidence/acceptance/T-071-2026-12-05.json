@@ -1,0 +1,48 @@
+{
+  "run_id": "ACC-T-071-20261205T182132Z",
+  "test_id": "T-071",
+  "requirement_ids": [
+    "R-009",
+    "R-051",
+    "R-062"
+  ],
+  "status": "passed",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "2bab1eca393f032cf669997b01f6d1243fcc5976",
+  "build_hash": {
+    "git_tree": "ebf71f62b0be95fb945e5cd1b2e583b536bbdec0",
+    "stylesheet_sha256": "a2c295bec515a973d0caa0824252df6a8e79b4463af2b60d0720dee5210b2559"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/browser/test_acc_01_local_auth.py": "31d8cbb1ea14823e55f61476dcdbffc161289e466467973fc8215836ccfc5596"
+  },
+  "expected": "Kein Start-/Loginblocker durch IdP; kein Discovery/JWKS/Graphaufruf; lokale Fachrechte wirken.",
+  "actual": "Alle 1 Testfälle bestanden.",
+  "lab_gap": null,
+  "command": "venv/bin/python -m pytest tests/clinic/browser/test_acc_01_local_auth.py::test_t_071_local_pool_release_and_txt_export -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "1 passed in 23.86s",
+    "testcases": [
+      {
+        "test": "tests.clinic.browser.test_acc_01_local_auth::test_t_071_local_pool_release_and_txt_export",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "91386796ec72bdfb614bd28e62f903689b603dc47f22dd002ff4e20a25664e61",
+    "junit_sha256": "5480642132c9c546d90907c742dba35bc4394677057092df40776861457c394a"
+  },
+  "started_utc": "2026-12-05T18:21:32.888920+00:00",
+  "finished_utc": "2026-12-05T18:22:01.102098+00:00",
+  "scope": "T-071 only, as far as the listed pytest nodes exercise it."
+}

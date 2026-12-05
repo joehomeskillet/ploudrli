@@ -1,0 +1,54 @@
+{
+  "run_id": "ACC-X4-015-20261205T183408Z",
+  "test_id": "X4-015",
+  "requirement_ids": [
+    "V4-009",
+    "PAR-EXP-001"
+  ],
+  "status": "passed",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "2bab1eca393f032cf669997b01f6d1243fcc5976",
+  "build_hash": {
+    "git_tree": "ebf71f62b0be95fb945e5cd1b2e583b536bbdec0",
+    "stylesheet_sha256": "a2c295bec515a973d0caa0824252df6a8e79b4463af2b60d0720dee5210b2559"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/browser/test_acc_09_export_integrity.py": "211ae0704f772e643a1285e8d077426ea38110c7f4cab94f207923d35712cf9d"
+  },
+  "expected": [
+    "Unknown-Ziel abgeglichen, kein Dubletteneffekt; bekannte andere Erfolge bleiben protokolliert."
+  ],
+  "actual": "Alle 2 Testfälle bestanden.",
+  "lab_gap": null,
+  "command": "venv/bin/python -m pytest tests/clinic/browser/test_acc_09_export_integrity.py::test_x4_015_unknown_blocks_retry_and_new_channel_while_success_stays_logged tests/clinic/browser/test_acc_09_export_integrity.py::test_x4_015_unknown_blocks_a_new_file_channel -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "2 passed in 14.70s",
+    "testcases": [
+      {
+        "test": "tests.clinic.browser.test_acc_09_export_integrity::test_x4_015_unknown_blocks_retry_and_new_channel_while_success_stays_logged",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.browser.test_acc_09_export_integrity::test_x4_015_unknown_blocks_a_new_file_channel",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "54a6afff529cf87414054d6a9b387b69c6e0209b5c641ba6266198f1d6eec2a7",
+    "junit_sha256": "b9f1dd0a9e2e6ed502cccb470fb6549d354c9bf31c30b198c119ba28740683f1"
+  },
+  "started_utc": "2026-12-05T18:34:08.894384+00:00",
+  "finished_utc": "2026-12-05T18:34:29.618507+00:00",
+  "scope": "X4-015 only, as far as the listed pytest nodes exercise it."
+}

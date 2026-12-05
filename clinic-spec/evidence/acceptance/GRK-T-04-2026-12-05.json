@@ -1,0 +1,51 @@
+{
+  "run_id": "ACC-GRK-T-04-20261205T181211Z",
+  "test_id": "GRK-T-04",
+  "requirement_ids": [
+    "R-001",
+    "R-019",
+    "R-032",
+    "R-033",
+    "R-034",
+    "R-040"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "2bab1eca393f032cf669997b01f6d1243fcc5976",
+  "build_hash": {
+    "git_tree": "ebf71f62b0be95fb945e5cd1b2e583b536bbdec0",
+    "stylesheet_sha256": "a2c295bec515a973d0caa0824252df6a8e79b4463af2b60d0720dee5210b2559"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/test_acc_18_grok_governance_gates.py": "b74be33605305674401316ae42f9435f5b657bc4ed5d2f5213099fcbbbd5e30e"
+  },
+  "expected": "Entwicklung möglich; echte Pilotfreigabe gesperrt; offene Rollen/Namen sichtbar.",
+  "actual": "Softwareteil bestanden, Laborlücke: Namentliche Freigaben und die echte Pilotfreigabe sind organisatorisch. Die Software sperrt unter CLINIC_PROFILE=production nur die simulierte KIS-Fallbindung und damit Freigabe/Ausgabe; eine Laufzeitsperre, die Gates oder Namen liest, gibt es nicht.",
+  "lab_gap": "Namentliche Freigaben und die echte Pilotfreigabe sind organisatorisch. Die Software sperrt unter CLINIC_PROFILE=production nur die simulierte KIS-Fallbindung und damit Freigabe/Ausgabe; eine Laufzeitsperre, die Gates oder Namen liest, gibt es nicht.",
+  "command": "venv/bin/python -m pytest tests/clinic/test_acc_18_grok_governance_gates.py::test_grk_t_04_synthetic_work_runs_but_pilot_stays_locked -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "1 passed in 10.51s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_acc_18_grok_governance_gates::test_grk_t_04_synthetic_work_runs_but_pilot_stays_locked",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "c49186d773b5bd28ba1cfec5a67f3c84be49f86b875fe7f5ae26aca17d96eb3f",
+    "junit_sha256": "6c849b719379c969f11f290a5a0f1173047efe02a369fb1388fc3639bd0aee97"
+  },
+  "started_utc": "2026-12-05T18:12:11.548408+00:00",
+  "finished_utc": "2026-12-05T18:12:27.252403+00:00",
+  "scope": "GRK-T-04 only, as far as the listed pytest nodes exercise it."
+}

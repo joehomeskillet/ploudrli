@@ -1,0 +1,46 @@
+{
+  "run_id": "ACC-T-013-20261205T181436Z",
+  "test_id": "T-013",
+  "requirement_ids": [
+    "R-013"
+  ],
+  "status": "passed",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "2bab1eca393f032cf669997b01f6d1243fcc5976",
+  "build_hash": {
+    "git_tree": "ebf71f62b0be95fb945e5cd1b2e583b536bbdec0",
+    "stylesheet_sha256": "a2c295bec515a973d0caa0824252df6a8e79b4463af2b60d0720dee5210b2559"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/browser/test_acc_10_workflow_context_stats.py": "11900281c949cb6d6354528f384d2d1ba33dc7a941a26fb1fcb421f90bd6dd35"
+  },
+  "expected": "Unbekannter Fall führt zu Klärung, nicht zu KI-Zuordnung; Export ohne verifizierte Bindung ist blockiert.",
+  "actual": "Alle 1 Testfälle bestanden.",
+  "lab_gap": null,
+  "command": "venv/bin/python -m pytest tests/clinic/browser/test_acc_10_workflow_context_stats.py::test_t_013_unknown_case_stays_unassigned_and_blocks_export -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "1 passed in 19.38s",
+    "testcases": [
+      {
+        "test": "tests.clinic.browser.test_acc_10_workflow_context_stats::test_t_013_unknown_case_stays_unassigned_and_blocks_export",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "793732c269a589018ffd7d0515481b282952ed3cb79427fff6691788698feb11",
+    "junit_sha256": "ab66c609155397251716b20a25e998481f66a667b9980329d1bbae20dd97c757"
+  },
+  "started_utc": "2026-12-05T18:14:36.099154+00:00",
+  "finished_utc": "2026-12-05T18:15:01.602630+00:00",
+  "scope": "T-013 only, as far as the listed pytest nodes exercise it."
+}

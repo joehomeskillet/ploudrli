@@ -1,0 +1,49 @@
+{
+  "run_id": "ACC-X4-005-20261205T183246Z",
+  "test_id": "X4-005",
+  "requirement_ids": [
+    "V4-004",
+    "PAR-REC-007"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "2bab1eca393f032cf669997b01f6d1243fcc5976",
+  "build_hash": {
+    "git_tree": "ebf71f62b0be95fb945e5cd1b2e583b536bbdec0",
+    "stylesheet_sha256": "a2c295bec515a973d0caa0824252df6a8e79b4463af2b60d0720dee5210b2559"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/browser/test_acc_14_offline_and_live.py": "c0af6adf540c0caf5526378f3552c6503cd89beb2dd0c373c10939dce3858568"
+  },
+  "expected": [
+    "Keine Offline-/Exportrechte; Backendvalidierung für neue Datenzugriffe. Browserrestrisiko bleibt dokumentiert."
+  ],
+  "actual": "Softwareteil bestanden, Laborlücke: Keine echte BYOD-Hardware und kein mTLS-Ingress; das Serverprofil byod_internal wird im Testprozess gesetzt. Browserrestrisiko bleibt: die lokale Oberfläche lässt sich mit gefälschter Antwort täuschen.",
+  "lab_gap": "Keine echte BYOD-Hardware und kein mTLS-Ingress; das Serverprofil byod_internal wird im Testprozess gesetzt. Browserrestrisiko bleibt: die lokale Oberfläche lässt sich mit gefälschter Antwort täuschen.",
+  "command": "venv/bin/python -m pytest tests/clinic/browser/test_acc_14_offline_and_live.py::test_x4_005_forged_managed_profile_grants_no_offline_or_export_rights -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "1 passed in 10.99s",
+    "testcases": [
+      {
+        "test": "tests.clinic.browser.test_acc_14_offline_and_live::test_x4_005_forged_managed_profile_grants_no_offline_or_export_rights",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "2f1d19d1ada0483a7a661dbc23fd94bf46b3fa19666da6a3670c7a4a8c29c935",
+    "junit_sha256": "94282803264ed9e0cb42943f5ef832a4e19375e6a72ba1bd399daa9687f8bc54"
+  },
+  "started_utc": "2026-12-05T18:32:46.359069+00:00",
+  "finished_utc": "2026-12-05T18:33:02.511877+00:00",
+  "scope": "X4-005 only, as far as the listed pytest nodes exercise it."
+}

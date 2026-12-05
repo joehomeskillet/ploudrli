@@ -1,0 +1,47 @@
+{
+  "run_id": "ACC-X-008-20261205T183201Z",
+  "test_id": "X-008",
+  "requirement_ids": [
+    "R-004",
+    "R-005"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "2bab1eca393f032cf669997b01f6d1243fcc5976",
+  "build_hash": {
+    "git_tree": "ebf71f62b0be95fb945e5cd1b2e583b536bbdec0",
+    "stylesheet_sha256": "a2c295bec515a973d0caa0824252df6a8e79b4463af2b60d0720dee5210b2559"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/test_acc_11_import_identity_eol.py": "f5b9fc708e6ce9efe6d472ab23825a9883a5e35474850c983c2e7cca0e6839e5"
+  },
+  "expected": "Keine stille falsche Autorzuordnung oder Zusammenlegung.",
+  "actual": "Softwareteil bestanden, Laborlücke: Karten- und PC-Wechsel nur als zweiter registrierter Agent; keine echte Karte, kein zweiter PC.",
+  "lab_gap": "Karten- und PC-Wechsel nur als zweiter registrierter Agent; keine echte Karte, kein zweiter PC.",
+  "command": "venv/bin/python -m pytest tests/clinic/test_acc_11_import_identity_eol.py::test_x_008_same_name_on_other_device_shared_use_and_pc_change_never_mix -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "1 passed in 1.34s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_acc_11_import_identity_eol::test_x_008_same_name_on_other_device_shared_use_and_pc_change_never_mix",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "59b8cce6c619cad8af361976843b6c11a066cbd2f1d1075b5b21cfa948dfbeec",
+    "junit_sha256": "cef6291bd50303646481809f4882ada89cd19b1d38bdf4fcf685398138dc73f0"
+  },
+  "started_utc": "2026-12-05T18:32:01.074232+00:00",
+  "finished_utc": "2026-12-05T18:32:08.091460+00:00",
+  "scope": "X-008 only, as far as the listed pytest nodes exercise it."
+}

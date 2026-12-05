@@ -1,0 +1,48 @@
+{
+  "run_id": "ACC-WB-014-20261205T182944Z",
+  "test_id": "WB-014",
+  "requirement_ids": [
+    "PAR-EXP-006"
+  ],
+  "status": "passed",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "2bab1eca393f032cf669997b01f6d1243fcc5976",
+  "build_hash": {
+    "git_tree": "ebf71f62b0be95fb945e5cd1b2e583b536bbdec0",
+    "stylesheet_sha256": "a2c295bec515a973d0caa0824252df6a8e79b4463af2b60d0720dee5210b2559"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/browser/test_acc_09_export_integrity.py": "211ae0704f772e643a1285e8d077426ea38110c7f4cab94f207923d35712cf9d"
+  },
+  "expected": [
+    "Kein Speichererfolg erfunden; serverseitige Ausgabe und lokales Speichern getrennt."
+  ],
+  "actual": "Alle 1 Testfälle bestanden.",
+  "lab_gap": null,
+  "command": "venv/bin/python -m pytest tests/clinic/browser/test_acc_09_export_integrity.py::test_wb_014_browser_picker_cancel_collision_and_permission_invent_no_local_save -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "1 passed in 11.85s",
+    "testcases": [
+      {
+        "test": "tests.clinic.browser.test_acc_09_export_integrity::test_wb_014_browser_picker_cancel_collision_and_permission_invent_no_local_save",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "519d3e932098443dfb702cd712977b2b287211e0452142891b9d451554817183",
+    "junit_sha256": "1b268756370b8b5045504d48e1b79ef6ed8c1e7909cfacf8c8d42eae4360aa8a"
+  },
+  "started_utc": "2026-12-05T18:29:44.706013+00:00",
+  "finished_utc": "2026-12-05T18:30:01.326134+00:00",
+  "scope": "WB-014 only, as far as the listed pytest nodes exercise it."
+}

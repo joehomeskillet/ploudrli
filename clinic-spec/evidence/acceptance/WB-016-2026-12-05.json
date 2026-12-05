@@ -1,0 +1,48 @@
+{
+  "run_id": "ACC-WB-016-20261205T183021Z",
+  "test_id": "WB-016",
+  "requirement_ids": [
+    "PAR-REC-008"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "2bab1eca393f032cf669997b01f6d1243fcc5976",
+  "build_hash": {
+    "git_tree": "ebf71f62b0be95fb945e5cd1b2e583b536bbdec0",
+    "stylesheet_sha256": "a2c295bec515a973d0caa0824252df6a8e79b4463af2b60d0720dee5210b2559"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/browser/test_acc_09_export_integrity.py": "211ae0704f772e643a1285e8d077426ea38110c7f4cab94f207923d35712cf9d"
+  },
+  "expected": [
+    "Dokumentierte Formattreue/Ankerprüfung; Verluste sichtbar, kein Makroimport."
+  ],
+  "actual": "Softwareteil bestanden, Laborlücke: BT-REC-008 bleibt not_run: die Doppelprüfung gegen die native Referenz lief nicht. Kein Office-Prozess. Webbündel, RTF, ODT und DOCX sowie die Verweigerung von Makros und aktivem .sdict-Inhalt sind in Software ausgeführt.",
+  "lab_gap": "BT-REC-008 bleibt not_run: die Doppelprüfung gegen die native Referenz lief nicht. Kein Office-Prozess. Webbündel, RTF, ODT und DOCX sowie die Verweigerung von Makros und aktivem .sdict-Inhalt sind in Software ausgeführt.",
+  "command": "venv/bin/python -m pytest tests/clinic/browser/test_acc_09_export_integrity.py::test_wb_016_richtext_roundtrip_shows_losses_and_refuses_macros_and_active_sdict -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "1 passed in 0.31s",
+    "testcases": [
+      {
+        "test": "tests.clinic.browser.test_acc_09_export_integrity::test_wb_016_richtext_roundtrip_shows_losses_and_refuses_macros_and_active_sdict",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "7d42ef5504b9f8dea803cd978f146b4a7a910815a154ed9e4e59883957d8862e",
+    "junit_sha256": "0dc032dfd30ed34ed220ddec3d41d3c47f7fcb9f44dcd9745ff3c924b6a7b423"
+  },
+  "started_utc": "2026-12-05T18:30:21.264485+00:00",
+  "finished_utc": "2026-12-05T18:30:26.480310+00:00",
+  "scope": "WB-016 only, as far as the listed pytest nodes exercise it."
+}

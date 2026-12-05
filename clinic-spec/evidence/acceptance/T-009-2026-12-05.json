@@ -1,0 +1,46 @@
+{
+  "run_id": "ACC-T-009-20261205T181333Z",
+  "test_id": "T-009",
+  "requirement_ids": [
+    "R-009"
+  ],
+  "status": "passed",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "2bab1eca393f032cf669997b01f6d1243fcc5976",
+  "build_hash": {
+    "git_tree": "ebf71f62b0be95fb945e5cd1b2e583b536bbdec0",
+    "stylesheet_sha256": "a2c295bec515a973d0caa0824252df6a8e79b4463af2b60d0720dee5210b2559"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/browser/test_acc_01_local_auth.py": "31d8cbb1ea14823e55f61476dcdbffc161289e466467973fc8215836ccfc5596"
+  },
+  "expected": "Erlaubte lokale Anmeldung und Fachrechte funktionieren ohne externe Identitätsdienste; keine unbeabsichtigten SSO-Netzaufrufe.",
+  "actual": "Alle 1 Testfälle bestanden.",
+  "lab_gap": null,
+  "command": "venv/bin/python -m pytest tests/clinic/browser/test_acc_01_local_auth.py::test_t_009_activate_log_in_send_sign_out_and_disable -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "1 passed in 23.13s",
+    "testcases": [
+      {
+        "test": "tests.clinic.browser.test_acc_01_local_auth::test_t_009_activate_log_in_send_sign_out_and_disable",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "94976001864d357e9a04742e342c650fa0c59a9417fb51f75e75c790449af3b0",
+    "junit_sha256": "44f32d5f4825c83918ba99f4c13960c12436ecdf6987c4d9536fddc769a836ef"
+  },
+  "started_utc": "2026-12-05T18:13:33.340067+00:00",
+  "finished_utc": "2026-12-05T18:14:01.094212+00:00",
+  "scope": "T-009 only, as far as the listed pytest nodes exercise it."
+}
