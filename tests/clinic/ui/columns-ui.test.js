@@ -235,4 +235,24 @@ describe('columns ui create and display format', () => {
         expect(comp.template).toContain('Neue Spalte anlegen');
         expect(comp.template).toContain('Anzeigeformat');
     });
+
+    it('places the create form in a dialog with one trigger and Escape cancel', () => {
+        const comp = columnsComponent({ reactive: (v) => v }, { client: fakeClient() });
+        const dialog = comp.template.match(/<dialog[\s\S]*?<\/dialog>/)[0];
+        expect(dialog).toContain('class="clinic-dialog');
+        expect(dialog).toContain('@cancel.prevent="cancelCreateDialog()"');
+        expect(dialog).toContain('<form v-if="createOpen"');
+        expect(dialog).toContain('class="button accent"');
+        expect(comp.template.split('id="col-create"')).toHaveLength(2);
+        expect(comp.template).toContain('btn btn--primary" aria-haspopup="dialog"');
+    });
+
+    it('edits an existing column in a dialog, not in an inline disclosure', () => {
+        const comp = columnsComponent({ reactive: (v) => v }, { client: fakeClient() });
+        const dialog = comp.template.match(/<dialog ref="editDialog"[\s\S]*?<\/dialog>/)[0];
+        expect(dialog).toContain('@cancel.prevent="cancelEditDialog()"');
+        expect(dialog).toContain('class="button accent"');
+        expect(comp.template).toContain("' bearbeiten'");
+        expect(comp.template).not.toContain('details class="cadm-list-item"');
+    });
 });

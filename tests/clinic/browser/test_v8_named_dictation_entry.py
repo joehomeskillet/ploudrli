@@ -11,7 +11,10 @@ def test_admin_boots_when_activity_and_archive_modules_are_imported(browser, app
         page.on("pageerror", lambda error: errors.append(str(error)))
         # Our admin has no statistics grant. The page must still mount and explain the denial.
         page.goto(app_base + "/admin#/aktivitaet")
-        expect(page.get_by_test_id("clinic-admin-denied")).to_contain_text("Diktatverlauf und Statistik")
+        expect(page.get_by_role("heading", name="Diktatverlauf", exact=True)).to_be_visible()
+        expect(page.get_by_test_id("clinic-admin-denied")).to_contain_text(
+            "Die Statistik ist für dieses Konto nicht freigegeben."
+        )
         assert not errors, errors
     finally:
         context.close()

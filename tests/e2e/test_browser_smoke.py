@@ -196,7 +196,7 @@ def test_settings_pages(browser_page, path):
         page.locator("#tab-preferences").click()
         playwright_api.expect(page.locator("#content-preferences")).to_be_visible()
     else:
-        playwright_api.expect(page.get_by_role("heading", name="Benutzer und Rollen", exact=True)).to_be_visible()
+        playwright_api.expect(page.get_by_role("heading", name="Benutzer", exact=True)).to_be_visible()
         playwright_api.expect(_admin_users_table(page)).to_be_visible()
     menu = _clinic_menu(page, path)
     logout = menu.locator('form[action="/logout"]').get_by_role("menuitem", name="Abmelden", exact=True)

@@ -7,6 +7,7 @@ const vueSource = new URL('../../../static/vendor/js/vue.global.js', import.meta
 const Vue = runInNewContext(readFileSync(vueSource, 'utf8') + '\nVue', { console });
 const adminSource = readFileSync(new URL('../../../templates/admin.html', import.meta.url), 'utf8');
 const componentSource = readFileSync(new URL('../../../static/js/clinic/admin-other-services.js', import.meta.url), 'utf8');
+const shellSource = readFileSync(new URL('../../../static/js/clinic/admin-shell.js', import.meta.url), 'utf8');
 
 const node = (text = '') => ({ text, children: [], props: {}, tag: null });
 function remove(item) {
@@ -68,9 +69,9 @@ function mount(routes = {}) {
         ...OtherServices,
         render: Vue.compile(OtherServices.template, { decodeEntities: (raw) => raw }),
     }, { client });
-    app.mount(root);
+    const vm = app.mount(root);
     const byTestId = (id) => findAll(root, (item) => item.props['data-testid'] === id)[0];
-    return { app, root, client, calls, byTestId };
+    return { app, root, client, calls, byTestId, vm };
 }
 
 let mounted = null;
@@ -145,13 +146,50 @@ describe('Andere Dienste admin page', () => {
         expect(textOf(page.byTestId('oc-status'))).toBe('Deaktiviert');
     });
 
+    it('names a refused first read «Kein Zugriff», not an unknown state (AWP-07 M-02)', async () => {
+        mounted = mount({
+            ['GET ' + PATH]: () => ({ outcome: 'permission', status: 403, code: 'forbidden' }),
+        });
+        await vi.waitFor(() => expect(textOf(mounted.byTestId('oc-status'))).toBe('Kein Zugriff'));
+        expect(textOf(mounted.byTestId('oc-load-error'))).toContain('keinen Zugriff');
+        expect(mounted.byTestId('oc-enabled')).toBeUndefined();
+        mounted.app.unmount();
+        mounted = null;
+    });
+
+    it('names a first load failure as unknown and keeps the last stand after a later failure', async () => {
+        mounted = mount({
+            ['GET ' + PATH]: () => ({ outcome: 'network', status: 503, code: null }),
+        });
+        await vi.waitFor(() => expect(textOf(mounted.byTestId('oc-status'))).toBe('Status unbekannt'));
+        expect(textOf(mounted.byTestId('oc-origin'))).toBe('Nicht geladen');
+        expect(textOf(mounted.byTestId('oc-issuer'))).toBe('Status unbekannt');
+        expect(textOf(mounted.byTestId('oc-client'))).toBe('Nicht geladen');
+        expect(textOf(mounted.byTestId('oc-load-error'))).toContain('konnte nicht geladen werden');
+        expect(mounted.byTestId('oc-enabled')).toBeUndefined();
+        mounted.app.unmount();
+
+        const page = await loaded();
+        page.client.request.mockImplementation(async () => ({ outcome: 'network', status: 503, code: null }));
+        await page.vm.load();
+        await Vue.nextTick();
+        expect(textOf(page.byTestId('oc-origin'))).toBe('https://oc11.invalid');
+        expect(textOf(page.byTestId('oc-status'))).toBe('Deaktiviert');
+        expect(textOf(page.byTestId('oc-message'))).toContain('möglicherweise veraltet');
+        expect(page.byTestId('oc-enabled')).toBeDefined();
+        expect(page.byTestId('oc-load-error')).toBeUndefined();
+    });
+
     it('is a real administration link, not only a label', () => {
         expect(adminSource).toContain("'#/system/andere-dienste': {'tab': 'services', 'label': 'Andere Dienste'}");
         expect(adminSource).toContain('data-testid="clinic-admin-nav-services"');
         expect(adminSource).toContain('<a href="{{ hash }}" class="cadm-nav__item"');
         expect(adminSource).toMatch(/<template v-if="activeTab === 'services'">\s*<clinic-other-services><\/clinic-other-services>\s*<keycloak-admin><\/keycloak-admin>\s*<\/template>/);
         expect(adminSource).toContain('js/clinic/admin-other-services.js');
-        expect(adminSource).toContain("'asr-profiles', 'import', 'devices', 'jobs', 'services'");
+        // Admin-Shell (AWP-03): «Andere Dienste» liegt im Bereich «Integrationen» neben dem Import.
+        expect(adminSource).toContain('<admin-shell :targets="targets"');
+        expect(shellSource).toContain("'clinic-admin-system-nav-' + d.id");
+        expect(shellSource).toContain("{ id: 'integrations', label: 'Integrationen', ids: ['import', 'devices', 'services'] }");
         expect(adminSource).toContain("'opencloud_enabled'");
     });
 });

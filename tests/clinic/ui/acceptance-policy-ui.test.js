@@ -85,6 +85,20 @@ describe('acceptance policy ui', () => {
         expect(editor.state.version).toBe(3);
     });
 
+    it('keeps the draft when the save result is unclear', async () => {
+        const { editor } = await loaded(vi.fn(async () => ({ outcome: 'UNKNOWN', status: null, message: 'x' })), {
+            version: 2, acceptance_required: true, approver_ids: [1],
+            eligible: [{ user_id: 1, name: 'Dr. A' }, { user_id: 2, name: 'Dr. B' }],
+        });
+        expect(editor.toggle(2).ok).toBe(true);
+        const res = await editor.save();
+        expect(res.ok).toBe(false);
+        expect(res.unclear).toBe(true);
+        expect(res.code).toBe('failure');
+        expect(editor.state.approvers).toEqual([1, 2]);
+        expect(editor.state.stale).toBe(false);
+    });
+
     it('marks a stale version (409 STALE_VERSION) and refuses saves until reload', async () => {
         const { client, editor } = await loaded(vi.fn(async () => ({ outcome: 'conflict', code: 'STALE_VERSION', message: 'x' })));
         editor.toggle(9);

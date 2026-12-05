@@ -1,4 +1,3 @@
-{% from 'components/brand-lockup.html' import brand_lockup -%}
 <!DOCTYPE html>
 <html lang="{{ user_language or 'de' }}">
 <head>
@@ -40,22 +39,17 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/tailwind.css', v=app_version) }}">
     {% include 'includes/ui_theme.html' %}
 </head>
-<body class="bg-[var(--bg-primary)] text-[var(--text-primary)] v8-focus">
-    <header class="flex items-center gap-3 border-b border-[var(--border-primary)] bg-[var(--bg-secondary)] px-4">
-        <a href="{{ url_for('recordings.index', _anchor='/aufnahmen') }}" aria-label="Ploudrli – Aufnahmen"
-           class="flex min-h-12 min-w-12 items-center justify-center rounded-ui-sm bg-ui-surface focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ui-text">
-            {{ brand_lockup() }}
-        </a>
-    </header>
-    <main class="container mx-auto px-4 sm:px-6 lg:px-8 py-6">
+<body class="bg-[var(--bg-primary)] text-[var(--text-primary)] v8-ui v8-focus">
+    {% set clinic_admin_header = true %}
+    {% set clinic_admin_header_href = url_for('admin.group_management') %}
+    {% include 'components/page-header.html' %}
+    <main class="px-4 sm:px-6 lg:px-8 py-8">
         {% for category, message in get_flashed_messages(with_categories=true) %}
             <div class="mb-4 p-3 rounded-lg {% if category == 'success' %}bg-[var(--bg-success-light)] text-[var(--text-success-strong)]{% elif category == 'danger' %}bg-[var(--bg-danger-light)] text-[var(--text-danger-strong)]{% else %}bg-[var(--bg-info-light)] text-[var(--text-info-strong)]{% endif %}">
                 {{ message }}
             </div>
         {% endfor %}
-        <div class="bg-[var(--bg-secondary)] p-4 sm:p-6 lg:p-8 rounded-xl shadow-lg border border-[var(--border-primary)]">
-            <div id="clinic-admin-root" data-mode="team" data-user-id="{{ current_user.id }}"></div>
-        </div>
+        <div id="clinic-admin-root" data-mode="team" data-user-id="{{ current_user.id }}" data-reads-team-grants="{{ 'true' if reads_team_grants else 'false' }}"></div>
     </main>
     <footer class="text-center py-4 text-xs text-[var(--text-light)] border-t border-[var(--border-primary)]">
         Ploudrli &copy; {{ now.year }}
@@ -71,114 +65,237 @@
         import { columnsComponent } from "{{ url_for('static', filename='js/clinic/columns-ui.js', v=app_version) }}";
         import { createRegexRulesComponent } from "{{ url_for('static', filename='js/clinic/regex-ui.js', v=app_version) }}";
         import { createPreferencesComponent } from "{{ url_for('static', filename='js/clinic/preferences-ui.js', v=app_version) }}";
+        import { adminIdFromHash, confirmFormLeave, createAdminShellComponents, showAdminHash } from "{{ url_for('static', filename='js/clinic/admin-shell.js', v=app_version) }}";
 
-        const { createApp, reactive, ref, computed, markRaw, onMounted } = window.Vue;
+        const { createApp, reactive, ref, computed, markRaw, onMounted, watch } = window.Vue;
         const root = document.getElementById('clinic-admin-root');
         const team = root.dataset.mode === 'team';
         const userId = Number(root.dataset.userId);
+        const readsTeamGrants = root.dataset.readsTeamGrants === 'true';
         const client = createClinicApiClient();
 
-        // Grants are read per user: the panel starts on the viewer's own id. The API decides who may read or change.
+        // Grants are read per person: the panel starts on the viewer. The person list holds id and display name of
+        // the viewer's own teams only (O-ADM-LEAD-PICKER). A team lead reads no other person's grants, so none are
+        // requested; an identity admin among the leads may. The API decides who may read or change.
+        const mayRead = (id) => id === userId || readsTeamGrants;
         const GrantsHost = {
             name: 'ClinicGrantsHost',
             setup() {
-                const draft = ref(String(userId));
+                const people = ref([]);
+                const status = ref('loading');
+                const query = ref('');
+                const draft = ref(userId);
                 const panel = ref(null);
                 const key = ref(0);
+                const shownId = ref(null);
+                // Names whose rights the panel shows, so a later search or choice never leaves this unclear.
+                const shown = computed(() => people.value.find((person) => person.id === shownId.value)?.label || '');
+                // The panel is shown only while it belongs to the chosen person, never beside another choice.
+                const current = computed(() => panel.value !== null && draft.value === shownId.value);
+                const nameOf = (person) => (person.name || '').trim() || 'Person ohne Anzeigenamen (Nr. ' + person.id + ')';
+                const choices = computed(() => {
+                    const wanted = query.value.trim().toLocaleLowerCase('de-CH');
+                    return people.value.filter((person) => person.label.toLocaleLowerCase('de-CH').includes(wanted));
+                });
+                // A search that hides the chosen person picks the first match, so the button always loads a shown name.
+                function search() {
+                    if (!choices.value.some((person) => person.id === draft.value)) draft.value = choices.value[0]?.id ?? null;
+                }
+                watch(query, search);
+                async function load() {
+                    status.value = 'loading';
+                    const res = await client.request('/identity/grant-people');
+                    if (res.outcome !== 'ok' || !Array.isArray(res.data?.people)) {
+                        status.value = 'error';
+                        return;
+                    }
+                    people.value = res.data.people
+                        .filter((person) => Number.isInteger(person?.id) && person.id > 0)
+                        .map((person) => ({ id: person.id, label: nameOf(person) + (person.id === userId ? ' (Sie)' : '') }));
+                    status.value = 'ready';
+                    search();
+                }
+                const withheld = computed(() => draft.value !== null && !mayRead(draft.value));
                 function open() {
-                    const id = Number(draft.value);
-                    panel.value = Number.isInteger(id) && id > 0
+                    const id = draft.value;
+                    panel.value = Number.isInteger(id) && id > 0 && mayRead(id)
                         ? markRaw(createGrantsComponent(window.Vue, client, { userId: id, canEdit: !team }))
                         : null;
+                    shownId.value = panel.value ? id : null;
                     key.value += 1;
                 }
-                onMounted(open);
-                return { draft, panel, key, open };
+                onMounted(() => {
+                    open();
+                    load();
+                });
+                return { status, query, draft, choices, panel, key, shown, current, withheld, readsTeamGrants, load, open };
             },
             template: `
 <div>
-  <form class="mb-3 flex flex-wrap items-end gap-2" @submit.prevent="open">
-    <label for="clinic-grants-user">Benutzer-ID</label>
-    <input id="clinic-grants-user" class="field field--sm" type="number" min="1" step="1" inputmode="numeric" v-model="draft">
-    <button type="submit" class="btn btn--sm btn--ghost">Fachrechte laden</button>
+  <p v-if="status === 'loading'" class="t-meta mb-3" role="status">Personen werden geladen …</p>
+  <div v-else-if="status === 'error'" class="mb-3 flex flex-wrap items-center gap-2">
+    <p class="banner banner--danger" role="alert">Die Personenliste konnte nicht geladen werden. Angezeigt werden Ihre eigenen Fachrechte.</p>
+    <button type="button" class="btn btn--ghost min-h-12" @click="load">Erneut laden</button>
+  </div>
+  <form v-else class="cadm-inline mb-3" @submit.prevent="open">
+    <div class="cadm-field">
+      <label for="clinic-grants-search">Person suchen</label>
+      <input id="clinic-grants-search" class="field min-h-12" type="search" autocomplete="off" v-model="query">
+    </div>
+    <div class="cadm-field">
+      <label for="clinic-grants-user">Person</label>
+      <select id="clinic-grants-user" class="field min-h-12 max-w-full" v-model="draft" :disabled="!choices.length">
+        <option v-for="person in choices" :key="person.id" :value="person.id" v-text="person.label"></option>
+      </select>
+    </div>
+    <button type="submit" class="btn btn--primary min-h-12" :disabled="draft === null || withheld">Fachrechte laden</button>
+    <p v-if="!choices.length" class="cadm-hint" role="status">Keine passende Person gefunden.</p>
   </form>
-  <component :is="panel" v-if="panel" :key="key"></component>
+  <p class="t-meta mb-3" data-testid="clinic-grants-hint">Zur Auswahl stehen Sie selbst und die Personen Ihrer eigenen Teams. <template v-if="!readsTeamGrants">Angezeigt werden nur Ihre eigenen Fachrechte. </template>Ändern macht die Administration.</p>
+  <p v-if="shown && current" class="mb-3" role="status" data-testid="clinic-grants-shown" v-text="'Angezeigt werden die Fachrechte von: ' + shown"></p>
+  <p v-else-if="withheld" class="mb-3" role="status" data-testid="clinic-grants-withheld">Die Fachrechte dieser Person werden Ihnen nicht angezeigt. Ändern macht die Administration.</p>
+  <p v-else-if="panel && draft !== null" class="mb-3" role="status" data-testid="clinic-grants-pending">Mit «Fachrechte laden» erscheinen die Fachrechte der gewählten Person.</p>
+  <component :is="panel" v-if="panel" v-show="current" :key="key"></component>
 </div>`,
         };
 
-        // Regex rules act on one dictation: the panel needs its id. The API authorises preview and apply.
+        // Regex rules act on one dictation. It is chosen by title from the viewer's own worklist; the API authorises
+        // preview and apply.
         const RegexHost = {
             name: 'ClinicRegexHost',
             setup() {
-                const draft = ref('');
-                const panel = ref(null);
+                const query = ref('');
+                const rows = ref([]);
+                const total = ref(0);
+                const status = ref('loading');
                 const dictationId = ref('');
                 const regexComponent = markRaw(createRegexRulesComponent(window.Vue));
-                function open() {
-                    const id = draft.value.trim();
-                    dictationId.value = id;
-                    panel.value = id ? regexComponent : null;
+                const when = (value) => {
+                    const date = new Date(value);
+                    return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('de-CH');
+                };
+                const label = (row) => [row.title || 'Diktat ohne Titel', when(row.created_at)].filter(Boolean).join(', ');
+                let latest = 0;
+                async function load() {
+                    const version = ++latest;
+                    status.value = 'loading';
+                    const params = new URLSearchParams({ page_size: '100', search: query.value.trim() });
+                    const res = await client.request('/worklist/rows?' + params.toString());
+                    if (version !== latest) return;
+                    if (res.outcome !== 'ok') {
+                        status.value = res.outcome === 'permission' ? 'denied' : 'error';
+                        return;
+                    }
+                    rows.value = res.data?.items || [];
+                    total.value = res.data?.total || 0;
+                    if (!rows.value.some((row) => row.dictation_id === dictationId.value)) dictationId.value = '';
+                    status.value = 'ready';
                 }
-                return { draft, panel, dictationId, open, client };
+                onMounted(load);
+                return { query, rows, total, status, dictationId, regexComponent, label, load, client };
             },
             template: `
 <div>
-  <form class="mb-3 flex flex-wrap items-end gap-2" @submit.prevent="open">
-    <label for="clinic-regex-dictation">Diktat-ID</label>
-    <input id="clinic-regex-dictation" class="field field--sm" type="text" autocomplete="off" v-model="draft">
-    <button type="submit" class="btn btn--sm btn--ghost">Regeln laden</button>
+  <form class="mb-3 flex flex-wrap items-end gap-2" role="search" @submit.prevent="load">
+    <label for="clinic-regex-search">Diktat suchen</label>
+    <input id="clinic-regex-search" class="field min-h-12" type="search" autocomplete="off" v-model="query">
+    <button type="submit" class="btn btn--ghost min-h-12">Suchen</button>
   </form>
-  <component :is="panel" v-if="panel" :key="dictationId" :client="client" :dictation-id="dictationId"></component>
+  <p v-if="status === 'loading'" role="status">Diktate werden geladen …</p>
+  <p v-else-if="status === 'denied'" class="banner banner--warn" role="status">Die Diktatliste ist für dieses Konto nicht freigegeben.</p>
+  <div v-else-if="status === 'error'" class="mb-3 flex flex-wrap items-center gap-2">
+    <p class="banner banner--danger" role="alert">Die Diktate konnten nicht geladen werden.</p>
+    <button type="button" class="btn btn--ghost min-h-12" @click="load">Erneut laden</button>
+  </div>
+  <p v-else-if="!rows.length" role="status" data-testid="clinic-regex-empty">Keine Diktate gefunden.</p>
+  <div v-else class="mb-3 flex flex-wrap items-center gap-2">
+    <label for="clinic-regex-dictation">Diktat</label>
+    <select id="clinic-regex-dictation" class="field min-h-12 max-w-full" v-model="dictationId">
+      <option value="">Bitte wählen</option>
+      <option v-for="row in rows" :key="row.dictation_id" :value="row.dictation_id" v-text="label(row)"></option>
+    </select>
+    <p v-if="total > rows.length" class="t-meta" v-text="'Angezeigt werden ' + rows.length + ' von ' + total + ' Diktaten. Bitte die Suche eingrenzen.'"></p>
+  </div>
+  <component :is="regexComponent" v-if="dictationId" :key="dictationId" :client="client" :dictation-id="dictationId"></component>
 </div>`,
         };
 
         // probe: GET that decides, on the team page, whether the API authorises the panel for this account.
         const defs = [
-            { id: 'accounts', label: 'Konten', probe: '/admin/users', comp: AccountsAdminPanel, props: { controller: createAccountsAdmin({ client, reactive }) } },
-            { id: 'pools', label: 'Meine Teams', probe: '/pools', comp: createPoolsComponent(window.Vue, client, { readOnly: true }), props: {} },
-            { id: 'grants', label: 'Fachrechte', probe: '/identity/users/' + userId + '/grants', comp: GrantsHost, props: {} },
-            { id: 'directory', label: 'Verzeichnis', probe: '/directory/capability', comp: 'clinic-directory-review', props: { client, currentUser: { is_admin: !team } } },
-            { id: 'templates', label: 'Vorlagen', probe: '/templates', comp: templatesComponent(window.Vue, { client }), props: {} },
-            { id: 'categories', label: 'Kategorien', probe: '/categories', comp: categoriesComponent(window.Vue, { client }), props: {} },
-            { id: 'regex', label: 'Regeln', probe: null, comp: RegexHost, props: {} },
-            { id: 'columns', label: 'Spalten', probe: '/metadata-fields', comp: columnsComponent(window.Vue, { client }), props: {} },
-            { id: 'preferences', label: 'Vorgaben', probe: '/preferences/recipient-default', comp: createPreferencesComponent(window.Vue, client, {}), props: {} },
+            { id: 'accounts', label: 'Konten', groupId: 'people', adminOnly: true, probe: '/admin/users', comp: AccountsAdminPanel, props: { controller: createAccountsAdmin({ client, reactive }) } },
+            { id: 'pools', label: 'Meine Teams', groupId: 'people', probe: '/pools', comp: createPoolsComponent(window.Vue, client, { readOnly: true }), props: { titleId: 'clinic-team-page-title' } },
+            { id: 'grants', label: 'Fachrechte', groupId: 'people', probe: '/identity/users/' + userId + '/grants', comp: GrantsHost, props: {} },
+            { id: 'directory', label: 'Verzeichnisabgleich', groupId: 'people', adminOnly: true, ownHeading: true, probe: '/directory/capability', comp: 'clinic-directory-review', props: { client, currentUser: { is_admin: !team } } },
+            { id: 'templates', label: 'Vorlagen', groupId: 'language', probe: '/templates', comp: templatesComponent(window.Vue, { client }), props: {} },
+            { id: 'categories', label: 'Kategorien', groupId: 'workflow', ownHeading: true, probe: '/categories', comp: categoriesComponent(window.Vue, { client }), props: {} },
+            { id: 'regex', label: 'Regeln', groupId: 'workflow', probe: null, comp: RegexHost, props: {} },
+            { id: 'columns', label: 'Spalten', groupId: 'workflow', ownHeading: true, probe: '/metadata-fields', comp: columnsComponent(window.Vue, { client }), props: {} },
+            { id: 'preferences', label: 'Vorgaben', groupId: 'system', probe: '/preferences/recipient-default', comp: createPreferencesComponent(window.Vue, client, {}), props: {} },
         ].map((d) => Object.assign(d, { comp: typeof d.comp === 'string' ? d.comp : markRaw(d.comp) }));
+
+        // Deep links (ADM-01, AWP-07 H-05): /group-management#/<slug> opens that page, reload keeps it, back and
+        // forward follow the hash, as in /admin. A slug of a page this account may not see falls back to the first one.
+        const SLUG_BY_ID = {
+            accounts: 'konten', pools: 'teams', grants: 'fachrechte', directory: 'verzeichnis', templates: 'vorlagen',
+            categories: 'kategorien', regex: 'regeln', columns: 'spalten', preferences: 'vorgaben',
+        };
+        const idFromHash = () => adminIdFromHash(SLUG_BY_ID, window.location.hash);
 
         const Root = {
             setup() {
                 const shown = ref(team ? [] : defs);
                 const withheld = ref([]);
                 const probing = ref(team);
-                const activeId = ref(team ? null : defs[0].id);
-                const active = computed(() => defs.find((d) => d.id === activeId.value) || null);
-                const withheldText = computed(() => 'Für dieses Konto nicht freigegeben: ' + withheld.value.join(', ') + '.');
+                const pick = (id) => (shown.value.some((d) => d.id === id) ? id : (shown.value[0]?.id ?? null));
+                const activeId = ref(team ? null : pick(idFromHash()));
+                const active = computed(() => shown.value.find((d) => d.id === activeId.value) || null);
+                const showHash = (id, replace) => showAdminHash(SLUG_BY_ID, id, { replace });
+                const open = async (id) => {
+                    if (!shown.value.some((d) => d.id === id) || id === activeId.value) return;
+                    if (!(await confirmFormLeave())) return;
+                    activeId.value = id;
+                    showHash(id, false);
+                };
+                const follow = async () => {
+                    if (probing.value) return;
+                    const wanted = idFromHash();
+                    const next = pick(wanted);
+                    if (next !== activeId.value) {
+                        if (!(await confirmFormLeave())) {
+                            showHash(activeId.value, false);
+                            return;
+                        }
+                        activeId.value = next;
+                    }
+                    // A page this account may not see keeps no address of its own.
+                    if (wanted && wanted !== next) showHash(next, true);
+                };
                 async function probe() {
-                    const results = await Promise.all(defs.map((d) => (d.probe ? client.request(d.probe) : Promise.resolve({ outcome: 'ok' }))));
+                    const results = await Promise.all(defs.map((d) => {
+                        if (d.adminOnly) return { outcome: 'permission' };
+                        return d.probe ? client.request(d.probe) : { outcome: 'ok' };
+                    }));
                     shown.value = defs.filter((d, i) => results[i].outcome === 'ok');
                     withheld.value = defs.filter((d, i) => results[i].outcome !== 'ok').map((d) => d.label);
-                    activeId.value = shown.value.length ? shown.value[0].id : null;
+                    activeId.value = pick(idFromHash());
                     probing.value = false;
+                    if (idFromHash() && activeId.value !== idFromHash()) showHash(activeId.value, true);
                 }
-                onMounted(() => { if (team) probe(); });
-                return { shown, withheld, withheldText, probing, activeId, active };
+                onMounted(() => {
+                    window.addEventListener('hashchange', follow);
+                    window.addEventListener('popstate', follow);
+                    if (team) probe();
+                });
+                return { shown, withheld, probing, activeId, active, open };
             },
             template: `
-<section aria-labelledby="clinic-admin-title" data-testid="clinic-admin">
-  <h1 id="clinic-admin-title" class="text-lg font-medium mb-3">Klinik-Verwaltung</h1>
-  <p v-if="probing" role="status">Berechtigungen werden geprüft …</p>
-  <template v-else>
-    <p v-if="withheld.length" role="status" class="text-sm mb-3" data-testid="clinic-admin-withheld" v-text="withheldText"></p>
-    <nav v-if="shown.length" class="tabs mb-4 flex-wrap" aria-label="Klinik-Verwaltung">
-      <button v-for="d in shown" :key="d.id" type="button" class="tab min-h-12" :class="{ 'is-active': d.id === activeId }"
-              :aria-current="d.id === activeId ? 'page' : null" :data-testid="'clinic-panel-' + d.id"
-              @click="activeId = d.id"><span v-text="d.label"></span></button>
-    </nav>
-    <div v-if="active" :key="active.id" :data-testid="'clinic-view-' + active.id">
-      <component :is="active.comp" v-bind="active.props" @open-accounts="activeId = 'accounts'"></component>
-    </div>
-  </template>
-</section>`,
+<admin-shell :targets="shown" :current-id="activeId" :group-id="active?.groupId" :section-label="active?.label"
+             :probing="probing" :withheld="withheld" expand-all @open="open">
+  <section v-if="active" :key="active.id" :data-testid="'clinic-view-' + active.id" :aria-label="active.label">
+    <admin-page-header v-if="!active.ownHeading" :title="active.label" title-id="clinic-team-page-title"></admin-page-header>
+    <component :is="active.comp" v-bind="active.props" @open-accounts="open('accounts')"></component>
+  </section>
+</admin-shell>`,
         };
 
         try {
@@ -189,6 +306,9 @@
             console.warn('Could not initialize team page translations', error);
         }
         const app = createApp(Root);
+        const shell = createAdminShellComponents(window.Vue);
+        app.component('admin-shell', shell.AdminShell);
+        app.component('admin-page-header', shell.AdminPageHeader);
         registerDirectoryReview(app);
         app.mount(root);
         window.AppLoader?.hide();

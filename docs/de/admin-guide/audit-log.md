@@ -46,6 +46,7 @@ Die Positivliste schliesst Transkripte, Zusammenfassungen, Notizen, Titel, Datei
 | Details zu `admin.device.job_created` | `device_id`, `job_id`, `kind`, `desired_revision` und `trigger`: `manual` (von der Administration ausgelöst) oder `auto` (vom Server erzeugt, zum Beispiel das neue Lesen des Gerätestands nach `job_unknown`) |
 | `admin.firmware.package_changed` | Gerätesoftware-Paket hochgeladen, freigegeben oder zurückgezogen (`device_type`, `version`, `status`) |
 | `clinic.kis.case_handoff` | Das KIS hat Speakr mit einer Fall-ID in der URL geöffnet. Eine Zeile pro Übergabe; `outcome` ist `success` bei gültiger Fall-ID und `denied` bei ungültiger oder abgelehnter. Die Fall-ID wird nicht gespeichert, und es wird nichts ins KIS zurückgeschrieben |
+| `clinic.team.people.read` | Die Personenliste für die Seite **Fachrechte** der Teamleitung wurde gelesen (`GET /api/clinic/v1/identity/grant-people`). Eine Zeile pro ausgegebener Liste mit lesender Person, Zeitpunkt und `count`; keine ID und kein Name aus der Liste |
 | `audit.viewed`, `audit.exported`, `audit.write_failed` | Protokollzugriff und Nachweise fehlgeschlagener Schreibvorgänge |
 
 Das aktuelle Panel **KI-Zusammenfassung** erfasst jedes Lesen seines Zustands als `recording.content.read` mit `part=summary` und jede manuelle Erzeugungsanfrage als `recording.reprocessed` mit `kind=summary`. Änderungen in **Modellwahl** werden als `admin.setting.changed` für `clinic_task_models` erfasst; der Modellkonfigurationswert wird nicht in die Auditdetails übernommen.

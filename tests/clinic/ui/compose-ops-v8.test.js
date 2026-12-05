@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { IMPORT_TEMPLATE, V8_PAGE, statusView } from '../../../static/js/clinic/compose-import.js';
+import { AdminPageHeader } from '../../../static/js/clinic/admin-shell.js';
+import { ImportView, IMPORT_TEMPLATE, V8_PAGE, statusView } from '../../../static/js/clinic/compose-import.js';
 import { JobsView } from '../../../static/js/clinic/compose-jobs.js';
-import { ACTIVITY_TEMPLATE } from '../../../static/js/clinic/compose-activity.js';
+import { ActivityView, ACTIVITY_TEMPLATE } from '../../../static/js/clinic/compose-activity.js';
 import { OutputView, createOutputViewController } from '../../../static/js/clinic/compose-output.js';
 
 // Prototype structure of the operations pages (v8-116): page head, panels, table wrappers, tags.
@@ -12,15 +13,24 @@ const TEMPLATES = {
     activity: ACTIVITY_TEMPLATE,
     output: OutputView.template,
 };
+const ADMIN_VIEWS = { import: ImportView, jobs: JobsView, activity: ActivityView };
 
 describe('operations pages follow the V8 prototype structure', () => {
     for (const [name, template] of Object.entries(TEMPLATES)) {
         it(name + ' has page head, panel and the page root class', () => {
             expect(template).toContain('v8-page');
-            expect(template).toContain('class="pagehead"');
-            expect(template).toContain('<h1');
-            if (name === 'output') expect(template).toContain('class="subline"');
-            else expect(template).not.toContain('class="subline"');
+            const view = ADMIN_VIEWS[name];
+            if (view) {
+                expect(view.components.AdminPageHeader).toBe(AdminPageHeader);
+                expect(template.match(/<admin-page-header\b/g)).toHaveLength(1);
+                expect(template).not.toMatch(/<h1\b|class="subline"/);
+                expect(AdminPageHeader.template).toContain('class="pagehead cadm-pagehead"');
+                expect(AdminPageHeader.template.match(/<h1\b/g)).toHaveLength(1);
+            } else {
+                expect(template).toContain('class="pagehead"');
+                expect(template).toContain('<h1');
+                expect(template).toContain('class="subline"');
+            }
             expect(template).toContain('class="panel"');
         });
         it(name + ' no longer uses the old utility button and heading classes', () => {

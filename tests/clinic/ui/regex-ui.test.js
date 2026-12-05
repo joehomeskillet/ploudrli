@@ -57,6 +57,7 @@ describe('regex ui model', () => {
         await m.preview();
         m.setText('Bericht B');
         expect(m.state.preview).toBeNull();
+        expect(m.state.stale).toBe(true);
         expect(m.canApply()).toBe(false);
         await m.preview();
         m.setRule(0, 'pattern', 'x');
@@ -226,5 +227,24 @@ describe('regex ui component', () => {
         const source = readFileSync(new URL('../../../static/js/clinic/regex-ui.js', import.meta.url), 'utf8');
         expect(source).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
         expect(source).not.toMatch(/\brgba?\(/);
+        expect(component.template).toContain('data-testid="regex-views"');
+        expect(component.template).toContain('data-testid="regex-preview-only"');
+        expect(source).toContain('Nur Vorschau: Am Diktat wurde nichts geändert.');
+        expect(component.template).toContain("manageRules || !model.state.preview ? 'btn--primary' : 'btn--ghost'");
+        expect(component.template).toContain("manageRules ? 'btn--ghost' : 'btn--primary'");
+        expect(component.template).toContain("model.state.phase !== 'previewing'");
+    });
+
+    it('places the rule form in a dialog with one trigger, cancel logic and kept tabs', () => {
+        const component = createRegexRulesComponent({ reactive: (x) => x });
+        const dialog = component.template.match(/<dialog[\s\S]*?<\/dialog>/)[0];
+        expect(dialog).toContain('class="clinic-dialog clinic-dialog--wide"');
+        expect(dialog).toContain('@cancel.prevent="cancelRuleDialog()"');
+        expect(dialog).toContain('<regex-rule-fields');
+        expect(dialog).toContain('Regel speichern');
+        expect(dialog).toContain('class="button accent"');
+        expect(component.template.split('data-testid="regex-add-rule"')).toHaveLength(2);
+        expect(component.template).toContain('data-testid="regex-views"');
+        expect(component.template).not.toContain('Entwurf verwerfen</button>');
     });
 });

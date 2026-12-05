@@ -16,6 +16,7 @@
  * Status colours come from tokens.js only.
  */
 
+import { adminListComponents, useAdminFormDialog, useAdminListSearch } from './admin-list.js';
 import { createClinicApiClient } from './api-client.js';
 import { surfaceFor } from './tokens.js';
 
@@ -362,91 +363,152 @@ export function useColumnsEditor(vue, options) {
 export function columnsComponent(vue, options) {
     return {
         name: 'ClinicColumns',
+        components: adminListComponents(vue),
         setup() {
             const editor = useColumnsEditor(vue, options);
-            editor.load();
+            const loadState = vue.ref('loading');
+            const createOpen = vue.ref(false);
+            const emptyDraft = () => ({ name: '', label: '', displayType: 'string', xmlPath: '', displayFormat: '' });
+            const closeCreate = () => { createOpen.value = false; Object.assign(draft, emptyDraft()); };
+            const { dialog: createDialog, cancel: cancelCreateDialog } = useAdminFormDialog(vue, () => createOpen.value, () => closeCreate());
+            // Editing a column is a dialog too; Escape and Abbrechen revert to the saved values.
+            const editName = vue.ref(null);
+            const editRow = vue.computed(() => editor.state.fields.find((row) => row.name === editName.value) || null);
+            const openEdit = (row) => { feedback.message = ''; editName.value = row.name; };
+            const closeEdit = () => { if (editName.value !== null) editor.revert(editName.value); editName.value = null; };
+            const { dialog: editDialog, cancel: cancelEditDialog } = useAdminFormDialog(vue, () => editName.value !== null, closeEdit);
+            const { query, matches } = useAdminListSearch(vue);
+            const visible = vue.computed(() => editor.state.fields.filter((row) => matches(row.label, row.name)));
             const draft = vue.reactive({ name: '', label: '', displayType: 'string', xmlPath: '', displayFormat: '' });
             const feedback = vue.reactive({ message: '', ok: false });
+            async function load() {
+                loadState.value = 'loading';
+                const result = await editor.load();
+                loadState.value = result.ok ? '' : result.code === 'permission' ? 'denied' : 'error';
+                if (!result.ok) feedback.message = result.message;
+            }
+            void load();
             async function submit() {
                 const result = await editor.create(draft);
                 feedback.ok = !!result.ok;
                 feedback.message = result.ok ? 'Die Spalte wurde angelegt.' : result.message;
-                if (result.ok) Object.assign(draft, { name: '', label: '', displayType: 'string', xmlPath: '', displayFormat: '' });
+                if (result.ok) {
+                    Object.assign(draft, { name: '', label: '', displayType: 'string', xmlPath: '', displayFormat: '' });
+                    createOpen.value = false;
+                    vue.nextTick(() => document.getElementById('col-create')?.focus());
+                }
             }
-            return { editor, draft, feedback, submit };
+            async function save(name) {
+                const result = await editor.save(name);
+                feedback.ok = result.ok;
+                feedback.message = result.ok ? 'Die Spalte wurde gespeichert.' : result.message;
+                if (result.ok) editName.value = null;
+            }
+            return { editor, draft, feedback, submit, load, loadState, createOpen, createDialog, cancelCreateDialog, closeCreate, editName, editRow, openEdit, closeEdit, editDialog, cancelEditDialog, query, visible, save };
         },
         template: `
-<section role="region" aria-labelledby="clinic-col-title" :aria-busy="editor.state.status === 'processing'" class="v8-page v8-admin-page">
-  <header class="pagehead">
-    <h1 id="clinic-col-title">${LABELS.title}</h1>
-  </header>
-  <div>
-    <p v-if="editor.state.status === 'processing'" role="status" class="text-sm text-[var(--text-muted)]">Spalten werden geladen.</p>
-    <p v-else-if="editor.state.loaded && !editor.state.fields.length" role="status" class="empty">Keine Spalten vorhanden.</p>
-    <form class="mb-4 space-y-3" aria-label="${LABELS.create}" @submit.prevent="submit">
-      <div class="grid gap-3 sm:grid-cols-3">
-        <label>
-          <span class="mb-1 block text-sm font-medium text-ui-text">${LABELS.name}</span>
-          <input type="text" class="field font-mono" v-model="draft.name" maxlength="64" required>
-        </label>
-        <label>
-          <span class="mb-1 block text-sm font-medium text-ui-text">${LABELS.label}</span>
-          <input type="text" class="field" v-model="draft.label" maxlength="128" required>
-        </label>
-        <label>
-          <span class="mb-1 block text-sm font-medium text-ui-text">${LABELS.displayType}</span>
-          <select class="field" v-model="draft.displayType">
-            <option v-for="type in editor.displayTypes" :key="type" :value="type">{{ editor.typeLabels[type] }}</option>
-          </select>
-        </label>
-      </div>
-      <details class="v8-ui">
-        <summary class="button !min-h-12">Weitere Einstellungen</summary>
-        <div class="mt-2 grid gap-3 sm:grid-cols-2">
-          <label>
-            <span class="mb-1 block text-sm font-medium text-ui-text">${LABELS.xmlPath}</span>
-            <input type="text" class="field font-mono" v-model="draft.xmlPath" maxlength="${MAX_XML_PATH}">
-          </label>
-          <label>
-            <span class="mb-1 block text-sm font-medium text-ui-text">${LABELS.displayFormat}</span>
-            <input type="text" class="field font-mono" v-model="draft.displayFormat" maxlength="${MAX_FORMAT}">
-          </label>
-        </div>
-      </details>
-      <button type="submit" class="btn btn--primary" :disabled="editor.state.status === 'processing'">${LABELS.add}</button>
-      <p v-if="feedback.message" role="status" class="basis-full text-sm" :class="feedback.ok ? 'text-[var(--text-muted)]' : 'text-[var(--danger)]'">{{ feedback.message }}</p>
-    </form>
-    <ul v-if="editor.state.fields.length" role="list" aria-label="${LABELS.list}" class="grid gap-3">
-      <li v-for="row in editor.state.fields" :key="row.name" class="space-y-3 border-t border-ui-border py-3" @keydown.enter.prevent="editor.save(row.name)" @keydown.esc="editor.revert(row.name)">
-        <div class="grid gap-3 sm:grid-cols-2">
-          <label>
-            <span class="mb-1 block text-sm font-medium text-ui-text">${LABELS.label}</span>
-            <input type="text" class="field" :value="row.label" :disabled="!row.available || !row.readable || !row.active" @change="editor.setLabel(row.name, $event.target.value)">
-          </label>
-          <label>
-            <span class="mb-1 block text-sm font-medium text-ui-text">${LABELS.displayType}</span>
-            <select class="field" :value="row.displayType" :disabled="!row.available || !row.readable || !row.active" @change="editor.setDisplayType(row.name, $event.target.value)">
-              <option v-for="type in editor.displayTypes" :key="type" :value="type">{{ editor.typeLabels[type] }}</option>
-            </select>
-          </label>
-        </div>
-        <details class="v8-ui">
-          <summary class="button !min-h-12" @keydown.enter.stop>Weitere Einstellungen</summary>
-          <p class="mt-2 text-sm text-ui-text-muted">${LABELS.name} {{ row.name }}</p>
-          <div class="mt-2 grid gap-3 sm:grid-cols-2">
-            <label>
-              <span class="mb-1 block text-sm font-medium text-ui-text">${LABELS.xmlPath}</span>
-              <input type="text" class="field font-mono" :value="row.xmlPath" maxlength="${MAX_XML_PATH}" :disabled="!row.available || !row.readable || !row.active" @change="editor.setXmlPath(row.name, $event.target.value)">
-            </label>
-            <label>
-              <span class="mb-1 block text-sm font-medium text-ui-text">${LABELS.displayFormat}</span>
-              <input type="text" class="field font-mono" :value="row.displayFormat" maxlength="${MAX_FORMAT}" :disabled="!row.available || !row.readable || !row.active" @change="editor.setDisplayFormat(row.name, $event.target.value)">
-            </label>
+<section role="region" aria-labelledby="clinic-col-title" :aria-busy="editor.state.status === 'processing'"
+  class="v8-page v8-admin-page cadm-list" data-admin-blueprint="ABP-01">
+  <admin-page-header title="${LABELS.title}" title-id="clinic-col-title">
+    <template #actions>
+      <button v-if="!loadState" id="col-create" type="button" class="btn btn--primary" aria-haspopup="dialog"
+        @click="feedback.message = ''; createOpen = true">${LABELS.create}</button>
+    </template>
+  </admin-page-header>
+  <admin-list-state v-if="loadState" :state="loadState" :text="loadState === 'loading' ? 'Spalten werden geladen.' : feedback.message || 'Spalten konnten nicht geladen werden.'">
+    <button v-if="loadState === 'error'" type="button" class="btn btn--ghost" @click="load">Erneut laden</button>
+  </admin-list-state>
+  <div v-show="!loadState" class="stack">
+    <dialog ref="createDialog" class="clinic-dialog clinic-dialog--wide" aria-labelledby="clinic-col-create-title" data-testid="popup-columns-create" @cancel.prevent="cancelCreateDialog()">
+      <form v-if="createOpen" aria-label="${LABELS.create}" @submit.prevent="submit">
+        <header class="clinic-dialog__head"><h2 id="clinic-col-create-title" class="clinic-dialog__title">${LABELS.create}</h2></header>
+        <div class="clinic-dialog__body">
+          <div class="clinic-dialog__field">
+            <label>${LABELS.name}
+            <input ref="newName" type="text" class="font-mono" v-model="draft.name" maxlength="64" required autofocus></label>
           </div>
-        </details>
-        <button type="button" class="btn btn--ghost" :disabled="!row.available || !row.readable || !row.active || row.stale" @click="editor.save(row.name)">${LABELS.save}</button>
+          <div class="clinic-dialog__field">
+            <label>${LABELS.label}
+            <input type="text" v-model="draft.label" maxlength="128" required></label>
+          </div>
+          <div class="clinic-dialog__field">
+            <label>${LABELS.displayType}
+            <select v-model="draft.displayType">
+              <option v-for="type in editor.displayTypes" :key="type" :value="type">{{ editor.typeLabels[type] }}</option>
+            </select></label>
+          </div>
+          <details class="v8-ui">
+            <summary class="button !min-h-12">Datenquelle und Anzeigeformat</summary>
+            <div class="clinic-dialog__field mt-2">
+              <label>${LABELS.xmlPath}
+              <input type="text" class="font-mono" v-model="draft.xmlPath" maxlength="${MAX_XML_PATH}"></label>
+            </div>
+            <div class="clinic-dialog__field">
+              <label>${LABELS.displayFormat}
+              <input type="text" class="font-mono" v-model="draft.displayFormat" maxlength="${MAX_FORMAT}"></label>
+            </div>
+          </details>
+          <p v-if="feedback.message && !feedback.ok" role="alert" class="hint">{{ feedback.message }}</p>
+        </div>
+        <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+          <button type="button" class="button" @click="closeCreate()">Abbrechen</button>
+          <button type="submit" class="button accent" :disabled="editor.state.status === 'processing'">${LABELS.add}</button>
+        </div></footer>
+      </form>
+    </dialog>
+    <p v-if="feedback.message && !createOpen && editName === null" :role="feedback.ok ? 'status' : 'alert'" class="hint">{{ feedback.message }}</p>
+    <div class="cadm-list-filters">
+      <label for="col-search" class="field search">Spalten suchen<input id="col-search" type="search" v-model="query"></label>
+      <button v-if="query" type="button" class="btn btn--ghost" @click="query = ''">Filter zurücksetzen</button>
+    </div>
+    <p v-if="editor.state.fields.length" role="status" class="hint">{{ visible.length }} von {{ editor.state.fields.length }} Spalten</p>
+    <admin-list-state v-if="!editor.state.fields.length" state="empty" text="Noch keine Spalten vorhanden."></admin-list-state>
+    <admin-list-state v-else-if="!visible.length" state="no-results" text="Keine Spalten für diese Suche."></admin-list-state>
+    <ul v-if="editor.state.fields.length" role="list" aria-label="${LABELS.list}" class="cadm-rows cadm-rows--plain">
+      <li v-for="row in editor.state.fields" v-show="visible.includes(row)" :key="row.name" class="cadm-list-item flex flex-wrap items-center justify-between gap-2">
+        <span class="min-w-0 break-words">{{ row.label || row.name }}</span>
+        <button type="button" class="btn btn--ghost" aria-haspopup="dialog" :aria-label="(row.label || row.name) + ' bearbeiten'" @click="openEdit(row)">Bearbeiten</button>
       </li>
     </ul>
+    <dialog ref="editDialog" class="clinic-dialog clinic-dialog--wide" aria-labelledby="clinic-col-edit-title" data-testid="popup-columns-edit" @cancel.prevent="cancelEditDialog()">
+      <div v-if="editRow">
+        <header class="clinic-dialog__head"><h2 id="clinic-col-edit-title" class="clinic-dialog__title">{{ editRow.label || editRow.name }}</h2></header>
+        <div class="clinic-dialog__body">
+          <admin-list-state v-if="!editRow.available || !editRow.readable || !editRow.active" state="read-only" text="Diese Spalte kann nicht bearbeitet werden."></admin-list-state>
+          <fieldset class="stack min-w-0 border-0 p-0" :disabled="!editRow.available || !editRow.readable || !editRow.active || editRow.stale || editor.state.status === 'processing'"
+            @keydown.enter="if ($event.target.tagName === 'INPUT') { $event.preventDefault(); save(editRow.name); }">
+            <div class="clinic-dialog__field">
+              <label>${LABELS.label}
+              <input type="text" :value="editRow.label" @change="editor.setLabel(editRow.name, $event.target.value)"></label>
+            </div>
+            <div class="clinic-dialog__field">
+              <label>${LABELS.displayType}
+              <select :value="editRow.displayType" @change="editor.setDisplayType(editRow.name, $event.target.value)">
+                <option v-for="type in editor.displayTypes" :key="type" :value="type">{{ editor.typeLabels[type] }}</option>
+              </select></label>
+            </div>
+            <details class="v8-ui">
+              <summary class="button !min-h-12" @keydown.enter.stop>Datenquelle und Anzeigeformat</summary>
+              <p class="mt-2 text-sm text-ui-text-muted">${LABELS.name} {{ editRow.name }}</p>
+              <div class="clinic-dialog__field mt-2">
+                <label>${LABELS.xmlPath}
+                <input type="text" class="font-mono" :value="editRow.xmlPath" maxlength="${MAX_XML_PATH}" @change="editor.setXmlPath(editRow.name, $event.target.value)"></label>
+              </div>
+              <div class="clinic-dialog__field">
+                <label>${LABELS.displayFormat}
+                <input type="text" class="font-mono" :value="editRow.displayFormat" maxlength="${MAX_FORMAT}" @change="editor.setDisplayFormat(editRow.name, $event.target.value)"></label>
+              </div>
+            </details>
+          </fieldset>
+          <p v-if="editRow.stale" role="alert" class="hint">Diese Spalte wurde inzwischen geändert.</p>
+          <p v-if="feedback.message && !feedback.ok" role="alert" class="hint">{{ feedback.message }}</p>
+        </div>
+        <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+          <button type="button" class="button" @click="closeEdit()">Abbrechen</button>
+          <button type="button" class="button accent" :disabled="!editRow.available || !editRow.readable || !editRow.active || editRow.stale || editor.state.status === 'processing'" @click="save(editRow.name)">${LABELS.save}</button>
+        </div></footer>
+      </div>
+    </dialog>
   </div>
 </section>`,
     };

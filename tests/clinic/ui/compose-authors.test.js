@@ -46,6 +46,7 @@ function fakeVue() {
         onBeforeUnmount: () => {},
         ref: (v) => ({ value: v }),
         shallowRef: (v) => ({ value: v }),
+        watch: () => {},
         computed: (fn) => ({ get value() { return fn(); } }),
     };
 }
@@ -162,6 +163,31 @@ describe('authors view composition', () => {
         await Vue.hooks.mounted[0]();
         expect(view.state.status).toBe('ready');
         expect(AUTHORS_TEMPLATE).toContain('<component :is="poolsComponent" :key="state.epoch">');
+    });
+
+    it('creates author pools in a dialog with one header trigger and a cancel path (H-01, H-02, M-07, N-01)', () => {
+        expect(AUTHORS_TEMPLATE).toMatch(/<dialog id="authors-create" ref="createDialog" class="clinic-dialog"[^>]*@cancel\.prevent="cancelCreate\(\)"/);
+        const dialog = AUTHORS_TEMPLATE.slice(AUTHORS_TEMPLATE.indexOf('<dialog id="authors-create"'), AUTHORS_TEMPLATE.indexOf('</dialog>'));
+        expect(dialog).toContain('id="authors-create-name"');
+        expect(dialog).toContain('class="button accent"');
+        expect(AUTHORS_TEMPLATE.match(/@click="openCreate\(\)"/g)).toHaveLength(1);
+        expect(AUTHORS_TEMPLATE).toContain('class="btn btn--primary"');
+        expect(LABELS.createAction).toBe('Autorenpool anlegen');
+        expect(AUTHORS_TEMPLATE).not.toContain('Weitere Einstellungen');
+        expect(AUTHORS_TEMPLATE).not.toContain('ui-icon');
+        expect(AUTHORS_TEMPLATE).toContain('@click="controller.resetFilter()">{{ labels.resetFilter }}</button>');
+    });
+
+    it('closes the create dialog through the cancel logic and discards the draft', async () => {
+        const Vue = fakeVue();
+        const client = fakeClient({ '/admin/users': ok(USERS), '/pools': ok(POOLS) });
+        const view = AuthorsView.setup({ client, currentUser: { id: 1 }, vue: Vue });
+        view.openCreate();
+        view.state.createName = 'Entwurf';
+        expect(view.showCreate.value).toBe(true);
+        view.cancelCreate();
+        expect(view.showCreate.value).toBe(false);
+        expect(view.state.createName).toBe('');
     });
 
     it('uses german labels, table semantics and the one-pool rule', () => {

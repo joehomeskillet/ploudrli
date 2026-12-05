@@ -19,6 +19,9 @@ AUTH: tuple[str, ...] = (
     'clinic_pool_admin.usage',
     'clinic_pool_admin.set_member_role',
     'clinic_grants.read',
+    # People a team lead may pick on the team page (O-ADM-LEAD-PICKER): the handler answers only an
+    # active site admin (every account) or a lead of an active staff pool (own teams, id and name).
+    'clinic_grants.people',
     # Versioned command export/import (PAR-VOC-008). Handlers check scope ownership and CSRF.
     'clinic_commands.export_commands',
     'clinic_commands.import_commands',

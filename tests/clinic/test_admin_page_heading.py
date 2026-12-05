@@ -15,7 +15,7 @@ def test_admin_heading_and_keyboard_permission_notice(live_server, browser, widt
     response = page.request.post(base + "/api/user/preferences", data={"dark_mode": dark},
                                 headers={"X-CSRFToken": page.locator('meta[name="csrf-token"]').get_attribute("content")})
     assert response.status == 200
-    for slug, title in [("benutzer", "Benutzer und Rollen"), ("schreibkraefte-pools", "Sekretariate")]:
+    for slug, title in [("benutzer", "Benutzer"), ("schreibkraefte-pools", "Sekretariate")]:
         page.goto(base + "/admin#/" + slug)
         heading = page.get_by_role("heading", name=title, exact=True)
         expect(heading).to_be_visible()
@@ -29,7 +29,7 @@ def test_admin_heading_and_keyboard_permission_notice(live_server, browser, widt
         nav = page.get_by_test_id("clinic-v8-nav")
         notice = nav.get_by_test_id("clinic-admin-withheld")
         expect(notice).to_be_visible()
-        assert "Diktatverlauf und Statistik" in notice.inner_text()
+        assert "Diktatverlauf" in notice.inner_text()
         button = nav.get_by_role("button", name="Benutzer", exact=True)
         button.focus()
         button.press("Tab")
@@ -40,10 +40,12 @@ def test_admin_heading_and_keyboard_permission_notice(live_server, browser, widt
         expect(pools).to_have_attribute("aria-current", "page")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.goto(base + "/admin#/aktivitaet")
+    expect(page.get_by_role("heading", name="Diktatverlauf", exact=True, level=1)).to_be_visible()
+    expect(page.get_by_test_id("clinic-admin-crumb")).to_have_text("Administration › Protokolle & Auswertungen")
     denied = page.get_by_test_id("clinic-admin-denied")
     expect(denied).to_be_visible()
     expect(denied).to_have_attribute("role", "status")
-    expect(denied).to_contain_text("Diktatverlauf und Statistik")
+    expect(denied).to_contain_text("Freigabe erteilt die Klinik-IT.")
     expect(denied).to_contain_text("nicht freigegeben")
     assert denied.bounding_box()["y"] < height
     assert not errors, errors

@@ -13,7 +13,15 @@ Rules:
   statistics accounts and every other user are refused, so none of them can
   give themselves clinical access.
 * Reading a grant list needs an active site or identity admin, or the user's
-  own id (identity-web contract, ``getClinicUserGrants``).
+  own id (identity-web contract, ``getClinicUserGrants``). Leading a team
+  gives no access to another person's list: its entries name pools and
+  accounts that may belong to other teams.
+* ``GET /identity/grant-people`` names the people a team lead may pick on the
+  team page (owner decision O-ADM-LEAD-PICKER): id and display name only, of
+  the active accounts in the lead's own teams (``team_people``). An active site
+  admin gets every account. Anyone else is refused. Every list that is handed
+  out is audited (``clinic.team.people.read``): who, when and how many people,
+  never an id or a name from the list.
 * An action grant names its actions explicitly (no implicit "all actions").
   PUT sets the separate recipient_choice grant. Every change must send the
   revision it last read. A stale or replayed change gets 409.
@@ -41,12 +49,15 @@ from src.clinic import pools, recipient_defaults as rd
 from src.clinic.admin_dictation_access import _is_active_site_admin
 from src.clinic.identity import ClinicAccountPolicy
 from src.clinic.parity_dispatch import CommandProblem, _problem
+from src.clinic.worklist_entries import LEAD_ROLE
 from src.database import db
-from src.models import User
+from src.models import GroupMembership, User
+from src.services import audit
 
 logger = logging.getLogger(__name__)
 
 PATH = "/api/clinic/v1/identity/users/<int:user_id>/grants"
+PEOPLE_PATH = "/api/clinic/v1/identity/grant-people"
 WRITE_KEYS = frozenset({"expected_revision", "effect", "scope", "pool_id", "actions", "author_ids"})
 
 
@@ -104,6 +115,39 @@ def grant_list(user_id: int, *, include_ids: bool = False) -> dict[str, Any]:
 def _is_active_identity_admin(user: User) -> bool:
     account = db.session.get(ClinicAccountPolicy, user.id)
     return account is not None and account.status == "active" and account.is_identity_admin
+
+
+def team_people(actor_id: int) -> set[int]:
+    """Active accounts in the actor's own teams, with the actor; empty when the actor leads no team.
+
+    Own teams are the active staff pools (Sekretariate) whose group the actor leads and the active
+    author pools routed to them, as for the team page itself (``can_manage_clinic_team``). Accounts
+    whose clinic account is not active are left out.
+    """
+    account = db.session.get(ClinicAccountPolicy, actor_id)
+    if account is None or account.status != "active":
+        return set()
+    led = [pool for pool in (
+        db.session.query(pools.ClinicStaffPool)
+        .join(GroupMembership, GroupMembership.group_id == pools.ClinicStaffPool.group_id)
+        .filter(GroupMembership.user_id == actor_id, GroupMembership.role == LEAD_ROLE)
+    ) if pools.is_routable(pool)]
+    if not led:
+        return set()
+    people = {actor_id}
+    people.update(user_id for (user_id,) in db.session.query(GroupMembership.user_id).filter(
+        GroupMembership.group_id.in_([pool.group_id for pool in led])))
+    author_pools = [pool.id for pool in (
+        db.session.query(pools.ClinicAuthorPool)
+        .join(pools.ClinicPoolRoute, pools.ClinicPoolRoute.author_pool_id == pools.ClinicAuthorPool.id)
+        .filter(pools.ClinicPoolRoute.staff_pool_id.in_([pool.id for pool in led]))
+    ) if pools.is_routable(pool)]
+    if author_pools:
+        people.update(user_id for (user_id,) in db.session.query(pools.ClinicAuthorPoolMember.user_id).filter(
+            pools.ClinicAuthorPoolMember.pool_id.in_(author_pools)))
+    inactive = {user_id for (user_id,) in db.session.query(ClinicAccountPolicy.user_id).filter(
+        ClinicAccountPolicy.user_id.in_(people), ClinicAccountPolicy.status != "active")}
+    return people - inactive
 
 
 def _author_ids(value: Any) -> list[int]:
@@ -166,6 +210,7 @@ class GrantsApi:
 
     def __init__(self):
         self.blueprint = Blueprint("clinic_grants", __name__)
+        self.blueprint.add_url_rule(PEOPLE_PATH, "people", self._people, methods=["GET"])
         self.blueprint.add_url_rule(PATH, "read", self._read, methods=["GET"])
         self.blueprint.add_url_rule(PATH, "change", self._change, methods=["POST", "PUT"])
         self.blueprint.add_url_rule(PATH + "/<uuid:grant_id>", "change", self._change, methods=["DELETE"])
@@ -177,6 +222,22 @@ class GrantsApi:
                 and session.get("_user_id") == current_user.get_id()):
             return None
         return current_user._get_current_object()
+
+    def _people(self):
+        actor = self._actor()
+        if actor is None:
+            return _problem("UNAUTHORIZED")
+        query = db.session.query(User.id, User.name)
+        if not _is_active_site_admin(db.session, actor):
+            ids = team_people(actor.id)
+            if not ids:
+                return _problem("FORBIDDEN")
+            query = query.filter(User.id.in_(ids))
+        people = [{"id": user_id, "name": name} for user_id, name in query]
+        people.sort(key=lambda person: ((person["name"] or "").casefold(), person["id"]))
+        audit.record('clinic.team.people.read', actor_kind='session', actor_user_id=actor.id,
+                     details={'count': len(people)})
+        return jsonify(people=people)
 
     def _read(self, user_id: int):
         actor = self._actor()

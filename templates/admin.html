@@ -200,17 +200,23 @@
                         <header class="pagehead"><h1>Systemstatistik</h1></header>
 
                         <div class="flex flex-wrap items-center gap-1.5">
-                            <button v-for="d in [7, 30, 90]" :key="d" @click="setStatsDays(d)"
-                                    class="btn btn--sm min-h-12 min-w-12" :class="statsDays === d ? 'btn--primary' : 'btn--ghost'"
-                                    :aria-pressed="statsDays === d"
-                                    v-text="t('adminDashboard.statsPage.lastDays', { count: d })"></button>
-                            <button @click="refreshStats" class="btn btn--sm btn--ghost min-h-12 min-w-12" :title="t('buttons.refresh')" :aria-label="t('buttons.refresh')">
-                                <i data-clinic-icon="reload" aria-hidden="true" :class="{ 'fa-spin': overviewLoading }"></i>
+                            <!-- AWP-07 M-06/M-07: the range is a selection (pressed state), not a main action; refresh is named. -->
+                            <div role="group" aria-label="Zeitraum" class="flex flex-wrap items-center gap-1.5">
+                                <button v-for="d in [7, 30, 90]" :key="d" type="button" @click="setStatsDays(d)"
+                                        class="btn btn--sm btn--ghost cadm-range min-h-12 min-w-12"
+                                        :aria-pressed="statsDays === d ? 'true' : 'false'"
+                                        v-text="t('adminDashboard.statsPage.lastDays', { count: d })"></button>
+                            </div>
+                            <button type="button" @click="refreshStats" class="btn btn--sm btn--ghost min-h-12 min-w-12">
+                                <i data-clinic-icon="reload" :class="{ 'fa-spin': overviewLoading }" aria-hidden="true"></i>
+                                <span v-text="t('buttons.refresh')"></span>
                             </button>
                         </div>
                     </div>
-                    <p class="text-xs text-[var(--text-muted)] mb-4" v-if="overview"
+                    <p class="text-sm text-[var(--text-muted)] mb-2" v-if="overview" data-stats-range
                        v-text="formatDay(overview.start) + ' – ' + formatDay(overview.end)"></p>
+                    <p v-if="statsFailed || overviewFailed" role="alert" class="banner banner--warn mb-4" data-stats-stale v-text="statsStaleText"></p>
+                    <p v-else-if="overviewLoadedAt" class="text-sm text-[var(--text-muted)] mb-4" data-stats-stand v-text="'Stand: ' + dataStandAt(overviewLoadedAt)"></p>
 
                     <!-- Overview: the range against the range before it -->
                     <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 mb-6">
@@ -230,16 +236,16 @@
                             <div class="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
                                 <div>
                                     <p class="text-xs text-[var(--text-muted)]">${t('adminDashboard.statsPage.created')}</p>
-                                    <p class="font-semibold text-[var(--text-primary)]" v-text="overview ? overview.activity.created.toLocaleString(uiLocale()) : '—'"></p>
+                                    <p class="font-semibold text-[var(--text-primary)]" v-text="overview ? overview.activity.created.toLocaleString(uiLocale()) : (overviewFailed ? 'Nicht geladen' : 'Wird geladen …')"></p>
                                 </div>
                                 <div>
                                     <p class="text-xs text-[var(--text-muted)]">${t('adminDashboard.statsPage.medianProcessing')}</p>
-                                    <p class="font-semibold text-[var(--text-primary)]" v-text="overview && overview.activity.median_processing_seconds != null ? formatSeconds(overview.activity.median_processing_seconds) : '—'"></p>
+                                    <p class="font-semibold text-[var(--text-primary)]" v-text="overview && overview.activity.median_processing_seconds != null ? formatSeconds(overview.activity.median_processing_seconds) : (overview ? 'Nicht erhoben' : (overviewFailed ? 'Nicht geladen' : 'Wird geladen …'))"></p>
                                 </div>
                                 <div>
                                     <p class="text-xs text-[var(--text-muted)]">${t('adminDashboard.statsPage.failureRate')}</p>
                                     <p class="font-semibold" :class="overview && overview.activity.failed ? 'text-[var(--text-danger-strong)]' : 'text-[var(--text-primary)]'"
-                                       v-text="overview && overview.activity.failure_rate != null ? t('adminDashboard.statsPage.failedOf', { failed: overview.activity.failed, total: overview.activity.created, pct: formatNumber(overview.activity.failure_rate, { maximumFractionDigits: 1 }) }) : '—'"></p>
+                                       v-text="overview && overview.activity.failure_rate != null ? t('adminDashboard.statsPage.failedOf', { failed: overview.activity.failed, total: overview.activity.created, pct: formatNumber(overview.activity.failure_rate, { maximumFractionDigits: 1 }) }) : (overview ? 'Nicht erhoben' : (overviewFailed ? 'Nicht geladen' : 'Wird geladen …'))"></p>
                                 </div>
                             </div>
                         </div>
@@ -254,11 +260,11 @@
                                             <dt class="min-w-0 text-[var(--text-secondary)]">
                                                 <span class="min-w-0 break-words" v-text="s.label"></span>
                                             </dt>
-                                            <dd class="font-semibold text-[var(--text-primary)]" v-text="(s.value || 0).toLocaleString(uiLocale())"></dd>
+                                            <dd class="font-semibold text-[var(--text-primary)]" v-text="!statsLoadedAt ? 'Nicht geladen' : (s.value == null ? 'Nicht erhoben' : Number(s.value).toLocaleString(uiLocale()))"></dd>
                                         </div>
                                     </template>
                                 </dl>
-                                <p class="mt-3 text-sm text-[var(--text-secondary)]">
+                                <p v-if="statsLoadedAt" class="mt-3 text-sm text-[var(--text-secondary)]">
                                     <span v-text="t('adminDashboard.jobQueue', { queued: stats.jobs.queued, running: stats.jobs.running })"></span>
                                     <span v-if="stats.jobs.failed_7d" class="ml-2 text-[var(--text-danger-strong)]"
                                           v-text="t('adminDashboard.jobsFailed7d', { count: stats.jobs.failed_7d })"></span>
@@ -327,7 +333,8 @@
                                     <button @click="checkVoiceEmbedding" :disabled="voiceEmbeddingBusy" class="btn btn--sm btn--ghost">
                                         ${t('adminDashboard.voiceEmbedding.checkNow')}
                                     </button>
-                                    <button @click="rebaselineVoiceEmbedding" :disabled="voiceEmbeddingBusy" class="btn btn--sm btn--danger">
+                                    <button @click="rebaselineVoiceEmbedding" :disabled="voiceEmbeddingBusy || !voiceEmbeddingLoaded" class="btn btn--sm btn--danger"
+                                            :title="voiceEmbeddingLoaded ? null : 'Erst möglich, wenn der aktuelle Stand geladen ist.'">
                                         ${t('adminDashboard.voiceEmbedding.rebaseline')}
                                     </button>
                                 </div>
@@ -522,13 +529,18 @@
                                 </tbody>
                             </table>
                         </div>
+                        <p v-else-if="transcriptionModelsFailed" role="alert" class="banner banner--warn my-3" data-settings-models-error>
+                            Die Modelle konnten nicht geladen werden.
+                            <button type="button" class="btn btn--sm btn--ghost ml-2" @click="refreshSettings">Erneut laden</button>
+                        </p>
                         <p v-else class="py-3 text-sm text-[var(--text-muted)]">Keine Modelle eingerichtet.</p>
                     </div>
 
                     <!-- Model catalogue settings stay read-only here and in the API. -->
-                    <details class="border-t border-[var(--border-primary)] pt-4">
-                        <summary class="btn btn--ghost cadm-disclosure text-base font-semibold">Weitere Einstellungen</summary>
-                        <div v-for='setting in displayedSettings.filter(s => !{{ clinic_hidden_settings | tojson }}.includes(s.key))'
+                    <p class="t-meta">Jede Schaltfläche speichert nur diese eine Einstellung. Die Modelle für die Aufnahme oben sind nur zum Lesen.</p>
+                    <section v-for="group in settingGroups" :key="group.id" class="cadm-section settings-group" :aria-labelledby="'settings-group-' + group.id">
+                        <h2 class="text-base font-semibold" :id="'settings-group-' + group.id" v-text="group.label"></h2>
+                        <div v-for="setting in group.items"
                              :key="setting.id" class="py-3 border-b border-[var(--border-primary)]">
                             <div class="flex justify-between items-start gap-2">
                                 <div class="flex-grow min-w-0">
@@ -571,22 +583,31 @@
                                             <span v-else>${ setting.value || t('adminDashboard.notSet') }</span>
                                         </div>
                                     </div>
-                                    <button @click="editSetting(setting)" class="btn btn--quiet min-h-12 min-w-12 shrink-0" :title="t('buttons.editSetting')" :aria-label="t('buttons.editSetting')">
-                                        <i data-clinic-icon="edit" aria-hidden="true"></i>
+                                    <!-- AWP-07 M-07: the same pen as every other admin «Bearbeiten». -->
+                                    <button type="button" @click="editSetting(setting)" class="btn btn--quiet min-h-12 min-w-12 shrink-0" data-setting-edit :title="t('buttons.editSetting')" :aria-label="t('buttons.editSetting')">
+                                        <svg class="ui-icon" data-clinic-icon="edit" aria-hidden="true" focusable="false"></svg>
                                     </button>
                                 </div>
                             </div>
                         </div>
-                        
+                    </section>
+
+                        <p v-if="settingsFailed && settings.length" role="alert" class="banner banner--warn my-4" data-settings-stale>
+                            Aktualisierung fehlgeschlagen. Angezeigt ist der zuletzt geladene Stand; er ist möglicherweise veraltet.
+                            <button type="button" class="btn btn--sm btn--ghost ml-2" @click="refreshSettings">Erneut laden</button>
+                        </p>
                         <div v-if="settings.length === 0" class="text-center py-8">
                             <div v-if="isLoadingSettings">
                                 <i class="fa-spin mr-2" data-clinic-icon="loading" aria-hidden="true"></i> ${ t('adminDashboard.loadingSettings') }
+                            </div>
+                            <div v-else-if="settingsFailed" role="alert" class="banner banner--warn text-left" data-settings-error>
+                                Die Systemeinstellungen konnten nicht geladen werden.
+                                <button type="button" class="btn btn--sm btn--ghost ml-2" @click="refreshSettings">Erneut laden</button>
                             </div>
                             <div v-else class="text-[var(--text-muted)]">
                                 ${ t('adminDashboard.noSettingsFound') }
                             </div>
                         </div>
-                    </details>
                   </div><!-- /.tab-scroll -->
 
                 </div>
@@ -610,6 +631,7 @@
                     'recording.viewed': 'Aufnahme geöffnet',
                     'recording.content.read': 'Aufnahmeinhalt gelesen',
                     'clinic.kis.case_handoff': 'Fall im Kliniksystem geöffnet',
+                    'clinic.team.people.read': 'Personenliste für Fachrechte gelesen',
                     'recording.media.played': 'Aufnahme abgespielt',
                     'recording.media.downloaded': 'Audio heruntergeladen',
                     'recording.downloaded': 'Aufnahme heruntergeladen',
@@ -650,7 +672,7 @@
                             <button type="button" @click="loadAuditLog('refresh')" :disabled="isLoadingAudit" class="btn btn--sm btn--ghost" data-audit-refresh>
                                 ${t('buttons.refresh')}
                             </button>
-                            <a :href="auditExportUrl('csv')" class="btn btn--sm btn--primary" data-audit-export="csv">
+                            <a :href="auditExportUrl('csv')" class="btn btn--sm btn--ghost" data-audit-export="csv">
                                 ${t('auditLog.exportCsv')}
                             </a>
                             <a :href="auditExportUrl('jsonl')" class="btn btn--sm btn--ghost" data-audit-export="jsonl">
@@ -661,8 +683,11 @@
 
                     <!-- Shown once per installation, until an admin dismisses it -->
                     <div v-if="auditNotice" class="bg-[var(--bg-info-light)] text-[var(--text-info-strong)] p-3 rounded-lg mb-4 flex flex-wrap items-start justify-between gap-3 text-sm" data-audit-notice>
-                        <p>${ auditNoticeText }</p>
-                        <button type="button" @click="dismissAuditNotice" class="btn btn--sm btn--ghost flex-shrink-0">Schliessen</button>
+                        <p>${ auditNoticeText } <span data-audit-notice-scope>Schliessen blendet den Hinweis für die ganze Installation aus; die Einträge bleiben unverändert.</span></p>
+                        <div class="flex flex-col items-end gap-1 flex-shrink-0">
+                            <button type="button" @click="dismissAuditNotice" :disabled="auditNoticeSave === 'saving'" :aria-busy="auditNoticeSave === 'saving' ? 'true' : null" class="btn btn--sm btn--ghost flex-shrink-0">Schliessen</button>
+                            <span v-if="auditNoticeSave" :role="auditNoticeSave === 'saving' ? 'status' : 'alert'" data-audit-notice-state :data-state="auditNoticeSave" v-text="auditNoticeSaveText"></span>
+                        </div>
                     </div>
                     <div v-if="auditLoaded && !auditEnabled" class="bg-[var(--bg-warn-light)] text-[var(--text-warn-strong)] p-3 rounded-lg mb-4 text-sm" data-audit-off>
                         ${t('auditLog.off')}
@@ -729,6 +754,10 @@
                         </button>
                     </div>
 
+                    <p v-if="auditStale" role="alert" class="banner banner--warn mb-4" data-audit-stale
+                       v-text="'Aktualisierung fehlgeschlagen. Angezeigt ist der Stand vom ' + dataStandAt(auditLoadedAt) + '; er ist möglicherweise veraltet.'"></p>
+                    <p v-else-if="auditLoadedAt && !auditError" class="text-sm text-[var(--text-muted)] mb-2" data-audit-stand
+                       v-text="'Stand: ' + dataStandAt(auditLoadedAt)"></p>
                     <div class="overflow-x-auto">
                         <table class="min-w-full divide-y divide-[var(--border-primary)]" data-audit-table>
                             <thead class="bg-[var(--bg-tertiary)]">
@@ -821,21 +850,21 @@
             'login_max_failed_attempts': 'Bei 0 wird die Anmeldung nach Fehlversuchen nicht gesperrt.',
             'session_idle_timeout_minutes': 'Bei 0 bleibt die Sitzung auch bei Inaktivität offen.',
         } %}
-        <div v-if="showEditSettingModal" class="modal-overlay">
-            <div class="modal-panel modal-panel--md">
-                <div class="modal-header">
-                    <h3 class="modal-title"><span v-if="editingSetting" v-text='({{ clinic_setting_labels | tojson }})[editingSetting.key] || getSettingLabel(editingSetting)'></span></h3>
-                    <button @click="showEditSettingModal = false" class="modal-close" title="Schliessen" aria-label="Schliessen"><i data-clinic-icon="close" aria-hidden="true"></i></button>
-                </div>
+        <!-- Dialog standard (AWP-07 H-03): modal, focus starts in the value field and returns to the pen. -->
+        <dialog ref="settingDialog" class="clinic-dialog" aria-labelledby="setting-edit-title" data-testid="setting-editor"
+                @cancel.prevent="showEditSettingModal = false">
+            <form v-if="showEditSettingModal && editingSetting" @submit.prevent="saveSettingValue">
+                <header class="clinic-dialog__head"><div class="clinic-dialog__titles">
+                    <h2 id="setting-edit-title" class="clinic-dialog__title" v-text='({{ clinic_setting_labels | tojson }})[editingSetting.key] || getSettingLabel(editingSetting)'></h2>
+                    <p class="clinic-dialog__subtitle">Gespeichert wird nur diese Einstellung.</p>
+                </div></header>
 
-                <div v-if="editingSetting" class="modal-body space-y-4">
-
+                <div class="clinic-dialog__body">
                     <p v-if='({{ clinic_setting_help | tojson }})[editingSetting.key]' class="text-sm text-[var(--text-muted)]"
                        v-text='({{ clinic_setting_help | tojson }})[editingSetting.key]'></p>
-                    
-                    
-                    <div>
-                        <label class="block text-sm font-medium text-[var(--text-secondary)] mb-1">${ t('adminDashboard.currentValue') }</label>
+
+                    <div class="clinic-dialog__field">
+                        <span>${ t('adminDashboard.currentValue') }</span>
                         <div class="px-3 py-2 bg-[var(--bg-tertiary)] text-[var(--text-muted)] rounded-md max-h-24 overflow-y-auto text-sm break-words">
                             <span v-if="editingSetting.key === 'transcript_length_limit' && editingSetting.value === '-1'">
                                 ${t('adminDashboard.noLimit')}
@@ -857,17 +886,17 @@
                         </div>
                     </div>
                     
-                    <div>
-                        <label class="block text-sm font-medium text-[var(--text-secondary)] mb-2">${ t('adminDashboard.newValue') }</label>
-                        
+                    <div class="clinic-dialog__field" role="group" aria-labelledby="setting-new-value-label">
+                        <span id="setting-new-value-label">${ t('adminDashboard.newValue') }</span>
+
                         <!-- Boolean type -->
                         <div v-if="editingSetting.setting_type === 'boolean'" class="flex items-center space-x-4">
                             <label class="flex items-center cursor-pointer">
-                                <input v-model="settingNewValue" type="radio" value="true" class="mr-2 text-[var(--text-accent)] focus:ring-[var(--border-focus)]">
+                                <input v-model="settingNewValue" type="radio" value="true" data-setting-value class="mr-2 text-[var(--text-accent)] focus:ring-[var(--border-focus)]">
                                 <span class="text-[var(--text-primary)]">${ t('webhooks.enabled') }</span>
                             </label>
                             <label class="flex items-center cursor-pointer">
-                                <input v-model="settingNewValue" type="radio" value="false" class="mr-2 text-[var(--text-accent)] focus:ring-[var(--border-focus)]">
+                                <input v-model="settingNewValue" type="radio" value="false" data-setting-value class="mr-2 text-[var(--text-accent)] focus:ring-[var(--border-focus)]">
                                 <span class="text-[var(--text-primary)]">${ t('adminDashboard.disabled') }</span>
                             </label>
                         </div>
@@ -877,7 +906,7 @@
                             <!-- Special input for transcript_length_limit -->
                             <div v-if="editingSetting.key === 'transcript_length_limit'" class="space-y-2">
                                 <div class="flex items-center space-x-2">
-                                    <input v-model="settingUseNoLimit" type="checkbox" id="noLimit" class="rounded border-[var(--border-secondary)] text-[var(--text-accent)] focus:ring-[var(--border-focus)]">
+                                    <input v-model="settingUseNoLimit" type="checkbox" id="noLimit" data-setting-value class="rounded border-[var(--border-secondary)] text-[var(--text-accent)] focus:ring-[var(--border-focus)]">
                                     <label for="noLimit" class="text-sm text-[var(--text-secondary)]">${ t('adminDashboard.noLimitUseEntireTranscript') }</label>
                                 </div>
                                 <input v-if="!settingUseNoLimit" v-model.number="settingNewValue" type="number" min="1000" step="1000" 
@@ -887,7 +916,7 @@
                             
                             <!-- Zone picker for default_timezone (#412) -->
                             <div v-else-if="editingSetting.key === 'default_timezone'" class="space-y-2">
-                                <select v-model="settingNewValue"
+                                <select v-model="settingNewValue" data-setting-value aria-labelledby="setting-new-value-label"
                                         class="w-full px-3 py-2 border border-[var(--border-secondary)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] bg-[var(--bg-input)] text-[var(--text-primary)]">
                                     <option v-for="z in timezoneOptions" :key="z" :value="z">${ z.replace(/_/g, ' ') }</option>
                                 </select>
@@ -895,7 +924,7 @@
 
                             <!-- Special input for max_file_size_mb -->
                             <div v-else-if="editingSetting.key === 'max_file_size_mb'" class="space-y-2">
-                                <input v-model.number="settingNewValue" type="number" min="1" max="10000" step="50"
+                                <input v-model.number="settingNewValue" type="number" min="1" max="10000" step="50" data-setting-value aria-labelledby="setting-new-value-label"
                                        class="w-full px-3 py-2 border border-[var(--border-secondary)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] bg-[var(--bg-input)] text-[var(--text-primary)]"
                                        :placeholder="t('form.placeholderSizeMB')">
                             </div>
@@ -904,7 +933,7 @@
                             <div v-else-if="editingSetting.key === 'asr_timeout_seconds'" class="space-y-2">
                                 <div class="flex space-x-2">
                                     <div class="flex-1">
-                                        <input v-model.number="settingTimeoutMinutes" type="number" min="1" max="600" step="1"
+                                        <input v-model.number="settingTimeoutMinutes" type="number" min="1" max="600" step="1" data-setting-value :aria-label="t('adminDashboard.minutes')"
                                                class="w-full px-3 py-2 border border-[var(--border-secondary)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] bg-[var(--bg-input)] text-[var(--text-primary)]"
                                                :placeholder="t('form.placeholderMinutes')">
                                         <small class="text-[var(--text-muted)]">${t('adminDashboard.minutes')}</small>
@@ -922,7 +951,7 @@
                             </div>
                             
                             <!-- Default number input -->
-                            <input v-else v-model.number="settingNewValue" :type="editingSetting.setting_type === 'integer' ? 'number' : 'text'" 
+                            <input v-else v-model.number="settingNewValue" :type="editingSetting.setting_type === 'integer' ? 'number' : 'text'" data-setting-value aria-labelledby="setting-new-value-label"
                                    class="w-full px-3 py-2 border border-[var(--border-secondary)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] bg-[var(--bg-input)] text-[var(--text-primary)]"
                                    :placeholder="t('adminDashboard.enterValue')">
                         </div>
@@ -930,13 +959,13 @@
                         <!-- The legacy mode key always selects preservation archival. -->
                         <div v-else-if="editingSetting.key === 'deletion_mode'" class="flex items-center space-x-4">
                             <label class="flex items-center cursor-pointer">
-                                <input v-model="settingNewValue" type="radio" value="archive" class="mr-2 text-[var(--text-accent)] focus:ring-[var(--border-focus)]">
+                                <input v-model="settingNewValue" type="radio" value="archive" data-setting-value class="mr-2 text-[var(--text-accent)] focus:ring-[var(--border-focus)]">
                                 <span class="text-[var(--text-primary)]">${ t('adminDashboard.archiveMode') }</span>
                             </label>
                         </div>
 
                         <!-- Who users can find when sharing -->
-                        <select v-else-if="editingSetting.key === 'user_search_scope'" v-model="settingNewValue"
+                        <select v-else-if="editingSetting.key === 'user_search_scope'" v-model="settingNewValue" data-setting-value
                                 :aria-label="t('adminDashboard.newValue')"
                                 class="w-full px-3 py-2 border border-[var(--border-secondary)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] bg-[var(--bg-input)] text-[var(--text-primary)]">
                             <option v-for="scope in userSearchScopes" :key="scope" :value="scope">${ userSearchScopeLabel(scope) }</option>
@@ -945,45 +974,51 @@
                         <!-- Who holds a named permission (#576) -->
                         <div v-else-if="isPermissionModeSetting(editingSetting.key)" class="space-y-2">
                             <label v-for="mode in permissionModes" :key="mode" class="flex items-center cursor-pointer">
-                                <input v-model="settingNewValue" type="radio" :value="mode" class="mr-2 text-[var(--text-accent)] focus:ring-[var(--border-focus)]">
+                                <input v-model="settingNewValue" type="radio" :value="mode" data-setting-value class="mr-2 text-[var(--text-accent)] focus:ring-[var(--border-focus)]">
                                 <span class="text-[var(--text-primary)]">${ permissionModeLabel(mode) }</span>
                             </label>
                         </div>
 
                         <!-- String type -->
-                        <textarea v-else v-model="settingNewValue" rows="3"
+                        <textarea v-else v-model="settingNewValue" rows="3" data-setting-value aria-labelledby="setting-new-value-label"
                                   class="w-full px-3 py-2 border border-[var(--border-secondary)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] bg-[var(--bg-input)] text-[var(--text-primary)]"
                                   :placeholder="t('adminDashboard.enterValue')"></textarea>
                     </div>
                     
-                    <div v-if="settingError" class="p-3 bg-[var(--bg-danger-light)] text-[var(--text-danger-strong)] rounded-md text-sm">
-                        ${ settingError }
-                    </div>
+                    <p v-if="settingError" role="alert" class="clinic-dialog__error">${ settingError }</p>
                 </div>
 
-                <div class="modal-footer">
-                    <button v-if="editingSetting && editingSetting.env_backed && editingSetting.source !== 'env'"
-                            @click="useEnvSettingValue"
-                            class="btn btn--ghost mr-auto">
+                <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+                    <button v-if="editingSetting.env_backed && editingSetting.source !== 'env'" type="button"
+                            @click="useEnvSettingValue" class="button">
                         Systemvorgabe verwenden
                     </button>
-                    <button @click="showEditSettingModal = false"
-                            class="btn btn--ghost">
+                    <button type="button" @click="showEditSettingModal = false" class="button">
                         ${ t('buttons.cancel') }
                     </button>
-                    <button @click="saveSettingValue"
-                            class="btn btn--primary">
+                    <button type="submit" class="button accent">
                         ${t('buttons.saveChanges')}
                     </button>
-                </div>
-            </div>
-        </div>
+                </div></footer>
+            </form>
+        </dialog>
 
     </div>
 
     <script>
-        const { createApp, ref, computed, onMounted, watch, nextTick } = Vue
+        const { createApp, ref, computed, onMounted, onBeforeUnmount, watch, nextTick } = Vue
         const clinicSystemSections = {{ clinic_system_sections | tojson }};
+        window.__ploudrliConfirmAdminLeave = () => {
+            const ask = window.__ploudrliAdminLeave || window.__ploudrliFormLeave;
+            if (typeof ask !== 'function') return Promise.resolve(true);
+            if (!window.__ploudrliAdminLeavePending) {
+                const pending = Promise.resolve().then(() => ask()).finally(() => {
+                    if (window.__ploudrliAdminLeavePending === pending) window.__ploudrliAdminLeavePending = null;
+                });
+                window.__ploudrliAdminLeavePending = pending;
+            }
+            return window.__ploudrliAdminLeavePending;
+        };
         
         // Initialize i18n before Vue app creation
         initializeI18n().then(() => {
@@ -1001,21 +1036,52 @@
                 
                 // State
                 const activeTab = ref('mounting');
+                const onLeaveSettings = (event) => {
+                    if (!showEditSettingModal.value) return;
+                    event.preventDefault();
+                    event.returnValue = '';
+                };
+                const leaveSettings = async () => {
+                    if (showEditSettingModal.value) {
+                        const discard = await window.confirmDialog({
+                            title: 'Ungespeicherte Änderungen',
+                            message: 'Diese Einstellung ist noch nicht gespeichert. Wenn Sie fortfahren, geht die Eingabe verloren.',
+                            confirmLabel: 'Änderungen verwerfen', cancelLabel: 'Weiter bearbeiten', danger: true,
+                        });
+                        if (!discard) return false;
+                        showEditSettingModal.value = false;
+                    }
+                    return typeof window.__ploudrliFormLeave === 'function' ? window.__ploudrliFormLeave() : true;
+                };
+                window.__ploudrliAdminLeave = leaveSettings;
                 onMounted(() => {
-                    const tabFromHash = () => {
+                    window.addEventListener('beforeunload', onLeaveSettings);
+                    const tabFromHash = async () => {
                         const path = window.location.hash.split('?')[0];
                         const section = clinicSystemSections[path];
+                        const next = section?.tab || 'clinic';
+                        if (activeTab.value !== 'mounting' && next !== activeTab.value && !(await window.__ploudrliConfirmAdminLeave())) {
+                            if (activeTab.value !== 'clinic') {
+                                const current = Object.entries(clinicSystemSections).find(([, item]) => item.tab === activeTab.value);
+                                if (current && path !== current[0]) window.history.pushState(null, '', current[0]);
+                            }
+                            return;
+                        }
                         if (section?.tab === 'audit') {
                             const account = new URLSearchParams(window.location.hash.split('?')[1]).get('konto');
                             auditFilters.value = { ...emptyAuditFilters(), user: /^\d+$/.test(account || '') ? account : '' };
                         }
-                        activeTab.value = section?.tab || 'clinic';
+                        activeTab.value = next;
                     };
                     window.addEventListener('clinic-admin-panelchange', tabFromHash);
                     // The inner navigation signals after its permission check and portal mount.
                     window.addEventListener('hashchange', () => {
                         if (activeTab.value !== 'mounting') tabFromHash();
                     });
+                });
+                onBeforeUnmount(() => {
+                    window.removeEventListener('beforeunload', onLeaveSettings);
+                    if (window.__ploudrliAdminLeave === leaveSettings) delete window.__ploudrliAdminLeave;
                 });
                 const stats = ref({
                     total_users: 0,
@@ -1036,6 +1102,13 @@
                 const statsDays = ref(30);
                 const overview = ref(null);
                 const overviewLoading = ref(false);
+                // ABP-06 Datenstand: the time of the last confirmed answer. A failed refresh keeps the figures on
+                // screen and says they may be outdated; figures never loaded are shown as not loaded, never as 0.
+                const statsLoadedAt = ref(null);
+                const statsFailed = ref(false);
+                const overviewLoadedAt = ref(null);
+                const overviewFailed = ref(false);
+                const dataStandAt = (at) => at ? at.toLocaleString('de-CH', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
                 const statsSort = ref({ key: 'storage', dir: -1 });
                 // Voice embedding compatibility (#380). Reads the stored verdict;
                 // a probe costs a real transcription so it only runs on the button.
@@ -1061,29 +1134,59 @@
                 const displayedSettings = computed(() =>
                     (settings.value || []).filter(s => !HIDDEN_SETTING_KEYS.has(s.key)).slice().sort((a, b) => String(a.key).localeCompare(String(b.key)))
                 );
+                const CLINIC_HIDDEN_SETTINGS = new Set({{ clinic_hidden_settings | tojson }});
+                const SETTING_GROUPS = [
+                    { id: 'login', label: 'Anmeldevorgaben', keys: ['login_max_failed_attempts', 'login_lockout_minutes', 'session_idle_timeout_minutes'] },
+                    { id: 'retention', label: 'Aufbewahrung', keys: ['audit_log_retention_days', 'recording_tombstone_days', 'video_retention', 'default_storage_quota_mb'] },
+                    { id: 'files', label: 'Aufnahme und Dateien', keys: ['max_file_size_mb', 'max_audio_only_video_size_mb', 'max_concurrent_uploads', 'asr_async_jobs', 'asr_timeout_seconds', 'video_passthrough_asr', 'transcript_length_limit', 'users_can_delete', 'auto_export_delete_with_recording'] },
+                    { id: 'notices', label: 'Hinweise', keys: ['recording_disclaimer', 'upload_disclaimer', 'custom_banner', 'help_center_label', 'help_center_url'] },
+                    { id: 'appearance', label: 'Darstellung', keys: ['default_ui_theme', 'default_color_scheme', 'default_audio_player_position', 'default_timezone'] },
+                    { id: 'protocol', label: 'Protokoll', keys: ['audit_log_enabled', 'audit_log_record_views', 'audit_log_store_ip'] },
+                    { id: 'rights', label: 'Rechte', keys: ['permission_create_groups', 'user_search_scope'] },
+                    { id: 'summary', label: 'Zusammenfassung', keys: ['disable_auto_summarization', 'disable_auto_translation'] },
+                ];
+                const settingGroups = computed(() => {
+                    const rows = displayedSettings.value.filter(row => !CLINIC_HIDDEN_SETTINGS.has(row.key));
+                    const used = new Set();
+                    const groups = SETTING_GROUPS.map(group => {
+                        const items = rows.filter(row => group.keys.includes(row.key));
+                        items.forEach(row => used.add(row.key));
+                        return { id: group.id, label: group.label, items };
+                    }).filter(group => group.items.length);
+                    const rest = rows.filter(row => !used.has(row.key));
+                    if (rest.length) groups.push({ id: 'other', label: 'Weitere vorhandene Einstellungen', items: rest });
+                    return groups;
+                });
                 const visibleTranscriptionModels = ref([]); // [{value, label}, ...]
                 const transcriptionDefaultModel = ref(null);
+                const transcriptionModelsFailed = ref(false);
                 const loadVisibleTranscriptionModels = async () => {
                     try {
                         const r = await fetch('/admin/transcription/visible-models');
-                        if (!r.ok) return;
+                        if (!r.ok) throw new Error('HTTP ' + r.status);
                         const data = await r.json();
                         visibleTranscriptionModels.value = (data.options || []).map(o => ({
                             value: o.value,
                             label: o.label || o.value,
                         }));
                         transcriptionDefaultModel.value = data.default_model || null;
+                        transcriptionModelsFailed.value = false;
                     } catch (e) {
                         console.error('Failed to load visible transcription models:', e);
+                        transcriptionModelsFailed.value = true;
                     }
                 };
 
                 const isLoadingSettings = ref(false);
+                const settingsFailed = ref(false);
+                // AWP-07 M-06: resetting the reference needs a confirmed current state; after a failed read it stays off.
+                const voiceEmbeddingLoaded = ref(false);
                 const loadVoiceEmbedding = async () => {
                     try {
                         const r = await fetch('/admin/voice-embeddings/status');
                         if (r.ok) voiceEmbedding.value = await r.json();
-                    } catch (e) { /* card just keeps its last state */ }
+                        voiceEmbeddingLoaded.value = r.ok;
+                    } catch (e) { voiceEmbeddingLoaded.value = false; /* card keeps its last state */ }
                 };
                 const _voiceEmbeddingPost = async (path) => {
                     voiceEmbeddingBusy.value = true;
@@ -1095,6 +1198,7 @@
                         const data = await r.json();
                         if (!r.ok) throw new Error(data.error || t('errors.requestFailed', { status: r.status }));
                         voiceEmbedding.value = data;
+                        voiceEmbeddingLoaded.value = true;
                     } catch (e) {
                         alertDialog(e.message);   // how every other action on this page reports failure
                     } finally {
@@ -1116,9 +1220,11 @@
                         
                         const data = await response.json();
                         stats.value = data;
+                        statsLoadedAt.value = new Date();
+                        statsFailed.value = false;
                     } catch (error) {
                         console.error('Error loading statistics:', error);
-                        // Show error notification
+                        statsFailed.value = true;
                     }
                 };
                 
@@ -1160,9 +1266,11 @@
                             return aOrder - bOrder;
                         });
                         settings.value = data;
+                        settingsFailed.value = false;
                     } catch (error) {
                         console.error('Error loading settings:', error);
-                        // Show error notification
+                        // AWP-07 M-01: a failed read is a load error with «Erneut laden», never an empty list.
+                        settingsFailed.value = true;
                     } finally {
                         isLoadingSettings.value = false;
                     }
@@ -1178,10 +1286,13 @@
                         const response = await fetch(`/admin/stats/overview?days=${statsDays.value}`);
                         if (!response.ok) throw new Error('Failed to load statistics');
                         overview.value = await response.json();
+                        overviewLoadedAt.value = new Date();
+                        overviewFailed.value = false;
                         await nextTick();
                         renderStatsCharts();
                     } catch (error) {
                         console.error('Error loading statistics:', error);
+                        overviewFailed.value = true;
                     } finally {
                         overviewLoading.value = false;
                     }
@@ -1192,6 +1303,12 @@
                     loadOverview();
                 };
                 const refreshStats = () => { loadStats(); loadOverview(); };
+                const statsStaleText = computed(() => {
+                    const shown = [statsLoadedAt.value, overviewLoadedAt.value].filter(Boolean).sort((a, b) => a - b)[0];
+                    return shown
+                        ? 'Aktualisierung fehlgeschlagen. Angezeigt ist der Stand vom ' + dataStandAt(shown) + '; er ist möglicherweise veraltet.'
+                        : 'Die Systemstatistik konnte nicht geladen werden. Mit «Aktualisieren» erneut versuchen.';
+                });
 
                 const formatCompact = (n) => {
                     n = Number(n) || 0;
@@ -1254,7 +1371,11 @@
                         { key: 'users', label: _t('adminDashboard.statsPage.activeUsers'),
                           value: o.active_users.current.toLocaleString(window.i18n?.getIntlLocale?.()), note: _t('adminDashboard.statsPage.ofTotal', { total: o.active_users.total }) },
                         { key: 'storage', label: _t('adminDashboard.totalStorage'),
-                          value: formatFileSize(o.storage), note: _t('adminDashboard.statsPage.allRecordings', { count: stats.value.total_recordings || 0 }) },
+                          value: formatFileSize(o.storage), note: !statsLoadedAt.value
+                              ? 'Aufnahmen: Nicht geladen'
+                              : (stats.value.total_recordings == null
+                                  ? 'Aufnahmen: Nicht erhoben'
+                                  : _t('adminDashboard.statsPage.allRecordings', { count: stats.value.total_recordings })) },
                     );
                     return cards;
                 });
@@ -1393,7 +1514,24 @@
                 const settingTimeoutMinutes = ref(30);
                 const settingTimeoutSeconds = ref(0);
                 const settingError = ref('');
-                
+                // dialog.clinic-dialog (AWP-07 H-03): showModal keeps the keyboard inside the editor; the first
+                // control is the value (the checked choice for radio groups); closing returns to the pen.
+                const settingDialog = ref(null);
+                let settingOpener = null;
+                watch(showEditSettingModal, (open) => {
+                    const dialog = settingDialog.value;
+                    if (!dialog) return;
+                    if (open && !dialog.open) {
+                        settingOpener = document.activeElement;
+                        dialog.showModal();
+                        (dialog.querySelector('input[data-setting-value]:checked') || dialog.querySelector('[data-setting-value]'))?.focus();
+                    } else if (!open && dialog.open) {
+                        dialog.close();
+                        if (settingOpener?.isConnected) settingOpener.focus();
+                        settingOpener = null;
+                    }
+                }, { flush: 'post' });
+
                 const editSetting = (setting) => {
                     editingSetting.value = { ...setting };
                     settingError.value = '';
@@ -1647,6 +1785,11 @@
                 const auditStoreIp = ref('full');
                 const auditProtection = ref('');
                 const isLoadingAudit = ref(false);
+                // ABP-06: time of the rows on screen; a failed refresh or page step keeps them as possibly outdated.
+                const auditLoadedAt = ref(null);
+                const auditStale = ref(false);
+                // Hinweis schliessen: its own installation-wide save, separate from reading the events (ADM-05).
+                const auditNoticeSave = ref('');
                 let auditFilterTimer = null;
                 let auditRequest = 0;
 
@@ -1717,10 +1860,16 @@
                         auditOpenRow.value = direction === 'refresh' && auditEvents.value.some(row => row.id === openRow) ? openRow : null;
                         auditError.value = false;
                         auditLoaded.value = true;
+                        auditLoadedAt.value = new Date();
+                        auditStale.value = false;
                     } catch (error) {
                         console.error('Error loading the audit log:', error);
                         if (request === auditRequest) {
-                            auditEvents.value = [];
+                            // A failed refresh or page step keeps the rows with their time. A changed filter never
+                            // shows the rows of the previous filter as its result.
+                            const keep = ['refresh', 'newer', 'older'].includes(direction) && auditEvents.value.length > 0;
+                            if (!keep) auditEvents.value = [];
+                            auditStale.value = keep;
                             auditError.value = true;
                         }
                     } finally {
@@ -1759,21 +1908,36 @@
                 });
 
                 // The notice is shown once per installation: dismissing it saves a setting.
+                // The notice goes away only after the server confirmed the setting; a refusal keeps it with an
+                // error, a lost answer with an unconfirmed state (no blind repeat).
                 const dismissAuditNotice = async () => {
-                    auditNotice.value = false;
+                    if (auditNoticeSave.value === 'saving') return;
+                    auditNoticeSave.value = 'saving';
                     try {
                         const csrfToken = document.querySelector('meta[name=csrf-token]')?.getAttribute('content');
                         const headers = { 'Content-Type': 'application/json' };
                         if (csrfToken) headers['X-CSRFToken'] = csrfToken;
-                        await fetch('/admin/settings', {
+                        const response = await fetch('/admin/settings', {
                             method: 'POST',
                             headers,
                             body: JSON.stringify({ key: 'audit_log_notice_dismissed', value: 'true', setting_type: 'boolean' })
                         });
+                        if (response.ok) {
+                            auditNotice.value = false;
+                            auditNoticeSave.value = '';
+                        } else {
+                            auditNoticeSave.value = 'error';
+                        }
                     } catch (error) {
                         console.error('Error dismissing the audit log notice:', error);
+                        auditNoticeSave.value = 'unknown';
                     }
                 };
+                const auditNoticeSaveText = computed(() => ({
+                    saving: 'Wird gespeichert …',
+                    error: 'Der Hinweis konnte nicht geschlossen werden. Bitte erneut versuchen.',
+                    unknown: 'Speicherstatus nicht bestätigt. Bitte die Seite neu laden, bevor Sie es erneut versuchen.',
+                })[auditNoticeSave.value] || '');
 
                 watch(activeTab, (newTab) => {
                     if (newTab === 'stats') {
@@ -1792,14 +1956,16 @@
                     uiLocale: () => window.i18n?.getIntlLocale?.(),
                     activeTab,
                     stats, statsDays, overview, overviewLoading, overviewCards, statusRows,
+                    statsLoadedAt, statsFailed, overviewLoadedAt, overviewFailed, statsStaleText, dataStandAt,
+                    auditLoadedAt, auditStale, auditNoticeSave, auditNoticeSaveText,
                     userColumns, statsSort, sortUsersBy, sortedStatsUsers, budgetBarClass,
-                    voiceEmbedding, voiceEmbeddingBusy, checkVoiceEmbedding, rebaselineVoiceEmbedding,
+                    voiceEmbedding, voiceEmbeddingBusy, voiceEmbeddingLoaded, checkVoiceEmbedding, rebaselineVoiceEmbedding,
                     setStatsDays, refreshStats,
                     formatCompact, formatUsageCost, formatModelCost, formatSeconds, formatDay,
                     formatDate, formatRelativeTime, formatFileSize, formatNumber,
-                    settings, displayedSettings, isLoadingSettings, refreshSettings,
-                    visibleTranscriptionModels, transcriptionDefaultModel,
-                    showEditSettingModal, editingSetting, settingNewValue, timezoneOptions,
+                    settings, displayedSettings, settingGroups, isLoadingSettings, settingsFailed, refreshSettings,
+                    visibleTranscriptionModels, transcriptionDefaultModel, transcriptionModelsFailed,
+                    showEditSettingModal, settingDialog, editingSetting, settingNewValue, timezoneOptions,
                     settingUseNoLimit, settingTimeoutMinutes, settingTimeoutSeconds, settingError,
                     editSetting, saveSettingValue, useEnvSettingValue, getSettingDescription, getSettingLabel,
                     permissionModes, isPermissionModeSetting, permissionModeLabel, userSearchScopes, userSearchScopeLabel,
@@ -1824,7 +1990,6 @@
     <!-- Clinic administration panels: a separate Vue app with one shared clinic API client.
          No interpolation braces here: Jinja would evaluate them, so the template uses v-text. -->
     <style>
-        .cadm-nav__subitems { padding-inline-start: var(--sp-3); }
         .clinic-regex-host .clinic-regex { min-width: 0; overflow-wrap: anywhere; }
         .clinic-regex-host .clinic-regex > * + * { margin-block-start: var(--sp-3); }
         .clinic-regex-host .clinic-regex :is(fieldset, .field, label) { min-width: 0; }
@@ -1965,7 +2130,7 @@
         import { getUploadCsrfToken } from "{{ url_for('static', filename='js/modules/csrf.js', v=app_version) }}";
         import { createAccountsAdmin, AccountsAdminPanel } from "{{ url_for('static', filename='js/clinic/accounts-ui.js', v=app_version) }}";
         import { createPoolsComponent } from "{{ url_for('static', filename='js/clinic/pools-ui.js', v=app_version) }}";
-        import { registerDirectoryReview, WINDOWS_GAP } from "{{ url_for('static', filename='js/clinic/directory-ui.js', v=app_version) }}";
+        import { registerDirectoryReview, WINDOWS_GAP, directoryAvailability } from "{{ url_for('static', filename='js/clinic/directory-ui.js', v=app_version) }}";
         import { templatesComponent } from "{{ url_for('static', filename='js/clinic/templates-ui.js', v=app_version) }}";
         import { categoriesComponent } from "{{ url_for('static', filename='js/clinic/categories-ui.js', v=app_version) }}";
         import { columnsComponent } from "{{ url_for('static', filename='js/clinic/columns-ui.js', v=app_version) }}";
@@ -1984,8 +2149,10 @@
         import { registerJobsView } from "{{ url_for('static', filename='js/clinic/compose-jobs.js', v=app_version) }}";
         import { registerActivityView } from "{{ url_for('static', filename='js/clinic/compose-activity.js', v=app_version) }}";
         import { useAcceptancePolicyEditor } from "{{ url_for('static', filename='js/clinic/acceptance-policy-ui.js', v=app_version) }}";
+        import { confirmDialog } from "{{ url_for('static', filename='js/modules/utils/dialogs.js', v=app_version) }}";
+        import { STATISTICS_DENIED, adminIdFromHash, createAdminShellComponents, showAdminHash } from "{{ url_for('static', filename='js/clinic/admin-shell.js', v=app_version) }}";
 
-        const { createApp, ref, computed, markRaw, onMounted } = window.Vue;
+        const { createApp, ref, computed, markRaw, onMounted, onBeforeUnmount } = window.Vue;
         const root = document.getElementById('clinic-admin-root');
         const team = root.dataset.mode === 'team';
         const userId = Number(root.dataset.userId);
@@ -2040,33 +2207,46 @@
             switchContext: () => { client.switchContext(); adminClient.switchContext(); },
         };
 
+        // ABP-04: one compact availability state. Deaktiviert, kein Zugriff, Fehler und unbekannt are separate states;
+        // a page call confirms neither a connection nor a synchronisation, and no activation control is offered
+        // because this host has no set-up dialog (the provider is configured outside Ploudrli).
+        const DIRECTORY_STATES = Object.freeze({
+            loading: { kind: 'info', label: 'Wird geprüft', text: 'Verzeichniszugriff wird geprüft …' },
+            disabled: { kind: 'info', label: 'Nicht aktiviert', text: 'Der Verzeichnisabgleich ist nicht aktiviert.', next: 'Konten werden bis dahin lokal in Ploudrli verwaltet.' },
+            forbidden: { kind: 'warn', label: 'Kein Zugriff', text: 'Der Verzeichnisabgleich erfordert Rechte zur Identitätsverwaltung.', next: 'Lokale Konten bleiben über «Lokale Konten verwalten» erreichbar.' },
+            error: { kind: 'danger', label: 'Fehler', text: 'Der Verzeichnisstatus konnte nicht geladen werden.', next: 'Ob der Abgleich aktiviert ist, ist damit nicht bekannt. Prüfen Sie den Status erneut.' },
+            unknown: { kind: 'warn', label: 'Status unbekannt', text: 'Der Server hat keinen gültigen Verzeichnisstatus geliefert.', next: 'Ob der Abgleich aktiviert ist, ist nicht bekannt.' },
+        });
         const DirectoryHost = {
             emits: ['open-accounts'],
             setup() {
                 const available = ref(false);
-                const message = ref('Verzeichniszugriff wird geprüft …');
+                const status = ref('loading');
+                const view = computed(() => DIRECTORY_STATES[status.value]);
                 async function checkCapability() {
+                    status.value = 'loading';
                     const result = await client.request('/directory/capability');
-                    available.value = result.outcome === 'ok' && result.data?.directory_available === true;
-                    if (result.outcome === 'permission') {
-                        message.value = 'Der Verzeichnisabgleich erfordert Rechte zur Identitätsverwaltung.';
-                    } else if (result.outcome !== 'ok') {
-                        message.value = 'Der Verzeichnisstatus konnte nicht geladen werden.';
-                    } else {
-                        message.value = 'Der Verzeichnisabgleich ist nicht aktiviert.';
-                    }
+                    const next = directoryAvailability(result);
+                    available.value = next === 'available';
+                    if (!available.value) status.value = next;
                 }
                 onMounted(checkCapability);
-                return { available, client, message };
+                return { available, client, status, view, checkCapability };
             },
             template: `
 <div class="clinic-directory-host">
   <clinic-directory-review v-if="available" :client="client" @open-accounts="$emit('open-accounts')"></clinic-directory-review>
-  <section v-else aria-labelledby="directory-status-title">
-    <h2 id="directory-status-title" class="t-heading clinic-directory-heading">Verzeichnisabgleich</h2>
-    <p role="status" v-text="message"></p>
-    <p role="note">${WINDOWS_GAP}</p>
-    <button type="button" class="btn btn--ghost min-h-12" @click="$emit('open-accounts')">Lokale Konten verwalten</button>
+  <section v-else class="cadm-integration" aria-labelledby="directory-status-title" :data-directory-state="status">
+    <admin-page-header title="Verzeichnisabgleich" title-id="directory-status-title" lead="Gleicht Konten aus dem Klinikverzeichnis mit den Konten in Ploudrli ab.">
+      <template #actions>
+        <button type="button" class="btn btn--primary" @click="$emit('open-accounts')">Lokale Konten verwalten</button>
+      </template>
+    </admin-page-header>
+    <p class="cadm-availability" data-testid="directory-availability"><span class="cadm-availability__label">Status</span> <strong class="cadm-availability__state" :data-kind="view.kind" v-text="view.label"></strong></p>
+    <p :role="status === 'error' ? 'alert' : 'status'" v-text="view.text"></p>
+    <p v-if="view.next" class="hint" v-text="view.next"></p>
+    <button v-if="status === 'error' || status === 'unknown'" type="button" class="btn btn--ghost min-h-12" @click="checkCapability">Status erneut prüfen</button>
+    <p class="hint cadm-integration__limit">${WINDOWS_GAP}</p>
   </section>
 </div>`,
         };
@@ -2112,17 +2292,12 @@
             },
             template: `
 <section class="v8-page v8-admin-page clinic-regex-host" aria-labelledby="cadm-rules-title">
-  <header class="pagehead">
-    <div>
-      <h1 id="cadm-rules-title">Regeln</h1>
-    </div>
-  </header>
   <clinic-regex-rules :client="client" :dictation-id="dictationId" :current-fields="currentFields" manage-rules>
     <template #dictation>
       <div class="regex-dictation-picker space-y-2">
         <div class="field">
-          <label for="clinic-regex-dictation">Diktat auswählen</label>
-          <select id="clinic-regex-dictation" v-model="dictationId" :disabled="!choices.length">
+          <label for="clinic-regex-dictation">Diktat für die Vorschau (Pflichtauswahl)</label>
+          <select id="clinic-regex-dictation" v-model="dictationId" required aria-required="true" :disabled="!choices.length">
             <option value="">Kein Diktat ausgewählt</option>
             <option v-for="choice in choices" :key="choice.id" :value="choice.id" v-text="choice.label"></option>
           </select>
@@ -2160,9 +2335,30 @@
                 const opened = ref(false);
                 const note = ref('');
                 const noteKind = ref('info');
+                const baseline = ref('');
+                function policySnapshot() {
+                    const state = editor.state;
+                    return JSON.stringify({
+                        required: !!state.required,
+                        approvers: state.approvers.slice(),
+                        pools: state.approverPoolIds.slice(),
+                        deny: state.denyUserIds.slice(),
+                    });
+                }
+                const dirty = computed(() => opened.value && policySnapshot() !== baseline.value);
+                function remember() { baseline.value = policySnapshot(); }
                 function say(text, kind) { note.value = text; noteKind.value = kind || 'info'; }
+                async function discardDraft() {
+                    if (!dirty.value) return true;
+                    return !!(await confirmDialog({
+                        title: 'Ungespeicherte Änderungen',
+                        message: 'Die Änderungen an diesem Diktat sind noch nicht gespeichert. Wenn Sie fortfahren, gehen sie verloren.',
+                        confirmLabel: 'Änderungen verwerfen', cancelLabel: 'Weiter bearbeiten', danger: true,
+                    }));
+                }
                 async function open() {
                     if (editor.state.status === 'processing') return;
+                    if (!(await discardDraft())) return;
                     const id = draft.value.trim();
                     opened.value = false;
                     approverDraft.value = '';
@@ -2171,7 +2367,7 @@
                     if (!id) { say('Bitte eine Diktat-ID eingeben.', 'warn'); return; }
                     editor.reset();
                     const res = await editor.load(id);
-                    if (res.ok) { opened.value = true; return; }
+                    if (res.ok) { opened.value = true; remember(); return; }
                     say(res.code === 'permission' ? res.message : 'Die Richtlinie dieses Diktats konnte nicht geladen werden.', 'error');
                 }
                 function addApprover() {
@@ -2202,15 +2398,40 @@
                 }
                 async function save() {
                     const res = await editor.save();
-                    say(res.ok ? 'Gespeichert. Version ' + editor.state.version + '.' : res.message, res.ok ? 'ok' : 'error');
+                    if (res.ok) { remember(); say('Gespeichert. Version ' + editor.state.version + '.', 'ok'); return; }
+                    if (res.code === 'stale_version') {
+                        say('Jemand hat die Abnahme inzwischen geändert. Ihre Fassung wurde nicht gespeichert. Bitte den aktuellen Stand laden.', 'error');
+                        return;
+                    }
+                    say(res.unclear ? 'Speicherstatus nicht bestätigt. Bitte den aktuellen Stand prüfen, bevor Sie erneut speichern.' : res.message, 'error');
                 }
-                return { editor, draft, approverDraft, scopes, scopeDrafts, opened, note, noteKind,
-                    open, addApprover, removeApprover, addScope, removeScope, save };
+                async function reloadCurrent() {
+                    if (editor.state.status === 'processing' || !editor.state.dictationId) return;
+                    if (!(await discardDraft())) return;
+                    const res = await editor.load(editor.state.dictationId);
+                    if (res.ok) { remember(); say(''); return; }
+                    say('Die Richtlinie dieses Diktats konnte nicht geladen werden.', 'error');
+                }
+                function onLeave(event) {
+                    if (!dirty.value) return;
+                    event.preventDefault();
+                    event.returnValue = '';
+                }
+                onMounted(() => {
+                    window.addEventListener('beforeunload', onLeave);
+                    window.__ploudrliFormLeave = discardDraft;
+                });
+                onBeforeUnmount(() => {
+                    window.removeEventListener('beforeunload', onLeave);
+                    if (window.__ploudrliFormLeave === discardDraft) delete window.__ploudrliFormLeave;
+                });
+                return { editor, draft, approverDraft, scopes, scopeDrafts, opened, note, noteKind, dirty,
+                    open, addApprover, removeApprover, addScope, removeScope, save, reloadCurrent };
             },
             template: `
 <div class="acc-host" data-testid="clinic-acceptance">
-  <h3 class="t-heading" id="acc-title">Abnahme</h3>
-  <p class="t-meta acc-lead">Legt je Diktat fest, ob eine Freigabe erforderlich ist und wer freigeben darf.</p>
+  <admin-page-header title="Abnahme je Diktat" title-id="acc-title" lead="Legt je Diktat fest, ob eine Freigabe erforderlich ist und wer freigeben darf."></admin-page-header>
+  <p class="t-meta">Gilt nur für dieses Diktat.</p>
   <form class="acc-form" @submit.prevent="open">
     <label for="acc-dictation" class="t-label">Diktat-ID</label>
     <input id="acc-dictation" class="field field--sm acc-id" type="text" autocomplete="off" spellcheck="false" v-model="draft">
@@ -2223,6 +2444,7 @@
       <h4 class="t-subhead" id="acc-card-title">Pflichtfreigabe</h4>
       <span class="chip-meta" data-testid="acc-version" v-text="'Version ' + editor.state.version"></span>
     </div>
+    <p class="t-meta" data-testid="acc-dictation-id">Diktat-ID: <span v-text="editor.state.dictationId"></span></p>
     <label class="acc-check"><input type="checkbox" data-testid="acc-required" :checked="editor.state.required" @change="editor.setRequired($event.target.checked)"> Freigabe erforderlich</label>
     <fieldset class="acc-approvers">
       <legend class="t-label">Berechtigte Freigebende</legend>
@@ -2256,7 +2478,8 @@
       </form>
     </fieldset>
     <div class="acc-actions">
-      <button type="button" class="btn btn--primary" data-testid="acc-save" :disabled="editor.state.status === 'processing' || editor.state.stale" @click="save">Speichern</button>
+      <button type="button" class="btn btn--primary" data-testid="acc-save" :disabled="editor.state.status === 'processing' || editor.state.stale || !dirty" @click="save">Speichern</button>
+      <button v-if="editor.state.stale" type="button" class="btn btn--ghost" data-testid="acc-reload" @click="reloadCurrent">Aktuellen Stand laden</button>
       <p v-if="note" role="status" class="acc-note" :data-kind="noteKind" data-testid="acc-note" v-text="note"></p>
     </div>
     <h4 class="t-subhead acc-decisions-title">Entscheidungen</h4>
@@ -2273,7 +2496,7 @@
         // Autorenpools: Pool-Mitgliedschaften; Befehle und Vorlagen: Vorlagen), so they are no longer
         // separate navigation targets.
         const defs = [
-            { id: 'directory', label: 'Verzeichnis', probe: null, comp: DirectoryHost, props: {} },
+            { id: 'directory', label: 'Verzeichnisabgleich', probe: null, comp: DirectoryHost, props: {} },
             { id: 'categories', label: 'Kategorien', probe: '/categories', comp: categoriesComponent(window.Vue, { client, canManage: true }), props: {} },
             { id: 'regex', label: 'Regeln', probe: null, comp: RegexHost, props: {} },
             { id: 'columns', label: 'Spalten', probe: '/metadata-fields', comp: columnsComponent(window.Vue, { client }), props: {} },
@@ -2301,23 +2524,16 @@
             { id: 'import', label: 'Import', probe: '/imports/intents', comp: 'clinic-import-view', props: v8props },
             { id: 'devices', label: 'Diktiergeräte', probe: '/admin/clinic/devices', probeVia: adminClient, comp: 'clinic-devices-view', props: { ...v8props, client: adminClient, adminClient } },
             { id: 'jobs', label: 'Verarbeitung', probe: '/jobs/health', comp: 'clinic-jobs-view', props: { client, canRetry: !team, adminLayout: true } },
-            { id: 'activity', label: 'Diktatverlauf und Statistik', probe: '/statistics/aggregates', probeVia: { request: probeActivity }, comp: 'clinic-activity-view', props: v8props },
+            { id: 'activity', label: 'Diktatverlauf', probe: '/statistics/aggregates', probeVia: { request: probeActivity }, comp: 'clinic-activity-view', props: v8props },
         ].map((d) => Object.assign(d, { v8: true }));
         // Policy pages (v8-92): own navigation row; the page is hidden for accounts the admin API refuses.
         const policyDefs = [
-            { id: 'acceptance', label: 'Abnahme', probe: '/admin/users', probeVia: adminClient, comp: AcceptanceHost, props: {} },
+            { id: 'acceptance', label: 'Abnahme je Diktat', probe: '/admin/users', probeVia: adminClient, comp: AcceptanceHost, props: {} },
         ].map((d) => Object.assign(d, { policy: true, comp: markRaw(d.comp) }));
         const allDefs = defs.concat(v8defs, policyDefs);
 
         const systemDefs = team ? [] : Object.values(clinicSystemSections).map(({ tab, label }) => ({ id: tab, label, system: true }));
-        const NAV_GROUPS = [
-            { id: 'people', label: 'Personen', ids: ['users', 'admin-pools', 'authors', 'directory'] },
-            { id: 'dictations', label: 'Diktate', ids: ['categories', 'regex', 'columns', 'vocabulary', 'commands-templates', 'recording-templates', 'acceptance'] },
-            { id: 'operations', label: 'Betrieb', ids: ['asr-profiles', 'import', 'devices', 'jobs', 'services'],
-                more: { label: 'Weitere Einstellungen', ids: ['preferences', 'settings', 'models'] } },
-            { id: 'reports', label: 'Auswertungen', ids: ['stats'],
-                more: { label: 'Protokolle', ids: ['activity', 'audit'] } },
-        ];
+        const SYSTEM_HASH_BY_TAB = Object.fromEntries(Object.entries(clinicSystemSections).map(([hash, section]) => [section.tab, hash]));
         // Deep links: /admin#/<page> selects the page; the nine pre-existing Verwaltung hashes keep their
         // destinations (the shell forwards /#/verwaltung/<page> here), the remaining panels get their own.
         // Back/forward follow the hash.
@@ -2346,8 +2562,7 @@
                 const probing = ref(true);
                 redirectLegacyHash();
                 const idFromHash = () => {
-                    const matched = /^#\/([a-z-]+)$/.exec(window.location.hash.split('?')[0]);
-                    const id = matched && Object.keys(SLUG_BY_ID).find((key) => SLUG_BY_ID[key] === matched[1]);
+                    const id = adminIdFromHash(SLUG_BY_ID, window.location.hash);
                     return id && allDefs.some((d) => d.id === id) ? id : null;
                 };
                 // Landing page: Benutzer (it carries the former Konten panel).
@@ -2355,29 +2570,32 @@
                 const selectedId = () => systemPage() ? null : (idFromHash() || (team ? null : 'users'));
                 const activeId = ref(selectedId());
                 const systemSection = ref(systemPage());
-                const navExpanded = ref(false);
-                const navToggle = ref(null);
-                const closeNavigation = () => {
-                    if (!navExpanded.value) return;
-                    navExpanded.value = false;
-                    window.Vue.nextTick(() => navToggle.value?.focus());
-                };
                 const notifyShell = () => {
                     if (!probing.value) window.dispatchEvent(new Event('clinic-admin-panelchange'));
                 };
-                const open = (id) => {
+                const open = async (id) => {
+                    if (id !== activeId.value && !(await window.__ploudrliConfirmAdminLeave())) return;
                     activeId.value = id;
                     systemSection.value = null;
-                    const slug = SLUG_BY_ID[id];
-                    if (slug && window.location.hash !== '#/' + slug) {
-                        window.history.pushState(null, '', '#/' + slug);
-                    }
+                    showAdminHash(SLUG_BY_ID, id);
                     notifyShell();
                 };
-                const syncNavigation = () => {
+                const syncNavigation = async () => {
                     redirectLegacyHash();
-                    activeId.value = selectedId();
-                    systemSection.value = systemPage();
+                    const nextId = selectedId();
+                    const nextSystem = systemPage() || null;
+                    const sameId = nextId === activeId.value;
+                    const sameSystem = !!nextSystem === !!systemSection.value
+                        && (!nextSystem || nextSystem.tab === systemSection.value.tab);
+                    if ((!sameId || !sameSystem) && !(await window.__ploudrliConfirmAdminLeave())) {
+                        const slug = activeId.value && SLUG_BY_ID[activeId.value];
+                        const hash = slug ? '#/' + slug
+                            : (systemSection.value && SYSTEM_HASH_BY_TAB[systemSection.value.tab]) || '#/benutzer';
+                        if (window.location.hash.split('?')[0] !== hash) window.history.pushState(null, '', hash);
+                        return;
+                    }
+                    activeId.value = nextId;
+                    systemSection.value = nextSystem;
                     notifyShell();
                 };
                 window.addEventListener('popstate', syncNavigation);
@@ -2391,17 +2609,14 @@
                     return 'clinic-admin-' + suffix;
                 });
                 const active = computed(() => shown.value.concat(shownV8.value, shownPolicy.value).find((d) => d.id === activeId.value) || null);
+                const listIds = new Set(['users', 'admin-pools', 'authors', 'categories', 'columns', 'vocabulary', 'commands-templates', 'asr-profiles']);
+                const isAdminList = computed(() => listIds.has(active.value?.id));
                 const viewTestId = computed(() => (active.value && active.value.policy ? 'clinic-policy-view-' : active.value && active.value.v8 ? 'clinic-v8-view-' : 'clinic-view-') + (active.value ? active.value.id : ''));
-                const withheldText = computed(() => 'Für dieses Konto nicht freigegeben: ' + withheld.value.join(', ') + '.');
-                const groups = computed(() => {
-                    const visible = shown.value.concat(shownV8.value, shownPolicy.value, systemDefs);
-                    const itemsFor = (ids) => ids.map((id) => visible.find((d) => d.id === id)).filter(Boolean);
-                    return NAV_GROUPS.map((g) => {
-                        const blocks = [{ items: itemsFor(g.ids) }];
-                        if (g.more) blocks.push({ label: g.more.label, items: itemsFor(g.more.ids) });
-                        return { ...g, blocks: blocks.filter((block) => block.items.length) };
-                    }).filter((g) => g.blocks.length);
-                });
+                const targets = computed(() => shown.value.concat(shownV8.value, shownPolicy.value, systemDefs));
+                const openTarget = (id) => {
+                    if (SYSTEM_HASH_BY_TAB[id]) window.location.hash = SYSTEM_HASH_BY_TAB[id];
+                    else open(id);
+                };
                 async function probe() {
                     const results = await Promise.all(allDefs.map((d) => (d.probe ? (d.probeVia || client).request(d.probe) : Promise.resolve({ outcome: 'ok' }))));
                     // Withheld only when the API refuses the account (401/403); a missing route or a
@@ -2423,66 +2638,44 @@
                     window.Vue.nextTick(notifyShell);
                 }
                 onMounted(probe);
-                return { team, CentralPreferences, shown, shownV8, withheld, withheldText, probing, activeId, active, viewTestId, groups, selected, viewName, deniedIds, open,
-                    navExpanded, navToggle, sectionLabel, currentId, closeNavigation };
+                return { team, CentralPreferences, isAdminList, withheld, probing, active, viewTestId, selected, viewName, deniedIds,
+                    open, openTarget, sectionLabel, currentId, targets, statisticsDenied: STATISTICS_DENIED };
             },
             template: `
-<section class="cadm" aria-labelledby="clinic-admin-title" data-testid="clinic-admin">
-  <header class="cadm-head sr-only">
-    <h2 id="clinic-admin-title" class="cadm-head__title">Verwaltung</h2>
-  </header>
-  <p v-if="probing" role="status" class="cadm-state">Berechtigungen werden geprüft …</p>
-  <template v-else>
-    <div class="cadm-layout">
-      <div class="cadm-section-nav" :class="{ 'is-expanded': navExpanded }" @keydown.esc="closeNavigation">
-        <button ref="navToggle" type="button" class="cadm-nav__item cadm-section-nav__toggle" data-testid="clinic-admin-nav-toggle"
-                :aria-expanded="navExpanded" aria-controls="clinic-admin-section-list" @click="navExpanded = !navExpanded">
-          <span v-text="sectionLabel ? 'Bereich: ' + sectionLabel : 'Bereich wählen'"></span>
-          <i data-clinic-icon="expand-section" aria-hidden="true"></i>
-        </button>
-        <nav id="clinic-admin-section-list" class="cadm-nav" aria-label="Verwaltung" data-testid="clinic-v8-nav"
-             @click="$event.target.closest('button.cadm-nav__item, a.cadm-nav__item') && closeNavigation()">
-          <div v-for="g in groups" :key="g.id" class="cadm-nav__group" role="group" :data-testid="g.id === 'dictations' ? 'clinic-policy-nav' : null" :aria-labelledby="'cadm-group-' + g.id">
-            <p class="cadm-nav__label" :id="'cadm-group-' + g.id" v-text="g.label"></p>
-            <component v-for="block in g.blocks" :key="block.label || g.id" :is="block.label ? 'details' : 'div'"
-                       :class="{ 'cadm-nav__items': !block.label }"
-                       :open="block.label && block.items.some(d => d.id === currentId) ? currentId : null">
-              <summary v-if="block.label" class="cadm-nav__item cadm-nav__summary" v-text="block.label"></summary>
-              <div :class="block.label ? 'cadm-nav__subitems' : 'cadm-nav__items'">
-                <template v-for="d in block.items" :key="d.id">
-                  <div v-if="d.system" class="cadm-nav__items" :id="'clinic-admin-system-nav-' + d.id"></div>
-                  <button v-else type="button" class="cadm-nav__item" :class="{ 'is-active': d.id === activeId }"
-                          :aria-current="d.id === activeId ? 'page' : null" :data-testid="(d.policy ? 'clinic-policy-panel-' : d.v8 ? 'clinic-v8-panel-' : 'clinic-panel-') + d.id"
-                          @click="open(d.id)"><span v-if="d.id === 'users'" data-testid="admin-tab-clinic" v-text="d.label"></span><span v-else v-text="d.label"></span></button>
-                </template>
-              </div>
-            </component>
-          </div>
-          <p v-if="withheld.length" role="status" class="cadm-nav__notice" data-testid="clinic-admin-withheld" v-text="withheldText"></p>
-        </nav>
-      </div>
-      <div class="cadm-main" :data-testid="active && active.id === 'users' ? 'clinic-view-accounts' : null">
+<admin-shell :targets="targets" :current-id="currentId" :section-label="sectionLabel"
+             :probing="probing" :withheld="withheld" @open="openTarget">
+      <div :data-testid="active && active.id === 'users' ? 'clinic-view-accounts' : null">
         <div v-if="!team" id="clinic-admin-system-content"></div>
-        <section v-if="selected" class="cadm-main" data-testid="clinic-admin-view" :data-admin-view="viewName" :aria-label="selected.label">
-          <div v-if="active" :key="active.id" :data-testid="viewTestId">
-            <component v-if="active.id === 'preferences'" :is="CentralPreferences"></component>
-            <component :is="active.comp" v-bind="active.props" @open-accounts="open('users')"></component>
+        <section v-show="selected" class="cadm-main" data-testid="clinic-admin-view" :data-admin-view="viewName" :aria-label="selected?.label">
+          <div v-show="isAdminList" :data-testid="isAdminList ? viewTestId : null">
+            <keep-alive>
+              <component v-if="isAdminList" :is="active.comp" :key="active.id" v-bind="active.props"></component>
+            </keep-alive>
           </div>
-          <p v-else-if="deniedIds.includes(selected.id)" role="status" class="banner banner--warn" data-testid="clinic-admin-denied">
-            <span>«<strong v-text="selected.label"></strong>» ist für dieses Konto nicht freigegeben.</span>
-          </p>
-          <p v-else role="status" class="cadm-state">Die Verfügbarkeit dieser Seite konnte nicht geprüft werden.</p>
+          <div v-if="active && !isAdminList" :key="active.id" :data-testid="viewTestId">
+            <component v-if="active.id === 'preferences'" :is="CentralPreferences"></component>
+            <component v-else :is="active.comp" v-bind="active.props" @open-accounts="open('users')"></component>
+          </div>
+          <template v-else-if="!active && selected && deniedIds.includes(selected.id)">
+            <admin-page-header :title="selected.label"></admin-page-header>
+            <admin-status kind="warn" data-testid="clinic-admin-denied"
+                          :text="selected.id === 'activity' ? statisticsDenied : '«' + selected.label + '» ist für dieses Konto nicht freigegeben.'"></admin-status>
+          </template>
+          <p v-else-if="!active && selected" role="status" class="cadm-state">Die Verfügbarkeit dieser Seite konnte nicht geprüft werden.</p>
         </section>
       </div>
-    </div>
-  </template>
-</section>`,
+</admin-shell>`,
         };
 
         // When the container sits inside #app, the page's own Vue app compiles it from the DOM: mount only after that has
         // finished, or the page app would absorb this container.
         function mountClinic() {
             const app = createApp(Root);
+            const shell = createAdminShellComponents(window.Vue);
+            app.component('admin-shell', shell.AdminShell);
+            app.component('admin-page-header', shell.AdminPageHeader);
+            app.component('admin-status', shell.AdminStatus);
+            app.component('admin-save-bar', shell.AdminSaveBar);
             registerDirectoryReview(app);
             [registerAdminPoolsView, registerAuthorsView, registerUsersView, registerVocabularyView, registerCommandsTemplatesView,
                 registerAsrProfilesView, registerImportView, registerDevicesView, registerJobsView, registerActivityView].forEach((register) => register(app));

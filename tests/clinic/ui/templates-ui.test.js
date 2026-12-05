@@ -9,6 +9,13 @@ import {
     KEYS,
 } from '../../../static/js/clinic/templates-ui.js';
 
+const vue = {
+    reactive: (value) => value,
+    ref: (value) => ({ value }),
+    computed: (evaluate) => ({ get value() { return evaluate(); } }),
+    watch: () => {},
+};
+
 const ITEMS = [
     { id: 't1', name: 'Bericht', scope: 'user', version: 1, mime_type: 'application/vnd.oasis.opendocument.text', content_sha256: 'a' },
     { id: 't2', name: 'Bericht', scope: 'user', version: 2, mime_type: 'application/vnd.oasis.opendocument.text', content_sha256: 'b' },
@@ -249,7 +256,7 @@ describe('templates ui', () => {
         expect(manager.state.items[0].scopeId).toBe('5');
         expect((await manager.assign(template.id, 'user')).ok).toBe(true);
         expect((await manager.deactivate(template.id)).ok).toBe(true);
-        const view = templatesComponent({ reactive: (value) => value }, { client, listQuery: query }).setup();
+        const view = templatesComponent(vue, { client, listQuery: query }).setup();
         expect(view.contentUrl(template.id)).toBe('/api/clinic/v1/templates/pool-template/content' + query);
     });
 
@@ -325,7 +332,7 @@ describe('template editor actions', () => {
             }
             return path === '/templates' ? ok({ items: rows.filter((row) => row.is_active) }) : ok(rows.find((row) => path.endsWith('/' + row.id)));
         }) });
-        const ui = templatesComponent({ reactive: (value) => value }, { client }).setup();
+        const ui = templatesComponent(vue, { client }).setup();
         await vi.waitFor(() => expect(ui.form.ready).toBe(true));
         return { ui, client, rows };
     }
@@ -384,5 +391,31 @@ describe('template editor actions', () => {
         ui.form.busy = true;
         await ui.upload();
         expect(client.request).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('upload and assign dialogs', () => {
+    const component = () => templatesComponent(vue, { client: fakeClient() });
+    it('keeps the upload and assign forms in dialog.clinic-dialog with one trigger each', () => {
+        const T = component().template;
+        expect(T).not.toContain('Formular für neue Vorlage');
+        expect(T).toMatch(/<dialog ref="uploadDialog" class="clinic-dialog"[^>]*@cancel\.prevent="cancelUpload\(\)">\s*<form[^>]*aria-label="Vorlage hochladen"/);
+        expect(T).toMatch(/<dialog ref="assignDialog" class="clinic-dialog"[^>]*@cancel\.prevent="cancelAssign\(\)">\s*<form[^>]*aria-label="Vorlage zuweisen"/);
+        expect(T.match(/<button[^>]*>Vorlage hochladen<\/button>/g)).toHaveLength(1);
+        expect(T).toContain('<button type="button" class="btn btn--primary" aria-haspopup="dialog" @click="openUpload">Vorlage hochladen</button>');
+        expect(T.match(/<button[^>]*>Vorlage zuweisen<\/button>/g)).toHaveLength(1);
+    });
+    it('opens, resets the draft and closes through the cancel logic', () => {
+        const ui = component().setup();
+        ui.form.name = 'Rest';
+        ui.openUpload();
+        expect(ui.uploadOpen.value).toBe(true);
+        expect(ui.form.name).toBe('');
+        ui.cancelUpload();
+        expect(ui.uploadOpen.value).toBe(false);
+        ui.openAssign();
+        expect(ui.assignOpen.value).toBe(true);
+        ui.cancelAssign();
+        expect(ui.assignOpen.value).toBe(false);
     });
 });
