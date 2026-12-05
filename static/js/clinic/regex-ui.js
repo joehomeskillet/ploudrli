@@ -490,6 +490,8 @@ export function createRegexRulesComponent(Vue) {
                 if (model.state.rules.length > before) editKey.value = model.state.rules[model.state.rules.length - 1].key;
             }
             function openEdit(rule) { editKey.value = rule.key; }
+            // A new rule that only exists in the open dialog is not listed yet, so the page behind it stays still.
+            const listedRules = Vue.computed(() => model.state.rules.filter((rule) => rule.id || rule.key !== editKey.value));
             async function saveEdit() {
                 const at = editIndex();
                 if (at < 0) return;
@@ -504,7 +506,7 @@ export function createRegexRulesComponent(Vue) {
             function onKeydown(event) {
                 if (event.key === 'Escape') model.discard();
             }
-            return { model, style, onApply, onKeydown, discardDraft, editKey, editRule, editIndex, ruleDialog, cancelRuleDialog, cancelEdit, onAdd, openEdit, saveEdit, view, views: VIEWS, selectView, onTabKey, MANAGE_TEXT, TARGET_LABELS, EDIT_TARGETS };
+            return { model, style, onApply, onKeydown, discardDraft, editKey, editRule, editIndex, ruleDialog, cancelRuleDialog, cancelEdit, onAdd, openEdit, saveEdit, listedRules, view, views: VIEWS, selectView, onTabKey, MANAGE_TEXT, TARGET_LABELS, EDIT_TARGETS };
         },
         template: `
 <section class="clinic-regex space-y-4" :aria-label="manageRules ? null : model.label('title')" @keydown="onKeydown">
@@ -523,9 +525,9 @@ export function createRegexRulesComponent(Vue) {
   <button v-if="!manageRules && model.state.rulesLoaded && model.state.rules.length < 20" type="button" class="btn btn--ghost" :disabled="model.busy()" @click="model.addRule()">{{ model.label('addRule') }}</button>
   <div v-show="!manageRules || view === 'rules'" class="space-y-4" :id="manageRules ? 'clinic-regex-panel-rules' : null"
     :role="manageRules ? 'tabpanel' : null" :aria-labelledby="manageRules ? 'clinic-regex-tab-rules' : null" data-testid="regex-panel-rules">
-  <p v-if="manageRules && model.state.rulesLoaded && !model.state.rules.length" class="text-sm text-ui-text-muted" data-testid="regex-empty">{{ MANAGE_TEXT.empty }}</p>
-  <ul v-if="manageRules && model.state.rules.length" role="list" class="cadm-rows cadm-rows--plain" data-testid="regex-rule-list">
-    <li v-for="(rule, i) in model.state.rules" :key="rule.key" class="flex flex-wrap items-center justify-between gap-2 border-b border-ui-border pb-3">
+  <p v-if="manageRules && model.state.rulesLoaded && !listedRules.length" class="text-sm text-ui-text-muted" data-testid="regex-empty">{{ MANAGE_TEXT.empty }}</p>
+  <ul v-if="manageRules && listedRules.length" role="list" class="cadm-rows cadm-rows--plain" data-testid="regex-rule-list">
+    <li v-for="(rule, i) in listedRules" :key="rule.key" class="flex flex-wrap items-center justify-between gap-2 border-b border-ui-border pb-3">
       <span class="min-w-0 break-words"><strong>{{ rule.name || model.label('rule') + ' ' + (i + 1) }}</strong>
         <span class="text-sm text-ui-text-muted">{{ TARGET_LABELS[rule.target_field] || '' }}</span></span>
       <span class="flex items-center gap-2">
@@ -542,7 +544,7 @@ export function createRegexRulesComponent(Vue) {
       {{ model.label('removeRule') }}
     </button>
   </fieldset>
-  <p v-if="manageRules && model.state.rules.length >= 20" class="text-sm text-ui-text-muted">Die Vorschau prüft höchstens 20 Regeln.</p>
+  <p v-if="manageRules && listedRules.length >= 20" class="text-sm text-ui-text-muted">Die Vorschau prüft höchstens 20 Regeln.</p>
   </div>
   <div v-show="!manageRules || view === 'test'" class="space-y-4" :id="manageRules ? 'clinic-regex-panel-test' : null"
     :role="manageRules ? 'tabpanel' : null" :aria-labelledby="manageRules ? 'clinic-regex-tab-test' : null" data-testid="regex-panel-test">

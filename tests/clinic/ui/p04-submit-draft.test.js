@@ -87,7 +87,7 @@ describe('P04 draft submission', () => {
         expect(request).not.toHaveBeenCalled();
         expect(controller.model()).toMatchObject({ canSubmit: true, created: { dictationId: id } });
         expect(RECORDING_TEMPLATE).toContain(':dictation-id="m.created.dictationId"');
-        expect(RECORDING_TEMPLATE).toContain('v-if="m.canSubmit && !m.sendPreview" class="draft-protection"');
+        expect(RECORDING_TEMPLATE).toMatch(/<dialog ref="draftProtection" class="clinic-dialog"[^>]+>[\s\S]*?Diktat-Schutz \(optional\)[\s\S]*?<component :is="Protection"/);
 
         let confirmSend;
         request.mockResolvedValueOnce(preview)

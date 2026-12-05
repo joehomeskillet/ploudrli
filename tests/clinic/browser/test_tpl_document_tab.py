@@ -233,13 +233,21 @@ def test_private_owner_downloads_markdown_and_word(browser, document_base, state
         expect(doc.get_by_test_id("document-word")).to_be_visible()
         expect(more.get_by_test_id("private-text-download")).to_have_count(1)
         expect(view.get_by_test_id("private-text-download")).to_have_count(1)
-        more.locator("summary").click()
+        formats = doc.get_by_role("button", name="Weitere Formate", exact=True)
+        formats.focus()
+        word_position = doc.get_by_test_id("document-word").bounding_box()
+        formats.press("Enter")
+        expect(more.and_(page.locator("dialog.clinic-dialog:modal"))).to_be_visible()
+        expect(more.get_by_role("button", name="Schliessen")).to_be_focused()
+        assert doc.get_by_test_id("document-word").bounding_box() == word_position
         expect(more.get_by_test_id("private-text-download")).to_be_visible()
         with page.expect_download() as markdown:
             doc.get_by_role("button", name="Markdown herunterladen", exact=True).click()
         assert markdown.value.suggested_filename.startswith("Sitzung ")
         assert markdown.value.suggested_filename.endswith(".md")
         assert markdown.value.path().read_text(encoding="utf-8") == SESSION_TEXT
+        page.keyboard.press("Escape")
+        expect(formats).to_be_focused()
 
         with page.expect_download() as word:
             doc.get_by_test_id("document-word").click()

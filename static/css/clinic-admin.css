@@ -1097,6 +1097,7 @@
     padding-top: var(--sp-4);
 }
 
+.cadm .clinic-model-selection .model-nolist { overflow-wrap: anywhere; }
 .cadm .clinic-model-selection .model-save {
     display: flex;
     flex-wrap: wrap;

@@ -9,6 +9,14 @@ from test_wp_mount_admin import ADMIN_EMAIL, LEAD_EMAIL, TEAM_PAGE, _login, brow
 ENDPOINT = "/api/clinic/v1/admin/task-models"
 
 
+@pytest.fixture(scope="module", autouse=True)
+def configured_summary_model():
+    """Autouse, so the name is in the environment before the module's live server starts."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("TEXT_MODEL_NAME", "Qwen4-35B-A3B")
+        yield
+
+
 @pytest.mark.parametrize("width,height", [(1440, 900)])
 def test_model_selection_reachable_and_saved(live_server, browser, width, height):
     base, _ = live_server
@@ -97,6 +105,29 @@ def test_model_selection_handles_unavailable_and_conflict(live_server, browser):
     panel.get_by_role("button", name="Neu laden").click()
     expect(summary).to_have_value(saved_value)
     expect(submit).to_be_disabled()
+
+
+def test_model_selection_explains_a_missing_summary_model_list(live_server, browser):
+    """The fixture's text model address answers no model list (as the Qwen4 service does)."""
+    base, _ = live_server
+    page, errors = _login(browser, base, ADMIN_EMAIL)
+    with page.expect_response(lambda r: r.url.endswith(ENDPOINT)) as loaded:
+        page.goto(base + "/admin#/system/modelle")
+    data = loaded.value.json()
+    model = data["models"]["summary"]
+    assert model["active"] and model["choices"] == [] and model["effective"] == "Qwen4-35B-A3B"
+    panel = page.get_by_role("region", name="Modellwahl", exact=True)
+    sentence = "Der Modelldienst meldet keine Liste; verwendet wird das konfigurierte Modell Qwen4-35B-A3B."
+    expect(panel.locator("#nolist-summary")).to_have_text(sentence)
+    expect(panel.locator("#effective-summary")).to_contain_text(model["effective"])
+    expect(panel.get_by_role("alert")).to_have_count(0)
+
+    model.update(choices=[model["effective"]], choices_strict=True)
+    page.route("**" + ENDPOINT, lambda route: route.fulfill(json=data))
+    page.reload()
+    expect(panel.locator("#effective-summary")).to_contain_text(model["effective"])
+    expect(panel.locator("#nolist-summary")).to_have_count(0)
+    assert not errors
 
 
 def test_model_selection_site_admin_only(live_server, browser):

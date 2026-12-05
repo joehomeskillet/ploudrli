@@ -38,6 +38,7 @@
  *   createReviewViewController(options)  the controller behind the view.
  */
 
+import { alertDialog } from '../modules/utils/dialogs.js';
 import { createClinicApiClient } from './api-client.js';
 import { ClinicPlayer } from './clinic-player.js';
 import { FOCUS_INDICATOR, surfaceFor } from './tokens.js';
@@ -407,7 +408,10 @@ export function createReviewViewController(options) {
                 body: { expected_text_revision_id: reviewed.value.text, lease_generation: lease.generation },
             });
             await load();
-            if (res.outcome !== 'ok' && !disposed) error.value = res.message || TEXT.markerFailed;
+            if (res.outcome !== 'ok' && !disposed) {
+                error.value = res.message || TEXT.markerFailed;
+                opts.onMarkerError?.(error.value);
+            }
             return res.outcome === 'ok';
         } finally {
             markerBusy.value = false;
@@ -618,6 +622,7 @@ const ReviewBody = {
             isOnline: () => online.value,
             onClose: emit('close'),
             onCorrect: emit('correct'),
+            onMarkerError: alertDialog,
             focusReason: () => { if (reasonNode && typeof reasonNode.focus === 'function') reasonNode.focus(); },
         });
         V.onMounted(() => {
@@ -657,7 +662,8 @@ const ReviewBody = {
         }
         const panel = V.ref(null);
         const reloadButton = V.ref(null);
-        const confirmHeading = V.ref(null);
+        const decisionDialog = V.ref(null);
+        const deciding = V.ref(false);
         let decisionButton = null;
         async function beginReview() {
             const lease = await c.editor.acquire();
@@ -668,19 +674,29 @@ const ReviewBody = {
             decisionButton = event.currentTarget;
             const result = await c.request(id);
             await V.nextTick();
-            if (result.ok) confirmHeading.value?.focus();
+            if (result.ok) decisionDialog.value?.showModal();
             else if (c.isNewer()) reloadButton.value?.focus();
         }
         async function closeDecision() {
+            if (deciding.value) return;
+            decisionDialog.value?.close();
             c.cancel();
             await V.nextTick();
-            decisionButton?.focus();
+            if (c.isNewer()) reloadButton.value?.focus();
+            else decisionButton?.focus();
         }
         async function confirmDecision() {
-            const result = await c.confirm();
-            await V.nextTick();
-            if (result.ok) panel.value?.querySelector('button.primary:not(:disabled)')?.focus();
-            else if (c.isNewer()) reloadButton.value?.focus();
+            if (deciding.value) return;
+            deciding.value = true;
+            try {
+                const result = await c.confirm();
+                if (result.ok) decisionDialog.value?.close();
+                await V.nextTick();
+                if (result.ok) panel.value?.querySelector('button.primary:not(:disabled)')?.focus();
+                else if (c.isNewer()) decisionDialog.value?.querySelector('[autofocus]')?.focus();
+            } finally {
+                deciding.value = false;
+            }
         }
         let finishOptions = null;
         const { state: keyBindings } = useKeyBindings(V, c.client, () => props.currentUser.id);
@@ -722,7 +738,7 @@ const ReviewBody = {
         return {
             c, FOCUS, styleFor, TEXT, EFFECT, wf: c.wf, finishWorkflow, onFinishKeydown, onViewKeydown,
             contextDialog, openContext, closeContext, bindContext, binding: c.contextBinding,
-            actions, progress, panel, reloadButton, confirmHeading, beginReview, openDecision, closeDecision, confirmDecision,
+            actions, progress, panel, reloadButton, decisionDialog, deciding, beginReview, openDecision, closeDecision, confirmDecision,
             setFinishOptions: (view) => { finishOptions = view; },
             status: c.status, review: c.review, newer: c.newer, confirming: c.confirming, reason: c.reason, error: c.error,
             markerBusy: c.markerBusy,
@@ -866,24 +882,27 @@ const ReviewBody = {
               <p v-if="(a.id === 'reject' || a.id === 'archive') && a.why" :id="'crv-why-' + a.id" class="hint">{{ a.why }}</p>
             </template>
           </div>
-          <form v-if="confirming" role="alertdialog" aria-labelledby="crv-confirm" class="state-box" style="margin-top: 16px"
-                data-testid="confirm-form" @submit.prevent="confirmDecision" @keydown.esc.stop="closeDecision">
-            <p ref="confirmHeading" id="crv-confirm" tabindex="-1">
+          <dialog ref="decisionDialog" class="clinic-dialog" role="alertdialog" aria-labelledby="crv-confirm"
+                  data-testid="confirm-form" @cancel.prevent="closeDecision">
+            <header class="clinic-dialog__head"><h2 id="crv-confirm" class="clinic-dialog__title">
               <span aria-hidden="true">{{ EFFECT[confirming] }}</span>
               <span class="sr-only">{{ c.confirmText(confirming) }}</span>
-            </p>
+            </h2></header>
+            <form @submit.prevent="confirmDecision" :aria-busy="deciding">
+            <div class="clinic-dialog__body">
             <div v-if="confirming === 'reject'" style="${FIELD}">
               <label style="${LABEL}" for="crv-reason">{{ TEXT.reason }}</label>
               <textarea style="${TEXTAREA}" id="crv-reason" :ref="setReasonNode" v-model="reason" maxlength="2000"
                         :aria-invalid="reasonInvalid ? 'true' : 'false'" aria-describedby="crv-error" data-testid="reason"></textarea>
             </div>
-            <div class="actions">
-              <button type="submit" class="button" :class="{primary: progress.primary === 'confirm' && !wf.state.busy}"
-                      :disabled="wf.state.busy || !!newer" data-testid="confirm">{{ TEXT.confirm }}</button>
-              <button type="button" class="button" data-testid="cancel" @click="closeDecision">{{ TEXT.cancel }}</button>
+            <p id="crv-error" role="alert" class="clinic-dialog__error" data-testid="error">{{ error }}</p>
             </div>
-          </form>
-          <p id="crv-error" role="alert" class="text-status error" data-testid="error">{{ error }}</p>
+            <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+              <button type="button" class="button" autofocus :aria-disabled="deciding" data-testid="cancel" @click="closeDecision">{{ TEXT.cancel }}</button>
+              <button type="submit" class="button accent" :disabled="deciding || wf.state.busy || !!newer" data-testid="confirm">{{ TEXT.confirm }}</button>
+            </div></footer>
+            </form>
+          </dialog>
         </section>
 
         <dialog ref="contextDialog" class="clinic-dialog" aria-labelledby="crv-context-title" data-testid="context-dialog"

@@ -231,7 +231,7 @@ def test_desktop_file_confirmation(browser, app_base, recorder_author, size, the
             expect(batch_opener).to_be_visible()
             expect(empty).to_have_class(re.compile(r'\bprimary\b'))
             batch_opener.click()
-            expect(view.get_by_test_id('batch-upload')).to_have_class(re.compile(r'\bprimary\b'))
+            expect(view.get_by_test_id('batch-upload')).to_have_class(re.compile(r'\baccent\b'))
             expect(empty).not_to_have_class(re.compile(r'\bprimary\b'))
             view.get_by_test_id('batch-close').click()
             expect(empty).to_have_class(re.compile(r'\bprimary\b'))
@@ -245,22 +245,25 @@ def test_desktop_file_confirmation(browser, app_base, recorder_author, size, the
                 audio = {'name': f'Synthetische Aufnahme {size} {theme}.wav', 'mimeType': 'audio/wav',
                          'buffer': buffer.getvalue()}
             picker = view.locator('#crv-file')
+            empty.focus()
+            original_position = view.get_by_test_id('file-type-bericht').bounding_box()
             with page.expect_file_chooser() as dialog:
                 empty.click()
             dialog.value.set_files(audio)
             expect(view.get_by_test_id('file-name')).to_have_text(audio['name'])
-            expect(view.get_by_test_id('files-select')).to_have_count(0)
+            expect(view.locator('dialog.clinic-dialog:modal')).to_have_accessible_name('Ausgewählte Datei')
+            assert view.get_by_test_id('file-type-bericht').bounding_box() == original_position
             expect(view.get_by_test_id('file-destination')).to_have_text(
                 'Ziel beim Einreichen: Alle berechtigten Schreibkräfte (lead-v860, typist-v860)')
-            expect(view.get_by_role('heading', name='Ausgewählte Datei')).to_be_focused()
             confirm = view.get_by_role('button', name='Jetzt hochladen')
             cancel = view.get_by_role('button', name='Abbrechen', exact=True)
+            expect(cancel).to_be_focused()
             for button in (confirm, cancel):
                 box = button.bounding_box()
                 assert box['width'] >= 48 and box['height'] >= 48
             capture('selected')
 
-            cancel.click()
+            page.keyboard.press('Escape')
             expect(empty).to_be_focused()
             expect(view.get_by_test_id('file-confirmation')).to_have_count(0)
             assert transfers == []
@@ -339,10 +342,17 @@ def test_private_note_can_be_saved_trashed_and_restored(browser, private_note_ap
         page.get_by_test_id("nav-recordings").click()
         row = page.locator(f'[data-row][data-id="{private["dictation_id"]}"]')
         expect(row).to_have_count(0)
-        page.get_by_role("button", name="Papierkorb", exact=True).click()
-        expect(page.get_by_text(re.compile(r"Wird am .+ endgültig gelöscht\."))).to_be_visible()
-        page.get_by_role("button", name="Wiederherstellen").click()
+        trash_button = page.get_by_role("button", name="Papierkorb", exact=True)
+        trash_button.press("Enter")
+        trash_dialog = page.locator("dialog.clinic-dialog:modal")
+        expect(trash_dialog).to_have_accessible_name("Papierkorb")
+        expect(trash_dialog.get_by_text(re.compile(r"Wird am .+ endgültig gelöscht\."))).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(trash_button).to_be_focused()
+        trash_button.press("Enter")
+        trash_dialog.get_by_role("button", name="Wiederherstellen").click()
         expect(row).to_be_visible()
+        trash_dialog.get_by_role("button", name="Schliessen").click()
         restored = page.request.get(app_base + '/api/clinic/v1/recordings?recording_type=notiz')
         assert restored.ok
         restored_types = [item['recording_type'] for item in restored.json()['items']
@@ -373,8 +383,8 @@ def test_more_settings_summary_has_button_styling(browser, app_base, recorder_au
         page = context.new_page()
         support.navigation.show_recording(page, app_base, recorder_only=size in support.MOBILE_VIEWPORTS)
         view = page.get_by_test_id("clinic-recording-view")
-        details = view.locator(".recorder-setup-settings .recorder-settings")
-        summary = details.locator("summary")
+        details = view.locator('dialog.clinic-dialog[aria-labelledby="recorderSetupDialog-title"]')
+        summary = view.locator('.recorder-setup-settings button[aria-haspopup="dialog"]')
         expect(summary.locator("span").first).to_have_text("Weitere Einstellungen")
         expect(details).not_to_have_attribute("open", "")
         summary.focus()
@@ -412,8 +422,9 @@ def test_more_settings_summary_has_button_styling(browser, app_base, recorder_au
         summary.press("Enter")
         expect(details).to_have_attribute("open", "")
         expect(view.get_by_test_id("vox-toggle")).to_be_visible()
-        summary.press("Space")
+        page.keyboard.press("Escape")
         expect(details).not_to_have_attribute("open", "")
+        expect(summary).to_be_focused()
         expect(view.get_by_test_id("vox-toggle")).to_be_hidden()
         print(f"C8-BUTTON {size} {theme}: {metrics}")
 
@@ -473,7 +484,7 @@ def test_ploudrli_recorder_states(browser, app_base, recorder_author, size, them
         meter = view.get_by_role("meter", name="Browser-Aufnahmepegel")
         bars = view.get_by_test_id("recorder-meter-bars")
         microphone = view.get_by_label("Mikrofon", exact=True)
-        settings = view.locator(".recorder-settings")
+        settings = view.locator('dialog.clinic-dialog[aria-labelledby="recorderSetupDialog-title"]')
         out = os.environ.get("RD01_ARTIFACTS")
 
         def capture(state):
@@ -868,7 +879,7 @@ def test_protected_draft_before_submission(app_base, browser, role_states):
                 view = _open_report_draft(page, app_base, did)
             assert not any('Vue warn' in error for error in errors), errors
             if not mobile:
-                view.get_by_text('Diktat-Schutz (optional)', exact=True).click()
+                view.get_by_role('button', name='Diktat-Schutz (optional)', exact=True).click()
             enable = view.get_by_role('button', name='Schutz aktivieren')
             expect(enable).to_be_enabled()
             if not mobile:
@@ -877,6 +888,7 @@ def test_protected_draft_before_submission(app_base, browser, role_states):
             view.get_by_role('checkbox', name='Ich bestätige, dass der Schutz für dieses Diktat gesetzt wird.', exact=True).check()
             enable.click()
             expect(view.get_by_text('Der Schutz wurde aktiviert.', exact=True)).to_be_visible()
+            view.locator('dialog.clinic-dialog:modal').get_by_role('button', name='Schliessen').click()
             if mobile:
                 expect(view.get_by_test_id('send-destination')).to_have_text('Geht an: Schreibdienst V860')
                 view.get_by_role('button', name='Ans Sekretariat senden', exact=True).click()
@@ -961,7 +973,7 @@ def _open_report_draft(page, base, did):
     expect(page).to_have_url(base + f'/#/diktat/{did}')
     expect(page.get_by_role('heading', name='Schreibplatz', exact=True)).to_be_visible()
     report = page.get_by_role('region', name='Versand ans Sekretariat', exact=True)
-    report.get_by_text('Details (optional)', exact=True).click()
+    report.get_by_role('button', name='Details (optional)', exact=True).click()
     expect(report.get_by_test_id('draft-metadata')).to_be_visible()
     return report
 

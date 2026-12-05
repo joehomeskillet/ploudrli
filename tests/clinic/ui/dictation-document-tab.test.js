@@ -23,7 +23,10 @@ function insert(item, parent, before) {
     parent.children.splice(index, 0, item);
 }
 const renderer = Vue.createRenderer({
-    createElement: (tag) => ({ ...node(), tag }),
+    createElement: (tag) => ({
+        ...node(), tag,
+        ...(tag === 'dialog' ? { open: false, showModal() { this.open = true; }, close() { this.open = false; } } : {}),
+    }),
     createText: node,
     createComment: () => node(),
     setText: (item, text) => { item.text = text; },
@@ -345,7 +348,7 @@ describe('cards instead of tabs', () => {
             }
             expect(byTestId('document-format-bold').props['aria-keyshortcuts']).toBe('Control+B Meta+B');
             expect(byTestId('document-format-quote').props['aria-keyshortcuts']).toBeNull();
-            expect(button('Speichern').props.class).toContain('primary');
+            expect(button('Speichern').props.class).toContain('accent');
             expect(textOf(root)).not.toContain('Die Knöpfe setzen');
             expect(findAll(root, (item) => item.props.id === 'cdoc-help')).toEqual([]);
             expect(byTestId('document-textarea').props['aria-describedby']).toBeUndefined();

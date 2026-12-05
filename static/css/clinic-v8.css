@@ -194,6 +194,7 @@
 .v8-ui .recorder-setup-settings .recorder-settings{border-block-start:1px solid var(--line)}
 .v8-ui .recorder-setup-settings .recorder-settings>summary{display:list-item;padding:var(--ui-space-3);color:var(--v8-text);font-weight:var(--ui-weight-semibold)}
 .v8-ui .recorder-settings-summary{display:block;font-size:var(--ui-font-control-scalable);font-weight:400;color:var(--ui-text-muted)}
+.v8-ui .button.recorder-popup-trigger{display:inline-flex;flex-direction:column;align-items:flex-start;max-inline-size:100%;min-inline-size:0;white-space:normal;overflow-wrap:anywhere;text-align:start}
 .v8-ui .recorder-setup-settings .recorder-settings-fields{justify-items:stretch}
 .v8-ui .recorder-setup-settings .field select,.v8-ui #crv-active-microphone{min-block-size:48px}
 .v8-ui .recorder-device-in-use{min-inline-size:0;text-align:start;color:var(--ui-text-muted);overflow-wrap:anywhere}
@@ -889,6 +890,9 @@
 @container (width < 421px){.v8-ui .md-toolbar .toolbar-group{gap:0}.v8-ui .md-toolbar .md-tool{width:var(--ui-space-6)}}
 .v8-ui .md-toolbar .md-tool:hover:not(:disabled){background:var(--v8-s2);border-color:var(--line);color:var(--v8-text)}
 .v8-ui .md-toolbar .md-tool .ui-icon{width:16px;height:16px}
+/* In the editor dialog a hidden tooltip must not widen the dialog; the last group opens its tooltip inwards. */
+.v8-ui .clinic-dialog .md-toolbar .tooltip:not([data-visible]){display:none}
+.v8-ui .clinic-dialog .md-toolbar .toolbar-group:last-child .tooltip{left:auto;right:0;transform:none}
 .v8-ui .md-editor>textarea{display:block;border:0;border-radius:0!important;background:transparent} /* design-lint-ignore: LINT-MD-TOOLBAR-FIELD */
 .v8-ui .md-editor>textarea:focus{box-shadow:none}
 .v8-ui .md-editor:has(>textarea:focus-visible){outline:3px solid var(--border-focus);outline-offset:2px}

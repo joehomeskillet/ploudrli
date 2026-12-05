@@ -65,6 +65,11 @@ export default {
                 busy.value = false;
             }
         }
+        // The summary service may offer no model list; say so instead of showing an empty choice.
+        const unlisted = key => {
+            const model = config.value.models[key];
+            return key === 'summary' && model.active && !model.choices_strict && !!model.effective;
+        };
         const leave = async () => {
             if (!changed.value) return true;
             return !!(await confirmDialog({
@@ -87,7 +92,7 @@ export default {
             }
             client.switchContext();
         });
-        return { sections, sources, config, draft, changed, busy, error, saved, conflict, forbidden, request };
+        return { sections, sources, config, draft, changed, busy, error, saved, conflict, forbidden, request, unlisted };
     },
     template: `
 <section class="v8-page clinic-model-selection" aria-labelledby="model-title">
@@ -116,7 +121,8 @@ export default {
                         </select>
                         <template v-else>
                             <input :id="'model-' + row.id" v-model="draft[row.id]" type="text"
-                                :list="'known-' + row.id" :aria-describedby="'saved-' + row.id + ' effective-' + row.id"
+                                :list="'known-' + row.id"
+                                :aria-describedby="'saved-' + row.id + ' effective-' + row.id + (unlisted(row.id) ? ' nolist-' + row.id : '')"
                                 :disabled="busy || forbidden" :readonly="forbidden"
                                 autocomplete="off" spellcheck="false" placeholder="Vorgabe übernehmen" @input="saved = false">
                             <datalist :id="'known-' + row.id">
@@ -132,6 +138,9 @@ export default {
                         <span>{{ config.models[row.id].active ? 'In Gebrauch:' : 'Nicht in Gebrauch:' }}</span>
                         <strong v-text="config.models[row.id].effective || (config.models[row.id].active ? 'Modell unbekannt' : 'Kein Modell aktiv')"></strong>
                         <span v-text="sources[config.models[row.id].source]"></span>
+                    </p>
+                    <p v-if="unlisted(row.id)" :id="'nolist-' + row.id" class="note model-nolist">
+                        Der Modelldienst meldet keine Liste; verwendet wird das konfigurierte Modell {{ config.models[row.id].effective }}.
                     </p>
                 </div>
             </section>
