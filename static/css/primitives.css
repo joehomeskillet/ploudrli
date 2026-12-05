@@ -416,9 +416,9 @@ html.dark {
  * native touch panning still works on mobile.
  *
  *   <div class="tabs-scroller" data-tabs-scroller>
- *     <button class="tabs-scroller__nav tabs-scroller__nav--left"  aria-label="Scroll left"><i class="fas fa-chevron-left"></i></button>
+ *     <button class="tabs-scroller__nav tabs-scroller__nav--left"  aria-label="Scroll left"><i data-clinic-icon="previous" aria-hidden="true"></i></button>
  *     <nav class="tabs">...</nav>
- *     <button class="tabs-scroller__nav tabs-scroller__nav--right" aria-label="Scroll right"><i class="fas fa-chevron-right"></i></button>
+ *     <button class="tabs-scroller__nav tabs-scroller__nav--right" aria-label="Scroll right"><i data-clinic-icon="next" aria-hidden="true"></i></button>
  *   </div>
  *
  * The auto-init script (see assets/js/tabs-scroller.js or the inline
@@ -1047,7 +1047,7 @@ html.dark select.field {
  *     <div class="modal-panel modal-panel--md">
  *       <div class="modal-header">
  *         <h3 class="modal-title">Title</h3>
- *         <button class="modal-close" @click="close"><i class="fas fa-times"></i></button>
+ *         <button class="modal-close" @click="close"><i data-clinic-icon="close" aria-hidden="true"></i></button>
  *       </div>
  *       <div class="modal-body">…</div>
  *       <div class="modal-footer">

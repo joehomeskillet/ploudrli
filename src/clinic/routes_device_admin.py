@@ -105,6 +105,30 @@ def _settle_writes(device_id: str) -> bool:
     return bool(lost)
 
 
+def _expire_imports() -> None:
+    """N1: release import reservations past their time limit, audited and committed on their own."""
+    for job, recovery in dm.expire_import_reservations(dm.utcnow()):
+        _audit_changed(["job_import_expired"], device_id=job.device_id, job_id=job.id)
+        if recovery is not None:
+            _audit_lost_writes([(job, recovery)])
+    db.session.commit()
+
+
+def _rotate_station_key(station, secret: bytes) -> str:
+    """New signing key under the station row lock: withdraw its claims, audit, return the new key."""
+    station.key_version += 1
+    claimed = dm.ClinicDeviceJob.query.filter_by(station_id=station.id, status="CLAIMED").all()
+    lost = dm.release_station_claims(station.id, dm.utcnow())
+    key_hex = dm.derive_station_key(secret, station.id, station.key_version).hex()
+    _audit_changed(["station_signing_key"], station_id=station.id)
+    for job in claimed:
+        field = {"OPEN": "job_reopened", "EXPIRED": "job_expired"}.get(job.status)
+        if field:
+            _audit_changed([field], station_id=station.id, device_id=job.device_id, job_id=job.id)
+    _audit_lost_writes(lost)
+    return key_hex
+
+
 def _require_visible_device(device_id: str) -> tuple[dm.ClinicDevice, set[int] | None]:
     """The device and, for a team lead, the authors whose data may be shown (None: administration)."""
     device = db.session.get(dm.ClinicDevice, device_id)
@@ -379,6 +403,7 @@ def create_blueprint(master_secret: bytes) -> Blueprint:
             return _error(403, "firmware_blocked")
         if kind not in ("read_state", "apply_settings"):
             return _error(400, "invalid")
+        _expire_imports()
         _settle_writes(device_id)
         device = dm._lock_device(device_id)
         existing_live = dm._jobs(device_id).filter_by(kind=kind).filter(dm._LIVE).one_or_none()
@@ -438,6 +463,29 @@ def create_blueprint(master_secret: bytes) -> Blueprint:
             return _error(409, "write_started")
         job.status, job.finished_at = "CANCELLED", now
         _audit_changed(["job_cancelled"], device_id=device_id, job_id=job_id)
+        db.session.commit()
+        return jsonify(views.serialize_job(job))
+
+    @bp.post("/<uuid:device_id>/jobs/<uuid:job_id>/release-import")
+    def release_import(device_id, job_id):
+        """N1: administration ends the import reservation of a write whose lease is over."""
+        device_id, job_id = str(device_id), str(job_id)
+        if _body(allow_empty=True):
+            return _error(400, "invalid")
+        job, _ = dm._locked_job(job_id)
+        if job.device_id != device_id:
+            return _error(404, "not_found")
+        _expire_imports()
+        _settle_writes(device_id)
+        job, _ = dm._locked_job(job_id)
+        if job.status == "CLAIMED":
+            db.session.rollback()
+            return _error(409, "write_in_progress")
+        if job.import_guard_root_id is None:
+            db.session.rollback()
+            return _error(409, "no_import_reservation")
+        dm.release_import(job)
+        _audit_changed(["job_import_released"], device_id=device_id, job_id=job_id)
         db.session.commit()
         return jsonify(views.serialize_job(job))
 
@@ -505,21 +553,37 @@ def create_blueprint(master_secret: bytes) -> Blueprint:
     def rotate_station_key(station_id):
         secret = _require_master_secret()
         _body(allow_empty=True)
-        station_id = str(station_id)
-        station = db.session.get(dm.ClinicDeviceStation, station_id, with_for_update=True, populate_existing=True)
+        station = db.session.get(dm.ClinicDeviceStation, str(station_id), with_for_update=True, populate_existing=True)
         if station is None:
             return _error(404, "not_found")
-        station.key_version += 1
-        claimed = dm.ClinicDeviceJob.query.filter_by(station_id=station_id, status="CLAIMED").all()
-        lost = dm.release_station_claims(station_id, dm.utcnow())
-        key_hex = dm.derive_station_key(secret, station.id, station.key_version).hex()
-        _audit_changed(["station_signing_key"], station_id=station.id)
-        for job in claimed:
-            if job.status == "OPEN":
-                _audit_changed(["job_reopened"], station_id=station.id, device_id=job.device_id, job_id=job.id)
-        _audit_lost_writes(lost)
+        key_hex = _rotate_station_key(station, secret)
         db.session.commit()
         return jsonify(station_id=station.id, key_version=station.key_version, signing_key_hex=key_hex)
+
+    @bp.post("/stations/<uuid:station_id>/replace-certificate")
+    def replace_station_certificate(station_id):
+        """M3: swap the client certificate and the signing key in one step. There is no overlap period."""
+        secret = _require_master_secret()
+        body = _body()
+        if body.keys() != {"credential_fingerprint"}:
+            return _error(400, "invalid")
+        fingerprint = agent_channel._fingerprint(body["credential_fingerprint"])
+        station = db.session.get(dm.ClinicDeviceStation, str(station_id), with_for_update=True, populate_existing=True)
+        if station is None:
+            return _error(404, "not_found")
+        if station.credential_fingerprint == fingerprint:
+            db.session.rollback()
+            return _error(409, "credential_unchanged")
+        station.credential_fingerprint = fingerprint
+        try:
+            db.session.flush()
+        except IntegrityError:
+            db.session.rollback()
+            return _error(409, "credential_already_registered")
+        _audit_changed(["station_certificate"], station_id=station.id)
+        key_hex = _rotate_station_key(station, secret)
+        db.session.commit()
+        return jsonify({**views.serialize_station(station), "signing_key_hex": key_hex})
 
     @bp.get("/firmware-packages")
     def list_firmware_packages():

@@ -261,7 +261,7 @@ export function createAdminShellComponents(Vue) {
         <button ref="navToggle" type="button" class="cadm-nav__item cadm-section-nav__toggle" data-testid="clinic-admin-nav-toggle"
                 :aria-expanded="navExpanded" aria-controls="clinic-admin-section-list" @click="navExpanded = !navExpanded">
           <span v-text="sectionLabel ? 'Bereich: ' + sectionLabel : 'Bereich wählen'"></span>
-          <i class="fas fa-chevron-down" aria-hidden="true"></i>
+          <i data-clinic-icon="expand-section" aria-hidden="true"></i>
         </button>
         <div id="clinic-admin-section-list" class="cadm-section-nav__panel">
           <div class="cadm-nav__search" role="search" aria-label="Admin-Seiten">
@@ -278,7 +278,7 @@ export function createAdminShellComponents(Vue) {
               <details class="cadm-nav__fold" :open="isOpen(g.id)">
                 <summary class="cadm-nav__summary" @click.prevent="toggleGroup(g.id)">
                   <span class="cadm-nav__label" :id="'cadm-group-' + g.id" v-text="g.label"></span>
-                  <i class="fas fa-chevron-down cadm-nav__chevron" aria-hidden="true"></i>
+                  <i class="cadm-nav__chevron" data-clinic-icon="expand-section" aria-hidden="true"></i>
                 </summary>
                 <div class="cadm-nav__items">
                   <template v-for="d in g.items" :key="d.id">

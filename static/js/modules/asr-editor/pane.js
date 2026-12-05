@@ -869,15 +869,15 @@ export function createAsrEditorPane() {
                 const hasAudio = !!audio();
                 const hasCaret = caret.id === seg.id;
                 return [
-                    { action: 'play', icon: 'fa-play', label: translate('help.playFromHere'), disabled: !hasAudio },
-                    { action: 'split', icon: 'fa-scissors', label: translate('asrEditor.splitAtCursor'), disabled: !hasCaret && playheadInside(seg) === undefined },
-                    { action: 'merge-prev', icon: 'fa-arrow-up', label: translate('asrEditor.mergeWithPrevious'), disabled: index === 0 },
-                    { action: 'merge-next', icon: 'fa-arrow-down', label: translate('asrEditor.mergeWithNext'), disabled: index >= model.length - 1 },
-                    { action: 'start', icon: 'fa-right-to-bracket', label: translate('asrEditor.setStartToPlayhead'), disabled: !hasAudio },
-                    { action: 'end', icon: 'fa-right-from-bracket', label: translate('asrEditor.setEndToPlayhead'), disabled: !hasAudio },
-                    { action: 'times', icon: 'fa-clock', label: translate('asrEditor.editTimes') },
-                    { action: 'add', icon: 'fa-plus', label: translate('help.addSegmentBelow') },
-                    { action: 'delete', icon: 'fa-trash', label: translate('help.deleteSegment'), danger: true },
+                    { action: 'play', icon: 'play', label: translate('help.playFromHere'), disabled: !hasAudio },
+                    { action: 'split', icon: 'split', label: translate('asrEditor.splitAtCursor'), disabled: !hasCaret && playheadInside(seg) === undefined },
+                    { action: 'merge-prev', icon: 'merge-up', label: translate('asrEditor.mergeWithPrevious'), disabled: index === 0 },
+                    { action: 'merge-next', icon: 'merge-down', label: translate('asrEditor.mergeWithNext'), disabled: index >= model.length - 1 },
+                    { action: 'start', icon: 'enter', label: translate('asrEditor.setStartToPlayhead'), disabled: !hasAudio },
+                    { action: 'end', icon: 'leave', label: translate('asrEditor.setEndToPlayhead'), disabled: !hasAudio },
+                    { action: 'times', icon: 'time', label: translate('asrEditor.editTimes') },
+                    { action: 'add', icon: 'add', label: translate('help.addSegmentBelow') },
+                    { action: 'delete', icon: 'delete', label: translate('help.deleteSegment'), danger: true },
                 ];
             });
 

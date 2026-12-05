@@ -3,7 +3,7 @@
     <div class="modal-panel modal-panel--lg">
         <div class="modal-header">
             <h3 class="modal-title" v-text="t('modal.editTranscriptText')"></h3>
-            <button @click="closeEditTextModal" class="modal-close" :title="t('buttons.close')"><i class="fas fa-times"></i></button>
+            <button @click="closeEditTextModal" class="modal-close" :title="t('buttons.close')"><i data-clinic-icon="close" aria-hidden="true"></i></button>
         </div>
         <div class="modal-body">
             <label class="block text-sm font-medium text-[var(--text-secondary)] mb-2" v-text="t('form.textContent')"></label>

@@ -84,7 +84,7 @@ describe('compose-live contract', () => {
         expect(source).toContain("from './api-client.js'");
         const imports = [...source.matchAll(/from '(\.\/[^']+)'/g)].map((m) => m[1]);
         expect(imports).toEqual([
-            './api-client.js', './live-transfer-ui.js', './tokens.js', './live-session-ui.js', './read-aloud-ui.js',
+            './recordings-ui.js', './api-client.js', './live-transfer-ui.js', './tokens.js', './live-session-ui.js', './read-aloud-ui.js',
         ]);
     });
 

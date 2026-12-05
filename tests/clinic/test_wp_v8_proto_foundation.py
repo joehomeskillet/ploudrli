@@ -150,8 +150,11 @@ def test_header_and_empty_frame(live_server, width, height):
             page.locator("[data-user-menu-toggle]").first.click()
             menu = page.locator("[data-testid=clinic-pages-menu]")
             menu.wait_for(state="visible", timeout=10000)
-            for label in ("Neue Aufnahme", "Live-Diktat", "Archiv", "Dateien und Geräteimport"):
+            for label in ("Live-Diktat", "Archiv", "Dateien und Geräteimport"):
                 assert menu.get_by_text(label, exact=True).count() == 1, label
+            # Icon map (ICON-01): Aufnahmen already shows «Neue Aufnahme», so the menu does not repeat it.
+            assert menu.get_by_text("Neue Aufnahme", exact=True).count() == 0
+            expect(page.get_by_test_id("start-recording")).to_be_visible()
             if shots:
                 page.screenshot(path=f"{shots}/header-menu-{width}.png")
             page.keyboard.press("Escape")

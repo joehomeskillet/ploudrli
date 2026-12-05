@@ -58,5 +58,5 @@ def browser():
 
 @pytest.fixture(scope="module")
 def role_states(browser, app_base):
-    """Storage state per role, logged in once through the real login form."""
-    return {role: support.login(browser, app_base, email) for role, email in support.ROLES.items()}
+    """Storage state per requested role, using the real login form."""
+    return support.RoleStates(browser, app_base)

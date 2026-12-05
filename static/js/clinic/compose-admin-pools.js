@@ -524,10 +524,6 @@ export function createAdminPoolsController(options) {
 }
 
 // Line icons of the V8 prototype (03_Prototyp/assets/ui.css icon set); decorative, the buttons carry the labels.
-const ICON = (path) => '<svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' + path + '"/></svg>';
-const ICONS = Object.freeze({
-    edit: ICON('m15 4 5 5M4 20l4-1L21 6l-4-4L4 15z'),
-});
 
 export const ADMIN_POOLS_TEMPLATE = `
 <section class="clinic-admin-pools-view v8-page v8-admin-page cadm-list" data-admin-blueprint="ABP-01" data-testid="clinic-admin-pools-view" aria-labelledby="cap-title" @keydown="c.onKey($event)">
@@ -599,7 +595,7 @@ export const ADMIN_POOLS_TEMPLATE = `
                         :aria-label="c.text.edit + ': ' + p.name"
                         :aria-current="c.state.selectedId === p.id ? 'true' : 'false'" :data-id="p.id"
                         @click="c.openDetail(p.id)">
-                   ${ICONS.edit}
+                                     <svg class="ui-icon" data-clinic-icon="edit" aria-hidden="true" focusable="false"></svg>
                 </button>
               </td>
             </tr>

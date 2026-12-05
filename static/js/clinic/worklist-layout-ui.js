@@ -478,14 +478,14 @@ export function WorklistLayoutControls(Vue) {
 <div class="cl-pop" :aria-label="LABELS.region" role="group" @keydown.esc="open = false">
   <button ref="trigger" type="button" class="icon-btn" data-testid="view-toggle" aria-controls="wl-view-panel"
           :aria-expanded="open ? 'true' : 'false'" @click="toggle">
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/></svg>{{ LABELS.view }}
+    <svg width="15" height="15" data-clinic-icon="change-layout" aria-hidden="true" focusable="false"></svg>{{ LABELS.view }}
     <span v-if="L.state.message && L.state.status !== 'ready'" class="cl-dot" aria-hidden="true"></span>
   </button>
   <div v-show="open" id="wl-view-panel" class="cl-popover" role="group" :aria-label="LABELS.view" data-testid="view-panel"
        :style="panelStyle">
     <div class="cl-panel__head">
       <h3 class="cl-panel__title">{{ LABELS.view }}</h3>
-      <button type="button" class="icon-button closebtn" :aria-label="LABELS.close" @click="open = false"><svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      <button type="button" class="icon-button closebtn" :aria-label="LABELS.close" @click="open = false"><svg class="ui-icon" data-clinic-icon="close" aria-hidden="true" focusable="false"></svg></button>
     </div>
     <p class="cl-sr-only">{{ LABELS.keys }}</p>
     <span class="cl-section-label" id="wl-cols-label">{{ LABELS.columns }}</span>
@@ -500,11 +500,11 @@ export function WorklistLayoutControls(Vue) {
         </label>
         <button type="button" class="icon-btn" :aria-label="LABELS.moveLeft + ': ' + L.labelOf(c.key)" :title="LABELS.moveLeft"
                 :disabled="!L.state.canEdit || L.busy() || index === 0" @click="L.move(c.key, -1)">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
+          <svg width="16" height="16" data-clinic-icon="move-left" aria-hidden="true" focusable="false"></svg>
         </button>
         <button type="button" class="icon-btn" :aria-label="LABELS.moveRight + ': ' + L.labelOf(c.key)" :title="LABELS.moveRight"
                 :disabled="!L.state.canEdit || L.busy() || index === L.state.layout.columns.length - 1" @click="L.move(c.key, 1)">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg>
+          <svg width="16" height="16" data-clinic-icon="move-right" aria-hidden="true" focusable="false"></svg>
         </button>
       </li>
     </ul>

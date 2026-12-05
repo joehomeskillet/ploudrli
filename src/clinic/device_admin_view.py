@@ -65,6 +65,8 @@ def serialize_job(job: dm.ClinicDeviceJob) -> dict:
         "claimed_at": stamp(job.claimed_at), "expires_at": stamp(job.expires_at),
         "finished_at": stamp(job.finished_at), "before_state_id": job.before_state_id,
         "after_state_id": job.after_state_id, "result": job.result,
+        "import_reserved": job.import_guard_root_id is not None,
+        "import_reserved_until": stamp(job.import_guard_until),
     }
 
 

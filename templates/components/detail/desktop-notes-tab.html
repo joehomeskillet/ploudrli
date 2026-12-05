@@ -16,7 +16,7 @@
             ${selectedRecording.notes}
         </div>
         <div v-else class="empty">
-            <div class="empty__icon"><i class="fas fa-pen"></i></div>
+            <div class="empty__icon"><i data-clinic-icon="edit" aria-hidden="true"></i></div>
             <div class="empty__title" v-text="t('help.clickToAddNotes')"></div>
             <div class="empty__body t-meta" v-text="t('notes.markdownSupported')"></div>
         </div>
@@ -33,7 +33,7 @@
             </textarea>
         </div>
         <div class="t-meta" style="margin-top: var(--sp-2); flex-shrink: 0;">
-            <i class="fas fa-circle" style="font-size: 6px; color: var(--text-accent); margin-right: var(--sp-1);"></i>
+            <i class="text-xs mr-1 clinic-icon-accent" data-clinic-icon="unsaved" aria-hidden="true"></i>
             <span>${ t('summary.editingSaveHint') }</span>
         </div>
     </div>

@@ -506,7 +506,7 @@ html body a.ph-row, html body a.ph-row:hover { color: var(--ph-text); text-decor
 .ph-row__val > i { font-size: var(--ui-label-min); }
 .ph-row--danger, .ph-row--danger > i { color: var(--ph-danger); }
 .ph-row--warn, .ph-row--warn > i { color: var(--ph-warn); }
-.ph-row.is-on, .ph-row.is-on > i.fa-check { color: var(--ph-link); }
+.ph-row.is-on, .ph-row.is-on > i[data-clinic-icon="selected"] { color: var(--ph-link); }
 
 /* Inbox, Star and Archive at the top of Actions */
 .ph-quick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 6px 4px 4px; }

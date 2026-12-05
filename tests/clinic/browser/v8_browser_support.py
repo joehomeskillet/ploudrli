@@ -13,6 +13,7 @@ import subprocess
 import socket
 import sys
 import time
+from collections.abc import Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import cache
@@ -198,6 +199,25 @@ def login(browser, base: str, email: str) -> dict:
         return context.storage_state()
     finally:
         context.close()
+
+
+class RoleStates(Mapping[str, dict]):
+    """Log in once per requested role for the lifetime of the browser fixture."""
+
+    def __init__(self, browser, base: str):
+        self._state = cache(lambda role: login(browser, base, ROLES[role]))
+
+    def __getitem__(self, role: str) -> dict:
+        return self._state(role)
+
+    def __contains__(self, role: object) -> bool:
+        return role in ROLES
+
+    def __iter__(self):
+        return iter(ROLES)
+
+    def __len__(self) -> int:
+        return len(ROLES)
 
 
 # --- page preparation: one function per mounted view -------------------------------------------

@@ -12,7 +12,7 @@
         <div class="modal-panel modal-panel--md">
             <div class="modal-header">
                 <h3 id="tagModalTitle" class="modal-title" data-i18n="editTagModal.createTitle">Create tag</h3>
-                <button id="closeTagModalBtn" class="modal-close" title="Close" data-i18n-title="common.close"><i class="fas fa-times"></i></button>
+                <button id="closeTagModalBtn" class="modal-close" title="Close" data-i18n-title="common.close"><i data-clinic-icon="close" aria-hidden="true"></i></button>
             </div>
             <form id="tagForm" style="display: contents;">
                 <div class="modal-body space-y-4">
@@ -36,7 +36,7 @@
                 <!-- Auto-process watch folder toggle -->
                 <div id="tagAutoProcessRow" class="flex items-center justify-between py-2 px-3 bg-[var(--bg-tertiary)] rounded-md">
                     <div class="flex items-center space-x-2">
-                        <i class="fas fa-folder-open text-[var(--text-muted)] text-sm"></i>
+                        <i class="text-[var(--text-muted)] text-sm" data-clinic-icon="open-folder" aria-hidden="true"></i>
                         <label for="tagAutoProcess" class="text-sm font-medium text-[var(--text-secondary)] cursor-pointer" data-i18n="editTagModal.watchFolder">Watch folder</label>
                     </div>
                     <label class="relative inline-flex items-center cursor-pointer">
@@ -54,13 +54,13 @@
                 <div class="border-b border-[var(--border-primary)]">
                     <nav class="flex flex-wrap -mb-px gap-x-1" id="tagModalTabs">
                         <button type="button" class="tag-modal-tab active min-h-12 whitespace-nowrap px-3 py-2 text-xs font-medium rounded-t-md border-b-2 border-[var(--border-focus)] text-[var(--text-accent)]" data-tab="tagTabTranscription">
-                            <i class="fas fa-microphone mr-1"></i><span data-i18n="folderManagement.tabTranscription">Transcription</span><span class="tab-mod-dot hidden inline-block w-1.5 h-1.5 rounded-full bg-[var(--text-accent)] ml-1 align-middle"></span>
+                            <i class="mr-1" data-clinic-icon="microphone" aria-hidden="true"></i><span data-i18n="folderManagement.tabTranscription">Transcription</span><span class="tab-mod-dot hidden inline-block w-1.5 h-1.5 rounded-full bg-[var(--text-accent)] ml-1 align-middle"></span>
                         </button>
                         <button type="button" class="tag-modal-tab min-h-12 whitespace-nowrap px-3 py-2 text-xs font-medium rounded-t-md border-b-2 border-transparent text-[var(--text-muted)] hover:text-[var(--text-secondary)]" data-tab="tagTabSummary">
-                            <i class="fas fa-file-alt mr-1"></i><span data-i18n="folderManagement.tabSummary">Summary &amp; templates</span><span class="tab-mod-dot hidden inline-block w-1.5 h-1.5 rounded-full bg-[var(--text-accent)] ml-1 align-middle"></span>
+                            <i class="mr-1" data-clinic-icon="document" aria-hidden="true"></i><span data-i18n="folderManagement.tabSummary">Summary &amp; templates</span><span class="tab-mod-dot hidden inline-block w-1.5 h-1.5 rounded-full bg-[var(--text-accent)] ml-1 align-middle"></span>
                         </button>
                         <button type="button" id="tagTabSharingBtn" class="tag-modal-tab min-h-12 whitespace-nowrap px-3 py-2 text-xs font-medium rounded-t-md border-b-2 border-transparent text-[var(--text-muted)] hover:text-[var(--text-secondary)] hidden" data-tab="tagTabSharing">
-                            <i class="fas fa-users mr-1"></i><span data-i18n="folderManagement.tabSharing">Sharing</span><span class="tab-mod-dot hidden inline-block w-1.5 h-1.5 rounded-full bg-[var(--text-accent)] ml-1 align-middle"></span>
+                            <i class="mr-1" data-clinic-icon="people" aria-hidden="true"></i><span data-i18n="folderManagement.tabSharing">Sharing</span><span class="tab-mod-dot hidden inline-block w-1.5 h-1.5 rounded-full bg-[var(--text-accent)] ml-1 align-middle"></span>
                         </button>
                     </nav>
                 </div>
@@ -135,7 +135,7 @@
                     <!-- Retention Period Override (only shown when auto-deletion is enabled) -->
                     <div id="tagRetentionSection" class="hidden border-t border-[var(--border-primary)] pt-4 mt-2">
                         <h4 class="text-sm font-medium text-[var(--text-secondary)] mb-3">
-                            <span class="fas fa-clock mr-2" aria-hidden="true"></span><span data-i18n="folderManagement.retentionAndAutoDeletion">Retention &amp; auto-deletion</span>
+                            <span class="mr-2" data-clinic-icon="retention" aria-hidden="true"></span><span data-i18n="folderManagement.retentionAndAutoDeletion">Retention &amp; auto-deletion</span>
                         </h4>
                         <div class="space-y-3">
                             <div id="tagRetentionDaysContainer">
@@ -147,7 +147,7 @@
                                 <input type="checkbox" id="tagProtectFromDeletion" class="mt-1 h-4 w-4 shrink-0 accent-[var(--border-focus)]">
                                 <div class="flex-1">
                                     <label for="tagProtectFromDeletion" class="block text-sm font-medium text-[var(--text-secondary)] cursor-pointer">
-                                        <i class="fas fa-shield-alt mr-1 text-[var(--tint-warn-fg)]"></i>
+                                        <i class="mr-1 text-[var(--tint-warn-fg)]" data-clinic-icon="protected" aria-hidden="true"></i>
                                         <span data-i18n="folderManagement.protectFromDeletionLabel">Never delete automatically</span>
                                     </label>
                                     <p class="text-xs text-[var(--text-light)] mt-1" data-i18n="editTagModal.protectFromDeletionHelp">Recordings with this tag are never deleted automatically.</p>
@@ -167,7 +167,7 @@
                         {# Warning when this tag uses placeholder variables AND is configured as a watch-folder (auto-process) tag.
                            Drop-folder ingest has no UI for users to fill values, so placeholders silently substitute to empty strings. #}
                         <div id="tagAutoProcessVariableWarning" class="hidden mt-2 flex items-start gap-2 p-2.5 bg-[var(--tint-warn)] border border-[var(--tint-warn-border)] rounded-md text-xs text-[var(--text-primary)]">
-                            <i class="fas fa-exclamation-triangle mt-0.5 text-[var(--tint-warn-fg)]"></i>
+                            <i class="mt-0.5 text-[var(--tint-warn-fg)]" data-clinic-icon="warning" aria-hidden="true"></i>
                             <span data-i18n="editTagModal.watchFolderVariableWarning">This tag has a watch folder, and its prompt uses placeholders. Files dropped in the folder have nowhere to fill them in, so the first summary gets empty values. Remove the placeholders, or fill them in by reprocessing after upload.</span>
                         </div>
                     </div>
@@ -207,7 +207,7 @@
                          is not an admin of any group (so they can't associate this tag
                          with a group). Copy varies by site-admin status. -->
                     <div id="tagSharingEmptyState" class="empty hidden">
-                        <div class="empty__icon"><i class="fas fa-users"></i></div>
+                        <div class="empty__icon"><i data-clinic-icon="people" aria-hidden="true"></i></div>
                         <div class="empty__title" data-i18n="folderManagement.sharingEmptyTitle">No groups available for sharing</div>
                         <div class="empty__body">
                             {% if current_user.is_admin %}
@@ -226,7 +226,7 @@
                 <div class="modal-footer">
                     <button type="button" id="cancelTagBtn" class="btn btn--ghost" data-i18n="buttons.cancel">Cancel</button>
                     <button type="submit" id="saveTagBtn" class="btn btn--primary">
-                        <i class="fas fa-save"></i><span data-i18n="buttons.createTag">Save Tag</span>
+                        <i data-clinic-icon="save" aria-hidden="true"></i><span data-i18n="buttons.createTag">Save Tag</span>
                     </button>
                 </div>
             </form>
@@ -238,7 +238,7 @@
         <div class="modal-panel modal-panel--md">
             <div class="modal-header">
                 <h3 id="folderModalTitle" class="modal-title" data-i18n="folderManagement.createFolderTitle">Create folder</h3>
-                <button id="closeFolderModalBtn" class="modal-close" title="Close" data-i18n-title="common.close"><i class="fas fa-times"></i></button>
+                <button id="closeFolderModalBtn" class="modal-close" title="Close" data-i18n-title="common.close"><i data-clinic-icon="close" aria-hidden="true"></i></button>
             </div>
             <form id="folderForm" style="display: contents;">
                 <div class="modal-body space-y-4">
@@ -271,13 +271,13 @@
                 <div class="border-b border-[var(--border-primary)]">
                     <nav class="flex flex-wrap -mb-px gap-x-1" id="folderModalTabs">
                         <button type="button" class="folder-modal-tab active min-h-12 whitespace-nowrap px-3 py-2 text-xs font-medium rounded-t-md border-b-2 border-[var(--border-focus)] text-[var(--text-accent)]" data-tab="folderTabTranscription">
-                            <i class="fas fa-microphone mr-1"></i><span data-i18n="folderManagement.tabTranscription">Transcription</span><span class="tab-mod-dot hidden inline-block w-1.5 h-1.5 rounded-full bg-[var(--text-accent)] ml-1 align-middle"></span>
+                            <i class="mr-1" data-clinic-icon="microphone" aria-hidden="true"></i><span data-i18n="folderManagement.tabTranscription">Transcription</span><span class="tab-mod-dot hidden inline-block w-1.5 h-1.5 rounded-full bg-[var(--text-accent)] ml-1 align-middle"></span>
                         </button>
                         <button type="button" class="folder-modal-tab min-h-12 whitespace-nowrap px-3 py-2 text-xs font-medium rounded-t-md border-b-2 border-transparent text-[var(--text-muted)] hover:text-[var(--text-secondary)]" data-tab="folderTabSummary">
-                            <i class="fas fa-file-alt mr-1"></i><span data-i18n="folderManagement.tabSummary">Summary &amp; templates</span><span class="tab-mod-dot hidden inline-block w-1.5 h-1.5 rounded-full bg-[var(--text-accent)] ml-1 align-middle"></span>
+                            <i class="mr-1" data-clinic-icon="document" aria-hidden="true"></i><span data-i18n="folderManagement.tabSummary">Summary &amp; templates</span><span class="tab-mod-dot hidden inline-block w-1.5 h-1.5 rounded-full bg-[var(--text-accent)] ml-1 align-middle"></span>
                         </button>
                         <button type="button" id="folderTabSharingBtn" class="folder-modal-tab min-h-12 whitespace-nowrap px-3 py-2 text-xs font-medium rounded-t-md border-b-2 border-transparent text-[var(--text-muted)] hover:text-[var(--text-secondary)] hidden" data-tab="folderTabSharing">
-                            <i class="fas fa-users mr-1"></i><span data-i18n="folderManagement.tabSharing">Sharing</span><span class="tab-mod-dot hidden inline-block w-1.5 h-1.5 rounded-full bg-[var(--text-accent)] ml-1 align-middle"></span>
+                            <i class="mr-1" data-clinic-icon="people" aria-hidden="true"></i><span data-i18n="folderManagement.tabSharing">Sharing</span><span class="tab-mod-dot hidden inline-block w-1.5 h-1.5 rounded-full bg-[var(--text-accent)] ml-1 align-middle"></span>
                         </button>
                     </nav>
                 </div>
@@ -353,7 +353,7 @@
                     <!-- Retention Period Override (only shown when auto-deletion is enabled) -->
                     <div id="folderRetentionSection" class="hidden border-t border-[var(--border-primary)] pt-4 mt-2">
                         <h4 class="text-sm font-medium text-[var(--text-secondary)] mb-3">
-                            <span class="fas fa-clock mr-2" aria-hidden="true"></span><span data-i18n="folderManagement.retentionAndAutoDeletion">Retention &amp; auto-deletion</span>
+                            <span class="mr-2" data-clinic-icon="retention" aria-hidden="true"></span><span data-i18n="folderManagement.retentionAndAutoDeletion">Retention &amp; auto-deletion</span>
                         </h4>
                         <div class="space-y-3">
                             <div id="folderRetentionDaysContainer">
@@ -365,7 +365,7 @@
                                 <input type="checkbox" id="folderProtectFromDeletion" class="mt-1 h-4 w-4 shrink-0 accent-[var(--border-focus)]">
                                 <div class="flex-1">
                                     <label for="folderProtectFromDeletion" class="block text-sm font-medium text-[var(--text-secondary)] cursor-pointer">
-                                        <i class="fas fa-shield-alt mr-1 text-[var(--tint-warn-fg)]"></i>
+                                        <i class="mr-1 text-[var(--tint-warn-fg)]" data-clinic-icon="protected" aria-hidden="true"></i>
                                         <span data-i18n="folderManagement.protectFromDeletionLabel">Never delete automatically</span>
                                     </label>
                                     <p class="text-xs text-[var(--text-light)] mt-1" data-i18n="folderManagement.protectFromDeletionLongHelp">Recordings in this folder will never be automatically deleted.</p>
@@ -418,7 +418,7 @@
                          is not an admin of any group (so they can't associate this folder
                          with a group). Copy varies by site-admin status. -->
                     <div id="folderSharingEmptyState" class="empty hidden">
-                        <div class="empty__icon"><i class="fas fa-users"></i></div>
+                        <div class="empty__icon"><i data-clinic-icon="people" aria-hidden="true"></i></div>
                         <div class="empty__title" data-i18n="folderManagement.sharingEmptyTitle">No groups available for sharing</div>
                         <div class="empty__body">
                             {% if current_user.is_admin %}
@@ -437,7 +437,7 @@
                 <div class="modal-footer">
                     <button type="button" id="cancelFolderBtn" class="btn btn--ghost" data-i18n="buttons.cancel">Cancel</button>
                     <button type="submit" id="saveFolderBtn" class="btn btn--primary">
-                        <i class="fas fa-save mr-2"></i> <span data-i18n="buttons.saveFolder">Save folder</span>
+                        <i class="mr-2" data-clinic-icon="save" aria-hidden="true"></i> <span data-i18n="buttons.saveFolder">Save folder</span>
                     </button>
                 </div>
             </form>

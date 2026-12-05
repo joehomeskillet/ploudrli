@@ -28,7 +28,7 @@
  * ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
  * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
  *
- * The Lucide icons «italic» and «minus» are derived from the Feather project:
+ * The Lucide icon «italic» is derived from the Feather project:
  *
  * The MIT License (MIT) (for the icons listed above)
  *
@@ -66,14 +66,14 @@ export const MARKDOWN_TOOLS = Object.freeze([
     ]),
     Object.freeze([
         { kind: 'bullet', label: 'Aufzählung', icon: 'list', keys: 'Strg/Cmd+Umschalt+8', aria: 'Control+Shift+8 Meta+Shift+8' },
-        { kind: 'number', label: 'Nummerierte Liste', icon: 'list-ordered', keys: 'Strg/Cmd+Umschalt+7', aria: 'Control+Shift+7 Meta+Shift+7' },
-        { kind: 'task', label: 'Checkliste', icon: 'list-checks', keys: 'Strg/Cmd+Umschalt+9', aria: 'Control+Shift+9 Meta+Shift+9' },
+        { kind: 'number', label: 'Nummerierte Liste', icon: 'ordered-list', keys: 'Strg/Cmd+Umschalt+7', aria: 'Control+Shift+7 Meta+Shift+7' },
+        { kind: 'task', label: 'Checkliste', icon: 'tasks', keys: 'Strg/Cmd+Umschalt+9', aria: 'Control+Shift+9 Meta+Shift+9' },
         { kind: 'quote', label: 'Zitat', icon: 'quote' },
-        { kind: 'rule', label: 'Trennlinie', icon: 'minus' },
+        { kind: 'rule', label: 'Trennlinie', icon: 'divider' },
     ]),
     Object.freeze([
-        { kind: 'undo', label: 'Rückgängig', icon: 'undo-2', keys: 'Strg/Cmd+Z', aria: 'Control+Z Meta+Z' },
-        { kind: 'redo', label: 'Wiederholen', icon: 'redo-2', keys: 'Strg/Cmd+Y', aria: 'Control+Y Meta+Y' },
+        { kind: 'undo', label: 'Rückgängig', icon: 'undo', keys: 'Strg/Cmd+Z', aria: 'Control+Z Meta+Z' },
+        { kind: 'redo', label: 'Wiederholen', icon: 'redo', keys: 'Strg/Cmd+Y', aria: 'Control+Y Meta+Y' },
     ]),
 ]);
 
@@ -86,12 +86,12 @@ const ICONS = Object.freeze({
     'italic': [['line', { x1: '19', x2: '10', y1: '4', y2: '4' }], ['line', { x1: '14', x2: '5', y1: '20', y2: '20' }], ['line', { x1: '15', x2: '9', y1: '4', y2: '20' }]],
     'strikethrough': [['path', { d: 'M16 4H9a3 3 0 0 0-2.83 4' }], ['path', { d: 'M14 12a4 4 0 0 1 0 8H6' }], ['line', { x1: '4', x2: '20', y1: '12', y2: '12' }]],
     'list': [['path', { d: 'M3 5h.01' }], ['path', { d: 'M3 12h.01' }], ['path', { d: 'M3 19h.01' }], ['path', { d: 'M8 5h13' }], ['path', { d: 'M8 12h13' }], ['path', { d: 'M8 19h13' }]],
-    'list-ordered': [['path', { d: 'M11 5h10' }], ['path', { d: 'M11 12h10' }], ['path', { d: 'M11 19h10' }], ['path', { d: 'M4 4h1v5' }], ['path', { d: 'M4 9h2' }], ['path', { d: 'M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02' }]],
-    'list-checks': [['path', { d: 'M13 5h8' }], ['path', { d: 'M13 12h8' }], ['path', { d: 'M13 19h8' }], ['path', { d: 'm3 17 2 2 4-4' }], ['path', { d: 'm3 7 2 2 4-4' }]],
+    'ordered-list': [['path', { d: 'M11 5h10' }], ['path', { d: 'M11 12h10' }], ['path', { d: 'M11 19h10' }], ['path', { d: 'M4 4h1v5' }], ['path', { d: 'M4 9h2' }], ['path', { d: 'M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02' }]],
+    'tasks': [['path', { d: 'M13 5h8' }], ['path', { d: 'M13 12h8' }], ['path', { d: 'M13 19h8' }], ['path', { d: 'm3 17 2 2 4-4' }], ['path', { d: 'm3 7 2 2 4-4' }]],
     'quote': [['path', { d: 'M16 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z' }], ['path', { d: 'M5 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z' }]],
-    'minus': [['path', { d: 'M5 12h14' }]],
-    'undo-2': [['path', { d: 'M9 14 4 9l5-5' }], ['path', { d: 'M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11' }]],
-    'redo-2': [['path', { d: 'm15 14 5-5-5-5' }], ['path', { d: 'M20 9H9.5A5.5 5.5 0 0 0 4 14.5 5.5 5.5 0 0 0 9.5 20H13' }]],
+    'divider': [['line', { x1: '3', x2: '21', y1: '12', y2: '12' }], ['polyline', { points: '8 8 12 4 16 8' }], ['polyline', { points: '16 16 12 20 8 16' }]],
+    'undo': [['path', { d: 'M9 14 4 9l5-5' }], ['path', { d: 'M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11' }]],
+    'redo': [['path', { d: 'm15 14 5-5-5-5' }], ['path', { d: 'M20 9H9.5A5.5 5.5 0 0 0 4 14.5 5.5 5.5 0 0 0 9.5 20H13' }]],
 });
 
 /** One toolbar icon; decorative (aria-hidden), the button carries the name. Rendered with h(), no HTML strings. */

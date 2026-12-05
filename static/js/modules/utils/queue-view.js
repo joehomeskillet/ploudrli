@@ -168,17 +168,17 @@ export function finishedAgo(finishedMs, nowMs) {
 /** The icon (Font Awesome) and the color tone of a row's mark. */
 export function rowMark(item) {
     const group = queueGroup(item);
-    if (group === 'failed') return { icon: 'fa-xmark', tone: 'error' };
-    if (group === 'done') return { icon: 'fa-check', tone: 'done' };
-    if (group === 'waiting') return { icon: 'fa-clock', tone: 'wait' };
-    if (item.status === 'uploading') return { icon: 'fa-arrow-up-from-bracket', tone: 'info' };
-    if (item.status === 'summarizing') return { icon: 'fa-file-lines', tone: 'ok' };
-    if (item.status === 'translating') return { icon: 'fa-language', tone: 'ok' };
+    if (group === 'failed') return { icon: 'error', tone: 'error' };
+    if (group === 'done') return { icon: 'success', tone: 'done' };
+    if (group === 'waiting') return { icon: 'pending', tone: 'wait' };
+    if (item.status === 'uploading') return { icon: 'upload', tone: 'info' };
+    if (item.status === 'summarizing') return { icon: 'summarising', tone: 'ok' };
+    if (item.status === 'translating') return { icon: 'language', tone: 'ok' };
     const code = item.stageCode || item.stage;
-    if (code === 'titling' || code === 'summarizing') return { icon: 'fa-file-lines', tone: 'ok' };
-    if (code === 'converting') return { icon: 'fa-wave-square', tone: 'proc' };
-    if (code === 'joining' || code === 'assembling') return { icon: 'fa-object-group', tone: 'proc' };
-    return { icon: 'fa-microphone', tone: 'proc' };
+    if (code === 'titling' || code === 'summarizing') return { icon: 'summarising', tone: 'ok' };
+    if (code === 'converting') return { icon: 'processing', tone: 'proc' };
+    if (code === 'joining' || code === 'assembling') return { icon: 'merge', tone: 'proc' };
+    return { icon: 'processing', tone: 'proc' };
 }
 
 /**

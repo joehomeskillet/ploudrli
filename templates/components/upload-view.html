@@ -21,17 +21,17 @@
              @touchmove.passive="onSheetDragMove"
              @touchend.passive="onSheetDragEnd"
              @touchcancel.passive="onSheetDragEnd">
-            <i class="fas fa-microphone text-[var(--text-accent)]"></i>
+            <i class="text-[var(--text-accent)]" data-clinic-icon="microphone" aria-hidden="true"></i>
             <h3 class="modal-title" v-text="t('upload.title')"></h3>
             <button @click="closeUploadView" class="modal-close" :title="t('buttons.close')">
-                <i class="fas fa-times"></i>
+                <i data-clinic-icon="close" aria-hidden="true"></i>
             </button>
         </div>
         <div class="modal-body">
             <!-- File Upload Area -->
             <div @drop="handleDrop" @dragover="handleDragOver" @dragleave="handleDragLeave" @click="$refs.fileInput.click()"
                  :class="['border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-all duration-300', dragover ? 'border-[var(--border-accent)] bg-[var(--bg-accent)]' : 'border-[var(--border-secondary)] hover:border-[var(--border-accent)]']">
-                <i class="fas fa-cloud-upload-alt text-2xl text-[var(--text-muted)] mb-2"></i>
+                <i class="text-2xl text-[var(--text-muted)] mb-2" data-clinic-icon="upload" aria-hidden="true"></i>
                 <p class="text-sm text-[var(--text-secondary)] mb-1" v-text="t('upload.dropzone')"></p>
                 <p class="text-xs text-[var(--text-muted)]" v-text="t('upload.supportedFormats')"></p>
             </div>
@@ -41,7 +41,7 @@
             <div v-if="pendingQueueFiles.length > 0" class="mt-3">
                 <div class="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
                     <h4 class="text-xs font-medium text-[var(--text-secondary)]">
-                        <i class="fas fa-list mr-1"></i>
+                        <i class="mr-1" data-clinic-icon="list" aria-hidden="true"></i>
                         ${ t('upload.filesToUpload') } (${pendingQueueFiles.length})
                     </h4>
                     <!-- Join switch: shown once two or more files are queued.
@@ -51,12 +51,12 @@
                         <button type="button" role="radio" :aria-checked="!joinActive"
                                 @click="setJoinMode(false)"
                                 :class="['px-2 py-1 transition-colors', !joinActive ? 'bg-[var(--bg-accent)] text-[var(--text-accent)] font-medium' : 'text-[var(--text-muted)] hover:bg-[var(--bg-tertiary)]']">
-                            <i class="fas fa-clone mr-1"></i><span v-text="t('upload.joinSeparate')"></span>
+                            <i class="mr-1" data-clinic-icon="duplicates" aria-hidden="true"></i><span v-text="t('upload.joinSeparate')"></span>
                         </button>
                         <button type="button" role="radio" :aria-checked="joinActive"
                                 @click="setJoinMode(true)"
                                 :class="['px-2 py-1 border-l border-[var(--border-secondary)] transition-colors', joinActive ? 'bg-[var(--bg-accent)] text-[var(--text-accent)] font-medium' : 'text-[var(--text-muted)] hover:bg-[var(--bg-tertiary)]']">
-                            <i class="fas fa-object-group mr-1"></i><span v-text="t('upload.joinOne')"></span>
+                            <i class="mr-1" data-clinic-icon="merge" aria-hidden="true"></i><span v-text="t('upload.joinOne')"></span>
                         </button>
                     </div>
                 </div>
@@ -72,7 +72,7 @@
                         <div class="flex items-center justify-between">
                             <div class="flex items-center gap-1.5 min-w-0 flex-1">
                                 <template v-if="joinActive">
-                                    <i class="fas fa-grip-vertical text-[10px] text-[var(--text-muted)] cursor-grab flex-shrink-0" aria-hidden="true"></i>
+                                    <i class="text-xs text-[var(--text-muted)] cursor-grab flex-shrink-0" data-clinic-icon="move" aria-hidden="true"></i>
                                     <span class="text-[10px] font-semibold text-[var(--text-accent)] w-4 text-right flex-shrink-0" v-text="index + 1"></span>
                                 </template>
                                 <!-- File-type icon: video files get a
@@ -80,11 +80,11 @@
                                      which queue items are video at a
                                      glance (relevant for the audio-
                                      only / video-retention toggles). -->
-                                <i :class="[
+                                <i aria-hidden="true" :data-clinic-icon="/\.(mp4|mov|mkv|avi|webm|m4v|wmv|flv|ts|mts|mpeg|mpg|ogv|vob|asf)$/i.test(item.file.name) ? 'video-file' : 'audio-file'" :class="[
                                        'text-xs flex-shrink-0',
                                        /\.(mp4|mov|mkv|avi|webm|m4v|wmv|flv|ts|mts|mpeg|mpg|ogv|vob|asf)$/i.test(item.file.name)
-                                         ? 'fas fa-file-video text-sky-500'
-                                         : 'fas fa-file-audio text-[var(--text-muted)]'
+                                         ? 'clinic-icon-info'
+                                         : 'text-[var(--text-muted)]'
                                    ]"></i>
                                 <span class="text-xs text-[var(--text-primary)] truncate" v-text="item.file.name"></span>
                                 <!-- Size + duration. Duration is
@@ -100,18 +100,18 @@
                                 <button type="button" @click="moveJoinItem(item.clientId, -1)" :disabled="index === 0"
                                         class="ml-1 p-0.5 text-[var(--text-muted)] hover:text-[var(--text-accent)] disabled:opacity-30 transition-colors flex-shrink-0"
                                         :title="t('upload.joinMoveUp')" :aria-label="t('upload.joinMoveUp')">
-                                    <i class="fas fa-arrow-up text-[10px]"></i>
+                                    <i class="text-xs" data-clinic-icon="jump-up" aria-hidden="true"></i>
                                 </button>
                                 <button type="button" @click="moveJoinItem(item.clientId, 1)" :disabled="index === pendingQueueFiles.length - 1"
                                         class="p-0.5 text-[var(--text-muted)] hover:text-[var(--text-accent)] disabled:opacity-30 transition-colors flex-shrink-0"
                                         :title="t('upload.joinMoveDown')" :aria-label="t('upload.joinMoveDown')">
-                                    <i class="fas fa-arrow-down text-[10px]"></i>
+                                    <i class="text-xs" data-clinic-icon="jump-down" aria-hidden="true"></i>
                                 </button>
                             </template>
                             <button @click="removeFromQueue(item.clientId)"
                                     class="ml-1.5 p-0.5 text-[var(--text-muted)] hover:text-red-500 transition-colors flex-shrink-0"
                                     :title="t('tooltips.removeFromQueue')">
-                                <i class="fas fa-times text-xs"></i>
+                                <i class="text-xs" data-clinic-icon="close" aria-hidden="true"></i>
                             </button>
                         </div>
                         <!-- Inline hint when VIDEO_RETENTION is off at the
@@ -124,7 +124,7 @@
                              mt-0.5 gives the row breathing room. -->
                         <div v-if="!videoRetentionEnabled && /\.(mp4|mov|mkv|avi|webm|m4v|wmv|flv|ts|mts)$/i.test(item.file.name)"
                              class="flex items-start gap-1.5 pl-5 mt-0.5 text-[11px] leading-snug text-sky-700 dark:text-sky-400">
-                            <i class="fas fa-video-slash text-xs mt-0.5 flex-shrink-0"></i>
+                            <i class="text-xs mt-0.5 flex-shrink-0" data-clinic-icon="hide-video" aria-hidden="true"></i>
                             <span>${ t('upload.videoAudioOnlyAuto') }</span>
                         </div>
                         <!-- Informational hint for video files larger
@@ -137,7 +137,7 @@
                         <div v-if="/\.(mp4|mov|mkv|avi|webm|m4v|wmv|flv|ts|mts)$/i.test(item.file.name)
                                    && item.file.size > maxFileSizeMB * 1024 * 1024"
                              class="flex items-start gap-1.5 pl-5 mt-0.5 text-[11px] leading-snug text-sky-700 dark:text-sky-400">
-                            <i class="fas fa-info-circle text-xs mt-0.5 flex-shrink-0"></i>
+                            <i class="text-xs mt-0.5 flex-shrink-0" data-clinic-icon="information" aria-hidden="true"></i>
                             <span>${ t('upload.largeVideoNotice') }</span>
                         </div>
                     </div>
@@ -146,7 +146,7 @@
                 <!-- Join summary: order, total length, title of the joined recording -->
                 <div v-if="joinActive" class="mt-2 space-y-1.5">
                     <p class="text-[11px] text-[var(--text-muted)]">
-                        <i class="fas fa-object-group mr-1"></i>
+                        <i class="mr-1" data-clinic-icon="merge" aria-hidden="true"></i>
                         <span v-if="joinTotalDuration" v-text="t('upload.joinSummary', { count: pendingQueueFiles.length, duration: formatDuration(joinTotalDuration) })"></span>
                         <span v-else v-text="t('upload.joinSummaryNoDuration', { count: pendingQueueFiles.length })"></span>
                     </p>
@@ -157,7 +157,7 @@
                                class="mt-0.5 w-full px-2 py-1 text-xs rounded border border-[var(--border-secondary)] bg-[var(--bg-input)] text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--ring-focus)]">
                     </label>
                     <p v-if="joinHasVideo" class="flex items-start gap-1.5 text-[11px] leading-snug text-sky-700 dark:text-sky-400">
-                        <i class="fas fa-video-slash text-xs mt-0.5 flex-shrink-0"></i>
+                        <i class="text-xs mt-0.5 flex-shrink-0" data-clinic-icon="hide-video" aria-hidden="true"></i>
                         <span v-text="t('upload.joinVideoHint')"></span>
                     </p>
                 </div>
@@ -197,7 +197,7 @@
                                     ? 'bg-gradient-to-br from-sky-500 to-blue-600 text-white'
                                     : 'bg-sky-500/10 text-sky-600 dark:text-sky-400'
                             ]">
-                                <i class="fas fa-video-slash text-sm"></i>
+                                <i class="text-sm" data-clinic-icon="hide-video" aria-hidden="true"></i>
                             </div>
                             <div class="text-left">
                                 <span :class="['text-sm font-medium', keepAudioOnly ? 'text-sky-700 dark:text-sky-300' : 'text-[var(--text-secondary)]']">
@@ -254,7 +254,7 @@
                         style="background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--border-secondary);"
                         onmouseover="this.style.borderColor='var(--text-accent)'" onmouseout="this.style.borderColor='var(--border-secondary)'">
                     <span class="w-2 h-2 rounded-full bg-red-500 flex-shrink-0"></span>
-                    <i class="fas fa-microphone text-[var(--text-muted)]"></i>
+                    <i class="text-[var(--text-muted)]" data-clinic-icon="microphone" aria-hidden="true"></i>
                     <span v-text="t('recording.microphone')"></span>
                 </button>
 
@@ -273,7 +273,7 @@
                         <span v-if="audioCaps && audioCaps.supportsTabAudio && !audioCaps.supportsSystemAudio"
                               class="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-amber-400"
                               :title="t('recording.tabAudioOnlyTooltip')"></span>
-                        <i class="fas fa-desktop text-blue-500"></i>
+                        <i class="clinic-icon-info" data-clinic-icon="desktop" aria-hidden="true"></i>
                         <span v-text="t('recording.systemAudio')"></span>
                     </button>
 
@@ -286,8 +286,8 @@
                         <span v-if="audioCaps && audioCaps.supportsTabAudio && !audioCaps.supportsSystemAudio"
                               class="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-amber-400"
                               :title="t('recording.tabAudioOnlyTooltip')"></span>
-                        <i class="fas fa-microphone text-purple-500"></i>
-                        <i class="fas fa-desktop text-purple-500"></i>
+                        <i class="clinic-icon-accent" data-clinic-icon="microphone" aria-hidden="true"></i>
+                        <i class="clinic-icon-accent" data-clinic-icon="desktop" aria-hidden="true"></i>
                         <span class="hidden sm:inline" v-text="t('recording.microphoneAndSystem')"></span>
                         <span class="sm:hidden">${ t('recording.micPlusSys') }</span>
                     </button>
@@ -302,7 +302,7 @@
                        class="flex items-start gap-2 mt-1 px-1 cursor-pointer">
                     <input type="checkbox" v-model="recordSystemVideo" class="checkbox mt-0.5">
                     <span class="text-[11px] flex-1" style="color: var(--text-secondary);">
-                        <i class="fas fa-video mr-1 text-[var(--text-muted)]"></i>
+                        <i class="mr-1 text-[var(--text-muted)]" data-clinic-icon="show-video" aria-hidden="true"></i>
                         <strong>${ t('recording.recordVideoTitle') }</strong>
                         ${ t('recording.recordVideoHelp') }
                     </span>
@@ -312,7 +312,7 @@
                      not available on this OS / browser combination. -->
                 <div v-if="audioCaps && audioCaps.supportsTabAudio && !audioCaps.supportsSystemAudio"
                      class="text-[11px] text-[var(--text-muted)] flex items-center gap-1 mt-1">
-                    <i class="fas fa-circle-info text-amber-500"></i>
+                    <i class="clinic-icon-warning" data-clinic-icon="information" aria-hidden="true"></i>
                     <span>
                         ${ t('recording.tabAudioHintPrefix') } <span v-text="platformInfo.os"></span> ${ t('recording.tabAudioHintSuffix') } <strong>${ t('recording.tabAudioBold') }</strong> ${ t('recording.tabAudioHintDash') }
                         <button @click="showSystemAudioHelp = true" class="underline" style="color: var(--text-accent);">${ t('recording.howToEnableFullSystemAudio') }</button>.
@@ -323,7 +323,7 @@
                      alternative microphone input. -->
                 <div v-if="virtualAudioDevices && virtualAudioDevices.length > 0"
                      class="text-[11px] flex items-center gap-1 mt-1">
-                    <i class="fas fa-check-circle text-green-500"></i>
+                    <i class="clinic-icon-success" data-clinic-icon="success" aria-hidden="true"></i>
                     <span style="color: var(--text-secondary);">
                         ${ t('recording.detectedDevicePrefix') } <span v-text="virtualAudioDevices[0].label"></span> ${ t('recording.detectedDeviceSuffix') }
                     </span>
@@ -344,16 +344,16 @@
                          @toggle="pendingMicrophoneSelection && !$event.target.open && ($event.target.open = true)"
                          class="disclosure-card text-[11px] mt-1 group">
                     <summary class="cursor-pointer flex items-center gap-1 px-2 py-1.5 rounded-md hover:bg-[var(--bg-tertiary)] transition-colors" style="color: var(--text-muted); list-style: none;">
-                        <i class="fas fa-sliders-h"></i>
+                        <i data-clinic-icon="filter" aria-hidden="true"></i>
                         <span>${ t('recording.inputDevices') }</span>
                         <span v-if="selectedSecondaryDeviceId" class="text-green-500 font-medium">· ${ t('recording.mixingTwoInputs') }</span>
-                        <i class="fas fa-chevron-down ml-auto text-[10px] transition-transform group-open:rotate-180"></i>
+                        <i class="ml-auto text-xs transition-transform group-open:rotate-180" data-clinic-icon="expand-section" aria-hidden="true"></i>
                     </summary>
                     <div class="disclosure-card-body space-y-2">
                         <div v-if="pendingMicrophoneSelection"
                              class="rounded-md border border-blue-300/60 bg-blue-50/70 dark:border-blue-700/60 dark:bg-blue-950/30 px-2.5 py-2">
                             <div class="flex items-start gap-2">
-                                <i class="fas fa-microphone text-blue-500 mt-0.5"></i>
+                                <i class="clinic-icon-info mt-0.5" data-clinic-icon="microphone" aria-hidden="true"></i>
                                 <div>
                                     <p class="font-medium" style="color: var(--text-primary);">${ t('recording.anotherMicAvailable') }</p>
                                     <p class="text-[10px] mt-0.5" style="color: var(--text-secondary);">${ t('recording.chooseMicBeforeRecording') }</p>
@@ -364,7 +364,7 @@
                         </div>
                         <div v-if="!inputAudioDevices || inputAudioDevices.length === 0 || !inputAudioDevices.some(d => d.label)"
                              class="text-[11px]" style="color: var(--text-muted);">
-                            <i class="fas fa-info-circle mr-1"></i>
+                            <i class="mr-1" data-clinic-icon="information" aria-hidden="true"></i>
                             ${ t('recording.grantMicPermissionHint') }
                             <button @click.prevent="requestMicrophonePermission"
                                     class="underline mt-1 block" style="color: var(--text-accent);">
@@ -418,7 +418,7 @@
                                      virtual source Chrome WILL list. -->
                                 <p v-if="platformInfo && platformInfo.os === 'Linux'"
                                    class="text-[10px] mt-1" style="color: var(--text-muted);">
-                                    <i class="fas fa-circle-info text-amber-500"></i>
+                                    <i class="clinic-icon-warning" data-clinic-icon="information" aria-hidden="true"></i>
                                     ${ t('recording.linuxMonitorHintPrefix') } <code style="background: var(--bg-secondary); padding: 0 2px; border-radius: 2px;">pactl</code> ${ t('recording.linuxMonitorHintSuffix') }
                                     <button @click.prevent="showSystemAudioHelp = true" class="underline" style="color: var(--text-accent);">${ t('recording.openGuide') }</button>
                                 </p>
@@ -453,7 +453,7 @@
                      since that explains why the system-audio buttons are
                      unavailable and points at the help guide. -->
                 <div v-if="!canRecordSystemAudio" class="text-[10px] text-amber-600 dark:text-amber-400 mt-2">
-                    <i class="fas fa-exclamation-triangle mr-1"></i>
+                    <i class="mr-1" data-clinic-icon="warning" aria-hidden="true"></i>
                     ${ t('recording.systemAudioNotSupported') }
                     <button @click="showSystemAudioHelp = true" class="ml-1 text-blue-500 hover:text-blue-600 underline">
                         <span v-text="t('buttons.help')"></span>
@@ -472,7 +472,7 @@
             <details class="mt-4 upload-options-group">
                 <summary class="cursor-pointer flex items-center gap-2 px-3 py-2 rounded-md hover:bg-[var(--bg-tertiary)] transition-colors"
                          style="list-style: none; background: var(--bg-tertiary);">
-                    <i class="fas fa-sliders-h text-[var(--text-muted)]"></i>
+                    <i class="text-[var(--text-muted)]" data-clinic-icon="filter" aria-hidden="true"></i>
                     <span class="text-sm font-medium" style="color: var(--text-secondary);">${ t('upload.options') }</span>
 
                     <!-- Chip summary of currently-set values. Each
@@ -486,53 +486,53 @@
                         <span v-if="foldersEnabled && selectedFolderId && getFolderById(selectedFolderId)"
                               class="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] rounded-full"
                               :style="{ background: getFolderColor(selectedFolderId) + '22', color: getFolderMarkColor(selectedFolderId) }">
-                            <i class="fas fa-folder"></i>
+                            <i data-clinic-icon="folder" aria-hidden="true"></i>
                             <span class="truncate max-w-[120px]" v-text="getFolderById(selectedFolderId).name"></span>
                             <button @click.stop.prevent="selectedFolderId = null"
                                     class="hover:opacity-100 opacity-70"
                                     :title="t('upload.clearFolder')">
-                                <i class="fas fa-times text-[9px]"></i>
+                                <i class="text-xs" data-clinic-icon="close" aria-hidden="true"></i>
                             </button>
                         </span>
                         <!-- Tag count chip -->
                         <span v-if="selectedTags.length > 0"
                               class="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] rounded-full"
                               style="background: var(--bg-accent); color: var(--text-accent);">
-                            <i class="fas fa-tag"></i>
+                            <i data-clinic-icon="tag" aria-hidden="true"></i>
                             <span v-text="t(selectedTags.length === 1 ? 'upload.tagCount' : 'upload.tagCountPlural', { count: selectedTags.length })"></span>
                             <button @click.stop.prevent="selectedTagIds = []"
                                     class="hover:opacity-100 opacity-70"
                                     :title="t('upload.clearTags')">
-                                <i class="fas fa-times text-[9px]"></i>
+                                <i class="text-xs" data-clinic-icon="close" aria-hidden="true"></i>
                             </button>
                         </span>
                         <!-- Language chip (only if non-default) -->
                         <span v-if="uploadLanguage"
                               class="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] rounded-full"
                               style="background: var(--bg-accent); color: var(--text-accent);">
-                            <i class="fas fa-language"></i>
+                            <i data-clinic-icon="language" aria-hidden="true"></i>
                             <span v-text="uploadLanguage"></span>
                             <button @click.stop.prevent="uploadLanguage = ''"
                                     class="hover:opacity-100 opacity-70"
                                     :title="t('upload.clearLanguage')">
-                                <i class="fas fa-times text-[9px]"></i>
+                                <i class="text-xs" data-clinic-icon="close" aria-hidden="true"></i>
                             </button>
                         </span>
                         <!-- Speakers chip (only if non-default) -->
                         <span v-if="uploadMinSpeakers || uploadMaxSpeakers"
                               class="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] rounded-full"
                               style="background: var(--bg-accent); color: var(--text-accent);">
-                            <i class="fas fa-users"></i>
+                            <i data-clinic-icon="people" aria-hidden="true"></i>
                             <span>${ uploadMinSpeakers || '?' }${ uploadMinSpeakers != uploadMaxSpeakers ? '-' + (uploadMaxSpeakers || '?') : '' }</span>
                             <button @click.stop.prevent="uploadMinSpeakers = ''; uploadMaxSpeakers = ''"
                                     class="hover:opacity-100 opacity-70"
                                     :title="t('upload.clearSpeakers')">
-                                <i class="fas fa-times text-[9px]"></i>
+                                <i class="text-xs" data-clinic-icon="close" aria-hidden="true"></i>
                             </button>
                         </span>
                     </div>
 
-                    <i class="fas fa-chevron-down ml-auto text-xs text-[var(--text-muted)] transition-transform upload-options-chevron"></i>
+                    <i class="ml-auto text-xs text-[var(--text-muted)] transition-transform upload-options-chevron" data-clinic-icon="expand-section" aria-hidden="true"></i>
                 </summary>
 
                 <div class="upload-options-body">
@@ -545,17 +545,17 @@
                     <button type="button" @click="showPromptVariablesPanel = !showPromptVariablesPanel"
                             class="flex-1 flex items-center justify-between px-3 py-2 bg-[var(--bg-tertiary)] rounded-md hover:bg-[var(--bg-accent)] transition-colors text-xs font-medium">
                         <span class="flex items-center gap-2 text-[var(--text-secondary)]">
-                            <i class="fas fa-keyboard text-[var(--text-muted)]"></i>
+                            <i class="text-[var(--text-muted)]" data-clinic-icon="keyboard" aria-hidden="true"></i>
                             <span>${ t('promptVariables.title') }</span>
                             <span class="text-[10px] text-[var(--text-muted)]">(${ selectedPromptVariables.length })</span>
                         </span>
-                        <i :class="['fas text-[var(--text-muted)]', showPromptVariablesPanel ? 'fa-chevron-up' : 'fa-chevron-down']"></i>
+                        <i aria-hidden="true" :data-clinic-icon="showPromptVariablesPanel ? 'collapse-section' : 'expand-section'" class="text-[var(--text-muted)]"></i>
                     </button>
                     <details class="relative">
                         <summary
                             :title="t('promptVariables.infoTooltip')"
                             class="list-none cursor-pointer flex items-center justify-center px-3 h-full bg-[var(--bg-tertiary)] rounded-md hover:bg-[var(--bg-accent)] text-[var(--text-muted)] hover:text-[var(--text-accent)] transition-colors">
-                            <i class="fas fa-info-circle text-xs"></i>
+                            <i class="text-xs" data-clinic-icon="information" aria-hidden="true"></i>
                         </summary>
                         <div class="absolute right-0 top-full mt-1 z-20 w-64 p-3 text-[11px] text-[var(--text-secondary)] leading-snug bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-md shadow-lg">
                             ${ t('promptVariables.hintUpload') }
@@ -571,12 +571,7 @@
                             <span class="ml-1 text-[10px] text-[var(--text-muted)] font-normal">
                                 <span v-for="(src, i) in variable.sources" :key="i">
                                     <span v-if="i > 0">, </span>
-                                    <i :class="{
-                                        'fas fa-folder': src.type === 'folder',
-                                        'fas fa-tag': src.type === 'tag',
-                                        'fas fa-user': src.type === 'user',
-                                        'fas fa-cog': src.type === 'admin'
-                                    }" class="mr-0.5"></i>${ src.name }
+                                    <i aria-hidden="true" :data-clinic-icon="src.type === 'folder' ? 'folder' : src.type === 'tag' ? 'tag' : src.type === 'user' ? 'person' : src.type === 'admin' ? 'settings' : null" class="mr-0.5"></i>${ src.name }
                                 </span>
                             </span>
                         </label>
@@ -605,10 +600,10 @@
                 <button @click="showAdvancedOptions = !showAdvancedOptions"
                         :class="['disclosure-trigger w-full flex items-center justify-between px-3 py-2 bg-[var(--bg-tertiary)] rounded-md hover:bg-[var(--bg-accent)] transition-colors text-xs font-medium', { 'is-open': showAdvancedOptions }]">
                     <span class="flex items-center gap-2 text-[var(--text-secondary)]">
-                        <i class="fas fa-cog text-[var(--text-muted)]"></i>
+                        <i class="text-[var(--text-muted)]" data-clinic-icon="settings" aria-hidden="true"></i>
                         <span v-text="t('upload.transcriptionOptions')"></span>
                     </span>
-                    <i :class="['fas text-[var(--text-muted)]', showAdvancedOptions ? 'fa-chevron-up' : 'fa-chevron-down']"></i>
+                    <i aria-hidden="true" :data-clinic-icon="showAdvancedOptions ? 'collapse-section' : 'expand-section'" class="text-[var(--text-muted)]"></i>
                 </button>
 
                 <div class="disclosure-anim" :class="{ 'is-open': showAdvancedOptions }">
@@ -622,7 +617,7 @@
                     {% endwith %}
 
                     <p class="text-xs text-[var(--text-muted)] pt-1">
-                        <i class="fas fa-info-circle mr-1 text-[var(--text-accent)]"></i>
+                        <i class="mr-1 text-[var(--text-accent)]" data-clinic-icon="information" aria-hidden="true"></i>
                         ${ t('upload.settingsApplyToAll') }
                     </p>
                 </div>
@@ -648,14 +643,14 @@
                 <button v-if="!joinActive" @click="startUpload"
                         :disabled="pendingQueueFiles.length === 0"
                         class="btn btn--ghost">
-                    <i class="fas fa-plus"></i>
+                    <i data-clinic-icon="add" aria-hidden="true"></i>
                     <span v-text="t('upload.uploadAndAddMore')"></span>
                 </button>
                 <!-- Queue the files and close the modal -->
                 <button @click="startUploadAndClose"
                         :disabled="pendingQueueFiles.length === 0"
                         class="btn btn--primary">
-                    <i class="fas fa-cloud-upload-alt"></i>
+                    <i data-clinic-icon="upload" aria-hidden="true"></i>
                     <span v-if="pendingQueueFiles.length === 0">${ t('upload.title') || 'Upload' }</span>
                     <span v-else-if="joinActive" v-text="t('upload.uploadAndJoin', { count: pendingQueueFiles.length })"></span>
                     <span v-else v-text="t('upload.uploadNFiles', { count: pendingQueueFiles.length })"></span>

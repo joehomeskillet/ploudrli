@@ -18,7 +18,8 @@ of an active device with an assignment, at a bound station, with a preset, opens
 ``apply_settings`` job when the preset differs (OQ-8). After a refused, failed, partial
 or unknown attempt the same revision is not retried automatically. Writes wait until the
 linked import source is reported and has no open transfer. The write permit reserves the
-import source until the outcome is known. Recording encryption can only be turned off.
+import source until the outcome is known, at most for a configured time after the lease
+(an administrator can release it earlier). Recording encryption can only be turned off.
 """
 
 from __future__ import annotations
@@ -308,6 +309,18 @@ def _settle(device_id, now, *, commit=True):
     if changed and commit:
         db.session.commit()
     return bool(changed)
+
+
+def _expire_imports(now):
+    """N1: release import reservations past their time limit, audited and committed on their own."""
+    released = dm.expire_import_reservations(now)
+    for job, recovery in released:
+        _audit('admin.device.changed',
+               {'fields': ['job_import_expired'], 'device_id': job.device_id, 'job_id': job.id})
+        if recovery is not None:
+            _audit('admin.device.changed', {'fields': ['job_unknown'], 'device_id': job.device_id, 'job_id': job.id})
+            _audit_created(recovery)
+    db.session.commit()
 
 
 def _fresh_inventory(device, now):
@@ -636,6 +649,7 @@ def create_blueprint(proxy_secret, master_secret, *, firmware_root) -> Blueprint
             raise _Refusal(400, 'invalid')
         station = g.device_station
         now = dm.utcnow()
+        _expire_imports(now)
         seen = set()
         for item in body['devices']:
             device, state = _record(station, item, now)
@@ -716,6 +730,7 @@ def create_blueprint(proxy_secret, master_secret, *, firmware_root) -> Blueprint
         lease_id = _text(body, 'lease_id')
         station = g.device_station
         now = dm.utcnow()
+        _expire_imports(now)
         job, device = _locked(job_id)
         _deny_audit(job, device, station, 'forbidden', 'conflict')
         if job.kind == 'read_state':
@@ -741,7 +756,7 @@ def create_blueprint(proxy_secret, master_secret, *, firmware_root) -> Blueprint
             raise dm.DeviceManagementError('conflict', 'another write holds the import source')
         if job.import_guard_root_id is None:
             _audit('admin.device.changed', {'fields': ['job_write_permitted'], 'device_id': device.id, 'job_id': job.id})
-            job.import_guard_root_id = root
+            dm.reserve_import(job, root)
         answer = {'lease_until': stamp(job.lease_until), 'import_transfer_open': False}
         if job.kind == 'update_firmware':
             answer['recordings'] = _stored_recordings(device, now)

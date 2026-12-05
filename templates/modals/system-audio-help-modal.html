@@ -8,16 +8,16 @@
 <div v-if="showSystemAudioHelp" @click.self="showSystemAudioHelp = false" class="modal-overlay">
     <div class="modal-panel modal-panel--lg">
         <div class="modal-header">
-            <i class="fas fa-desktop text-2xl" style="color: var(--text-accent);"></i>
+            <i class="text-2xl clinic-icon-accent" data-clinic-icon="desktop" aria-hidden="true"></i>
             <h3 class="modal-title" v-text="t('systemAudioHelp.title')"></h3>
-            <button @click="showSystemAudioHelp = false" class="modal-close" :title="t('buttons.close')"><i class="fas fa-times"></i></button>
+            <button @click="showSystemAudioHelp = false" class="modal-close" :title="t('buttons.close')"><i data-clinic-icon="close" aria-hidden="true"></i></button>
         </div>
         <div class="modal-body">
 
             <!-- Capability summary banner. The help texts are translated
                  strings with inline markup, rendered with v-html. -->
             <div class="banner" :class="audioCaps.supportsSystemAudio ? 'banner--success' : 'banner--warn'" style="display: flex; align-items: flex-start; gap: var(--sp-2); margin-bottom: var(--sp-4);">
-                <i :class="['fas', audioCaps.supportsSystemAudio ? 'fa-check-circle' : 'fa-info-circle']" style="margin-top: 2px;"></i>
+                <i class="mt-0.5" aria-hidden="true" :data-clinic-icon="audioCaps.supportsSystemAudio ? 'success' : 'information'"></i>
                 <div>
                     <div class="t-body-strong" style="margin-bottom: var(--sp-1);"
                          v-text="t('systemAudioHelp.youreOn', { os: platformInfo.os, browser: platformInfo.browser })"></div>
@@ -100,7 +100,7 @@
                         <li v-html="t('systemAudioHelp.tickShareTabAudio')"></li>
                     </ol>
                     <div class="banner banner--info" style="display: flex; align-items: flex-start; gap: var(--sp-2); margin-top: var(--sp-2);">
-                        <i class="fas fa-circle-info" style="margin-top: 2px;"></i>
+                        <i class="mt-0.5" data-clinic-icon="information" aria-hidden="true"></i>
                         <div>
                             <div class="t-meta" v-html="t('systemAudioHelp.linuxPavucontrolNote')"></div>
                         </div>
@@ -122,7 +122,7 @@
                     <div class="t-body-strong" style="margin-bottom: var(--sp-1);" v-text="t('systemAudioHelp.linuxOptionC')"></div>
                     <p class="t-body" style="color: var(--text-secondary);" v-html="t('systemAudioHelp.linuxCWhy')"></p>
                     <div class="banner banner--info" style="display: flex; align-items: flex-start; gap: var(--sp-2); margin: var(--sp-2) 0;">
-                        <i class="fas fa-circle-info" style="margin-top: 2px;"></i>
+                        <i class="mt-0.5" data-clinic-icon="information" aria-hidden="true"></i>
                         <div class="t-meta" style="flex: 1; min-width: 0;">
                             <div class="t-body-strong" style="margin-bottom: var(--sp-1);" v-text="t('systemAudioHelp.quickSetup')"></div>
                             <p v-html="t('systemAudioHelp.linuxCFindSink', { suffix: helpCode('.monitor') })"></p>
@@ -148,7 +148,7 @@
             <div v-if="virtualAudioDevices && virtualAudioDevices.length > 0"
                  class="banner banner--success"
                  style="display: flex; align-items: flex-start; gap: var(--sp-2); margin-top: var(--sp-4);">
-                <i class="fas fa-check-circle" style="margin-top: 2px;"></i>
+                <i class="mt-0.5" data-clinic-icon="success" aria-hidden="true"></i>
                 <div>
                     <div class="t-body-strong" style="margin-bottom: var(--sp-1);" v-text="t('systemAudioHelp.detectedTitle')"></div>
                     <div class="t-meta">
@@ -171,9 +171,9 @@
                  on the user's machine. -->
             <details style="margin-top: var(--sp-4);">
                 <summary class="cursor-pointer flex items-center gap-2" style="list-style: none;">
-                    <i class="fas fa-triangle-exclamation text-lg" style="color: var(--text-warn, #d97706);"></i>
+                    <i class="text-lg clinic-icon-warning" data-clinic-icon="warning" aria-hidden="true"></i>
                     <h4 class="text-base font-semibold m-0" style="color: var(--text-primary);" v-text="t('systemAudioHelp.privacyTitle')"></h4>
-                    <i class="fas fa-chevron-down ml-auto text-xs" style="color: var(--text-muted);"></i>
+                    <i class="ml-auto text-xs clinic-icon-muted" data-clinic-icon="expand-section" aria-hidden="true"></i>
                 </summary>
                 <div class="space-y-3" style="margin-top: var(--sp-3);">
                     <p class="t-body" style="color: var(--text-secondary);" v-text="t('systemAudioHelp.privacyIntro')"></p>
@@ -190,7 +190,7 @@
 
                     <div>
                         <div class="t-body-strong" style="margin-bottom: var(--sp-1); color: var(--text-warn, #d97706);">
-                            <i class="fas fa-triangle-exclamation"></i>
+                            <i data-clinic-icon="warning" aria-hidden="true"></i>
                             <span v-html="t('systemAudioHelp.privacyVirtualTitle', { loopback: helpCode('speakr_loopback') })"></span>
                         </div>
                         <p class="t-body" style="color: var(--text-secondary);"
