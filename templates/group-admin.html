@@ -67,38 +67,90 @@
         import { createPreferencesComponent } from "{{ url_for('static', filename='js/clinic/preferences-ui.js', v=app_version) }}";
         import { adminIdFromHash, confirmFormLeave, createAdminShellComponents, showAdminHash } from "{{ url_for('static', filename='js/clinic/admin-shell.js', v=app_version) }}";
 
-        const { createApp, reactive, ref, computed, markRaw, onMounted } = window.Vue;
+        const { createApp, reactive, ref, computed, markRaw, onMounted, watch } = window.Vue;
         const root = document.getElementById('clinic-admin-root');
         const team = root.dataset.mode === 'team';
         const userId = Number(root.dataset.userId);
         const client = createClinicApiClient();
 
-        // Grants are read per user: the panel starts on the viewer's own id. The API decides who may read or change.
+        // Grants are read per person: the panel starts on the viewer. The person list holds id and display name of
+        // the viewer's own teams only (O-ADM-LEAD-PICKER); the API decides who may read or change.
         const GrantsHost = {
             name: 'ClinicGrantsHost',
             setup() {
-                const draft = ref(String(userId));
+                const people = ref([]);
+                const status = ref('loading');
+                const query = ref('');
+                const draft = ref(userId);
                 const panel = ref(null);
                 const key = ref(0);
+                const shownId = ref(null);
+                // Names whose rights the panel shows, so a later search or choice never leaves this unclear.
+                const shown = computed(() => people.value.find((person) => person.id === shownId.value)?.label || '');
+                // The panel is shown only while it belongs to the chosen person, never beside another choice.
+                const current = computed(() => panel.value !== null && draft.value === shownId.value);
+                const nameOf = (person) => (person.name || '').trim() || 'Person ohne Anzeigenamen (Nr. ' + person.id + ')';
+                const choices = computed(() => {
+                    const wanted = query.value.trim().toLocaleLowerCase('de-CH');
+                    return people.value.filter((person) => person.label.toLocaleLowerCase('de-CH').includes(wanted));
+                });
+                // A search that hides the chosen person picks the first match, so the button always loads a shown name.
+                function search() {
+                    if (!choices.value.some((person) => person.id === draft.value)) draft.value = choices.value[0]?.id ?? null;
+                }
+                watch(query, search);
+                async function load() {
+                    status.value = 'loading';
+                    const res = await client.request('/identity/grant-people');
+                    if (res.outcome !== 'ok' || !Array.isArray(res.data?.people)) {
+                        status.value = 'error';
+                        return;
+                    }
+                    people.value = res.data.people
+                        .filter((person) => Number.isInteger(person?.id) && person.id > 0)
+                        .map((person) => ({ id: person.id, label: nameOf(person) + (person.id === userId ? ' (Sie)' : '') }));
+                    status.value = 'ready';
+                    search();
+                }
                 function open() {
-                    const id = Number(draft.value);
+                    const id = draft.value;
                     panel.value = Number.isInteger(id) && id > 0
                         ? markRaw(createGrantsComponent(window.Vue, client, { userId: id, canEdit: !team }))
                         : null;
+                    shownId.value = panel.value ? id : null;
                     key.value += 1;
                 }
-                onMounted(open);
-                return { draft, panel, key, open };
+                onMounted(() => {
+                    open();
+                    load();
+                });
+                return { status, query, draft, choices, panel, key, shown, current, load, open };
             },
             template: `
 <div>
-  <form class="mb-3 flex flex-wrap items-end gap-2" @submit.prevent="open">
-    <label for="clinic-grants-user">Kontonummer</label>
-    <input id="clinic-grants-user" class="field field--sm" type="number" min="1" step="1" inputmode="numeric" v-model="draft">
-    <button type="submit" class="btn btn--sm btn--ghost">Fachrechte laden</button>
+  <p v-if="status === 'loading'" class="t-meta mb-3" role="status">Personen werden geladen …</p>
+  <div v-else-if="status === 'error'" class="mb-3 flex flex-wrap items-center gap-2">
+    <p class="banner banner--danger" role="alert">Die Personenliste konnte nicht geladen werden. Angezeigt werden Ihre eigenen Fachrechte.</p>
+    <button type="button" class="btn btn--ghost min-h-12" @click="load">Erneut laden</button>
+  </div>
+  <form v-else class="cadm-inline mb-3" @submit.prevent="open">
+    <div class="cadm-field">
+      <label for="clinic-grants-search">Person suchen</label>
+      <input id="clinic-grants-search" class="field min-h-12" type="search" autocomplete="off" v-model="query">
+    </div>
+    <div class="cadm-field">
+      <label for="clinic-grants-user">Person</label>
+      <select id="clinic-grants-user" class="field min-h-12 max-w-full" v-model="draft" :disabled="!choices.length">
+        <option v-for="person in choices" :key="person.id" :value="person.id" v-text="person.label"></option>
+      </select>
+    </div>
+    <button type="submit" class="btn btn--primary min-h-12" :disabled="draft === null">Fachrechte laden</button>
+    <p v-if="!choices.length" class="cadm-hint" role="status">Keine passende Person gefunden.</p>
   </form>
-  <p class="t-meta mb-3" data-testid="clinic-grants-hint">Ihre eigene Kontonummer ist bereits eingetragen. Rechte anderer Personen sehen nur die Administration und die Identitätsverwaltung.</p>
-  <component :is="panel" v-if="panel" :key="key"></component>
+  <p class="t-meta mb-3" data-testid="clinic-grants-hint">Zur Auswahl stehen Sie selbst und die Personen Ihrer eigenen Teams. Ändern kann die Fachrechte nur die Administration.</p>
+  <p v-if="shown && current" class="mb-3" role="status" data-testid="clinic-grants-shown" v-text="'Angezeigt werden die Fachrechte von: ' + shown"></p>
+  <p v-else-if="panel && draft !== null" class="mb-3" role="status" data-testid="clinic-grants-pending">Mit «Fachrechte laden» erscheinen die Fachrechte der gewählten Person.</p>
+  <component :is="panel" v-if="panel" v-show="current" :key="key"></component>
 </div>`,
         };
 

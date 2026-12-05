@@ -60,7 +60,7 @@
       "get": {
         "operationId": "getClinicUserGrants",
         "x-handler": "proposed Flask adapter -> src.clinic.pools.ClinicVisibilityGrant (scoped read); src.clinic.pools.grants_for remains the dictation-specific decision service",
-        "x-permission": "active site administrator, identity_admin or own user.id",
+        "x-permission": "active site administrator, identity_admin or own user.id; an active team lead also reads (never changes) the grants of an active account in the lead's own active staff pools and the active author pools routed to them (O-ADM-LEAD-PICKER)",
         "parameters": [{"name": "user_id", "in": "path", "required": true, "schema": {"type": "integer", "minimum": 1}}],
         "responses": {"200": {"description": "Object-scoped grant snapshot", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/GrantList"}}}}, "401": {"$ref": "#/components/responses/Problem"}, "403": {"$ref": "#/components/responses/Problem"}, "404": {"$ref": "#/components/responses/Problem"}, "503": {"$ref": "#/components/responses/Problem"}}
       },

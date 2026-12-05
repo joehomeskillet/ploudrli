@@ -6,7 +6,8 @@ The real application is started in a child process (real Flask app, throwaway
 SQLite database and synthetic users and pools; no patient data). Headless
 Chromium exercises /admin panel navigation, a saved grant, and membership
 removal, and opens the production /group-management route as a pool lead to
-check panel visibility and the denied state for another user's grants. Flask
+check panel visibility, the person picker of the lead's own teams and the
+denied state for a person outside them. Flask
 clients exercise the same routes and scoped pool APIs without a browser.
 
 The browser cases need Playwright and its Chromium (requirements-dev.lock);
@@ -303,13 +304,37 @@ def test_team_admin_sees_only_authorised_panels_and_denied_state(live_server, br
     withheld = page.locator("[data-testid=clinic-admin-withheld]").inner_text()
     assert "Konten" in withheld and "Verzeichnisabgleich" in withheld
 
-    # Own rights are readable (read-only); another user's rights show the denied state.
+    # Own rights are readable (read-only). The person picker (O-ADM-LEAD-PICKER) offers the active people of the
+    # lead's own teams by name, never a disabled account or anyone outside them; their rights stay read-only.
     page.locator("[data-testid=clinic-panel-grants]").click()
     view = page.locator("[data-testid=clinic-view-grants]")
     view.get_by_text("Nur Lesezugriff").wait_for(state="visible", timeout=20000)
-    view.locator("#clinic-grants-user").fill(str(ids["typist"]))
+    picker = view.get_by_label("Person", exact=True)
+    expect(picker).to_have_value(str(ids["lead"]))
+    offered = picker.locator("option").evaluate_all("options => options.map(o => Number(o.value))")
+    # The module's server is shared: the admin test may already have removed one member of Pool 226.
+    assert ids["lead"] in offered and len(offered) == len(set(offered)) >= 2
+    assert set(offered) <= {ids["lead"], ids["typist"], ids["other"]}
+    member = next(user_id for user_id in offered if user_id != ids["lead"])
+    expect(picker.locator("option", has_text="(Sie)")).to_have_attribute("value", str(ids["lead"]))
+    expect(view.get_by_test_id("clinic-grants-shown")).to_contain_text("(Sie)")
+    view.get_by_label("Person suchen").fill("keine solche person")
+    view.get_by_text("Keine passende Person gefunden.").wait_for(state="visible", timeout=20000)
+    expect(view.get_by_role("button", name="Fachrechte laden")).to_be_disabled()
+    # Without a chosen person no rights stay on screen that could be read as the search result.
+    expect(view.locator("#grants-title")).to_be_hidden()
+    view.get_by_label("Person suchen").fill("")
+    picker.select_option(str(member))
     view.get_by_role("button", name="Fachrechte laden").click()
-    view.get_by_text("Keine Berechtigung für diese Aktion.").wait_for(state="visible", timeout=20000)
+    # The synthetic accounts carry no display name; the picker then names them by account number.
+    expect(view.get_by_test_id("clinic-grants-shown")).to_contain_text(f"(Nr. {member})")
+    view.get_by_text("Keine Einträge").wait_for(state="visible", timeout=20000)
+    view.get_by_text("Nur Lesezugriff").wait_for(state="visible", timeout=20000)
+    assert view.get_by_role("button", name="Speichern").count() == 0
+    # A person outside the lead's teams stays refused by the server.
+    for outsider in ("legacy_admin", "disabled_lead"):
+        status = page.evaluate(f"fetch('/api/clinic/v1/identity/users/{ids[outsider]}/grants').then(r => r.status)")
+        assert status == 403, outsider
     assert not js_errors, js_errors
 
 

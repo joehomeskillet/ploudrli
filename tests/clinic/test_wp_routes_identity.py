@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[2]
 EXPECTED = {
     "clinic_directory.capability", "clinic_directory.preview", "clinic_directory.apply",
     "clinic_pools.list_pools", "clinic_pools.put_pool",
-    "clinic_grants.read", "clinic_grants.change",
+    "clinic_grants.read", "clinic_grants.change", "clinic_grants.people",
     "clinic_preferences.recipient_default", "clinic_preferences.recipient_resolve",
     "clinic_preferences.last_selection", "clinic_preferences.workstation_issue",
     "clinic_preferences.workstation",

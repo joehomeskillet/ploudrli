@@ -188,6 +188,7 @@ clinic_directory.link_new POST /api/clinic/v1/directory/link-new {"action":null,
 clinic_directory.preview POST /api/clinic/v1/directory/preview {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"admin"}
 clinic_grants.change DELETE /api/clinic/v1/identity/users/<int:user_id>/grants/<uuid:grant_id> {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"admin"}
 clinic_grants.change POST,PUT /api/clinic/v1/identity/users/<int:user_id>/grants {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"admin"}
+clinic_grants.people GET /api/clinic/v1/identity/grant-people {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 clinic_grants.read GET /api/clinic/v1/identity/users/<int:user_id>/grants {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 clinic_history.get_history GET /api/clinic/v1/dictations/<uuid:dictation_id>/history {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
 clinic_history.review_lease GET /api/clinic/v1/dictations/<uuid:dictation_id>/leases {"action":null,"arg":"recording_id","batch_all":false,"body_keys":[],"delete_flags":[],"feature":null,"forbid_args":[],"kind":"auth"}
