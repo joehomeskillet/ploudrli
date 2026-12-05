@@ -1,19 +1,27 @@
-import { createAdminShellComponents, normalizeSearch } from './admin-shell.js';
+import { AdminCard, createAdminShellComponents, normalizeSearch } from './admin-shell.js';
 
-const AdminListState = {
+/**
+ * Zustand einer Liste (ADM-06). Ohne Titel eine kurze Zeile; mit Titel ein Leerzustand als Block (Muster
+ * flask-tabler-starter): Symbol aus docs/design/ICON_MAP.md, Titel, Erklärung und höchstens eine Aktion im Slot.
+ */
+export const AdminListState = {
     props: {
         state: { type: String, required: true },
         text: { type: String, required: true },
+        title: { type: String, default: '' },
+        icon: { type: String, default: '' },
     },
     template: `
-<div v-if="state" class="cadm-list-state" :data-list-state="state">
+<div v-if="state" class="cadm-list-state" :class="{ 'cadm-list-state--block': title }" :data-list-state="state">
+  <i v-if="icon" class="cadm-list-state__icon" :data-clinic-icon="icon" aria-hidden="true"></i>
+  <p v-if="title" class="cadm-list-state__title" v-text="title"></p>
   <p :role="state === 'error' || state === 'denied' ? 'alert' : 'status'" v-text="text"></p>
   <slot></slot>
 </div>`,
 };
 
 export function adminListComponents(Vue) {
-    return { AdminPageHeader: createAdminShellComponents(Vue).AdminPageHeader, AdminListState };
+    return { AdminPageHeader: createAdminShellComponents(Vue).AdminPageHeader, AdminListState, AdminCard };
 }
 
 /**

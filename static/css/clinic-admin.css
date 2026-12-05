@@ -489,6 +489,122 @@
 .cadm-rows--plain { border: 0; border-radius: 0; }
 .cadm-rows--plain > li { padding: var(--sp-2) 0; }
 .cadm-rows--plain > li + li { border-top: 0; }
+
+/* ---- Musterbausteine nach dem flask-tabler-starter (Admin-Stufe A, Owner 2026-12-05) -------------------
+   Inhalt sitzt in weissen Karten auf dem hellen Seitenhintergrund. Eine Karte mit Zonen hat einen Kopf
+   (Titel, Suche oder Filter), einen Körper (Felder, Begriffsliste oder bündige Tabelle) und eine Fusszeile
+   (Anzahl, Seitennavigation oder die Aktionen derselben Speichergrenze). Eine Karte ist eine sachliche
+   Einheit (DM-07): keine Karte in einer Karte und kein Schatten. Vue-Hülle: AdminCard in admin-shell.js. */
+.cadm-card--zones {
+    gap: 0;
+    padding: 0;
+    background: var(--bg-secondary);
+    border-radius: var(--radius-lg);
+}
+.cadm-card--zones > .cadm-card__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-3) var(--sp-4);
+    padding: var(--sp-4) var(--sp-5);
+    border-bottom: var(--border-hairline) solid var(--border-primary);
+}
+.cadm-card--zones > .cadm-card__head > .cadm-card__title {
+    flex: 1 1 12rem;
+    min-width: 0;
+    font-size: var(--ui-font-h2);
+    line-height: var(--lh-tight);
+}
+.cadm-card--zones > .cadm-card__head > :is(.filterbar, .cadm-list-filters) { flex: 1 1 100%; margin: 0; }
+.cadm-card__tools { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-left: auto; }
+.cadm-card--zones > .cadm-card__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-4);
+    min-width: 0;
+    padding: var(--sp-5);
+}
+.cadm-card--zones > .cadm-card__body--flush { gap: 0; padding: 0; }
+.cadm-card--zones > .cadm-card__body--flush > :is(.cadm-tablewrap, .table-wrap) { border: 0; border-radius: 0; }
+.cadm-card--zones > .cadm-card__body--flush > :is(.cadm-list-state, .cadm-empty, .cadm-rows) { margin: 0; border: 0; border-radius: 0; }
+.cadm-card--zones > .cadm-card__body--flush > .cadm-list-state:not(.cadm-list-state--block) { padding: var(--sp-4) var(--sp-5); }
+.cadm-card--zones > .cadm-card__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-3) var(--sp-4);
+    padding: var(--sp-4) var(--sp-5);
+    border-top: var(--border-hairline) solid var(--border-primary);
+    color: var(--text-muted);
+    font-size: var(--fs-meta);
+}
+.cadm-card--zones > .cadm-card__foot > :is(p, span, nav) { margin: 0; }
+.cadm-card__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.cadm-card__note { color: var(--text-muted); font-size: var(--fs-meta); }
+/* Formularkarte: zwei Feldspalten, solange jede Spalte breit genug ist, sonst eine (ADM-03, Lesebreite). */
+.cadm-card--form { max-width: 60rem; }
+.cadm-card-stack { display: flex; flex-direction: column; gap: var(--sp-5); min-width: 0; }
+/* Unabhängige Karten (z. B. Einstellungsgruppen) fliessen spaltenweise; die Lesereihenfolge folgt den Spalten. */
+.cadm-card-columns { column-width: 26rem; column-count: 2; column-gap: var(--sp-5); }
+.cadm-card-columns > .cadm-card { break-inside: avoid; margin-bottom: var(--sp-5); }
+.cadm-form-section { min-width: 0; }
+.cadm-form-section + .cadm-form-section {
+    margin-top: var(--sp-1);
+    padding-top: var(--sp-5);
+    border-top: var(--border-hairline) solid var(--border-primary);
+}
+.cadm-form-section__title { margin: 0 0 var(--sp-4); font-size: var(--fs-subhead); font-weight: 600; }
+.cadm-form.cadm-form--fields {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    gap: var(--sp-5);
+}
+/* Das Label ist halbfett; der eingegebene Wert bleibt normaler Text (DM-05). */
+.cadm-form--fields :is(input, select, textarea) { font-weight: var(--ui-weight-body); }
+/* Begriffsliste (Detail): Begriff links, Wert rechts; schmal untereinander. */
+.cadm-terms {
+    display: grid;
+    grid-template-columns: minmax(8rem, max-content) minmax(0, 1fr);
+    gap: var(--sp-3) var(--sp-5);
+    margin: 0;
+    font-size: var(--fs-body);
+}
+.cadm-terms > div { display: contents; }
+.cadm-terms dt { font-weight: 600; color: var(--text-primary); }
+.cadm-terms dd { margin: 0; min-width: 0; color: var(--text-secondary); overflow-wrap: anywhere; }
+@media (max-width: 40rem) {
+    .cadm-terms { grid-template-columns: minmax(0, 1fr); gap: var(--sp-1); }
+    .cadm-terms > div + div > dt { margin-top: var(--sp-3); }
+}
+/* Leerzustand als Block: Symbol, Titel, Erklärung und höchstens eine passende Aktion (ADM-06). */
+.cadm-list-state.cadm-list-state--block {
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--sp-2);
+    padding: var(--sp-6) var(--sp-5);
+    text-align: center;
+}
+.cadm-list-state__icon { font-size: var(--fs-title); color: var(--text-muted); }
+.cadm-list-state__title { font-size: var(--fs-subhead); font-weight: 600; color: var(--text-primary); }
+.cadm-list-state--block > :is(button, .btn, .button) { margin-top: var(--sp-2); }
+/* Systemeinstellungen: eine Zeile je Schlüssel; der Stift öffnet den Editor für genau diesen Schlüssel (ABP-02). */
+.cadm-setting-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: var(--sp-2) var(--sp-4);
+    padding: var(--sp-3) var(--sp-5);
+}
+.cadm-setting-row + .cadm-setting-row { border-top: var(--border-hairline) solid var(--border-primary); }
+.cadm-setting-row__label { margin: 0; font-size: var(--fs-body); font-weight: 600; color: var(--text-primary); overflow-wrap: anywhere; }
+.cadm-setting-row__source { margin: 0; font-size: var(--fs-meta); color: var(--text-muted); }
+.cadm-setting-row__value { max-width: 18rem; text-align: end; font-size: var(--fs-body); color: var(--text-primary); overflow-wrap: anywhere; }
+@media (max-width: 40rem) {
+    .cadm-setting-row { grid-template-columns: minmax(0, 1fr) auto; }
+    .cadm-setting-row__value { grid-column: 1; grid-row: 2; max-width: none; text-align: start; }
+    .cadm-setting-row > :last-child { grid-column: 2; grid-row: 1 / span 2; }
+}
 .cadm-dialog {
     display: flex;
     flex-wrap: wrap;
@@ -809,6 +925,12 @@ dialog.clinic-dialog .cadm-editor { padding: 0; background: transparent; border:
 .cadm .cadm-subsection-head h2 { font-size: var(--fs-subhead); font-weight: 600; }
 .cadm .cadm-subsection-head .hint { margin: var(--sp-1) 0 0; color: var(--muted); }
 .cadm .cadm-subsection-head .field { flex: 0 1 18rem; margin: 0; }
+/* Als Kartenkopf (Benutzer: Zuordnung, Fachrechte, Statistik) übernimmt die Karte Abstand und Trennlinie. */
+.cadm .cadm-card--zones > .cadm-subsection-head {
+    margin: 0;
+    padding: var(--sp-4) var(--sp-5);
+    border-bottom-color: var(--border-primary);
+}
 .cadm .clinic-users-view .grants-ui { padding: 0; border: 0; background: transparent; }
 .cadm .grants-ui .cadm-status { padding: var(--sp-2) var(--sp-3); }
 .cadm .grants-ui .cadm-editor { background: transparent; border: 0; padding: 0; }
@@ -1066,14 +1188,14 @@ dialog.clinic-dialog .cadm-editor { padding: 0; background: transparent; border:
     margin-bottom: var(--sp-2);
 }
 .cadm .clinic-model-selection .model-input label {
-    font-size: var(--fs-label);
+    font-size: var(--fs-meta);
     font-weight: 600;
 }
 .cadm .clinic-model-selection .model-input :is(input, select) {
     width: 100%;
     min-width: 0;
 }
-.cadm .clinic-model-selection .model-setting { margin-top: var(--sp-4); }
+.cadm .clinic-model-selection .model-setting { min-width: 0; margin: 0; }
 .cadm .clinic-model-selection .model-effective {
     display: flex;
     flex-wrap: wrap;
@@ -1095,19 +1217,14 @@ dialog.clinic-dialog .cadm-editor { padding: 0; background: transparent; border:
 }
 .cadm .clinic-model-selection .model-saved strong { color: var(--text-primary); font-weight: 600; }
 .cadm .clinic-model-selection :is(button, .primary) { min-height: var(--v8-action-min, 44px); }
-.cadm .settings-group {
-    border-top: var(--border-hairline) solid var(--border-primary);
-    padding-top: var(--sp-4);
-}
+/* Diktiergeräte: Liste, Überblick, Reiter und Reiterinhalt mit gleichem Abstand (ADM-03, 24 px Titel → Inhalt). */
+.cadm .clinic-devices-view { display: flex; flex-direction: column; gap: var(--sp-4); }
+.cadm .clinic-devices-view > .pagehead { margin-bottom: var(--sp-2); }
+.cadm .clinic-devices-view > :is(.back-link, button) { align-self: flex-start; }
+.cadm .clinic-devices-view > .tabs { margin-bottom: 0; }
 
 .cadm .clinic-model-selection .model-nolist { overflow-wrap: anywhere; }
-.cadm .clinic-model-selection .model-save {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--sp-3);
-    margin-top: var(--sp-4);
-}
+.cadm .clinic-model-selection .model-save { margin: 0; }
 .cadm .clinic-recording-templates textarea,
 .cadm .clinic-recording-templates select { max-width: 100%; }
 .cadm .clinic-recording-templates [hidden] { display: none; }

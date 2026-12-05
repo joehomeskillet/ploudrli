@@ -548,7 +548,9 @@ export const AccountsAdminPanel = {
     <output><code>{{ s.recoveryCode }}</code></output>
     <button type="button" class="btn btn--sm btn--ghost" @click="controller.dismissCode()">{{ labels.dismissCode }}</button>
   </div>
-  <div v-if="s.loaded" class="filterbar cadm-account-filters cadm-list-filters">
+  <div :class="embedded ? 'cadm-card cadm-card--zones' : 'cadm-section'">
+  <div v-if="s.loaded" class="cadm-card__head">
+  <div class="filterbar cadm-account-filters cadm-list-filters">
     <label class="field search"><span>Suche</span><input type="search" :value="query" @input="query = $event.target.value; browse()" placeholder="Benutzername oder E-Mail"></label>
     <label id="acc-role-filter" class="field"><span id="acc-role-label">Rolle</span><select aria-labelledby="acc-role-label" v-model="role" @change="browse()">
       <option value="">Alle Rollen</option><option value="is_admin">{{ labels.roleAdmin }}</option>
@@ -570,8 +572,9 @@ export const AccountsAdminPanel = {
       <optgroup label="Speicher"><option value="storage_used:desc">Grösster Speicherverbrauch</option><option value="storage_used:asc">Geringster Speicherverbrauch</option></optgroup>
     </select></label>
   </div>
-  <button v-if="s.loaded && filterActive" type="button" class="btn btn--sm btn--ghost" @click="resetFilters">Filter zurücksetzen</button>
-  <p v-if="s.loaded && (rows.length || filterActive)" role="status" class="hint">{{ s.table.total }} {{ s.table.total === 1 ? 'Konto' : 'Konten' }}</p>
+  <button v-if="filterActive" type="button" class="btn btn--sm btn--ghost" @click="resetFilters"><i data-clinic-icon="clear-filter" aria-hidden="true"></i> Filter zurücksetzen</button>
+  </div>
+  <div class="cadm-card__body cadm-card__body--flush">
   <div v-if="rows.length" class="cadm-tablewrap cadm-tablewrap--stack">
     <table class="cadm-table cadm-table--stack cadm-account-table cadm-list-table" :aria-label="labels.list">
       <thead><tr>
@@ -611,11 +614,16 @@ export const AccountsAdminPanel = {
   <p v-else-if="s.loaded && !s.tableLoading" role="status" class="cadm-empty"
     :data-list-state="s.accounts.length ? 'no-results' : 'empty'">{{ s.accounts.length ? 'Keine passenden Konten.' : labels.empty }}</p>
   <p v-else-if="s.loading" role="status" class="cadm-empty">{{ labels.loading }}</p>
+  </div>
+  <div v-if="(s.loaded && (rows.length || filterActive)) || s.table.pages > 1" class="cadm-card__foot">
+  <p v-if="s.loaded && (rows.length || filterActive)" role="status" class="hint">{{ s.table.total }} {{ s.table.total === 1 ? 'Konto' : 'Konten' }}</p>
   <nav v-if="s.table.pages > 1" class="cadm-actions" aria-label="Kontenseiten">
     <button type="button" class="btn btn--sm btn--ghost" :disabled="s.tableLoading || s.table.page === 1" @click="browse(s.table.page - 1)">Zurück</button>
     <span aria-live="polite">Seite {{ s.table.page }} von {{ s.table.pages }}</span>
     <button type="button" class="btn btn--sm btn--ghost" :disabled="s.tableLoading || s.table.page >= s.table.pages" @click="browse(s.table.page + 1)">Weiter</button>
   </nav>
+  </div>
+  </div>
   <dialog ref="dialog" class="clinic-dialog clinic-dialog--wide" aria-labelledby="acc-editor-title" @cancel.prevent="cancelDialog()" @close="s.draft && controller.cancel()">
     <form v-if="s.draft" aria-labelledby="acc-editor-title" @submit.prevent="controller.confirm()" novalidate>
       <header class="clinic-dialog__head">

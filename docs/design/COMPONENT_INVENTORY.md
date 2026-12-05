@@ -155,6 +155,19 @@ Der gemeinsame Audioplayer `ClinicPlayer` aus `static/js/clinic/clinic-player.js
 
 Nicht im Dialogstandard, weil keine Popups: Rückfragen direkt in der Seite (`role="alertdialog"` mit `aria-modal="false"`) in `workflow-actions-ui.js` (Freigabe), `compose-review.js`, `compose-admin-pools.js` (Deaktivieren, Mitglied entfernen), `pools-ui.js`, `compose-settings.js` (Widerruf) und `compose-asr-profiles.js`; Menüs und Popover (`editor-popover`, Kontextleiste) im Schreibplatz; die Upstream-Modale in `templates/modals/`. Die Warnung beim Verlassen der Seite (`beforeunload`) bleibt die des Browsers.
 
+### 5.2 Admin-Musterbausteine (Starter-Muster, Stufe A, 2026-12-05)
+
+Vorlage: `../flask-tabler-starter/app/templates/gallery/specimens/` (nur Anordnung, kein Tabler-CSS/-JS). Regeln: `admin/ADMIN_BLUEPRINTS.md` Abschnitt 7.
+
+| Baustein | Pfad | Verwendung | Hinweis |
+|---|---|---|---|
+| Karte mit Zonen | CSS `clinic-admin.css` `.cadm-card--zones` mit `.cadm-card__head`, `.cadm-card__title`, `.cadm-card__tools`, `.cadm-card__body`, `.cadm-card__body--flush`, `.cadm-card__foot`, `.cadm-card__actions`, `.cadm-card__note`; Vue `AdminCard` in `admin-shell.js` (Props `title`, `titleId`, `flush`, `tag`; Slots `head`, `actions`, Standard, `footer`) | Benutzer (`accounts-ui.js`, eingebettet; `compose-users.js` für Zuordnung, Fachrechte, Statistik), Systemeinstellungen (`admin.html`, Klassen direkt), Modellwahl (`admin-task-models.js`), Diktiergeräte (`compose-devices-model.js`) | Erweitert die bestehende `.cadm-card` (Pool-Karten bleiben unverändert). Mit Titel ein benannter Bereich. Nur `v-text`, damit die Hülle auch in der Speakr-App mit `${ }`-Begrenzern kompiliert. |
+| Kartenstapel / Kartenspalten | `.cadm-card-stack`, `.cadm-card-columns` | Systemeinstellungen, Gerätedetail «Einstellungen» | Spalten fliessen untereinander; Tab-Reihenfolge folgt den Spalten. |
+| Formularkarte und Feldraster | `.cadm-card--form` (höchstens 60 rem), `.cadm-form-section`, `.cadm-form-section__title`, `.cadm-form.cadm-form--fields` | Modellwahl, Gerätedetail «Zuordnung» und «Vorgabe für dieses Gerät» | Zwei Spalten ab 2 × 18 rem, sonst eine. |
+| Begriffsliste | `.cadm-terms` (`dl` mit `div > dt + dd`) | Gerätedetail «Überblick» und «Stand des Geräts» | Ersetzt dort `.keyvalues`. Unter 40 rem untereinander. |
+| Leerzustand | `AdminListState` in `admin-list.js` mit `title` und `icon` → `.cadm-list-state--block` | Diktiergeräte (keine Geräte, keine Treffer) | Ohne Titel unverändert eine Zeile; Fehler bleibt `role="alert"`. |
+| Einstellungszeile | `.cadm-setting-row`, `__label`, `__source`, `__value` | Systemeinstellungen | Stift `data-setting-edit` unverändert; `aria-describedby` nennt den Schlüssel. |
+
 ## 6. Reiter-Inventar (Designschuld UI-FIX-01/-02/-08)
 
 | Komponente | Ist-Pfad | Befund |

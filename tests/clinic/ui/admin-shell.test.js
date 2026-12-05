@@ -5,6 +5,8 @@ import {
     ADMIN_NAV_GROUPS, ADMIN_SEARCH_SYNONYMS, SAVE_STATES, adminGroupOf, adminIdFromHash, confirmFormLeave,
     createAdminShellComponents, dataStandText, matchAdminTargets, normalizeSearch, saveStateFor, saveStateText, showAdminHash,
 } from '../../../static/js/clinic/admin-shell.js';
+import { adminListComponents } from '../../../static/js/clinic/admin-list.js';
+import { draftFrom } from '../../../static/js/clinic/admin-task-models.js';
 
 // Admin-Shell (AWP-03, ABP-00): Navigation aus dem Register, Suche nur über Admin-Ziele, Speicherleiste als Konvention.
 const registry = JSON.parse(readFileSync(new URL('../../../docs/design/admin/ADMIN_REGISTRY.json', import.meta.url), 'utf8'));
@@ -223,6 +225,54 @@ describe('Gemeinsame Bausteine', () => {
         expect(h1[0].props.id).toBe('acc-title');
         expect(textOf(root)).toContain('Je Diktat.');
         expect(findAll(root, (item) => item.props.class === 'head-actions')).toHaveLength(1);
+    });
+
+    it('Karte (Starter-Muster): Kopf, bündiger Körper und Fusszeile nur bei Inhalt', () => {
+        const classOf = (item) => String(item.props.class || '');
+        const root = node();
+        renderer.createApp({
+            render: () => Vue.h(shell.AdminCard, { title: 'Geräte', titleId: 'devices-card', flush: true }, {
+                default: () => Vue.h('table'),
+                footer: () => Vue.h('p', null, '4 von 4 Geräten'),
+            }),
+        }).mount(root);
+        const card = root.children[0];
+        expect(card.tag).toBe('section');
+        expect(card.props['aria-labelledby']).toBe('devices-card');
+        expect(classOf(card)).toContain('cadm-card--zones');
+        expect(findAll(root, (item) => item.tag === 'h2').map(textOf)).toEqual(['Geräte']);
+        const body = findAll(root, (item) => classOf(item).includes('cadm-card__body'));
+        expect(body).toHaveLength(1);
+        expect(classOf(body[0])).toContain('cadm-card__body--flush');
+        expect(textOf(findAll(root, (item) => item.tag === 'footer')[0])).toBe('4 von 4 Geräten');
+
+        const plain = render(shell.AdminCard, {}).root;
+        expect(plain.children[0].tag).toBe('div');
+        expect(findAll(plain, (item) => ['header', 'footer'].includes(item.tag))).toEqual([]);
+        expect(classOf(findAll(plain, (item) => classOf(item).includes('cadm-card__body'))[0])).not.toContain('flush');
+    });
+
+    it('Leerzustand als Block: Symbol, Titel, Erklärung, eine Aktion; Fehler bleibt ein Alarm', () => {
+        const { AdminListState } = adminListComponents(Vue);
+        const root = node();
+        renderer.createApp({
+            render: () => Vue.h(AdminListState, { state: 'no-results', icon: 'no-match', title: 'Keine Geräte für diese Suche', text: 'Suchbegriff ändern.' },
+                { default: () => Vue.h('button', { type: 'button' }, 'Filter zurücksetzen') }),
+        }).mount(root);
+        const block = root.children[0];
+        expect(block.props.class).toBe('cadm-list-state cadm-list-state--block');
+        expect(findAll(root, (item) => item.props['data-clinic-icon'] === 'no-match')).toHaveLength(1);
+        expect(findAll(root, (item) => item.props.role === 'status').map(textOf)).toEqual(['Suchbegriff ändern.']);
+        expect(findAll(root, (item) => item.tag === 'button').map(textOf)).toEqual(['Filter zurücksetzen']);
+        const error = render(AdminListState, { state: 'error', text: 'Liste konnte nicht geladen werden.' }).root;
+        expect(findAll(error, (item) => item.props.role === 'alert')).toHaveLength(1);
+        expect(findAll(error, (item) => item.props['data-clinic-icon'])).toEqual([]);
+    });
+
+    it('Modellwahl: Verwerfen stellt den bestätigten Serverstand wieder her', () => {
+        const config = { models: { asr_gpu: { override: null }, asr_cpu: { override: 'cpu-modell' }, summary: { override: 'text-modell' } } };
+        expect(draftFrom(config)).toEqual({ asr_gpu: '', asr_cpu: 'cpu-modell', summary: 'text-modell' });
+        expect(draftFrom(null)).toEqual({ asr_gpu: '', asr_cpu: '', summary: '' });
     });
 
     it('Kontextpfad und Statusbaustein', () => {
