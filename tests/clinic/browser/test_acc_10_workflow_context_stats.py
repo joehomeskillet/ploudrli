@@ -302,6 +302,7 @@ def test_t_012_rule_changes_keep_the_existing_order_until_explicit_reassignment(
     panel = author.get_by_test_id("clinic-preferences")
     panel.get_by_role("button", name="Mehr Möglichkeiten", exact=True).click()
     expect(panel.get_by_test_id("clinic-preferences-recipient-limit")).to_contain_text("Nur an ein anderes Sekretariat")
+    panel.get_by_role("button", name="Schliessen", exact=True).click()
     panel.get_by_test_id("clinic-preferences-mode-staff_pool").check()
     panel.get_by_test_id("clinic-preferences-target").select_option(label="Vertretung V860")
     with response_at(author, f"{API}/preferences/recipient-default", "PUT") as default:
