@@ -150,7 +150,7 @@ def test_recorder_saves_and_reopens_draft_audio(recorder_app, size, theme):
                 lease = page.request.get(dictation_url + "/leases")
                 assert lease.ok and lease.json()["held"]
                 generation = lease.json()["generation"]
-                options = editor.get_by_role("button", name="Diktatdetails und Wiedergabeoptionen", exact=True)
+                options = editor.get_by_role("button", name="Wiedergabeoptionen und Audio", exact=True)
                 options.click()
                 drawer = editor.get_by_test_id("context-drawer")
                 expect(drawer).to_have_attribute("data-open", "true")

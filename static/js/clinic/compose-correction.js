@@ -162,11 +162,11 @@ export const TEXT = Object.freeze({
     markerTip: 'Prüfmarke einfügen (noch nicht angebunden)',
     ctxAssignment: 'Zuständigkeit und Übernahme',
     ctxMarks: 'Prüfmarken und Hinweise',
-    ctxOptions: 'Diktatdetails und Wiedergabeoptionen',
+    ctxOptions: 'Wiedergabeoptionen und Audio',
     // Visible short texts of the context buttons (persona f1-04); each is the start of the full name above.
     ctxAssignmentShort: 'Zuständigkeit',
     ctxMarksShort: 'Prüfmarken',
-    ctxOptionsShort: 'Diktatdetails',
+    ctxOptionsShort: 'Wiedergabeoptionen',
     closeContext: 'Kontext schliessen',
     ctxClosed: 'Kontextbereich',
     find: 'Im Text suchen',

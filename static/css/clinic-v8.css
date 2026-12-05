@@ -633,6 +633,7 @@
 .v8-ui .titletext small{display:block;color:var(--v8-muted);font-size:var(--ui-font-meta);margin-top:1px}
 .v8-ui .status{display:inline-flex;align-items:center;gap:6px;font-size:var(--ui-font-meta);font-weight:var(--ui-weight-semibold);padding:5px 8px;border-radius:var(--ui-radius-sm)}
 .v8-ui .status::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.v8-ui .record-detail-heading .status::before{content:none}
 .v8-ui .status.neu{color:var(--ui-info);background:var(--ui-info-bg)}
 .v8-ui .status.in-arbeit{color:var(--ui-warning);background:var(--ui-warning-bg)}
 .v8-ui .status.wartet{color:var(--v8-text-2);background:var(--v8-s2)}
