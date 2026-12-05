@@ -143,11 +143,14 @@ describe('grants ui', () => {
     it('has german labels, accessible markup, no hex colours and no storage', () => {
         expect(label('clinic.grants.effective.overridden')).toContain('Verweigerung');
         expect(GRANTS_TEMPLATE).toContain('aria-live="polite"');
-        expect(GRANTS_TEMPLATE).toContain('<fieldset>');
+        expect(GRANTS_TEMPLATE).toContain('cadm-card cadm-card--zones');
+        expect(GRANTS_TEMPLATE).toContain('grants-ui--embedded');
+        expect(GRANTS_TEMPLATE).toContain('cadm-form-section');
         expect(GRANTS_TEMPLATE).toContain('role="alert"');
         expect(GRANTS_TEMPLATE).toMatch(/<label for="grants-scope">/);
         expect(GRANTS_TEMPLATE).toContain('grants-authors');
         expect(GRANTS_TEMPLATE).toContain('grants-exceptions');
+        expect(GRANTS_TEMPLATE).not.toContain('<fieldset>');
         expect(label('clinic.grants.only')).toBe('Nur');
         expect(label('clinic.grants.except')).toBe('Ausser');
         const src = readFileSync(new URL('../../../static/js/clinic/grants-ui.js', import.meta.url), 'utf8');

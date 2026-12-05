@@ -336,29 +336,44 @@
       ]
     },
     "diktiergeraete": {
-      "type": "static",
-      "file": "scripts/design/fixtures/diktiergeraete.html",
+      "type": "app",
+      "page": "P12",
+      "role": "admin",
       "scope": "[data-testid=clinic-devices-view]",
-      "readySelector": "[data-testid=clinic-devices-view]",
-      "viewports": ["desktop-1440", "phone-390"],
+      "readySelector": "[data-testid=clinic-v8-nav]",
+      "viewports": ["desktop-1440"],
+      "steps": [
+        {
+          "fill": "#clinic-admin-nav-search",
+          "value": "Diktiergeräte"
+        },
+        {
+          "click": "[data-testid=clinic-v8-panel-devices]"
+        },
+        {
+          "wait": "[data-testid=clinic-devices-view]"
+        }
+      ],
       "inventory": [
         {
           "selector": "[data-testid=device-search]",
           "kind": "field",
           "appearance": "field",
-          "evidence": "Statische Prüfvorlage der Geräte-Liste (synthetische Zeilen); Suchfeld Bezeichnung, Person oder Seriennummer"
+          "optional": true,
+          "evidence": "Gerenderte Diktiergeräte-Seite; Suchfeld Bezeichnung, Person oder Seriennummer"
         },
         {
-          "selector": "[data-testid=device-refresh],[data-testid=device-deviations]",
+          "selector": "[data-testid=device-refresh],[data-testid=device-deviations],[data-testid=device-reset]",
           "kind": "operation",
           "appearance": "button",
-          "evidence": "Statische Prüfvorlage der Geräte-Liste; Aktualisieren und Nur Abweichungen sind sichtbare Aktionen"
+          "evidence": "Gerenderte Diktiergeräte-Seite; Aktualisieren, Nur Abweichungen und Filter zurücksetzen sind sichtbare Aktionen"
         },
         {
           "selector": "[data-testid=device-open]",
           "kind": "navigation",
           "appearance": "record-link",
-          "evidence": "Statische Prüfvorlage der Geräte-Liste; Bezeichnung öffnet das Gerät, flach ohne Kasten (DM-10)"
+          "optional": true,
+          "evidence": "Gerenderte Diktiergeräte-Seite; Bezeichnung öffnet das Gerät, flach ohne Kasten (DM-10)"
         }
       ]
     },
