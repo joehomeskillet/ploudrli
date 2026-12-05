@@ -32,7 +32,8 @@ import { dispatchBinding, scopedKeyEvent, useKeyBindings } from './key-bindings-
 import { createHandmicView } from './handmic-webhid.js';
 import { DictationProtectionComponent } from './dictation-protection-ui.js';
 import {
-    BACKGROUND_TRANSCRIPTION_HINT, TEXT_PENDING_LABEL, createRecorderPhases, formatRecordingDuration, hasUploadReceipt, isTitleEditable,
+    BACKGROUND_TRANSCRIPTION_HINT, SAVING_LABEL, TEXT_PENDING_LABEL, UPLOADING_LABEL,
+    createRecorderPhases, formatRecordingDuration, hasUploadReceipt, isTitleEditable,
     LABELS, receiptDictationId, UPLOAD_PROGRESS,
 } from './recorder-phases-ui.js';
 import { createRecordLevelController, RECORD_LEVEL_TEMPLATE } from './record-level-ui.js';
@@ -120,8 +121,8 @@ export const TEXT = Object.freeze({
     localDenied: 'Dateien auf diesem Gerät zu speichern oder hier zu öffnen ist nicht freigegeben.',
     upload: LABELS.send,
     uploading: LABELS.sending,
-    sendingBytes: 'Wird gesendet …',
-    awaitingReceipt: 'Empfang wird bestätigt …',
+    sendingBytes: UPLOADING_LABEL,
+    awaitingReceipt: SAVING_LABEL,
     slowUpload: 'Die Verbindung ist langsam. Es geht weiter – Sie müssen nichts tun.',
     recordingControls: 'Aufnahmesteuerung',
     pairHandmic: 'Handmikrofon koppeln',
@@ -1437,7 +1438,7 @@ export function createRecordingViewController(options) {
         if (routing && !created() && !recorderBusy()) return TEXT[routing];
         if (privateTake() && s.phase === 'sent') return 'Aufnahme gespeichert.';
         if (s.phase === 'sent') return TEXT.sent;
-        if ((opts.oneButton || privateTake()) && s.phase === 'sending') return 'Aufnahme wird gespeichert.';
+        if ((opts.oneButton || privateTake()) && s.phase === 'sending') return SAVING_LABEL;
         return machine.announcement();
     }
 
@@ -1546,12 +1547,20 @@ export function createRecordingViewController(options) {
                 : asrStatus === 'SUCCEEDED' ? 'Text erstellt'
                 : asrStatus === 'NO_SPEECH' ? 'Keine Sprache erkannt'
                 : asrStatus === 'FAILED' ? 'Text konnte nicht erstellt werden · Aufnahme gespeichert'
-                : textPending ? 'Text wird erstellt' : '',
+                : textPending ? TEXT_PENDING_LABEL : '',
             noSpeech: asrStatus === 'NO_SPEECH',
             textPending,
             mobileDestination: secretariat ? `${SENDS_TO_SECRETARIAT} ${secretariat.label}`
                 : !starting && !s.recordingType && routing ? '' : NO_SECRETARIAT,
-            saveStatus: phase() === 'sending' ? 'Wird gespeichert …' : '',
+            saveStatus: phase() === 'sending' ? SAVING_LABEL : '',
+            /** Post-capture wait on the phone: uploading → saving/confirming → text. */
+            waitKind: (() => {
+                if (phase() !== 'sending') return null;
+                const upload = transfer();
+                if (upload?.started && !upload.awaitingReceipt) return 'uploading';
+                if (upload?.awaitingReceipt) return 'confirming';
+                return 'saving';
+            })(),
             mobileCompletion: saveConfirmed && mobileDelivery !== null,
             mobileStatus: deliveryStatus,
             mobileSendDefault: Boolean(phone() && resumedDraftId && canConfirm() && sendPreview.default_version > 0),
@@ -1954,8 +1963,12 @@ const RECORDER_REVIEW = `
              @durationchange="c.machine.syncPlayback()" @seeked="finishDurationProbe" @play="c.machine.syncPlayback()"
              @pause="c.machine.syncPlayback()" @ended="c.machine.syncPlayback()" @error="c.machine.playbackFailed()"></audio>
       <p v-if="reviewMediaNotice" role="status">{{ reviewMediaNotice }}</p>
-      <p v-if="m.authorized && m.saveStatus" role="status" data-testid="save-status">{{ m.saveStatus }}</p>
-      <p v-if="reviewStatus" role="status" data-testid="status">{{ reviewStatus + (m.uploadPercent === null ? '' : ' ' + m.uploadPercent + ' %') }}</p>
+      <p v-if="recorderWait" class="clinic-ki-wait clinic-ki-wait--recorder" role="status" aria-live="polite"
+         :data-testid="recorderWait.testId">
+        <i class="cl-spin" data-clinic-icon="loading" aria-hidden="true"></i>
+        <span class="clinic-ki-wait__text">{{ recorderWait.text }}</span>
+      </p>
+      <p v-else-if="reviewStatus" role="status" data-testid="status">{{ reviewStatus }}</p>
       <p v-if="m.slowUpload" role="status" data-testid="upload-slow">{{ m.slowUpload }}</p>
       <details v-if="m.authorized && (reviewAudio || m.handmic.available || m.canOpenLocal || m.canSaveLocal)" class="recorder-settings recorder-review-details">
         <summary class="button">Weitere Einstellungen</summary>
@@ -2482,10 +2495,27 @@ export const RecordingView = {
             || m.value.capturePhase === 'sent' || m.value.phase === 'submitted' || m.value.privateSaved));
         const canRetake = V.computed(() => m.value.authorized && (m.value.created ? m.value.canLeaveReview
             : ['review', 'failed'].includes(m.value.capturePhase)));
+        const recorderWait = V.computed(() => {
+            if (reviewComplete.value || !m.value.authorized) return null;
+            const { waitKind, uploadPercent } = m.value;
+            if (waitKind === 'uploading') {
+                const text = uploadPercent === null
+                    ? UPLOADING_LABEL
+                    : `${UPLOADING_LABEL} ${uploadPercent} %`;
+                return { text, testId: 'status' };
+            }
+            if (waitKind === 'confirming') {
+                return { text: SAVING_LABEL, testId: 'status' };
+            }
+            if (waitKind === 'saving') {
+                return { text: SAVING_LABEL, testId: 'save-status' };
+            }
+            return null;
+        });
         const reviewStatus = V.computed(() => {
             const { message, capturePhase, created, draft, privateTake, phase, routing, retryingTake, sendPreview, targetLabel } = m.value;
-            if (retryingTake || message === TEXT.sent || message === TEXT.takeSendUnconfirmed
-                || (capturePhase === 'sending' && message !== TEXT.sendingBytes && message !== TEXT.awaitingReceipt)) return '';
+            if (recorderWait.value || retryingTake || message === TEXT.sent || message === TEXT.takeSendUnconfirmed
+                || capturePhase === 'sending') return '';
             if (message) return message;
             if (routing && !privateTake) return TEXT[routing];
             if (created && draft?.fields && !draft.canSend && phase !== 'notDraft') return 'Sie können diesen Entwurf nicht senden.';
@@ -2732,7 +2762,7 @@ export const RecordingView = {
             Protection, protection, protecting,
             selectedType, chosenType, preparingRecording, purposeTypes, purposeIcons: RECORDING_TYPE_ICON_KEYS,
             recorderScreen, recorderTitle, captureReady, chooseType: c.selectRecordingType, beginRecording, openFileMode, routingHint, status,
-            postCapture, reviewComplete, reviewStatus, reviewDuration, reviewAudio, reviewMediaNotice, canRetake,
+            postCapture, reviewComplete, recorderWait, reviewStatus, reviewDuration, reviewAudio, reviewMediaNotice, canRetake,
             captureFormat,
             editingDraft, audioEditButton, openAudioEdits, closeAudioEdits,
             reviewSource,

@@ -2,8 +2,10 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { toViewRow } from '../../../static/js/clinic/recordings-ui.js';
 import {
+    SAVING_LABEL,
     SUMMARY_PENDING_LABEL,
     TEXT_PENDING_LABEL,
+    UPLOADING_LABEL,
 } from '../../../static/js/clinic/recorder-phases-ui.js';
 
 const root = new URL('../../../', import.meta.url);
@@ -40,11 +42,13 @@ describe('KI wait indicator while transcription or summary runs', () => {
     });
 
     it('exposes plain Swiss High German wait copy without ß', () => {
+        expect(UPLOADING_LABEL).toBe('Aufnahme wird hochgeladen …');
+        expect(SAVING_LABEL).toBe('Wird gespeichert …');
         expect(TEXT_PENDING_LABEL).toBe('Text wird erstellt …');
         expect(SUMMARY_PENDING_LABEL).toBe(
             'Zusammenfassung wird erstellt – das kann 1 bis 3 Minuten dauern.',
         );
-        expect(TEXT_PENDING_LABEL + SUMMARY_PENDING_LABEL).not.toMatch(/ß/);
+        expect(UPLOADING_LABEL + SAVING_LABEL + TEXT_PENDING_LABEL + SUMMARY_PENDING_LABEL).not.toMatch(/ß/);
     });
 
     it('wires spin class and aria-live into list and detail wait markup', () => {
@@ -69,5 +73,22 @@ describe('KI wait indicator while transcription or summary runs', () => {
         const live = read('static/js/clinic/compose-live.js');
         expect(live).toMatch(/recorder-caption[\s\S]*is-waiting/);
         expect(live).toMatch(/data-clinic-icon="loading"/);
+    });
+
+    it('shows the same calm wait on the recording device after stop', () => {
+        const recording = read('static/js/clinic/compose-recording.js');
+        expect(recording).toMatch(/clinic-ki-wait--recorder/);
+        expect(recording).toMatch(/recorderWait/);
+        expect(recording).toMatch(/UPLOADING_LABEL/);
+        expect(recording).toMatch(/SAVING_LABEL/);
+        expect(recording).toMatch(/TEXT_PENDING_LABEL/);
+        expect(recording).toMatch(/aria-live="polite"/);
+        expect(recording).toMatch(/data-clinic-icon="loading"/);
+        expect(recording).toMatch(/class="cl-spin"/);
+
+        const css = read('static/css/clinic-lists.css');
+        expect(css).toMatch(/\.clinic-ki-wait--recorder/);
+        expect(css).toMatch(/\.ploudrli-recorder\s+\.clinic-ki-wait/);
+        expect(css).toMatch(/font-size:\s*var\(--ui-font-h2-scalable\)/);
     });
 });

@@ -313,6 +313,26 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
     color: var(--v8-muted, var(--text-muted));
     font-size: var(--ui-font-meta, var(--fs-label));
 }
+/* Recording device after stop: larger, readable at 390×844 and 200 % font. */
+.clinic-ki-wait--recorder,
+.ploudrli-recorder .clinic-ki-wait,
+.recorder-only-capture .clinic-ki-wait {
+    align-items: center;
+    gap: var(--ui-space-3);
+    min-block-size: 3.25rem;
+    font-size: var(--ui-font-h2-scalable);
+    font-weight: 600;
+}
+.clinic-ki-wait--recorder > i,
+.clinic-ki-wait--recorder > [data-clinic-icon],
+.ploudrli-recorder .clinic-ki-wait > i,
+.ploudrli-recorder .clinic-ki-wait > [data-clinic-icon],
+.recorder-only-capture .clinic-ki-wait > i,
+.recorder-only-capture .clinic-ki-wait > [data-clinic-icon] {
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+    margin-block-start: 0;
+}
 .cl-processing.is-active {
     display: inline-flex;
     align-items: center;
