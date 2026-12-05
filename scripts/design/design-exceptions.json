@@ -26,5 +26,12 @@
     "ruleIds": ["important"],
     "reason": "Bis 1000 px muss der Editor auch im Fokusmodus dieselben Innenabstände wie die Wortmarkierung im Hintergrund behalten. Diese Deklaration hat Vorrang vor dem ebenfalls wichtigen Fokus-Padding.",
     "sourceDecision": "LINT-B8, Arbeitsauftrag zur unveränderten Darstellung"
+  },
+  {
+    "id": "LINT-MD-TOOLBAR-FIELD",
+    "file": "static/css/clinic-v8.css",
+    "ruleIds": ["important"],
+    "reason": "styles.css setzt auf jedes Textfeld border-radius:0.75rem !important. Das Textfeld unter der Markdown-Toolbar braucht im gemeinsamen Rahmen eine gerade Oberkante; nur ein wichtiger Wert überstimmt diese Regel.",
+    "sourceDecision": "Owner-Auftrag 2026-12-04 «Integrierter Markdown-Editor», Prüfbefund Design zur Fokusfläche im Dunkelmodus"
   }
 ]

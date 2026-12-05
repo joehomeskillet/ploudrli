@@ -5,6 +5,16 @@ local host. Response generation stays off (``intent=transcription`` and
 ``turn_detection.create_response=false``). There is no cloud client and no
 batch HTTP fallback.
 
+Speaches 0.8.3 rules this client follows (from its realtime source):
+``session.input_audio_format`` is refused (PCM16 at 24 kHz is the default), a
+``server_vad`` object needs every field or the update keeps
+``create_response=true``, ``prefix_padding_ms`` is required and still reported
+as an ``error``, and ``turn_detection: null`` rejects the whole update. Server
+VAD cannot be switched off, so a manual turn falls back to a threshold the VAD
+practically never reaches. Speaches sends no transcription deltas; every
+committed audio buffer ends with one ``completed`` final. Its ``prompt`` field
+for hotwords is ignored.
+
 Cancellation closes this socket. Speaches' pinned realtime API has no truncate
 call this connector can rely on; the caller opens a new session for the next
 generation.
@@ -58,6 +68,21 @@ _FINAL_TYPES = {
     "conversation.item.input_audio_transcription.completed",
     "input_audio_transcription.completed",
 }
+# Speaches 0.8.3 session defaults, with response generation off.
+_SERVER_VAD = {
+    "type": "server_vad",
+    "threshold": 0.9,
+    "prefix_padding_ms": 0,
+    "silence_duration_ms": 550,
+    "create_response": False,
+}
+# Silero VAD practically never scores a frame at exactly 1.0 (12 s of synthetic
+# speech raised no speech event on 0.8.3), so Speaches does not cut or commit a
+# manual turn on its own. A buffer its VAD had opened would fail at our commit.
+_VAD_OFF = {**_SERVER_VAD, "threshold": 1.0}
+# Speaches 0.8.3 requires this field, reports it as unsupported and applies the
+# rest of the update.
+_PREFIX_PADDING_REFUSED = "`session.turn_detection.prefix_padding_ms` is not supported"
 
 
 def iter_speaches_events(
@@ -99,14 +124,19 @@ def iter_speaches_events(
             deadline,
         )
         _await_accept(sock, ws, deadline)
+        turn = None if manual_turn else _SERVER_VAD
         _send_all(
             sock,
             ws.send(TextMessage(
-                data=_session_update(chosen, chosen_language, hotwords or [], manual_turn),
+                data=_session_update(chosen, chosen_language, hotwords or [], turn),
             )),
             deadline,
         )
-        _await_session(sock, ws, deadline, chosen, chosen_language, manual_turn)
+        fallback = (
+            _session_update(chosen, chosen_language, hotwords or [], _VAD_OFF)
+            if manual_turn else None
+        )
+        _await_session(sock, ws, deadline, chosen, chosen_language, manual_turn, fallback)
         yield from _exchange(
             sock, ws, audio, deadline, should_cancel, stop, manual_turn,
         )
@@ -177,21 +207,18 @@ def _connect(scheme: str, host: str, port: int, deadline: float) -> socket.socke
         raise
 
 
-def _session_update(model: str, language: str, hotwords: list[str], manual_turn: bool) -> str:
+def _session_update(
+    model: str, language: str, hotwords: list[str], turn: dict | None,
+) -> str:
     transcription: dict = {"model": model, "language": language}
     if hotwords:
         transcription["prompt"] = "Keywords: " + ", ".join(hotwords)
     body = {
         "type": "session.update",
         "session": {
-            "type": "transcription",
             "modalities": ["text"],
-            "input_audio_format": "pcm16",
             "input_audio_transcription": transcription,
-            "turn_detection": None if manual_turn else {
-                "type": "server_vad",
-                "create_response": False,
-            },
+            "turn_detection": turn,
         },
     }
     return json.dumps(body, separators=(",", ":"))
@@ -243,7 +270,13 @@ def _await_session(
     model: str,
     language: str,
     manual_turn: bool,
+    fallback: str | None,
 ) -> None:
+    """Wait for ``session.updated``.
+
+    A manual turn first asks for ``turn_detection: null``. A peer that rejects
+    that field gets ``fallback`` once (Speaches 0.8.3: VAD threshold 1.0).
+    """
     fragments: list[str] = []
     while time.monotonic() < deadline:
         data = _recv_blocking(sock, deadline)
@@ -268,9 +301,14 @@ def _await_session(
             if not isinstance(payload, dict):
                 continue
             if payload.get("type") == "error":
-                raise TranscriptionError(
-                    "CAPABILITY_UNAVAILABLE: " + _error_text(payload)
-                )
+                text = _error_text(payload)
+                if _PREFIX_PADDING_REFUSED in text:
+                    continue
+                if fallback is not None and "turn_detection" in text:
+                    _send_all(sock, ws.send(TextMessage(data=fallback)), deadline)
+                    fallback = None
+                    continue
+                raise TranscriptionError("CAPABILITY_UNAVAILABLE: " + text)
             verdict = _ack_ok(payload, model, language, manual_turn)
             if verdict is True:
                 return
@@ -296,7 +334,7 @@ def _ack_ok(payload: dict, model: str, language: str, manual_turn: bool) -> bool
     if echoed not in (None, language):
         return False
     turn = session.get("turn_detection")
-    if manual_turn and ("turn_detection" not in session or turn is not None):
+    if manual_turn and not (("turn_detection" in session and turn is None) or _vad_off(turn)):
         return False
     if isinstance(turn, dict) and turn.get("create_response") is True:
         return False
@@ -308,6 +346,57 @@ def _ack_ok(payload: dict, model: str, language: str, manual_turn: bool) -> bool
     if modalities == ["text"]:
         return True
     return False
+
+
+def _vad_off(turn: object) -> bool:
+    if not isinstance(turn, dict) or turn.get("create_response") is not False:
+        return False
+    threshold = turn.get("threshold")
+    return type(threshold) in (int, float) and threshold >= 1.0
+
+
+class _Finals:
+    """Release finals in audio order; the turn ends with the final for our commit.
+
+    Speaches 0.8.3 tags events with the item id of the audio buffer. Its server
+    VAD sends ``speech_stopped`` before it commits a buffer itself, so the first
+    buffer committed after our commit without that event is ours, and it holds
+    the last audio. Transcriptions run concurrently on the server. A final
+    without a committed item (other peers) ends the turn once the commit is sent.
+    """
+
+    def __init__(self) -> None:
+        self.vad: set[str] = set()
+        self.order: list[str] = []
+        self.ours: str | None = None
+        self.texts: dict[str, str] = {}
+        self.released = 0
+        self.done = False
+
+    def add(self, kind: str, item: str | None, text: str, commit_sent: bool) -> list[str]:
+        if kind == "stopped":
+            self.vad.add(item)
+            return []
+        if kind == "committed":
+            if item in self.vad:
+                if item not in self.order:
+                    self.order.append(item)
+            elif commit_sent and self.ours is None:
+                self.ours = item
+            return []
+        if item is None or (item not in self.order and item != self.ours):
+            self.done = commit_sent
+            return [text]
+        self.texts.setdefault(item, text)
+        finals = []
+        while self.released < len(self.order) and self.order[self.released] in self.texts:
+            finals.append(self.texts[self.order[self.released]])
+            self.released += 1
+        if (self.ours in self.texts and self.released == len(self.order)
+                and self.vad.issubset(self.order)):
+            finals.append(self.texts[self.ours])
+            self.done = True
+        return finals
 
 
 def _exchange(
@@ -332,6 +421,7 @@ def _exchange(
     fragments: list[str] = []
     seq = -1
     commit_sent = False
+    finals = _Finals()
     try:
         while True:
             if should_cancel is not None and should_cancel():
@@ -367,7 +457,7 @@ def _exchange(
                     "Live ASR streaming failed: connection closed"
                 )
             ws.receive_data(data)
-            for kind, text in _messages(ws, fragments, pending):
+            for kind, text, item in _messages(ws, fragments, pending):
                 if kind == "generative":
                     _queue_close(ws, pending, 1000, "refused")
                     _flush(sock, pending, deadline)
@@ -378,9 +468,14 @@ def _exchange(
                     raise TranscriptionError("CAPABILITY_UNAVAILABLE: " + text)
                 if manual_turn and kind == "final" and not commit_sent:
                     raise TranscriptionError("CAPABILITY_UNAVAILABLE: realtime final preceded the audio commit")
-                seq += 1
-                yield {"event": kind, "seq": seq, "text": text}
-                if kind == "final":
+                if kind == "partial":
+                    seq += 1
+                    yield {"event": kind, "seq": seq, "text": text}
+                    continue
+                for final in finals.add(kind, item, text, commit_sent):
+                    seq += 1
+                    yield {"event": "final", "seq": seq, "text": final}
+                if finals.done:
                     _queue_close(ws, pending, 1000, "done")
                     _flush(sock, pending, deadline)
                     return
@@ -458,22 +553,31 @@ def _messages(ws, fragments, pending):
             continue
         event_type = payload.get("type")
         kind = event_type if isinstance(event_type, str) else ""
+        item = payload.get("item_id")
+        if not isinstance(item, str) or not item:
+            item = None
         if kind in _PARTIAL_TYPES:
             text = payload.get("delta") or ""
             if isinstance(text, str) and text:
-                yield "partial", text
+                yield "partial", text, item
             continue
         if kind in _FINAL_TYPES:
             text = payload.get("transcript")
             if not isinstance(text, str):
                 text = payload.get("text") if isinstance(payload.get("text"), str) else ""
-            yield "final", text
+            yield "final", text, item
+            continue
+        if kind == "input_audio_buffer.speech_stopped" and item:
+            yield "stopped", "", item
+            continue
+        if kind == "input_audio_buffer.committed" and item:
+            yield "committed", "", item
             continue
         if kind == "error":
-            yield "error", _error_text(payload)
+            yield "error", _error_text(payload), None
             continue
         if kind.startswith(_GENERATIVE_TYPES) or kind in _GENERATIVE_TYPES:
-            yield "generative", ""
+            yield "generative", "", None
 
 
 def _error_text(payload: dict) -> str:

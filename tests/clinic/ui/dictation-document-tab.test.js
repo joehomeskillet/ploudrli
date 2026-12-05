@@ -308,7 +308,7 @@ describe('cards instead of tabs', () => {
         const priv = read('static/js/clinic/private-recording-view.js');
         expect(priv).not.toMatch(/DocumentTabs|role="tablist"/);
         expect(priv).toMatch(/<h2 id="private-transcript-title">Text<\/h2>/);
-        expect(priv).toMatch(/<audio[\s\S]*<h2 id="private-transcript-title">[\s\S]*<DictationSummary[\s\S]*<DictationDocument ref="doc"/);
+        expect(priv).toMatch(/<ClinicPlayer[^>]+:src="state\.audio\.src"[\s\S]*<h2 id="private-transcript-title">[\s\S]*<DictationSummary[\s\S]*<DictationDocument ref="doc"/);
         expect(priv).toMatch(/@has-document="state.hasDocument = \$event"/);
         expect(priv).toMatch(/:class="\{ primary: !state.hasDocument \}"[^>]*>?[\s\S]{0,200}Text herunterladen/);
         expect(priv).toMatch(/doc\.value\.confirmLeave\(\)/);
@@ -318,19 +318,79 @@ describe('cards instead of tabs', () => {
         expect(ui).not.toMatch(/role="tab/);
     });
 
-    it('shows format buttons and a plain-language hint while editing', async () => {
+    // Owner order 2026-12-04 («Integrierter Markdown-Editor») replaces the written buttons «Überschrift»,
+    // «Aufzählung», «Fett» and their hint text (owner decision of the same morning) with an icon toolbar.
+    it('shows the icon toolbar in one frame with the text field, without the former hint', async () => {
         const client = { request: vi.fn(async () => ok(state())) };
-        const { root, app, button } = mountDocument(client);
+        const { root, app, button, byTestId } = mountDocument(client);
         try {
             await vi.waitFor(() => expect(button('Ausfüllen')).toBeDefined());
             button('Ausfüllen').props.onClick();
-            await vi.waitFor(() => expect(button('Überschrift')).toBeDefined());
-            expect(button('Aufzählung')).toBeDefined();
-            expect(button('Fett').props['aria-keyshortcuts']).toBe('Control+B');
-            expect(button('Überschrift').props.class).not.toContain('primary');
+            await vi.waitFor(() => expect(byTestId('document-toolbar')).toBeDefined());
+            const frame = byTestId('document-editor');
+            const toolbar = byTestId('document-toolbar');
+            expect(frame.props.class).toBe('md-editor');
+            expect(frame.children.filter((item) => item.tag)).toEqual([toolbar, byTestId('document-textarea')]);
+            expect(toolbar.props).toMatchObject({ role: 'toolbar', 'aria-label': 'Text formatieren', 'aria-controls': 'cdoc-markdown' });
+            const tools = findAll(toolbar, (item) => item.tag === 'button');
+            expect(tools.map((item) => item.props['aria-label'])).toEqual([
+                'Überschrift 1', 'Überschrift 2', 'Überschrift 3', 'Fett', 'Kursiv', 'Durchgestrichen', 'Aufzählung',
+                'Nummerierte Liste', 'Checkliste', 'Zitat', 'Trennlinie', 'Rückgängig', 'Wiederholen',
+            ]);
+            for (const tool of tools) {
+                expect(textOf(tool).trim()).toBe('');
+                expect(tool.props.class).toBe('md-tool');
+                expect(tool.props.type).toBe('button');
+                expect(findAll(tool, (item) => item.tag === 'svg')).toHaveLength(1);
+            }
+            expect(byTestId('document-format-bold').props['aria-keyshortcuts']).toBe('Control+B Meta+B');
+            expect(byTestId('document-format-quote').props['aria-keyshortcuts']).toBeNull();
             expect(button('Speichern').props.class).toContain('primary');
-            expect(textOf(root)).toContain('Die Knöpfe setzen eine Überschrift, eine Aufzählung oder fetten Text an die gewählte Stelle.');
-            expect(textOf(root)).not.toContain('## Überschrift, - Aufzählung');
+            expect(textOf(root)).not.toContain('Die Knöpfe setzen');
+            expect(findAll(root, (item) => item.props.id === 'cdoc-help')).toEqual([]);
+            expect(byTestId('document-textarea').props['aria-describedby']).toBeUndefined();
+            expect(DictationDocument.template).toContain('v-tip="{ label: tool.label, keys: tool.keys }"');
+        } finally {
+            app.unmount();
+        }
+    });
+
+    it('formats at the selection, updates the preview and keeps undo and the shortcuts on the text field', async () => {
+        const client = { request: vi.fn(async () => ok(state())) };
+        const { app, button, byTestId } = mountDocument(client);
+        try {
+            await vi.waitFor(() => expect(button('Ausfüllen')).toBeDefined());
+            button('Ausfüllen').props.onClick();
+            await vi.waitFor(() => expect(byTestId('document-toolbar')).toBeDefined());
+            const area = byTestId('document-textarea');
+            const execCommand = vi.fn(() => false);
+            Object.assign(area, {
+                value: 'Puls ruhig', selectionStart: 5, selectionEnd: 10, ownerDocument: { execCommand },
+                focus: vi.fn(),
+                setSelectionRange(start, end) { this.selectionStart = start; this.selectionEnd = end; },
+                setRangeText(text, start, end) { this.value = this.value.slice(0, start) + text + this.value.slice(end); },
+            });
+            byTestId('document-format-strike').props.onClick();
+            expect(area.value).toBe('Puls ~~ruhig~~');
+            expect([area.selectionStart, area.selectionEnd]).toEqual([7, 12]);
+            expect(execCommand).toHaveBeenCalledWith('insertText', false, '~~ruhig~~');
+            await vi.waitFor(() => expect(findAll(byTestId('document-preview'), (item) => item.tag === 'del').map(textOf)).toEqual(['ruhig']));
+
+            const event = { ctrlKey: true, metaKey: false, altKey: false, shiftKey: false, key: 'i', preventDefault: vi.fn() };
+            area.props.onKeydown(event);
+            expect(event.preventDefault).toHaveBeenCalled();
+            expect(area.value).toBe('Puls ~~*ruhig*~~');
+            await vi.waitFor(() => expect(findAll(byTestId('document-preview'), (item) => item.tag === 'em').map(textOf)).toEqual(['ruhig']));
+
+            const altGr = { ctrlKey: true, metaKey: false, altKey: true, shiftKey: false, key: 'b', preventDefault: vi.fn() };
+            area.props.onKeydown(altGr);
+            expect(altGr.preventDefault).not.toHaveBeenCalled();
+
+            byTestId('document-format-undo').props.onClick();
+            expect(execCommand).toHaveBeenLastCalledWith('undo');
+            byTestId('document-format-redo').props.onClick();
+            expect(execCommand).toHaveBeenLastCalledWith('redo');
+            expect(byTestId('document-format-bold').props.onMousedown).toBeTypeOf('function');
         } finally {
             app.unmount();
         }
