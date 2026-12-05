@@ -711,7 +711,7 @@ export function createWorklistViewController(options) {
     };
     const sortMark = (key) => {
         const s = layout.state.layout.sort.find((e) => e[0] === key);
-        return s ? (s[1] === 'asc' ? '↑' : '↓') : '';
+        return s ? (s[1] === 'asc' ? 'sort-up' : 'sort-down') : null;
     };
     // The legacy author column is replaced by the three role columns; a layout that
     // does not list them yet gets them at the author column's place.
@@ -1319,11 +1319,11 @@ export const WorklistView = {
       <p v-else-if="exactTarget" class="subtitle">Ausgewähltes Diktat</p>
     </div>
     <div v-if="exactTarget" class="page-actions">
-      <button type="button" class="btn btn--quiet cl-load-action" @click="$emit('show-recordings')">← Zurück zu Aufnahmen</button>
+      <button type="button" class="btn btn--quiet cl-load-action" @click="$emit('show-recordings')"><i data-clinic-icon="back" aria-hidden="true"></i> Zurück zu Aufnahmen</button>
       <button type="button" class="btn btn--quiet cl-load-action" @click="$emit('show-worklist')">Alle Einträge anzeigen</button>
     </div>
     <a v-else-if="!caseView && currentUser.role !== 'typist'" href="/#/neu" data-testid="start-recording" class="button" :class="{ primary: !c.loadFailed.value && !c.previewId.value }">
-      <i class="fa-solid fa-microphone" aria-hidden="true"></i> Neue Aufnahme
+      <i data-clinic-icon="new-recording" aria-hidden="true"></i> Neue Aufnahme
     </a>
   </div>
   <div v-if="c.loadFailed.value" class="note burgundy cl-load-error" data-testid="load-error">
@@ -1362,7 +1362,7 @@ export const WorklistView = {
           <component v-if="tableView" :is="parts.Layout" :layout="c.layout" />
         </div>
         <label v-if="!exactTarget" class="record-sort">
-          <i class="fa-solid fa-arrow-down-wide-short" aria-hidden="true"></i>
+          <i data-clinic-icon="sort" aria-hidden="true"></i>
           <span class="cl-sr-only">{{ c.text.sortLabel }}</span>
           <select data-testid="worklist-sort" :disabled="!c.layout.state.canEdit || c.layout.busy()"
                   :value="c.sortValue()" @change="c.setSort($event.target.value)">
@@ -1373,7 +1373,7 @@ export const WorklistView = {
         <span v-if="c.refresh.hasLoaded.value" role="status" aria-live="polite" class="cl-sr-only" data-testid="last-update">{{ c.updatedLabel() }}</span>
         <button v-if="!c.loadFailed.value" type="button" class="record-refresh" data-testid="refresh-button" aria-keyshortcuts="F5"
                 :aria-label="c.text.refresh" :title="c.text.refresh" :disabled="c.refresh.isRefreshing.value" @click="c.reload()">
-          <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
+          <i data-clinic-icon="reload" aria-hidden="true"></i>
         </button>
       </div>
       <p class="sr-only cl-sr-only" id="cwv-keys">{{ c.text.keys }}</p>
@@ -1386,7 +1386,7 @@ export const WorklistView = {
               <span class="record-workflow">Status</span><span class="record-duration">Dauer</span>
             </div>
             <div v-if="showEmptyNotice" class="record-empty" data-testid="empty-state">
-              <i class="fa-regular fa-folder-open record-empty-icon" aria-hidden="true"></i>
+              <i class="record-empty-icon" data-clinic-icon="empty" aria-hidden="true"></i>
               <div role="status">
                 <h2>{{ teamNames ? c.text.emptyInTeams : c.text.empty }}</h2>
                 <p v-if="teamNames">{{ teamNames }}</p>
@@ -1394,11 +1394,11 @@ export const WorklistView = {
               <a href="/#/aufnahmen" class="cl-load-action" :class="'btn btn--quiet'">{{ c.text.recordings }}</a>
             </div>
             <div v-else-if="!c.refresh.hasLoaded.value && !c.loadFailed.value" class="record-empty" data-layout="cl-state" role="status" aria-live="polite" data-testid="loading-state">
-              <div class="empty-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg></div>
+              <div class="empty-icon" aria-hidden="true"><svg class="cl-spin" width="24" height="24" data-clinic-icon="loading" aria-hidden="true" focusable="false"></svg></div>
               <h2>{{ c.text.loading }}</h2>
             </div>
             <div v-else-if="c.refresh.hasLoaded.value && !c.chipRows.value.length && !c.loadFailed.value" class="record-empty" data-layout="cl-state" data-testid="empty-state">
-              <div class="empty-icon" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></div>
+              <div class="empty-icon" aria-hidden="true"><svg width="26" height="26" data-clinic-icon="empty" aria-hidden="true" focusable="false"></svg></div>
               <h2 v-if="exactTarget" role="status">Dieses Diktat ist in Ihrer Arbeitsliste nicht verfügbar.</h2>
               <h2 v-else>{{ c.view.filterId || c.view.search || c.worklist.rows.value.length ? c.text.noMatch : c.text.empty }}</h2>
               <button v-if="!exactTarget && (c.view.filterId || c.view.search || c.view.chip !== 'all')" type="button"
@@ -1419,7 +1419,7 @@ export const WorklistView = {
                     <span class="record-text">
                       <span class="record-title">{{ rowTitle(row) }}</span>
                       <span class="record-subtitle">
-                        <i class="fa-regular fa-file-lines" aria-hidden="true"></i>
+                        <i :data-clinic-icon="row.asr_state === 'SUCCEEDED' ? 'source-text' : row.asr_state === 'FAILED' ? 'error' : c.badge(row).processing ? 'processing' : 'no-text'" aria-hidden="true"></i>
                         {{ row.asr_state === 'SUCCEEDED' ? 'Text erstellt' : c.badge(row).processing || 'Noch kein Text' }}
                         <span class="record-tablet-team"><span class="cl-sr-only">Sekretariat: </span>{{ c.cell(row, 'staff_pools') }}</span>
                       </span>
@@ -1428,7 +1428,7 @@ export const WorklistView = {
                     <span class="record-team" data-cell="pool"><span class="cl-sr-only">Sekretariat: </span>{{ c.cell(row, 'staff_pools') }}</span>
                     <span class="record-workflow">
                       <span class="status record-status" :class="c.statusTone(row)">
-                        <i class="fa-regular" :class="c.statusTone(row) === 'erledigt' ? 'fa-circle-check' : 'fa-clock'" aria-hidden="true"></i>
+                        <i :data-clinic-icon="c.statusTone(row) === 'erledigt' ? 'completed' : 'pending'" aria-hidden="true"></i>
                         {{ c.badge(row).workflow }}
                       </span>
                     </span>
@@ -1445,7 +1445,7 @@ export const WorklistView = {
                   <th v-for="col in c.scopedMetadataColumns" :key="col.key" scope="col" class="cl-scoped-metadata">{{ col.label }}</th>
                   <th v-for="col in c.columns()" :key="col.key" scope="col" v-bind="c.headerAttrs(col.key)"
                       :class="c.colClass(col.key)" :style="c.colStyle(col)"
-                      @keydown="c.layout.onKeydown(col.key, $event)" @click="c.layout.cycleSort(col.key)">{{ col.label }} {{ c.sortMark(col.key) }}</th>
+                      @keydown="c.layout.onKeydown(col.key, $event)" @click="c.layout.cycleSort(col.key)">{{ col.label }} <i :data-clinic-icon="c.sortMark(col.key)" aria-hidden="true"></i></th>
                 </tr>
               </thead>
               <tbody>
@@ -1461,8 +1461,8 @@ export const WorklistView = {
                     <td>
                       <div class="titlecell">
                         <span class="mini-rec" aria-hidden="true">
-                          <svg v-if="item.row.source_kind === 'manual_file' || item.row.source_kind === 'document'" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 3h10l4 4v14H5zM15 3v6h5M9 12h6M9 16h6"/></svg>
-                          <svg v-else width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg>
+                          <svg v-if="item.row.source_kind === 'manual_file' || item.row.source_kind === 'document'" width="17" height="17" data-clinic-icon="document" aria-hidden="true" focusable="false"></svg>
+                          <svg v-else width="17" height="17" data-clinic-icon="microphone" aria-hidden="true" focusable="false"></svg>
                         </span>
                         <div class="titletext">
                           <button type="button" class="cl-open-title" data-testid="open-row-title" :aria-label="c.dictationLabel(item.row) + ' öffnen'"
@@ -1512,7 +1512,7 @@ export const WorklistView = {
               <div class="detailhead">
                 <div><strong id="cwv-detail-title">{{ c.dictationLabel(c.selectedRow.value) }}</strong><small>{{ c.text.detailInfo }}</small></div>
                 <button type="button" class="icon-button closebtn" data-testid="close-detail" :aria-label="c.text.close" :title="c.text.close"
-                        @click="c.select(null)"><svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+                        @click="c.select(null)"><svg class="ui-icon" data-clinic-icon="close" aria-hidden="true" focusable="false"></svg></button>
               </div>
               <div class="detailcontent">
                 <div class="detailbadges" v-if="c.selectedRow.value">
@@ -1566,8 +1566,8 @@ export const WorklistView = {
       <nav v-if="!exactTarget && c.refresh.hasLoaded.value" class="tablefooter" data-layout="cl-pager" aria-label="Seiten">
         <span aria-live="polite">{{ c.pagerInfo() }}</span>
         <div class="pagination">
-          <button type="button" class="icon-button page-icon" :aria-label="c.text.prev" :title="c.text.prev" :disabled="c.view.page <= 1" @click="c.goto(c.view.page - 1)"><svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 5-7 7 7 7"/></svg></button>
-          <button type="button" class="icon-button page-icon" :aria-label="c.text.next" :title="c.text.next" :disabled="!c.hasNext()" @click="c.goto(c.view.page + 1)"><svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 5 7 7-7 7"/></svg></button>
+          <button type="button" class="icon-button page-icon" :aria-label="c.text.prev" :title="c.text.prev" :disabled="c.view.page <= 1" @click="c.goto(c.view.page - 1)"><svg class="ui-icon" data-clinic-icon="previous" aria-hidden="true" focusable="false"></svg></button>
+          <button type="button" class="icon-button page-icon" :aria-label="c.text.next" :title="c.text.next" :disabled="!c.hasNext()" @click="c.goto(c.view.page + 1)"><svg class="ui-icon" data-clinic-icon="next" aria-hidden="true" focusable="false"></svg></button>
         </div>
       </nav>
     </section>

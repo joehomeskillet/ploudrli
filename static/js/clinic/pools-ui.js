@@ -212,7 +212,7 @@ export const POOLS_TEMPLATE = `
       <p class="cadm-desc">{{ label(readOnly ? 'clinic.pools.leadDescription' : 'clinic.pools.description') }}</p>
     </div>
     <div class="cadm-panel__tools">
-      <button type="button" class="btn btn--ghost min-h-12" :disabled="readOnly && state.status === 'loading'" @click="store.reload(true)"><i class="fas fa-sync-alt" aria-hidden="true"></i><span>{{ label('clinic.pools.reload') }}</span></button>
+      <button type="button" class="btn btn--ghost min-h-12" :disabled="readOnly && state.status === 'loading'" @click="store.reload(true)"><i data-clinic-icon="reload" aria-hidden="true"></i><span>{{ label('clinic.pools.reload') }}</span></button>
       <button type="button" class="btn btn--primary" v-if="!readOnly && state.failedWrite" @click="store.retry()">{{ label('clinic.pools.retry') }}</button>
     </div>
   </header>
@@ -239,7 +239,7 @@ export const POOLS_TEMPLATE = `
           <li v-if="!pool.memberUserIds.length" class="cadm-chip cadm-chip--empty">{{ label('clinic.pools.empty') }}</li>
           <li v-for="uid in pool.memberUserIds" :key="uid" class="cadm-chip">
             <span>{{ memberLabel(uid) }}</span>
-            <button type="button" class="btn btn--quiet btn--sm" :title="label('clinic.pools.remove')" :aria-label="label('clinic.pools.remove') + ': ' + memberLabel(uid)" @click="store.requestRemoval(type, pool.id, uid)"><i class="fas fa-times" aria-hidden="true"></i></button>
+            <button type="button" class="btn btn--quiet btn--sm" :title="label('clinic.pools.remove')" :aria-label="label('clinic.pools.remove') + ': ' + memberLabel(uid)" @click="store.requestRemoval(type, pool.id, uid)"><i data-clinic-icon="close" aria-hidden="true"></i></button>
           </li>
         </ul>
         <form v-if="!readOnly" class="cadm-inline" @submit.prevent="addFromDraft(type, pool.id)">

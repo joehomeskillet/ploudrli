@@ -10,11 +10,11 @@
     <div class="tabs-bar px-4" data-tabs-fit>
         <div class="tabs">
             <button type="button" class="tab" :class="{ 'is-active': !viewingTranslation }" @click="viewingTranslation = false">
-                <i class="fas fa-file-text" style="font-size: 13px; opacity: 0.7;"></i>
+                <i class="text-sm opacity-70" data-clinic-icon="document" aria-hidden="true"></i>
                 <span v-text="t('transcription.title')" data-i18n="transcription.title"></span>
             </button>
             <button type="button" class="tab" :class="{ 'is-active': viewingTranslation }" @click="viewingTranslation = true">
-                <i class="fas fa-language" style="font-size: 13px; opacity: 0.7;"></i>
+                <i class="text-sm opacity-70" data-clinic-icon="language" aria-hidden="true"></i>
                 <span v-text="t('translation.title')" data-i18n="translation.title"></span>
                 <span v-if="selectedRecording && selectedRecording.transcription_translation_language" class="ml-1 text-xs">(${ translationLanguageLabel(selectedRecording.transcription_translation_language) })</span>
             </button>
@@ -26,7 +26,7 @@
                     class="toggle"
                     :class="{ 'is-on': followPlayerMode }"
                     :title="followPlayerMode ? t('tooltips.followPlayerEnabled') : t('tooltips.followPlayerDisabled')">
-                <i class="fas fa-arrows-alt-v" style="font-size: 11px;"></i>
+                <i class="text-xs" data-clinic-icon="vertical-resize" aria-hidden="true"></i>
             </button>
 
             <!-- View mode: ONE toggle. Off = Simple (default), On = Bubble -->
@@ -35,7 +35,7 @@
                     class="toggle"
                     :class="{ 'is-on': transcriptionViewMode === 'bubble' }"
                     :title="transcriptionViewMode === 'bubble' ? t('tooltips.switchToSimpleView') : t('tooltips.switchToBubbleView')">
-                <i class="fas fa-comments" style="font-size: 11px;"></i>
+                <i class="text-xs" data-clinic-icon="conversation" aria-hidden="true"></i>
                 <span v-text="t('transcription.bubble')" data-i18n="transcription.bubble"></span>
             </button>
 
@@ -45,14 +45,14 @@
                     @click="toggleTranscriptFind"
                     class="btn btn--icon"
                     :title="t('findReplace.find')">
-                <i class="fas fa-search"></i>
+                <i data-clinic-icon="search" aria-hidden="true"></i>
             </button>
 
             <!-- Copy -->
             <button @click="copyTranscription"
                     class="btn btn--icon"
                     :title="t('tooltips.copyTranscript')">
-                <i class="fas fa-copy"></i>
+                <i data-clinic-icon="copy" aria-hidden="true"></i>
             </button>
 
             <!-- Download with dropdown. -->
@@ -61,7 +61,7 @@
                         data-download-toggle
                         class="btn btn--icon"
                         :title="t('tooltips.downloadTranscriptWithTemplate')">
-                    <i class="fas fa-download"></i>
+                    <i data-clinic-icon="download" aria-hidden="true"></i>
                 </button>
                 <div v-if="showDownloadMenu"
                      data-download-dropdown
@@ -80,12 +80,12 @@
                     </div>
                     <button @click="downloadWithDefaultTemplate(); showDownloadMenu = false"
                             class="w-full text-left px-3 py-2 text-sm hover:bg-[var(--bg-tertiary)] transition-colors flex items-center gap-2">
-                        <i class="fas fa-star text-[var(--text-accent)] text-[10px]"></i>
+                        <i class="clinic-icon-accent text-xs" data-clinic-icon="favourite" aria-hidden="true"></i>
                         <span v-text="t('transcriptTemplates.downloadDefault')" data-i18n="transcriptTemplates.downloadDefault"></span>
                     </button>
                     <button @click="showTemplateSelector(); showDownloadMenu = false"
                             class="w-full text-left px-3 py-2 text-sm hover:bg-[var(--bg-tertiary)] transition-colors flex items-center gap-2 border-t border-[var(--border-primary)]">
-                        <i class="fas fa-list text-[var(--text-muted)] text-[10px]"></i>
+                        <i class="text-[var(--text-muted)] text-xs" data-clinic-icon="list" aria-hidden="true"></i>
                         <span v-text="t('transcriptTemplates.chooseTemplate')" data-i18n="transcriptTemplates.chooseTemplate"></span>
                     </button>
                 </div>
@@ -96,7 +96,7 @@
                     v-if="selectedRecording && (viewingTranslation ? selectedRecording.transcription_translation : selectedRecording.transcription)"
                     class="btn btn--icon"
                     :title="viewingTranslation ? t('tooltips.editTranslation') : t('tooltips.editTranscript')">
-                <i class="fas fa-pen"></i>
+                <i data-clinic-icon="edit" aria-hidden="true"></i>
             </button>
         </div>
     </div>
@@ -110,20 +110,20 @@
              :class="['processing-indicator-floating', processingIndicatorMinimized ? 'minimized' : '']">
             <template v-if="!processingIndicatorMinimized">
                 <div class="processing-indicator-content">
-                    <i class="fas fa-spinner fa-spin text-[var(--text-accent)]"></i>
+                    <i class="fa-spin text-[var(--text-accent)]" data-clinic-icon="loading" aria-hidden="true"></i>
                     <span class="text-sm text-[var(--text-secondary)]" v-text="t('help.processingTranscription')" data-i18n="help.processingTranscription"></span>
                 </div>
                 <button @click="processingIndicatorMinimized = true"
                         class="processing-indicator-minimize"
                         :title="t('tooltips.minimize')">
-                    <i class="fas fa-chevron-up"></i>
+                    <i data-clinic-icon="collapse-section" aria-hidden="true"></i>
                 </button>
             </template>
             <template v-else>
                 <button @click="processingIndicatorMinimized = false"
                         class="processing-indicator-expand"
                         :title="t('help.processingTranscription')">
-                    <i class="fas fa-spinner fa-spin"></i>
+                    <i class="fa-spin" data-clinic-icon="loading" aria-hidden="true"></i>
                 </button>
             </template>
         </div>
@@ -133,7 +133,7 @@
             {% include 'components/detail/_transcription-failed.html' %}
         </div>
         <div v-else-if="selectedRecording.status !== 'PROCESSING' && !selectedRecording.transcription" class="text-center py-8">
-            <i class="fas fa-file-text text-3xl text-[var(--text-muted)] mb-3"></i>
+            <i class="text-3xl text-[var(--text-muted)] mb-3" data-clinic-icon="document" aria-hidden="true"></i>
             <p class="text-[var(--text-muted)]" v-text="t('transcription.noTranscription')" data-i18n="transcription.noTranscription"></p>
         </div>
 
@@ -153,17 +153,17 @@
 
         <!-- Empty translation state -->
         <div v-if="viewingTranslation && !translationJobActive && !(selectedRecording && selectedRecording.transcription_translation)" class="text-center py-8">
-            <i class="fas fa-language text-3xl text-[var(--text-muted)] mb-3"></i>
+            <i class="text-3xl text-[var(--text-muted)] mb-3" data-clinic-icon="language" aria-hidden="true"></i>
             <p class="text-[var(--text-muted)] mb-4" v-text="t('translation.noTranslation')" data-i18n="translation.noTranslation"></p>
             <template v-if="selectedRecording.can_edit !== false">
                 <div class="flex items-center justify-center gap-2">
                     <button @click="generateTranslation()" :disabled="translationJobActive"
                             class="btn btn--primary" :class="{ 'opacity-50 cursor-not-allowed': translationJobActive }">
-                        <i class="fas fa-language mr-1"></i>
+                        <i class="mr-1" data-clinic-icon="language" aria-hidden="true"></i>
                         <span v-text="t('translation.generate')" data-i18n="translation.generate"></span>
                     </button>
                     <button @click="openTranslationModal" class="btn btn--icon" :title="t('translation.preferences')">
-                        <i class="fas fa-sliders-h"></i>
+                        <i data-clinic-icon="filter" aria-hidden="true"></i>
                     </button>
                 </div>
             </template>
@@ -182,11 +182,11 @@
              :class="['speaker-legend', legendExpanded ? 'expanded' : '']">
             <div class="speaker-legend-header" @click="legendExpanded = !legendExpanded">
                 <div class="speaker-legend-title">
-                    <i class="fas fa-users"></i>
+                    <i data-clinic-icon="people" aria-hidden="true"></i>
                     <span v-text="t('help.speakers')" data-i18n="help.speakers"></span>
                     <span class="speaker-count-indicator">(${processedTranscription.speakers.length})</span>
                 </div>
-                <i class="fas fa-chevron-down speaker-legend-toggle"></i>
+                <i class="speaker-legend-toggle" data-clinic-icon="expand-section" aria-hidden="true"></i>
             </div>
             <div class="speaker-legend-content">
                 <div v-for="(speaker, index) in processedTranscription.speakers"
@@ -268,7 +268,7 @@
         <div class="modal-panel modal-panel--sm">
             <div class="modal-header">
                 <h3 class="modal-title" v-text="t('translation.generateTitle')" data-i18n="translation.generateTitle"></h3>
-                <button class="modal-close" @click="showTranslationModal = false"><i class="fas fa-times"></i></button>
+                <button class="modal-close" @click="showTranslationModal = false"><i data-clinic-icon="close" aria-hidden="true"></i></button>
             </div>
             <div class="modal-body">
                 <label class="block text-sm mb-2" v-text="t('translation.targetLanguage')" data-i18n="translation.targetLanguage"></label>

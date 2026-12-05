@@ -171,7 +171,7 @@ describe('V8 worklist controller', () => {
         expect(c.sortValue()).toBe('priority:asc');
         expect(c.sortNote()).toBe('Sortiert nach: Priorität');
         expect(c.shownRows().map((r) => r.dictation_id)).toEqual(['2', '1', '3']);
-        expect(c.sortMark('priority')).toBe('↑');
+        expect(c.sortMark('priority')).toBe('sort-up');
         c.setSort('');
         expect(c.sortValue()).toBe('');
         c.dispose();
@@ -223,7 +223,7 @@ describe('V8 prototype markup', () => {
     const tpl = WorklistView.template;
 
     it('points the back button «Zurück zu Aufnahmen» to the left (C8-MIN m4)', () => {
-        expect(tpl).toContain(">← Zurück zu Aufnahmen</button>");
+        expect(tpl).toContain('data-clinic-icon="back" aria-hidden="true"></i> Zurück zu Aufnahmen</button>');
         expect(tpl).not.toContain('→');
     });
 

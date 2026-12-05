@@ -11,7 +11,7 @@ clean-up and put back right after.
 import secrets
 
 import pytest
-from sqlalchemy import inspect, select, text
+from sqlalchemy import delete, inspect, select, text
 
 from sqlalchemy.sql.ddl import sort_tables
 
@@ -182,8 +182,8 @@ def _guarded_tables():
     ]
 
 
-def _clinic_tables_children_first():
-    present = set(inspect(db.engine).get_table_names())
+def _clinic_tables_children_first(conn):
+    present = set(inspect(conn).get_table_names())
     own = [
         table
         for table in db.metadata.tables.values()
@@ -192,18 +192,22 @@ def _clinic_tables_children_first():
     return list(reversed(sort_tables(own)))
 
 
-def _purge_sqlite_without_rebuilding_guards(conn, tables):
+def _sqlite_cleanup_key(conn):
+    return (
+        conn.exec_driver_sql("PRAGMA main.schema_version").scalar_one(),
+        tuple(db.metadata.tables.values()),
+    )
+
+
+def _purge_sqlite_without_rebuilding_guards(conn):
     # An unchanged schema version means the guards installed by the last purge
     # still apply. If the test changed any DDL, use the full reset to restore them.
-    schema_version = conn.exec_driver_sql("PRAGMA main.schema_version").scalar_one()
-    if conn.info.get("clinic_guard_schema_version") != schema_version:
+    # The cached table plan still checks which tables contain rows each time.
+    plan = conn.info.get("clinic_cleanup_plan")
+    if plan is None or plan[0] != _sqlite_cleanup_key(conn):
         return False
-
-    format_table = conn.dialect.identifier_preparer.format_table
-    occupied = set(conn.exec_driver_sql(
-        " UNION ALL ".join(f"SELECT ? WHERE EXISTS (SELECT 1 FROM {format_table(table)})" for table in tables),
-        tuple(table.name for table in tables),
-    ).scalars())
+    _, tables, query, names = plan
+    occupied = set(conn.exec_driver_sql(query, names).scalars()) if tables else set()
     # Some fixtures register more guards in APPEND_ONLY_TABLES during the run.
     if not occupied.isdisjoint((*_FIXED_GUARDED_TABLES, *APPEND_ONLY_TABLES)):
         return False
@@ -215,13 +219,13 @@ def _purge_sqlite_without_rebuilding_guards(conn, tables):
 
 def _purge_clinic_rows():
     db.session.rollback()
-    tables = _clinic_tables_children_first()
     engine = db.engine
     dialect = engine.dialect.name
     with engine.begin() as conn:
+        if dialect == "sqlite" and _purge_sqlite_without_rebuilding_guards(conn):
+            return
+        tables = _clinic_tables_children_first(conn)
         if dialect == "sqlite":
-            if _purge_sqlite_without_rebuilding_guards(conn, tables):
-                return
             for trigger in (
                 *_ORIGINAL_TRIGGERS,
                 *_TRANSCRIPT_TRIGGERS,
@@ -243,7 +247,13 @@ def _purge_clinic_rows():
         install_clinic_guards(engine)
         install_append_only_guards(engine)
         with engine.connect() as conn:
-            conn.info["clinic_guard_schema_version"] = conn.exec_driver_sql("PRAGMA main.schema_version").scalar_one()
+            format_table = conn.dialect.identifier_preparer.format_table
+            query = " UNION ALL ".join(
+                f"SELECT ? WHERE EXISTS (SELECT 1 FROM {format_table(table)})" for table in tables
+            )
+            conn.info["clinic_cleanup_plan"] = (
+                _sqlite_cleanup_key(conn), tables, query, tuple(table.name for table in tables),
+            )
 
 
 def _purge_upstream_dependents(user_ids, recording_ids):
@@ -275,27 +285,29 @@ def _purge_audit_rows():
     audit.reset_memory()
 
 
+_ORPHAN_DELETES = (
+    delete(ProcessingJob).where(ProcessingJob.recording_id.notin_(select(Recording.id))),
+    delete(RecordingTag).where(RecordingTag.recording_id.notin_(select(Recording.id))),
+    delete(RecordingTag).where(RecordingTag.tag_id.in_(
+        select(Tag.id).where(Tag.user_id.notin_(select(User.id)))
+    )),
+    delete(Tag).where(Tag.user_id.notin_(select(User.id))),
+    # Bulk deletes skip the ORM cascade: memberships of deleted accounts would attach to
+    # the next account that reuses the id (PAR-ADM-001 admin saw foreign memberships).
+    delete(GroupMembership).where(
+        GroupMembership.user_id.notin_(select(User.id))
+        | GroupMembership.group_id.notin_(select(Group.id))
+    ),
+)
+
+
 def _purge_orphan_jobs():
     """SQLite does not enforce foreign keys: a job left behind for a deleted recording
     would collide on (recording_id, job_type) when a later test reuses that recording id.
     Tags of deleted accounts and their recording links leak into later tests the same way."""
     db.session.rollback()
-    ProcessingJob.query.filter(ProcessingJob.recording_id.notin_(select(Recording.id))).delete(
-        synchronize_session=False
-    )
-    RecordingTag.query.filter(RecordingTag.recording_id.notin_(select(Recording.id))).delete(
-        synchronize_session=False
-    )
-    RecordingTag.query.filter(
-        RecordingTag.tag_id.in_(select(Tag.id).where(Tag.user_id.notin_(select(User.id))))
-    ).delete(synchronize_session=False)
-    Tag.query.filter(Tag.user_id.notin_(select(User.id))).delete(synchronize_session=False)
-    # Bulk deletes skip the ORM cascade: memberships of deleted accounts would attach to
-    # the next account that reuses the id (PAR-ADM-001 admin saw foreign memberships).
-    GroupMembership.query.filter(
-        GroupMembership.user_id.notin_(select(User.id))
-        | GroupMembership.group_id.notin_(select(Group.id))
-    ).delete(synchronize_session=False)
+    for statement in _ORPHAN_DELETES:
+        db.session.execute(statement, execution_options={"synchronize_session": False})
     db.session.commit()
 
 

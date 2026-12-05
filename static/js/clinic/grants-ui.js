@@ -337,7 +337,7 @@ export const GRANTS_TEMPLATE = `
       <p class="cadm-desc">{{ label('clinic.grants.description') }}</p>
     </div>
     <div class="cadm-panel__tools">
-      <button type="button" class="btn btn--ghost" :disabled="state.status === 'loading'" @click="reload"><i class="fas fa-sync-alt" aria-hidden="true"></i><span>{{ label('clinic.grants.reload') }}</span></button>
+      <button type="button" class="btn btn--ghost" :disabled="state.status === 'loading'" @click="reload"><i data-clinic-icon="reload" aria-hidden="true"></i><span>{{ label('clinic.grants.reload') }}</span></button>
       <button type="button" class="btn btn--primary" v-if="state.failedWrite" @click="store.retry()">{{ label('clinic.grants.retry') }}</button>
     </div>
   </header>
@@ -374,7 +374,7 @@ export const GRANTS_TEMPLATE = `
       </li>
     </ul>
   </div>
-  <p v-if="!state.canEdit" class="banner banner--info"><i class="fas fa-eye" aria-hidden="true"></i><span>{{ label('clinic.grants.readonly') }}</span></p>
+  <p v-if="!state.canEdit" class="banner banner--info"><i data-clinic-icon="read-only" aria-hidden="true"></i><span>{{ label('clinic.grants.readonly') }}</span></p>
   <form v-else class="cadm-editor" @submit.prevent="submit" novalidate>
     <div class="cadm-form">
       <div class="cadm-field">

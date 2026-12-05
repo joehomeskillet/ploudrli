@@ -449,7 +449,7 @@ export const ArchiveView = {
     },
     template: `
 <section class="clinic-archive-view v8-page" data-testid="clinic-archive-view" aria-labelledby="cav-title">
-  <nav class="breadcrumb" aria-label="Pfad"><span>Ploudrli</span><span aria-hidden="true">›</span><span>{{ c.text.eyebrow }}</span><span aria-hidden="true">›</span><span aria-current="page">{{ c.text.title }}</span></nav>
+  <nav class="breadcrumb" aria-label="Pfad"><span>Ploudrli</span><i data-clinic-icon="breadcrumb" aria-hidden="true"></i><span>{{ c.text.eyebrow }}</span><i data-clinic-icon="breadcrumb" aria-hidden="true"></i><span aria-current="page">{{ c.text.title }}</span></nav>
   <div class="pagehead">
     <div>
       <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px">
@@ -459,7 +459,7 @@ export const ArchiveView = {
       <p class="subline">{{ c.text.subline }}</p>
     </div>
     <div class="head-actions">
-      <button type="button" class="button" style="${TARGET}" data-testid="archive-back" @click="c.back()">← {{ c.text.back }}</button>
+      <button type="button" class="button min-h-12 min-w-12" data-testid="archive-back" @click="c.back()"><i data-clinic-icon="back" aria-hidden="true"></i> {{ c.text.back }}</button>
       <button type="button" class="button quiet" style="${TARGET}" data-testid="archive-remove-filter" @click="c.back()">{{ c.text.removeFilter }}</button>
     </div>
   </div>

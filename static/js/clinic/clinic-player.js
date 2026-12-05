@@ -102,10 +102,7 @@ export const ClinicPlayer = {
         <button type="button" class="clinic-player-play" :disabled="unavailable" @click="toggle"
                 :aria-label="playing ? 'Wiedergabe pausieren' : 'Wiedergabe starten'"
                 :title="playing ? 'Wiedergabe pausieren' : 'Wiedergabe starten'">
-          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor">
-            <path v-if="playing" d="M6 5h4v14H6zm8 0h4v14h-4z" />
-            <path v-else d="M8 5v14l11-7z" />
-          </svg>
+          <svg :data-clinic-icon="playing ? 'pause-playback' : 'play'" aria-hidden="true" focusable="false"></svg>
         </button>
         <span class="clinic-player-time">{{ clock(position) }} / {{ duration ? clock(duration) : '–:––' }}</span>
         <input type="range" :disabled="!duration || unavailable" aria-label="Abspielposition"
@@ -118,12 +115,7 @@ export const ClinicPlayer = {
         <span class="clinic-player-label">{{ label }}</span>
         <button ref="volumeButton" type="button" :disabled="unavailable" :aria-expanded="volumeOpen"
                 aria-label="Lautstärke einstellen" title="Lautstärke einstellen" @click="volumeOpen = !volumeOpen">
-          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"
-               fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M11 5 6 9H3v6h3l5 4z" />
-            <path v-if="muted || !volume" d="m16 9 5 6m0-6-5 6" />
-            <path v-else d="M15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12" />
-          </svg>
+          <svg :data-clinic-icon="muted || !volume ? 'mute' : 'volume-high'" aria-hidden="true" focusable="false"></svg>
         </button>
         <div v-if="volumeOpen && !unavailable" class="clinic-player-volume" role="group" aria-label="Lautstärke"
              @keydown.esc.stop="closeVolume">

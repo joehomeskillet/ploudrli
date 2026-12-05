@@ -127,7 +127,7 @@
                         {{ form.password.label(text=t('account.password')) }}
                         <div class="login-password">
                             {{ form.password(autocomplete="current-password", class="login-input", aria_invalid="true" if form.password.errors else "false", aria_describedby="login-password-error" if form.password.errors else false) }}
-                            <button type="button" data-password-toggle="password" aria-pressed="false" aria-controls="password" aria-label="Passwort anzeigen" class="login-toggle"><i class="fas fa-eye" aria-hidden="true"></i></button>
+                            <button type="button" data-password-toggle="password" aria-pressed="false" aria-controls="password" aria-label="Passwort anzeigen" class="login-toggle"><i data-clinic-icon="show-password" aria-hidden="true"></i></button>
                         </div>
                         {% if form.password.errors %}<span id="login-password-error" class="text-status error">{{ form.password.errors | join(" ") }}</span>{% endif %}
                     </div>

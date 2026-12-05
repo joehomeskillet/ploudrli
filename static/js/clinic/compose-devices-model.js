@@ -354,7 +354,7 @@ export const DEVICES_TEMPLATE = `
   <dialog ref="dlg" class="clinic-dialog" data-testid="device-dialog" aria-labelledby="device-dialog-title" @cancel.prevent="c.closeDialog">
     <header class="clinic-dialog__head">
       <div class="clinic-dialog__titles"><h2 id="device-dialog-title" class="clinic-dialog__title">{{ c.state.dialog && c.state.dialog.title }}</h2></div>
-      <button type="button" class="button clinic-dialog__close" aria-label="Dialog schliessen" @click="c.closeDialog()"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      <button type="button" class="button clinic-dialog__close" aria-label="Dialog schliessen" @click="c.closeDialog()"><i data-clinic-icon="close" aria-hidden="true"></i></button>
     </header>
     <form :aria-busy="c.state.busy" @submit.prevent="c.confirmDialog()">
       <div class="clinic-dialog__body">
