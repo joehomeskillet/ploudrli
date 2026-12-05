@@ -1089,7 +1089,7 @@ dialog.clinic-dialog .cadm-editor { padding: 0; background: transparent; border:
 .cadm .grants-ui .cadm-status {
     padding: var(--sp-2) var(--sp-3);
 }
-.cadm .grants-ui .cadm-status--plain {
+.cadm .grants-ui--ready .cadm-status {
     padding: 0;
     border: 0;
     background: transparent;

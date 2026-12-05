@@ -330,7 +330,7 @@ export function statusSurface(state) {
 }
 
 export const GRANTS_TEMPLATE = `
-<section class="grants-ui" :class="embedded ? 'grants-ui--embedded' : 'cadm-card cadm-card--zones'" aria-labelledby="grants-title">
+<section class="grants-ui" :class="[embedded ? 'grants-ui--embedded' : 'cadm-card cadm-card--zones', { 'grants-ui--ready': state.status === 'ready' }]" aria-labelledby="grants-title">
   <header :class="embedded ? 'grants-ui__tools' : 'cadm-card__head'">
     <div>
       <h2 id="grants-title" :class="embedded ? 'sr-only' : 'cadm-card__title'">{{ label('clinic.grants.title') }}</h2>
@@ -342,7 +342,7 @@ export const GRANTS_TEMPLATE = `
     </div>
   </header>
   <div :class="embedded ? 'grants-ui__body' : 'cadm-card__body'">
-  <p role="status" aria-live="polite" class="cadm-status" :class="{ 'cadm-status--plain': state.status === 'ready' }" :style="surfaceStyle">
+  <p role="status" aria-live="polite" class="cadm-status" :style="surfaceStyle">
     <span>{{ label('clinic.grants.revision') }}: {{ state.revision === null ? '–' : state.revision }}</span>
     <span v-if="state.status === 'stale'">{{ label('clinic.grants.stale') }}</span>
     <span v-else>{{ state.message }}</span>
