@@ -955,14 +955,20 @@ describe('compose-output', () => {
     });
 
     it('explains the paste step beside the formatted copy action', () => {
+        expect(TEXT.wordHint).toBe('Für Word: Mit Formatierung kopieren.');
         expect(TEXT.pasteHint).toBe(
             'Danach im geöffneten Dokument an die gewünschte Stelle klicken und Strg+V drücken.');
+        expect(TEXT.wordHint).not.toMatch(/ß/);
         expect(TEXT.pasteHint).not.toMatch(/ß/);
         const template = OutputView.template;
+        const wordAt = template.indexOf('TEXT.wordHint');
         const copyAt = template.indexOf('<ClipboardCopy');
         const hintAt = template.indexOf('TEXT.pasteHint');
         expect(copyAt).toBeGreaterThan(template.indexOf('id="out-clip"'));
+        expect(wordAt).toBeGreaterThan(template.indexOf('id="out-clip"'));
+        expect(wordAt).toBeLessThan(copyAt);
         expect(hintAt).toBeGreaterThan(copyAt);
+        expect(template).toContain('data-testid="word-hint"');
         expect(template).toContain('data-testid="paste-hint"');
     });
 

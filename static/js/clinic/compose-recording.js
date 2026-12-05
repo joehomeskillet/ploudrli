@@ -1937,7 +1937,6 @@ const RECORDER_REVIEW = `
     <div v-if="recorderOnly || !m.privateTake" class="recorder-complete-actions">
       <button type="button" class="button recorder-primary" data-testid="another" :disabled="!m.canStartAnother" @click="c.another()">{{ c.text.another }}</button>
     </div>
-    <div class="recorder-complete-progress" aria-hidden="true"></div>
     <button v-if="!recorderOnly" type="button" class="button quiet" data-testid="open-created" @click="c.openCreated()">Aufnahme öffnen</button>
   </div>
   <template v-else>
@@ -2042,8 +2041,8 @@ export const RECORDING_TEMPLATE = `
                     <svg width="28" height="28" :data-clinic-icon="purposeIcons[type.id]" aria-hidden="true" focusable="false"></svg>
                     <span lang="de" class="recorder-purpose-label">{{ type.label }}</span>
                     <small class="recorder-routing">
-                      <template v-if="type.id === 'bericht'">${ENVELOPE_ICON} <span class="recorder-routing-text">{{ recorderOnly ? 'geht ans Sekretariat' : 'Ans Sekretariat' }}</span></template>
-                      <template v-else>${LOCK_ICON} <span class="recorder-routing-text">Nur für mich · wird nicht gesendet</span></template>
+                      <template v-if="type.id === 'bericht'"><span class="recorder-routing-text">${ENVELOPE_ICON} {{ recorderOnly ? 'geht ans Sekretariat' : 'Ans Sekretariat' }}</span></template>
+                      <template v-else><span class="recorder-routing-text">${LOCK_ICON} Nur für mich</span></template>
                     </small>
                   </span>
                 </label>
@@ -2063,7 +2062,7 @@ export const RECORDING_TEMPLATE = `
               <p id="crv-recognition-hint">Die Spracherkennung läuft auf dem Klinikserver.</p>
             </fieldset>
             <p id="crv-start-destination" class="recorder-start-destination" aria-live="polite">
-              <template v-if="chosenType !== 'bericht'">${LOCK_ICON} Nur für mich · wird nicht gesendet</template>
+              <template v-if="chosenType !== 'bericht'">${LOCK_ICON} Nur für mich</template>
               <template v-else>{{ secretariatName(m.mobileDestination) }}</template>
             </p>
             <button type="button" class="button recorder-primary recorder-start" data-testid="rec-begin"
@@ -2854,7 +2853,6 @@ export const ReportSend = {
       <button type="button" class="button primary" @click="$emit('again')">${TEXT.another}</button>
       <button type="button" class="button quiet" @click="$emit('overview')">Zur Übersicht</button>
     </div>
-    <div class="recorder-complete-progress" aria-hidden="true"></div>
   </div>
   <template v-else-if="!m.privateTake && m.authorized">
   <section class="recorder-destination" aria-label="Versandziel und Zugriff">

@@ -239,8 +239,8 @@
 .v8-ui .recorder-settings-fields{display:grid;justify-items:center;gap:var(--ui-space-2)}
 .v8-ui .recorder-routing{display:inline-flex;justify-content:center;align-items:center;gap:var(--ui-space-1);color:var(--ui-text-muted)}
 .v8-ui .recorder-routing svg{flex:none}
-.v8-ui .recorder-purpose .recorder-routing{max-inline-size:100%;min-inline-size:0;font-size:var(--ui-font-control-scalable);font-weight:var(--ui-weight-body);overflow-wrap:break-word;hyphens:manual}
-.v8-ui .recorder-routing-text{min-inline-size:0;overflow-wrap:anywhere}
+.v8-ui .recorder-purpose .recorder-routing{max-inline-size:100%;min-inline-size:0;font-size:var(--ui-font-control-scalable);font-weight:var(--ui-weight-body)}
+.v8-ui .recorder-routing-text{display:inline-flex;align-items:center;justify-content:center;gap:var(--ui-space-1);min-inline-size:0;max-inline-size:100%}
 .v8-ui .recorder-review-body,.v8-ui .recorder-review-content,.v8-ui .recorder-complete{display:grid;gap:var(--ui-space-3);min-inline-size:0}
 .v8-ui .recorder-review-content audio{inline-size:100%}
 .v8-ui .recorder-review-content .field{max-inline-size:100%}
@@ -260,7 +260,6 @@
 .v8-ui .recorder-complete-actions .button{scroll-margin-block:var(--ui-space-2)}
 .v8-ui .recorder-complete-actions .button,.v8-ui .clinic-report-send .button{min-block-size:48px;font-size:1rem}
 .v8-ui .recorder-complete-actions .button:focus-visible{outline:var(--ui-focus-width,3px) solid var(--border-focus);outline-offset:var(--ui-focus-offset,3px)}
-.v8-ui .recorder-complete-progress{inline-size:100%;block-size:3px;margin-block-start:var(--ui-space-2);background:var(--ui-success)}
 .v8-ui .clinic-report-send{display:grid;gap:var(--ui-space-2);padding:var(--ui-space-4);margin-block:var(--ui-space-4);border:1px solid var(--line);border-radius:var(--ui-radius-sm);background:var(--surface);overflow-wrap:anywhere}
 .v8-ui .clinic-report-send :is(.recorder-destination,.field){display:grid;gap:var(--ui-space-2);justify-items:start}
 .v8-ui .clinic-report-send :is(input,select,textarea){max-inline-size:100%;font-size:1rem}
