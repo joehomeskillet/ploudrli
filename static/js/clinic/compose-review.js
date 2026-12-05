@@ -919,6 +919,7 @@ const ReviewBody = {
                 <input id="crv-case" class="input" v-model="binding.state.input" type="text" autofocus autocomplete="off"
                        spellcheck="false" placeholder="SYN-0001" maxlength="12" :disabled="binding.state.busy">
               </div>
+              <p v-if="!binding.writable() && !binding.state.blocked" role="status">Bearbeitung zuerst anfordern. Dazu «Übernehmen und bearbeiten» wählen.</p>
               <p v-if="binding.state.message && binding.state.error" class="clinic-dialog__error" role="alert">{{ binding.state.message }}</p>
             </div>
             <footer class="clinic-dialog__foot">

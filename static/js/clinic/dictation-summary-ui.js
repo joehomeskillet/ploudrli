@@ -195,6 +195,8 @@ const SummaryBody = {
     <p v-if="error" role="alert">{{ error }}</p>
     <p role="status" class="hint">{{ submitting ? 'Erstellung wird angefordert …' : (data ? messages[data.status] : (busy ? 'Stand wird geladen …' : '')) }}</p>
     <div v-if="data?.text" style="max-inline-size: var(--ui-read-max); font-size: var(--ui-font-body)"><SummaryText :text="shown" /></div>
+    <p v-if="data?.status === 'stale'" class="hint" data-testid="summary-stale-hint">Der Text wurde seither vielleicht geändert. {{ !readOnly && data.may_generate
+      ? 'Mit «Zusammenfassung neu erstellen» passt sie wieder zum Text.' : 'Neu erstellen kann sie, wer den Text bearbeiten darf.' }}</p>
     <p v-if="dirty" class="hint">Die Zusammenfassung verwendet die zuletzt gespeicherte Textfassung.</p>
     <button v-if="error" type="button" class="button" :disabled="busy" @click="refresh()">Stand erneut laden</button>
     <button v-else-if="!readOnly && data?.may_generate && !isPending(data.status)"

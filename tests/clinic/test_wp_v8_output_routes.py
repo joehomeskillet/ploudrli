@@ -170,6 +170,16 @@ def test_targets_follow_release(web):
     assert set(by_id) == {"txt", "docx", "clipboard"}
 
 
+def test_targets_name_who_released_and_when(web):
+    client, c = web
+    cl, _ = client(c["actor"])
+    url = _base(c) + "/output-targets?file_formats=all"
+    assert "released_by" not in cl.get(url).json
+    _release(c)
+    after = cl.get(url).json
+    assert after["released_at"].endswith("Z") and after["released_by"]
+
+
 def test_http_refusals(web):
     client, c = web
     _release(c)
