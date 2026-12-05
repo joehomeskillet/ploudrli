@@ -11,50 +11,50 @@
     <div class="asr-toolbar" role="toolbar" :aria-label="t('asrEditor.toolbar')">
         <div class="asr-toolbar__group">
             <button type="button" class="btn btn--icon btn--sm" data-asr-action="undo" :disabled="!canUndo" @click="undo"
-                    :title="t('asrEditor.undo')" :aria-label="t('asrEditor.undo')"><i class="fas fa-rotate-left"></i></button>
+                    :title="t('asrEditor.undo')" :aria-label="t('asrEditor.undo')"><i data-clinic-icon="undo" aria-hidden="true"></i></button>
             <button type="button" class="btn btn--icon btn--sm" data-asr-action="redo" :disabled="!canRedo" @click="redo"
-                    :title="t('asrEditor.redo')" :aria-label="t('asrEditor.redo')"><i class="fas fa-rotate-right"></i></button>
+                    :title="t('asrEditor.redo')" :aria-label="t('asrEditor.redo')"><i data-clinic-icon="redo" aria-hidden="true"></i></button>
             <span class="asr-toolbar__rule" aria-hidden="true"></span>
             <button type="button" class="btn btn--ghost btn--sm" data-asr-action="add" @click="addSegment()" :title="t('buttons.addSegment')">
-                <i class="fas fa-plus text-xs"></i><span class="asr-toolbar__label" v-text="t('buttons.addSegment')"></span>
+                <i class="text-xs" data-clinic-icon="add" aria-hidden="true"></i><span class="asr-toolbar__label" v-text="t('buttons.addSegment')"></span>
             </button>
             <button type="button" class="btn btn--icon btn--sm" data-asr-action="find" :aria-pressed="findOpen ? 'true' : 'false'"
-                    @click="$emit('toggle-find')" :title="t('findReplace.open')" :aria-label="t('findReplace.open')"><i class="fas fa-search"></i></button>
+                    @click="$emit('toggle-find')" :title="t('findReplace.open')" :aria-label="t('findReplace.open')"><i data-clinic-icon="search" aria-hidden="true"></i></button>
         </div>
 
         <div v-if="selectionCount > 0" class="asr-toolbar__group asr-toolbar__selection" data-asr-selection>
             <span class="asr-toolbar__count" aria-live="polite" v-text="tc('asrEditor.selectedCount', selectionCount, { count: selectionCount })"></span>
             <button type="button" class="btn btn--ghost btn--sm" data-asr-action="set-speaker" @click="openPickerForSelection($event)" :title="t('asrEditor.setSpeaker')">
-                <i class="fas fa-user text-xs"></i><span class="asr-toolbar__label" v-text="t('asrEditor.setSpeaker')"></span>
+                <i class="text-xs" data-clinic-icon="choose-speaker" aria-hidden="true"></i><span class="asr-toolbar__label" v-text="t('asrEditor.setSpeaker')"></span>
             </button>
             <button type="button" class="btn btn--ghost btn--sm" data-asr-action="merge" :disabled="selectionCount < 2" @click="mergeSelection" :title="t('asrEditor.mergeSelected')">
-                <i class="fas fa-compress text-xs"></i><span class="asr-toolbar__label" v-text="t('asrEditor.merge')"></span>
+                <i class="text-xs" data-clinic-icon="merge" aria-hidden="true"></i><span class="asr-toolbar__label" v-text="t('asrEditor.merge')"></span>
             </button>
             <button type="button" class="btn btn--ghost btn--sm" data-asr-action="delete" @click="removeSelection" :title="t('asrEditor.deleteSelected')">
-                <i class="fas fa-trash text-xs"></i><span class="asr-toolbar__label" v-text="t('common.delete')"></span>
+                <i class="text-xs" data-clinic-icon="delete" aria-hidden="true"></i><span class="asr-toolbar__label" v-text="t('common.delete')"></span>
             </button>
-            <button type="button" class="btn btn--icon btn--sm" @click="clearSelection" :title="t('asrEditor.clearSelection')" :aria-label="t('asrEditor.clearSelection')"><i class="fas fa-times text-xs"></i></button>
+            <button type="button" class="btn btn--icon btn--sm" @click="clearSelection" :title="t('asrEditor.clearSelection')" :aria-label="t('asrEditor.clearSelection')"><i class="text-xs" data-clinic-icon="close" aria-hidden="true"></i></button>
         </div>
 
         <div class="asr-toolbar__group asr-toolbar__end">
             <button v-if="problemCount > 0" type="button" class="btn btn--ghost btn--sm asr-toolbar__problems" data-asr-action="next-problem"
                     @click="goToNextProblem" :title="t('asrEditor.nextProblem')">
-                <i class="fas fa-triangle-exclamation text-xs"></i>
+                <i class="text-xs" data-clinic-icon="warning" aria-hidden="true"></i>
                 <span v-text="tc('asrEditor.problemCount', problemCount, { count: problemCount })"></span>
-                <i class="fas fa-chevron-down text-xs" aria-hidden="true"></i>
+                <i class="text-xs" data-clinic-icon="expand-section" aria-hidden="true"></i>
             </button>
             <span v-else class="asr-toolbar__ok" v-text="t('asrEditor.noProblems')"></span>
             <button type="button" class="btn btn--icon btn--sm asr-toggle" data-asr-action="loop" :aria-pressed="looping ? 'true' : 'false'" @click="toggleLoop"
-                    :title="t('asrEditor.loop')" :aria-label="t('asrEditor.loop')"><i class="fas fa-repeat"></i></button>
+                    :title="t('asrEditor.loop')" :aria-label="t('asrEditor.loop')"><i data-clinic-icon="repeat" aria-hidden="true"></i></button>
             <button type="button" class="btn btn--icon btn--sm asr-toggle" data-asr-action="follow" :aria-pressed="follow ? 'true' : 'false'" @click="toggleFollow"
-                    :title="t('asrEditor.follow')" :aria-label="t('asrEditor.follow')"><i class="fas fa-location-crosshairs"></i></button>
+                    :title="t('asrEditor.follow')" :aria-label="t('asrEditor.follow')"><i data-clinic-icon="locate" aria-hidden="true"></i></button>
             <button type="button" class="btn btn--icon btn--sm" data-asr-help @click="openHelp($event)"
-                    :title="t('asrEditor.shortcuts')" :aria-label="t('asrEditor.shortcuts')"><i class="fas fa-keyboard"></i></button>
+                    :title="t('asrEditor.shortcuts')" :aria-label="t('asrEditor.shortcuts')"><i data-clinic-icon="keyboard" aria-hidden="true"></i></button>
         </div>
     </div>
 
     <div v-if="draftOffer" class="asr-draft" role="status" data-asr-draft>
-        <i class="fas fa-clock-rotate-left" aria-hidden="true"></i>
+        <i data-clinic-icon="history" aria-hidden="true"></i>
         <span class="asr-draft__text" v-text="t('asrEditor.draftFound', { when: draftOffer.when })"></span>
         <button type="button" class="btn btn--primary btn--sm" data-asr-action="restore-draft" @click="restoreDraft" v-text="t('asrEditor.draftRestore')"></button>
         <button type="button" class="btn btn--ghost btn--sm" data-asr-action="discard-draft" @click="discardDraft" v-text="t('asrEditor.draftDiscard')"></button>
@@ -73,19 +73,19 @@
                                 :title="row.match ? t('asrEditor.suggestionOnChip', { speaker: row.speaker, match: row.match }) : row.speaker"
                                 :aria-label="t('asrEditor.speakerSuggestions', { n: row.number })">
                             <span class="asr-seg__chip-name" v-text="row.speaker || t('asrEditor.noSpeaker')"></span>
-                            <i v-if="row.match" class="fas fa-wave-square asr-seg__chip-match" aria-hidden="true"></i>
+                            <i v-if="row.match" class="asr-seg__chip-match" data-clinic-icon="waveform" aria-hidden="true"></i>
                         </button>
                         <button type="button" class="asr-seg__time" @click.stop="playFrom(row)" :title="row.exact"
                                 :aria-label="t('asrEditor.playFromTime', { time: row.clock })" v-text="row.clock"></button>
                         <button v-if="row.problem" type="button" class="asr-seg__problem" @click.stop="openTimesFor(row, $event)"
-                                :title="row.problemText" :aria-label="row.problemText"><i class="fas fa-triangle-exclamation"></i></button>
+                                :title="row.problemText" :aria-label="row.problemText"><i data-clinic-icon="warning" aria-hidden="true"></i></button>
                     </div>
                     <div class="asr-seg__body">
                         <div v-if="row.suggestion" class="asr-suggest" data-asr-suggestion>
                             <button type="button" class="asr-suggest__name" @click.stop="previewSpeaker(row.speaker)" :title="t('asrEditor.suggestionPlay')">
-                                <i class="fas fa-wave-square" aria-hidden="true"></i>
+                                <i data-clinic-icon="waveform" aria-hidden="true"></i>
                                 <span v-text="row.suggestionLabel"></span>
-                                <i class="fas fa-play asr-suggest__play" aria-hidden="true"></i>
+                                <i class="asr-suggest__play" data-clinic-icon="play" aria-hidden="true"></i>
                             </button>
                             <button type="button" class="asr-suggest__accept" data-asr-action="accept-suggestion" @click.stop="acceptSuggestion(row.speaker)"
                                     :title="row.suggestionMerge || null" v-text="row.suggestionMerge ? t('asrEditor.merge') : t('asrEditor.suggestionAccept')"></button>
@@ -98,14 +98,13 @@
                     </div>
                     <button type="button" class="asr-seg__menu" @mousedown.prevent @click.stop="openMenu(row, $event)"
                             :title="t('asrEditor.segmentMenu', { n: row.number })" :aria-label="t('asrEditor.segmentMenu', { n: row.number })" aria-haspopup="menu">
-                        <i class="fas fa-ellipsis-vertical"></i>
+                        <i data-clinic-icon="more" aria-hidden="true"></i>
                     </button>
                 </div>
             </div>
         </div>
         <div v-if="rowCount === 0" class="asr-list__empty">
             <p v-text="t('asrEditor.empty')"></p>
-            <button type="button" class="btn btn--ghost btn--sm" @click="addSegment()"><i class="fas fa-plus text-xs"></i><span v-text="t('buttons.addSegment')"></span></button>
         </div>
     </div>
 
@@ -125,9 +124,9 @@
                            @input="onPickerInput" @keydown="onPickerKeydown">
                     <div v-if="pickerSuggestion" class="asr-suggest asr-suggest--picker">
                         <button type="button" class="asr-suggest__name" @click="previewSpeaker(pickerSuggestion.speaker)" :title="t('asrEditor.suggestionPlay')">
-                            <i class="fas fa-wave-square" aria-hidden="true"></i>
+                            <i data-clinic-icon="waveform" aria-hidden="true"></i>
                             <span v-text="pickerSuggestion.label"></span>
-                            <i class="fas fa-play asr-suggest__play" aria-hidden="true"></i>
+                            <i class="asr-suggest__play" data-clinic-icon="play" aria-hidden="true"></i>
                         </button>
                         <button type="button" class="asr-suggest__accept" @click="acceptSuggestion(pickerSuggestion.speaker)"
                                 :title="pickerSuggestion.merge || null" v-text="pickerSuggestion.merge ? t('asrEditor.merge') : t('asrEditor.suggestionAccept')"></button>
@@ -139,8 +138,8 @@
                                 :aria-selected="i === pickerIndex ? 'true' : 'false'" :data-asr-option="option.name" :data-asr-merge="option.merge ? '' : null"
                                 @mousedown.prevent @mousemove="pickerIndex = i" @click="choosePickerOption(option)">
                                 <span v-if="option.color" class="asr-pop__dot" :class="option.color" aria-hidden="true"></span>
-                                <i v-else class="fas asr-pop__icon" :class="option.kind === 'new' ? 'fa-plus' : option.kind === 'voice' ? 'fa-wave-square' : 'fa-user'" aria-hidden="true"></i>
-                                <i v-if="option.merge" class="fas fa-code-merge asr-pop__icon" aria-hidden="true"></i>
+                                <i v-else class="asr-pop__icon" :data-clinic-icon="option.kind === 'new' ? 'add' : option.kind === 'voice' ? 'waveform' : 'person'" aria-hidden="true"></i>
+                                <i v-if="option.merge" class="asr-pop__icon" data-clinic-icon="merge" aria-hidden="true"></i>
                                 <span class="asr-pop__name" v-text="option.label"></span>
                                 <span v-if="option.note" class="asr-pop__note" v-text="option.note"></span>
                                 <kbd v-if="option.key" class="asr-kbd" v-text="option.key"></kbd>
@@ -159,12 +158,12 @@
                         <label class="asr-times__row">
                             <span class="asr-times__label" v-text="t('help.startTime')"></span>
                             <input type="text" inputmode="decimal" class="field field--sm" data-autofocus data-asr-time="start" v-model="timeStart" @keydown.enter.prevent="applyTimes">
-                            <button type="button" class="btn btn--icon btn--sm" @click="timesFromPlayhead('start')" :title="t('asrEditor.setStartToPlayhead')" :aria-label="t('asrEditor.setStartToPlayhead')"><i class="fas fa-right-to-bracket"></i></button>
+                            <button type="button" class="btn btn--icon btn--sm" @click="timesFromPlayhead('start')" :title="t('asrEditor.setStartToPlayhead')" :aria-label="t('asrEditor.setStartToPlayhead')"><i data-clinic-icon="enter" aria-hidden="true"></i></button>
                         </label>
                         <label class="asr-times__row">
                             <span class="asr-times__label" v-text="t('help.endTime')"></span>
                             <input type="text" inputmode="decimal" class="field field--sm" data-asr-time="end" v-model="timeEnd" @keydown.enter.prevent="applyTimes">
-                            <button type="button" class="btn btn--icon btn--sm" @click="timesFromPlayhead('end')" :title="t('asrEditor.setEndToPlayhead')" :aria-label="t('asrEditor.setEndToPlayhead')"><i class="fas fa-right-from-bracket"></i></button>
+                            <button type="button" class="btn btn--icon btn--sm" @click="timesFromPlayhead('end')" :title="t('asrEditor.setEndToPlayhead')" :aria-label="t('asrEditor.setEndToPlayhead')"><i data-clinic-icon="leave" aria-hidden="true"></i></button>
                         </label>
                         <p class="asr-times__hint" :class="{ 'asr-times__hint--error': timeError }" role="status" v-text="t('asrEditor.timeFormat')"></p>
                         <label class="asr-pop__all">
@@ -183,7 +182,7 @@
                         <li v-for="item in menuItems" :key="item.action" role="none">
                             <button type="button" role="menuitem" class="asr-pop__item" :class="{ 'asr-pop__item--danger': item.danger }"
                                     :disabled="item.disabled" :data-asr-menu="item.action" @click="menuAction(item.action)">
-                                <i class="fas" :class="item.icon" aria-hidden="true"></i>
+                                <i :data-clinic-icon="item.icon" aria-hidden="true"></i>
                                 <span v-text="item.label"></span>
                             </button>
                         </li>
@@ -194,7 +193,7 @@
                     <div class="asr-help">
                         <div class="asr-help__head">
                             <h4 class="asr-help__title" v-text="t('asrEditor.shortcuts')"></h4>
-                            <button type="button" class="btn btn--icon btn--sm" data-autofocus @click="closePopover()" :title="t('buttons.close')" :aria-label="t('buttons.close')"><i class="fas fa-times text-xs"></i></button>
+                            <button type="button" class="btn btn--icon btn--sm" data-autofocus @click="closePopover()" :title="t('buttons.close')" :aria-label="t('buttons.close')"><i class="text-xs" data-clinic-icon="close" aria-hidden="true"></i></button>
                         </div>
                         <dl class="asr-help__list">
                             <div v-for="item in shortcutList" :key="item.label" class="asr-help__row">

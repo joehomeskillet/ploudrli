@@ -442,7 +442,7 @@ export const WorklistFiltersPanel = {
   <div class="record-filter-grid worklist-filter-grid" role="group" :aria-label="labels.directGroup" data-testid="filter-toolbar">
     <label for="wf-search"><span>Suche</span>
       <span class="record-search-field">
-        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+        <i data-clinic-icon="search" aria-hidden="true"></i>
         <input id="wf-search" type="search" maxlength="200" autocomplete="off" class="record-select"
                :placeholder="labels.search" :value="s.query"
                @keydown.enter.prevent="controller.setQuery($event.target.value)"
@@ -459,7 +459,7 @@ export const WorklistFiltersPanel = {
     <div class="record-filter-field">
       <button type="button" class="record-select" data-testid="filter-toggle" aria-controls="wf-editor"
               :aria-expanded="open ? 'true' : 'false'" @click="open = !open">
-        <i class="fa-solid fa-sliders" aria-hidden="true"></i> {{ labels.filter }}
+        <i data-clinic-icon="filter" aria-hidden="true"></i> {{ labels.filter }}
         <span v-if="activeCount" class="num-circle" data-testid="filter-count"><span class="cl-sr-only">{{ labels.activeCount }}: </span>{{ activeCount }}</span>
       </button>
     </div>
@@ -468,7 +468,7 @@ export const WorklistFiltersPanel = {
     <li v-for="chip in chips" :key="chip.key">
       <button type="button" class="record-filter-chip" data-testid="remove-filter" :data-filter="chip.key"
               :aria-label="chip.removeLabel" :title="chip.removeLabel" @click="removeChip(chip.key)">
-        <span>{{ chip.label }}</span><span class="cl-sr-only"> entfernen</span><i class="fa-solid fa-xmark" aria-hidden="true"></i>
+        <span>{{ chip.label }}</span><span class="cl-sr-only"> entfernen</span><i data-clinic-icon="remove" aria-hidden="true"></i>
       </button>
     </li>
   </ul>

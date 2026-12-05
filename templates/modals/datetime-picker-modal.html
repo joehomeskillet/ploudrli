@@ -2,9 +2,9 @@
 <div v-if="showDateTimePicker" @click.self="closeDateTimePicker" class="modal-overlay" data-shortcut-scope="dialog">
     <div class="modal-panel modal-panel--xs">
         <div class="modal-header">
-            <i class="fas fa-calendar-alt text-2xl text-[var(--text-accent)]"></i>
+            <i class="text-2xl text-[var(--text-accent)]" data-clinic-icon="date" aria-hidden="true"></i>
             <h3 class="modal-title" v-text="t('datePicker.title')"></h3>
-            <button @click="closeDateTimePicker" class="modal-close" :title="t('buttons.close')"><i class="fas fa-times"></i></button>
+            <button @click="closeDateTimePicker" class="modal-close" :title="t('buttons.close')"><i data-clinic-icon="close" aria-hidden="true"></i></button>
         </div>
 
         <!-- Calendar Section -->
@@ -12,7 +12,7 @@
             <!-- Month/Year Navigation -->
             <div class="flex items-center justify-between mb-4">
                 <button @click="prevMonth" class="p-2 rounded-lg hover:bg-[var(--bg-tertiary)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors">
-                    <i class="fas fa-chevron-left"></i>
+                    <i data-clinic-icon="previous" aria-hidden="true"></i>
                 </button>
                 <div class="flex items-center gap-2">
                     <select v-model="pickerMonth" @change="updatePickerView"
@@ -25,7 +25,7 @@
                     </select>
                 </div>
                 <button @click="nextMonth" class="p-2 rounded-lg hover:bg-[var(--bg-tertiary)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors">
-                    <i class="fas fa-chevron-right"></i>
+                    <i data-clinic-icon="next" aria-hidden="true"></i>
                 </button>
             </div>
 
@@ -55,7 +55,7 @@
             <!-- Time Selection -->
             <div class="mt-4 pt-4 border-t border-[var(--border-secondary)]">
                 <label class="block text-sm font-medium text-[var(--text-muted)] mb-2">
-                    <i class="fas fa-clock mr-1"></i> ${ t('datePicker.time') }
+                    <i class="mr-1" data-clinic-icon="time" aria-hidden="true"></i> ${ t('datePicker.time') }
                 </label>
                 <div class="flex items-center justify-center gap-2">
                     <select v-model="pickerHour"
@@ -91,13 +91,13 @@
             <!-- Quick Actions -->
             <div class="mt-3 flex flex-wrap gap-2 justify-center">
                 <button @click="setToNow" class="px-3 py-1.5 text-xs bg-[var(--bg-tertiary)] text-[var(--text-secondary)] rounded-lg hover:bg-[var(--bg-input)] transition-colors">
-                    <i class="fas fa-bolt mr-1"></i> ${ t('datePicker.now') }
+                    <i class="mr-1" data-clinic-icon="quick-date" aria-hidden="true"></i> ${ t('datePicker.now') }
                 </button>
                 <button @click="setToToday" class="px-3 py-1.5 text-xs bg-[var(--bg-tertiary)] text-[var(--text-secondary)] rounded-lg hover:bg-[var(--bg-input)] transition-colors">
-                    <i class="fas fa-calendar-day mr-1"></i> ${ t('sidebar.today') }
+                    <i class="mr-1" data-clinic-icon="today" aria-hidden="true"></i> ${ t('sidebar.today') }
                 </button>
                 <button @click="clearDateTime" class="px-3 py-1.5 text-xs bg-[var(--bg-tertiary)] text-[var(--text-secondary)] rounded-lg hover:bg-[var(--bg-input)] transition-colors">
-                    <i class="fas fa-eraser mr-1"></i> ${ t('datePicker.clear') }
+                    <i class="mr-1" data-clinic-icon="clear" aria-hidden="true"></i> ${ t('datePicker.clear') }
                 </button>
             </div>
         </div>
@@ -109,7 +109,7 @@
             </div>
             <button @click="closeDateTimePicker" class="btn btn--ghost">${ t('buttons.cancel') }</button>
             <button @click="applyDateTime" class="btn btn--primary">
-                <i class="fas fa-check"></i>
+                <i data-clinic-icon="selected" aria-hidden="true"></i>
                 <span v-text="t('datePicker.apply')"></span>
             </button>
         </div>

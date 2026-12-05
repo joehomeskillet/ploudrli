@@ -186,7 +186,7 @@ describe('rowMark', () => {
         expect(rowMark(item('queued')).tone).toBe('wait');
         expect(rowMark(item('ready')).tone).toBe('wait');
         expect(rowMark(item('uploading')).tone).toBe('info');
-        expect(rowMark(item('transcribing', { stageCode: 'transcribing' }))).toEqual({ icon: 'fa-microphone', tone: 'proc' });
+        expect(rowMark(item('transcribing', { stageCode: 'transcribing' }))).toEqual({ icon: 'processing', tone: 'proc' });
         expect(rowMark(item('transcribing', { stageCode: 'converting' })).tone).toBe('proc');
         expect(rowMark(item('transcribing', { stageCode: 'titling' })).tone).toBe('ok');
         expect(rowMark(item('summarizing')).tone).toBe('ok');

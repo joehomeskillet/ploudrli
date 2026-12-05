@@ -2,6 +2,7 @@
 
 import pytest
 from flask import Flask
+from sqlalchemy import Column, Integer, Table, select
 
 from src.app import db
 from src.clinic.append_only_guards import APPEND_ONLY_TABLES, install_append_only_guards
@@ -60,3 +61,18 @@ def test_cleanup_respects_output_guards_registered_during_the_run(sqlite_clinic_
 
     _purge_clinic_rows()
     assert ClinicContextRevision.query.count() == 0
+
+
+def test_cleanup_picks_up_tables_created_after_empty_cleanup(sqlite_clinic_db):
+    _purge_clinic_rows()
+    table = Table("clinic_cleanup_probe", db.metadata, Column("id", Integer, primary_key=True))
+    try:
+        with db.engine.begin() as conn:
+            table.create(conn)
+            conn.execute(table.insert().values(id=1))
+        _purge_clinic_rows()
+        assert db.session.execute(select(table.c.id)).all() == []
+    finally:
+        db.session.rollback()
+        table.drop(db.engine, checkfirst=True)
+        db.metadata.remove(table)

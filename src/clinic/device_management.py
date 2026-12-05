@@ -3,6 +3,8 @@
 import hashlib
 import hmac
 import json
+import logging
+import os
 import re
 from datetime import datetime, timedelta, timezone
 
@@ -31,12 +33,16 @@ PRESENT = timedelta(minutes=5)
 # OQ-8: unanswered automatic jobs of one preset revision are retried at most this often, with doubling pauses.
 _AUTO_ATTEMPTS = 3
 _AUTO_BACKOFF = timedelta(minutes=15)
+# N1: a write permit holds the import source at most this long after its lease ended. The default is far
+# longer than any lease or write; a shorter value than the minimum could release a source during a write.
+IMPORT_HOLD_ENV = "PLOUDRLI_DEVICE_IMPORT_HOLD_MINUTES"
+IMPORT_HOLD_DEFAULT, IMPORT_HOLD_MIN, IMPORT_HOLD_MAX = 60, 15, 24 * 60
 # Columns added after the first release of these tables; create_tables adds them to an existing table.
 _ADDED_COLUMNS = {
     "clinic_device_state": (("confirmed_at", "TIMESTAMP WITH TIME ZONE"), ("lease_id", "VARCHAR(36)")),
     "clinic_device_job": (("trigger", "VARCHAR(8)"), ("lease_id", "VARCHAR(36)"), ("lease_key_version", "INTEGER"),
                           ("import_guard_root_id", "VARCHAR(128)"), ("claim_request_sha256", "VARCHAR(64)"),
-                          ("result_request_sha256", "VARCHAR(64)")),
+                          ("result_request_sha256", "VARCHAR(64)"), ("import_guard_until", "TIMESTAMP WITH TIME ZONE")),
 }
 
 
@@ -205,6 +211,7 @@ class ClinicDeviceJob(db.Model):
     lease_id = db.Column(db.String(36))
     lease_key_version = db.Column(db.Integer)
     import_guard_root_id = db.Column(db.String(128))
+    import_guard_until = _time()
     claim_request_sha256 = db.Column(db.String(64))
     result_request_sha256 = db.Column(db.String(64))
     __table_args__ = (
@@ -614,6 +621,55 @@ def release_station_claims(station_id, now):
     return lost
 
 
+def import_hold():
+    """Configured hold of an import reservation after its lease; an unusable value means the default."""
+    raw = os.environ.get(IMPORT_HOLD_ENV, "").strip()
+    if not raw:
+        return timedelta(minutes=IMPORT_HOLD_DEFAULT)
+    if re.fullmatch(r"[0-9]{1,5}", raw) and IMPORT_HOLD_MIN <= int(raw) <= IMPORT_HOLD_MAX:
+        return timedelta(minutes=int(raw))
+    logging.getLogger(__name__).warning("%s is not within %s..%s minutes; using %s", IMPORT_HOLD_ENV,
+                                        IMPORT_HOLD_MIN, IMPORT_HOLD_MAX, IMPORT_HOLD_DEFAULT)
+    return timedelta(minutes=IMPORT_HOLD_DEFAULT)
+
+
+def reserve_import(job, root):
+    """Hold the import source for this write until its outcome is known, but not without a time limit."""
+    job.import_guard_root_id = root
+    job.import_guard_until = aware(job.lease_until) + import_hold()
+
+
+def release_import(job):
+    """End the reservation only. The job outcome and the need to reconcile the device stay as they are."""
+    job.import_guard_root_id = job.import_guard_until = None
+
+
+def expire_import_reservations(now):
+    """Release reservations past their time limit. Returns (released job, recovery job or None) pairs.
+
+    A claimed write whose lease is long over becomes UNKNOWN first, so the next write still needs a
+    fresh read of the device. Rows reserved before the limit existed get one from their lease or end.
+    """
+    due = ClinicDeviceJob.query.filter(
+        ClinicDeviceJob.import_guard_root_id.is_not(None),
+        db.or_(ClinicDeviceJob.import_guard_until.is_(None), ClinicDeviceJob.import_guard_until <= now),
+    ).order_by(ClinicDeviceJob.device_id, ClinicDeviceJob.id).all()
+    released = []
+    for row in due:
+        job, _ = _locked_job(row.id)
+        if job.import_guard_root_id is None:
+            continue
+        if job.import_guard_until is None:
+            job.import_guard_until = aware(job.finished_at or job.lease_until or job.created_at) + import_hold()
+        if aware(job.import_guard_until) > now:
+            continue
+        recovery = _refresh_job(job, now) if job.status == "CLAIMED" else None
+        release_import(job)
+        released.append((job, recovery))
+    db.session.flush()
+    return released
+
+
 def job_payload(kind, *, desired_revision=None, settings=None, package=None):
     """The secret-free claim payload of a job. Its canonical digest is the job's payload_sha256."""
     if kind == "read_state":
@@ -813,11 +869,11 @@ def finish_job(job_id, station_id, claim_key, result_key, outcome, *, after_stat
     job.result = {"outcome": outcome, **({"results": list(results)} if results is not None else {})}
     job.result_request_sha256 = request_sha256
     if status != "UNKNOWN":
-        job.import_guard_root_id = None
+        release_import(job)
     if job.kind == "read_state" and status == "DONE" and after.lease_id == job.lease_id:
         for uncertain in _jobs(device.id).filter(ClinicDeviceJob.status == "UNKNOWN",
                 ClinicDeviceJob.finished_at < after.reported_at, ClinicDeviceJob.import_guard_root_id.is_not(None)):
-            uncertain.import_guard_root_id = None
+            release_import(uncertain)
     db.session.flush()
     if status == "UNKNOWN" and job.kind != "read_state":
         _enqueue_recovery(device.id, now)

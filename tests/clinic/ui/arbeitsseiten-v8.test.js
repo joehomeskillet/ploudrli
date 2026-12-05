@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ArchiveView, archiveSummary } from '../../../static/js/clinic/compose-archive.js';
 import { SETTINGS_TEMPLATE } from '../../../static/js/clinic/compose-settings.js';
-import { ICON_PATHS, PHASE_CAPTIONS, RECORDING_TEMPLATE } from '../../../static/js/clinic/compose-recording.js';
+import { RECORDER_ICON_KEYS } from '../../../static/js/clinic/recordings-ui.js';
+import { PHASE_CAPTIONS, RECORDING_TEMPLATE } from '../../../static/js/clinic/compose-recording.js';
 import { LiveView } from '../../../static/js/clinic/compose-live.js';
 import { SETTINGS_TEMPLATE } from '../../../static/js/clinic/compose-settings.js';
 import { ReviewView } from '../../../static/js/clinic/compose-review.js';
@@ -81,7 +82,7 @@ describe('V8 work pages: prototype structure', () => {
     });
 
     it('distinguishes playback from resuming a recording', () => {
-        expect(ICON_PATHS.play).not.toBe(ICON_PATHS.resume);
+        expect(RECORDER_ICON_KEYS.play).not.toBe(RECORDER_ICON_KEYS.resume);
     });
 
     it('the live page keeps one polite live region and the saved-state label per phrase', () => {
@@ -96,7 +97,7 @@ describe('V8 work pages: prototype structure', () => {
         expect(t).not.toContain('data-testid="author"');
         expect(t.match(/data-testid="rec-begin"/g)).toHaveLength(1);
         expect(t).toMatch(/<input type="radio" name="crv-recording-purpose"[^>]*:checked="chosenType === type.id"[^>]*@change="chooseType\(type.id\)"/);
-        expect(t).toMatch(/<svg[^>]*aria-hidden="true" focusable="false">[\s\S]*?<path :d="purposeIcons\[type.id\]"/);
+        expect(t).toMatch(/<svg[^>]*:data-clinic-icon="purposeIcons\[type.id\]"[^>]*aria-hidden="true" focusable="false"/);
         expect(t).toMatch(/<button[^>]*data-testid="rec-begin"[^>]*@click="beginRecording"/);
         expect(t).toContain(`:data-testid="'file-type-' + type.id"`);
         for (const action of ['pause', 'resume', 'stop', 'send', 'cancel']) {
