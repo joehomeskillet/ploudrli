@@ -18,8 +18,8 @@
     },
     {
       "path": "PROGRESS.md",
-      "bytes": 50371,
-      "sha256": "a8f631ac0f44b796f02b0868b5fa1081b93625be67c57aba6d3ea3ac52e102c3"
+      "bytes": 50903,
+      "sha256": "38bac1f87159fdaef0780d01a5bf21402a5b9f6488cf68058b76c8b0bd562738"
     },
     {
       "path": "README.md",
@@ -1723,8 +1723,8 @@
     },
     {
       "path": "planning/device-management-plan.md",
-      "bytes": 64977,
-      "sha256": "1907ccd190a58a9141a4bd09ff84f674482aaa96958e682a3dc85782b634a1b6"
+      "bytes": 64735,
+      "sha256": "3e52aab491dfb8c1676ef99eb66aba73dc6be87ae58bfcc93782295345341abd"
     },
     {
       "path": "planning/opencloud-wps.json",
