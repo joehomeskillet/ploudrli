@@ -59,7 +59,7 @@ export const TEXT = Object.freeze({
     revisionReleased: 'Ausgegeben wird die freigegebene Version.',
     technical: 'Technische Angaben',
     sublineForbidden: 'Dieses Diktat können Sie hier nicht ausgeben.',
-    askWhoExports: 'Fragen Sie Ihre Teamleitung, wer dieses Diktat ausgeben darf.',
+    whoExports: 'Die Ausgabe macht das Sekretariat.',
     notReleased: 'Den vorhandenen Arbeitsstand können Sie in den Diktatdetails als Textdatei herunterladen, offizielle Ausgabedateien erst nach der Freigabe unter «Prüfen und Freigeben».',
     targets: 'Ausgabeziele',
     empty: 'Keine Ausgabeziele verfügbar.',
@@ -796,7 +796,7 @@ export const OutputView = {
         };
         const releaseNote = () => (sharedReason() && !fileTargets()[0].needsRelease ? sharedReason() : TEXT.notReleased);
         const reasonAbove = (t) => !c.releasedRevisionId.value && (t.needsRelease || sharedReason() !== null);
-        // Persona b9: no permission for any format. Say so and whom to ask instead of offering a choice.
+        // Owner F2 (2026-12-05): no permission for any format. Say who exports instead of showing a locked table.
         const forbidden = () => !c.clipboardTarget.value && fileTargets().length > 0 && sharedReason() === REASONS.forbidden;
         const subline = () => (forbidden() ? TEXT.sublineForbidden : c.clipboardTarget.value ? TEXT.subline : TEXT.sublineFiles);
         const hasRowStatus = (t) => (!t.available && !reasonAbove(t))
@@ -821,6 +821,7 @@ export const OutputView = {
     <p>{{ TEXT.loadFailed }}</p>
     <button type="button" class="!min-h-12" @click="c.load()">{{ TEXT.reload }}</button>
   </div>
+  <div v-else-if="forbidden()" class="panel" data-testid="who-exports"><p>{{ TEXT.whoExports }}</p></div>
   <template v-else>
     <div class="grid equal" style="grid-template-columns: minmax(0, 1fr)">
       <section v-if="c.clipboardTarget.value" class="panel" aria-labelledby="out-clip">
@@ -846,9 +847,7 @@ export const OutputView = {
             <p class="break-all">{{ TEXT.revision }}: {{ c.releasedRevisionId.value }}</p>
           </details>
         </div>
-        <p v-else id="out-not-released" class="note warning" data-testid="not-released">{{ releaseNote() }}</p>
-        <p v-if="forbidden()" data-testid="ask-who-exports">{{ TEXT.askWhoExports }}</p>
-        <p v-if="c.templatesFailed.value" class="note warning" role="status" data-testid="templates-warning">{{ TEXT.templatesUnavailable }}</p>
+        <p v-else id="out-not-released" class="note warning" data-testid="not-released">{{ releaseNote() }}</p>        <p v-if="c.templatesFailed.value" class="note warning" role="status" data-testid="templates-warning">{{ TEXT.templatesUnavailable }}</p>
         <div v-if="c.targets.value.some((t) => t.channel === 'file' && t.available)" class="field-grid" style="align-items: start">
           <label class="field">
             <span>{{ TEXT.destination }}</span>

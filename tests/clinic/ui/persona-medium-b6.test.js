@@ -114,20 +114,38 @@ describe('f1-06 Ausgabe without a released version', () => {
     });
 
     it('says a reason that every format shares once above the list, not in each row', async () => {
-        const forbidden = ['txt', 'docx', 'rtf', 'odt'].map((id) => ({ id, channel: 'file', available: false, reason: 'forbidden' }));
+        const profile = ['txt', 'docx', 'rtf', 'odt'].map((id) => ({ id, channel: 'file', available: false, reason: 'profile' }));
+        const root = node();
+        const app = renderer.createApp(compiled(OutputView), { client: client(profile), dictationId: 'd-1', vue: Vue });
+        app.mount(root);
+        const byTestId = (id) => findAll(root, (item) => item.props['data-testid'] === id);
+        try {
+            await vi.waitFor(() => expect(byTestId('not-released')).toHaveLength(1));
+            expect(textOf(byTestId('not-released')[0])).toBe(REASONS.profile);
+            expect(byTestId('unavailable')).toEqual([]);
+            expect(textOf(root).split(REASONS.profile)).toHaveLength(2);
+            const buttons = findAll(root, (item) => item.tag === 'tr' && item.props['data-target'])
+                .map((row) => findAll(row, (item) => item.tag === 'button')[0]);
+            expect(buttons.map((button) => [button.props.disabled, button.props['aria-describedby']])).toEqual(
+                Array(4).fill([true, 'out-not-released']));
+        } finally {
+            app.unmount();
+        }
+    });
+
+    it('shows one sentence about who exports instead of a locked table without permission (owner F2)', async () => {
+        const forbidden = ['txt', 'docx', 'rtf', 'odt', 'clipboard'].map((id) => (
+            { id, channel: id === 'clipboard' ? 'clipboard' : 'file', available: false, reason: 'forbidden' }));
         const root = node();
         const app = renderer.createApp(compiled(OutputView), { client: client(forbidden), dictationId: 'd-1', vue: Vue });
         app.mount(root);
         const byTestId = (id) => findAll(root, (item) => item.props['data-testid'] === id);
         try {
-            await vi.waitFor(() => expect(byTestId('not-released')).toHaveLength(1));
-            expect(textOf(byTestId('not-released')[0])).toBe(REASONS.forbidden);
-            expect(byTestId('unavailable')).toEqual([]);
-            expect(textOf(root).split(REASONS.forbidden)).toHaveLength(2);
-            const buttons = findAll(root, (item) => item.tag === 'tr' && item.props['data-target'])
-                .map((row) => findAll(row, (item) => item.tag === 'button')[0]);
-            expect(buttons.map((button) => [button.props.disabled, button.props['aria-describedby']])).toEqual(
-                Array(4).fill([true, 'out-not-released']));
+            await vi.waitFor(() => expect(byTestId('who-exports')).toHaveLength(1));
+            expect(textOf(byTestId('who-exports')[0])).toBe('Die Ausgabe macht das Sekretariat.');
+            expect(textOf(findAll(root, (item) => item.props.class === 'subline')[0])).toBe(OUTPUT_TEXT.sublineForbidden);
+            expect(findAll(root, (item) => ['table', 'button', 'input', 'select'].includes(item.tag))).toEqual([]);
+            expect(byTestId('not-released')).toEqual([]);
         } finally {
             app.unmount();
         }
@@ -263,7 +281,10 @@ describe('f1-04 context buttons under the summary show a short text', () => {
         ];
         pairs.forEach(([name, short], index) => {
             expect(buttons[index]).toContain(`:aria-label="${name}"`);
-            expect(buttons[index]).toMatch(new RegExp(`<ClinicUiIcon name="[a-z-]+" /><span>\\{\\{ ${short.replace('.', '\\.')} \\}\\}</span></button>$`));
+            // Owner F4 (2026-12-05): «Prüfmarken» carries no flag; the flag only means «Prüfmarke einfügen».
+            const icon = name === 'TEXT.ctxMarks' ? '>' : '<ClinicUiIcon name="[a-z-]+" />';
+            expect(buttons[index]).toMatch(new RegExp(`${icon}<span>\\{\\{ ${short.replace('.', '\\.')} \\}\\}</span></button>$`));
+            expect(buttons[index].includes('ClinicUiIcon')).toBe(name !== 'TEXT.ctxMarks');
             const full = CORRECTION_TEXT[name.slice(5)];
             const visible = CORRECTION_TEXT[short.slice(5)];
             expect(full.startsWith(visible)).toBe(true);

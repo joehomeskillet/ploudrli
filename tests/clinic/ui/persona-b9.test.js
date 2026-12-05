@@ -27,9 +27,10 @@ describe('persona b9', () => {
         expect(OutputView.template).not.toContain('class="text-status" style="overflow-wrap: anywhere" data-testid="revision"');
     });
 
-    it('says whom to ask when no output is allowed', () => {
-        expect(OutputView.template).toContain('data-testid="ask-who-exports"');
-        expect(OUTPUT_TEXT.askWhoExports).toContain('Teamleitung');
+    // Owner F2 (2026-12-05): one sentence about who exports replaces the locked table and the «Teamleitung» hint.
+    it('says who exports when no output is allowed', () => {
+        expect(OutputView.template).toContain('data-testid="who-exports"');
+        expect(OUTPUT_TEXT.whoExports).toBe('Die Ausgabe macht das Sekretariat.');
     });
 
     it('keeps copy and close in one row of the floating window and says how to release', () => {

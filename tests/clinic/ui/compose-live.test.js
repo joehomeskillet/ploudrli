@@ -101,6 +101,10 @@ describe('compose-live contract', () => {
         expect(template).toContain('aria-labelledby="clv-title"');
     });
 
+    it('opens the review after «Beenden» only when there are proposals (owner F1)', () => {
+        expect(LiveView.components.LiveBody.template).toMatch(/<component :is="SessionVocabularyReview"[^>]*\sskip-empty\s/);
+    });
+
     it('rejects a missing dictation id and a missing client', () => {
         expect(() => createLiveViewController({ client: fakeClient() })).toThrow('dictationId');
         expect(() => createLiveViewController({ client: {}, dictationId: 'd1' })).toThrow('client');
