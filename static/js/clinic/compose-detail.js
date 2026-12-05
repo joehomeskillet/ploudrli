@@ -33,6 +33,7 @@ import { DictationDocument, saveTextFile } from './document-ui.js';
 import { MobileSavedDocuments } from './mobile-saved-documents.js';
 import { watchRecorderOnly } from './recorder-only.js';
 import { DetailPlayback } from './detail-playback-ui.js';
+import { recordingTypePresentation } from './recordings-ui.js';
 import { DictationProtectionComponent } from './dictation-protection-ui.js';
 import { MetadataEdit } from './metadata-edit-ui.js';
 import { AssignmentPanel, routingTargetName } from './assign-ui.js';
@@ -637,6 +638,7 @@ const DetailBody = {
         // Owner Q-UX-PANEL B4: the author's header line says where the dictation goes.
         const authorView = props.currentUser?.role === 'author';
         return { c, parts, TEXT, tone, axisText, root, authorView, shellBack, historySummary, documentCard, goBack, assignmentVersion, metadataDone,
+            recordingTypePresentation,
             showFullView,
             status: c.status, message: c.message, leaseState: c.leaseState, onHistoryKey: c.onHistoryKey,
             leaseRun, beforeMetadataOpen, leaseActionError, leaseActionBusy };
@@ -697,7 +699,8 @@ const DetailBody = {
 
     <section v-if="status === 'ready'" class="record-player" :aria-label="TEXT.listen" data-testid="detail-playback">
       <DetailPlayback v-if="c.audio.value?.src" :key="c.audio.value.src" :audio="c.audio.value" :vue="c.vue"
-                      :dictation-id="dictationId" @error="c.mediaFailed" />
+                      :dictation-id="dictationId" :label="recordingTypePresentation(c.data.value?.recording_type).typeLabel || undefined"
+                      @error="c.mediaFailed" />
       <p v-else role="status" class="hint">{{ !c.audio.value ? TEXT.audioLoading :
         (c.audio.value.status === 'unavailable' ? TEXT.noPlayback : c.audio.value.message) }}</p>
     </section>

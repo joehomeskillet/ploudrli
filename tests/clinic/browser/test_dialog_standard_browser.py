@@ -103,7 +103,7 @@ async function sample(module, component, ref, scope) {
   const template = [...markup.matchAll(/<dialog[\s\S]*?<\/dialog>/g)]
     .find(([text]) => text.slice(0, text.indexOf('>')).includes('ref="' + ref + '"'))?.[0];
   if (!template) throw new Error('Dialog fehlt: ' + ref);
-  return { template, refs: [ref], scope: () => scope, components: exported.components || {} };
+  return { template, refs: [ref], scope: () => scope, components: exported.components || {}, directives: exported.directives || {} };
 }
 const DIALOGS = {
   'recordings-trash': () => sample('compose-recordings.js', 'RecordingsView', 'trashDialog', {
@@ -137,10 +137,13 @@ const DIALOGS = {
     m: { files: [], items: [], canUpload: true }, close: shut, pick() {}, browse: main('browse'), send: main('upload'),
   }),
   'private-access': () => sample('private-recording-view.js', 'PrivateRecordingView', 'access', {}),
-  'document-edit': () => sample('document-ui.js', 'DictationDocument', 'editDialog', {
-    doc: null, editing: true, draft: Vue.ref('Synthetischer Text.'), busy: false, conflict: false, actionError: '',
-    cancel: shut, save: main('save'), applyFormat() {}, onEditorKeydown() {},
-  }),
+  'document-edit': async () => {
+    const { MARKDOWN_TOOLS, moveToolbarFocus } = await load('markdown-toolbar-ui.js');
+    return sample('document-ui.js', 'DictationDocument', 'editDialog', {
+      doc: null, editing: true, draft: Vue.ref('Synthetischer Text.'), busy: false, conflict: false, actionError: '',
+      cancel: shut, save: main('save'), applyFormat() {}, onEditorKeydown() {}, MARKDOWN_TOOLS, moveToolbarFocus,
+    });
+  },
   'document-formats': () => sample('document-ui.js', 'DictationDocument', 'formats', {
     readOnly: false, downloadMarkdown: main('download'),
   }),
@@ -205,6 +208,14 @@ const DIALOGS = {
       c: { text: TEXT, state: Vue.reactive({ cleanupTarget: { relative_path: 'DICT/2026/SYN00142.DS2', source_id: 'Testgerät Bern 1' },
                                              busy: { cleanup: false } }) },
       closeCleanup: shut, submitCleanup: main('submitCleanup'),
+    }) };
+  },
+  async 'device'() {
+    const { DEVICES_TEMPLATE } = await load('compose-devices-model.js');
+    return { template: pick(DEVICES_TEMPLATE), refs: ['dlg'], scope: () => ({
+      c: { state: Vue.reactive({ dialog: { type: 'label', title: 'Bezeichnung ändern', confirm: 'Bezeichnung speichern',
+             text: 'Der Name erscheint in der Liste. Die Zuordnung bleibt gleich.' }, labelDraft: 'Sprechzimmer Nord', formError: '', busy: false }),
+           closeDialog: shut, confirmDialog: main('confirmDialog') },
     }) };
   },
   async 'directory'() {
@@ -305,7 +316,7 @@ window.harness = {
     }
     const spec = await DIALOGS[name]();
     const refs = Object.fromEntries(spec.refs.map((ref) => [ref, Vue.ref(null)]));
-    app = Vue.createApp({ template: spec.template, components: spec.components || {}, setup: () => ({ ...refs, ...spec.scope() }) });
+    app = Vue.createApp({ template: spec.template, components: spec.components || {}, directives: spec.directives || {}, setup: () => ({ ...refs, ...spec.scope() }) });
     app.config.warnHandler = (message) => warnings.push(message);
     app.mount(stage());
     stage().querySelector('dialog').showModal();
@@ -329,7 +340,10 @@ MEASURE = """(dialog) => {
   const frame = css(dialog);
   const named = dialog.getAttribute('aria-label')
     || (dialog.getAttribute('aria-labelledby') || '').split(' ').map((id) => document.getElementById(id)?.textContent.trim() || '').join(' ').trim();
-  const buttons = [...dialog.querySelectorAll('button')].filter(visible);
+  // The icon toolbar of the Markdown editor (owner 2026-12-04) has its own compact buttons.
+  const all = [...dialog.querySelectorAll('button')].filter(visible);
+  const isTool = (b) => b.matches('[role=toolbar] button.md-tool');
+  const buttons = all.filter((b) => !isTool(b));
   const foot = part('foot');
   const row = foot && [...foot.querySelectorAll(':scope > .clinic-dialog__actions, :scope > div.clinic-dialog__actions')].pop();
   const rowButtons = row ? [...row.querySelectorAll(':scope > button')].filter(visible) : [];
@@ -352,6 +366,8 @@ MEASURE = """(dialog) => {
     buttons: buttons.map((b) => ({ text: b.textContent.trim(), boxed: b.classList.contains('button'),
       height: b.getBoundingClientRect().height, width: b.getBoundingClientRect().width,
       border: css(b).borderTopStyle !== 'none' && parseFloat(css(b).borderTopWidth) > 0 })),
+    tools: all.filter(isTool).map((b) => ({ name: b.getAttribute('aria-label'), height: b.getBoundingClientRect().height,
+      width: b.getBoundingClientRect().width })),
     rowCount: rowButtons.length, accents: accents.length, lastIsAccent: accents.length ? rowButtons.at(-1) === accents[0] : null,
     focusInside: dialog.contains(document.activeElement),
   };
@@ -444,7 +460,7 @@ def _side_by_side(page, left: Path, right: Path, name: str) -> None:
 
 
 NAMES = ["opencloud", "assign", "archive", "correction-reload", "vocabulary-entry", "vocabulary-delete", "import-cleanup",
-         "directory", "finish", "live-draft", "metadata", "vocabulary-review", "case-context", "user-switch", "departure",
+         "device", "directory", "finish", "live-draft", "metadata", "vocabulary-review", "case-context", "user-switch", "departure",
          "recordings-trash", "recordings-filters", "recordings-error", "recorder-settings", "recording-file", "recording-submit",
          "report-target", "recording-batch", "private-access", "document-edit", "document-formats", "workflow-decision", "review-decision"]
 
@@ -471,6 +487,9 @@ def test_every_dialog_has_the_frame_of_the_opencloud_dialog(page, dark):
         assert seen["focusInside"], name
         for button in seen["buttons"]:
             assert button["boxed"] and button["border"] and button["height"] >= 48, (name, button)
+        assert bool(seen["tools"]) == (name == "document-edit"), (name, seen["tools"])
+        for tool in seen["tools"]:
+            assert tool["name"] and tool["height"] >= 24 and tool["width"] >= 24, (name, tool)
         assert seen["rowCount"] >= 1 and seen["accents"] <= 1, (name, seen)
         if seen["accents"]:
             assert seen["lastIsAccent"], (name, seen)
@@ -503,6 +522,12 @@ def test_focus_ring_and_escape(page, name):
     assert wanted and wanted <= set(rings), (name, wanted, rings)
     for ring in rings.values():
         assert ring["outline"] != "none" and ring["width"] >= 2, (name, ring)
+    tooltip = page.locator("#stage .tooltip[data-visible]")
+    if name == "document-edit" and tooltip.count():
+        # The first Escape closes only the tooltip of the focused toolbar button.
+        page.keyboard.press("Escape")
+        expect(tooltip).to_have_count(0)
+        expect(dialog).to_have_count(1)
     page.keyboard.press("Escape")
     expect(dialog).to_have_count(0)
     assert page.evaluate("window.harness.calls") == [], name
@@ -517,7 +542,7 @@ def test_focus_ring_and_escape(page, name):
 START_FOCUS = {
     "opencloud": "title", "assign": "field", "archive": "field", "correction-reload": "button:Weiter bearbeiten",
     "vocabulary-entry": "field", "vocabulary-delete": "button:Abbrechen", "import-cleanup": "button:Abbrechen",
-    "directory": None, "finish": None, "live-draft": "button:Abbrechen", "metadata": "field",
+    "device": "field", "directory": None, "finish": None, "live-draft": "button:Abbrechen", "metadata": "field",
     "vocabulary-review": "title", "case-context": "field", "user-switch": "button:Abbrechen", "departure": "button:Weiter bearbeiten",
     "recordings-trash": "button:Schliessen", "recordings-filters": "field", "recordings-error": "button:Erneut versuchen",
     "recorder-settings": "button:Schliessen", "recording-file": "button:Abbrechen", "recording-submit": "button:Abbrechen",

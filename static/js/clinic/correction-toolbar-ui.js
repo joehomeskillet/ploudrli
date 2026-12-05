@@ -632,7 +632,12 @@ export const vTip = {
         el.addEventListener('mouseleave', hide);
         el.addEventListener('focusin', () => { if (button?.matches(':focus-visible')) show(); });
         el.addEventListener('focusout', hide);
-        el.addEventListener('keydown', (event) => { if (event.key === 'Escape') hide(); });
+        el.addEventListener('keydown', (event) => {
+            if (event.key !== 'Escape' || !tip.hasAttribute('data-visible')) return;
+            hide();
+            // In a modal dialog the first Escape closes only the tooltip, not the dialog.
+            if (el.closest?.('dialog')) event.preventDefault();
+        });
         el._tip = { label, keys };
         vTip.updated(el, binding);
     },

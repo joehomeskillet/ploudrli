@@ -411,10 +411,15 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
             expect(review_text.get_by_role("group", name="Prüftext")).to_be_visible()
             audio = review.locator("audio")
             expect(audio).to_have_attribute("src", re.compile(binding["audio_revision_id"]))
-            audio.focus()
-            audio.press("Space")
+            # The native controls are gone (shared clinic player): the keyboard path is its play button.
+            expect(audio).to_be_hidden()
+            play = player.get_by_role("button", name="Wiedergabe starten")
+            play.focus()
+            expect(play).to_be_focused()
+            play.press("Space")
             page.wait_for_function("document.querySelector('[data-testid=clinic-review-view] audio').currentTime > 0.2")
-            audio.press("Space")
+            player.get_by_role("button", name="Wiedergabe pausieren").press("Space")
+            expect(audio).to_have_js_property("paused", True)
             acceptance = review.locator("[data-action=accept]")
             expect(acceptance).to_be_disabled()
             expect(review.locator("#crv-why-accept")).to_be_visible()
@@ -438,13 +443,16 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
             with page.expect_response(lambda r: r.url.endswith("/parity/commands") and r.request.method == "POST") as stale_decision:
                 review.get_by_test_id("confirm").click()
             assert (stale_decision.value.status, stale_decision.value.json()["code"]) == (409, "REVISION_CONFLICT")
+            review.get_by_test_id("cancel").click()
+            expect(review.get_by_test_id("reload")).to_be_focused()
             with page.expect_response(lambda r: r.url.endswith("/review") and r.request.method == "GET") as refreshed:
                 review.get_by_test_id("reload").click()
             refreshed_binding = refreshed.value.json()["binding"]
             assert refreshed_binding["context_revision_id"] != binding["context_revision_id"]
             binding = refreshed_binding
             review.locator("[data-action=accept]").click()
-            expect(review.locator('#crv-confirm')).to_be_focused()
+            expect(review.locator('#crv-confirm')).to_be_visible()
+            expect(review.get_by_test_id('cancel')).to_be_focused()
             _check_review_step(page, review, '02-abnahme-bestaetigen', 'Bestätigen', focus_step='Fassung abnehmen')
             review.get_by_test_id('cancel').click()
             expect(acceptance).to_be_focused()

@@ -11,20 +11,28 @@ public sealed class DeviceWorker(
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        var poll = TimeSpan.FromSeconds(Math.Max(1, options.Value.PollIntervalSeconds));
+        var poll = TimeSpan.FromSeconds(Math.Max(DeviceOptions.MinPollIntervalSeconds, options.Value.PollIntervalSeconds));
         while (!stoppingToken.IsCancellationRequested)
         {
+            var wait = poll;
             try
             {
                 var ignored = simulator.Reload(options.Value.SimulatorDevicesPath);
                 if (ignored > 0)
                     log.Info("ignored " + ignored);
-                foreach (var device in simulator.Connected)
-                    await session.HandleAsync(device.Serial, DateTimeOffset.UtcNow, stoppingToken);
+                // One state report and one job list per cycle for all connected devices (M5).
+                var serials = simulator.Connected.Select(device => device.Serial).ToArray();
+                if (serials.Length > 0)
+                    await session.HandleCycleAsync(serials, DateTimeOffset.UtcNow, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
                 break;
+            }
+            catch (DeviceChannelBusyException busy)
+            {
+                log.Info("server busy");
+                wait = busy.RetryAfter > poll ? busy.RetryAfter : poll;
             }
             catch (Exception ex) when (ex is DeviceChannelException or SchemaException or DeviceLostException
                 or IOException or HttpRequestException or InvalidOperationException)
@@ -34,7 +42,7 @@ public sealed class DeviceWorker(
 
             try
             {
-                await Task.Delay(poll, stoppingToken);
+                await Task.Delay(wait, stoppingToken);
             }
             catch (OperationCanceledException)
             {

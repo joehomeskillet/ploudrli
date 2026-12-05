@@ -234,6 +234,7 @@ def test_private_owner_downloads_markdown_and_word(browser, document_base, state
         expect(more.get_by_test_id("private-text-download")).to_have_count(1)
         expect(view.get_by_test_id("private-text-download")).to_have_count(1)
         formats = doc.get_by_role("button", name="Weitere Formate", exact=True)
+        formats.focus()
         word_position = doc.get_by_test_id("document-word").bounding_box()
         formats.press("Enter")
         expect(more.and_(page.locator("dialog.clinic-dialog:modal"))).to_be_visible()

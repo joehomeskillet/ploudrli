@@ -334,7 +334,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             const [{ registerRecordingView }, { registerLiveView }, { registerArchiveView }, { registerImportView },
                 { registerSettingsView }, { registerOfflineView }, { createTooltip }, { getUploadCsrfToken },
                 { registerAdminPoolsView }, { registerAuthorsView }, { registerUsersView }, { registerVocabularyView },
-                { registerCommandsTemplatesView }, { registerAsrProfilesView }, { createClinicRecorder, postClinicUpload },
+                { registerCommandsTemplatesView }, { registerAsrProfilesView }, { registerDevicesView }, { createClinicRecorder, postClinicUpload },
                 { createManagedRecorderDrafts }, { registerLiveDraftPicker }] = await Promise.all([
                 import('./clinic/compose-recording.js'),
                 import('./clinic/compose-live.js'),
@@ -351,13 +351,14 @@ document.addEventListener('DOMContentLoaded', async () => {
                 import('./clinic/compose-vocabulary.js'),
                 import('./clinic/compose-commands-templates.js'),
                 import('./clinic/compose-asr-profiles.js'),
+                import('./clinic/compose-devices.js'),
                 import('./clinic/recorder-phases-ui.js'),
                 import('./clinic/managed-recorder-drafts.js'),
                 import('./clinic/live-drafts-ui.js'),
             ]);
             clinicMenu = {
                 register: [registerRecordingView, registerLiveView, registerLiveDraftPicker, registerArchiveView, registerImportView, registerSettingsView, registerOfflineView,
-                    registerAdminPoolsView, registerAuthorsView, registerUsersView, registerVocabularyView, registerCommandsTemplatesView, registerAsrProfilesView],
+                    registerAdminPoolsView, registerAuthorsView, registerUsersView, registerVocabularyView, registerCommandsTemplatesView, registerAsrProfilesView, registerDevicesView],
                 createTooltip,
                 getUploadCsrfToken,
                 createClinicRecorder,
@@ -371,8 +372,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     // end V8 menu views (v8-71)
 
     // V8 Verwaltung views (v8-114): the same-origin client for the admin routes outside /api/clinic/v1 (/admin/users and
-    // /api/admin/clinic/training/*), same call shape as the clinic client; it is the client templates/admin.html builds for the
-    // Klinik tab. Only the Verwaltung views use it (CLINIC_MODE only).
+    // /api/admin/clinic/*, written as /admin/clinic/*), same call shape as the clinic client; it is the client
+    // templates/admin.html builds for the Klinik tab. Only the Verwaltung views use it (CLINIC_MODE only).
     function createClinicAdminClient(getCsrfToken) {
         let controllers = new Set();
         const OUTCOME = { 400: 'validation', 422: 'validation', 401: 'permission', 403: 'permission', 409: 'conflict', 412: 'conflict' };
@@ -501,6 +502,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 { view: 'clinic-admin-commands', hash: '#/verwaltung/befehle-vorlagen', label: 'Sprachbefehle und Vorlagen', tag: 'clinic-commands-templates-view', probe: '/resources/commands' },
                 { view: 'clinic-admin-asr', hash: '#/verwaltung/sprachprofile', label: 'ASR und Sprachprofile', tag: 'clinic-asr-profiles-view', probe: '/admin/clinic/training/schedule', admin: true },
                 { view: 'clinic-admin-import', hash: '#/verwaltung/import', label: 'Dateien und Geräteimport', tag: 'clinic-import-view', probe: '/imports/intents' },
+                { view: 'clinic-admin-devices', hash: '#/verwaltung/diktiergeraete', label: 'Diktiergeräte', tag: 'clinic-devices-view', probe: '/admin/clinic/devices', admin: true },
                 { view: 'clinic-admin-jobs', hash: '#/verwaltung/verarbeitung', label: 'Verarbeitung', tag: 'clinic-jobs-view', probe: '/jobs/health' },
                 { view: 'clinic-admin-activity', hash: '#/verwaltung/aktivitaet', label: 'Aktivität und Audit', tag: 'clinic-activity-view', probe: '/statistics/aggregates' },
             ];
@@ -3222,6 +3224,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 if (entry.view === 'clinic-admin-pools') return { ...base, userClient: clinicAuthorsClient };
                 if (entry.view === 'clinic-admin-authors') return { ...base, client: clinicAuthorsClient };
                 if (entry.view === 'clinic-admin-users' || entry.view === 'clinic-admin-asr') return { ...base, adminClient: clinicAdminClient };
+                if (entry.view === 'clinic-admin-devices') return { ...base, client: clinicAdminClient, adminClient: clinicAdminClient };
                 if (entry.view === 'clinic-admin-jobs') return { client: clinicWorklist.client, canRetry: clinicAdminUser.is_admin };
                 return base;
             };

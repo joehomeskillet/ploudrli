@@ -1,5 +1,6 @@
 import { getUploadCsrfToken } from '../modules/csrf.js';
 import { alertDialog, confirmDialog } from '../modules/utils/dialogs.js';
+import { ClinicPlayer } from './clinic-player.js';
 import { formatRecordingTime } from './compose-detail.js';
 import { readAudioRevision } from './correction-editor-ui.js';
 import { DictationProtectionComponent } from './dictation-protection-ui.js';
@@ -175,7 +176,7 @@ export const PrivateRecordingView = {
         }
         return { state, controller, type, title, icon, date, duration, trash, back, doc, Protection: DictationProtectionComponent(V) };
     },
-    components: { DictationDocument, DictationSummary },
+    components: { ClinicPlayer, DictationDocument, DictationSummary },
     template: `
       <section class="v8-page space-y-4" aria-labelledby="private-recording-title" data-testid="clinic-private-recording">
         <button class="button !min-h-12" type="button" @click="back()">← Zurück zu Aufnahmen</button>
@@ -209,8 +210,8 @@ export const PrivateRecordingView = {
         <component v-if="state.protected" :is="Protection" :client="client" :dictation-id="dictationId"
                    unlock-only @unlocked="controller.load()" />
         <template v-if="state.detail">
-          <audio v-if="state.audio?.src" class="w-full" controls controlslist="nodownload noremoteplayback"
-                 disableremoteplayback preload="metadata" aria-label="Aufnahme anhören" :src="state.audio.src"></audio>
+          <ClinicPlayer v-if="state.audio?.src" :key="state.audio.src" :src="state.audio.src"
+                        :label="type" media-label="Aufnahme anhören" />
           <p v-else class="hint">Wiedergabe momentan nicht verfügbar.</p>
           <div class="space-y-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0">
             <div class="min-w-0 space-y-4">

@@ -95,6 +95,7 @@ const NOTES = Object.freeze({
     checkSaved: 'Bitte verbinden Sie sich erneut, um den Speicherstand zu prüfen.',
     recoveryFailed: 'Die gespeicherten Sätze konnten nicht vollständig geladen werden. Bitte versuchen Sie es erneut.',
     restored: 'Die gespeicherten Sätze wurden geladen.',
+    recognitionUnavailable: 'Die Spracherkennung ist momentan nicht verfügbar. Bitte versuchen Sie es später erneut.',
 });
 
 /** Inline SVG paths (24x24) of the live actions shown as icon buttons. The other actions stay text buttons. */
@@ -111,7 +112,7 @@ const loadCapture = () => import('./live-capture-ui.js');
 const microphoneNote = (error) => ({
     NotAllowedError: 'Bitte erlauben Sie den Mikrofonzugriff im Browser.',
     NotFoundError: 'Kein Mikrofon gefunden. Bitte schliessen Sie ein Mikrofon an.',
-})[error?.name] || 'Das Mikrofon ist nicht verfügbar. Bitte prüfen Sie die Verbindung.';
+})[error?.name] || 'Das Mikrofon ist nicht verfügbar. Bitte prüfen Sie Ihr Mikrofon und versuchen Sie es erneut.';
 const defaultKey = () => globalThis.crypto.randomUUID();
 
 const FOCUS = { '--focus-ring': FOCUS_INDICATOR.outlineColor, '--focus-offset': FOCUS_INDICATOR.outlineOffset };
@@ -158,6 +159,7 @@ export function createLiveViewController(options) {
     let capture;
     let busy = false;
     let pendingNote = '';
+    let captureFailureNote = '';
     let holder = null;
     let stopPending = false;
 
@@ -293,6 +295,15 @@ export function createLiveViewController(options) {
         });
     }
 
+    async function recoverCaptureFailure(message) {
+        if (!session.getState().sessionId) return setPhase('error', message);
+        // Closing capture can leave a saved phrase in flight. Resume from the durable server checkpoint.
+        pendingNote = message;
+        setPhase('recovering');
+        await adoptSession();
+        if (!disposed && phase === 'paused') setPhase('paused', message);
+    }
+
     function captureFailed(code) {
         closeCapture();
         if (disposed) return;
@@ -300,8 +311,12 @@ export function createLiveViewController(options) {
             holder = null;
             session.holderLost();
             setPhase('stale', NOTES.denied);
+        } else if (code === 'CAPABILITY_UNAVAILABLE' || code === 'microphone') {
+            const message = code === 'microphone' ? microphoneNote() : NOTES.recognitionUnavailable;
+            if (busy) captureFailureNote = message;
+            else void exclusive(() => recoverCaptureFailure(message), message);
         } else {
-            setPhase('reconnecting', code === 'microphone' ? microphoneNote() : NOTES.checkSaved);
+            setPhase('reconnecting', NOTES.checkSaved);
         }
     }
 
@@ -348,8 +363,15 @@ export function createLiveViewController(options) {
         busy = true;
         pendingNote = message;
         emit();
-        try { await action(); }
-        finally { busy = false; pendingNote = ''; if (!disposed) emit(); }
+        try {
+            await action();
+            if (!disposed && captureFailureNote) await recoverCaptureFailure(captureFailureNote);
+        } finally {
+            captureFailureNote = '';
+            busy = false;
+            pendingNote = '';
+            if (!disposed) emit();
+        }
         return state();
     }
 
@@ -858,7 +880,7 @@ const LiveBody = {
       <div class="recorder-caption" data-testid="live-caption">
         <strong v-if="!state.announcement">{{ TEXT.ready }}</strong>
         <span role="status" aria-live="polite" data-testid="live-announcement">{{ state.announcement }}</span>
-        <small v-if="state.note" role="note" data-testid="live-note" style="font-size: 13px">{{ state.note }}</small>
+        <small v-if="state.note" role="note" data-testid="live-note">{{ state.note }}</small>
       </div>
     </div>
     <slot name="draft-text" />

@@ -363,6 +363,72 @@ def test_wb_015_own_live_session_on_loopback_with_egress_blocked(browser, live_a
         page.context.close()
 
 
+def test_live_capture_recovers_from_unconfigured_recognition(browser, live_app):
+    """An unavailable recognizer pauses the draft and allows a later retry with the same microphone."""
+    base, (draft, _), peer, egress = live_app
+    page = mount._login(browser, base, picker.AUTHOR)
+    frames = []
+    page.on("websocket", lambda socket: socket.on("framereceived", lambda data: frames.append(json.loads(data))))
+    try:
+        picker._picker(page, base)
+        picker._create(page, draft, picker.A)
+        control(browser, base, "asr?url=")
+        view = page.get_by_test_id("clinic-live-view")
+        resume = view.get_by_role("button", name="Fortsetzen", exact=True)
+        with page.expect_response(lambda response: response.url.endswith("/continue")) as continued:
+            resume.click()
+        assert continued.value.json()["state"] == "RECORDING"
+        expect(view.get_by_test_id("live-note")).to_contain_text("Spracherkennung ist momentan nicht verfügbar")
+        expect(view).to_have_attribute("data-phase", "paused")
+        expect(view.get_by_role("button", name="Verbindung wiederherstellen")).to_have_count(0)
+        assert any(frame.get("code") == "CAPABILITY_UNAVAILABLE" for frame in frames), frames
+
+        control(browser, base, "asr?url=" + peer.base_url)
+        peer.script.extend([("Synthetischer Testsatz", False)] * 6)
+        resume.click()
+        expect(view).to_have_attribute("data-phase", "live")
+        page.evaluate("""() => {
+            const view = document.querySelector('[data-testid=clinic-live-view]');
+            window.liveStayedActive = new Promise((resolve) => {
+                const observer = new MutationObserver(() => {
+                    observer.disconnect();
+                    resolve(false);
+                });
+                observer.observe(view, {attributes: true, attributeFilter: ['data-phase']});
+                setTimeout(() => { observer.disconnect(); resolve(true); }, 5000);
+            });
+        }""")
+        assert page.evaluate("window.liveStayedActive")
+        expect(view.get_by_test_id("live-announcement")).to_have_text("Live-Diktat läuft.")
+        assert any(frame.get("status") == "ready" for frame in frames), frames
+        assert egress.read_text() == ""
+        view.get_by_role("button", name="Pausieren", exact=True).click()
+        # Pending microphone frames must drain through the local peer before the pause is acknowledged.
+        expect(view).to_have_attribute("data-phase", "paused", timeout=15000)
+    finally:
+        page.context.close()
+
+
+@pytest.mark.parametrize(("error", "message"), [
+    ("NotFoundError", "Kein Mikrofon gefunden."),
+    ("NotAllowedError", "Bitte erlauben Sie den Mikrofonzugriff im Browser."),
+])
+def test_live_capture_explains_microphone_failure(browser, live_app, error, message):
+    base, (draft, _), _, _ = live_app
+    page = mount._login(browser, base, picker.AUTHOR)
+    try:
+        picker._picker(page, base)
+        picker._create(page, draft, picker.A)
+        page.evaluate("error => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('', error); }; }", error)
+        view = page.get_by_test_id("clinic-live-view")
+        view.get_by_role("button", name="Fortsetzen", exact=True).click()
+        expect(view.get_by_test_id("live-note")).to_contain_text(message)
+        expect(view).to_have_attribute("data-phase", "paused")
+        expect(view.get_by_role("button", name="Verbindung wiederherstellen")).to_have_count(0)
+    finally:
+        page.context.close()
+
+
 # --- Unicode rich text, move, audio insert, .sdict round trip ---------------------------------
 
 def _expect_unaligned_text_marked(page, order, aligned):

@@ -17,7 +17,7 @@ from src.clinic.identity import ClinicAccountPolicy
 from src.database import db
 from src.services import audit
 
-PREFIX = "/api/clinic/v1/admin/devices"
+PREFIX = "/api/admin/clinic/devices"
 MAX_BODY_BYTES = 16 * 1024
 _READ_ENDPOINTS = frozenset({
     "clinic_device_admin.list_devices",
@@ -73,9 +73,9 @@ def _clean_uuid(value: object, what: str) -> str:
         raise dm.DeviceManagementError("invalid", what) from None
 
 
-def _audit_tx(event_name: str, **details) -> None:
+def _audit_tx(event_name: str, *, outcome: str = "success", **details) -> None:
     event = audit.record_in_tx(
-        event_name, actor_kind="session", actor_user_id=current_user.id, force=True, details=details,
+        event_name, actor_kind="session", actor_user_id=current_user.id, force=True, outcome=outcome, details=details,
     )
     if event is None:
         db.session.rollback()
@@ -272,15 +272,24 @@ def create_blueprint(master_secret: bytes) -> Blueprint:
             ClinicAccountPolicy.user_id.in_(user_ids), ClinicAccountPolicy.status == "active",
         ).count() != len(user_ids):
             return _error(400, "invalid")
-        dm._lock_device(device_id)
+        device = dm._lock_device(device_id)
         old_ids = sorted(row.user_id for row in dm._assignments(device_id))
         new_ids = sorted(user_ids)
         rows = dm.replace_assignments(device_id, user_ids, kind, current_user.id)
+        synced = dm.sync_import_author(device, user_ids, kind, current_user.id)
         _audit_tx(
             'admin.device.assigned', device_id=device_id, kind=kind,
             old=old_ids if len(old_ids) <= 20 else len(old_ids),
             new=new_ids if len(new_ids) <= 20 else len(new_ids),
         )
+        if synced is not None:
+            previous, author_id, source_id = synced
+            _audit_tx(
+                'admin.setting.changed',
+                key=f'clinic_import_routing:{source_id}',
+                old=previous,
+                new=author_id,
+            )
         db.session.commit()
         names = views.user_names({row.user_id for row in rows})
         return jsonify(device_id=device_id, kind=kind, assignments=views.serialize_assignments(rows, names))
@@ -298,13 +307,9 @@ def create_blueprint(master_secret: bytes) -> Blueprint:
             expected = body["expected_revision"]
             if type(expected) is not int or expected < 0:
                 return _error(400, "invalid")
-            existing = db.session.get(dm.ClinicDeviceSecret, device_id)
-            if (existing.revision if existing else 0) != expected:
-                return _error(409, "revision_conflict")
-        revision = dm.set_encryption_password(device_id, body["password"], current_user.id)
-        _audit_tx('admin.device.secret_set', device_id=device_id, kind="encryption")
+        _audit_tx('admin.device.secret_set', outcome="denied", device_id=device_id, kind="encryption")
         db.session.commit()
-        return jsonify(device_id=device_id, kind="encryption", secret_set=True, revision=revision)
+        return _error(403, "recording_encryption_disabled")
 
     @bp.get("/profiles")
     def list_profiles():

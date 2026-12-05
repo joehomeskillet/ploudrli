@@ -189,6 +189,49 @@ def test_without_letterhead_is_a_valid_docx_with_word_styles():
     assert 'Entzug' in bold
 
 
+EXTENDED = (
+    '## Plan\nDosis ~~5 mg~~ neu.\n\n- [ ] offen\n- [x] erledigt\n- normal\n\n'
+    '1. [ ] Termin\n\n---\n\n> Hinweis'
+)
+
+
+def _strike_texts(paragraph) -> list[str]:
+    return [_text(r) for r in paragraph.iter(qn('w:r')) if r.find(qn('w:rPr') + '/' + qn('w:strike')) is not None]
+
+
+def _has_bottom_border(paragraph) -> bool:
+    bottom = paragraph.find(qn('w:pPr') + '/' + qn('w:pBdr') + '/' + qn('w:bottom'))
+    return bottom is not None and bottom.get(qn('w:val')) == 'single'
+
+
+@pytest.mark.parametrize('with_letterhead', [False, True], ids=['plain', 'letterhead'])
+def test_strike_check_items_and_rule_reach_word(with_letterhead):
+    letterhead = _template(_letterhead('Briefanfang', MARK, 'Schluss')) if with_letterhead else None
+    out = _render(letterhead, markdown=EXTENDED)
+    paragraphs = _paragraphs(out)
+    texts = [_text(p) for p in paragraphs]
+    start = texts.index('Plan')
+    numbered = '1. ☐ Termin' if with_letterhead else '☐ Termin'
+    assert texts[start:start + 8] == [
+        'Plan', 'Dosis 5 mg neu.', '☐ offen', '☑ erledigt', 'normal', numbered, '', 'Hinweis',
+    ]
+    by_text = {_text(p): p for p in paragraphs}
+    assert _strike_texts(by_text['Dosis 5 mg neu.']) == ['5 mg']
+    rule = paragraphs[start + 6]
+    assert _has_bottom_border(rule)
+    assert not any(_has_bottom_border(p) for i, p in enumerate(paragraphs) if i != start + 6)
+    # Check items are text, not form fields; a plain bullet keeps its list style.
+    assert b'w:fldChar' not in _parts(out)['word/document.xml'] and b'w14:checkbox' not in _parts(out)['word/document.xml']
+    assert _style(by_text['☐ offen']) is None
+    assert _style(by_text['normal']) == 'ListBullet'
+    if not with_letterhead:
+        document = Document(io.BytesIO(out))
+        styled = {(p.style.name, p.text) for p in document.paragraphs}
+        assert ('List Number', '☐ Termin') in styled
+        assert ('List Bullet', 'normal') in styled
+        assert [r.text for p in document.paragraphs for r in p.runs if r.font.strike] == ['5 mg']
+
+
 def test_draft_mark_is_the_first_line_and_private_types_never_get_it():
     plain = Document(io.BytesIO(_render(None, draft=True)))
     assert plain.paragraphs[0].text == DRAFT_MARK
