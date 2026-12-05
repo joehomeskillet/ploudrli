@@ -21,7 +21,7 @@
 
 import { MISSING_POLICY_FILTER, PAGE_SIZE, readAccountPage, readDirectory } from './account-pages.js';
 import { confirmDialog } from '../modules/utils/dialogs.js';
-import { useAdminFormDialog } from './admin-list.js';
+import { AdminIconAction, useAdminFormDialog } from './admin-list.js';
 
 export const LOGIN_POLICIES = ['local_only', 'local_and_entra', 'entra_only'];
 export const SELECTABLE_POLICIES = ['local_only'];
@@ -433,6 +433,7 @@ export function createAccountsAdmin(options) {
 export const AccountsAdminPanel = {
     name: 'AccountsAdminPanel',
     props: { controller: { type: Object, required: true }, embedded: Boolean },
+    components: { AdminIconAction },
     data() {
         const filters = this.controller.state.filters;
         return {
@@ -601,10 +602,10 @@ export const AccountsAdminPanel = {
           <td :id="'acc-' + a.id + '-policy'" :data-label="labels.loginPolicy">{{ policyLabel(a.login_policy) }}</td>
           <td :id="'acc-' + a.id + '-actions'" class="cadm-col-actions">
             <span class="cadm-actions">
-              <button type="button" class="btn btn--sm btn--ghost" :disabled="s.busy" :title="labels.edit" :aria-label="labels.edit + ': ' + a.username" @click="openEditor($event, a.id)">{{ labels.edit }}</button>
-              <button type="button" class="btn btn--sm btn--ghost" v-if="a.status === 'active' || a.status === 'pending_activation'" :disabled="s.busy" :title="labels.disable" :aria-label="labels.disable + ': ' + a.username" @click="changeStatus(a.id, 'disabled')">{{ labels.disable }}</button>
+              <admin-icon-action icon="edit" :label="labels.edit" :aria-label="labels.edit + ': ' + a.username" :disabled="s.busy" @click="openEditor($event, a.id)"></admin-icon-action>
+              <admin-icon-action v-if="a.status === 'active' || a.status === 'pending_activation'" icon="block" :label="labels.disable" :aria-label="labels.disable + ': ' + a.username" :disabled="s.busy" @click="changeStatus(a.id, 'disabled')"></admin-icon-action>
               <button type="button" class="btn btn--sm btn--ghost" v-if="a.status === 'disabled'" :disabled="s.busy" :title="labels.reactivate" :aria-label="labels.reactivate + ': ' + a.username" @click="changeStatus(a.id, 'active')">{{ labels.reactivate }}</button>
-              <button type="button" class="btn btn--sm btn--ghost" :disabled="s.busy" :title="labels.recoveryHint" :aria-label="labels.recovery + ': ' + a.username" @click="newPassword(a.id)">{{ labels.recovery }}</button>
+              <admin-icon-action icon="password" :label="labels.recovery" :aria-label="labels.recovery + ': ' + a.username" :disabled="s.busy" @click="newPassword(a.id)"></admin-icon-action>
             </span>
           </td>
         </tr>

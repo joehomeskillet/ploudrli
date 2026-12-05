@@ -14,7 +14,7 @@
 
 import { surfaceFor } from './tokens.js';
 import { createAdminShellComponents } from './admin-shell.js';
-import { useAdminFormDialog } from './admin-list.js';
+import { AdminIconAction, useAdminFormDialog } from './admin-list.js';
 import { confirmDialog } from '../modules/utils/dialogs.js';
 
 const PREVIEW_PATH = '/regex/preview';
@@ -418,7 +418,7 @@ export function createRegexRulesComponent(Vue) {
             t: { type: Function, default: null },
         },
         emits: ['applied'],
-        components: { AdminPageHeader: createAdminShellComponents(Vue).AdminPageHeader, RegexRuleFields },
+        components: { AdminPageHeader: createAdminShellComponents(Vue).AdminPageHeader, AdminIconAction, RegexRuleFields },
         setup(props, ctx) {
             const model = createRegexRulesModel(props.client, {
                 get dictationId() { return props.dictationId; },
@@ -525,18 +525,27 @@ export function createRegexRulesComponent(Vue) {
   <button v-if="!manageRules && model.state.rulesLoaded && model.state.rules.length < 20" type="button" class="btn btn--ghost" :disabled="model.busy()" @click="model.addRule()">{{ model.label('addRule') }}</button>
   <div v-show="!manageRules || view === 'rules'" class="space-y-4" :id="manageRules ? 'clinic-regex-panel-rules' : null"
     :role="manageRules ? 'tabpanel' : null" :aria-labelledby="manageRules ? 'clinic-regex-tab-rules' : null" data-testid="regex-panel-rules">
-  <p v-if="manageRules && model.state.rulesLoaded && !listedRules.length" class="text-sm text-ui-text-muted" data-testid="regex-empty">{{ MANAGE_TEXT.empty }}</p>
-  <ul v-if="manageRules && listedRules.length" role="list" class="cadm-rows cadm-rows--plain" data-testid="regex-rule-list">
-    <li v-for="(rule, i) in listedRules" :key="rule.key" class="flex flex-wrap items-center justify-between gap-2 border-b border-ui-border pb-3">
-      <span class="min-w-0 break-words"><strong>{{ rule.name || model.label('rule') + ' ' + (i + 1) }}</strong>
-        <span class="text-sm text-ui-text-muted">{{ TARGET_LABELS[rule.target_field] || '' }}</span></span>
-      <span class="flex items-center gap-2">
-        <span v-if="!rule.id" class="text-sm text-[var(--text-secondary)]">Entwurf</span>
-        <span v-else-if="model.isSaved(rule)" class="text-sm text-[var(--text-secondary)]">Gespeichert</span>
-        <button type="button" class="btn btn--ghost" :disabled="model.busy() || model.state.reloadRequired" aria-haspopup="dialog" :aria-label="'Regel ' + (rule.name || (i + 1)) + ' bearbeiten'" @click="openEdit(rule)">Bearbeiten</button>
-      </span>
-    </li>
-  </ul>
+  <div v-if="manageRules && model.state.rulesLoaded" class="cadm-card cadm-card--zones">
+    <div class="cadm-card__body cadm-card__body--flush">
+      <div v-if="!listedRules.length" class="cadm-list-state cadm-list-state--block" data-list-state="empty">
+        <i class="cadm-list-state__icon" data-clinic-icon="empty" aria-hidden="true"></i>
+        <p class="cadm-list-state__title">Noch keine Regel</p>
+        <p data-testid="regex-empty">{{ MANAGE_TEXT.empty }}</p>
+      </div>
+      <ul v-else role="list" class="cadm-rows" data-testid="regex-rule-list">
+        <li v-for="(rule, i) in listedRules" :key="rule.key" class="cadm-row">
+          <span class="cadm-row__main"><strong>{{ rule.name || model.label('rule') + ' ' + (i + 1) }}</strong>
+            <span class="cadm-row__meta">{{ TARGET_LABELS[rule.target_field] || '' }}</span></span>
+          <span class="cadm-row__side">
+            <span v-if="!rule.id" class="pill-status pill-status--pending">Entwurf</span>
+            <span v-else-if="model.isSaved(rule)" class="pill-status pill-status--success">Gespeichert</span>
+            <admin-icon-action icon="edit" label="Bearbeiten" :aria-label="'Regel ' + (rule.name || (i + 1)) + ' bearbeiten'" :disabled="model.busy() || model.state.reloadRequired" aria-haspopup="dialog" @click="openEdit(rule)"></admin-icon-action>
+          </span>
+        </li>
+      </ul>
+    </div>
+    <div v-if="listedRules.length" class="cadm-card__foot"><p class="hint">{{ listedRules.length }} {{ listedRules.length === 1 ? 'Regel' : 'Regeln' }}</p></div>
+  </div>
   <fieldset v-for="(rule, i) in (manageRules ? [] : model.state.rules)" :key="rule.key || 0" :disabled="model.busy() || model.state.reloadRequired" class="min-w-0 border-b border-ui-border pb-4">
     <legend class="text-sm font-semibold text-ui-text">{{ rule.name || model.label('rule') + ' ' + (i + 1) }}</legend>
     <regex-rule-fields :model="model" :rule="rule" :i="i" :manage-rules="manageRules"></regex-rule-fields>
@@ -549,8 +558,10 @@ export function createRegexRulesComponent(Vue) {
   <div v-show="!manageRules || view === 'test'" class="space-y-4" :id="manageRules ? 'clinic-regex-panel-test' : null"
     :role="manageRules ? 'tabpanel' : null" :aria-labelledby="manageRules ? 'clinic-regex-tab-test' : null" data-testid="regex-panel-test">
   <p v-if="manageRules" class="text-sm text-ui-text-muted" data-testid="regex-test-scope">{{ MANAGE_TEXT.testScope }}</p>
-  <p v-if="manageRules && model.state.rulesLoaded && !model.state.rules.length" class="text-sm text-ui-text-muted" data-testid="regex-test-empty">{{ MANAGE_TEXT.testEmpty }}</p>
-  <fieldset v-if="!manageRules || model.state.rules.length" class="regex-test min-w-0 space-y-3" :disabled="model.busy() || model.state.reloadRequired">
+  <div v-if="manageRules && model.state.rulesLoaded && !model.state.rules.length" class="cadm-card cadm-card--zones"><div class="cadm-card__body"><p class="text-sm text-ui-text-muted" data-testid="regex-test-empty">{{ MANAGE_TEXT.testEmpty }}</p></div></div>
+  <div v-if="!manageRules || model.state.rules.length" :class="manageRules ? 'cadm-card cadm-card--zones cadm-card--form' : 'contents'">
+  <div :class="manageRules ? 'cadm-card__body' : 'contents'">
+  <fieldset class="regex-test min-w-0 space-y-3" :disabled="model.busy() || model.state.reloadRequired">
     <legend v-if="manageRules" class="text-sm font-semibold text-ui-text">Regeln prüfen</legend>
     <slot name="dictation"></slot>
     <label class="block">
@@ -559,6 +570,8 @@ export function createRegexRulesComponent(Vue) {
     </label>
     <button type="button" class="btn" :class="manageRules || !model.state.preview ? 'btn--primary' : 'btn--ghost'" :disabled="!model.canPreview()" @click="model.preview()">{{ manageRules ? MANAGE_TEXT.preview : model.label('preview') }}</button>
   </fieldset>
+  </div>
+  </div>
   <p v-if="manageRules && model.state.stale && !model.state.preview && model.state.phase !== 'previewing'" role="status" class="text-sm text-ui-text-muted" data-testid="regex-stale">{{ MANAGE_TEXT.stale }}</p>
   </div>
   <dialog v-if="manageRules" ref="ruleDialog" class="clinic-dialog clinic-dialog--wide" aria-labelledby="clinic-regex-dialog-title" data-testid="popup-regex-create"

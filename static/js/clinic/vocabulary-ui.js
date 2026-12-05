@@ -503,6 +503,8 @@ const SEARCH_OPTIONS = `
 
 export const VOCABULARY_TEMPLATE = `
 <section id="voc-title" ref="listRoot" class="vocabulary-ui v8-page stack" :aria-label="label('clinic.vocabulary.title')" :aria-busy="state.status === 'loading'">
+  <div :class="adminLayout ? 'cadm-card cadm-card--zones voc-card' : 'contents'">
+  <div :class="adminLayout ? 'cadm-card__head' : 'contents'">
   <form :class="adminLayout ? 'cadm-list-filters' : ['filterbar voc-filters', { 'voc-filters-can-add': entryCanWrite }]" @submit.prevent="store.search()">
     <div class="field voc-list" style="border:0;padding:0;box-shadow:none;background:none">
       <label for="voc-pool">Wortliste</label>
@@ -537,6 +539,8 @@ export const VOCABULARY_TEMPLATE = `
       </template>
     </div>
   </form>
+  </div>
+  <div :class="adminLayout ? 'cadm-card__body cadm-card__body--flush voc-card__body' : 'contents'">
   <div v-if="adminLayout && activeFilters.length && state.status === 'ready'" class="actions">
     <button v-for="filter in activeFilters" :key="filter.key" type="button" class="btn btn--ghost"
       @click="resetQuery(filter.key)">{{ filter.text }} entfernen</button>
@@ -550,7 +554,7 @@ export const VOCABULARY_TEMPLATE = `
   <admin-list-state v-if="adminLayout && canPropose" state="read-only" text="Diese Wortliste ist für Sie nur lesbar. Sie können Änderungen vorschlagen."></admin-list-state>
   <!-- The live region stays during a load error (P13): it names the list and the reason; the error state above names the failure once. -->
   <p v-if="!adminLayout || state.status !== 'denied'" role="status" aria-live="polite" aria-atomic="true" class="voc-feedback"
-    :class="!state.message && state.status === 'ready' ? 'voc-result-count' : 'note'"
+    :class="!state.message && state.status === 'ready' ? ['voc-result-count', { 'voc-quiet': adminLayout }] : 'note'"
     :style="!state.message && state.status === 'ready' ? null : surfaceStyle">
     <span class="voc-scope">{{ label('clinic.vocabulary.scope') }}:
       <strong>{{ state.scope.kind === 'pool' ? selectedPoolName : label('clinic.vocabulary.ownList') }}</strong> ·
@@ -587,10 +591,11 @@ export const VOCABULARY_TEMPLATE = `
             :disabled="state.status === 'loading' || (!selectedIds.includes(e.id) && selectedIds.length >= maxBulk)">
           <strong :id="'voc-written-' + e.id">{{ e.written }}</strong>
         </label><strong v-else>{{ e.written }}</strong></td><td class="wrap">{{ e.spoken || '–' }}</td>
-        <td>{{ enumLabel(e.status) }}</td>
+        <td><span v-if="adminLayout" class="pill-status" :class="e.status === 'active' ? 'pill-status--success' : 'pill-status--pending'">{{ enumLabel(e.status) }}</span><template v-else>{{ enumLabel(e.status) }}</template></td>
         <td v-if="state.canWrite" aria-label="Aktion">
           <div class="actions">
-            <button type="button" class="small" :aria-label="'Bearbeiten: ' + e.written" @click="openEntry(e)">Bearbeiten</button>
+            <admin-icon-action v-if="adminLayout" icon="edit" label="Bearbeiten" :aria-label="'Bearbeiten: ' + e.written" @click="openEntry(e)"></admin-icon-action>
+            <button v-else type="button" class="small" :aria-label="'Bearbeiten: ' + e.written" @click="openEntry(e)">Bearbeiten</button>
             <button type="button" class="small" v-if="e.status === 'active'" aria-describedby="voc-asr-suppression" @click="store.suppress(e.id)">{{ label('clinic.vocabulary.suppress') }}</button>
             <button type="button" class="small" v-else @click="store.reactivate(e.id)">{{ label('clinic.vocabulary.reactivate') }}</button>
           </div>
@@ -603,11 +608,17 @@ export const VOCABULARY_TEMPLATE = `
     </table>
   </div>
   <admin-list-state v-else-if="adminLayout && poolStatus !== 'loading' && state.status === 'ready'" data-testid="empty"
-    :state="state.hasEntries ? 'no-results' : 'empty'"
+    :state="state.hasEntries ? 'no-results' : 'empty'" :icon="state.hasEntries ? 'no-match' : 'empty'"
+    :title="state.hasEntries ? 'Keine Treffer' : 'Noch keine Wörter'"
     :text="state.hasEntries ? 'Keine Wörter für diese Filter.' : 'Noch keine Wörter in dieser Liste.'"></admin-list-state>
   <p v-else-if="poolStatus !== 'loading' && state.status === 'ready'" class="empty" :class="{ 'voc-proposal-empty': canPropose }" role="status">
     <slot name="empty" :scope="state.scope" :query="state.query">{{ label('clinic.vocabulary.empty') }} für diese Auswahl.</slot>
   </p>
+  </div>
+  <div v-if="adminLayout && poolStatus !== 'loading' && state.status === 'ready'" class="cadm-card__foot">
+    <p class="voc-foot-count">{{ state.entries.length }} {{ state.entries.length === 1 ? 'Eintrag' : 'Einträge' }}</p>
+  </div>
+  </div>
   <div v-if="state.canWrite && (!adminLayout || selectedText)" class="actions">
     <button type="button" class="btn btn--ghost" aria-haspopup="dialog" @mousedown.prevent @click="addSelected">{{ label('clinic.vocabulary.addSelection') }}</button>
   </div>

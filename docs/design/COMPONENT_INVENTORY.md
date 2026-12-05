@@ -167,6 +167,9 @@ Vorlage: `../flask-tabler-starter/app/templates/gallery/specimens/` (nur Anordnu
 | Begriffsliste | `.cadm-terms` (`dl` mit `div > dt + dd`) | Gerätedetail «Überblick» und «Stand des Geräts» | Ersetzt dort `.keyvalues`. Unter 40 rem untereinander. |
 | Leerzustand | `AdminListState` in `admin-list.js` mit `title` und `icon` → `.cadm-list-state--block` | Diktiergeräte (keine Geräte, keine Treffer) | Ohne Titel unverändert eine Zeile; Fehler bleibt `role="alert"`. |
 | Einstellungszeile | `.cadm-setting-row`, `__label`, `__source`, `__value` | Systemeinstellungen | Stift `data-setting-edit` unverändert; `aria-describedby` nennt den Schlüssel. |
+| Zeilenaktion mit Symbol (Stufe B1) | `AdminIconAction` in `admin-list.js` (Props `icon`, `label`, `ariaLabel`; Attribute gehen an den Knopf), Tooltip über `vTip` aus `correction-toolbar-ui.js`, CSS `.cadm-iconaction`, `.cadm-iconbtn` | Benutzer (Bearbeiten, Deaktivieren, Neues Passwort), Sekretariate, Kategorien, Regeln, Spalten, Wortschatz (Bearbeiten) | Mindestens 44 px, Touch 48 px. Seltene Aktionen ohne eindeutiges Symbol (Reaktivieren, Ausblenden, Entfernen) behalten Text. |
+| Listenzeile in der Karte (Stufe B1) | `.cadm-rows > li.cadm-row` mit `.cadm-row__main`, `__meta`, `__side` | Kategorien, Regeln, Spalten, Befehle und Vorlagen (Vorlagen), Abnahme (Entscheidungen) | Status als `.pill-status` in `__side`. |
+| Kennzahl-Karten (Stufe B1) | `.stats.cadm-metrics` | Benutzer, Sekretariate, Diktierende | Ersetzt `.cadm-account-summary`. |
 
 ## 6. Reiter-Inventar (Designschuld UI-FIX-01/-02/-08)
 

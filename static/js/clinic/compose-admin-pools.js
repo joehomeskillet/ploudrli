@@ -564,43 +564,48 @@ export const ADMIN_POOLS_TEMPLATE = `
         </div></footer>
       </form>
     </dialog>
-    <section class="cadm-section" :aria-label="c.text.listLabel">
-      <div class="filterbar cadm-list-filters">
-        <div class="field search">
-          <label for="cap-filter">{{ c.text.search }}</label>
-          <input id="cap-filter" type="search" autocomplete="off" :placeholder="c.text.searchPlaceholder" v-model="c.state.filter" data-testid="pool-filter">
+    <section class="cadm-card cadm-card--zones" :aria-label="c.text.listLabel">
+      <div class="cadm-card__head">
+        <div class="filterbar cadm-list-filters">
+          <div class="field search">
+            <label for="cap-filter">{{ c.text.search }}</label>
+            <input id="cap-filter" type="search" autocomplete="off" :placeholder="c.text.searchPlaceholder" v-model="c.state.filter" data-testid="pool-filter">
+          </div>
+          <button v-if="!c.rows().length || c.visibleRows().length" type="button" class="btn btn--ghost" data-testid="pool-filter-reset" @click="c.state.filter = ''">{{ c.text.resetFilter }}</button>
         </div>
-        <button type="button" class="btn btn--ghost" data-testid="pool-filter-reset" @click="c.state.filter = ''">{{ c.text.resetFilter }}</button>
       </div>
-      <p class="result-count" aria-live="polite" data-testid="pool-count">{{ c.countText() }}</p>
-      <p v-if="!c.selected() && c.visibleRows().length" class="hint" data-testid="detail-panel">{{ c.text.noSelection }}</p>
-      <p v-if="!c.rows().length" class="empty" data-list-state="empty" data-testid="empty-state">{{ c.text.empty }}</p>
-      <admin-list-state v-else-if="!c.visibleRows().length" state="no-results" data-testid="filter-empty" :text="c.text.filterEmpty"></admin-list-state>
-      <div v-else class="table-wrap cap-list">
-        <table class="cadm-list-table" role="table" :aria-label="c.text.listLabel" data-testid="pool-list">
-          <thead role="rowgroup"><tr role="row">
-            <th role="columnheader" scope="col">{{ c.text.colPool }}</th><th role="columnheader" scope="col">{{ c.text.members }}</th>
-            <th role="columnheader" scope="col">{{ c.text.colStatus }}</th><th role="columnheader" scope="col">{{ c.text.colAction }}</th>
-          </tr></thead>
-          <tbody role="rowgroup">
-            <tr v-for="p in c.visibleRows()" :key="p.id" role="row" :data-id="p.id" :class="{ 'is-selected': c.state.selectedId === p.id }">
-              <td role="cell" class="cap-identity"><strong>{{ p.name }}</strong></td>
-              <td role="cell" class="wrap cap-members">
-                <span v-if="p.memberUserIds.length">{{ c.memberNames(p.id).join(', ') }}</span>
-                <span v-else class="muted">{{ c.text.noMembersShort }}</span>
-              </td>
-              <td role="cell"><span class="tag" :class="p.status.key === 'active' ? 'neutral' : 'wait'">{{ p.status.label }}</span></td>
-              <td role="cell" class="cap-action">
-                <button type="button" class="icon-button cap-open" :title="c.text.openDetails"
-                        :aria-label="c.text.edit + ': ' + p.name"
-                        :aria-current="c.state.selectedId === p.id ? 'true' : 'false'" :data-id="p.id"
-                        @click="c.openDetail(p.id)">
-                                     <svg class="ui-icon" data-clinic-icon="edit" aria-hidden="true" focusable="false"></svg>
-                </button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+      <div class="cadm-card__body cadm-card__body--flush">
+        <admin-list-state v-if="!c.rows().length" state="empty" icon="empty" title="Noch kein Sekretariat" data-testid="empty-state" :text="c.text.empty"></admin-list-state>
+        <admin-list-state v-else-if="!c.visibleRows().length" state="no-results" icon="no-match" title="Keine Treffer" data-testid="filter-empty" :text="c.text.filterEmpty">
+          <button type="button" class="btn btn--ghost" data-testid="pool-filter-reset" @click="c.state.filter = ''">{{ c.text.resetFilter }}</button>
+        </admin-list-state>
+        <div v-else class="table-wrap cap-list">
+          <table class="cadm-list-table" role="table" :aria-label="c.text.listLabel" data-testid="pool-list">
+            <thead role="rowgroup"><tr role="row">
+              <th role="columnheader" scope="col">{{ c.text.colPool }}</th><th role="columnheader" scope="col">{{ c.text.members }}</th>
+              <th role="columnheader" scope="col">{{ c.text.colStatus }}</th><th role="columnheader" scope="col" class="cadm-col-actions">{{ c.text.colAction }}</th>
+            </tr></thead>
+            <tbody role="rowgroup">
+              <tr v-for="p in c.visibleRows()" :key="p.id" role="row" :data-id="p.id" :class="{ 'is-selected': c.state.selectedId === p.id }">
+                <td role="cell" class="cap-identity"><strong>{{ p.name }}</strong></td>
+                <td role="cell" class="wrap cap-members">
+                  <span v-if="p.memberUserIds.length">{{ c.memberNames(p.id).join(', ') }}</span>
+                  <span v-else class="muted">{{ c.text.noMembersShort }}</span>
+                </td>
+                <td role="cell"><span class="tag" :class="p.status.key === 'active' ? 'neutral' : 'wait'">{{ p.status.label }}</span></td>
+                <td role="cell" class="cap-action cadm-col-actions">
+                  <admin-icon-action class="cap-open icon-button" icon="edit" :label="c.text.openDetails" :aria-label="c.text.edit + ': ' + p.name"
+                          :aria-current="c.state.selectedId === p.id ? 'true' : 'false'" :data-id="p.id"
+                          @click="c.openDetail(p.id)"></admin-icon-action>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="cadm-card__foot">
+        <p class="result-count" aria-live="polite" data-testid="pool-count">{{ c.countText() }}</p>
+        <p v-if="!c.selected() && c.visibleRows().length" class="hint" data-testid="detail-panel">{{ c.text.noSelection }}</p>
       </div>
     </section>
     <dialog ref="detailDialog" class="clinic-dialog clinic-dialog--wide" aria-labelledby="cap-detail-title" @cancel.prevent="cancelDetail()" @keydown.stop>
@@ -703,7 +708,7 @@ export const ADMIN_POOLS_TEMPLATE = `
       <button type="button" class="button" @click="c.closeDetail(true)">Schliessen</button>
     </div></footer>
     </dialog>
-    <div class="stats cadm-account-summary" data-testid="pool-stats">
+    <div class="stats cadm-metrics" data-testid="pool-stats">
       <div class="stat"><span>{{ c.text.statPools }}</span><strong>{{ c.rows().length }}</strong></div>
       <div class="stat"><span>{{ c.text.statActive }}</span><strong>{{ c.stats().active }}</strong></div>
       <div class="stat"><span>{{ c.text.statMembers }}</span><strong>{{ c.stats().members }}</strong></div>

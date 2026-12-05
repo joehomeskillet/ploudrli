@@ -1,4 +1,5 @@
 import { AdminCard, createAdminShellComponents, normalizeSearch } from './admin-shell.js';
+import { vTip } from './correction-toolbar-ui.js';
 
 /**
  * Zustand einer Liste (ADM-06). Ohne Titel eine kurze Zeile; mit Titel ein Leerzustand als Block (Muster
@@ -20,8 +21,23 @@ export const AdminListState = {
 </div>`,
 };
 
+/**
+ * Kompakte Zeilenaktion (Muster profile-admin-list): Knopf mit Symbol aus docs/design/ICON_MAP.md, Tooltip bei Maus
+ * und Tastaturfokus. «label» ist der sichtbare Tooltip (auch als unsichtbarer Knopftext), «aria-label» der zugängliche
+ * Name mit Objekt. Attribute und Ereignisse gehen an den Knopf. Seltene oder folgenreiche Aktionen behalten Text.
+ * «title» ist der Rückfall in Ruhe; unter der Maus entfällt er, damit nicht zwei Tooltips erscheinen.
+ */
+export const AdminIconAction = {
+    name: 'AdminIconAction',
+    inheritAttrs: false,
+    directives: { tip: vTip },
+    props: { icon: { type: String, required: true }, label: { type: String, required: true }, ariaLabel: { type: String, required: true } },
+    template: `
+<span class="tool-wrap cadm-iconaction" v-tip="{ label: label }"><button type="button" class="btn btn--sm btn--ghost cadm-iconbtn" v-bind="$attrs" :title="label" :aria-label="ariaLabel" @mouseenter="$event.currentTarget.removeAttribute('title')" @mouseleave="$event.currentTarget.setAttribute('title', label)"><i :data-clinic-icon="icon" aria-hidden="true"></i><span class="sr-only" v-text="label"></span></button></span>`,
+};
+
 export function adminListComponents(Vue) {
-    return { AdminPageHeader: createAdminShellComponents(Vue).AdminPageHeader, AdminListState, AdminCard };
+    return { AdminPageHeader: createAdminShellComponents(Vue).AdminPageHeader, AdminListState, AdminCard, AdminIconAction };
 }
 
 /**

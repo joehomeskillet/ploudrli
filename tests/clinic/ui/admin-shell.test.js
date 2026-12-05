@@ -269,6 +269,34 @@ describe('Gemeinsame Bausteine', () => {
         expect(findAll(error, (item) => item.props['data-clinic-icon'])).toEqual([]);
     });
 
+    it('Zeilenaktion mit Symbol: zugänglicher Name mit Objekt, Text im Knopf, Attribute und Klick am Knopf', () => {
+        const { AdminIconAction } = adminListComponents(Vue);
+        const root = node();
+        let clicks = 0;
+        const app = renderer.createApp({
+            render: () => Vue.h(AdminIconAction, {
+                icon: 'password', label: 'Neues Passwort', ariaLabel: 'Neues Passwort: Alpha',
+                'data-testid': 'recovery', onClick: () => { clicks += 1; },
+            }),
+        });
+        const { directives } = AdminIconAction;
+        AdminIconAction.directives = { tip: {} };
+        try {
+            app.mount(root);
+        } finally {
+            AdminIconAction.directives = directives;
+        }
+        const [button] = findAll(root, (item) => item.tag === 'button');
+        expect(button.props['aria-label']).toBe('Neues Passwort: Alpha');
+        expect(button.props.title).toBe('Neues Passwort');
+        expect(button.props.type).toBe('button');
+        expect(button.props['data-testid']).toBe('recovery');
+        expect(textOf(button)).toBe('Neues Passwort');
+        expect(findAll(button, (item) => item.props['data-clinic-icon'] === 'password')).toHaveLength(1);
+        button.props.onClick();
+        expect(clicks).toBe(1);
+    });
+
     it('Modellwahl: Verwerfen stellt den bestätigten Serverstand wieder her', () => {
         const config = { models: { asr_gpu: { override: null }, asr_cpu: { override: 'cpu-modell' }, summary: { override: 'text-modell' } } };
         expect(draftFrom(config)).toEqual({ asr_gpu: '', asr_cpu: 'cpu-modell', summary: 'text-modell' });
