@@ -1,0 +1,413 @@
+{
+  "run_id": "ACC-BT-IMP-007-20261206T160717Z",
+  "test_id": "BT-IMP-007",
+  "requirement_ids": [
+    "PAR-IMP-007"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "5043b8c48e76cd73794ccc38df4f31df9c5ebc22",
+  "build_hash": {
+    "git_tree": "53d69f0078d2a849c6ca7fdd85522f65ed58e2d1",
+    "stylesheet_sha256": "16d4c338d911820726c01d653fc822fef52deb38383a7695ecbd2fef8ce5b5e2"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/test_batch_import_plan.py": "edcba3f2c84bae31e33bdcfe91329d33dbac2696558aa2a2974fe974f4c7165a",
+    "tests/clinic/test_bt_imp_007_audio_webimport.py": "e2b659bcf99e3e6136ece7ce5a8e1dd182f427fb938e07f00b4df9042dc13367",
+    "tests/clinic/test_wp_batch_import_route.py": "f1962c028c60465867afae59ed5843956007013829b34a301bc6e4c59864ad4f",
+    "tests/clinic/test_wp_batch_ingest.py": "4e63b2475e44a4b590f09695612634fd456a1516889e929c6109fb83d91d04f2"
+  },
+  "expected": [
+    "Titel und Typ der einzelnen importierten Dateien bleiben nachvollziehbar.",
+    "Unterstützung wird nur für tatsächlich verarbeitete Formate behauptet.",
+    "Defekte Datei führt zu benanntem Fehler; andere erfolgreiche Dateien bleiben eindeutig zuordenbar."
+  ],
+  "actual": "Softwareteil bestanden, Laborlücke: Softwareteil (Web-Mehrfachimport WAV/DSS/DS2/AMR mit Magic-Byte-Prüfung, erhaltenen Dateinamen, Dokumentablehnung OSD-Q-13) belegt. Philips-/Olympus-Referenzlabor und Original-BT gegen DNS bleiben offen.",
+  "lab_gap": "Softwareteil (Web-Mehrfachimport WAV/DSS/DS2/AMR mit Magic-Byte-Prüfung, erhaltenen Dateinamen, Dokumentablehnung OSD-Q-13) belegt. Philips-/Olympus-Referenzlabor und Original-BT gegen DNS bleiben offen.",
+  "command": "venv/bin/python -m pytest tests/clinic/test_bt_imp_007_audio_webimport.py tests/clinic/test_batch_import_plan.py tests/clinic/test_wp_batch_ingest.py tests/clinic/test_wp_batch_import_route.py -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "73 passed in 7.90s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_bt_imp_007_audio_webimport::test_mixed_audio_batch_keeps_names_and_rejects_documents",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_classifies_audio_by_matching_signature[Diktat.WAV-RIFF$\\x00\\x00\\x00WAVE]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_classifies_audio_by_matching_signature[diktat.dss-\\x02dss]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_classifies_audio_by_matching_signature[diktat.ds2-\\x03ds2]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_classifies_audio_by_matching_signature[diktat.mp3-ID3]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_classifies_audio_by_matching_signature[diktat.mp3-\\xff\\xfb\\x90d]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_classifies_audio_by_matching_signature[diktat.m4a-\\x00\\x00\\x00\\x18ftypM4A ]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_classifies_audio_by_matching_signature[diktat.ogg-OggS]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_classifies_audio_by_matching_signature[diktat.opus-OggS]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_classifies_audio_by_matching_signature[diktat.opus-\\x1aE\\xdf\\xa3]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_classifies_audio_by_matching_signature[diktat.flac-fLaC]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_classifies_audio_by_matching_signature[diktat.amr-#!AMR\\n]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_classifies_audio_by_matching_signature[Diktat.AMR-#!AMR-WB\\n]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_rejects_documents_even_with_matching_headers[notiz.txt-Gr\\xc3\\xbcezi]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_rejects_documents_even_with_matching_headers[notiz.txt-\\xc4rztin \\x96 Notiz]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_rejects_documents_even_with_matching_headers[notiz.rtf-{\\rtf1 Notiz}]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_rejects_documents_even_with_matching_headers[notiz.docx-PK\\x03\\x04]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_rejects_documents_even_with_matching_headers[notiz.odt-PK\\x03\\x04]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_rejects_documents_even_with_matching_headers[notiz.txt-Notiz\\x00]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_rejects_documents_even_with_matching_headers[notiz.txt-\\x81]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_rejects_documents_even_with_matching_headers[notiz.rtf- {\\rtf1 Notiz}]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_rejects_documents_even_with_matching_headers[notiz.docx-PK\\x05\\x06]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_rejects_documents_even_with_matching_headers[notiz.odt-Notiz]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_rejects_documents_even_with_matching_headers[bericht.pdf-%PDF-1.4]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_rejects_documents_even_with_matching_headers[bild.png-\\x89PNG\\r\\n\\x1a\\n]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_rejects_type_mismatches[diktat.mp3-{\\rtf1 Notiz}]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_rejects_type_mismatches[diktat.ogg-Notiz]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_rejects_type_mismatches[diktat.flac-OggS]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_rejects_type_mismatches[diktat.dss-\\x03ds2]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_rejects_type_mismatches[diktat.m4a-ftypM4A ]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_rejects_type_mismatches[diktat.amr-RIFF$\\x00\\x00\\x00WAVE]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_rejects_type_mismatches[diktat.wav-#!AMR\\n]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_rejects_type_mismatches[diktat.wav-#!AMR-WB\\n]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_mixed_batch_returns_one_ordered_verdict_per_item",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_rejects_bad_names_and_exposes_only_safe_basename[/privat/a.wav-a.wav]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_rejects_bad_names_and_exposes_only_safe_basename[C:\\\\privat\\\\a.wav-a.wav]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_rejects_bad_names_and_exposes_only_safe_basename[\\\\\\\\server\\\\freigabe\\\\a.wav-a.wav]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_rejects_bad_names_and_exposes_only_safe_basename[C:a.wav-a.wav]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_rejects_bad_names_and_exposes_only_safe_basename[privat/a\\x00.wav-a.wav]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_rejects_bad_names_and_exposes_only_safe_basename[a\\n\\x7f\\x85.wav-a.wav]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_rejects_bad_names_and_exposes_only_safe_basename[-]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_rejects_bad_names_and_exposes_only_safe_basename[ - ]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_rejects_bad_names_and_exposes_only_safe_basename[name8-basename8]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_batch_limits_count_input_positions_but_charge_only_accepted_bytes",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_invalid_digest_raises_at_item_construction[]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_invalid_digest_raises_at_item_construction[aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_invalid_digest_raises_at_item_construction[gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_invalid_digest_raises_at_item_construction[aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\n]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_invalid_size_is_not_treated_as_byte_count[True]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_invalid_size_is_not_treated_as_byte_count[-1]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_invalid_size_is_not_treated_as_byte_count[nan]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_batch_import_plan::test_invalid_size_is_not_treated_as_byte_count[inf]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_batch_ingest::test_each_file_gets_own_key_and_outcome",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_batch_ingest::test_batch_keeps_each_filename_as_title_and_asr_filename",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_batch_ingest::test_batch_rejects_file_without_usable_name[]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_batch_ingest::test_batch_rejects_file_without_usable_name[   ]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_batch_ingest::test_long_batch_filename_stays_complete_in_asr_and_receipt",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_batch_ingest::test_import_filename_and_metadata_title[batch-source.wav-Kliniktitel-source.wav]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_batch_ingest::test_import_filename_and_metadata_title[agent-agent:fixture-None-Diktat.wav]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_batch_ingest::test_mixed_batch_keeps_good_files",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_batch_ingest::test_duplicate_content_inside_batch_is_rejected",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_batch_ingest::test_retry_reuses_receipts_even_reordered",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_batch_ingest::test_retry_after_interruption_completes_only_missing_file",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_batch_ingest::test_author_and_pool_are_checked_for_every_file",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_batch_ingest::test_audio_without_author_is_rejected",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_batch_ingest::test_replay_with_other_author_conflicts",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_batch_ingest::test_document_is_rejected_for_an_allowed_or_denied_actor",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_batch_ingest::test_storage_failure_is_reported_without_rolling_back_others",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_batch_ingest::test_invalid_batch_arguments_write_nothing",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_batch_import_route::test_mixed_batch_persists_named_audio_and_replays_without_creating_dictations",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_batch_import_route::test_typist_membership_does_not_extend_single_upload_author_scope",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_batch_import_route::test_batch_requires_session_csrf_and_idempotency_key",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_batch_import_route::test_batch_enforces_storage_quota_and_still_replays",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "25ae8961cfd17d4c5534d759525464ecc134c16bdf4225b67b003ee2137dd72d",
+    "junit_sha256": "bea088e20bca45054c8055eed30b69609508d222b06d96d4436939d1892a4b83"
+  },
+  "started_utc": "2026-12-06T16:07:17.779998+00:00",
+  "finished_utc": "2026-12-06T16:07:30.433423+00:00",
+  "scope": "BT-IMP-007 only, as far as the listed pytest nodes exercise it."
+}
