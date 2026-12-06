@@ -99,16 +99,15 @@ const click = async (m, id) => {
 };
 
 describe('admin recording templates', () => {
-    it('shows the four recording types with version and last change, Bericht selected first', async () => {
+    it('shows the four recording types as flat text tabs, Bericht selected first with version in the editor head', async () => {
         const m = await loaded();
-        for (const [kind, label, version] of [['bericht', 'Bericht', 3], ['sitzung', 'Sitzung', 1],
-            ['patientengespraech', 'Patientengespräch', 1], ['notiz', 'Persönliche Notizen', 1]]) {
+        for (const [kind, label] of [['bericht', 'Bericht'], ['sitzung', 'Sitzung'],
+            ['patientengespraech', 'Patientengespräch'], ['notiz', 'Persönliche Notizen']]) {
             const button = m.byTestId('rt-type-' + kind);
-            expect(textOf(button)).toContain(label);
-            expect(textOf(button)).toContain('Version ' + version);
+            expect(textOf(button)).toBe(label);
+            expect(button.props.class).toMatch(/\btab\b/);
         }
-        expect(textOf(m.byTestId('rt-type-bericht'))).toMatch(/Geändert am \d\d\.\d\d\.2026, \d\d:\d\d von QA Admin/);
-        expect(textOf(m.byTestId('rt-type-sitzung'))).toContain('Startvorlage');
+        expect(textOf(m.byTestId('rt-editor'))).toMatch(/Aktuell Version 3 · Geändert am \d\d\.\d\d\.2026, \d\d:\d\d von QA Admin/);
         expect(m.byTestId('rt-type-bericht').props['aria-pressed']).toBe('true');
         expect(m.byTestId('rt-markdown').props.value).toBe('## Anlass\n## Verlauf\n');
     });
@@ -128,7 +127,7 @@ describe('admin recording templates', () => {
         expect(put.body).toEqual({ expected_version: 3, markdown: '## Anlass\n## Verlauf\n## Befund\n',
             letterhead_template_id: 'lh-1', summary_markdown: null });
         expect(textOf(m.byTestId('rt-saved'))).toBe('Gespeichert als Version 4.');
-        expect(textOf(m.byTestId('rt-type-bericht'))).toContain('Version 4');
+        expect(textOf(m.byTestId('rt-editor'))).toContain('Aktuell Version 4');
         expect(m.byTestId('rt-save').props.disabled).toBe(true);
     });
 
@@ -168,7 +167,7 @@ describe('admin recording templates', () => {
         expect(m.byTestId('rt-markdown').props.value).toBe('## Anlass\n');
         expect(m.byTestId('rt-save').props.disabled).toBe(true);
         const reload = findAll(m.byTestId('rt-error'), (item) => item.tag === 'button')[0];
-        expect(textOf(reload)).toBe('Neu laden');
+        expect(textOf(reload)).toBe('Erneut laden');
         await reload.props.onClick();
         await vi.waitFor(() => expect(m.byTestId('rt-markdown').props.value).toBe('## Anlass\n## Verlauf\n'));
         expect(m.ask).toHaveBeenCalledTimes(1);
@@ -278,11 +277,17 @@ describe('admin recording templates', () => {
     it('says plainly when no recording type is set up and when loading fails', async () => {
         mounted = mount({ ['GET ' + PATH]: () => ok({ items: [], letterheads: [] }) });
         await vi.waitFor(() => expect(textOf(mounted.byTestId('rt-empty'))).toContain('keine Aufnahmearten'));
+        expect(mounted.byTestId('rt-empty').props['data-list-state'] || mounted.byTestId('rt-empty').props.state).toBeTruthy();
         expect(mounted.byTestId('rt-editor')).toBeUndefined();
         mounted.app.unmount();
         mounted = mount({ ['GET ' + PATH]: () => refused(403, 'permission') });
-        await vi.waitFor(() => expect(textOf(mounted.root)).toContain('keinen Zugriff auf die Diktatvorlagen'));
+        await vi.waitFor(() => expect(textOf(mounted.byTestId('rt-load-error') || mounted.root)).toContain('keinen Zugriff auf die Diktatvorlagen'));
         expect(mounted.byTestId('rt-empty')).toBeUndefined();
+        mounted.app.unmount();
+        mounted = mount({ ['GET ' + PATH]: () => refused(500, 'network') });
+        await vi.waitFor(() => expect(textOf(mounted.byTestId('rt-load-error'))).toContain('nicht geladen'));
+        const retry = findAll(mounted.byTestId('rt-load-error'), (item) => item.tag === 'button')[0];
+        expect(textOf(retry)).toBe('Erneut laden');
     });
 
     it('keeps both drafts when the part changes and saves the global instruction on its own', async () => {
