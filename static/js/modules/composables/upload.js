@@ -478,11 +478,7 @@ export function useUpload(state, utils) {
             closeModalAfterUpload = false;
             return;
         }
-        // Show upload disclaimer if configured
-        if (uploadDisclaimer.value && uploadDisclaimer.value.trim() !== '') {
-            showUploadDisclaimerModal.value = true;
-            return;
-        }
+        // Upload-disclaimer modal removed (Speakr ballast); continue without blocking.
         // Joining: every queued file becomes one part of the same group, in
         // queue order.
         if (joinActive.value) {

@@ -12,8 +12,6 @@ import { useReprocess } from './modules/composables/reprocess.js';
 import { useTranscription } from './modules/composables/transcription.js';
 import { useFindReplace } from './modules/composables/find-replace.js';
 import { useAsrEditor } from './modules/composables/asr-editor.js';
-import { createAsrEditorPane } from './modules/asr-editor/pane.js';
-import { createAsrEditorTimeline } from './modules/asr-editor/timeline.js';
 import { useSpeakers } from './modules/composables/speakers.js';
 import { useSpeakerModal } from './modules/composables/speaker-modal.js';
 import { useTags } from './modules/composables/tags.js';
@@ -5587,11 +5585,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
         return window.i18n.tc(key, count, params);
     });
-
-    // The transcript pane of the segment editor (templates/components/asr-editor-pane.html).
-    app.component('asr-editor-pane', createAsrEditorPane());
-    // Its timeline (templates/components/asr-editor-timeline.html).
-    app.component('asr-editor-timeline', createAsrEditorTimeline());
 
     if (clinicWorklist) {
         clinicWorklist.registerWorklistView(app);
