@@ -214,9 +214,11 @@ describe('live-float-ui contract', () => {
         }
         expect(TEXT.open).toBe('Schwebendes Fenster öffnen');
         expect(TEXT.unsupported).toBe('Dieser Browser kann kein schwebendes Fenster öffnen.');
+        expect(TEXT.scopeNote).toBe('Browserfenster dieser Seite. Keine Steuerung fremder Programme.');
         expect(floatSource).not.toMatch(/localStorage|sessionStorage|indexedDB|document\.cookie|caches\./);
         expect(LiveFloatControl.template).toContain('v-if="ui.supported"');
         expect(LiveFloatControl.template).toContain('TEXT.unsupported');
+        expect(LiveFloatControl.template).toContain('live-float-scope');
         expect(LiveFloatControl.template).toContain('class="button live-float-button"');
     });
 

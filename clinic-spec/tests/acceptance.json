@@ -3193,7 +3193,9 @@
       "target_status": "not_run",
       "reference_status": "not_run",
       "comparison_status": "not_run",
-      "evidence": [],
+      "evidence": [
+        "evidence/acceptance/BT-LIVE-002-2026-12-06.json"
+      ],
       "web_feasibility": "strict_web_conflict",
       "original_oracle_not_replaced": true
     },
@@ -3409,7 +3411,9 @@
       "target_status": "not_run",
       "reference_status": "not_run",
       "comparison_status": "not_run",
-      "evidence": [],
+      "evidence": [
+        "evidence/acceptance/BT-LIVE-006-2026-12-06.json"
+      ],
       "web_feasibility": "strict_web_conflict",
       "original_oracle_not_replaced": true
     },
@@ -3462,7 +3466,9 @@
       "target_status": "not_run",
       "reference_status": "not_run",
       "comparison_status": "not_run",
-      "evidence": [],
+      "evidence": [
+        "evidence/acceptance/BT-LIVE-007-2026-12-06.json"
+      ],
       "web_feasibility": "strict_web_conflict",
       "original_oracle_not_replaced": true
     },
