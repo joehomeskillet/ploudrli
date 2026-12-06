@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { adminListComponents } from '../../../static/js/clinic/admin-list.js';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AdminPageHeader } from '../../../static/js/clinic/admin-shell.js';
 import { VocabularyView, VOCABULARY_VIEW_TEMPLATE } from '../../../static/js/clinic/compose-vocabulary.js';
 import { COMMANDS_TEMPLATES_TEMPLATE, CommandsTemplatesView } from '../../../static/js/clinic/compose-commands-templates.js';
@@ -51,18 +51,27 @@ describe('V8 prototype structure of the content Verwaltung pages', () => {
         expect(css).toMatch(/\.cadm-list-panel\s*\{[^}]*overflow-x:\s*auto/);
     });
 
-    it('lets the warning note colour the unavailable Bausteine message', () => {
+    it('loads Bausteine from the text-blocks resource with a create dialog', async () => {
         const vue = {
             reactive: (state) => state, computed: (get) => ({ get value() { return get(); } }),
             markRaw: (value) => value, ref: (value) => ({ value }),
             watch() {}, onMounted() {}, onBeforeUnmount() {},
         };
-        const view = CommandsTemplatesView.setup({ currentUser: { id: 1 }, client: { switchContext() {} }, vue });
+        const client = {
+            switchContext() {},
+            request: async (path) => {
+                expect(path).toBe('/resources/text-blocks');
+                return { outcome: 'ok', status: 200, data: { items: [{ id: 'b1', title: 'Schlussformel', scope: 'personal' }] } };
+            },
+        };
+        const view = CommandsTemplatesView.setup({ currentUser: { id: 1 }, client, vue });
         view.choose('blocks');
-        expect(view.state.status).toBe('unavailable');
-        const note = COMMANDS_TEMPLATES_TEMPLATE.match(/<p v-else-if="state\.status === 'unavailable'"[^>]*>/)[0];
-        expect(note).toContain('class="note warning"');
-        expect(note).not.toContain(':style=');
+        await vi.waitFor(() => expect(view.state.status).toBe('ready'));
+        expect(view.state.blocks).toHaveLength(1);
+        expect(COMMANDS_TEMPLATES_TEMPLATE).toContain('data-testid="block-catalog"');
+        expect(COMMANDS_TEMPLATES_TEMPLATE).toMatch(/id="cct-block-editor"/);
+        expect(COMMANDS_TEMPLATES_TEMPLATE).toMatch(/class="btn btn--primary"[^>]*>Baustein anlegen/);
+        expect(COMMANDS_TEMPLATES_TEMPLATE).not.toContain("Textbausteine sind noch nicht verfügbar.");
     });
 
     it('moves the active training chip with the checked radio', () => {

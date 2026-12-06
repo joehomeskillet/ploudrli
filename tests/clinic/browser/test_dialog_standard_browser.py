@@ -262,6 +262,13 @@ const DIALOGS = {
       cancelCommand: shut, onCommandSaved() {},
     }) };
   },
+  async 'block'() {
+    const { COMMANDS_TEMPLATES_TEMPLATE } = await load('compose-commands-templates.js');
+    return { template: pick(COMMANDS_TEMPLATES_TEMPLATE, 1), refs: ['blockDialog'], scope: () => ({
+      blockOpen: false, visited: { blocks: false }, components: {}, client: null,
+      cancelBlock: shut, onBlockSaved() {},
+    }) };
+  },
   async 'template-upload'() {
     const { templatesComponent } = await load('templates-ui.js');
     return { template: pick(templatesComponent(Vue, {}).template, 0), refs: ['uploadDialog'], scope: () => ({
@@ -698,7 +705,7 @@ def _side_by_side(page, left: Path, right: Path, name: str) -> None:
 
 NAMES = ["opencloud", "assign", "archive", "correction-reload", "vocabulary-entry", "vocabulary-delete", "import-cleanup",
          "device", "directory", "finish", "live-draft", "metadata", "vocabulary-review", "case-context", "user-switch", "departure",
-         "categories-create", "categories-edit", "columns-create", "columns-edit", "regex-rule", "command",
+         "categories-create", "categories-edit", "columns-create", "columns-edit", "regex-rule", "command", "block",
          "template-upload", "template-assign", "template-preview", "import-assign", "import-enroll", "import-source",
          "account-editor", "pool-create", "pool-detail", "author-pool-create",
          "filter", "settings-card", "settings-display", "consent-revoke", "preferences-more",
@@ -789,7 +796,8 @@ START_FOCUS = {
     # Admin form dialogs (AWP-07): none discards or deletes on Enter, so each starts on its first field
     # (the command dialog has only its Cancel button here, because its editor is a separate component).
     "categories-create": "field", "categories-edit": "field", "columns-create": "field", "columns-edit": "field",
-    "regex-rule": "field", "command": "button:Abbrechen", "template-upload": "field", "template-assign": "field",
+    "regex-rule": "field", "command": "button:Abbrechen", "block": "button:Abbrechen",
+    "template-upload": "field", "template-assign": "field",
     "template-preview": "title", "import-assign": "field", "import-enroll": "field", "import-source": "field",
     "account-editor": "field", "pool-create": "field", "pool-detail": "field", "author-pool-create": "field",
     "filter": "field", "settings-card": "title", "settings-display": "title",
