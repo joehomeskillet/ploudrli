@@ -181,12 +181,38 @@ describe('session-end vocabulary review', () => {
         expect(client.request.mock.calls[0][0]).toContain('scope_type=user&scope_id=7&status=OPEN');
         expect(SessionVocabularyReview.template).toContain('@cancel.prevent="dismiss"');
         expect(SessionVocabularyReview.template).toContain('@close="onClose"');
+        expect(SessionVocabularyReview.template).toContain('data-testid="session-review-reject"');
+        expect(SessionVocabularyReview.template).toContain('Verwerfen');
+        expect(SessionVocabularyReview.template).not.toMatch(/style="/);
         ui.dismiss();
         ui.dismiss();
         expect(dialog.close).toHaveBeenCalledOnce();
         expect(emit.mock.calls).toEqual([['close']]);
         expect(client.command).not.toHaveBeenCalled();
         expect(client.request).toHaveBeenCalledTimes(1);
+        expect(ui.view.value.items[0].status).toBe('PENDING');
+    });
+
+    it('rejects a proposal from the session dialog and keeps dismiss as a non-write abort', async () => {
+        const { client } = setup({ request: vi.fn()
+            .mockResolvedValueOnce(ok({ items: [WORD] }))
+            .mockResolvedValueOnce(ok({ items: [WORD] })) });
+        const first = session(client);
+        await first.hooks.mount();
+        expect(await first.ui.run('reject', WORD.id)).toBe(true);
+        expect(client.command.mock.calls[0][0]).toMatchObject({
+            expected_revision: 3,
+            payload: { proposal_id: WORD.id, decision: 'reject' },
+        });
+        expect(first.ui.results.value.get(WORD.id)).toBe('Verworfen');
+        expect(first.ui.view.value.items[0].status).toBe('REJECTED');
+        const next = session(client);
+        await next.hooks.mount();
+        expect(next.ui.view.value.items[0]).toMatchObject({ id: WORD.id, status: 'PENDING' });
+        next.ui.dismiss();
+        expect(first.emit.mock.calls).toEqual([]);
+        expect(next.emit.mock.calls).toEqual([['close']]);
+        expect(client.command).toHaveBeenCalledTimes(1);
     });
 
     it('loads every offset page before writes and decides with individual revisions and permissions', async () => {

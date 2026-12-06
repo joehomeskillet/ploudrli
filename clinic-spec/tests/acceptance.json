@@ -5560,7 +5560,9 @@
       "target_status": "not_run",
       "reference_status": "not_run",
       "comparison_status": "not_run",
-      "evidence": [],
+      "evidence": [
+        "evidence/acceptance/BT-VOC-004-2026-12-06.json"
+      ],
       "web_feasibility": "web_design",
       "original_oracle_not_replaced": true
     },
@@ -5618,7 +5620,9 @@
       "target_status": "not_run",
       "reference_status": "not_run",
       "comparison_status": "not_run",
-      "evidence": [],
+      "evidence": [
+        "evidence/acceptance/BT-VOC-005-2026-12-06.json"
+      ],
       "web_feasibility": "web_design",
       "original_oracle_not_replaced": true
     },
