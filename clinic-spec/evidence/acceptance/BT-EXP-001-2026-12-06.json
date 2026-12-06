@@ -1,0 +1,358 @@
+{
+  "run_id": "ACC-BT-EXP-001-20261206T151347Z",
+  "test_id": "BT-EXP-001",
+  "requirement_ids": [
+    "PAR-EXP-001"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "a82d74ff31f5e7036a8d22e5959f2b6936cdb57b",
+  "build_hash": {
+    "git_tree": "7d301038ab1d4d8dccbe83e2e782b55860aa1cc9",
+    "stylesheet_sha256": "16d4c338d911820726c01d653fc822fef52deb38383a7695ecbd2fef8ce5b5e2"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/browser/test_wfb_finish_dialog.py": "006324dbaef25d49b7b39c9c9f57b41e5bcd32d3541aaf75c599656b4593bbf5",
+    "tests/clinic/test_par_output_preferences_store.py": "bf11d69c468ede7c81e45dde4fba6f568c8b296896e7427ecc2c52b01fb8bc77",
+    "tests/clinic/test_wp_output_attempts.py": "ef4bb3182403622dddeae3498c7d93d47de6332a31a8cfd265b526e95b443e0e",
+    "tests/clinic/test_wp_output_destinations.py": "4bf7635f664aa2dbc99444e43ed8d27750e15b2ba9fac8fdd05c05cc77609a60",
+    "tests/clinic/test_wp_output_preferences.py": "8a69d19a1fc9e5dc659f8cd10266087679aafc6b9dde5db6c381e7f3161bfaf5"
+  },
+  "expected": [
+    "Gewählte Wege und nutzerspezifische Einstellungen bleiben erhalten.",
+    "Fehler eines Adapters wird im Neubau separat ausgewiesen; erfolgreicher anderer Export ist nachvollziehbar."
+  ],
+  "actual": "Softwareteil bestanden, Laborlücke: Softwareteil (Mehrfachziele clipboard/txt/rtf/docx unabhängig committed/failed, Preferences ohne kis_draft, Fertigstellen ohne KIS-Pfad, Destination-Aliase) in Vitest/pytest/Chromium belegt. Referenzlabor BT-EXP-001 und echte KIS-Zustellung (G-KIS / OSD-Q-05) bleiben offen.",
+  "lab_gap": "Softwareteil (Mehrfachziele clipboard/txt/rtf/docx unabhängig committed/failed, Preferences ohne kis_draft, Fertigstellen ohne KIS-Pfad, Destination-Aliase) in Vitest/pytest/Chromium belegt. Referenzlabor BT-EXP-001 und echte KIS-Zustellung (G-KIS / OSD-Q-05) bleiben offen.",
+  "command": "venv/bin/python -m pytest tests/clinic/test_wp_output_attempts.py tests/clinic/test_wp_output_destinations.py tests/clinic/test_wp_output_preferences.py tests/clinic/test_par_output_preferences_store.py tests/clinic/browser/test_wfb_finish_dialog.py::test_finish_dialog -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "62 passed in 28.92s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_wp_output_attempts::test_frozen_bindings_keys_and_independent_outcomes",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_attempts::test_unknown_blocks_retry_and_new_channel_until_reconciled",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_attempts::test_cancelled_target_cannot_be_sent_and_does_not_confirm_another",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_attempts::test_denied_stale_and_work_transfer_do_not_authorise_final_output",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_destinations::test_resolve_uses_positional_placeholders_and_does_not_write",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_destinations::test_place_hostile_name_stays_inside_alias",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_destinations::test_manual_name_is_literal_and_sanitised",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_destinations::test_traversal_in_the_name_is_rejected[../%T]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_destinations::test_traversal_in_the_name_is_rejected[%A/../../etc]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_destinations::test_traversal_in_the_name_is_rejected[/var/ablage/%T]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_destinations::test_traversal_in_the_name_is_rejected[C:\\\\secret\\\\%A]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_destinations::test_traversal_in_the_name_is_rejected[..]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_destinations::test_client_path_is_rejected_even_when_it_looks_local",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_destinations::test_placeholder_values_cannot_escape_the_alias",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_destinations::test_unauthorized_stale_and_bad_names_write_nothing[kwargs0-profile_denied]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_destinations::test_unauthorized_stale_and_bad_names_write_nothing[kwargs1-profile_denied]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_destinations::test_unauthorized_stale_and_bad_names_write_nothing[kwargs2-action_denied]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_destinations::test_unauthorized_stale_and_bad_names_write_nothing[kwargs3-stale_version]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_destinations::test_unauthorized_stale_and_bad_names_write_nothing[kwargs4-stale_version]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_destinations::test_unauthorized_stale_and_bad_names_write_nothing[kwargs5-unknown_alias]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_destinations::test_unauthorized_stale_and_bad_names_write_nothing[kwargs6-unknown_policy]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_destinations::test_unauthorized_stale_and_bad_names_write_nothing[kwargs7-bad_filename]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_destinations::test_unauthorized_stale_and_bad_names_write_nothing[kwargs8-name_required]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_destinations::test_unauthorized_stale_and_bad_names_write_nothing[kwargs9-name_required]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_destinations::test_unauthorized_stale_and_bad_names_write_nothing[kwargs10-bad_actor]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_destinations::test_unauthorized_stale_and_bad_names_write_nothing[kwargs11-bad_actor]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_destinations::test_unauthorized_stale_and_bad_names_write_nothing[kwargs12-bad_content]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_destinations::test_stale_version_then_current_version_retries",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_destinations::test_fail_policy_keeps_the_first_bytes",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_destinations::test_version_policy_adds_the_next_free_name",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_destinations::test_unique_name_policy_suffixes_only_the_collision",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_destinations::test_missing_directory_is_visible_and_retry_creates",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_destinations::test_short_write_removes_the_partial_file",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_destinations::test_existing_symlink_is_not_followed",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_destinations::test_file_as_root_is_not_written",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_destinations::test_concurrent_fail_policy_keeps_one_complete_body",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_destinations::test_concurrent_version_policy_keeps_both_bodies",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_destinations::test_resolve_refusal_does_not_create_a_file",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_destinations::test_relative_alias_root_is_rejected",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_destinations::test_unsafe_unique_token_adds_no_file",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_destinations::test_version_cap_is_a_visible_collision",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_destinations::test_same_filename_in_two_aliases_does_not_collide",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_destinations::test_list_export_aliases_is_named_independent_and_profile_scoped",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_preferences::test_output_route_is_classified_for_the_signed_in_user",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_preferences::test_put_survives_a_new_app_and_stays_on_that_user",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_preferences::test_foreign_user_key_is_rejected_and_stale_if_match_does_not_write",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_preferences::test_missing_if_match_bad_format_and_auth_without_legacy_flag",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_preferences::test_kis_draft_is_stripped_and_never_returned",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_preferences::test_invalid_if_match_is_rejected_without_writing[unquoted]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_preferences::test_invalid_if_match_is_rejected_without_writing[partial-quote]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_preferences::test_invalid_if_match_is_rejected_without_writing[leading-zero]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_preferences::test_invalid_if_match_is_rejected_without_writing[non-ascii]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_output_preferences::test_invalid_if_match_is_rejected_without_writing[too-long]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_par_output_preferences_store::test_model_is_registered",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_par_output_preferences_store::test_old_account_gets_safe_defaults",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_par_output_preferences_store::test_stale_write_preserves_the_current_selection",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_par_output_preferences_store::test_second_session_reopens_the_saved_preferences",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_par_output_preferences_store::test_illegal_target_does_not_replace_the_selection",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_par_output_preferences_store::test_without_kis_delivery_keeps_named_non_kis_targets",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_par_output_preferences_store::test_corrupt_row_is_not_treated_as_the_default",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.browser.test_wfb_finish_dialog::test_finish_dialog[review-False]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.browser.test_wfb_finish_dialog::test_finish_dialog[correction-True]",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "826a86088b0cf88696d8ce26144125a7acb42f4e8daf166c7adc6e2d762fd099",
+    "junit_sha256": "f58cf4eaaf038d298bbdcbbd03c83c7ae9ae8623dc644492f153c35e64c59708"
+  },
+  "started_utc": "2026-12-06T15:13:47.348269+00:00",
+  "finished_utc": "2026-12-06T15:14:21.038251+00:00",
+  "scope": "BT-EXP-001 only, as far as the listed pytest nodes exercise it."
+}

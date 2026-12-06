@@ -243,6 +243,7 @@ const DEVICE_ERRORS = new Map([
     ['CONFLICT', 'Datei wurde bereits angefordert.'],
     ['NOT_FOUND', 'Datei nicht mehr verfügbar.'],
     ['FORBIDDEN', 'Datei darf so nicht gesendet werden.'],
+    ['INVALID', 'Vormerkung abgelehnt. Prüfen Sie Empfänger und Einstellungen.'],
 ]);
 
 /**

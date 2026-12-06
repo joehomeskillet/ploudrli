@@ -39,6 +39,24 @@ function defaultKey() {
     return globalThis.crypto.randomUUID();
 }
 
+/** Authorised playback path for a durable phrase (same route as resume events). */
+export function phraseAudioUrl(dictationId, phraseId) {
+    if (!dictationId || !phraseId) return null;
+    return LIVE + '/dictations/' + encodeURIComponent(dictationId)
+        + '/phrases/' + encodeURIComponent(phraseId) + '/audio';
+}
+
+function resolveAudioUrl(dictationId, event, fallback = null) {
+    if (!event || typeof event !== 'object') return fallback;
+    // Resume pages set audio_url explicitly: null means playback is not granted, never fall back.
+    if (Object.prototype.hasOwnProperty.call(event, 'audio_url')) {
+        return (typeof event.audio_url === 'string' && event.audio_url) ? event.audio_url : null;
+    }
+    // Save/stream receipts name phrase_id only; the author may play their own clip.
+    if (event.phrase_id) return phraseAudioUrl(dictationId, event.phrase_id);
+    return fallback;
+}
+
 /** Display fields for one phrase. Meaning never depends on colour alone. */
 export function phraseView(phrase) {
     const v = VIEW[phrase.state];
@@ -127,7 +145,8 @@ export function createLiveSessionController(options) {
                 const p = events.get(ev.event_id) || { sessionId: id, eventId: ev.event_id };
                 Object.assign(p, {
                     sequence: ev.sequence, generation: ev.generation, phraseId: ev.phrase_id,
-                    text: ev.text ?? p.text ?? '', audioUrl: ev.audio_url ?? null,
+                    text: ev.text ?? p.text ?? '',
+                    audioUrl: resolveAudioUrl(dictationId, ev, p.audioUrl ?? null),
                     state: 'server_saved', wire: null,
                 });
                 events.set(ev.event_id, p);
@@ -198,7 +217,8 @@ export function createLiveSessionController(options) {
                     || event.status !== 'server_saved' || typeof event.text !== 'string' || !event.text.trim()) return false;
             phrases.push({
                 sessionId, generation, sequence: event.sequence, eventId: event.event_id,
-                phraseId: event.phrase_id, text: event.text, audioUrl: event.audio_url ?? null,
+                phraseId: event.phrase_id, text: event.text,
+                audioUrl: resolveAudioUrl(dictationId, event),
                 state: 'server_saved', wire: null,
             });
             durableSequence = event.sequence;
@@ -254,6 +274,7 @@ export function createLiveSessionController(options) {
                 if (receiptMatches(p, res.data)) {
                     p.state = 'server_saved';
                     p.phraseId = res.data.phrase_id;
+                    p.audioUrl = resolveAudioUrl(dictationId, res.data, p.audioUrl ?? null);
                     p.wire = null;
                     durableSequence = Math.max(durableSequence, p.sequence);
                     if (status === 'live') note = '';

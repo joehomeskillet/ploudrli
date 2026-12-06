@@ -248,6 +248,19 @@ def _docx_text(data: bytes) -> str:
     return "".join(root.itertext())
 
 
+def _odt_parts(data: bytes) -> dict[str, bytes]:
+    with zipfile.ZipFile(BytesIO(data)) as archive:
+        names = archive.namelist()
+        assert names[:1] == ["mimetype"], names[:3]
+        assert archive.read("mimetype") == b"application/vnd.oasis.opendocument.text"
+        return {name: archive.read(name) for name in names}
+
+
+def _odt_text(data: bytes) -> str:
+    root = ElementTree.fromstring(_odt_parts(data)["content.xml"])
+    return "".join(root.itertext())
+
+
 def _spec(name: str) -> dict:
     path = ROOT / "clinic-spec" / name
     return json.loads(path.read_text(encoding="utf-8"))
@@ -355,7 +368,10 @@ def test_t_021_docx_and_clipboard_show_template_draft_context_and_version(author
     destination = output.get_by_label("Wohin soll die Datei?")
     expect(destination).to_be_visible()
     expect(destination.locator("option", has_text="Workflow-Ablage")).to_have_count(1)
-    expect(output.get_by_text("Ausgabe ans KIS nicht verfügbar.", exact=True)).to_be_visible()
+    # OSD-Q-05 (clinic-spec/planning/owner-scope-deviations.json, 2026-11-27): no KIS delivery,
+    # so the output view offers no KIS checkbox and no KIS notice.
+    expect(output.get_by_role("checkbox", name="KIS", exact=True)).to_have_count(0)
+    expect(output.get_by_text("Ausgabe ans KIS nicht verfügbar.", exact=True)).to_have_count(0)
     row = output.locator("[data-target=docx]")
     with page.expect_response(lambda r: r.url.endswith("/exports") and r.request.method == "POST") as exported:
         row.get_by_role("button", name="Ausgabe starten").click()
@@ -424,6 +440,42 @@ def test_wb_013_docx_export_evidence_leaves_wg_exp_004_and_bt_exp_004_open(autho
     assert gap["status"] == "open"
     catalog_tests = _spec("tests/acceptance.json")
     bench = next(item for item in catalog_tests["tests"] if item["id"] == "BT-EXP-004")
+    assert bench["status"] == "not_run"
+
+
+def test_bt_exp_005_web_odt_export_leaves_wg_exp_005_and_bt_exp_005_open(author_page, acc09):
+    """BT-EXP-005 Web / PAR-EXP-005: server-side ODT download only; WG-EXP-005 stays open and BT-EXP-005 stays not_run."""
+    page, base, db_path = author_page, acc09["base"], acc09["db"]
+    page.evaluate("window.showSaveFilePicker = undefined")
+    output = _open_output(page, base, RELEASED_ID)
+    row = output.locator("[data-target=odt]")
+    expect(row).to_be_visible()
+    expect(row.get_by_test_id("template-select-odt")).to_be_visible()
+    with page.expect_response(lambda r: r.url.endswith("/exports") and r.request.method == "POST") as exported:
+        row.get_by_role("button", name="Ausgabe starten").click()
+    assert exported.value.status == 201, exported.value.text()[:500]
+    job = exported.value.json()
+    assert job["status"] == "ready" and job["format"] == "odt"
+    assert job.get("local_save_proven") is not True
+    expect(output.get_by_text(DOWNLOAD_HINT, exact=True)).to_be_visible()
+    with page.expect_download() as downloaded:
+        row.get_by_role("link", name="Herunterladen").click()
+    payload = Path(downloaded.value.path()).read_bytes()
+    assert payload.startswith(b"PK")
+    text = _odt_text(payload)
+    assert RELEASED_TEXT in text and "ENTWURF" not in text
+    api = _export(page, base, RELEASED_ID, acc09["transcript"], "odt")
+    assert api.status == 201, api.text()[:500]
+    download = page.request.get(
+        f"{base}/api/clinic/v1/dictations/{RELEASED_ID}/exports/{api.json()['id']}/download")
+    assert download.ok
+    assert "mimetype" in _odt_parts(download.body())
+    assert _scalar(db_path, "SELECT COUNT(*) FROM clinic_delivery WHERE release_id = ?", (acc09["release"],)) == 0
+    gaps = _spec("planning/web-parity-gaps.json")
+    gap = next(item for item in gaps["gaps"] if item["id"] == "WG-EXP-005")
+    assert gap["status"] == "open"
+    catalog_tests = _spec("tests/acceptance.json")
+    bench = next(item for item in catalog_tests["tests"] if item["id"] == "BT-EXP-005")
     assert bench["status"] == "not_run"
 
 

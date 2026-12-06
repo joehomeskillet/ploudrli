@@ -81,7 +81,14 @@ export function createClipboardCopy(options) {
     const state = ref(view('idle'));
 
     function view(phase) {
-        const value = { phase, message: MESSAGES[phase], surface: surfaceFor(SURFACE[phase]), busy: phase === 'working' };
+        const surface = surfaceFor(SURFACE[phase]);
+        const value = {
+            phase,
+            message: MESSAGES[phase],
+            surface,
+            statusClass: `clinic-clipboard-status clinic-clipboard-status--${surface.status}`,
+            busy: phase === 'working',
+        };
         if (live) {
             value.retryFormat = prepareRetry?.format ?? null;
             value.canRetryReport = pending !== null;
@@ -200,6 +207,12 @@ export function createClipboardCopy(options) {
                     const data = { 'text/plain': new Blob([String(flavors['text/plain'] ?? '')], { type: 'text/plain' }) };
                     if (format === 'formatted') {
                         data['text/html'] = new Blob([String(flavors['text/html'] ?? '')], { type: 'text/html' });
+                        if (typeof flavors['text/rtf'] === 'string') {
+                            // Browsers that reject unknown flavours would fail the whole write.
+                            if (typeof Item.supports === 'function' && Item.supports('text/rtf')) {
+                                data['text/rtf'] = new Blob([flavors['text/rtf']], { type: 'text/rtf' });
+                            }
+                        }
                     }
                     await clip.write([new Item(data)]);
                 }
@@ -270,14 +283,13 @@ export const ClipboardCopy = {
             binding: props.binding,
             authorized: () => props.authorized,
         });
-        const styleOf = (s) => ({ background: s.background, color: s.color, borderColor: s.border });
-        return { copier, state: copier.state, labels: LABELS, styleOf };
+        return { copier, state: copier.state, labels: LABELS };
     },
     template: `
-        <div role="group" aria-label="Zwischenablage">
-            <button type="button" :disabled="state.busy" @click="copier.copy('plain')">{{ labels.plain }}</button>
-            <button type="button" :disabled="state.busy" @click="copier.copy('formatted')">{{ labels.formatted }}</button>
-            <button v-if="state.phase === 'unreported'" type="button" @click="copier.retryReport()">Erneut melden</button>
-            <p role="status" aria-live="polite" :style="styleOf(state.surface)">{{ state.message }}</p>
+        <div class="clinic-clipboard" role="group" aria-label="Zwischenablage">
+            <button type="button" class="button clinic-clipboard__action" :disabled="state.busy" @click="copier.copy('plain')">{{ labels.plain }}</button>
+            <button type="button" class="button clinic-clipboard__action" :disabled="state.busy" @click="copier.copy('formatted')">{{ labels.formatted }}</button>
+            <button v-if="state.phase === 'unreported'" type="button" class="button clinic-clipboard__action" @click="copier.retryReport()">Erneut melden</button>
+            <p role="status" aria-live="polite" class="clinic-clipboard__status" :class="state.statusClass" :data-status="state.surface.status">{{ state.message }}</p>
         </div>`,
 };

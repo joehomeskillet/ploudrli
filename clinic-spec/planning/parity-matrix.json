@@ -1234,7 +1234,8 @@
       "target_evidence": [
         "P-007 [Ledger: merged] f03f3e087, 450abebc3, 54de71a38: clinic(P-007): persist scoped clipboard claims and outcomes",
         "P-024 [Ledger: merged] dc197df8b: clinic(P-024): verify PAR model registration and additive upgrades",
-        "P-238 [Ledger: merged] e2f7d8953, 4b4fafe57, 1d2e74f5e: clinic(P-238): add released handoff from Live"
+        "P-238 [Ledger: merged] e2f7d8953, 4b4fafe57, 1d2e74f5e: clinic(P-238): add released handoff from Live",
+        "NS-19c – Bewusster Clipboard-/Dateitransfer aus Live nur nach Nutzeraktion. static/js/clinic/live-transfer-ui.js; tests/clinic/test_audit_live_transfer_browser.py. WG-LIVE-002 bleibt open."
       ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
@@ -1290,7 +1291,8 @@
       "reference_evidence": [],
       "target_evidence": [
         "P-159 [Ledger: merged] 534bfe0e4: clinic(P-159): page live phrase recovery and authorize playback",
-        "P-195 [Ledger: merged] 90bafb7b2: clinic(P-195): restore saved live dictation text and audio"
+        "P-195 [Ledger: merged] 90bafb7b2: clinic(P-195): restore saved live dictation text and audio",
+        "NS-19a: Phrase-Recovery-UI — Audio-URL nach Save, Browser-Test und Vitest (synthetisch)"
       ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
@@ -1298,7 +1300,7 @@
       "feasibility_is_implementation_proof": false,
       "scope_waived": false,
       "implementation_gaps": [
-        "bereits vorher partial"
+        "BT-LIVE-003 und Staging noch offen; Softwareteil UI/API nur synthetisch getestet"
       ]
     },
     {
@@ -1459,7 +1461,8 @@
       "reference_evidence": [],
       "target_evidence": [
         "P-248 [Ledger: merged] 930a82609, a7fc390a2, 676ebe974, 0003fb4fb, 5225762e7, 81b583772, 0ad71b637, 7bb9b1360, 1e44baab4, 41e0f9a7c, 58c434b26, 8eda3aa15, 057630ddb, 5b17bab10, 84d39a3d3, 8ebfb834e, 7c8c71e1f, 70916d3d2, 8c5afa80b, 8da740044, 89b960dbb, 09877be08, c13ea4f84, b602820e4, b8a30e740, d3bd4c918, dc840785e, 69cdb5ade, 7b08e657a, d623eef7f, 1daec8271, 99299f781, 50a352adb, 3d54196b9, f31d8da03, 44d0d4567, 47cab4dce, 4796f65fd, 7be656f0f, 10565f42b, 5fa7c1510, c56211c14, 37b3d2ca8, b25816cc9, b7158498c, 22f5ed374, 637155efb, 0fe9d3620, dcaa20f1b, 97c6c4e97, 4720b4e5c, 60fdbe0ce, 6ebae9614, f7e6aa114, 7e45f5b21, 78ef4c836, 4d52ff141, 037d3439c, 4fb0ad19e, aec3d4df4, a013df7ab, e9a390244, 8c9eaa2af, 81ba2d435, ad71c186c, 851fc8205, fc44172ae, 1ce2042fc, 55327b0f9, 8f25c6cfd, 216ccaa9d, daf97bab0, dba538a0e, 30a14af46, 0c904ae28, 4f251c1c9, 4f7deaaad, c38e7dbbc, 2e9c32ffe, 125778ffe, db7806399, 35bc2debc, cdd24bb7c, 0ee7884ab, 36b52904d, 0eef8f607, dfa7b2425, 6149bd0ec, 12231403a, da2af2f93, e690fb4de, 3e0592429, 3a75054eb, 99f147e20, b48956388, 92df45aa4, 805b9da65, 999aa427e, eb1e40f34, 96bf7973c, 05d4b31b7, 7896da6ad, d2a9f3bef, 5192c5609, ea60f1057, 52081a0ae, 6d2b02e88, e5953a1d4, 796e8f59e, e590a4093, 90c731ab1, 1eba7b8af, 812d53857, 8b6ff09a9, b0cb5d8c1, dabddf36a, 1f5a6d545, 2a3825d59, bc67457db, a428013cf, 263c830ac, 81aac637c, b97e4d435, 3899e4aac, bc18b45fe, f14801194, a73d0503c, c99b17725, 826013d75, f919d26d1, 9800d93a2, 1453ba9ee, d9f3c5634, c857c480b, 52cdd3ea7, d31a077cd, 915b77edd, 93d591809, f857f7e93, 4d93c9331, 5312f5e60, e380cce16, f64c8fd01, 5527687c9, 79f9fe476, 9da887750, 1a67095ca, 7165bded3, bbb625b7c, 7cbcb923d, 5f26d303f, dc91258c6, 438e5976c, 4f73950b4, 484bb3b97, 7e029512b, 3bd94cbd2, c7e87f00a, 1c1dd512e, 7f65485be, d2f4c9402, 34f8e97f7, 92e0910c6, 0b5a0c533, 125dc24a1, 3b4f4edb5, 6fab75311, 492c7b455, 721979756, 74191462a, 0e10c1363, 457835483, 4fbc121db, d23c27db2, 23ffc6ac4, 9677f1c8f, 5fa019b7b, 9b5718130, c5c7a2dee, ac1794f3c, 8b637033a, 0e26ed695, 702f9ac0c, 2c2c32cae, 0403cebe7, 024538bce, ee694cdf2, 93c305c8e, d18920af9, 76fd4862e, 3fd6b446d, 6c7b93c45, 7a5fdfaf9, 2644a6308, 90b516956, 9e6f69f71, 1d582a406, 81cb0509c, 0298e8604, add49758b, 45b17d3da, 956c1e3df, bb5bb08e3, 1ab90d3e7, 0f3e88e5a, 8cdc80523, f745ab5a6, eb52400a4, 7d7d589ff, 734812d47, 037db58c0, 905ebb520, 6caf5ec52, 1602acf39, 891bbda69, 8d49f9ce6, 14ec9aabb, f3b164aa5, 559ad4b64, 550e2bf7a, f73a422dc, e870e293a, f87775425, 961d9de81, ef1fbc18a, 03dfc2823, 01fcc1bb1, aba61c7ee, d217813de, 0390a7b9c, 6f315a3dc, fce6043a4, 9f7ce5ee9, d34be3d47, 97e19154a, 0ef1448a1, 0064474fb, b4eb21b2c, 4ba32cd24, eca3419c9, e69a8e225, 1f7239c47, 5e9a67e6b, 7cc1ec75f, fc2b3da56, 722610d10, 861a3a3fb, 37298d1d5, 164c3ee3f, a4de41dcb, 15c38996c, 38ffbf12d, fcd646166, eb6322984, a8164065c, b848b72e6, 0a8683e88, 31e78a63b, 9dc86fef9, 61dc610f8, 4aa127e7f, c59e9ae65, 18fb152ce, edd8337c6, ddc2e0fbe, e598c3749, 6e5dcfe5e, b3e7d9f87, 88590f4c7, 51b4a6492, 5b770dcd7, 6ce84e4de, 67b4155b4, fb1627481, 4fbdf23d5, 3fc2f693c, e71732375, 46258bd7f, 5048be33b, 919d7fca8, 27dd4759f, 465108a7b, ff120835e, 39b2596f0, 99cacf884, 6f26926ef, 9267df582, 5ebcb4dc7, 2353162c6, b4e4cdb7f, 5794c1dac, 335d0e600, bb5cb4a96, b8a70e55b, 3116acf68, 909381a04, 231780734, d29e8c734, 2ecd7953b, 8923be1f3, 8d834c7c7, 3da6ff41b, d66559737, cd3b502e7, 4d2cb4874, b5a8f0c7e, 1d6ca1a42, df248c27d, 52d974835, 5a7d40f62, f1807395d, d298ad2a1, 3470f801c, ac978360c, 26ee5cbdd, 6bf770ed3, 6e7ee1573, b1fbe61b5, e13014b4a, fedc33f34, e837c618f, 420a96307, a9bcb05d3, 08576c2e9, 8997e16a7, 738b74783, ba459a27b, 49d8b8605, a8168e034, e5a4e870b, a5afa595a, 41b3fff03, c23b029c6, 00fb0d4d3, 42e022692, 9096d7a70, 96055e2a6, e914940d6, 54bc25855, 314c10ea3, c8aaaa6be, 0148c4675, ac5f0d5e0, de6526967, 2eebb61d1, b28576072, c354e7223, 16cf2ad20, a581c3161, 756ffa81e, 2dab120a0, 3c46ef38b, 5e62c61d8, 071919869, 0b7dce1ca, 2cc273df5, b7e483d6f, b9a60c6d2, bbba68af1, 059bf88aa, 2fb9d2199, 69d56ea24, c281a3645, 1a7848837, 6e509b14f, 9c6c023ab, 44a1c604a, 714c6d229, cadff141d, 7ccef037a, 6910a300d, 22087269d, c41231d49, 72944a6d4, de4c4fa06, 85137acc1, 8f1152988, 1a7376bcd, d43622079, 81d3c42cb, f73666585, 72be3e337, 5120ee3c0, 4eadb3fdc, 1592c7846, 5a1d0d82a, bbe40dd62, 8e36b9845, 81bc90044, b2428e106, 73cd1175a, 08f1a48ae, d490360b5, 8e62cf078, 540866773, 4d698e1f9, 4f49f9180, 4d5e3d2a4, fce194494, 548fc1128, 1ddc6b521, 1dca80dce, a9a87f3b9, bd1b2ccb4, ddfb17aeb, 056a01c41, 6b51601a4, 17d80b118, 579c8d977, b87cf6f64, 81e9b82aa, b7928e94c, 664141e96, ee61d9333, 4724b7820, daf3e555b, accdeb39f, 4ec53678b, d19693d59, 0a49d2c0b, 1eaea9e7a, d95a10aa7, 89742aace, 70e26b74b, d49ee115c, 7e63129b1, 2709b3b85, 946157884, 9a7fff8d4, f728ac203, dd3fc8a1f, b8e9d312c, 1af76adf4, 1e7400ef7, 3d0b94c77, 83b3da417, 97b572791, 14dc2db10, 228f05a87, 00d6f7757, df1124c44, 17e3e91d5, d7910b1ca, 9c1d3a528, 9b1faee2d, 4544aa491, c5e601c43, c2a3e640d, 88a8e1324, a71d65253, a12d03ccf, 1eb39b153, 3889a371a, d4c118523, 268d53d89, b5ca950ae, 5b9e6a511, 1b0fa1c19, 84f3ff084, 81bbe81bf, 43ab2752a, 13da12866, c91fe1720, 71f23f182, 6b485dddc, f6638e6de, 58c6bea70, f6dded75e, 10356dd29, 4811b9f99, d1a93f68b, 4b31d1add, 32b2d568c, 9af3f0f61, edee2b503, 3dd3e7e6e, d674b3694, f6824955b, 6097d50d9, 6eb620702, 8dd6b7b75, a395adf77, 1bbfe643e, c87d3ac83, 349bd1098, 585fbfde0, d46dc5201, bfb545e48, 1666ad60b, 9cf7756fd, 94fedf830, 8c049b854, e6d72329b, 96ab3bad2, 17c1de14f, 7a72c9d52, a0ea96d61, 21efed0bb, 83a884d6d, fa23e93ca, 3eacd79ae, fd37c40c4, 4074c7971, dc5f3e078, 0fdd309d8, 93a543c61, bb760b9aa, 24451f9cf, 99f4e0bf8, 8c676eb11, 084a06c6a, 29f37897d, 2795c207a, f7077a019, 56b0784e2, d01af3380, 6b0d2c3bb, 466f9d25e, a5a0274fc, d8614e4a3, e0f56b93e, dd42d8b3f, 6a7f97d3f, 6257ef2af, 2472b6db8, a77a62707, 4c6d5db26, 3e03057f6, 48e698200, 12f3b6131, d79b06d7b, 0b61d6061, 7e0e9ad00, c33b04124, 39edb6563, a808fecb9, 1c264fcbf, 87997b410, 8f14db59e, 9c1c7c10a, 499a6b8f0, 82582f18a, fd20fd48d, 05c81fbd4, e40ef686b, dd3380a3d, 8c6bc0a35, 4384c364d, fef9628ca, b41acb861, a532b76fd, b421b790c, f21971f8a, 6aad60e3b, 7b990cc2a, cf6037f88, 0def6cdf1, e1f89339b, f44bdca97, 70d3d379d, 32bac108d, f5e35b3ea, f36f29a63, 066984193, f9a91c201, e1627f964, 9e5982812, bdda182cd, 559b38128, 3a26be00f, 2111449a7, a0af98fc6, 1d931c753, 4255e8a47, 820e320aa, 33cb0ed84, be9c1f209, ab018077d, e99fbf4e3, 5308e03c8, 42ab77b3a, e6da3e903, 6edb59ba0, a4c1aeb84, 90ef70670, f49f5b1dd, 67becb260, 5cfc5a4ce, 89c28de02, b4bc6550c, 2b0673254, e82202e74, c2b8c9d29, eeb1be453, ef43a54d4, bdd0194c7, 09afd3fa3, 520eb1543, 4ed5675bf, af3ec1af6, aad7c8d94, fd0b32502, 955ff8164, 4fcb2e589, f36f727b1, beca123d1, 1d378189d, b944fc4da, d48d5a093, f4470a0a3, be209503b, 63d2f6833, b97bd0f5a, 095d63a2c, a3b4db875, 4175ed29f, c5d3ec2ab, e63107cfb, 3f3bb41ca, a5aa02d4d, 32eaf8fd9, 84a8ba8cb, 9790ca406, 5e89fc10a, 8936d5098, bca2abd5d, 67c5505a1, c92c8f3ae, 65257ca8d, 3f1001982, dfef8654e, c8dda438e, 9d0465e66, 96326e9f8, dd8fc11f1, 2acae6bfb, d62511445, b28a7d7cf, 3ac276332, 2b7d01842, 4a036cb12, b007a614b, 4afab07f8, 2e635092a, 5e709d7c3, e8cb48da3, 9f20516f0, 463047e2b, 6818052ac, df1fc7263, e44199013, b9527282d, e8ec377f6, e470d8557, 32e887134, 5de88f037, 5daa6963e, f423b785c, 560f26362, 28c52dcf8, 0dd44f1ef, e86a7ab14, 4135f0749, ebc4b14e8, 5419f7b9c, 25b51e539, 17e790b14, 9dde885f4, dacaad700, 3b5ccdc18, 647358d38, 40135e131, 2d7116a9d, 11945bcc0, 7906514b7, f0fd2de02, 7bc46baed, e3e622542, bfe91cdf1, 5dc173272, 70ce3a300, df7cebecf, a6c442f5c, efb8d9ff3, 506155147, 6975be4ab, 32e96846e, fba4273ca, d965aaff7, d8cdcede3, d892f0c5b, 6fd01165b, b243cf8a9, 2d82a6d45, 6927e70e2, 5bc10b123, a48ea6c5b, 8f2c2895a, 4096c438d, 78d712332, c7fc75cbe, 636199c2d, a35c2bd52, ed3c75fd2, a359b6ed7, 3c5714fba, 5fa76e003, e0a5cb913, 426aff8a8, a619800ef, 94b2dcea9, 2e6937232, 0db20eff9, 2e118584f, a7530a5b0, 7280e5b21, 90bafb7b2, da324cc0a, a72e7350f, c9fa4f145, 0ab698a7d, 6e1bc2d67, 534bfe0e4, b807558dc, aa50e6b2b, 6628c2a29, 7d53287ea, 6e513f0d1, e0be0fe6a, 1aa8c46ab, 5508c5a21, e33e1cbfc, 444312b7c, 54a85b633, 4b46bf159, 5ad7e07fa, 500b9b369, ad50433b6, 9106f1383, a87cd82f2, 405ce6eb4, 61bee43d8, b6f818897, 89e8a67f9, fa8171bf4, e52ae4d07, 0a522eecc, c83aa671a, 0f6c28b20, 448fbcb7c, c7d1988eb, dba9754eb, 9e8a6985c, a74886288, d3ef86233, 6d1edef68, 7b1210d6f, 3dd84e0e2, 8c9928b51, 2e2edd61a, 9e1d4277a, a845a10a5, 30e2520b4, 913fd83c6, 7822a8cb2, 904409911, 8f8efa46b, 00bf65e6f, 38aaa7001, 7b974644b, e6d3521fa, 419db0068, e6b447a27, a32937832, dcd2e12b0, 7b5da60ce, 5cea5c72a, 769614325, 65d7c13b0, 81fa3994a, b97bc2e14, f4555edf2, c540aea48, 320dc2fec, eb3c55348, 5687226e0, 32af09165, 315733a93, 02cf69b16, b8324c5d9, f33d2d4d8, 2e89753db, 5c23f45fb, ec4ab2c38, f04951f04, 183fa57c4, c71ee69fd, ad23f7024, 952ac9aa2, 8b5638a71, e93710d91, 8ad1b7d93, d888b26de, c5ec909d6, d13fbccf9, 4da379410, c2dccfee5, b64cdf48b, c02984a14, 0e158f201, 85a5422cd, 12d1c3ced, 1e1890d56, f0f34387a, 731924797, 1da07f456, 3642228a3, 30ac57b58, 5e46c56da, 809afc606, 0a873fb54, f7aa03bad, e6bfc9896, 3e9d9da70, 031511012, 8c85461f4, 889ff8df6: Merge pull request #56",
-        "WG-WP-01 – Webbindung im Browser. tests/clinic/test_audit_live_binding_browser.py::test_web_binding_keeps_audio_in_a_while_b_has_focus prüft in Headless-Chromium, dass bei aktivem Tab B nur Entwurf A den synthetischen Audioclip und Text erhält. Alt+Shift+L löst A im aktiven Tab. B lässt sich binden. Nach erneuter Bindung von A gibt dessen Schliessen die Bindung frei."
+        "WG-WP-01 – Webbindung im Browser. tests/clinic/test_audit_live_binding_browser.py::test_web_binding_keeps_audio_in_a_while_b_has_focus prüft in Headless-Chromium, dass bei aktivem Tab B nur Entwurf A den synthetischen Audioclip und Text erhält. Alt+Shift+L löst A im aktiven Tab. B lässt sich binden. Nach erneuter Bindung von A gibt dessen Schliessen die Bindung frei.",
+        "NS-19b – Bindungszustand sichtbar, Webgrenze benannt (kein Fremdfenster). live-binding-ui.js Token-CSS; evidence/acceptance/BT-LIVE-006-2026-12-06.json. WG-LIVE-006 bleibt open."
       ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
@@ -1513,7 +1516,8 @@
       "implementation_status": "partial",
       "reference_evidence": [],
       "target_evidence": [
-        "P-253 [Ledger: merged] d893df528, c7c857869: clinic(P-253): bind live drafts and pin web recording controls"
+        "P-253 [Ledger: merged] d893df528, c7c857869: clinic(P-253): bind live drafts and pin web recording controls",
+        "NS-19b – Schwebendes Browserfenster und Automatik ohne OS-Fensteranspruch. static/js/clinic/live-float-ui.js + live-binding-ui.js; tests/clinic/browser/test_wg_live_float.py und test_audit_live_binding_browser.py. WG-LIVE-007 bleibt open."
       ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
@@ -1936,7 +1940,8 @@
       "reference_evidence": [],
       "target_evidence": [
         "P-018 [Ledger: merged] 46e0c0b16: clinic(P-018): partition clinic route catalogs with parity checks",
-        "P-095 [Ledger: merged] c9485cf4d: clinic(P-095): decode AMR-NB and AMR-WB from magic bytes"
+        "P-095 [Ledger: merged] c9485cf4d: clinic(P-095): decode AMR-NB and AMR-WB from magic bytes",
+        "NS-19s: Web-Mehrfachimport WAV/DSS/DS2/AMR mit Magic-Byte-Prüfung, erhaltenen Dateinamen und Dokumentablehnung (OSD-Q-13); tests/clinic/test_bt_imp_007_audio_webimport.py"
       ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
@@ -1951,8 +1956,8 @@
         ]
       },
       "implementation_gaps": [
-        "nicht umgesetzte Pakete: P-082 (nicht im Ledger: nie dispatcht oder verworfen), P-127 (Ledger merged, aber kein Commit in der Integrationshistorie; SA-04 hat die Dokumentaufnahme entfernt), P-182 (nicht im Ledger: nie dispatcht oder verworfen), P-198 (nicht im Ledger: nie dispatcht oder verworfen), P-225 (nicht im Ledger: nie dispatcht oder verworfen)",
-        "Owner-Abweichung OSD-Q-13 (REG-01)"
+        "Dokumentteil gestrichen (OSD-Q-13 / REG-01): P-082, P-182, P-198, P-225 und entfernte Dokumentaufnahme P-127",
+        "Owner-Abweichung OSD-Q-13 (REG-01); Audio-Mehrfachimport Webteil vorhanden"
       ]
     },
     {
@@ -3078,7 +3083,8 @@
       "reference_evidence": [],
       "target_evidence": [
         "P-145: tests/clinic/test_cor_backstep_browser.py (lokaler Chromium-Test mit synthetischem Audio für zeitbasierten Rücksprung)",
-        "P-145 [Ledger: merged] bcb96d773: clinic(P-145): configure correction playback backstep"
+        "P-145 [Ledger: merged] bcb96d773: clinic(P-145): configure correction playback backstep",
+        "NS-17b: tests/clinic/test_cor_backstep_browser.py + test_correction_modes.py (Wort-Rücksprung nur mit belegten Ankern; evidence/acceptance/BT-COR-005-2026-12-06.json, Status not_run wegen lab_gap/Originalorakel)"
       ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
@@ -3086,7 +3092,7 @@
       "feasibility_is_implementation_proof": false,
       "scope_waived": false,
       "implementation_gaps": [
-        "bereits vorher partial"
+        "bereits vorher partial; physisches Pedal und Referenzlabor offen (NS-17f/NS-05)"
       ]
     },
     {

@@ -279,7 +279,10 @@ Aus Live kann die freigegebene Textfassung ausdrücklich kopiert oder als Datei 
 Die Aufnahmekarte kann den berechtigten Arbeitslisteneintrag per Tastatur öffnen und fokussieren. Die Arbeitsliste prüft den aktuellen Zugriff erneut. Beim Wechsel zur normalen Liste bleiben Filter, Suche, Seite und Mehrfachauswahl erhalten. Staging und Persona-Panel folgen nach Integration.
 
 ## P-159 – Recovery-API für PAR-LIVE-003
-Die Klinik-API liefert bestätigte Phrasen seitenweise mit separatem Cursor, gebundenem Text und autorisiertem WAV-Abruf. Beendete Sitzungen sind lesbar, ohne ihren Sprecherlock zu reaktivieren. Synthetische HTTP-/DB-Tests decken 121 Phrasen und Wiedergabe per Range-Request ab. UI-Anschluss, Staging und der unveränderte BT-LIVE-003 stehen noch aus.
+Die Klinik-API liefert bestätigte Phrasen seitenweise mit separatem Cursor, gebundenem Text und autorisiertem WAV-Abruf. Beendete Sitzungen sind lesbar, ohne ihren Sprecherlock zu reaktivieren. Synthetische HTTP-/DB-Tests decken 121 Phrasen und Wiedergabe per Range-Request ab. UI-Anschluss folgt in P-195 / NS-19a. Staging und der unveränderte BT-LIVE-003 stehen noch aus.
+
+## NS-19a – Phrase-Recovery-UI (PAR-LIVE-003 Rest)
+Die Live-Ansicht lädt nach Neustart bestätigte Phrasen und Originalaudio über die bestehende Resume-API. Ein benannter Entwurf ohne Sprecherbindung lädt weiterhin erst nach der Bindung; das Lesen ohne Bindung bleibt offen, weil es bestehende Bindungs-Browsertests bricht. Nach dem Speichern einer Phrase steht die Wiedergabe-URL sofort bereit. Der Browser-Test `test_audit_live_recovery_browser.py` und die Vitest-Fälle prüfen dies mit synthetischen Daten; ein verweigertes `audio_url: null` bleibt ohne Wiedergabe. Staging und der unveränderte BT-LIVE-003 bleiben ausstehend.
 
 ## Ursprünglicher Paketstand
 ## Tatsächlich erledigt in dieser Lieferung
@@ -299,7 +302,7 @@ Die Importansicht zeigt die Löschfreigabe pro Quelle (standardmässig aus) und 
 Bestehenden Fortschritt nicht durch diese Anfangsnotiz löschen; versioniert zusammenführen und bereits belegte Tests mit realen Artefakten übernehmen.
 
 ## P-145 – PAR-COR-005
-Zeitbasierter Rücksprung im Schreibplatz (Standard 2 s, 0 s ohne Rücksprung) lokal in Chromium mit synthetischem Audio geprüft: Tipp-Pause, Weiterlaufmodus, manuelle Pause/Neustart und Tastaturemulation der Pedalsteuerung. Referenzvergleich, Wortzahl-Rücksprung und physisches Pedal bleiben `not_run`.
+Zeitbasierter Rücksprung im Schreibplatz (Standard 2 s, 0 s ohne Rücksprung) lokal in Chromium mit synthetischem Audio geprüft: Tipp-Pause, Weiterlaufmodus, manuelle Pause/Neustart und Tastaturemulation der Pedalsteuerung. NS-17b: Wortzahl-Rücksprung nur bei belegten Wortankern (Lücke ohne Seek/Schätzung; Sekunden bleibt Alternative) in Unit- und Chromium-Tests belegt (`evidence/acceptance/BT-COR-005-2026-12-06.json`). Referenzlabor und physisches Pedal bleiben `not_run`.
 
 ## RT-03 – Aufnahmevorlagen vor dem Start
 

@@ -17,9 +17,11 @@ dictation to the logged-in author and the author's pool, and adds the work-list 
   Meeting and patient conversation templates always schedule recognition.
   The opt-out is marked ``:asr=off`` in ``origin_ref``, before the time label. A missing
   or unknown value stays on, so an old upload request still queues a transcript job.
-* Handover (not reached by the single hook): multi-file join uploads, server-side recorder
-  sessions (``/upload/session/<sid>/finalize``) and share_target create no dictation; a cancel
-  after the request finished (``upload_cancel.cancel_upload``) leaves the bound dictation.
+* Handover (not reached by the single hook): multi-file audio import uses
+  ``routes_batch_import`` / ``batch_ingest`` (PAR-IMP-007 Audio: WAV/DSS/DS2/AMR, no documents);
+  server-side recorder sessions (``/upload/session/<sid>/finalize``) and share_target create no
+  dictation; a cancel after the request finished (``upload_cancel.cancel_upload``) leaves the
+  bound dictation.
 * Failure: the half-made upload recording is removed and a visible error is returned. The
   stored original file stays under its key, so a retry reuses it (no orphan row).
 

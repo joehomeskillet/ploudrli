@@ -574,47 +574,8 @@ export function useUI(state, utils, processedTranscription) {
     };
 
     const initializeSummaryMarkdownEditor = () => {
-        if (!summaryMarkdownEditor.value) return;
-
-        try {
-            summaryMarkdownEditorInstance.value = new EasyMDE({
-                onToggleFullScreen: syncEditorFullscreen,
-                element: summaryMarkdownEditor.value,
-                spellChecker: false,
-                // The vendored bundle otherwise injects a Font Awesome stylesheet
-                // from an external CDN, which the app's CSP blocks (console error
-                // on every editor mount). Icons come from the locally served FA.
-                autoDownloadFontAwesome: false,
-                autofocus: true,
-                placeholder: t('form.enterSummaryMarkdown'),
-                initialValue: selectedRecording.value?.summary || '',
-                status: false,
-                toolbar: [
-                    "bold", "italic", "heading", "|",
-                    "quote", "unordered-list", "ordered-list", "|",
-                    "link", "image", "|",
-                    "preview", "side-by-side", "fullscreen"
-                ],
-                previewClass: ["editor-preview", "notes-preview"],
-                theme: isDarkMode.value ? "dark" : "light"
-            });
-
-            // CodeMirror's hidden input is the editor's only text field: name it
-            summaryMarkdownEditorInstance.value.codemirror.getInputField().setAttribute('aria-label', t('summary.editSummary'));
-
-            // Add auto-save functionality
-            summaryMarkdownEditorInstance.value.codemirror.on('change', () => {
-                if (autoSaveTimer.value) {
-                    clearTimeout(autoSaveTimer.value);
-                }
-                autoSaveTimer.value = setTimeout(() => {
-                    autoSaveSummary();
-                }, autoSaveDelay);
-            });
-        } catch (error) {
-            console.error('Failed to initialize summary markdown editor:', error);
-            editingSummary.value = true;
-        }
+        // EasyMDE removed: Speakr summary edit UI is unreachable in Ploudrli.
+        if (!summaryMarkdownEditor.value || typeof EasyMDE === 'undefined') return;
     };
 
     const autoSaveSummary = async () => {
@@ -696,48 +657,8 @@ export function useUI(state, utils, processedTranscription) {
     };
 
     const initializeMarkdownEditor = () => {
-        if (!notesMarkdownEditor.value) return;
-
-        try {
-            markdownEditorInstance.value = new EasyMDE({
-                onToggleFullScreen: syncEditorFullscreen,
-                element: notesMarkdownEditor.value,
-                spellChecker: false,
-                // The vendored bundle otherwise injects a Font Awesome stylesheet
-                // from an external CDN, which the app's CSP blocks (console error
-                // on every editor mount). Icons come from the locally served FA.
-                autoDownloadFontAwesome: false,
-                autofocus: true,
-                placeholder: t('form.enterNotesMarkdown'),
-                initialValue: selectedRecording.value?.notes || '',
-                status: false,
-                toolbar: [
-                    "bold", "italic", "heading", "|",
-                    "quote", "unordered-list", "ordered-list", "|",
-                    "link", "image", "|",
-                    "preview", "side-by-side", "fullscreen"
-                ],
-                previewClass: ["editor-preview", "notes-preview"],
-                theme: isDarkMode.value ? "dark" : "light"
-            });
-
-            // CodeMirror's hidden input is the editor's only text field: name it
-            markdownEditorInstance.value.codemirror.getInputField().setAttribute('aria-label', t('notes.editNotes'));
-
-            // Add auto-save functionality
-            markdownEditorInstance.value.codemirror.on('change', () => {
-                if (autoSaveTimer.value) {
-                    clearTimeout(autoSaveTimer.value);
-                }
-                autoSaveTimer.value = setTimeout(() => {
-                    autoSaveNotes();
-                }, autoSaveDelay);
-            });
-        } catch (error) {
-            console.error('Failed to initialize markdown editor:', error);
-            // Fallback to regular textarea editing
-            editingNotes.value = true;
-        }
+        // EasyMDE removed: Speakr notes edit UI is unreachable in Ploudrli.
+        if (!notesMarkdownEditor.value || typeof EasyMDE === 'undefined') return;
     };
 
     const autoSaveNotes = async () => {
@@ -1936,51 +1857,13 @@ export function useUI(state, utils, processedTranscription) {
         });
     };
 
-    // Initialize recording notes markdown editor
+    // Recording-notes EasyMDE removed with Speakr editor ballast.
     const initializeRecordingNotesEditor = () => {
-        if (!recordingNotesEditor.value) return;
-
-        // Destroy existing instance if any
+        if (!recordingNotesEditor.value || typeof EasyMDE === 'undefined') return;
         if (recordingMarkdownEditorInstance.value) {
             recordingMarkdownEditorInstance.value.toTextArea();
             syncEditorFullscreen();
             recordingMarkdownEditorInstance.value = null;
-        }
-
-        try {
-            recordingMarkdownEditorInstance.value = new EasyMDE({
-                onToggleFullScreen: syncEditorFullscreen,
-                element: recordingNotesEditor.value,
-                spellChecker: false,
-                // The vendored bundle otherwise injects a Font Awesome stylesheet
-                // from an external CDN, which the app's CSP blocks (console error
-                // on every editor mount). Icons come from the locally served FA.
-                autoDownloadFontAwesome: false,
-                autofocus: false,
-                // Use the same placeholder key as the plain textarea so the
-                // wording is consistent ("Type your notes in Markdown format…").
-                placeholder: t('form.notesPlaceholder'),
-                initialValue: recordingNotes.value || '',
-                status: false,
-                toolbar: [
-                    "bold", "italic", "heading", "|",
-                    "quote", "unordered-list", "ordered-list", "|",
-                    "link", "|",
-                    "preview", "side-by-side", "fullscreen"
-                ],
-                previewClass: ["editor-preview", "notes-preview"],
-                theme: isDarkMode.value ? "dark" : "light"
-            });
-
-            // CodeMirror's hidden input is the editor's only text field: name it
-            recordingMarkdownEditorInstance.value.codemirror.getInputField().setAttribute('aria-label', t('notes.editNotes'));
-
-            // Sync changes back to recordingNotes
-            recordingMarkdownEditorInstance.value.codemirror.on('change', () => {
-                recordingNotes.value = recordingMarkdownEditorInstance.value.value();
-            });
-        } catch (error) {
-            console.error('Failed to initialize recording notes markdown editor:', error);
         }
     };
 

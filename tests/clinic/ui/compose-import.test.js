@@ -220,6 +220,7 @@ describe('import view composition', () => {
         } });
         expect(c.state.deviceResults).toEqual({ a: 'Zur Übernahme vorgemerkt.', b: 'Datei nicht mehr verfügbar.' });
         expect(c.state.selectedSnapshots).toEqual(['b']);
+        expect(c.state.deviceNotice).toBe('1 von 2 zur Übernahme vorgemerkt.');
         expect(calls(client, ENDPOINTS.intents)).toHaveLength(2);
     });
 

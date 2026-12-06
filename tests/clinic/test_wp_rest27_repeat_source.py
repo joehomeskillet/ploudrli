@@ -57,7 +57,9 @@ def test_both_ingress_aliases_require_current_lease(prepared, target):
     dictation, source, _ = prepared
     client, body = _client(dictation, source)
     rid = dictation.recording_id if target == 'anchor' else source.id
-    assert _post(client, rid, {}).status_code == 400
+    missing = _post(client, rid, {})
+    assert missing.status_code == 400
+    assert missing.json['code'] == 'invalid_lease_generation'
     assert _post(client, rid, {'lease_generation': body['lease_generation'] + 1}).status_code == 409
     assert ProcessingJob.query.filter_by(job_type='reprocess_transcription').count() == 0
 

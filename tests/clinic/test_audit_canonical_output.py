@@ -164,7 +164,12 @@ def test_export_downloads_open_in_chromium(output_case, worker_for, world, tmp_p
                 if kind == 'html':
                     assert losses == '[]'
                 else:
-                    assert all(f'"{loss}"' in losses for loss in ('heading', 'font', 'text_align', 'line_spacing', 'graphic'))
+                    assert all(f'"{loss}"' in losses for loss in ('heading', 'font', 'text_align', 'line_spacing'))
+                    # PAR-EXP-003 (clinic-spec/planning/requirements.json): RTF behält die Grafik als PNG,
+                    # nur TXT verliert sie. Die RTF-Datei selbst enthält den PNG-Block.
+                    assert ('"graphic"' in losses) == (kind == 'txt')
+                    if kind == 'rtf':
+                        assert b'\\pngblip' in page.request.get(f'{url}?format=rtf').body()
             for kind in ('html', 'txt'):
                 page.evaluate('href => document.body.innerHTML = `<a href="${href}">Download</a>`',
                               f'{url}?format={kind}')

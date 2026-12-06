@@ -6,6 +6,7 @@
 // (the API client keeps only the status of a refusal, not its line number).
 import { createClinicApiClient } from './api-client.js';
 import { confirmDialog } from '../modules/utils/dialogs.js';
+import { AdminListState } from './admin-list.js';
 import { MarkdownEditor, TEMPLATE_TOOLS } from './markdown-toolbar-ui.js';
 
 export const PATH = '/admin/recording-templates';
@@ -226,7 +227,7 @@ export function changedText(row) {
 
 export default {
     name: 'ClinicRecordingTemplates',
-    components: { TemplatePreview, MarkdownEditor },
+    components: { TemplatePreview, MarkdownEditor, AdminListState },
     props: { client: { type: Object, default: null }, ask: { type: Function, default: confirmDialog } },
     setup(props) {
         const { ref, computed, nextTick, onMounted, onBeforeUnmount } = globalThis.Vue;
@@ -238,6 +239,7 @@ export default {
         const busy = ref(false);
         const loaded = ref(false);
         const loadError = ref('');
+        const loadState = ref('');
         const error = ref('');
         const conflict = ref(false);
         const saved = ref('');
@@ -284,11 +286,14 @@ export default {
         async function load() {
             busy.value = true;
             loadError.value = '';
+            loadState.value = '';
             try {
                 const res = await client.request(PATH);
                 if (res.outcome === 'cancelled') return;
                 if (res.outcome !== 'ok') {
-                    loadError.value = res.status === 403 || res.status === 401
+                    const denied = res.status === 403 || res.status === 401;
+                    loadState.value = denied ? 'denied' : 'error';
+                    loadError.value = denied
                         ? 'Sie haben keinen Zugriff auf die Diktatvorlagen.'
                         : 'Die Diktatvorlagen konnten nicht geladen werden.';
                     return;
@@ -500,7 +505,7 @@ export default {
             }
             if (!props.client) client.switchContext({ accountId: 'leave' });
         });
-        return { items, loaded, letterheads, selectedType, selected, draft, busy, loadError, error, conflict, saved, versions, viewing,
+        return { items, loaded, letterheads, selectedType, selected, draft, busy, loadError, loadState, error, conflict, saved, versions, viewing,
             dirty, check, viewingCheck, privacyMissing, letterheadChoices, letterheadName, changedText, when, PRIVACY_HINT,
             summaryText, summaryBlank, MAX_CHARS, TEMPLATE_TOOLS, edit, editSummary, restoreSummary, pickLetterhead, choose, reload,
             agentKnown, pane, part, agentDefault, agentCurrent, agentDraft, agentInput, agentDirty, agentBusy, agentError, agentSaved, saveAgent,
@@ -512,14 +517,13 @@ export default {
         <h1 id="rt-title">Diktatvorlagen</h1>
         <p class="subline">Für jede Aufnahmeart gibt es eine Vorlage für das Dokument und eine für die Zusammenfassung. Beim Speichern entsteht eine neue Version; frühere Versionen bleiben erhalten.</p>
     </div></header>
-    <p v-if="busy && !items.length" role="status" class="note">Diktatvorlagen werden geladen …</p>
-    <div v-if="loadError" class="note warning" role="alert">
-        <span v-text="loadError"></span>
-        <button type="button" class="!min-h-12" :disabled="busy" @click="reload">Neu laden</button>
-    </div>
-    <div v-if="agentKnown && !loadError" class="rt-parts" role="tablist" aria-label="Was Sie bearbeiten">
-        <button type="button" class="rt-part" role="tab" :aria-selected="pane === 'types' ? 'true' : 'false'" @click="pane = 'types'">Aufnahmearten</button>
-        <button type="button" class="rt-part" role="tab" data-testid="rt-pane-agent" :aria-selected="pane === 'agent' ? 'true' : 'false'" @click="pane = 'agent'">Globale Anweisung</button>
+    <admin-list-state v-if="busy && !items.length && !loadError" state="loading" text="Diktatvorlagen werden geladen …"></admin-list-state>
+    <admin-list-state v-if="loadState" :state="loadState" :text="loadError" data-testid="rt-load-error">
+        <button v-if="loadState === 'error'" type="button" class="btn btn--ghost" :disabled="busy" @click="reload">Erneut laden</button>
+    </admin-list-state>
+    <div v-if="agentKnown && !loadError" class="tabs" role="tablist" aria-label="Was Sie bearbeiten">
+        <button type="button" class="tab" role="tab" :aria-selected="pane === 'types' ? 'true' : 'false'" @click="pane = 'types'">Aufnahmearten</button>
+        <button type="button" class="tab" role="tab" data-testid="rt-pane-agent" :aria-selected="pane === 'agent' ? 'true' : 'false'" @click="pane = 'agent'">Globale Anweisung</button>
     </div>
     <section v-if="agentKnown && !loadError" :hidden="pane !== 'agent'" class="cadm-card cadm-card--zones cadm-card--form" aria-labelledby="rt-agent-title" data-testid="rt-agent">
         <header class="cadm-card__head"><h2 id="rt-agent-title" class="cadm-card__title">Globale Anweisung</h2></header>
@@ -543,19 +547,16 @@ export default {
             </div></div>
         </form>
     </section>
-    <p v-if="loaded && !items.length && !loadError" class="note" role="status" data-testid="rt-empty">
-        Es sind keine Aufnahmearten eingerichtet. Bitte die technische Betreuung informieren.
-    </p>
+    <admin-list-state v-if="loaded && !items.length && !loadError" state="empty" icon="empty" title="Keine Aufnahmearten"
+        text="Es sind keine Aufnahmearten eingerichtet. Bitte die technische Betreuung informieren." data-testid="rt-empty"></admin-list-state>
     <template v-if="items.length">
       <div :hidden="agentKnown && pane !== 'types'">
-        <div class="rt-types" role="tablist" aria-label="Aufnahmearten">
-            <button v-for="row in items" :key="row.recording_type" type="button" class="rt-type" role="tab"
+        <div class="tabs rt-types" role="tablist" aria-label="Aufnahmearten">
+            <button v-for="row in items" :key="row.recording_type" type="button" class="tab rt-type" role="tab"
                 :aria-pressed="row.recording_type === selectedType ? 'true' : 'false'"
                 :aria-selected="row.recording_type === selectedType ? 'true' : 'false'"
-                :data-testid="'rt-type-' + row.recording_type" @click="choose(row)">
-                <strong v-text="row.label"></strong>
-                <span class="hint" v-text="'Version ' + row.version + ' · ' + changedText(row)"></span>
-            </button>
+                :data-testid="'rt-type-' + row.recording_type" @click="choose(row)"
+                v-text="row.label"></button>
         </div>
         <div class="rt-type-pick">
             <label for="rt-type-select">Aufnahmeart</label>
@@ -574,10 +575,10 @@ export default {
                 Der Hinweis «{{ PRIVACY_HINT }}» fehlt. Bitte diese Zeile wieder an den Anfang setzen:
                 <strong>&gt; Nur für Sie sichtbar. {{ PRIVACY_HINT }}.</strong>
             </p>
-            <div class="rt-parts" role="tablist" aria-label="Entwurf dieser Aufnahmeart">
-                <button type="button" class="rt-part" role="tab" data-testid="rt-pane-document"
+            <div class="tabs" role="tablist" aria-label="Entwurf dieser Aufnahmeart">
+                <button type="button" class="tab" role="tab" data-testid="rt-pane-document"
                     :aria-selected="part === 'document' ? 'true' : 'false'" @click="part = 'document'">Dokument</button>
-                <button type="button" class="rt-part" role="tab" data-testid="rt-pane-summary"
+                <button type="button" class="tab" role="tab" data-testid="rt-pane-summary"
                     :aria-selected="part === 'summary' ? 'true' : 'false'" @click="part = 'summary'">Zusammenfassung</button>
             </div>
             <div :hidden="part !== 'document'" class="grid grid-cols-1 gap-5 lg:grid-cols-2">
@@ -618,7 +619,7 @@ export default {
             </div>
             <div v-if="error" class="note warning" role="alert" data-testid="rt-error">
                 <span v-text="error"></span>
-                <button v-if="conflict" type="button" class="!min-h-12 ml-2" :disabled="busy" @click="reload">Neu laden</button>
+                <button v-if="conflict" type="button" class="btn btn--ghost !min-h-12 ml-2" :disabled="busy" @click="reload">Erneut laden</button>
             </div>
             </div>
             <div class="cadm-card__foot"><div class="cadm-card__actions">

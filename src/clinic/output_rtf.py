@@ -395,7 +395,12 @@ _RTF_START = re.compile(r"\{\\rtf1(?![A-Za-z0-9])")
 _RTF_WORD = re.compile(r"([a-zA-Z]+)(-?[0-9]+)? ?")
 _RTF_HEX = re.compile(r"[0-9a-fA-F]{2}")
 _RTF_FALLBACK = re.compile(r"\\(?:'[0-9a-fA-F]{2}|[^a-zA-Z'])|[^{}\\\r\n]")
-_RTF_METADATA = frozenset({"fonttbl", "colortbl", "stylesheet", "info", "generator"})
+# Picture destinations are skipped when extracting text so export self-checks
+# stay clean; untrusted imports still refuse them via _RTF_UNSAFE below.
+_RTF_METADATA = frozenset({
+    "fonttbl", "colortbl", "stylesheet", "info", "generator",
+    "pict", "shppict", "nonshppict",
+})
 _RTF_UNSAFE = frozenset({
     "bin", "pict", "shppict", "nonshppict",
     "field", "fldinst", "fldrslt", "filetbl", "file", "datafield", "datastore", "macro", "macros",

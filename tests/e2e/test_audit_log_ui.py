@@ -372,7 +372,7 @@ def test_filters_are_applied_on_the_server(admin):
     recording_id = next(row["id"] for row in recorded.json()["recordings"] if row["title"] == TITLES[0])
     admin.filter("recording_id", str(recording_id))
     assert admin.events == [] and admin.rows() == []
-    assert page.locator(f"{TAB} [data-audit-empty]").inner_text().strip() == de("auditLog.empty")
+    assert page.locator(f"{TAB} [data-audit-empty] .cadm-list-state__title").inner_text().strip() == de("auditLog.empty")
 
     clear = page.locator(f"{TAB} [data-audit-clear]")
     assert clear.is_visible()

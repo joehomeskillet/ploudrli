@@ -536,9 +536,11 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
                 _download_report(output_page, output, fmt, job, tmp_path)
 
             rtf = output.get_by_role('checkbox', name='Rich-Text-Dokument (RTF)')
+            # OSD-Q-05 (clinic-spec/planning/owner-scope-deviations.json, 2026-11-27): no KIS delivery,
+            # so the output view offers no KIS checkbox at all and nothing is persisted for it.
             kis = output.get_by_role('checkbox', name='KIS', exact=True)
+            expect(kis).to_have_count(0)
             rtf.check()
-            kis.check()
             with output_page.expect_response(lambda r: r.url.endswith('/preferences/output') and r.request.method == 'PUT') as saved:
                 output.get_by_role('button', name='Standardziele speichern').click()
             assert saved.value.status == 200, saved.value.text()
@@ -546,13 +548,13 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
             output_page.reload(wait_until='commit')
             output = _open_output(output_page, did)
             expect(rtf).to_be_checked()
-            expect(kis).to_be_checked()
+            expect(kis).to_have_count(0)
             with output_page.expect_response(lambda r: r.url.endswith('/exports') and r.request.method == 'POST') as rendered:
                 output.get_by_role('button', name='Ausgewählte ausgeben').click()
             assert rendered.value.request.post_data_json['format'] == 'rtf'
             assert (rendered.value.status, rendered.value.json()['status']) == (201, 'ready')
             expect(output.locator('[data-target=rtf] [role=status]')).to_have_text('Datei erzeugt')
-            expect(output.locator('[data-phase=unavailable]')).to_contain_text('KIS nicht verfügbar')
+            expect(output.locator('[data-phase=unavailable]')).to_have_count(0)
             with Session(engine) as session:
                 assert session.query(ProcessingJob).filter_by(recording_id=recording_id, job_type='clinic_output').count() == 0
                 assert session.query(ClinicDelivery).count() == 0

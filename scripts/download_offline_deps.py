@@ -27,10 +27,6 @@ DEPENDENCIES = {
             "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css",
             "8d321d88cb97fdedc3189506c25de9292c6e73a60ebaab496243346c6404480e",
         ),
-        "easymde.min.css": (
-            "https://cdn.jsdelivr.net/npm/easymde@2.21.0/dist/easymde.min.css",
-            "6eee36340432776d682e7372ec4a7eb29be4fdb3ffada32c0bfa5e31a5ef34a2",
-        ),
         "swagger-ui.css": (
             "https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/swagger-ui.css",
             "40170f0ee859d17f92131ba707329a88a070e4f66874d11365e9a77d232f6117",
@@ -44,10 +40,6 @@ DEPENDENCIES = {
         "marked.min.js": (
             "https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js",
             "3e7e7d7feb3e5d58cb6c804f68ab5c24cc7e5eb6270fd6e5cbb9124739217d0c",
-        ),
-        "easymde.min.js": (
-            "https://cdn.jsdelivr.net/npm/easymde@2.21.0/dist/easymde.min.js",
-            "2c06bddfd0c89176db08ccf9d42e2beaa9b4f1a4ff8fb2ec0bf1bed25ce08e05",
         ),
         "axios.min.js": (
             "https://cdn.jsdelivr.net/npm/axios@1.20.0/dist/axios.min.js",

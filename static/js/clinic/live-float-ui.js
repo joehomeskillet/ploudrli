@@ -25,6 +25,7 @@ export const TEXT = Object.freeze({
     title: 'Live-Diktat',
     unsupported: 'Dieser Browser kann kein schwebendes Fenster öffnen.',
     openFailed: 'Das schwebende Fenster konnte nicht geöffnet werden.',
+    scopeNote: 'Browserfenster dieser Seite. Keine Steuerung fremder Programme.',
     dictation: 'Diktat',
     boundPrefix: 'Gebunden: ',
     boundUncertainPrefix: 'Bindung nicht bestätigt: ',
@@ -808,6 +809,7 @@ export const LiveFloatControl = {
           data-testid="live-float-toggle" :aria-pressed="ui.isOpen" @click="toggle">
     {{ ui.isOpen ? TEXT.close : TEXT.open }}
   </button>
+  <p v-if="ui.supported" class="live-float-note" role="note" data-testid="live-float-scope">{{ TEXT.scopeNote }}</p>
   <p v-else class="live-float-note" role="note" data-testid="live-float-unsupported">{{ TEXT.unsupported }}</p>
   <p v-if="ui.error" class="live-float-error" role="alert" data-testid="live-float-error">{{ ui.error }}</p>
 </span>`,
