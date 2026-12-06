@@ -21,8 +21,8 @@
  * action and object filters is not available.
  */
 
+import { AdminListState } from './admin-list.js';
 import { AdminPageHeader } from './admin-shell.js';
-import { surfaceFor } from './tokens.js';
 import { createDictationChoices } from './dictation-choices.js';
 import { V8_PAGE, formatWhen } from './compose-import.js';
 import { createHistoryComponent } from './history-ui.js';
@@ -53,7 +53,7 @@ export const LABELS = Object.freeze({
     grain: 'Einteilung',
     groupBy: 'Gruppieren nach',
     load: 'Statistik laden',
-    retry: 'Erneut versuchen',
+    retry: 'Erneut laden',
     loading: 'Statistik wird geladen …',
     empty: 'Keine Ergebnisse für den gewählten Zeitraum und die gewählten Personen.',
     denied: 'Keine Berechtigung für diese Statistik.',
@@ -525,8 +525,6 @@ export function createActivityController(deps) {
     return { state, setUser, load, exportCsv, loadPolicy, savePolicy, filtersChanged, toggleGroup, openHistory, dispose };
 }
 
-const loadError = surfaceFor('error');
-
 export const ACTIVITY_TEMPLATE = `
 <div class="${V8_PAGE} clinic-activity-view">
   <admin-page-header title="${LABELS.title}"></admin-page-header>
@@ -620,20 +618,16 @@ export const ACTIVITY_TEMPLATE = `
       </form>
       <div>
       <p v-if="state.exportError" class="note warning" role="alert">{{ state.exportError }}</p>
-      <p role="status" style="margin: 0">{{ state.exportBusy ? '${LABELS.exportLoading}' : state.exportStatus }}</p>
-      <p v-if="state.status === 'loading'" class="result-count" role="status" style="margin-top: 14px">${LABELS.loading}</p>
+      <p class="result-count" role="status">{{ state.exportBusy ? '${LABELS.exportLoading}' : state.exportStatus }}</p>
+      <p v-if="state.status === 'loading'" class="result-count" role="status">${LABELS.loading}</p>
       <p v-else-if="state.status === 'invalid'" class="note warning" role="alert">{{ state.message }}</p>
-      <div v-else-if="state.status === 'denied' || state.status === 'stale' || state.status === 'error'" class="note" role="alert"
-           style="background: ${loadError.background}; color: ${loadError.color}; border-color: ${loadError.border}">
-        <p>{{ state.message }}</p>
-        <button v-if="state.status !== 'denied'" type="button" class="small" style="min-height: 48px" aria-label="${LABELS.retry}" @click="load()">${LABELS.retry}</button>
-      </div>
-      <div v-else-if="state.status === 'empty'" class="cadm-card cadm-list-state cadm-list-state--block" data-list-state="empty">
-        <i class="cadm-list-state__icon" data-clinic-icon="empty" aria-hidden="true"></i>
-        <p class="empty" role="status">${LABELS.empty}</p>
-        <p>Wählen Sie einen anderen Zeitraum und laden Sie die Statistik erneut.</p>
-      </div>
-      <p v-else class="result-count" role="status" style="margin-top: 14px">{{ state.status === 'ready' ? 'Bericht geladen.' : state.message }}</p>
+      <admin-list-state v-else-if="state.status === 'denied' || state.status === 'stale' || state.status === 'error'"
+        :state="state.status === 'denied' ? 'denied' : 'error'" :text="state.message">
+        <button v-if="state.status !== 'denied'" type="button" class="btn btn--ghost min-h-12" aria-label="${LABELS.retry}" @click="load()">${LABELS.retry}</button>
+      </admin-list-state>
+      <admin-list-state v-else-if="state.status === 'empty'" state="empty" icon="empty" title="Keine Ergebnisse"
+        text="${LABELS.empty} Wählen Sie einen anderen Zeitraum und laden Sie die Statistik erneut."></admin-list-state>
+      <p v-else class="result-count" role="status">{{ state.status === 'ready' ? 'Bericht geladen.' : state.message }}</p>
       <template v-if="state.view && (state.status === 'ready' || state.status === 'empty' || (state.status === 'error' && state.viewStale))">
         <section class="cadm-card cadm-card--zones" aria-label="Ergebnis">
         <div class="cadm-card__body">
@@ -735,7 +729,7 @@ export const ACTIVITY_TEMPLATE = `
 
 export const ActivityView = {
     name: 'ClinicActivityView',
-    components: { AdminPageHeader },
+    components: { AdminPageHeader, AdminListState },
     props: {
         client: { type: Object, required: true },
         currentUser: { type: Object, default: null },

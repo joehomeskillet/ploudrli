@@ -176,7 +176,7 @@ def test_activity_is_withheld_when_the_api_refuses_the_statistics_probe(live_ser
     denied = page.get_by_test_id("clinic-admin-denied")
     expect(denied).to_have_attribute("role", "status")
     expect(page.get_by_role("heading", name="Diktatverlauf", level=1, exact=True)).to_be_visible()
-    expect(denied).to_contain_text("Die Statistik ist für dieses Konto nicht freigegeben.")
+    expect(denied).to_contain_text("Der Diktatverlauf ist für dieses Konto nicht freigegeben.")
     assert page.url == _canonical(base, PAGES["clinic-admin-activity"][0])
     assert page.request.get(base + "/api/clinic/v1/statistics/aggregates").status == 403
     assert not page.get_by_test_id("clinic-activity-view").count()
@@ -362,8 +362,8 @@ def test_asr_settings_persist_and_render_in_both_views(live_server, browser, tmp
     panel = open_view("admin")
     panel.get_by_role("radio", name="Aufnahmegerät").click()
     panel.get_by_label("Speicherregel").select_option("ask")
-    panel.get_by_role("button", name="Profilvorgabe übernehmen", exact=True).click()
-    expect(panel.get_by_text("Profilvorgabe gespeichert.", exact=True)).to_be_visible()
+    panel.get_by_role("button", name="Änderungen speichern", exact=True).click()
+    expect(panel.get_by_text("Änderungen gespeichert.", exact=True)).to_be_visible()
 
     second, second_errors = _login(browser, base, ADMIN_EMAIL)
     second.goto(route)
@@ -391,8 +391,8 @@ def test_asr_settings_persist_and_render_in_both_views(live_server, browser, tmp
 
     panel.get_by_label("Quellenzuordnung").select_option("separate")
     panel.get_by_label("Gerät für nachträgliche Erkennung", exact=True).select_option("headset")
-    panel.get_by_role("button", name="Profilvorgabe übernehmen", exact=True).click()
-    expect(panel.get_by_text("Profilvorgabe gespeichert.", exact=True)).to_be_visible()
+    panel.get_by_role("button", name="Änderungen speichern", exact=True).click()
+    expect(panel.get_by_text("Änderungen gespeichert.", exact=True)).to_be_visible()
     second.reload()
     open_settings(second)
     expect(second.get_by_label("Quellenzuordnung")).to_have_value("separate")

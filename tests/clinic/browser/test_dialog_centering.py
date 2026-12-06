@@ -203,9 +203,10 @@ def test_real_password_dialog_is_narrow_and_centered(real_page, real_base, viewp
 
 
 @pytest.mark.parametrize("viewport", REAL_VIEWPORTS, ids=["1440x900", "1280x720"])
-def test_real_document_editor_is_wide_centered_and_tooltips_are_not_clipped(real_page, real_base, viewport):
-    """The editor lies inside a space-y-3 section: its utility margin must not pin the dialog to the top,
-    and the toolbar tooltips must stay inside the scrolling body."""
+def test_real_document_editor_is_fullscreen_and_tooltips_are_not_clipped(real_page, real_base, viewport):
+    """Owner 06.12.2026: Dokumenteditor Vollbild. «Dokument bearbeiten» is no centred popup any more:
+    the editor covers the window (±2 px); the other dialogs in this file stay centred popups.
+    The toolbar tooltips must still stay inside the dialog body (not clipped)."""
     real_page.set_viewport_size({"width": viewport[0], "height": viewport[1]})
     real_page.goto(real_base + "/#/aufnahmen")
     support._wait_loading_overlay_gone(real_page)
@@ -217,12 +218,14 @@ def test_real_document_editor_is_wide_centered_and_tooltips_are_not_clipped(real
     change = doc.get_by_role("button", name="Dokument bearbeiten", exact=True)
     expect(fill.or_(change)).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
     (fill if fill.is_visible() else change).click()
-    dialog = real_page.locator("dialog.clinic-dialog--wide[open]")
+    dialog = real_page.locator("dialog.clinic-dialog--fullscreen[open]")
     expect(dialog.get_by_test_id("document-toolbar")).to_be_visible()
     real_page.wait_for_timeout(100)
     seen = dialog.evaluate(LAYOUT)
-    _assert_centered(seen, "document-editor", viewport)
-    assert 700 <= seen["width"] <= 761, seen
+    assert abs(seen["width"] - seen["vw"]) <= 2 and abs(seen["height"] - seen["vh"]) <= 2, seen
+    assert seen["left"] <= 2 and seen["right"] <= 2 and seen["top"] <= 2 and seen["bottom"] <= 2, seen
+    assert seen["sideways"] == 0, seen
+    assert seen["headVisible"], seen
     for kind in ("h1", "bold", "redo"):
         dialog.get_by_test_id("document-format-" + kind).hover()
         real_page.wait_for_timeout(150)

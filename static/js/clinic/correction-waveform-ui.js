@@ -70,6 +70,11 @@ export const LABELS = Object.freeze({
     recognition: 'Erkannt',
     unknown: 'Erkennungsdaten unbekannt.',
     unknownConfidence: 'Sicherheit unbekannt',
+    source: 'Herkunft',
+    sourceAsr: 'Spracherkennung',
+    sourceCommand: 'Sprachbefehl',
+    sourceManual: 'Von Hand gesetzt',
+    sourceOther: 'Andere Quelle',
     playPassage: 'Stelle abspielen',
     playingPassage: 'Wiedergabe gestartet.',
     passageUnavailable: 'Diese Stelle ist nicht abspielbar.',
@@ -103,6 +108,29 @@ const secondsLabel = new Intl.NumberFormat('de', { maximumFractionDigits: 3 });
 function hasRange(span) {
     return Number.isSafeInteger(span.startMs) && Number.isSafeInteger(span.endMs)
         && span.startMs >= 0 && span.startMs < span.endMs;
+}
+
+/** Plain-word origin for a mark; the raw source reference is never shown to users. */
+export function recognitionSourceLabel(kind, source) {
+    if (kind === 'command') return LABELS.sourceCommand;
+    const ref = typeof source === 'string' ? source.toLowerCase() : '';
+    if (/(^|[^a-z])(asr|whisper)([^a-z]|$)|\/(seg|segment|word)(\/|$)/.test(ref)) return LABELS.sourceAsr;
+    if (/(^|[^a-z])(manual|hand)([^a-z]|$)/.test(ref)) return LABELS.sourceManual;
+    return LABELS.sourceOther;
+}
+
+/** Visible mark caption: kind, unknown confidence when missing, range, and plain-word origin. */
+export function formatRecognitionMarkText(kind, confidence, startMs, endMs, source) {
+    const base = confidence === null
+        ? `${LABELS[kind]} · ${LABELS.unknownConfidence}`
+        : LABELS[kind];
+    const from = secondsLabel.format(startMs / 1000);
+    const to = secondsLabel.format(endMs / 1000);
+    let text = `${base} (${from}–${to} s)`;
+    if (typeof source === 'string' && source.trim()) {
+        text += ` · ${LABELS.source}: ${recognitionSourceLabel(kind, source)}`;
+    }
+    return text;
 }
 
 function sameMark(left, right) {
@@ -454,11 +482,10 @@ export function useCorrectionWaveform(options) {
                     : (row.kind !== 'uncertain' && row.kind !== 'unrecognized')) continue;
                 const { id, kind, start_ms: startMs, end_ms: endMs, run_id: runId, source, confidence = null } = row;
                 if (!hasRange({ startMs, endMs })) continue;
-                const label = kind === 'recognition' && confidence === null
-                    ? `${LABELS[kind]} · ${LABELS.unknownConfidence}` : LABELS[kind];
-                const from = secondsLabel.format(startMs / 1000);
-                const to = secondsLabel.format(endMs / 1000);
-                evidence.spans.push({ id, kind, startMs, endMs, runId, source, confidence, text: `${label} (${from}–${to} s)` });
+                evidence.spans.push({
+                    id, kind, startMs, endMs, runId, source, confidence,
+                    text: formatRecognitionMarkText(kind, confidence, startMs, endMs, source),
+                });
             }
         } else if (Array.isArray(data.links)) {
             evidence.flags = new Set(data.links.filter((link) => link?.uncertain === true && typeof link.id === 'string').map((link) => link.id));
@@ -690,7 +717,8 @@ export const CorrectionWaveform = {
     <ul v-if="uncertainSpans.length" class="chiprow" style="list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px">
       <li v-for="span in uncertainSpans" :key="span.id" style="min-width: 0; max-width: 100%">
         <button type="button" class="button" :style="focusStyle" style="min-height: 48px; min-width: 48px; max-width: 100%; white-space: normal; text-align: start"
-          :data-kind="span.kind || 'uncertain'" :aria-label="LABELS.playPassage + ': ' + span.text" @click="seekToSpan(span)">
+          :data-kind="span.kind || 'uncertain'" :data-source="span.source || null" :title="span.source || null"
+          :aria-label="LABELS.playPassage + ': ' + span.text" @click="seekToSpan(span)">
           <span aria-hidden="true">{{ MARK_CUES[span.kind || 'uncertain'].glyph }}</span> {{ span.text }}
         </button>
       </li>

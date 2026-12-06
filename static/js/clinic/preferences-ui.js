@@ -733,6 +733,7 @@ const CENTRAL_TEMPLATE = `
         <div v-if="field" class="mt-4 space-y-2">
           <h3 class="t-subhead">{{ isPreset ? 'Diktatablauf' : 'Arbeitsplatz' }}</h3>
           <p class="hint">{{ isPreset ? 'Gilt für neue Diktate der Einrichtung.' : 'Gilt für die Arbeitsplätze der Einrichtung.' }}</p>
+          <p class="hint" role="status" data-testid="central-origin">Herkunft: {{ originLabel }}</p>
           <p class="hint" role="status">{{ currentStatus }}</p>
           <label v-if="isPreset" class="flex items-center gap-2 min-h-12 text-sm cursor-pointer">
             <input type="checkbox" v-model="draftLocked"> Persönliche Änderungen sperren
@@ -787,6 +788,15 @@ export function createCentralPreferencesComponent(Vue, client) {
                     ?? PRESET_VALUE_LABELS.get(current.value) ?? current.value ?? 'Keine Schreibkraft';
                 if (!hasOverride.value) return `Standardwert: ${value}`;
                 return locked.value ? `Gesperrter Wert: ${value}` : `Änderbare Vorgabe: ${value}`;
+            });
+            // PAR-CFG-001: Admin sieht Herkunft je Vorgabe (zentral / System / lokal erlaubt).
+            const originLabel = Vue.computed(() => {
+                if (!field.value) return '';
+                if (!isPreset.value) {
+                    return hasOverride.value ? 'Zentral festgelegt' : 'Lokal erlaubt';
+                }
+                if (!hasOverride.value) return 'Systemvorgabe';
+                return locked.value ? 'Zentrale Vorgabe (gesperrt)' : 'Zentrale Vorgabe (änderbar)';
             });
             const dirty = Vue.computed(() => Boolean(field.value) && (draftValue.value !== current.value
                 || (isPreset.value && draftLocked.value !== locked.value)));
@@ -890,7 +900,7 @@ export function createCentralPreferencesComponent(Vue, client) {
                 if (window.__ploudrliFormLeave === leavePage) delete window.__ploudrliFormLeave;
             });
             return { data, denied, busy, error, notice, key, field, options, workstationFields, presetFields,
-                isPreset, hasOverride, currentStatus, dirty, draftValue, draftLocked, select, load,
+                isPreset, hasOverride, currentStatus, originLabel, dirty, draftValue, draftLocked, select, load,
                 // Entwurf zurück auf den zuletzt bestätigten Stand; sendet nichts.
                 discard: () => { draftValue.value = current.value; draftLocked.value = locked.value; error.value = ''; notice.value = ''; },
                 save: () => change('PUT'), remove: () => change('DELETE') };

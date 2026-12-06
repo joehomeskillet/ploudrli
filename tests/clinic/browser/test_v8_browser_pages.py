@@ -445,7 +445,7 @@ def test_p15_profile_layout(browser, app_base, role_states, size, theme, state):
             return !border && style.boxShadow === 'none';
         })""")
 
-        primary = config.get_by_role("button", name="Profilvorgabe übernehmen", exact=True)
+        primary = config.get_by_role("button", name="Änderungen speichern", exact=True)
         expect(primary).to_be_visible()
         expect(view.locator(".primary:visible")).to_have_count(1)
         assert primary.bounding_box()["height"] >= 48
@@ -511,20 +511,20 @@ def test_p15_first_profile_uses_existing_save_and_vocabulary_link(browser, app_b
         page = context.new_page()
         support.navigation.show_asr(page, app_base)
         expect(page.get_by_text("Für Ihr Konto ist noch kein Sprachprofil gespeichert.", exact=True)).to_be_visible()
-        primary = page.get_by_role("button", name="Profilvorgabe übernehmen", exact=True)
+        primary = page.get_by_role("button", name="Änderungen speichern", exact=True)
         with page.expect_response(lambda res: res.url.endswith("/asr-profiles/selection")) as response:
             primary.click()
         assert response.value.ok
         assert response.value.request.method == "PUT"
         assert response.value.request.post_data_json["expected_version"] == 0
-        expect(page.get_by_role("status").filter(has_text="Profilvorgabe gespeichert.")).to_be_visible()
+        expect(page.get_by_role("status").filter(has_text="Änderungen gespeichert.")).to_be_visible()
         page.get_by_role("radio", name="Aufnahmegerät", exact=True).click()
         expect(page.get_by_role("status").filter(has_text="Ungespeicherte Änderungen")).to_be_visible()
         with page.expect_response(lambda res: res.url.endswith("/asr-profiles/selection")) as response:
             primary.click()
         assert response.value.ok
         assert response.value.request.post_data_json["source"] == "recorder"
-        expect(page.get_by_role("status").filter(has_text="Profilvorgabe gespeichert.")).to_be_visible()
+        expect(page.get_by_role("status").filter(has_text="Änderungen gespeichert.")).to_be_visible()
 
         config = page.get_by_role("region", name="Profilkonfiguration")
         settings = config.get_by_text("Quellen und Speichern einstellen", exact=True)
@@ -539,15 +539,15 @@ def test_p15_first_profile_uses_existing_save_and_vocabulary_link(browser, app_b
         rule.select_option("ask")
         feedback = config.locator('.asr-save-feedback[role="status"]')
         expect(feedback.filter(has_text="Ungespeicherte Änderungen")).to_be_visible()
-        expect(feedback).not_to_contain_text("Profilvorgabe gespeichert.")
-        expect(page.get_by_role("status").filter(has_text="Profilvorgabe gespeichert.")).to_have_count(0)
+        expect(feedback).not_to_contain_text("Änderungen gespeichert.")
+        expect(page.get_by_role("status").filter(has_text="Änderungen gespeichert.")).to_have_count(0)
         with page.expect_response(lambda res: res.url.endswith("/asr-profiles/selection")) as response:
             primary.click()
         assert response.value.ok
         updates = response.value.request.post_data_json
         assert (updates["profile_mode"], updates["batch_source"], updates["save_rule"]) == ("separate", "headset", "ask")
-        expect(feedback).to_contain_text("Profilvorgabe gespeichert.")
-        expect(feedback.filter(has_text="Profilvorgabe gespeichert.")).to_be_visible()
+        expect(feedback).to_contain_text("Änderungen gespeichert.")
+        expect(feedback.filter(has_text="Änderungen gespeichert.")).to_be_visible()
         expect(mode).to_have_value("separate")
         page.reload()
         settings.click()

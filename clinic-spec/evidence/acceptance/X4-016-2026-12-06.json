@@ -1,0 +1,51 @@
+{
+  "run_id": "ACC-X4-016-20261206T143017Z",
+  "test_id": "X4-016",
+  "requirement_ids": [
+    "V4-009",
+    "PAR-LIVE-002",
+    "PAR-WF-009",
+    "PAR-EXP-004"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "4d62bd0aae7694e204491bc7fa03deb29c850cbf",
+  "build_hash": {
+    "git_tree": "1e815ba260bc4c1777039a98cb39f5f4bee63668",
+    "stylesheet_sha256": "16d4c338d911820726c01d653fc822fef52deb38383a7695ecbd2fef8ce5b5e2"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/browser/test_acc_09_export_integrity.py": "211ae0704f772e643a1285e8d077426ea38110c7f4cab94f207923d35712cf9d"
+  },
+  "expected": [
+    "Arbeitsstand bleibt als solcher sichtbar; keine finale Ausgabe ohne Freigabevertrag."
+  ],
+  "actual": "Softwareteil bestanden, offene Web-Paritätslücke: WG-EXP-004, WG-LIVE-002",
+  "lab_gap": null,
+  "command": "venv/bin/python -m pytest tests/clinic/browser/test_acc_09_export_integrity.py::test_x4_016_working_copy_of_unchecked_draft_refuses_final_kis_and_release -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "1 passed in 10.98s",
+    "testcases": [
+      {
+        "test": "tests.clinic.browser.test_acc_09_export_integrity::test_x4_016_working_copy_of_unchecked_draft_refuses_final_kis_and_release",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "3dc8f3be27e79658b1c7b799ed965e8273c5213ee0a57ee63cf3dcb7eda44f0a",
+    "junit_sha256": "9bc6e6c92b021447682089628a7d45a3f894b9ea3fe0f22421a5ede8411d56ae"
+  },
+  "started_utc": "2026-12-06T14:30:17.453409+00:00",
+  "finished_utc": "2026-12-06T14:30:33.388129+00:00",
+  "scope": "X4-016 only, as far as the listed pytest nodes exercise it."
+}

@@ -219,4 +219,14 @@ describe('directory ui', () => {
         const source = readFileSync(new URL('../../../static/js/clinic/directory-ui.js', import.meta.url), 'utf8');
         expect(source).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     });
+
+    it('shows empty and error through AdminListState with Erneut laden', () => {
+        const t = DirectoryReview.template;
+        expect(t).toContain('<admin-list-state v-if="state.message && !state.confirming" state="error"');
+        expect(t).toContain('state="empty"');
+        expect(t).toContain('Erneut laden');
+        expect(t).toContain('min-h-12');
+        expect(t).not.toContain('class="cadm-empty"');
+        expect(DirectoryReview.components.AdminListState).toBeTruthy();
+    });
 });
