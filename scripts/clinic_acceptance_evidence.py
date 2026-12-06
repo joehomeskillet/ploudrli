@@ -6,9 +6,10 @@ manifest key (such as an earlier "result") is ignored, only the run made here co
 
 A test becomes "passed" only if every node passed, lab_gap is null and no open web parity gap covers it. A failure
 or error gives "failed". A skip, xfail, xpass, incomplete run, lab gap or open parity gap gives "not_run" with the
-reason. Evidence goes to clinic-spec/evidence/acceptance/<ID>-<date>.json; in acceptance.json only "status" and
-"evidence" of the listed IDs change. The working tree outside clinic-spec/ must be clean, so that the recorded
-commit is the code that ran.
+reason. Original BT rows (original_oracle_not_replaced) stay "not_run" with lab_gap "Referenzlabor" unless
+--reference-lab-run names an existing labor protocol file. Evidence goes to
+clinic-spec/evidence/acceptance/<ID>-<date>.json; in acceptance.json only "status" and "evidence" of the listed IDs
+change. The working tree outside clinic-spec/ must be clean, so that the recorded commit is the code that ran.
 
 Exit 0: the run was recorded, whatever the test results. 1: manifest refresh or package validator failed (the
 files are already written). 2: bad input or dirty working tree, nothing written.
@@ -30,6 +31,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 REFRESH_SCRIPT = "/root/work/wp-backlog/par-impl/refresh_build_manifest.py"
+ORIGINAL_REFERENCE_LAB_GAP = "Referenzlabor"
 
 
 class InputError(Exception):
@@ -42,6 +44,18 @@ def sha256(path: Path) -> str:
 
 def git(repo: Path, *args: str) -> str:
     return subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, check=True).stdout.strip()
+
+
+def is_original_bt(test: dict) -> bool:
+    return test.get("original_oracle_not_replaced") is True
+
+
+def resolve_lab_gap(test: dict, entry: dict, reference_lab: bool) -> str | None:
+    """Original BT without a reference-lab run always keep a labor gap."""
+    gap = entry.get("lab_gap")
+    if is_original_bt(test) and not reference_lab:
+        return gap if isinstance(gap, str) and gap.strip() else ORIGINAL_REFERENCE_LAB_GAP
+    return gap
 
 
 def load_manifest(path: Path, repo: Path, tests: dict) -> list[dict]:
@@ -122,7 +136,17 @@ def judge(cases: list[dict], exit_code: int, output: str, lab_gap: str | None, g
     return "passed", f"Alle {len(cases)} Testfälle bestanden."
 
 
-def run_entry(repo: Path, entry: dict, test: dict, gap_ids: list[str], commit: str, tree: str) -> dict:
+def run_entry(
+    repo: Path,
+    entry: dict,
+    test: dict,
+    gap_ids: list[str],
+    commit: str,
+    tree: str,
+    *,
+    lab_gap: str | None,
+    reference_lab: dict | None,
+) -> dict:
     with tempfile.TemporaryDirectory(prefix="acceptance-") as tmp:
         junit = Path(tmp) / "junit.xml"
         command = ["venv/bin/python", "-m", "pytest", *entry["nodes"], "-p", "no:cacheprovider", "-q",
@@ -134,30 +158,36 @@ def run_entry(repo: Path, entry: dict, test: dict, gap_ids: list[str], commit: s
         cases = read_junit(junit)
         junit_hash = sha256(junit) if junit.is_file() else None
     lines = done.stdout.strip().splitlines()
-    status, reason = judge(cases, done.returncode, lines[-1] if lines else "", entry["lab_gap"], gap_ids)
+    status, reason = judge(cases, done.returncode, lines[-1] if lines else "", lab_gap, gap_ids)
     build = {"git_tree": tree}
     stylesheet = repo / "static" / "css" / "tailwind.css"
     if stylesheet.is_file():
         build["stylesheet_sha256"] = sha256(stylesheet)
-    return {
+    result = {
         "run_id": f"ACC-{entry['id']}-{started:%Y%m%dT%H%M%SZ}",
         "test_id": entry["id"],
         "requirement_ids": test.get("requirements", []),
         "status": status,
-        "reference_or_target": "local running target (pytest)",
+        "reference_or_target": (
+            "reference lab dual-run" if reference_lab and is_original_bt(test) else "local running target (pytest)"
+        ),
         "git_commit": commit,
         "build_hash": build,
         "environment": {
             "os": platform.platform(),
             "database": "PYTEST_DATABASE_URI" if os.environ.get("PYTEST_DATABASE_URI") else "isolated SQLite",
-            "device_firmware_model": "Not recorded; automated run, no lab evidence.",
+            "device_firmware_model": (
+                "Recorded with --reference-lab-run labor protocol."
+                if reference_lab and is_original_bt(test)
+                else "Not recorded; automated run, no lab evidence."
+            ),
         },
         "actor_role": "synthetic test accounts, automated pytest run",
         "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
         "fixture_sha256": {name: sha256(repo / name) for name in sorted({n.split("::")[0] for n in entry["nodes"]})},
         "expected": test.get("expected") or test.get("then"),
         "actual": reason,
-        "lab_gap": entry["lab_gap"],
+        "lab_gap": lab_gap,
         "command": shlex.join(command[:-1] + ["--junitxml=junit.xml"]),
         "exit_code": done.returncode,
         "observations": {"summary": lines[-1] if lines else "", "testcases": cases},
@@ -169,6 +199,24 @@ def run_entry(repo: Path, entry: dict, test: dict, gap_ids: list[str], commit: s
         "finished_utc": finished.isoformat(),
         "scope": f"{entry['id']} only, as far as the listed pytest nodes exercise it.",
     }
+    if reference_lab and is_original_bt(test):
+        result["reference_lab_run"] = True
+        result["reference_lab_protocol"] = reference_lab["path"]
+        result["reference_lab_protocol_sha256"] = reference_lab["sha256"]
+    return result
+
+
+def load_reference_lab(repo: Path, path: Path | None) -> dict | None:
+    if path is None:
+        return None
+    protocol = path.expanduser()
+    if not protocol.is_file():
+        raise InputError(f"Reference-lab protocol file not found: {protocol}")
+    try:
+        relative = protocol.resolve().relative_to(repo.resolve()).as_posix()
+    except ValueError:
+        relative = protocol.name
+    return {"path": relative, "sha256": sha256(protocol)}
 
 
 def run(args: argparse.Namespace) -> int:
@@ -184,8 +232,24 @@ def run(args: argparse.Namespace) -> int:
     commit, tree = git(repo, "rev-parse", "HEAD"), git(repo, "rev-parse", "HEAD^{tree}")
     blocked = open_gap_tests(spec, tests)
     date = datetime.now(timezone.utc).date().isoformat()
+    reference_lab = load_reference_lab(repo, args.reference_lab_run)
 
-    results = [run_entry(repo, e, tests[e["id"]], blocked.get(e["id"], []), commit, tree) for e in entries]
+    results = []
+    for entry in entries:
+        test = tests[entry["id"]]
+        lab_gap = resolve_lab_gap(test, entry, reference_lab is not None)
+        results.append(
+            run_entry(
+                repo,
+                entry,
+                test,
+                blocked.get(entry["id"], []),
+                commit,
+                tree,
+                lab_gap=lab_gap,
+                reference_lab=reference_lab,
+            )
+        )
 
     for result in results:
         test = tests[result["test_id"]]
@@ -218,6 +282,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repo", type=Path, default=Path(__file__).resolve().parent.parent)
     parser.add_argument("--refresh-script", type=Path, default=Path(REFRESH_SCRIPT),
                         help="recomputes clinic-spec/evidence/build-manifest.json")
+    parser.add_argument(
+        "--reference-lab-run",
+        type=Path,
+        default=None,
+        help="Laborprotokoll-Datei; only with this file may an Original-BT become passed",
+    )
     parser.add_argument("--dry-run", action="store_true", help="run the tests, show the changes, write nothing")
     args = parser.parse_args(argv)
     if not args.dry_run and not args.refresh_script.is_file():
