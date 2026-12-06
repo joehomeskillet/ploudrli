@@ -18,8 +18,8 @@
     },
     {
       "path": "PROGRESS.md",
-      "bytes": 50903,
-      "sha256": "38bac1f87159fdaef0780d01a5bf21402a5b9f6488cf68058b76c8b0bd562738"
+      "bytes": 51080,
+      "sha256": "278bc04e05f9916574dae674d8c0de36ded7313684e5540c034432f0f6d021f4"
     },
     {
       "path": "README.md",
@@ -240,6 +240,11 @@
       "path": "evidence/acceptance/BT-COR-004-2026-12-06.json",
       "bytes": 15235,
       "sha256": "90724a362cccf419f1d713c85fbc9a2e051f2bf42756dfe20e949475dd009008"
+    },
+    {
+      "path": "evidence/acceptance/BT-COR-005-2026-12-06.json",
+      "bytes": 13623,
+      "sha256": "ec5553796074582f70a51dfacf18392d09be06c6c0f3e75f4ac9d18ef3ed0c17"
     },
     {
       "path": "evidence/acceptance/GRK-T-02-2026-12-04.json",
@@ -2368,8 +2373,8 @@
     },
     {
       "path": "planning/parity-matrix.json",
-      "bytes": 236607,
-      "sha256": "a273d82ea75cbfdb53fa4ce148ac3913c97c6541f3678cd371b94eb25b9c788e"
+      "bytes": 236888,
+      "sha256": "9c0be6503626628378f65d605997f572687a00257bdc98abf8c02133e158707b"
     },
     {
       "path": "planning/personas/klinik-services/buchhaltung.agent.json",
@@ -2723,8 +2728,8 @@
     },
     {
       "path": "tests/acceptance.json",
-      "bytes": 286594,
-      "sha256": "d5c1f21a5ff5ba2578e0fb4fd13260b407b17f7ce75f462fc5cd0222e510af0c"
+      "bytes": 286658,
+      "sha256": "cad08c9cb2b9beefcd40bc14df4cc86e737f63b91189862cbd92afdbba2ca111"
     },
     {
       "path": "tests/dns-behavior-tests.original.json",

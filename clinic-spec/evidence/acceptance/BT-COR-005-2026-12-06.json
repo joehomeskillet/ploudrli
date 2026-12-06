@@ -1,0 +1,346 @@
+{
+  "run_id": "ACC-BT-COR-005-20261206T160804Z",
+  "test_id": "BT-COR-005",
+  "requirement_ids": [
+    "PAR-COR-005"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "0285b6d138483a4a8371991c16da6ea66ae31668",
+  "build_hash": {
+    "git_tree": "8cedbfafe9458a3f65e92624b982b40784622c34",
+    "stylesheet_sha256": "16d4c338d911820726c01d653fc822fef52deb38383a7695ecbd2fef8ce5b5e2"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/test_cor_backstep_browser.py": "e8fe88e960ca03f06ef07979c9e9ae8edf1bc16b534a52e48a65f2d7a20f03df",
+    "tests/clinic/test_correction_modes.py": "227f36b9ea77b57f8c76cf568a69757c0856e659ebf38b3aa45df3326ce041a3"
+  },
+  "expected": [
+    "Stopmodus hält bei Tasteneingabe an.",
+    "Weiterlaufender Modus spielt trotz Textkorrektur weiter.",
+    "Rücksprung folgt konfiguriertem Wert und überschreitet nicht den Audioanfang."
+  ],
+  "actual": "Softwareteil bestanden, Laborlücke: Softwareteil (Stop/Continue, Sekunden-Rücksprung, Wort-Rücksprung nur mit belegten Wortankern) in Chromium belegt. Referenzlabor und physisches Pedal bleiben offen (NS-17f / NS-05). Originalorakel nicht ersetzt (specified_not_observed).",
+  "lab_gap": "Softwareteil (Stop/Continue, Sekunden-Rücksprung, Wort-Rücksprung nur mit belegten Wortankern) in Chromium belegt. Referenzlabor und physisches Pedal bleiben offen (NS-17f / NS-05). Originalorakel nicht ersetzt (specified_not_observed).",
+  "command": "venv/bin/python -m pytest tests/clinic/test_correction_modes.py tests/clinic/test_cor_backstep_browser.py::test_typing_and_manual_restart tests/clinic/test_cor_backstep_browser.py::test_software_pedal_hold_does_not_add_correction_backstep tests/clinic/test_cor_backstep_browser.py::test_word_backstep_seeks_to_anchored_word tests/clinic/test_cor_backstep_browser.py::test_word_backstep_without_anchor_does_not_seek tests/clinic/test_cor_backstep_browser.py::test_words_unit_without_any_anchors_keeps_time_unit_available -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "60 passed in 84.53s (0:01:24)",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_correction_modes.TestWordBackstep::test_two_anchored_words_back_land_on_that_word_start",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestWordBackstep::test_missing_anchor_in_the_way_does_not_seek[2]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestWordBackstep::test_missing_anchor_in_the_way_does_not_seek[3]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestWordBackstep::test_edges[anchors0-1700-5-0]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestWordBackstep::test_edges[anchors1-500-2-0]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestWordBackstep::test_edges[anchors2-0-2-0]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestWordBackstep::test_edges[anchors3-2700-0-None]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestWordBackstep::test_edges[anchors4-2700-2-None]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestWordBackstep::test_edges[anchors5-2700-2-None]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestWordBackstep::test_edges[anchors6-1200-1-None]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestWordBackstep::test_edges[anchors7-2200-2-1500]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestWordBackstep::test_edges[anchors8-1200-1-1000]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestWordBackstep::test_edges[anchors9-3000-1-None]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestWordBackstep::test_continue_mode_never_seeks",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestWordBackstep::test_rejects_invalid_word_count[-1]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestWordBackstep::test_rejects_invalid_word_count[True]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestWordBackstep::test_rejects_invalid_word_count[1.5]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestConstructorValidation::test_valid_defaults",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestConstructorValidation::test_valid_custom_values",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestConstructorValidation::test_rejects_negative_rewind",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestConstructorValidation::test_rejects_zero_resume_idle",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestConstructorValidation::test_rejects_negative_resume_idle",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestConstructorValidation::test_rejects_unknown_mode",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestConstructorValidation::test_rejects_bool_rewind",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestConstructorValidation::test_rejects_bool_resume_idle",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestSetMode::test_switch_mode_clears_pending",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestSetMode::test_rejects_unknown_mode",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestSetPlaying::test_pause_cancels_pending_resume",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestSetPlaying::test_rejects_non_bool",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestModeTypeWhilePlaying::test_keys_always_none",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestModeTypeWhilePlaying::test_ticks_always_none",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestModeTypeWhilePlaying::test_playing_false_still_none",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestModeStopOnTyping::test_first_key_pauses_when_playing",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestModeStopOnTyping::test_subsequent_keys_within_idle_return_none",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestModeStopOnTyping::test_resume_after_idle_window",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestModeStopOnTyping::test_resume_not_one_ms_early",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestModeStopOnTyping::test_seek_target_clamped_at_zero",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestModeStopOnTyping::test_no_pause_when_not_playing",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestModeStopOnTyping::test_user_pause_during_idle_cancels_resume",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestModeStopOnTyping::test_switch_mode_clears_pending_resume",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestModeStopOnTyping::test_new_key_after_resume_starts_new_cycle",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestInputValidation::test_on_key_rejects_negative_now",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestInputValidation::test_on_key_rejects_negative_position",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestInputValidation::test_on_key_rejects_time_travel",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestInputValidation::test_on_key_rejects_bool_now",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestInputValidation::test_on_tick_rejects_negative_now",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestInputValidation::test_on_tick_rejects_negative_position",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_correction_modes.TestInputValidation::test_on_tick_rejects_time_travel",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_cor_backstep_browser::test_typing_and_manual_restart[at-1s-zero-backstep-typing-pause]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_cor_backstep_browser::test_typing_and_manual_restart[at-1s-zero-backstep-keep-playing]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_cor_backstep_browser::test_typing_and_manual_restart[at-1s-two-second-backstep-typing-pause]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_cor_backstep_browser::test_typing_and_manual_restart[at-1s-two-second-backstep-keep-playing]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_cor_backstep_browser::test_typing_and_manual_restart[at-10s-zero-backstep-typing-pause]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_cor_backstep_browser::test_typing_and_manual_restart[at-10s-zero-backstep-keep-playing]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_cor_backstep_browser::test_typing_and_manual_restart[at-10s-two-second-backstep-typing-pause]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_cor_backstep_browser::test_typing_and_manual_restart[at-10s-two-second-backstep-keep-playing]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_cor_backstep_browser::test_software_pedal_hold_does_not_add_correction_backstep",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_cor_backstep_browser::test_word_backstep_seeks_to_anchored_word",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_cor_backstep_browser::test_word_backstep_without_anchor_does_not_seek",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_cor_backstep_browser::test_words_unit_without_any_anchors_keeps_time_unit_available",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "05d40a28b74b405b202c4a433ff68cded3fe1e42b483189bd22d16fb9ad74e7e",
+    "junit_sha256": "eecc563c99ca9e6636fb93f0dd12a6be6a759e99ebbf20c4babbba2a3d690c5b"
+  },
+  "started_utc": "2026-12-06T16:08:04.510471+00:00",
+  "finished_utc": "2026-12-06T16:09:34.600752+00:00",
+  "scope": "BT-COR-005 only, as far as the listed pytest nodes exercise it."
+}

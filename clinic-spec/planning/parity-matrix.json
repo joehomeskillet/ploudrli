@@ -3078,7 +3078,8 @@
       "reference_evidence": [],
       "target_evidence": [
         "P-145: tests/clinic/test_cor_backstep_browser.py (lokaler Chromium-Test mit synthetischem Audio für zeitbasierten Rücksprung)",
-        "P-145 [Ledger: merged] bcb96d773: clinic(P-145): configure correction playback backstep"
+        "P-145 [Ledger: merged] bcb96d773: clinic(P-145): configure correction playback backstep",
+        "NS-17b: tests/clinic/test_cor_backstep_browser.py + test_correction_modes.py (Wort-Rücksprung nur mit belegten Ankern; evidence/acceptance/BT-COR-005-2026-12-06.json, Status not_run wegen lab_gap/Originalorakel)"
       ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
@@ -3086,7 +3087,7 @@
       "feasibility_is_implementation_proof": false,
       "scope_waived": false,
       "implementation_gaps": [
-        "bereits vorher partial"
+        "bereits vorher partial; physisches Pedal und Referenzlabor offen (NS-17f/NS-05)"
       ]
     },
     {
