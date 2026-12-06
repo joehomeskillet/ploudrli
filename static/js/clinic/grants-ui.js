@@ -330,17 +330,18 @@ export function statusSurface(state) {
 }
 
 export const GRANTS_TEMPLATE = `
-<section class="grants-ui cadm-panel" aria-labelledby="grants-title">
-  <header class="cadm-panel__head">
+<section class="grants-ui" :class="[embedded ? 'grants-ui--embedded' : 'cadm-card cadm-card--zones', { 'grants-ui--ready': state.status === 'ready' }]" aria-labelledby="grants-title">
+  <header :class="embedded ? 'grants-ui__tools' : 'cadm-card__head'">
     <div>
-      <h2 id="grants-title" class="cadm-title">{{ label('clinic.grants.title') }}</h2>
-      <p class="cadm-desc">{{ label('clinic.grants.description') }}</p>
+      <h2 id="grants-title" :class="embedded ? 'sr-only' : 'cadm-card__title'">{{ label('clinic.grants.title') }}</h2>
+      <p v-if="!embedded" class="cadm-desc">{{ label('clinic.grants.description') }}</p>
     </div>
-    <div class="cadm-panel__tools">
+    <div class="cadm-card__tools">
       <button type="button" class="btn btn--ghost" :disabled="state.status === 'loading'" @click="reload"><i data-clinic-icon="reload" aria-hidden="true"></i><span>{{ label('clinic.grants.reload') }}</span></button>
       <button type="button" class="btn btn--primary" v-if="state.failedWrite" @click="store.retry()">{{ label('clinic.grants.retry') }}</button>
     </div>
   </header>
+  <div :class="embedded ? 'grants-ui__body' : 'cadm-card__body'">
   <p role="status" aria-live="polite" class="cadm-status" :style="surfaceStyle">
     <span>{{ label('clinic.grants.revision') }}: {{ state.revision === null ? '–' : state.revision }}</span>
     <span v-if="state.status === 'stale'">{{ label('clinic.grants.stale') }}</span>
@@ -359,11 +360,11 @@ export const GRANTS_TEMPLATE = `
       </div>
     </div>
   </form>
-  <div class="cadm-section">
-    <h3 id="grants-existing" class="cadm-subtitle">{{ label('clinic.grants.existing') }}</h3>
-    <ul aria-labelledby="grants-existing" class="cadm-rows" :class="{ 'cadm-rows--empty': !state.items.length }">
+  <div class="cadm-form-section">
+    <h3 id="grants-existing" class="cadm-form-section__title">{{ label('clinic.grants.existing') }}</h3>
+    <ul aria-labelledby="grants-existing" class="cadm-rows cadm-rows--plain" :class="{ 'cadm-rows--empty': !state.items.length }">
       <li v-if="!state.items.length">{{ label('clinic.grants.empty') }}</li>
-      <li v-for="(item, i) in state.items" :key="item.id || i">
+      <li v-for="(item, i) in state.items" :key="item.id || i" class="cadm-row">
         <span class="pill-status" :class="item.effect === 'deny' ? 'pill-status--danger' : 'pill-status--success'">{{ label('clinic.grants.effect.' + item.effect) }}</span>
         <span>{{ label('clinic.grants.scope.' + item.scope) }}<span v-if="item.poolId"> ({{ poolNames.get(item.poolId) || 'Poolname nicht verfügbar' }})</span></span>
         <span v-if="authorText(item)">{{ authorText(item) }}</span>
@@ -376,7 +377,7 @@ export const GRANTS_TEMPLATE = `
   </div>
   <p v-if="!state.canEdit" class="banner banner--info"><i data-clinic-icon="read-only" aria-hidden="true"></i><span>{{ label('clinic.grants.readonly') }}</span></p>
   <form v-else class="cadm-editor" @submit.prevent="submit" novalidate>
-    <div class="cadm-form">
+    <div class="cadm-form cadm-form--fields">
       <div class="cadm-field">
         <label for="grants-scope">{{ label('clinic.grants.scope.label') }}</label>
         <select id="grants-scope" class="field" v-model="draft.scope">
@@ -392,19 +393,19 @@ export const GRANTS_TEMPLATE = `
         <span v-if="poolMessage" role="alert">{{ poolMessage }}</span>
       </div>
       <p v-if="authorsMessage" role="alert" class="banner banner--danger cadm-field--wide">{{ authorsMessage }}</p>
-      <fieldset v-if="showAuthors && authors.length">
-        <legend id="grants-authors">{{ label('clinic.grants.authors.label') }}</legend>
+      <div v-if="showAuthors && authors.length" class="cadm-form-section cadm-field--wide" role="group" aria-labelledby="grants-authors">
+        <p id="grants-authors" class="cadm-form-section__title">{{ label('clinic.grants.authors.label') }}</p>
         <label v-for="user in authors" :key="'author-' + user.id" class="cadm-check">
           <input type="checkbox" :value="user.id" v-model="draft.authorIds"> {{ user.username }}
         </label>
-      </fieldset>
+      </div>
       <p v-if="showAuthors" class="cadm-hint cadm-field--wide">{{ label('clinic.grants.authors.hint') }}</p>
-      <fieldset v-if="showExceptions && authors.length">
-        <legend id="grants-exceptions">{{ label('clinic.grants.exceptions.label') }}</legend>
+      <div v-if="showExceptions && authors.length" class="cadm-form-section cadm-field--wide" role="group" aria-labelledby="grants-exceptions">
+        <p id="grants-exceptions" class="cadm-form-section__title">{{ label('clinic.grants.exceptions.label') }}</p>
         <label v-for="user in authors" :key="'except-' + user.id" class="cadm-check">
           <input type="checkbox" :value="user.id" v-model="draft.exceptIds"> {{ user.username }}
         </label>
-      </fieldset>
+      </div>
       <p v-if="showExceptions" class="cadm-hint cadm-field--wide">{{ label('clinic.grants.exceptions.hint') }}</p>
       <p v-if="(showAuthors || showExceptions) && !authors.length && !authorsMessage" role="status" class="cadm-empty cadm-field--wide">{{ label('clinic.grants.authors.empty') }}</p>
       <div class="cadm-field">
@@ -413,16 +414,16 @@ export const GRANTS_TEMPLATE = `
           <option v-for="e in effects" :key="e" :value="e">{{ label('clinic.grants.effect.' + e) }}</option>
         </select>
       </div>
-      <fieldset>
-        <legend>{{ label('clinic.grants.actions') }}</legend>
+      <div class="cadm-form-section cadm-field--wide" role="group" :aria-label="label('clinic.grants.actions')">
+        <p class="cadm-form-section__title">{{ label('clinic.grants.actions') }}</p>
         <label v-for="a in actions" :key="a" class="cadm-check min-h-12">
           <input type="checkbox" :value="a" v-model="draft.actions"> {{ label('clinic.grants.action.' + a) }}
         </label>
-      </fieldset>
-      <div role="group" aria-labelledby="grants-effective" class="cadm-field cadm-field--wide">
-        <p id="grants-effective" class="cadm-subtitle">{{ label('clinic.grants.effective.label') }}</p>
-        <ul class="cadm-rows cadm-rows--grid">
-          <li v-for="row in preview" :key="row.action">
+      </div>
+      <div role="group" aria-labelledby="grants-effective" class="cadm-form-section cadm-field--wide">
+        <p id="grants-effective" class="cadm-form-section__title">{{ label('clinic.grants.effective.label') }}</p>
+        <ul class="cadm-rows cadm-rows--plain cadm-rows--grid">
+          <li v-for="row in preview" :key="row.action" class="cadm-row">
             <span>{{ label('clinic.grants.action.' + row.action) }}:</span>
             <span class="pill-status" :class="row.result === 'allowed' ? 'pill-status--success' : row.result === 'denied' ? 'pill-status--danger' : 'pill-status--pending'">{{ label('clinic.grants.effective.' + (row.result === 'allowed' ? 'allowed' : row.result === 'denied' ? 'denied' : 'none')) }}</span>
             <span v-if="row.overridden" class="cadm-hint">({{ label('clinic.grants.effective.overridden') }})</span>
@@ -435,13 +436,15 @@ export const GRANTS_TEMPLATE = `
       </div>
     </div>
   </form>
+  </div>
 </section>`;
 
-/** Vue component definition; pass the Vue global (window.Vue), an api client and {userId, canEdit}. */
+/** Vue component definition; pass the Vue global (window.Vue), an api client and {userId, canEdit, embedded}. */
 export function createGrantsComponent(Vue, client, props) {
     return {
         template: GRANTS_TEMPLATE,
         setup() {
+            const embedded = !!(props && props.embedded);
             const recipientDraft = Vue.ref(null);
             const store = createGrantsStore(client, (next) => {
                 Object.assign(state, next);
@@ -503,7 +506,7 @@ export function createGrantsComponent(Vue, client, props) {
             }
             Vue.onMounted(reload);
             return {
-                state, store, draft, errors, preview, surfaceStyle, submit, label, authorPools, poolNames, poolMessage, reload,
+                embedded, state, store, draft, errors, preview, surfaceStyle, submit, label, authorPools, poolNames, poolMessage, reload,
                 authors, authorsMessage, showAuthors, showExceptions, authorText,
                 recipientChoice, recipientChoices: RECIPIENT_CHOICES,
                 actions: ACTIONS, scopes: SCOPES, effects: EFFECTS,
