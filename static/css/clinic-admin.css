@@ -1485,3 +1485,140 @@ dialog.clinic-dialog .cadm-editor { padding: 0; background: transparent; border:
 
 /* AWP-07 Diktat und Workflow: dialog fields that wrap their control in the label stack like the standard fields. */
 dialog.clinic-dialog .clinic-dialog__field > label { display: grid; gap: var(--sp-2); }
+
+/* Sprachprofile (ABP-01): classless v8-56 markup under .clinic-asr-profiles-view; colours from theme tokens only. */
+.clinic-asr-profiles-view {
+    max-width: 56rem;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-5);
+    min-width: 0;
+    color: var(--text-primary);
+}
+.clinic-asr-profiles-view :is(h1, h2, h3) { text-wrap: balance; }
+.clinic-asr-profiles-view > h2 {
+    margin: 0;
+    font-size: var(--fs-heading);
+    font-weight: 600;
+}
+.clinic-asr-profiles-view section {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--sp-3);
+    min-width: 0;
+    padding: var(--sp-4);
+    border: 1px solid var(--border-primary);
+    border-radius: var(--radius-md);
+    background: var(--bg-secondary);
+}
+.clinic-asr-profiles-view section > h2,
+.clinic-asr-profiles-view section > h3 {
+    margin: 0;
+    font-size: var(--fs-subhead);
+    font-weight: 600;
+}
+.clinic-asr-profiles-view p {
+    margin: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+.clinic-asr-profiles-view p[role="status"],
+.clinic-asr-profiles-view p[role="alert"],
+.clinic-asr-profiles-view p[style] {
+    padding: var(--sp-2) var(--sp-3);
+    border: 1px solid var(--border-primary);
+    border-radius: var(--radius-md);
+    font-size: var(--fs-meta);
+}
+.clinic-asr-profiles-view label {
+    font-size: var(--fs-meta);
+    font-weight: 500;
+    color: var(--text-secondary);
+}
+.cadm .clinic-asr-profiles-view :is(button, select),
+.clinic-asr-profiles-view #res-asr-wait {
+    min-width: var(--sp-7);
+    min-height: var(--sp-7);
+}
+.clinic-asr-profiles-view select {
+    width: 100%;
+    max-width: 24rem;
+    padding: var(--sp-1) var(--sp-6) var(--sp-1) var(--sp-3);
+    background-color: var(--bg-input, var(--bg-secondary));
+    color: var(--text-primary);
+    border: 1px solid var(--text-muted);
+    border-radius: var(--radius-md);
+    font-size: var(--fs-body);
+}
+.clinic-asr-profiles-view #res-asr-wait {
+    width: 8rem;
+    padding: var(--sp-1) var(--sp-3);
+    background-color: var(--bg-input, var(--bg-secondary));
+    color: var(--text-primary);
+    border: 1px solid var(--text-muted);
+    border-radius: var(--radius-md);
+    font-size: var(--fs-body);
+}
+.clinic-asr-profiles-view ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    border: 1px solid var(--border-primary);
+    border-radius: var(--radius-md);
+}
+.clinic-asr-profiles-view li { padding: var(--sp-2) var(--sp-3); }
+.clinic-asr-profiles-view li + li { border-top: 1px solid var(--border-primary); }
+.clinic-asr-profiles-view [role="radiogroup"] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+}
+.clinic-asr-profiles-view button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--sp-1) var(--sp-4);
+    background: transparent;
+    color: var(--text-primary);
+    border: 1px solid var(--border-primary);
+    border-radius: var(--radius-md);
+    font-size: var(--fs-body);
+    font-weight: 500;
+    cursor: pointer;
+}
+.clinic-asr-profiles-view button:hover:not(:disabled) { background: var(--bg-tertiary); }
+.clinic-asr-profiles-view button:disabled { opacity: 0.55; cursor: not-allowed; }
+.clinic-asr-profiles-view button[role="radio"][aria-checked="true"] {
+    background: var(--bg-button);
+    color: var(--text-button);
+    border-color: var(--bg-button);
+}
+.clinic-asr-profiles-view button[role="radio"][aria-checked="true"]:hover:not(:disabled) {
+    background: var(--bg-button-hover);
+}
+.clinic-asr-profiles-view table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--fs-meta);
+}
+.clinic-asr-profiles-view th,
+.clinic-asr-profiles-view td {
+    padding: var(--sp-2) var(--sp-3);
+    text-align: left;
+    vertical-align: middle;
+    border-bottom: 1px solid var(--border-primary);
+    overflow-wrap: break-word;
+}
+.clinic-asr-profiles-view th {
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+.clinic-asr-profiles-view td[style] { border-radius: var(--radius-md); }
+.clinic-asr-profiles-view select:focus-visible,
+.clinic-asr-profiles-view input[type="number"]:focus-visible,
+.clinic-asr-profiles-view button:focus-visible {
+    outline: 2px solid var(--border-focus);
+    outline-offset: 2px;
+}
