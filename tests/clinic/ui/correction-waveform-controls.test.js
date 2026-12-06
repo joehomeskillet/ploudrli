@@ -213,6 +213,29 @@ describe('waveform zoom and visibility controls (PAR-COR-003)', () => {
         wave.dispose();
     });
 
+    it('shows mark provenance and unknown confidence without changing audible audio on zoom', async () => {
+        const { wave, audio } = await make();
+        const [uncertain, command] = wave.uncertainSpans.value;
+        expect(uncertain.text).toContain('Herkunft: fixture:1');
+        expect(uncertain.text).toContain('Unsicher erkannt');
+        expect(uncertain.text).not.toContain(LABELS.unknownConfidence);
+        expect(command.text).toContain('Herkunft: fixture:1');
+        expect(command.text).toContain(LABELS.unknownConfidence);
+        expect(command.source).toBe('fixture:1');
+
+        audio.currentTime = 1.25;
+        audio.playbackRate = 1;
+        audio.dispatchEvent(new Event('seeked'));
+        const beforeTime = audio.currentTime;
+        const beforeRate = audio.playbackRate;
+        expect(wave.zoomIn()).toEqual({ ok: true, zoom: 2 });
+        expect(wave.setZoom(8)).toEqual({ ok: true, zoom: 8 });
+        expect(audio.currentTime).toBe(beforeTime);
+        expect(audio.playbackRate).toBe(beforeRate);
+        expect(wave.positionMs.value).toBe(1250);
+        wave.dispose();
+    });
+
     it('toggles visibility without extra requests and preserves audible position and current phrase', async () => {
         const { wave, audio, alignment, peakCalls, correctionCalls } = await make();
         const peaksBefore = peakCalls.length;
@@ -315,6 +338,7 @@ describe('waveform zoom and visibility controls (PAR-COR-003)', () => {
         expect(tpl.indexOf('data-testid="waveform-toggle"')).toBeLessThan(tpl.indexOf('v-if="visible" role="img"'));
         expect(tpl).toContain('clinic-correction-waveform-current');
         expect(tpl).toContain('clinic-correction-waveform-uncertain');
+        expect(tpl).toContain(':data-source="span.source || null"');
         // Compose-correction wires reactive audio element and seek to CorrectionWaveform.
         expect(composeSource).toContain(':audio="audioEl"');
         expect(composeSource).toContain(':seek="c.seek"');
