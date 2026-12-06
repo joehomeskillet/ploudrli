@@ -171,10 +171,12 @@ def test_phone_saved_screen_waits_for_summary_then_shows_it(live_server):
             page = _phone(browser, base)
             page.evaluate(MOUNT_SAVED, [WAITING, QUEUED, READY])
             card = page.get_by_test_id('saved-summary')
-            expect(card.get_by_role('status')).to_have_text('Zusammenfassung wird erstellt …')
+            expect(card.get_by_role('status')).to_have_text(
+                'Zusammenfassung wird erstellt – das kann 1 bis 3 Minuten dauern.')
             expect(page.get_by_role('button', name='Weitere Aufnahme vorbereiten')).to_be_visible()
             page.clock.run_for(4100)
-            expect(card.get_by_role('status')).to_have_text('Zusammenfassung wird erstellt …')
+            expect(card.get_by_role('status')).to_have_text(
+                'Zusammenfassung wird erstellt – das kann 1 bis 3 Minuten dauern.')
             page.clock.run_for(4100)
             expect(card.get_by_role('heading', name='Anlass')).to_be_visible()
             expect(card.locator('strong')).to_have_text('Synthetischer')

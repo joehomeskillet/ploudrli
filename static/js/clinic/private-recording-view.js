@@ -7,7 +7,7 @@ import { DictationProtectionComponent } from './dictation-protection-ui.js';
 import { DictationSummary } from './dictation-summary-ui.js';
 import { DictationDocument, saveTextFile } from './document-ui.js';
 import { createLeaseController } from './lease-ui.js';
-import { BACKGROUND_TRANSCRIPTION_HINT } from './recorder-phases-ui.js';
+import { BACKGROUND_TRANSCRIPTION_HINT, TEXT_PENDING_LABEL } from './recorder-phases-ui.js';
 import { isPrivateRecordingType, RECORDING_TYPES, RECORDING_TYPE_ICON_KEYS } from './recordings-ui.js';
 import { postTranscription } from './repeat-transcription-ui.js';
 import { formatAudioDuration } from './worklist-ui.js';
@@ -218,7 +218,13 @@ export const PrivateRecordingView = {
                 <h2 id="private-transcript-title">Text</h2>
                 <p v-if="state.text" class="max-h-96 overflow-y-auto whitespace-pre-wrap break-words select-text" tabindex="0"
                    aria-labelledby="private-transcript-title" data-testid="private-text" v-text="state.text"></p>
-                <p v-else-if="state.processing || state.starting" role="status">Text wird erstellt …</p>
+                <p v-else-if="state.processing || state.starting" class="clinic-ki-wait" role="status" aria-live="polite"
+                   data-testid="private-text-pending">
+                  <i class="cl-spin" data-clinic-icon="loading" aria-hidden="true"></i>
+                  <span class="clinic-ki-wait__text">${TEXT_PENDING_LABEL}
+                    <span class="clinic-ki-wait__hint">${BACKGROUND_TRANSCRIPTION_HINT}</span>
+                  </span>
+                </p>
                 <template v-else>
                   <p v-if="state.detail.asr_no_speech" role="status">Keine Sprache erkannt</p>
                   <p v-else-if="state.detail.status_axes?.processing === 'FAILED'">Text konnte nicht erstellt werden.</p>
@@ -226,7 +232,6 @@ export const PrivateRecordingView = {
                   <button v-if="controller.canCreate()" class="button !min-h-12" type="button"
                           @click="controller.createText()">Text jetzt erstellen</button>
                 </template>
-                <p v-if="state.processing" class="hint">${BACKGROUND_TRANSCRIPTION_HINT}</p>
                 <!-- Persona f1-08: with a saved document, «Text herunterladen» sits under «Weitere Formate» next to Word. -->
                 <template v-if="!state.exportsShown">
                   <button class="button !min-h-12" type="button" :disabled="!state.text"
