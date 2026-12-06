@@ -994,8 +994,15 @@ def test_bt_voc_005_session_review_and_defer(app_env):
     )
     assert r_def.status_code == 200
 
-    # 3. Offered again in OPEN list after abort/defer.
-    r_list = client.get(f"{PATH_REVIEWS}?scope_type=user&scope_id=101&status=OPEN", headers=h_alpha)
+    # 3a. Deferred word appears in the deferred list (original assertion).
+    r_deferred = client.get(
+        f"{PATH_REVIEWS}?scope_type=user&scope_id=101&status=DEFERRED", headers=h_alpha,
+    )
+    assert r_deferred.status_code == 200
+    assert any(i["id"] == item_id for i in r_deferred.json["items"])
+
+    # 3b. Offered again in OPEN list after abort/defer.
+    r_list =client.get(f"{PATH_REVIEWS}?scope_type=user&scope_id=101&status=OPEN", headers=h_alpha)
     assert r_list.status_code == 200
     assert any(i["id"] == item_id for i in r_list.json["items"])
     assert any(i["id"] == command_id for i in r_list.json["items"])
