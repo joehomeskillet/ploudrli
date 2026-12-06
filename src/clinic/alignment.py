@@ -280,9 +280,6 @@ def validate_items(document: dict, items, audio_duration_ms: int) -> list:
                 raise AlignmentInvalid("times are outside 0 <= start < end <= duration")
             if reason is not None:
                 raise AlignmentInvalid("a valid item has no reason_code")
-            for other_start, other_end in seen_intervals:
-                if start < other_end and end > other_start:
-                    raise AlignmentInvalid("valid items overlap")
             seen_intervals.append((start, end))
         elif item["state"] in ITEM_STATES:
             if start is not None or end is not None:
@@ -291,6 +288,10 @@ def validate_items(document: dict, items, audio_duration_ms: int) -> list:
                 raise AlignmentInvalid("a non-valid item needs a reason_code")
         else:
             raise AlignmentInvalid("unknown item state")
+    seen_intervals.sort()
+    for (_, previous_end), (next_start, _) in zip(seen_intervals, seen_intervals[1:]):
+        if next_start < previous_end:
+            raise AlignmentInvalid("valid items overlap")
     return [{k: item[k] for k in sorted(ITEM_KEYS)} for item in items]
 
 

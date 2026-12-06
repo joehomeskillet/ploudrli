@@ -169,9 +169,45 @@ def _id_sets(document):
     return {text: set(ids) for text, ids in _by_text(document).items()}
 
 
-def test_moved_word_keeps_its_id():
+def test_moved_word_gets_a_new_id():
     parent, child = _carried("alpha beta gamma", "beta gamma alpha")
+    assert _by_text(child)["beta"] == _by_text(parent)["beta"]
+    assert _by_text(child)["alpha"] != _by_text(parent)["alpha"]
+
+
+def test_deleted_word_typed_elsewhere_gets_no_old_id():
+    parent, child = _carried(
+        "Der Patient hat nicht geschlafen heute.",
+        "Der Patient hat geschlafen heute.\nEr nicht",
+    )
+    assert _by_text(child)["nicht"][0] not in _by_text(parent)["nicht"]
+    assert _by_text(child)["geschlafen"] == _by_text(parent)["geschlafen"]
+
+
+def test_common_words_typed_several_times_get_no_old_ids():
+    parent, child = _carried(
+        "a der b keine c nicht d e f g",
+        "a b c d e f g der keine nicht der keine nicht",
+    )
+    old = _by_text(parent)
+    new = _by_text(child)
+    for word in ("a", "b", "c", "d", "e", "f", "g"):
+        assert new[word] == old[word]
+    for word in ("der", "keine", "nicht"):
+        assert not set(new[word]) & set(old[word])
+    assert len(set(_ids(child))) == len(_ids(child))
+
+
+def test_moved_block_inside_a_line_keeps_ids():
+    parent, child = _carried("eins zwei drei vier fuenf sechs", "vier fuenf sechs eins zwei drei")
     assert _id_sets(child) == _id_sets(parent)
+
+
+def test_two_word_phrase_move_keeps_no_ids():
+    parent, child = _carried("eins zwei drei vier fuenf", "drei vier fuenf eins zwei")
+    old, new = _by_text(parent), _by_text(child)
+    assert new["drei"] == old["drei"] and new["fuenf"] == old["fuenf"]
+    assert new["eins"] != old["eins"] and new["zwei"] != old["zwei"]
 
 
 def test_moved_paragraph_keeps_word_ids():

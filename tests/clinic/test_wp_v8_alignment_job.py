@@ -215,6 +215,39 @@ def test_moved_paragraph_keeps_word_times(env):
         )
 
 
+def _long_items(count, shift=0):
+    document = at.tokenize(" ".join(f"w{n}" for n in range(count)), "rev-long")
+    items = []
+    for node in document["nodes"]:
+        for index, token in enumerate(node["tokens"]):
+            if token["kind"] == "word":
+                n = len(items)
+                items.append({
+                    "word_id": token["token_id"], "text_node_id": node["text_node_id"],
+                    "token_index": index, "displayed_text": token["text"], "state": "valid",
+                    "start_ms": n * 10 + shift, "end_ms": n * 10 + shift + 5, "reason_code": None,
+                })
+    return document, items
+
+
+def test_validate_items_scales_to_long_dictations():
+    import time
+
+    document, items = _long_items(20000)
+    started = time.monotonic()
+    al.validate_items(document, items, 20000 * 10 + 10)
+    assert time.monotonic() - started < 2
+
+
+def test_validate_items_still_rejects_overlap_after_a_move():
+    document, items = _long_items(50)
+    items[0]["start_ms"], items[0]["end_ms"] = 300, 310  # inside word 30's span
+    with pytest.raises(al.AlignmentInvalid):
+        al.validate_items(document, items, 1000)
+    items[0]["start_ms"], items[0]["end_ms"] = 600, 605  # backwards but free
+    assert len(al.validate_items(document, items, 1000)) == 50
+
+
 def test_audio_cut_marks_later_words_stale(env):
     user, dictation, audio, rev1 = _scene()
     _seed(dictation, audio, rev1)

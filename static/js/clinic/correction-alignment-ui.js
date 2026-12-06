@@ -166,13 +166,70 @@ function wordsOf(text) {
     return out;
 }
 
+// Same rule as the server (alignment_tokens.py): a moved block keeps its anchors
+// from MOVE_MIN_WORDS words on; a whole old line moved as a unit (touching a line edge
+// in the new text) from MOVE_MIN_LINE_WORDS.
+// Single words and short phrases are typed too often to be matched by content.
+const MOVE_MIN_WORDS = 3;
+const MOVE_MIN_LINE_WORDS = 2;
+
+function isLineStart(cur, words, index) {
+    return index === 0 || /\n/u.test(cur.slice(words[index - 1].end, words[index].start));
+}
+
+function isLineEnd(cur, words, index) {
+    return index === words.length - 1 || /\n/u.test(cur.slice(words[index].end, words[index + 1].start));
+}
+
+/** Longest runs of equal still-unmatched words, found through a ``minWords``-gram index. */
+function matchMovedBlocks(baseWords, curWords, base, cur, map, baseUsed, usedCur, minWords) {
+    const free = (used, i) => !used.has(i);
+    const gram = (words, i) => words.slice(i, i + minWords).map((w) => w.text).join('\u0000');
+    const index = new Map();
+    for (let i = 0; i + minWords <= baseWords.length; i += 1) {
+        let ok = true;
+        for (let k = 0; k < minWords; k += 1) if (!free(baseUsed, i + k)) ok = false;
+        if (!ok) continue;
+        const key = gram(baseWords, i);
+        const list = index.get(key);
+        if (list) list.push(i);
+        else index.set(key, [i]);
+    }
+    for (let c = 0; c + minWords <= curWords.length; c += 1) {
+        if (!free(usedCur, c)) continue;
+        const candidates = index.get(gram(curWords, c));
+        if (!candidates) continue;
+        for (const b of candidates) {
+            if (!free(baseUsed, b)) continue;
+            let len = 0;
+            while (
+                b + len < baseWords.length && c + len < curWords.length
+                && free(baseUsed, b + len) && free(usedCur, c + len)
+                && baseWords[b + len].text === curWords[c + len].text
+            ) len += 1;
+            if (len < minWords) continue;
+            if (len < MOVE_MIN_WORDS) {
+                const wholeBase = isLineStart(base, baseWords, b) && isLineEnd(base, baseWords, b + len - 1);
+                const edgeCur = isLineStart(cur, curWords, c) || isLineEnd(cur, curWords, c + len - 1);
+                if (!(wholeBase && edgeCur)) continue;
+            }
+            for (let k = 0; k < len; k += 1) {
+                map.set(b + k, c + k);
+                baseUsed.add(b + k);
+                usedCur.add(c + k);
+            }
+            break;
+        }
+    }
+}
+
 /**
  * Map base word indexes onto current word indexes.
- * Prefix/suffix equal runs first; leftover equal ``(text)`` tokens then match in
- * parent order so a moved passage keeps its audio (PAR-COR-002). Edited or
- * purely typed words stay unmatched and receive no fake audio.
+ * Prefix/suffix equal runs first; leftover moved blocks then match in text order
+ * so a moved passage keeps its audio (PAR-COR-002). Edited or purely typed words,
+ * and moved single words, stay unmatched and receive no fake audio.
  */
-function matchWordIndexes(baseWords, curWords) {
+function matchWordIndexes(baseWords, curWords, base, cur) {
     const map = new Map();
     const usedCur = new Set();
     let prefix = 0;
@@ -194,21 +251,9 @@ function matchWordIndexes(baseWords, curWords) {
         usedCur.add(curIndex);
         suffix += 1;
     }
-    const unusedCur = new Map();
-    for (let index = 0; index < curWords.length; index += 1) {
-        if (usedCur.has(index)) continue;
-        const key = curWords[index].text;
-        let bucket = unusedCur.get(key);
-        if (!bucket) {
-            bucket = [];
-            unusedCur.set(key, bucket);
-        }
-        bucket.push(index);
-    }
-    for (let index = 0; index < baseWords.length; index += 1) {
-        if (map.has(index)) continue;
-        const bucket = unusedCur.get(baseWords[index].text);
-        if (bucket && bucket.length) map.set(index, bucket.shift());
+    const baseUsed = new Set(map.keys());
+    for (const minWords of [MOVE_MIN_WORDS, MOVE_MIN_LINE_WORDS]) {
+        matchMovedBlocks(baseWords, curWords, base, cur, map, baseUsed, usedCur, minWords);
     }
     return map;
 }
@@ -227,7 +272,7 @@ function remapCues(base, cur, cues) {
     }
     const baseWords = wordsOf(base);
     const curWords = wordsOf(cur);
-    const map = matchWordIndexes(baseWords, curWords);
+    const map = matchWordIndexes(baseWords, curWords, base, cur);
     const out = [];
     for (const link of cues) {
         // A word whose start lies in the cue belongs to it. Trailing punctuation may
