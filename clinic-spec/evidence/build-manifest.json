@@ -292,6 +292,11 @@
       "sha256": "6e4fc6fbe6609430072df811550ddfa193c64c4172c6a5efe5843e884cedd3f4"
     },
     {
+      "path": "evidence/acceptance/BT-LIVE-004-2026-12-06.json",
+      "bytes": 11533,
+      "sha256": "7edf52167e9a04cac0219eab0ff526f9436ebc0e8165c74ccb42d2fd452ec919"
+    },
+    {
       "path": "evidence/acceptance/BT-LIVE-006-2026-12-06.json",
       "bytes": 3946,
       "sha256": "4703da7254f1df331b6cb403747b09d035051b72d9c610b4add4b4ebc3324170"
@@ -325,6 +330,11 @@
       "path": "evidence/acceptance/BT-VOC-006-2026-12-06.json",
       "bytes": 3997,
       "sha256": "2bbad2c15d1147784277a12ee782a761c760cd01d340985f682b0bb74fa79111"
+    },
+    {
+      "path": "evidence/acceptance/BT-VOC-008-2026-12-06.json",
+      "bytes": 12488,
+      "sha256": "3b04c2e09edc7c582721760fb6bcbe07dc8d09635c18e1ea5fa7f4260df11bed"
     },
     {
       "path": "evidence/acceptance/GRK-T-02-2026-12-04.json",
@@ -2613,8 +2623,8 @@
     },
     {
       "path": "scripts/Verify-SuedhangPackage.py",
-      "bytes": 13340,
-      "sha256": "215731207e118f7176e79af3c91f7a5c87a37f7c3333ad507a7967ef6813a88b"
+      "bytes": 14385,
+      "sha256": "4644fcc8368a07722d5df4833a82812e516e55a77362bff745e1546f8ba117e4"
     },
     {
       "path": "sources/dns-functional/contracts/status_catalog.json",
@@ -2828,8 +2838,8 @@
     },
     {
       "path": "tests/acceptance.json",
-      "bytes": 287907,
-      "sha256": "aeeaf189be94d4745be0705b52c6af1751e13847ff220440aec943a7f8b4c5fd"
+      "bytes": 288036,
+      "sha256": "c3f86e5366d8f95882fd19cc43332dddce8479cb50552337e07b74e1fc5791a2"
     },
     {
       "path": "tests/dns-behavior-tests.original.json",
