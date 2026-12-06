@@ -27,8 +27,16 @@ describe('dialog standard', () => {
     it.each(dialogs.map((d) => [`${d.file} ${d.opening.slice(0, 60)}`, d]))('%s is the shared building block', (_, dialog) => {
         expect(dialog.opening).toMatch(/class="clinic-dialog[ "]/);
         expect(dialog.opening).toMatch(/aria-label(ledby)?=|:aria-labelledby=/);
-        for (const part of ['clinic-dialog__head', 'clinic-dialog__title', 'clinic-dialog__body', 'clinic-dialog__foot', 'clinic-dialog__actions']) {
+        // Owner 2026-12-06: the document editor is fullscreen; actions live in the head, without a foot.
+        const fullscreen = dialog.opening.includes('clinic-dialog--fullscreen');
+        const parts = fullscreen
+            ? ['clinic-dialog__head', 'clinic-dialog__title', 'clinic-dialog__body', 'clinic-dialog__actions']
+            : ['clinic-dialog__head', 'clinic-dialog__title', 'clinic-dialog__body', 'clinic-dialog__foot', 'clinic-dialog__actions'];
+        for (const part of parts) {
             expect(dialog.markup).toContain(part);
+        }
+        if (fullscreen) {
+            expect(dialog.markup).not.toContain('clinic-dialog__foot');
         }
         // Every action is a boxed button of the standard; only the icon toolbar of the Markdown editor
         // (owner 2026-12-04) brings its own compact buttons.
