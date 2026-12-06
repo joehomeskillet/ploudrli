@@ -48,9 +48,9 @@ export function phraseAudioUrl(dictationId, phraseId) {
 
 function resolveAudioUrl(dictationId, event, fallback = null) {
     if (!event || typeof event !== 'object') return fallback;
-    // Resume pages set audio_url explicitly (null when playback is not granted).
+    // Resume pages set audio_url explicitly: null means playback is not granted, never fall back.
     if (Object.prototype.hasOwnProperty.call(event, 'audio_url')) {
-        return (typeof event.audio_url === 'string' && event.audio_url) ? event.audio_url : fallback;
+        return (typeof event.audio_url === 'string' && event.audio_url) ? event.audio_url : null;
     }
     // Save/stream receipts name phrase_id only; the author may play their own clip.
     if (event.phrase_id) return phraseAudioUrl(dictationId, event.phrase_id);

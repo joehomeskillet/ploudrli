@@ -142,6 +142,21 @@ describe('live session ui', () => {
         expect(state.phrases[0]).toMatchObject({ text: 'Nur Text.', audioUrl: null, state: 'server_saved' });
     });
 
+    it('never keeps an earlier playback URL when a later resume page sends audio_url null', async () => {
+        const { client, controller } = setup();
+        controller.finalize('Satz.', {});
+        client.request.mockResolvedValueOnce(receipt(1));
+        let state = await controller.save(1);
+        expect(state.phrases[0].audioUrl).toBe(phraseAudioUrl(DID, 'p1'));
+        client.request.mockResolvedValueOnce(ok({
+            session_id: SID, generation: 1, sequence: 1,
+            events: [{ phrase_id: 'p1', generation: 1, sequence: 1, event_id: 'ev-1', status: 'server_saved',
+                text: 'Satz.', audio_url: null }],
+        }));
+        state = await controller.resume('tab-1');
+        expect(state.phrases[0].audioUrl).toBeNull();
+    });
+
     it('marks local unsaved phrases stale when resume lands on a new generation', async () => {
         const { client, controller } = setup();
         controller.finalize('A', {});
