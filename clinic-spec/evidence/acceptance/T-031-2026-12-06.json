@@ -1,0 +1,56 @@
+{
+  "run_id": "ACC-T-031-20261206T101803Z",
+  "test_id": "T-031",
+  "requirement_ids": [
+    "R-031"
+  ],
+  "status": "passed",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "88286f81b0d90f8bd479e84ae441dabe13339954",
+  "build_hash": {
+    "git_tree": "3aa2fe5c5da47baa999b345d302787e53555785f",
+    "stylesheet_sha256": "16d4c338d911820726c01d653fc822fef52deb38383a7695ecbd2fef8ce5b5e2"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/test_d_t_031.py": "5bc210157c6914907537c6362590abb3239997f6b4d06417d607ba16069b21e3"
+  },
+  "expected": "App kann eigene Auditereignisse nicht ändern/löschen; privilegierte Eingriffe und Restrisiko sind dokumentiert.",
+  "actual": "Alle 3 Testfälle bestanden.",
+  "lab_gap": null,
+  "command": "venv/bin/python -m pytest tests/clinic/test_d_t_031.py::test_t031_app_cannot_alter_or_delete_its_audit_events tests/clinic/test_d_t_031.py::test_database_without_triggers_reports_missing tests/clinic/test_d_t_031.py::test_admin_page_names_every_protection_level -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "3 passed in 5.12s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_d_t_031::test_t031_app_cannot_alter_or_delete_its_audit_events",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_d_t_031::test_database_without_triggers_reports_missing",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_d_t_031::test_admin_page_names_every_protection_level",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "bd3b567dc8426f61b151e5e44d9faa2ee5e91e13d45408cea45c558a792c5878",
+    "junit_sha256": "ccbe22f8a1bb241916a0b566a8269205b1673e0a0a62bb15f8b7e81483bd8088"
+  },
+  "started_utc": "2026-12-06T10:18:03.196063+00:00",
+  "finished_utc": "2026-12-06T10:18:12.559773+00:00",
+  "scope": "T-031 only, as far as the listed pytest nodes exercise it."
+}

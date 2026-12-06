@@ -428,8 +428,9 @@ const DIALOGS = {
     }) };
   },
   async 'settings-card'() {
-    const { SETTINGS_TEMPLATE } = await load('compose-settings.js');
-    return { template: pick(SETTINGS_TEMPLATE, 0), refs: [], components: { SessionTransportNotice: { template: '<div></div>' } }, scope: () => ({
+    const { SETTINGS_TEMPLATE, SettingsView } = await load('compose-settings.js');
+    // The real components of the settings view (Markdown editor included); only the transport notice is a stub.
+    return { template: pick(SETTINGS_TEMPLATE, 0), refs: [], components: { ...SettingsView.components, SessionTransportNotice: { template: '<div></div>' } }, scope: () => ({
       card: 'recipient', cardLabels: { recipient: { title: 'Wohin gehen meine Berichte?' } },
       open: null, onSettingsClose() {}, closeSettings: shut,
     }) };

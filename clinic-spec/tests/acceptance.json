@@ -304,10 +304,11 @@
       "preconditions": "Freigegebene Testumgebung und konkrete Fixtures passend zur Anforderung; keine ungeprüften Echtdaten.",
       "action": "Editor bietet Audio, Zeitposition, Geschwindigkeit, Autosave, Versionskontrolle und zeitlich begrenzte Bearbeitungsübernahme.",
       "expected": "Zwei Schreibkräfte können sich nicht still überschreiben; Lease-Verlust verhindert veraltete Schreibzugriffe.",
-      "status": "not_run",
+      "status": "passed",
       "evidence": [
         "evidence/acceptance/T-017-2026-12-04.json",
-        "evidence/acceptance/T-017-2026-12-05.json"
+        "evidence/acceptance/T-017-2026-12-05.json",
+        "evidence/acceptance/T-017-2026-12-06.json"
       ],
       "kind": "acceptance_manual_or_integration",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -543,8 +544,10 @@
       "preconditions": "Freigegebene Testumgebung und konkrete Fixtures passend zur Anforderung; keine ungeprüften Echtdaten.",
       "action": "Relevante Zugriffe, Zuordnungen, Freigaben, Exporte und administrative Aktionen sind getrennt von technischen Logs protokolliert.",
       "expected": "App kann eigene Auditereignisse nicht ändern/löschen; privilegierte Eingriffe und Restrisiko sind dokumentiert.",
-      "status": "not_run",
-      "evidence": [],
+      "status": "passed",
+      "evidence": [
+        "evidence/acceptance/T-031-2026-12-06.json"
+      ],
       "kind": "acceptance_manual_or_integration",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
       "source_catalog": "V3.2"
@@ -983,10 +986,11 @@
       "preconditions": "Sentinel-Audio und Sentinel-Text ohne Personendaten",
       "action": "Normalaufnahme, Offline/FailedUpload, Refresh, Sessionende, Incognito-Abkürzung testen; IndexedDB/CacheStorage/localStorage/sessionStorage auslesen.",
       "expected": "Kein Inhalt persistiert; keine Umgehung über älteren UI-/Serviceworkerpfad.",
-      "status": "not_run",
+      "status": "passed",
       "evidence": [
         "evidence/acceptance/T-055-2026-12-04.json",
-        "evidence/acceptance/T-055-2026-12-05.json"
+        "evidence/acceptance/T-055-2026-12-05.json",
+        "evidence/acceptance/T-055-2026-12-06.json"
       ],
       "kind": "automatable_except_local_infrastructure_setup",
       "fixture_policy": "synthetic_or_explicitly_authorized_local_only",
@@ -7302,8 +7306,10 @@
       "preconditions": "Synthetischer Testsatz mit bekannten Referenzen; reale Werte noch offen",
       "action": "Runner mit fehlenden, fehlerhaften und vollständigen Datensätzen ausführen; Kriterium nach Ergebnis ändern versuchen",
       "expected": "Fehlende Daten nicht als 0/PASS; Messgrössen getrennt; Schwellenänderung versioniert und erneut freigabepflichtig.",
-      "status": "not_run",
-      "evidence": [],
+      "status": "passed",
+      "evidence": [
+        "evidence/acceptance/GRK-T-03-2026-12-06.json"
+      ],
       "note": "Some steps require real human/hardware approval; software mocks cannot substitute that evidence.",
       "source_catalog": "Grok supplement"
     },
@@ -7341,8 +7347,10 @@
       "preconditions": "TCO-Vorlage mit mindestens einer unbekannten Pflichtposition",
       "action": "Aggregation und Bericht erzeugen; zweite Variante mit vollständig synthetischen Kosten testen",
       "expected": "Unvollständiger Kostenstand ergibt keinen fertigen Gesamtbetrag; synthetische Testsumme korrekt und klar markiert.",
-      "status": "not_run",
-      "evidence": [],
+      "status": "passed",
+      "evidence": [
+        "evidence/acceptance/GRK-T-05-2026-12-06.json"
+      ],
       "note": "Some steps require real human/hardware approval; software mocks cannot substitute that evidence.",
       "source_catalog": "Grok supplement"
     },
@@ -7420,10 +7428,11 @@
       "preconditions": "Bestehender V3-Stand mit Anforderungen/Tests und eigenem API-Vertrag",
       "action": "Addendum zweimal integrieren; Requirements diff und Upstreammigration/Contracttest prüfen",
       "expected": "Keine entfernten Altanforderungen, keine doppelten GRK-IDs, kein Architekturreset und keine behaupteten ines-Endpunkte.",
-      "status": "not_run",
+      "status": "passed",
       "evidence": [
         "evidence/acceptance/GRK-T-09-2026-12-04.json",
-        "evidence/acceptance/GRK-T-09-2026-12-05.json"
+        "evidence/acceptance/GRK-T-09-2026-12-05.json",
+        "evidence/acceptance/GRK-T-09-2026-12-06.json"
       ],
       "note": "Some steps require real human/hardware approval; software mocks cannot substitute that evidence.",
       "source_catalog": "Grok supplement"
@@ -7614,10 +7623,11 @@
       "then": [
         "Kein Duplikat/Fremddraft; alte Generation darf neue Textrevision nicht überschreiben."
       ],
-      "status": "not_run",
+      "status": "passed",
       "evidence": [
         "evidence/acceptance/X4-008-2026-12-04.json",
-        "evidence/acceptance/X4-008-2026-12-05.json"
+        "evidence/acceptance/X4-008-2026-12-05.json",
+        "evidence/acceptance/X4-008-2026-12-06.json"
       ],
       "source_catalog": "V4 design cross-tests",
       "requires_real_environment": false
@@ -7734,8 +7744,10 @@
       "then": [
         "CAPABILITY_UNAVAILABLE / Gate offen; niemals Dummy-success oder Prompt als Trainingsbeleg."
       ],
-      "status": "not_run",
-      "evidence": [],
+      "status": "passed",
+      "evidence": [
+        "evidence/acceptance/X4-013-2026-12-06.json"
+      ],
       "source_catalog": "V4 design cross-tests",
       "requires_real_environment": true
     },
@@ -8397,10 +8409,11 @@
       "then": [
         "CAPABILITY_UNAVAILABLE und offenes Gate statt Dummy-success."
       ],
-      "status": "not_run",
+      "status": "passed",
       "evidence": [
         "evidence/acceptance/WB-018-2026-12-04.json",
-        "evidence/acceptance/WB-018-2026-12-05.json"
+        "evidence/acceptance/WB-018-2026-12-05.json",
+        "evidence/acceptance/WB-018-2026-12-06.json"
       ],
       "source_catalog": "V4-web architecture tests",
       "replaces_original_BT": false

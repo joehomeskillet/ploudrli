@@ -26,6 +26,7 @@ import {
 } from './preferences-ui.js';
 import { createHandmicController } from './handmic-webhid.js';
 import { CorrectionModes } from './correction-modes-ui.js';
+import { MarkdownEditor, TEMPLATE_TOOLS } from './markdown-toolbar-ui.js';
 import { captureChord, displayChord, KEY_BINDING_LABELS, KEY_BINDING_SCOPE, useKeyBindings } from './key-bindings-ui.js';
 import { surfaceFor } from './tokens.js';
 import {
@@ -966,10 +967,10 @@ export const SETTINGS_TEMPLATE = `
                 <p v-if="summaryTemplates.kind === 'bericht'" id="summary-template-hint" class="hint mb-2">
                   Berichte, die ans Sekretariat gehen, verwenden immer die Klinik-Vorlage.
                 </p>
-                <textarea id="summary-template-text" v-model="summaryTemplates.selected.draft" rows="7" required
-                          style="border-color: var(--v8-text-2)"
-                          :maxlength="summaryTemplates.templates.maxChars" :readonly="summaryTemplates.busy"
-                          :aria-describedby="summaryTemplates.kind === 'bericht' ? 'summary-template-hint' : null"></textarea>
+                <markdown-editor id="summary-template-text" v-model="summaryTemplates.selected.draft" :rows="7" required
+                          :maxlength="summaryTemplates.templates.maxChars" :disabled="summaryTemplates.busy"
+                          :describedby="summaryTemplates.kind === 'bericht' ? 'summary-template-hint' : ''"
+                          testid="summary-template" area-testid="summary-template-text" :tools="TEMPLATE_TOOLS"></markdown-editor>
               </div>
               <div class="actions">
                 <button type="button" class="button" :disabled="summaryTemplates.busy || !summaryTemplates.selected.personal"
@@ -1056,7 +1057,7 @@ export const SETTINGS_TEMPLATE = `
 
 export const SettingsView = {
     name: 'ClinicSettingsView',
-    components: { SessionTransportNotice },
+    components: { SessionTransportNotice, MarkdownEditor },
     props: {
         client: { type: Object, required: true },
         currentUser: { type: Object, default: null },
@@ -1160,7 +1161,7 @@ export const SettingsView = {
             fieldLabels: WORKSTATION_FIELDS,
             open, toggle, closeSettings, onSettingsClose, cards, hasRecipientCard, showActivePool, canChooseActivePool, cardLabels: SETTINGS_CARDS, summaries,
             pedalPanel, handmicPanel, shortcutPanel, notificationPanel, consentPanel,
-            summaryTemplates, summaryKinds: SUMMARY_KINDS,
+            summaryTemplates, summaryKinds: SUMMARY_KINDS, TEMPLATE_TOOLS,
         };
     },
 };

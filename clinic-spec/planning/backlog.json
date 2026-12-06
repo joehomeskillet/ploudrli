@@ -230,7 +230,7 @@
       "deliverable": "Vorhandener Editor/Player/Documentservice plus klinische Guards.",
       "status": "in_progress",
       "needs_production_access": false,
-      "evidence": "NS-09 Abnahmewelle 2026-12-05 (Commit 2bab1eca393): 4 von 7 zugeordneten Tests in acceptance.json passed (T-020, T-021, T-061, T-062). Nicht bestanden/offen: T-017, T-018, T-019. Nachweise unter evidence/acceptance/*-2026-12-05.json. Eine Gesamtabnahme des Pakets ist nicht belegt."
+      "evidence": "NS-09 Abnahmewelle-2 2026-12-06: 5 von 7 zugeordneten Tests in acceptance.json passed (T-017, T-020, T-021, T-061, T-062). Offen: T-018 (Pedal/WebHID-Parität), T-019 (KIS-Signaturrollen). Nachweise unter evidence/acceptance/*-2026-12-06.json und früheren Läufen. Gesamtabnahme des Pakets nicht belegt."
     },
     {
       "id": "S05",
@@ -345,8 +345,9 @@
       ],
       "implementation_inputs": "Playwright und simulierte Fehler; echte Mobilgeräte separat.",
       "deliverable": "Keine App-Persistenz, sichere Segmentfinalisierung und sichtbare Unterbrechungen.",
-      "status": "not_started",
-      "needs_production_access": false
+      "status": "in_progress",
+      "needs_production_access": false,
+      "evidence": "NS-09 Abnahmewelle-2 2026-12-06: 1 von 6 Tests passed (T-055 Browserstorage). Offen: T-022–025 (BYOD-Netz/iPhone), T-064 (Managed-Web-Offline). status not_started → in_progress. Gesamtabnahme nicht belegt."
     },
     {
       "id": "S09",
@@ -402,8 +403,9 @@
       ],
       "implementation_inputs": "Isolierte lokale Testumgebung.",
       "deliverable": "Runbooks, Backup-/Restoreevidenz, signierbare Agentenpakete, Sourceangebot.",
-      "status": "not_started",
-      "needs_production_access": false
+      "status": "in_progress",
+      "needs_production_access": false,
+      "evidence": "NS-09 Abnahmewelle-2 2026-12-06: 1 von 7 Tests passed (T-031 Audit append-only auf SQLite). Offen: T-032–035, T-040, T-057 (Betrieb/Restore/Owner/Lieferkette). status not_started → in_progress. Gesamtabnahme nicht belegt."
     },
     {
       "id": "S11",
@@ -612,7 +614,7 @@
       "needs_production_access": false,
       "real_lab_evidence_required": false,
       "no_routine_clarification": true,
-      "evidence": "Laut tests/acceptance.json 6 von 26 zugeordneten Tests passed (WB-003, WB-006, WB-014, WB-017, WB-019, WB-020). Eine Gesamtabnahme des Pakets ist nicht belegt."
+      "evidence": "NS-09 Abnahmewelle-2 2026-12-06: 7 von 26 zugeordneten Tests passed (WB-003, WB-006, WB-014, WB-017, WB-018, WB-019, WB-020). Gesamtabnahme des Pakets nicht belegt."
     },
     {
       "id": "P04",
@@ -708,10 +710,11 @@
         "X4-008"
       ],
       "deliverable": "Speaches-Realtime transcription-only; eigene Draft-/Phrase-/Textbindung, Richtext, TTS und Wiederanlauf. Native Fokus-/Fremdfensterteile als WG blockiert.",
-      "status": "not_started",
+      "status": "in_progress",
       "needs_production_access": false,
       "real_lab_evidence_required": false,
-      "no_routine_clarification": true
+      "no_routine_clarification": true,
+      "evidence": "NS-09 Abnahmewelle-2 2026-12-06: 1 von 9 Tests passed (X4-008 Späte Live-Events). Alle BT-LIVE bleiben not_run. status not_started → in_progress. Gesamtabnahme nicht belegt."
     },
     {
       "id": "P07",
@@ -853,10 +856,11 @@
         "X4-014"
       ],
       "deliverable": "Frühen Capabilityspike sofort nach Abhängigkeiten ausführen; Quellen-/Live-/Batchprofile, Timeout und echte Optimierungsjobs. Lücke sichtbar bis gelöst.",
-      "status": "not_started",
+      "status": "in_progress",
       "needs_production_access": false,
       "real_lab_evidence_required": false,
-      "no_routine_clarification": true
+      "no_routine_clarification": true,
+      "evidence": "NS-09 Abnahmewelle-2 2026-12-06: 1 von 9 Tests passed (X4-013 Training nur echt / CAPABILITY_UNAVAILABLE). Offen: BT-ASR-001–007, X4-014. status not_started → in_progress. Gesamtabnahme nicht belegt."
     },
     {
       "id": "P11",
@@ -989,7 +993,7 @@
       "needs_production_access": false,
       "real_lab_evidence_required": true,
       "no_routine_clarification": true,
-      "evidence": "Laut tests/acceptance.json 7 von 21 zugeordneten Tests passed (WB-003, WB-006, WB-014, WB-017, WB-019, WB-020, X4-019). Eine Gesamtabnahme des Pakets ist nicht belegt."
+      "evidence": "NS-09 Abnahmewelle-2 2026-12-06: 8 von 21 zugeordneten Tests passed (WB-003/006/014/017/018/019/020, X4-019). Gesamtabnahme des Pakets nicht belegt."
     },
     {
       "id": "UX-LOGIN",

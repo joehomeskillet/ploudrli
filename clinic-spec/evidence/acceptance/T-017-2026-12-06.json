@@ -1,0 +1,46 @@
+{
+  "run_id": "ACC-T-017-20261206T101828Z",
+  "test_id": "T-017",
+  "requirement_ids": [
+    "R-017"
+  ],
+  "status": "passed",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "88286f81b0d90f8bd479e84ae441dabe13339954",
+  "build_hash": {
+    "git_tree": "3aa2fe5c5da47baa999b345d302787e53555785f",
+    "stylesheet_sha256": "16d4c338d911820726c01d653fc822fef52deb38383a7695ecbd2fef8ce5b5e2"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/browser/test_acc_08_resilience_lease.py": "93030a8f0640e5a52294ee0a34a0e96b23cc668f2635aa66b9e1391914993d0a"
+  },
+  "expected": "Zwei Schreibkräfte können sich nicht still überschreiben; Lease-Verlust verhindert veraltete Schreibzugriffe.",
+  "actual": "Alle 1 Testfälle bestanden.",
+  "lab_gap": null,
+  "command": "venv/bin/python -m pytest tests/clinic/browser/test_acc_08_resilience_lease.py::test_t_017_two_writers_conflict_takeover_and_stale_save_never_overwrites -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "1 passed in 23.25s",
+    "testcases": [
+      {
+        "test": "tests.clinic.browser.test_acc_08_resilience_lease::test_t_017_two_writers_conflict_takeover_and_stale_save_never_overwrites",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "2f0cc225991f699941577d08ed2d7ad5b056f9048e38c48bb11dc33055482515",
+    "junit_sha256": "8044bcc5f4fa809ec1131277d87b8ef684ee97a5ca4939611a15970b5997803b"
+  },
+  "started_utc": "2026-12-06T10:18:28.650400+00:00",
+  "finished_utc": "2026-12-06T10:18:56.394957+00:00",
+  "scope": "T-017 only, as far as the listed pytest nodes exercise it."
+}
