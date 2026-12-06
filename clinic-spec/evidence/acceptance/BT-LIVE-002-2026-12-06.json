@@ -1,0 +1,70 @@
+{
+  "run_id": "ACC-BT-LIVE-002-20261206T160556Z",
+  "test_id": "BT-LIVE-002",
+  "requirement_ids": [
+    "PAR-LIVE-002"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "98d0ec9783b02ad6bf05e91caa968804c478a7be",
+  "build_hash": {
+    "git_tree": "15c79c83b3539202639706b77c0e574db1580852",
+    "stylesheet_sha256": "16d4c338d911820726c01d653fc822fef52deb38383a7695ecbd2fef8ce5b5e2"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/test_audit_live_transfer_browser.py": "e67f4355b68fba899bb3520a521949eb317fc230d028a43830e8e91a24197e39",
+    "tests/clinic/test_audit_live_transfer_close_browser.py": "fcee2d65f7ab1fe15478b65d0ee9899fb82970b94f546d31ebe2b7174c5f2e17"
+  },
+  "expected": [
+    "Unterstützte Ziele erhalten nur den für sie bestimmten Text.",
+    "Nicht unterstütztes Ziel führt zu klar erkennbarem Verhalten, nicht zu Text an unbekannter Stelle."
+  ],
+  "actual": "Softwareteil bestanden, Laborlücke: Softwareteil (bewusster Clipboard-/Dateitransfer nur nach Nutzeraktion, kein Schreiben in Fremdfenster) in Chromium belegt. Direktdiktat in fremde native Windows-Textfelder bleibt WG-LIVE-002 open (Referenzlabor / Original-BT). Softwareteil bestanden, offene Web-Paritätslücke: WG-LIVE-002",
+  "lab_gap": "Softwareteil (bewusster Clipboard-/Dateitransfer nur nach Nutzeraktion, kein Schreiben in Fremdfenster) in Chromium belegt. Direktdiktat in fremde native Windows-Textfelder bleibt WG-LIVE-002 open (Referenzlabor / Original-BT).",
+  "command": "venv/bin/python -m pytest tests/clinic/test_audit_live_transfer_browser.py tests/clinic/test_audit_live_transfer_close_browser.py -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "5 passed in 49.81s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_audit_live_transfer_browser::test_live_transfer_is_explicit_and_leaves_the_live_workspace_open",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_audit_live_transfer_close_browser::test_live_copy_clear_and_close_preserve_saved_originals",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_audit_live_transfer_close_browser::test_unconfirmed_live_copy_does_not_clear_or_close[unknown]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_audit_live_transfer_close_browser::test_unconfirmed_live_copy_does_not_clear_or_close[wrong_generation]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_audit_live_transfer_close_browser::test_unconfirmed_live_copy_does_not_clear_or_close[local_edit]",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "a2db1bd5a3da897ca4386dd91aa29cd396635823bd79248e234cc0317492219c",
+    "junit_sha256": "09c5ee1439a9b706803da5dae94b693e76d4098d71819eb4ad2b006ee36f5990"
+  },
+  "started_utc": "2026-12-06T16:05:56.119045+00:00",
+  "finished_utc": "2026-12-06T16:06:51.126211+00:00",
+  "scope": "BT-LIVE-002 only, as far as the listed pytest nodes exercise it."
+}
