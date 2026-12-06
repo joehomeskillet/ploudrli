@@ -6,6 +6,12 @@ retention and cleanup. The server owns the policy version; clients cannot
 forge versions or grant themselves source deletion rights. Path safety is
 enforced here; callers supply the authenticated user id. A backup name,
 retention period or cleanup requires an approved backup root.
+
+PAR-IMP-004 defaults (independent flags):
+- ``autosend_enabled`` default False — no automatic delivery without opt-in.
+- ``eol_filter_enabled`` default True — only verified EOL dictations auto-send.
+Turning the EOL filter off is an explicit admin policy for stable known
+authors; it never invents an EOL marker from file times or stability.
 """
 
 from __future__ import annotations

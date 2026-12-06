@@ -361,6 +361,9 @@ def test_change_import_options_independently(browser, tmp_path, monkeypatch):
             original, = admin.request.get(api).json()["items"]
             endpoint = api + "/" + original["id"]
             support._open_shell_view(page, base, "#/import")
+            expect(page.get_by_test_id("autosend-state-test-recorder")).to_contain_text("aus")
+            expect(page.get_by_test_id("eol-filter-state-test-recorder")).to_contain_text("an")
+            expect(page.get_by_test_id("backup-expiry")).to_contain_text("Nächster Ablauf: Sicherungskopien")
             edit = page.get_by_role("button", name="Gerät test-recorder zuordnen")
             save = page.get_by_role("button", name="Speichern", exact=True)
             auto = page.get_by_role("checkbox", name="Automatisch versenden")
@@ -368,6 +371,7 @@ def test_change_import_options_independently(browser, tmp_path, monkeypatch):
             edit.click()
             expect(auto).not_to_be_checked()
             expect(eol).to_be_checked()
+            expect(page.locator("#isr-autosend-hint")).to_contain_text("Standard: Automatisch versenden aus, Nur beendete Diktate an.")
             eol.uncheck()
             page.get_by_role("button", name="Abbrechen", exact=True).click()
             edit.click()
