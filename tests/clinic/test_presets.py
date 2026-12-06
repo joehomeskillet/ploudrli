@@ -544,11 +544,15 @@ def test_xml_metadata_safe_extraction():
     assert extracted["room"] == "Unbekannt"
 
 
-def test_xml_metadata_security_disallows_doctype():
+@pytest.mark.parametrize("payload", [
+    """<!DOCTYPE foo [<!ENTITY xxe SYSTEM "file:///etc/passwd">]><DictationMeta><Station>&xxe;</Station></DictationMeta>""",
+    """<!doctype foo [<!entity xxe "val">]><DictationMeta><Station>&xxe;</Station></DictationMeta>""",
+    """<!DOCTYPE root [<!ENTITY % pe "test"> %pe;]><DictationMeta><Station>1</Station></DictationMeta>""",
+])
+def test_xml_metadata_security_disallows_doctype(payload):
     fields = [ClinicMetadataField(name="station", label="Station", xml_path="Station")]
-    xml_xxe = """<!DOCTYPE foo [<!ENTITY xxe SYSTEM "file:///etc/passwd">]><DictationMeta><Station>&xxe;</Station></DictationMeta>"""
     with pytest.raises(ValidationError) as exc:
-        extract_xml_metadata(xml_xxe, fields)
+        extract_xml_metadata(payload, fields)
     assert "security" in str(exc.value)
 
 

@@ -571,7 +571,9 @@ def preview_regex_rules(
 # Metadata Fields & Safe XML Extraction (PAR-CFG-005)
 def extract_xml_metadata(xml_data: str | bytes, field_definitions: list[ClinicMetadataField]) -> dict[str, Any]:
     xml_bytes = xml_data.encode("utf-8") if isinstance(xml_data, str) else xml_data
-    if b"<!ENTITY" in xml_bytes or b"<!DOCTYPE" in xml_bytes:
+    # Match routes_columns guards: case-insensitive DOCTYPE/ENTITY and parameter entities.
+    upper = xml_bytes.upper()
+    if b"<!DOCTYPE" in upper or b"<!ENTITY" in upper or b"%ENTITY" in upper:
         raise ValidationError("XML with DOCTYPE or entity declarations is rejected for security.")
     try:
         root = ET.fromstring(xml_bytes)  # nosec B314

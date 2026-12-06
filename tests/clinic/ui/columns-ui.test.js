@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import {
-    createColumnsEditor, useColumnsEditor, columnsComponent, escapeHtml, KEYS, DISPLAY_TYPES, SERVER_CONTRACT,
+    createColumnsEditor, useColumnsEditor, columnsComponent, escapeHtml, formatXmlCellDisplay,
+    KEYS, DISPLAY_TYPES, SERVER_CONTRACT,
 } from '../../../static/js/clinic/columns-ui.js';
 
 const FIELDS = [
@@ -86,6 +87,27 @@ describe('columns ui', () => {
         expect(editor.preview([{ key: 'station', label: 'x', display_type: 'blob', value: 'v' }]).code).toBe('bad_display_type');
         expect(editor.preview(new Array(31).fill({ key: 'station' })).code).toBe('too_many');
         expect(escapeHtml(`&"'`)).toBe('&amp;&quot;&#39;');
+    });
+
+    it('applies Zeit- and Namensformat in the preview without changing the raw value', async () => {
+        const { editor } = await loaded();
+        editor.setDisplayFormat('station', 'Nachname, Vorname');
+        const named = editor.preview([{
+            key: 'station', label: 'Station', display_type: 'string',
+            display_format: 'Nachname, Vorname', value: 'Ada Beispiel',
+        }]);
+        expect(named.ok).toBe(true);
+        expect(named.rows[0].value).toBe('Beispiel, Ada');
+        expect(named.rows[0].empty).toBe(false);
+
+        const timed = editor.preview([{
+            key: 'station', label: 'Station', display_type: 'datetime',
+            display_format: 'DD.MM.YYYY HH:mm', value: '2026-11-27T08:30:00Z',
+        }]);
+        expect(timed.ok).toBe(true);
+        expect(timed.rows[0].value).toBe('27.11.2026 09:30');
+        expect(formatXmlCellDisplay('Ada Beispiel', { type: 'string', format: 'Nachname, Vorname' })).toBe('Beispiel, Ada');
+        expect(formatXmlCellDisplay('2026-11-27T08:30:00Z', { type: 'datetime', format: 'DD.MM.YYYY HH:mm' })).toBe('27.11.2026 09:30');
     });
 
     it('saves through PUT with the version as expected_version', async () => {
