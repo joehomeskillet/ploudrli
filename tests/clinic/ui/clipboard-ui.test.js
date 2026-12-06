@@ -3,7 +3,13 @@ import {
     ClipboardCopy, NATIVE_WINDOW_TRANSFER, capabilities, createClipboardCopy,
 } from '../../../static/js/clinic/clipboard-ui.js';
 
-const FLAVORS = { 'text/plain': 'Befund', 'text/html': '<p>Befund</p>', status: 'UNKNOWN', generation: 1 };
+const FLAVORS = {
+    'text/plain': 'Befund',
+    'text/html': '<p>Befund</p>',
+    'text/rtf': '{\\rtf1\\ansi Befund}',
+    status: 'UNKNOWN',
+    generation: 1,
+};
 
 function ok(data) { return { outcome: 'ok', data }; }
 
@@ -48,13 +54,14 @@ describe('clinic clipboard ui', () => {
         expect(global.localStorage.setItem).not.toHaveBeenCalled();
     });
 
-    it('copies formatted data as plain and html flavours', async () => {
+    it('copies formatted data as plain, html and rtf flavours', async () => {
         const { calls, clipboard, copier } = setup();
         const state = await copier.copy('formatted');
         expect(calls[0].path).toBe('/dictations/d1/clipboard/r1?format=formatted');
         const [item] = clipboard.write.mock.calls[0][0];
-        expect(Object.keys(item.data)).toEqual(['text/plain', 'text/html']);
+        expect(Object.keys(item.data)).toEqual(['text/plain', 'text/html', 'text/rtf']);
         expect(state.phase).toBe('copied');
+        expect(state.statusClass).toContain('clinic-clipboard-status--success');
     });
 
     it('refuses without authorization and makes no request', async () => {
@@ -215,6 +222,8 @@ describe('clinic clipboard ui', () => {
         expect(NATIVE_WINDOW_TRANSFER).toBe('unresolved');
         expect(ClipboardCopy.template).toContain('aria-live="polite"');
         expect(ClipboardCopy.template).toContain('type="button"');
+        expect(ClipboardCopy.template).toContain('clinic-clipboard__action');
+        expect(ClipboardCopy.template).not.toMatch(/:style=/);
         expect(ClipboardCopy.template).not.toMatch(/#[0-9a-fA-F]{3,6}\b/);
     });
 });

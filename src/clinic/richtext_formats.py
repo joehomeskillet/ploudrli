@@ -6,7 +6,8 @@ ODT, DOCX, standalone web HTML and the webbundle are projections of the same
 nodes. The canonical document is never rewritten.
 
 Unsupported marks, tables and macros become a loss report or a refusal. Local
-graphics are embedded as validated PNG data in standalone web HTML.
+graphics are embedded as validated PNG data in standalone web HTML and as
+``\\pict\\pngblip`` groups in RTF.
 """
 
 from __future__ import annotations
@@ -21,11 +22,11 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from io import BytesIO
 
-from src.clinic import odt_export, output_rtf, rtf_text
+from src.clinic import odt_export, output_rtf, rtf_pict, rtf_text
 from src.clinic.odt_export import render_odt
 from src.clinic.revisions import normalise_text, text_hash
 from src.clinic.rich_text_doc import (
-    Document, Node, RichTextError, from_html, to_html, to_plain_text,
+    Document, Node, RichTextError, from_html, graphic_plain_text, to_html, to_plain_text,
 )
 from src.clinic.richtext import MAX_NODES, MAX_SEGMENTS, MAX_TEXT, SCHEMA_VERSION, CanonicalDocument, Segment
 from src.clinic.rtf_text import text_to_rtf
@@ -175,12 +176,69 @@ def export_losses(doc: CanonicalDocument, kind: str) -> tuple[Loss, ...]:
     return tuple(loss for loss in _export_losses(doc) if kind in loss.channels)
 
 
-def render_rtf(doc: CanonicalDocument) -> bytes:
-    """Render formatted text without building a session bundle."""
+def render_rtf(doc: CanonicalDocument, graphics: Mapping[str, bytes] | None = None) -> bytes:
+    """Render formatted text and supported PNG graphics without a session bundle."""
+    if not any(node.kind == "graphic" for node in doc.nodes):
+        try:
+            return output_rtf.text_to_rtf(_rtf_source(doc))
+        except output_rtf.RTFValidationError as exc:
+            raise FormatError("export_failed") from exc
+    if graphics is None:
+        # No graphic payload supplied: keep alt-text so plain RTF callers still work.
+        try:
+            return output_rtf.text_to_rtf(_rtf_source(doc))
+        except output_rtf.RTFValidationError as exc:
+            raise FormatError("export_failed") from exc
     try:
-        return output_rtf.text_to_rtf(_rtf_source(doc))
-    except output_rtf.RTFValidationError as exc:
+        return _render_rtf_with_graphics(doc, graphics)
+    except FormatError:
+        raise
+    except (output_rtf.RTFValidationError, RichTextError, ValueError) as exc:
         raise FormatError("export_failed") from exc
+
+
+def _render_rtf_with_graphics(doc: CanonicalDocument, graphics: Mapping[str, bytes]) -> bytes:
+    """Assemble RTF with ``\\pict\\pngblip`` for each authorised local PNG."""
+    chunks: list[str] = [output_rtf.RTF_HEADER]
+    for node in doc.nodes:
+        if node.kind == "graphic":
+            data = graphics.get(node.object_id)
+            if data is None:
+                raise FormatError("graphic_not_found")
+            if (not isinstance(data, bytes) or not data.startswith(_PNG_SIGNATURE)
+                    or hashlib.sha256(data).hexdigest() != node.object_id):
+                raise FormatError("graphic_integrity_error")
+            chunks.append(
+                r"\pard\sa180\sl276\slmult1\f0\fs24 "
+                + rtf_pict.png_pict_group(data, alt_text=node.alt_text or "")
+                + r"\par"
+            )
+            continue
+        parts = []
+        for run in node.runs:
+            text = run.text.replace("\n", " ").replace("\r", "")
+            if run.bold and run.italic:
+                text = f"<strong><em>{text}</em></strong>"
+            elif run.bold:
+                text = f"<strong>{text}</strong>"
+            elif run.italic:
+                text = f"<em>{text}</em>"
+            parts.append(text)
+        line = "".join(parts)
+        if node.kind == "list_item":
+            line = f"- {line}"
+        piece = output_rtf.text_to_rtf(line)
+        # Drop the outer {\rtf1 ... } wrapper; keep only body paragraphs.
+        body = piece.decode("ascii")
+        start = body.find(r"\pard")
+        end = body.rfind("}")
+        if start < 0 or end < 0:
+            raise FormatError("export_failed")
+        chunks.append(body[start:end].strip())
+    chunks.append("}")
+    rtf_bytes = "\r\n".join(chunks).encode("ascii")
+    output_rtf.validate_rtf(rtf_bytes)
+    return rtf_bytes
 
 
 def import_rtf(raw: bytes) -> CanonicalDocument:
@@ -399,6 +457,9 @@ def _canonical(parsed: Document, saved: dict[str, str]) -> CanonicalDocument:
 def _rtf_source(doc: CanonicalDocument) -> str:
     lines = []
     for node in doc.nodes:
+        if node.kind == "graphic":
+            lines.append(graphic_plain_text(node.alt_text or "Grafik"))
+            continue
         parts = []
         for run in node.runs:
             # shortcut: a hard break inside a run becomes a space here. Plain RTF keeps it.
@@ -468,7 +529,9 @@ def _export_losses(doc: CanonicalDocument) -> tuple[Loss, ...]:
         losses.append(Loss("line_spacing", "Zeilenabstand entfällt in TXT, RTF, ODT und DOCX.", limited))
     if any(node.kind == "graphic" for node in doc.nodes):
         losses.append(Loss(
-            "graphic", "Grafik entfällt in RTF, ODT und DOCX; TXT enthält nur ihren Alternativtext.", limited,
+            "graphic",
+            "Grafik entfällt in ODT und DOCX; TXT enthält nur ihren Alternativtext; RTF behält unterstützte PNG.",
+            ("txt", "odt", "docx"),
         ))
     if losses:
         losses.append(Loss(

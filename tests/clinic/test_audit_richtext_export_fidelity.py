@@ -120,13 +120,13 @@ def test_standalone_web_export_preserves_canonical_layout_and_local_graphic(expo
 
 
 def test_txt_is_deliberately_plain_and_restricted_formats_preview_concrete_losses(export_client):
-    client, _state = export_client
+    client, state = export_client
     txt_preview = client.head(_url("txt"))
     txt_losses = {loss["code"] for loss in _losses(txt_preview)}
     assert {"heading", "font", "text_align", "line_spacing", "graphic", "plain_unformatted"} <= txt_losses
-    assert next(loss for loss in _losses(txt_preview) if loss["code"] == "graphic")["detail"].endswith(
-        "TXT enthält nur ihren Alternativtext."
-    )
+    assert "TXT enthält nur ihren Alternativtext" in next(
+        loss for loss in _losses(txt_preview) if loss["code"] == "graphic"
+    )["detail"]
 
     txt = client.get(_url("txt"))
     assert txt.data.decode("utf-8") == to_plain_text(_document())
@@ -135,9 +135,17 @@ def test_txt_is_deliberately_plain_and_restricted_formats_preview_concrete_losse
 
     rtf_preview = client.head(_url("rtf"))
     rtf_losses = {loss["code"]: loss["detail"] for loss in _losses(rtf_preview)}
-    assert {"heading", "font", "text_align", "line_spacing", "graphic"} <= set(rtf_losses)
+    assert {"heading", "font", "text_align", "line_spacing"} <= set(rtf_losses)
+    assert "graphic" not in rtf_losses
     assert "plain_unformatted" not in rtf_losses and "odt_marks" not in rtf_losses
     assert rtf_losses["font"] == "Schriftart und Schriftgrösse entfallen in TXT, RTF, ODT und DOCX."
+    rtf = client.get(_url("rtf"))
+    assert rtf.status_code == 200
+    assert rtf.headers["Content-Type"] == "application/rtf"
+    body = rtf.data.decode("ascii")
+    assert body.startswith("{\\rtf1") and "\\pngblip" in body and "Befund" in body
+    assert "Größe" in body or "Gr\\u" in body
+    assert state["requested"][-1] == (7, DID, OBJECT_ID)
     assert _losses(client.head(_url("sdict"))) == []
 
 

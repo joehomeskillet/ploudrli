@@ -148,22 +148,32 @@ def prepare_clipboard(
     if text_format == FORMAT_PLAIN:
         flavors = {'text/plain': revision.body if doc is None or (active is not None and not live)
                    else to_plain_text(doc)}
-    elif live and doc is not None:
-        store = GraphicStore(startup.originals_root(current_app))
+    elif doc is not None:
         graphics = {}
-        graphic_bytes = 0
-        for node in doc.nodes:
-            if node.kind == 'graphic' and node.object_id not in graphics:
-                data = store.get(dictation.id, node.object_id, actor_user_id=actor)[1]
-                graphic_bytes += len(data)
-                if graphic_bytes > MAX_FLAVOR_BYTES:
-                    raise ValueError('clipboard graphics too large')
-                graphics[node.object_id] = data
-        flavors = {'text/plain': to_plain_text(doc), 'text/html': richtext_formats.html_with_graphics(doc, graphics)}
+        if any(node.kind == 'graphic' for node in doc.nodes):
+            store = GraphicStore(startup.originals_root(current_app))
+            graphic_bytes = 0
+            for node in doc.nodes:
+                if node.kind == 'graphic' and node.object_id not in graphics:
+                    data = store.get(dictation.id, node.object_id, actor_user_id=actor)[1]
+                    graphic_bytes += len(data)
+                    if graphic_bytes > MAX_FLAVOR_BYTES:
+                        raise ValueError('clipboard graphics too large')
+                    graphics[node.object_id] = data
+        rtf = richtext_formats.render_rtf(doc, graphics)
+        if len(rtf) > MAX_FLAVOR_BYTES:
+            raise ValueError('clipboard flavour too large')
+        flavors = {
+            'text/plain': to_plain_text(doc) if live or active is None else revision.body,
+            'text/html': richtext_formats.html_with_graphics(doc, graphics),
+            'text/rtf': rtf.decode('ascii'),
+        }
     else:
         # Legacy text revisions have no saved formatting.
-        document = doc if doc is not None else from_plain_text(revision.body, lambda: str(uuid4()))
+        document = from_plain_text(revision.body, lambda: str(uuid4()))
         flavors = to_clipboard_flavors(document)
+        rtf = richtext_formats.render_rtf(document)
+        flavors['text/rtf'] = rtf.decode('ascii')
         if active is not None:
             flavors['text/plain'] = revision.body
     if any(len(value.encode('utf-8')) > MAX_FLAVOR_BYTES for value in flavors.values()):

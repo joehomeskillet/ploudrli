@@ -73,6 +73,7 @@ def test_prepare_returns_escaped_flavours_and_unknown_claim(case):
     claim, flavors = _prepare(case)
     assert flavors["text/plain"] == "Zeile <1>\nZeile 2"
     assert "&lt;1&gt;" in flavors["text/html"] and "<script" not in flavors["text/html"]
+    assert flavors["text/rtf"].startswith("{\\rtf1") and "Zeile" in flavors["text/rtf"]
     assert claim.status == UNKNOWN and claim.generation == 1
     assert case["ledger"][claim.idempotency_key] == claim
     assert list_outputs(case["dictation"]) == []
@@ -176,7 +177,8 @@ def test_http_flow_with_csrf_and_trusted_actor(web):
     cl, csrf = client(c["actor"])
     ok = cl.get(_url(c), headers=h)
     assert ok.status_code == 200 and ok.headers["Cache-Control"] == "no-store"
-    assert set(ok.json) == {"revision_id", "text/plain", "text/html", "status", "generation"}
+    assert set(ok.json) == {"revision_id", "text/plain", "text/html", "text/rtf", "status", "generation"}
+    assert ok.json["text/rtf"].startswith("{\\rtf1")
     assert ok.json["status"] == UNKNOWN
     body = {"outcome": "copied", "actor_user_id": c["other"]}
     assert cl.post(_url(c, "/outcome"), headers=h | csrf, json=body).status_code == 400
