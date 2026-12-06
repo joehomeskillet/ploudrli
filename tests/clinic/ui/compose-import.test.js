@@ -909,7 +909,8 @@ describe('import source routing (dropfolders and devices)', () => {
         expect(src).toContain('isr-autosend-hint');
         expect(src).toContain('autosend-state-');
         expect(src).toContain('eol-filter-state-');
-        expect(src).toMatch(/Standard: Versenden aus, EOL-Filter an/);
+        expect(src).toMatch(/Standard: Automatisch versenden aus, Nur beendete Diktate an\./);
+        expect(src).toMatch(/<strong>Nächster Ablauf: <\/strong>/);
 
         const vue = makeVueStub();
         const device = {
