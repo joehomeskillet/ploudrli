@@ -3,12 +3,13 @@
  *
  * Reads the stored text/audio links of one dictation (offsets are UTF-16 code
  * units, as the browser counts them) and maps text positions to audio times and
- * back. W10: words typed after the last save carry no audio anchor and are shown
- * as unaligned; a save lets the server derive new links, then `refresh()` loads
- * them. Links are stale (visibly unavailable) when the text revision or the audio
- * revision they were read at is no longer the editor's. Clinical text stays in
- * memory only; nothing is written to browser storage. Colours come from
- * tokens.js, requests from the injected api-client.js client.
+ * back. W10 / PAR-COR-002: words typed after the last save carry no audio anchor
+ * and are shown as unaligned; moved passages keep their anchors; a save lets the
+ * server derive new links, then `refresh()` loads them. Links are stale (visibly
+ * unavailable) when the text revision or the audio revision they were read at is
+ * no longer the editor's. Clinical text stays in memory only; nothing is written
+ * to browser storage. Colours come from tokens.js, requests from the injected
+ * api-client.js client.
  *
  * Exports (consumed by w151 waveform, w153 modes, w155 markers, w212, w286):
  *   useCorrectionAlignment({ editor, client, dictationId, seek?, audioElement?, vue? })
@@ -154,23 +155,168 @@ function snapUp(text, index) {
     return at;
 }
 
-// Common prefix/suffix between the text the links were read at and the editor text.
-function changedRegion(base, cur) {
-    let p = 0;
-    const max = Math.min(base.length, cur.length);
-    while (p < max && base.charCodeAt(p) === cur.charCodeAt(p)) p += 1;
-    p = snapDown(cur, p);
-    let s = 0;
-    while (s < max - p && base.charCodeAt(base.length - 1 - s) === cur.charCodeAt(cur.length - 1 - s)) s += 1;
-    while (s > 0 && joinsPrevious(cur, cur.length - s)) s -= 1;
-    return { p, baseEnd: base.length - s, delta: cur.length - base.length };
+/** Word spans in editor offsets (UTF-16 code units, as ``String`` indexes). */
+function wordsOf(text) {
+    const out = [];
+    const re = /\S+/gu;
+    let match;
+    while ((match = re.exec(text)) !== null) {
+        out.push({ text: match[0], start: match.index, end: match.index + match[0].length });
+    }
+    return out;
 }
 
-// True when the changed span of the current text abuts the word without whitespace between.
-function touchesText(cur, region, side) {
-    const changedEnd = region.baseEnd + region.delta;
-    const ch = side === 'after' ? cur.charAt(region.p) : cur.charAt(changedEnd - 1);
-    return ch !== '' && /\S/u.test(ch);
+// Same rule as the server (alignment_tokens.py): a moved block keeps its anchors
+// from MOVE_MIN_WORDS words on; a whole old line moved as a unit (touching a line edge
+// in the new text) from MOVE_MIN_LINE_WORDS.
+// Single words and short phrases are typed too often to be matched by content.
+const MOVE_MIN_WORDS = 3;
+const MOVE_MIN_LINE_WORDS = 2;
+
+function isLineStart(cur, words, index) {
+    return index === 0 || /\n/u.test(cur.slice(words[index - 1].end, words[index].start));
+}
+
+function isLineEnd(cur, words, index) {
+    return index === words.length - 1 || /\n/u.test(cur.slice(words[index].end, words[index + 1].start));
+}
+
+/** Longest runs of equal still-unmatched words, found through a ``minWords``-gram index. */
+function matchMovedBlocks(baseWords, curWords, base, cur, map, baseUsed, usedCur, minWords) {
+    const free = (used, i) => !used.has(i);
+    const gram = (words, i) => words.slice(i, i + minWords).map((w) => w.text).join('\u0000');
+    const index = new Map();
+    for (let i = 0; i + minWords <= baseWords.length; i += 1) {
+        let ok = true;
+        for (let k = 0; k < minWords; k += 1) if (!free(baseUsed, i + k)) ok = false;
+        if (!ok) continue;
+        const key = gram(baseWords, i);
+        const list = index.get(key);
+        if (list) list.push(i);
+        else index.set(key, [i]);
+    }
+    for (let c = 0; c + minWords <= curWords.length; c += 1) {
+        if (!free(usedCur, c)) continue;
+        const candidates = index.get(gram(curWords, c));
+        if (!candidates) continue;
+        for (const b of candidates) {
+            if (!free(baseUsed, b)) continue;
+            let len = 0;
+            while (
+                b + len < baseWords.length && c + len < curWords.length
+                && free(baseUsed, b + len) && free(usedCur, c + len)
+                && baseWords[b + len].text === curWords[c + len].text
+            ) len += 1;
+            if (len < minWords) continue;
+            if (len < MOVE_MIN_WORDS) {
+                const wholeBase = isLineStart(base, baseWords, b) && isLineEnd(base, baseWords, b + len - 1);
+                const edgeCur = isLineStart(cur, curWords, c) || isLineEnd(cur, curWords, c + len - 1);
+                if (!(wholeBase && edgeCur)) continue;
+            }
+            for (let k = 0; k < len; k += 1) {
+                map.set(b + k, c + k);
+                baseUsed.add(b + k);
+                usedCur.add(c + k);
+            }
+            break;
+        }
+    }
+}
+
+/**
+ * Map base word indexes onto current word indexes.
+ * Prefix/suffix equal runs first; leftover moved blocks then match in text order
+ * so a moved passage keeps its audio (PAR-COR-002). Edited or purely typed words,
+ * and moved single words, stay unmatched and receive no fake audio.
+ */
+function matchWordIndexes(baseWords, curWords, base, cur) {
+    const map = new Map();
+    const usedCur = new Set();
+    let prefix = 0;
+    const lim = Math.min(baseWords.length, curWords.length);
+    while (prefix < lim && baseWords[prefix].text === curWords[prefix].text) {
+        map.set(prefix, prefix);
+        usedCur.add(prefix);
+        prefix += 1;
+    }
+    let suffix = 0;
+    while (
+        suffix < baseWords.length - prefix
+        && suffix < curWords.length - prefix
+        && baseWords[baseWords.length - 1 - suffix].text === curWords[curWords.length - 1 - suffix].text
+    ) {
+        const baseIndex = baseWords.length - 1 - suffix;
+        const curIndex = curWords.length - 1 - suffix;
+        map.set(baseIndex, curIndex);
+        usedCur.add(curIndex);
+        suffix += 1;
+    }
+    const baseUsed = new Set(map.keys());
+    for (const minWords of [MOVE_MIN_WORDS, MOVE_MIN_LINE_WORDS]) {
+        matchMovedBlocks(baseWords, curWords, base, cur, map, baseUsed, usedCur, minWords);
+    }
+    return map;
+}
+
+/** Remap stored cues into the live editor text; drop cues that touch edits. */
+function remapCues(base, cur, cues) {
+    if (base === cur) {
+        return cues.map((link) => ({
+            id: link.id,
+            start: link.textStart,
+            end: link.textEnd,
+            audioStartMs: link.audioStartMs,
+            audioEndMs: link.audioEndMs,
+            granularity: link.granularity,
+        }));
+    }
+    const baseWords = wordsOf(base);
+    const curWords = wordsOf(cur);
+    const map = matchWordIndexes(baseWords, curWords, base, cur);
+    const out = [];
+    for (const link of cues) {
+        // A word whose start lies in the cue belongs to it. Trailing punctuation may
+        // sit in the same ``\S+`` word while the cue ends before that punctuation.
+        const covered = [];
+        let broken = false;
+        for (let index = 0; index < baseWords.length; index += 1) {
+            const word = baseWords[index];
+            if (word.end <= link.textStart) continue;
+            if (word.start >= link.textEnd) break;
+            if (word.start < link.textStart) {
+                broken = true;
+                break;
+            }
+            covered.push(index);
+        }
+        if (broken || covered.length === 0) continue;
+        const mapped = covered.map((index) => map.get(index));
+        if (mapped.some((index) => index === undefined)) continue;
+        let contiguous = true;
+        for (let index = 1; index < mapped.length; index += 1) {
+            if (mapped[index] !== mapped[index - 1] + 1) {
+                contiguous = false;
+                break;
+            }
+        }
+        if (!contiguous) continue;
+        const firstCur = curWords[mapped[0]];
+        const lastBase = baseWords[covered[covered.length - 1]];
+        const lastCur = curWords[mapped[mapped.length - 1]];
+        const start = firstCur.start;
+        const end = Math.min(lastCur.start + (link.textEnd - lastBase.start), lastCur.end);
+        if (end <= start) continue;
+        if (cur.slice(start, end) !== base.slice(link.textStart, link.textEnd)) continue;
+        out.push({
+            id: link.id,
+            start,
+            end,
+            audioStartMs: link.audioStartMs,
+            audioEndMs: link.audioEndMs,
+            granularity: link.granularity,
+        });
+    }
+    return out.sort((a, b) => a.start - b.start);
 }
 
 function makeRefs(vue) {
@@ -239,35 +385,11 @@ export function useCorrectionAlignment(options) {
         return status.value === 'stale' ? 'stale' : alignState.value;
     });
 
-    // Cues mapped into the editor text; cues touching locally changed text are dropped.
+    // Cues mapped into the editor text; edits drop anchors, moves keep them, typed text stays unaligned.
     const links = refs.computed(() => {
         if (status.value !== 'ready') return [];
         const snap = raw.value;
-        const cur = editor.text.value;
-        const region = snap.text === cur ? null : changedRegion(snap.text, cur);
-        const out = [];
-        for (const link of snap.cues) {
-            let start = link.textStart;
-            let end = link.textEnd;
-            if (region) {
-                if (end <= region.p) {
-                    // Unchanged prefix; a word the edit has grown into is no longer that word.
-                    if (link.granularity === 'word' && end === region.p && touchesText(cur, region, 'after')) continue;
-                } else if (start >= region.baseEnd) {
-                    if (link.granularity === 'word' && start === region.baseEnd && touchesText(cur, region, 'before')) continue;
-                    start += region.delta;
-                    end += region.delta;
-                } else {
-                    continue;
-                }
-            }
-            if (start < 0 || end > cur.length || end <= start) continue;
-            out.push({
-                id: link.id, start, end, audioStartMs: link.audioStartMs, audioEndMs: link.audioEndMs,
-                granularity: link.granularity,
-            });
-        }
-        return out.sort((a, b) => a.start - b.start);
+        return remapCues(snap.text, editor.text.value, snap.cues);
     });
 
     // Text cut into aligned words and unaligned spans; whitespace-only gaps are not flagged.

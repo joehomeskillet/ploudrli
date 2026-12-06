@@ -129,19 +129,31 @@ def _flatten(document: dict):
 
 
 def carry(parent_document: dict, body: str, revision_id: str) -> dict:
-    """Tokenize ``body``; tokens in diff-equal blocks keep the parent token id."""
+    """Tokenize ``body``; unchanged tokens keep the parent token id, including moves.
+
+    Contiguous equal blocks from the order-preserving diff keep their ids first.
+    A second diff over the leftovers then recognises moved blocks of at least
+    ``MOVE_MIN_WORDS`` words (whole lines: ``MOVE_MIN_LINE_WORDS``). Single words
+    and short phrases get fresh ids, so typed text never inherits audio times
+    (PAR-COR-002 / W10).
+    """
     document = tokenize(body, revision_id)
     prefix = _id_prefix(revision_id)
     old_seq, old_refs = _flatten(parent_document)
-    new_seq, new_refs = _flatten(document)
+    new_seq, _new_refs = _flatten(document)
     matcher = difflib.SequenceMatcher(None, old_seq, new_seq, autojunk=False)
     carried = {}  # new flat index -> (parent node index, parent token id)
+    used_old = set()
     for tag, i1, _i2, j1, j2 in matcher.get_opcodes():
         if tag != "equal":
             continue
         for k in range(j2 - j1):
-            if old_refs[i1 + k] is not None:
-                carried[j1 + k] = old_refs[i1 + k]
+            old_i = i1 + k
+            if old_refs[old_i] is not None:
+                carried[j1 + k] = old_refs[old_i]
+                used_old.add(old_i)
+
+    _carry_moved_blocks(old_seq, old_refs, new_seq, carried, used_old)
 
     used = {ref[1] for ref in carried.values()}
     node_used = set()
@@ -169,6 +181,77 @@ def carry(parent_document: dict, body: str, revision_id: str) -> dict:
             node["text_node_id"] = _fresh(f"{prefix}:n{n}", set(node_used))
         node_used.add(node["text_node_id"])
     return document
+
+
+# A moved block keeps its ids only from this many words on. Single words and
+# short phrases ("nicht", "der Patient") are typed too often: matching them by
+# content would give a newly typed word the audio time of a deleted one.
+# Exception: a whole line (bounded by node breaks or the text edge on both
+# sides in the old text, touching a line edge in the new one) needs only MOVE_MIN_LINE_WORDS words.
+MOVE_MIN_WORDS = 3
+MOVE_MIN_LINE_WORDS = 2
+
+
+def _carry_moved_blocks(old_seq, old_refs, new_seq, carried, used_old) -> None:
+    """Second diff over the leftovers: contiguous blocks that moved keep their ids."""
+    old_idx = [i for i, ref in enumerate(old_refs) if ref is not None and i not in used_old]
+    new_idx = [j for j, item in enumerate(new_seq) if j not in carried and item != _BREAK]
+    while old_idx and new_idx:
+        # Unique gap sentinels keep a match from spanning positions that were not adjacent.
+        a, b = [], []
+        for n, i in enumerate(old_idx):
+            if n and i != old_idx[n - 1] + 1:
+                a.append(("gap-old", n))
+            a.append(old_seq[i])
+        for n, j in enumerate(new_idx):
+            if n and j != new_idx[n - 1] + 1:
+                b.append(("gap-new", n))
+            b.append(new_seq[j])
+        # Map positions in a/b back to flat indexes.
+        a_map = _positions(old_idx)
+        b_map = _positions(new_idx)
+        accepted = False
+        matcher = difflib.SequenceMatcher(None, a, b, autojunk=False)
+        for block in matcher.get_matching_blocks():
+            if block.size == 0:
+                continue
+            words = sum(1 for k in range(block.size) if a[block.a + k][0] == "word")
+            if words < MOVE_MIN_WORDS and not (
+                words >= MOVE_MIN_LINE_WORDS and _whole_line(old_seq, a_map, new_seq, b_map, block)
+            ):
+                continue
+            for k in range(block.size):
+                old_i = a_map[block.a + k]
+                carried[b_map[block.b + k]] = old_refs[old_i]
+                used_old.add(old_i)
+            accepted = True
+        if not accepted:
+            return
+        old_idx = [i for i in old_idx if i not in used_old]
+        new_idx = [j for j in new_idx if j not in carried]
+
+
+def _whole_line(old_seq, a_map, new_seq, b_map, block) -> bool:
+    """An entire old line that now touches a line edge (text typed on its other side is fine)."""
+    old_first, old_last = a_map[block.a], a_map[block.a + block.size - 1]
+    new_first, new_last = b_map[block.b], b_map[block.b + block.size - 1]
+    whole_old = (old_first == 0 or old_seq[old_first - 1] == _BREAK) and (
+        old_last == len(old_seq) - 1 or old_seq[old_last + 1] == _BREAK
+    )
+    edge_new = (new_first == 0 or new_seq[new_first - 1] == _BREAK) or (
+        new_last == len(new_seq) - 1 or new_seq[new_last + 1] == _BREAK
+    )
+    return whole_old and edge_new
+
+
+def _positions(indexes: list) -> list:
+    """Flat index per element of the sentinel-augmented sequence (None for sentinels)."""
+    out = []
+    for n, i in enumerate(indexes):
+        if n and i != indexes[n - 1] + 1:
+            out.append(None)
+        out.append(i)
+    return out
 
 
 def _fresh(candidate: str, used: set) -> str:
