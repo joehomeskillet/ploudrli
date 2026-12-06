@@ -355,7 +355,10 @@ def test_t_021_docx_and_clipboard_show_template_draft_context_and_version(author
     destination = output.get_by_label("Wohin soll die Datei?")
     expect(destination).to_be_visible()
     expect(destination.locator("option", has_text="Workflow-Ablage")).to_have_count(1)
-    expect(output.get_by_text("Ausgabe ans KIS nicht verfügbar.", exact=True)).to_be_visible()
+    # OSD-Q-05 (clinic-spec/planning/owner-scope-deviations.json, 2026-11-27): no KIS delivery,
+    # so the output view offers no KIS checkbox and no KIS notice.
+    expect(output.get_by_role("checkbox", name="KIS", exact=True)).to_have_count(0)
+    expect(output.get_by_text("Ausgabe ans KIS nicht verfügbar.", exact=True)).to_have_count(0)
     row = output.locator("[data-target=docx]")
     with page.expect_response(lambda r: r.url.endswith("/exports") and r.request.method == "POST") as exported:
         row.get_by_role("button", name="Ausgabe starten").click()

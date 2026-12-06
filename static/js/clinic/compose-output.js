@@ -87,7 +87,6 @@ export const TEXT = Object.freeze({
     defaultsLoadFailed: 'Die Standardziele konnten nicht geladen werden. Bitte laden Sie die Seite neu.',
     defaultsSaveFailed: 'Die Standardziele konnten nicht gespeichert werden.',
     defaultsChanged: 'Die Standardziele wurden bereits geändert. Bitte laden Sie die Seite neu.',
-    kisUnavailable: 'Ausgabe ans KIS nicht verfügbar.',
     downloadLabel: 'Herunterladen',
     downloadStarted: 'Download gestartet',
     downloadUnconfirmed: 'Download gestartet — der Browser bestätigt das Speichern nicht',
@@ -222,7 +221,6 @@ const PLACEMENT_ERRORS = Object.freeze({
 });
 
 const OUTPUT_PREFERENCES = '/preferences/output';
-const preferenceId = (id) => id === 'kis' ? 'kis_draft' : id;
 
 const plainRef = (init) => {
     let value = init;
@@ -464,13 +462,10 @@ export function createOutputViewController(options) {
             }
         }
         if (opts.includePreferences && includePreferences) {
-            if (releasedRevisionId.value && targets.value.some((t) => t.channel === 'file') && !find('kis')) {
-                targets.value.push(targetView({ id: 'kis', channel: 'kis', available: false }, releasedRevisionId.value));
-            }
             const defaults = await client.request(OUTPUT_PREFERENCES);
             if (!isCurrent(version)) return false;
             preferences.value = defaults.outcome === 'ok' && Array.isArray(defaults.data?.formats) ? defaults.data : null;
-            selected.value = selectableTargets().filter((t) => preferences.value?.formats.includes(preferenceId(t.id))).map((t) => t.id);
+            selected.value = selectableTargets().filter((t) => preferences.value?.formats.includes(t.id)).map((t) => t.id);
             preferenceNotice.value = preferences.value ? '' : TEXT.defaultsLoadFailed;
         }
         clipboard = null;
@@ -495,13 +490,13 @@ export function createOutputViewController(options) {
     async function saveDefaults() {
         if (!preferences.value || savingDefaults.value || !selectableTargets().length) return;
         const { version, formats, open_after_export } = preferences.value;
-        const visible = new Set(selectableTargets().map((t) => preferenceId(t.id)));
+        const visible = new Set(selectableTargets().map((t) => t.id));
         savingDefaults.value = true;
         preferenceNotice.value = TEXT.savingDefaults;
         try {
             const res = await client.request(OUTPUT_PREFERENCES, {
                 method: 'PUT', ifMatch: `"${version}"`,
-                body: { formats: [...formats.filter((id) => !visible.has(id)), ...selected.value.map(preferenceId)], open_after_export },
+                body: { formats: [...formats.filter((id) => !visible.has(id)), ...selected.value], open_after_export },
             });
             if (res.outcome === 'ok' && Array.isArray(res.data?.formats)) {
                 preferences.value = res.data;
@@ -520,8 +515,8 @@ export function createOutputViewController(options) {
         try {
             await Promise.all(selected.value.map(async (id) => {
                 const target = find(id);
-                if (id === 'kis' || !target?.available) {
-                    showResult(id, resultView('unavailable', id === 'kis' ? TEXT.kisUnavailable : target?.reason || TEXT.unavailable, 'warning'));
+                if (!target?.available) {
+                    showResult(id, resultView('unavailable', target?.reason || TEXT.unavailable, 'warning'));
                 } else {
                     await exportTo(id);
                 }
@@ -985,13 +980,6 @@ export const OutputView = {
              class="note burgundy out-alert" role="alert" data-testid="target-error" :data-target="t.id" :id="'out-alert-' + t.id"
              :data-phase="c.results.value[t.id].phase"
              :style="{ overflowWrap: 'break-word', backgroundColor: c.results.value[t.id].surface.background, color: c.results.value[t.id].surface.color, borderColor: c.results.value[t.id].surface.border }">{{ c.results.value[t.id].label }}</div>
-        <div v-if="c.releasedRevisionId.value && c.targets.value.some((t) => t.id === 'kis')" class="actions" style="margin-top: 14px">
-          <label class="actions" style="min-height: 48px; cursor: pointer">
-            <input type="checkbox" :checked="c.selected.value.includes('kis')" @change="c.toggleTarget('kis', $event.target.checked)">
-            <strong>KIS</strong>
-          </label>
-          <span class="tag wait" style="white-space: normal" role="status" :data-phase="c.results.value.kis?.phase">{{ c.results.value.kis?.label || TEXT.kisUnavailable }}</span>
-        </div>
         <p v-if="!hasSavePicker && c.targets.value.some((t) => c.downloadUrl(t.id) && c.results.value[t.id].label !== TEXT.downloadUnconfirmed)"
            class="hint" style="margin-top: 14px">{{ TEXT.downloadHint }}</p>
       </section>

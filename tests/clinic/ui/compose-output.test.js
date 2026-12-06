@@ -82,8 +82,10 @@ describe('compose-output', () => {
         expect(mht.hint).toBe('In OneNote: Einfügen › Dateiausdruck');
     });
 
-    it('round-trips file and KIS defaults without changing clipboard preferences', async () => {
+    it('round-trips file defaults without changing clipboard preferences and offers no KIS target (OSD-Q-05)', async () => {
         const data = TARGETS('r1');
+        // The server no longer lists a KIS target (OSD-Q-05); drop the legacy mock entry.
+        data.targets = data.targets.filter((t) => t.id !== 'kis');
         data.targets.push({ id: 'rtf', channel: 'file', available: true });
         let stored = { formats: ['docx', 'clipboard', 'formatted'], version: 7, open_after_export: true };
         const client = fakeClient({
@@ -103,8 +105,9 @@ describe('compose-output', () => {
         c.toggleTarget('docx', false);
         c.toggleTarget('rtf', true);
         c.toggleTarget('rtf', true);
+        // OSD-Q-05 (clinic-spec/planning/owner-scope-deviations.json, 2026-11-27): no KIS delivery, so KIS is not selectable.
         c.toggleTarget('kis', true);
-        expect([...c.selected.value].sort()).toEqual(['kis', 'rtf']);
+        expect([...c.selected.value].sort()).toEqual(['rtf']);
         expect(client.calls).toHaveLength(2);
         await c.saveDefaults();
 
@@ -113,16 +116,16 @@ describe('compose-output', () => {
         expect(puts[0].path).toBe('/preferences/output');
         expect(puts[0].options.ifMatch).toBe('"7"');
         const { formats, ...otherFields } = puts[0].options.body;
-        expect([...formats].sort()).toEqual(['clipboard', 'formatted', 'kis_draft', 'rtf']);
+        expect([...formats].sort()).toEqual(['clipboard', 'formatted', 'rtf']);
         expect(otherFields).toEqual({ open_after_export: true });
         const reopened = await loaded(client, { includePreferences: true, includeAllFileFormats: true });
-        expect([...reopened.selected.value].sort()).toEqual(['kis', 'rtf']);
+        expect([...reopened.selected.value].sort()).toEqual(['rtf']);
 
-        reopened.toggleTarget('kis', false);
+        reopened.toggleTarget('rtf', false);
         await reopened.saveDefaults();
         const secondPut = client.calls.filter(({ method }) => method === 'PUT')[1];
         expect(secondPut.options.ifMatch).toBe('"8"');
-        expect([...secondPut.options.body.formats].sort()).toEqual(['clipboard', 'formatted', 'rtf']);
+        expect([...secondPut.options.body.formats].sort()).toEqual(['clipboard', 'formatted']);
         expect(posts(client)).toHaveLength(0);
     });
 
@@ -190,7 +193,7 @@ describe('compose-output', () => {
         }
 
         expect(posts(client).map(({ options }) => options.body.format).sort()).toEqual(['docx', 'rtf']);
-        expect(c.results.value.kis.phase).toBe('unavailable');
+        expect(c.results.value.kis).toBeUndefined();
         expect(c.downloadUrl('kis')).toBeNull();
         expect(c.downloadUrl('docx')).toBeNull();
         expect(c.downloadUrl('odt')).toBe('/api/clinic/v1/dictations/d1/exports/odt-job/download');
@@ -435,7 +438,7 @@ describe('compose-output', () => {
             })));
             expect(c.results.value.txt.label).toBe('Abgelegt: Autor - Titel.txt – Teamablage');
             expect(c.results.value.docx.phase).toBe('NAME_COLLISION');
-            expect(c.results.value.kis.phase).toBe('unavailable');
+            expect(c.results.value.kis).toBeUndefined();
             expect(c.downloadUrl('txt')).toBeNull();
         });
 

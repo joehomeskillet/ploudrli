@@ -95,6 +95,15 @@ def test_illegal_target_does_not_replace_the_selection(world):
         assert got.targets[0].format == "plain"
 
 
+def test_without_kis_delivery_keeps_named_non_kis_targets(world):
+    from src.clinic.output_preferences import OutputTarget, without_kis_delivery
+
+    clipboard = OutputTarget("clipboard", "zwischenablage", "plain", True)
+    kis = OutputTarget("kis_draft", "kis_draft", "plain", True)
+    rtf = OutputTarget("download", "rtf-ablage", "rtf", True)
+    assert without_kis_delivery((clipboard, kis, rtf)) == (clipboard, rtf)
+
+
 def test_corrupt_row_is_not_treated_as_the_default(world):
     with app.app_context():
         uid = world["user_a"]

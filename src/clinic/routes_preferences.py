@@ -78,6 +78,7 @@ _TITLES = {400: "Ungültige Anfrage", 401: "Anmeldung erforderlich", 403: "Zugri
            409: "Versionskonflikt", 412: "Version veraltet", 422: "Auswahl nicht zulässig",
            428: "Voraussetzung fehlt", 503: "Dienst nicht verfügbar"}
 # Flat format ids the output screen saves. Each one is one stored target.
+# OSD-Q-05: kis_draft is never a delivery format id (stripped on write, hidden on read).
 _OUTPUT_FORMATS = {
     "clipboard": {"channel": "clipboard", "target_alias": "clipboard", "format": "plain",
                   "selected_by_default": True},
@@ -87,9 +88,8 @@ _OUTPUT_FORMATS = {
     "rtf": {"channel": "download", "target_alias": "rtf", "format": "rtf", "selected_by_default": True},
     "docx": {"channel": "download", "target_alias": "docx", "format": "docx", "selected_by_default": True},
     "odt": {"channel": "download", "target_alias": "odt", "format": "odt", "selected_by_default": True},
-    "kis_draft": {"channel": "kis_draft", "target_alias": "kis_draft", "format": "plain",
-                  "selected_by_default": True},
 }
+_BLOCKED_DELIVERY_FORMATS = frozenset({"kis_draft"})
 _OUTPUT_BODY_KEYS = frozenset({"formats", "open_after_export", "expected_version"})
 
 
@@ -159,8 +159,10 @@ def _targets_for_formats(formats: object) -> list[dict[str, Any]]:
         raise rd.RecipientDefaultError("invalid_payload")
     if any(type(name) is not str for name in formats) or len(set(formats)) != len(formats):
         raise rd.RecipientDefaultError("invalid_payload")
+    # Older clients may still send kis_draft; drop it so the save stays valid (OSD-Q-05).
+    offered = [name for name in formats if name not in _BLOCKED_DELIVERY_FORMATS]
     targets = []
-    for name in formats:
+    for name in offered:
         spec = _OUTPUT_FORMATS.get(name)
         if spec is None:
             raise rd.RecipientDefaultError("invalid_payload")
@@ -170,13 +172,13 @@ def _targets_for_formats(formats: object) -> list[dict[str, Any]]:
 
 def _format_names(prefs: output_preferences.OutputPreferences) -> list[str]:
     names: list[str] = []
-    for item in prefs.targets:
+    for item in output_preferences.without_kis_delivery(prefs.targets):
         name = item.target_alias if item.target_alias in _OUTPUT_FORMATS else None
         if name is None and item.format in _OUTPUT_FORMATS:
             name = item.format
         elif name is None and item.channel in _OUTPUT_FORMATS:
             name = item.channel
-        if name is not None:
+        if name is not None and name not in _BLOCKED_DELIVERY_FORMATS:
             names.append(name)
     return names
 

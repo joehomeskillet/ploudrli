@@ -961,6 +961,17 @@
 .v8-ui .review-acceptance-status [data-tone="danger"] { background: var(--ui-danger-bg); color: var(--ui-danger); }
 .v8-ui .review-acceptance-status [data-tone="info"] { background: var(--bg-pending-light); color: var(--text-pending-strong); }
 .v8-ui .finish-options-trigger { min-height: var(--ui-touch-min); }
+.v8-ui .finish-options-check {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--ui-space-2);
+    min-height: var(--ui-touch-min);
+    max-width: 100%;
+}
+.v8-ui .finish-options-check input {
+    flex: none;
+    margin-top: var(--ui-space-1);
+}
 .v8-ui .record-tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;color:var(--v8-text-2);padding:0 var(--ui-space-4);font-weight:600;font-size:var(--ui-font-control);min-height:48px}
 .v8-ui .record-tabs button:hover:not(:disabled,.active,[aria-current=page]){background:var(--v8-s2);color:var(--v8-text)}
 .v8-ui .record-tabs button:is(.active,[aria-current=page]){color:var(--v8-text);background:transparent;border-bottom-color:var(--burgundy)}

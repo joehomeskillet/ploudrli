@@ -125,6 +125,29 @@ class DestinationReceipt:
     at: datetime | None
 
 
+def list_export_aliases(
+    catalog: Mapping[str, ApprovedAlias], *, profile: str, action: str = "export"
+) -> tuple[ApprovedAlias, ...]:
+    """Named export aliases for one client profile.
+
+    KIS is never a destination kind (OSD-Q-05). Each alias is an independent
+    DeliveryTarget; callers place them separately so one failure does not
+    rewrite another alias's receipt.
+    """
+    if not isinstance(catalog, Mapping) or not isinstance(profile, str) or profile == "":
+        raise DestinationError("bad_catalog")
+    if not isinstance(action, str) or action == "":
+        raise DestinationError("bad_request")
+    rows: list[ApprovedAlias] = []
+    for alias in catalog.values():
+        if not isinstance(alias, ApprovedAlias) or alias.kind not in KINDS:
+            raise DestinationError("bad_catalog")
+        if action in alias.actions and profile in alias.profiles:
+            rows.append(alias)
+    rows.sort(key=lambda item: item.name)
+    return tuple(rows)
+
+
 def resolve_destination(
     catalog: Mapping[str, ApprovedAlias], request: PlaceRequest
 ) -> ResolvedDestination:

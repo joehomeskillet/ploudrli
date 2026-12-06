@@ -1,8 +1,9 @@
 import { createOutputViewController } from './compose-output.js';
 
 // OSD-Q-05: KIS stays out of finish, even when the server lists it.
-const OFFERED_IDS = ['clipboard', 'txt', 'rtf', 'docx', 'mht'];
+const OFFERED_IDS = ['clipboard', 'txt', 'rtf', 'docx', 'odt', 'mht'];
 const BLOCKED_IDS = new Set(['kis', 'kis_draft']);
+const PREFERENCE_IDS = new Set(['clipboard', 'formatted', 'txt', 'rtf', 'docx', 'odt']);
 const unknownResult = () => ({
     phase: 'unknown', label: 'Das Ergebnis ist unbekannt. Bitte den Ausgabestatus prüfen.', job: null,
 });
@@ -22,13 +23,47 @@ function preselect(targets, formats) {
     return selected;
 }
 
+function formatsToSave(selectedIds, savedFormats) {
+    const previous = Array.isArray(savedFormats) ? savedFormats : [];
+    const out = [];
+    for (const id of selectedIds) {
+        if (id === 'clipboard') {
+            out.push(previous.includes('formatted') && !previous.includes('clipboard') ? 'formatted' : 'clipboard');
+        } else if (PREFERENCE_IDS.has(id)) {
+            out.push(id);
+        }
+    }
+    return out;
+}
+
 async function readSavedFormats(client) {
     try {
         const response = await client.request('/preferences/output');
         const formats = response?.outcome === 'ok' ? response.data?.formats : null;
-        return Array.isArray(formats) ? formats : [];
+        return Array.isArray(formats) ? formats.filter((id) => !BLOCKED_IDS.has(id)) : [];
     } catch {
         return [];
+    }
+}
+
+async function persistConfirmed(client, selectedIds, savedFormats) {
+    const formats = formatsToSave(selectedIds, savedFormats);
+    if (!formats.length) return;
+    try {
+        const current = await client.request('/preferences/output');
+        if (current?.outcome !== 'ok' || current.data == null) return;
+        const version = current.data.version;
+        if (typeof version !== 'number') return;
+        await client.request('/preferences/output', {
+            method: 'PUT',
+            ifMatch: `"${version}"`,
+            body: {
+                formats,
+                open_after_export: current.data.open_after_export === true,
+            },
+        });
+    } catch {
+        // Results already stand; preference write is best-effort for the next finish.
     }
 }
 
@@ -130,12 +165,14 @@ export function createFinishOptionsController({ workflow, client, vue, newKey, c
                 results.set(target.id, await copyClipboard());
             }
             const files = targets.filter((item) => item.id !== 'clipboard');
+            // Independent DeliveryTargets: one adapter failure must not cancel the others.
             const settled = await Promise.allSettled(files.map((target) => output.exportTo(target.id)));
             files.forEach((target, index) => {
                 const result = settled[index];
                 results.set(target.id, (result.status === 'fulfilled' && result.value) || unknownResult());
             });
             state.results = Object.fromEntries(targets.map((target) => [target.id, results.get(target.id)]));
+            await persistConfirmed(client, targets.map((target) => target.id), state.savedFormats);
             state.step = 'done';
         } finally {
             state.busy = false;
@@ -201,8 +238,8 @@ export const FinishOptions = {
       <p class="hint">Der geprüfte Text und der Fallkontext werden abgeschlossen.</p>
       <fieldset :disabled="c.state.busy">
         <legend>1. Freigabe bestätigen</legend>
-        <p><label style="display:flex;align-items:flex-start;gap:8px;min-height:48px;max-width:100%"><input v-model="c.state.content" type="checkbox" style="flex:none;margin-top:0.35em"> Inhalt geprüft</label></p>
-        <p><label style="display:flex;align-items:flex-start;gap:8px;min-height:48px;max-width:100%"><input v-model="c.state.context" type="checkbox" style="flex:none;margin-top:0.35em"> Fallkontext geprüft</label></p>
+        <p><label class="finish-options-check"><input v-model="c.state.content" type="checkbox"> Inhalt geprüft</label></p>
+        <p><label class="finish-options-check"><input v-model="c.state.context" type="checkbox"> Fallkontext geprüft</label></p>
       </fieldset>
     </template>
     <template v-else-if="c.state.step">
@@ -211,7 +248,7 @@ export const FinishOptions = {
         <legend>2. Ausgabeziele bestätigen</legend>
         <p v-if="!c.state.targets.length && !c.state.busy && !c.state.error" class="hint">Keine Ausgabeziele verfügbar.</p>
         <p v-for="target in c.state.targets" :key="target.id">
-          <label style="display:flex;align-items:flex-start;gap:8px;min-height:48px;max-width:100%"><input v-model="c.state.selected[target.id]" type="checkbox" style="flex:none;margin-top:0.35em" :disabled="!target.available"> {{ target.label }} bestätigen</label>
+          <label class="finish-options-check"><input v-model="c.state.selected[target.id]" type="checkbox" :disabled="!target.available"> {{ target.label }} bestätigen</label>
           <span v-if="!target.available" class="hint"> — {{ target.reason }}</span>
         </p>
       </fieldset>

@@ -23,7 +23,8 @@ from src.models import User
 from test_pools import _user, pool_db as pool_db
 
 URL = PREFIX + "/output"
-FORMATS = ["clipboard", "rtf", "odt", "kis_draft"]
+FORMATS = ["clipboard", "rtf", "odt"]
+KIS_FORMATS = ["clipboard", "rtf", "odt", "kis_draft"]
 
 
 @pytest.fixture
@@ -136,6 +137,19 @@ def test_missing_if_match_bad_format_and_auth_without_legacy_flag(world, monkeyp
     monkeypatch.delenv("CLINIC_MODE", raising=False)
     assert one.get(URL).status_code == 200
     assert world["flask"].test_client().get(URL).status_code == 401
+
+
+def test_kis_draft_is_stripped_and_never_returned(world):
+    """OSD-Q-05: KIS delivery is not a stored output preference."""
+    one, headers = world["client"](world["one"])
+    saved = _put(one, headers, KIS_FORMATS, 0)
+    assert saved.status_code == 200
+    assert saved.json["formats"] == FORMATS
+    assert "kis_draft" not in saved.json["formats"]
+    assert one.get(URL).json["formats"] == FORMATS
+    row = db.session.get(output_preferences.ClinicOutputPreference, world["one"].id)
+    assert row is not None
+    assert "kis_draft" not in row.targets_json
 
 
 @pytest.mark.parametrize(

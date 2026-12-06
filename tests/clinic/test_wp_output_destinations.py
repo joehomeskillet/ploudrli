@@ -26,6 +26,7 @@ from src.clinic.output_destinations import (
     ApprovedAlias,
     DestinationError,
     PlaceRequest,
+    list_export_aliases,
     place_export,
     resolve_destination,
 )
@@ -461,3 +462,29 @@ def test_same_filename_in_two_aliases_does_not_collide(tmp_path):
     assert second.outcome == OUTCOME_CREATED
     assert (tmp_path / "workflow" / first.filename).read_bytes() == b"w"
     assert (tmp_path / "named" / second.filename).read_bytes() == b"n"
+
+
+def test_list_export_aliases_is_named_independent_and_profile_scoped(tmp_path):
+    workflow = _alias(tmp_path / "workflow")
+    named = _alias(tmp_path / "named", name="befund", kind="named", label="Befund")
+    other = _alias(
+        tmp_path / "other", name="archiv", kind="named", label="Archiv",
+        profiles=frozenset({"other_profile"}),
+    )
+    catalog = {workflow.name: workflow, named.name: named, other.name: other}
+    listed = list_export_aliases(catalog, profile="managed_web_online")
+    assert [alias.name for alias in listed] == ["befund", "workflow"]
+    assert all(alias.kind in {"workflow", "named"} for alias in listed)
+    (tmp_path / "workflow").mkdir()
+    (tmp_path / "named").mkdir()
+    audit = []
+    ok = place_export(catalog, _request(workflow, content=b"ok"), audit=audit, now=WHEN)
+    failed = place_export(
+        catalog, _request(named, content=b"fail", policy=POLICY_FAIL, alias_version=99),
+        audit=audit, now=WHEN,
+    )
+    assert ok.outcome == OUTCOME_CREATED
+    assert failed.outcome == OUTCOME_REJECTED
+    assert [row.alias for row in audit] == ["workflow", "befund"]
+    assert (tmp_path / "workflow" / ok.filename).read_bytes() == b"ok"
+    assert list((tmp_path / "named").iterdir()) == []
