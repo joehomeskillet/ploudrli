@@ -24,7 +24,7 @@ import { ROLE_AUTHOR, STATUS_LABELS, formatAudioDuration, formatDictationReferen
 import { useWorklistRefresh } from './worklist-refresh-ui.js';
 import { WorklistFiltersPanel, createWorklistFilters } from './worklist-filters-ui.js';
 import { WorklistLayoutControls, useWorklistLayout } from './worklist-layout-ui.js';
-import { DISPLAY_TYPES } from './columns-ui.js';
+import { DISPLAY_TYPES, formatXmlCellDisplay } from './columns-ui.js';
 import { DictationProtectionComponent } from './dictation-protection-ui.js';
 import { ClinicWorkflowPanel, createWorkflowActions } from './workflow-actions-ui.js';
 import { acceptancePolicyComponent } from './acceptance-policy-ui.js';
@@ -409,39 +409,6 @@ const DATE_COLUMNS = Object.freeze(['deadline_at', 'created_at', 'assigned_at'])
 const dateTimeFormat = typeof Intl !== 'undefined'
     ? new Intl.DateTimeFormat('de-CH', { timeZone: 'Europe/Zurich', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
     : null;
-const xmlDateTimeFormat = new Intl.DateTimeFormat('de-CH', {
-    timeZone: 'Europe/Zurich', day: '2-digit', month: '2-digit', year: 'numeric',
-    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
-});
-
-function xmlCellText(value, { type, format }) {
-    if (value == null || value === '') return '';
-    const text = String(value);
-    if (!format) return text;
-    if (type === 'string' && (format === 'Nachname, Vorname' || format === 'Vorname Nachname')) {
-        const name = /^([^,]+),\s*([^,]+)$/.exec(text);
-        if (name) return format === 'Vorname Nachname' ? `${name[2].trim()} ${name[1].trim()}` : text;
-        const parts = /^([^\s,]+)\s+([^\s,]+)$/.exec(text);
-        return parts && format === 'Nachname, Vorname' ? `${parts[2]}, ${parts[1]}` : text;
-    }
-    if (type !== 'date' && type !== 'datetime') return text;
-    const calendar = /^(\d{4})-(\d{2})-(\d{2})/.exec(text);
-    const at = new Date(text);
-    if (!calendar || Number.isNaN(at.getTime())) return text;
-    const day = calendar[0];
-    const utcDay = new Date(day);
-    if (Number.isNaN(utcDay.getTime()) || !utcDay.toISOString().startsWith(day)) return text;
-    let parts = { year: calendar[1], month: calendar[2], day: calendar[3] };
-    if (type === 'datetime') {
-        if (!/^T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/.test(text.slice(day.length))) return text;
-        parts = Object.fromEntries(xmlDateTimeFormat.formatToParts(at).map(({ type, value }) => [type, value]));
-    } else if (text !== day) return text;
-    const tokens = { YYYY: 'year', yyyy: 'year', MM: 'month', DD: 'day', dd: 'day', HH: 'hour', mm: 'minute', ss: 'second' };
-    const pattern = /YYYY|yyyy|MM|DD|dd|HH|mm|ss/g;
-    const requested = format.match(pattern);
-    if (!requested || requested.some((token) => !parts[tokens[token]])) return text;
-    return format.replace(pattern, (token) => parts[tokens[token]]);
-}
 
 /** UTC instant to "20.11.2026, 07:21" in Europe/Zurich; unparsable input is shown as received. */
 export function formatDateTime(value) {
@@ -612,7 +579,7 @@ export function createWorklistViewController(options) {
     });
     const cell = (row, key) => {
         const definition = layout.columnOf(key);
-        return definition?.type ? xmlCellText(Object.hasOwn(row, key) ? row[key] : null, definition) : cellText(row, key);
+        return definition?.type ? formatXmlCellDisplay(Object.hasOwn(row, key) ? row[key] : null, definition) : cellText(row, key);
     };
 
     // --- loading ------------------------------------------------------------
@@ -664,7 +631,7 @@ export function createWorklistViewController(options) {
         (key, value) => {
             const definition = layout.columnOf(key);
             return definition?.type
-                ? `${definition.label}: ${xmlCellText(value, definition) || 'keine Angabe'}` : groupLabel(key, value);
+                ? `${definition.label}: ${formatXmlCellDisplay(value, definition) || 'keine Angabe'}` : groupLabel(key, value);
         },
     ));
     const shownRows = () => displayed.value.filter((i) => i.kind === 'row').map((i) => i.row);
