@@ -73,7 +73,9 @@ describe('clinic clipboard ui', () => {
         const [item] = clipboard.write.mock.calls[0][0];
         expect(Object.keys(item.data)).toEqual(['text/plain', 'text/html']);
         expect(state.phase).toBe('copied');
-        expect(state.message).toBe('Dieser Browser kann kein RTF kopieren. Text und Formatierung wurden trotzdem kopiert.');
+        // The status line stays the plain success text (browser test pins it); the RTF hint is a separate note.
+        expect(state.message).toBe('In die Zwischenablage kopiert.');
+        expect(state.note).toBe('Dieser Browser kann kein RTF kopieren. Text und Formatierung wurden trotzdem kopiert.');
     });
 
     it('refuses without authorization and makes no request', async () => {

@@ -86,7 +86,8 @@ export function createClipboardCopy(options) {
         const surface = surfaceFor(SURFACE[phase]);
         const value = {
             phase,
-            message: phase === 'copied' && rtfSkipped ? NO_RTF_NOTE : MESSAGES[phase],
+            message: MESSAGES[phase],
+            note: phase === 'copied' && rtfSkipped ? NO_RTF_NOTE : '',
             surface,
             statusClass: `clinic-clipboard-status clinic-clipboard-status--${surface.status}`,
             busy: phase === 'working',
@@ -296,5 +297,6 @@ export const ClipboardCopy = {
             <button type="button" class="button clinic-clipboard__action" :disabled="state.busy" @click="copier.copy('formatted')">{{ labels.formatted }}</button>
             <button v-if="state.phase === 'unreported'" type="button" class="button clinic-clipboard__action" @click="copier.retryReport()">Erneut melden</button>
             <p role="status" aria-live="polite" class="clinic-clipboard__status" :class="state.statusClass" :data-status="state.surface.status">{{ state.message }}</p>
+            <p v-if="state.note" class="clinic-clipboard__note" data-testid="clipboard-rtf-note">{{ state.note }}</p>
         </div>`,
 };
