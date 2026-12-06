@@ -160,12 +160,14 @@ def test_waveform_zoom_hide_keyboard_focus_and_sync(wave_server):
             # Mark provenance and unknown confidence must be visible; zoom must not alter audible audio.
             marks = wave.locator(".clinic-correction-waveform-uncertain button")
             expect(marks).to_have_count(2)
-            expect(marks.nth(0)).to_contain_text("Herkunft: fixture-asr:1/seg/0")
+            expect(marks.nth(0)).to_contain_text("Herkunft: Spracherkennung")
             expect(marks.nth(0)).to_contain_text("Unsicher erkannt")
-            expect(marks.nth(1)).to_contain_text("Herkunft: fixture-asr:1/seg/1")
+            expect(marks.nth(1)).to_contain_text("Herkunft: Sprachbefehl")
             expect(marks.nth(1)).to_contain_text("Sicherheit unbekannt")
             expect(marks.nth(0)).to_have_attribute("data-source", "fixture-asr:1/seg/0")
             expect(marks.nth(1)).to_have_attribute("data-source", "fixture-asr:1/seg/1")
+            expect(marks.nth(0)).to_have_attribute("title", "fixture-asr:1/seg/0")
+            expect(marks.nth(0)).not_to_contain_text("fixture-asr")
             before_audio = page.evaluate("""() => {
                 const a = document.querySelector('.clinic-correction-view audio');
                 return { t: a.currentTime, rate: a.playbackRate, paused: a.paused };

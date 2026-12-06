@@ -216,10 +216,10 @@ describe('waveform zoom and visibility controls (PAR-COR-003)', () => {
     it('shows mark provenance and unknown confidence without changing audible audio on zoom', async () => {
         const { wave, audio } = await make();
         const [uncertain, command] = wave.uncertainSpans.value;
-        expect(uncertain.text).toContain('Herkunft: fixture:1');
+        expect(uncertain.text).toContain('Herkunft: Andere Quelle');
         expect(uncertain.text).toContain('Unsicher erkannt');
         expect(uncertain.text).not.toContain(LABELS.unknownConfidence);
-        expect(command.text).toContain('Herkunft: fixture:1');
+        expect(command.text).toContain('Herkunft: Sprachbefehl');
         expect(command.text).toContain(LABELS.unknownConfidence);
         expect(command.source).toBe('fixture:1');
 
