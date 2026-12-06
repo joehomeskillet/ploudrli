@@ -84,7 +84,8 @@ it('preselects saved formats and never offers kis, even when one target fails', 
     const writeText = vi.fn(async () => {});
     const targets = [
         { id: 'clipboard', channel: 'clipboard', available: true, revision_id: 'reviewed', binding: 'released' },
-        fileTarget('txt'), fileTarget('rtf'), fileTarget('docx'), fileTarget('odt'), fileTarget('pdf'),
+        fileTarget('txt'), fileTarget('rtf'), fileTarget('docx'), fileTarget('odt'), fileTarget('mht'),
+        fileTarget('pdf'),
         { id: 'kis', channel: 'kis', available: true },
         { id: 'kis_draft', channel: 'kis_draft', available: true },
     ];
@@ -94,7 +95,7 @@ it('preselects saved formats and never offers kis, even when one target fails', 
     c.open();
     check();
     await c.release(true);
-    expect(c.state.targets.map(({ id }) => id)).toEqual(['clipboard', 'txt', 'rtf', 'docx']);
+    expect(c.state.targets.map(({ id }) => id)).toEqual(['clipboard', 'txt', 'rtf', 'docx', 'mht']);
     expect(c.state.selected).toEqual({ clipboard: true, txt: true });
     expect(paths().some((path) => path.includes('kis'))).toBe(false);
     c.state.selected.rtf = true;

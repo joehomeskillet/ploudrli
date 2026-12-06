@@ -125,8 +125,21 @@ export const TARGET_LABELS = Object.freeze({
     docx: 'Word-Dokument (DOCX)',
     rtf: 'Rich-Text-Dokument (RTF)',
     odt: 'OpenDocument-Text (ODT)',
+    mht: 'OneNote (.mht)',
     kis: 'KIS',
     clipboard: 'Zwischenablage',
+});
+
+export const TARGET_ICONS = Object.freeze({
+    txt: 'document',
+    docx: 'word-file',
+    rtf: 'document',
+    odt: 'document',
+    mht: 'onenote',
+});
+
+export const TARGET_HINTS = Object.freeze({
+    mht: 'In OneNote: Einfügen › Dateiausdruck',
 });
 
 export const TEMPLATE_MIMES = Object.freeze({
@@ -231,6 +244,8 @@ export function targetView(target, releasedRevisionId) {
         id: target.id,
         channel: target.channel,
         label: TARGET_LABELS[target.id] || String(target.id),
+        icon: TARGET_ICONS[target.id] || null,
+        hint: TARGET_HINTS[target.id] || null,
         available,
         reason,
         needsRelease: !available && !releasedRevisionId && (!target.reason || target.reason === 'not_released'),
@@ -903,9 +918,11 @@ export const OutputView = {
                 <td role="cell">
                   <label v-if="c.releasedRevisionId.value" class="actions" style="flex-wrap: nowrap; min-height: 48px; cursor: pointer">
                     <input type="checkbox" style="flex: none" :checked="c.selected.value.includes(t.id)" @change="c.toggleTarget(t.id, $event.target.checked)">
+                    <i v-if="t.icon" class="clinic-icon" :data-clinic-icon="t.icon" aria-hidden="true"></i>
                     <strong style="overflow-wrap: anywhere">{{ t.label }}</strong>
                   </label>
                   <strong v-else style="overflow-wrap: anywhere">{{ t.label }}</strong>
+                  <p v-if="t.hint" class="hint" :data-testid="'format-hint-' + t.id">{{ t.hint }}</p>
                   <div v-if="c.includeTemplates && c.supportsTemplates(t.id)" class="out-template-fields">
                     <div class="field">
                       <label :for="'out-tpl-' + t.id">{{ TEXT.template }}</label>

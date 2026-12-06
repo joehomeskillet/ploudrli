@@ -193,6 +193,8 @@ export const DictationDocument = {
         const dirty = computed(() => editing.value && draft.value !== original.value);
         const wordHref = computed(() => (doc.value
             ? ROOT + path + '/' + encodeURIComponent(doc.value.id) + '/docx' : null));
+        const onenoteHref = computed(() => (doc.value
+            ? ROOT + path + '/' + encodeURIComponent(doc.value.id) + '/mht' : null));
         const basis = computed(() => {
             if (!doc.value) return '';
             const parts = ['Gespeichert am ' + dateText(doc.value.created_at, true)];
@@ -346,7 +348,7 @@ export const DictationDocument = {
             emit('dirty', false);
         });
         return { data, doc, status, loading, loadError, busy, editing, editDialog, draft, actionError, conflict, notice, label, title,
-            headings, dirty, wordHref, basis, cloudDialog, cloudReady, cloudFilename, editor, openCloud, load, edit, cancel, save, reload, generate, downloadMarkdown,
+            headings, dirty, wordHref, onenoteHref, basis, cloudDialog, cloudReady, cloudFilename, editor, openCloud, load, edit, cancel, save, reload, generate, downloadMarkdown,
             applyFormat, onEditorKeydown, moveToolbarFocus, MARKDOWN_TOOLS, confirmLeave, pending, NO_PATIENT_DATA, LOCAL_AI, isNote: computed(() => props.recordingType === 'notiz') };
     },
     template: `
@@ -414,12 +416,16 @@ export const DictationDocument = {
       <div class="space-y-3" role="group" aria-labelledby="cdoc-export-title">
         <div class="flex flex-wrap gap-3">
           <a class="button !min-h-12" :class="{ primary: !readOnly && !data.may_edit }" :href="wordHref" download data-testid="document-word">Word herunterladen</a>
+          <a class="button !min-h-12" :href="onenoteHref" download data-testid="document-onenote"
+             aria-describedby="cdoc-onenote-hint">
+            <i class="clinic-icon" data-clinic-icon="onenote" aria-hidden="true"></i><span>OneNote (.mht)</span></a>
           <button v-if="!readOnly || exportOnly || data.may_export != null" type="button" class="button !min-h-12"
                   :disabled="busy || data.may_export === false" data-testid="document-opencloud" :aria-describedby="data.may_export === false ? 'oc-source-rights' : null"
                   @click="openCloud($event.currentTarget)">In OpenCloud speichern…</button>
           <button v-if="!readOnly && status === 'stale' && data.may_generate" type="button" class="button !min-h-12" :disabled="busy"
                   @click="generate()">Neu ausfüllen</button>
         </div>
+        <p id="cdoc-onenote-hint" class="hint">In OneNote: Einfügen › Dateiausdruck</p>
         <template v-if="!readOnly || $slots['more-formats']">
           <button type="button" class="button !min-h-12" aria-haspopup="dialog" @click="$refs.formats.showModal()">Weitere Formate</button>
           <dialog ref="formats" class="clinic-dialog" aria-labelledby="cdoc-formats-title" data-testid="document-more-formats">

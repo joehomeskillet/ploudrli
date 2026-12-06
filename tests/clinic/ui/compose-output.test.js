@@ -67,15 +67,19 @@ async function loaded(client, extra = {}) {
 }
 
 describe('compose-output', () => {
-    it('requests all file formats for the output page and labels RTF and ODT', async () => {
+    it('requests all file formats for the output page and labels RTF, ODT and OneNote', async () => {
         const data = TARGETS('r1');
-        data.targets.push(...['rtf', 'odt'].map((id) => ({ id, channel: 'file', available: true })));
+        data.targets.push(...['rtf', 'odt', 'mht'].map((id) => ({ id, channel: 'file', available: true })));
         const client = fakeClient({ targets: ok(data) });
         const c = await loaded(client, { includeAllFileFormats: true });
 
         expect(client.calls[0].path).toBe('/dictations/d1/output-targets?file_formats=all');
         expect(c.targets.value.find((target) => target.id === 'rtf').label).toBe('Rich-Text-Dokument (RTF)');
         expect(c.targets.value.find((target) => target.id === 'odt').label).toBe('OpenDocument-Text (ODT)');
+        const mht = c.targets.value.find((target) => target.id === 'mht');
+        expect(mht.label).toBe('OneNote (.mht)');
+        expect(mht.icon).toBe('onenote');
+        expect(mht.hint).toBe('In OneNote: Einfügen › Dateiausdruck');
     });
 
     it('round-trips file and KIS defaults without changing clipboard preferences', async () => {

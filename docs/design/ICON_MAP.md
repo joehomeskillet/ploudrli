@@ -125,6 +125,7 @@ Die Zuordnung liegt in `static/css/clinic-icons.css`. Vue und Jinja verwenden di
 | `no-match` | `search-x` | Keine Treffer |
 | `no-text` | `file-x` | Noch kein Text |
 | `note` | `sticky-note` | Notizen |
+| `onenote` | `notebook-pen` | OneNote-Datei |
 | `notifications` | `bell` | Mitteilungen |
 | `open-external` | `external-link` | Extern öffnen |
 | `open-folder` | `folder-open` | Offener Ordner |

@@ -21,9 +21,11 @@ from src.clinic import dictation_documents, document_job, document_markdown, rec
 from src.clinic.dictation_summary import local_model_ready, usable
 from src.clinic.docx_template import TemplateMarkError
 from src.clinic.document_docx import RECORDING_TYPE_LABELS, render_document_docx
-from src.clinic.export import sanitize_export_filename
+from src.clinic.export import DRAFT_MARK, sanitize_export_filename
+from src.clinic.export_mht import MHT_MIMETYPE, render_mht_from_blocks
 from src.clinic.models import ClinicDictation
 from src.clinic.presets import ClinicTemplate
+from src.clinic.recording_type import PRIVATE_TYPES
 from src.clinic.release import active_release
 from src.database import db
 from src.models import ProcessingJob, Recording, User
@@ -201,6 +203,12 @@ def document_released(row, doc):
     return active is not None and active.transcript_revision_id == doc.transcript_revision_id
 
 
+def _document_name(row, moment):
+    label = RECORDING_TYPE_LABELS.get(row.recording_type, 'Dokument')
+    date = moment.strftime('%d.%m.%Y') if moment is not None else ''
+    return sanitize_export_filename(f'{label} {date}') or 'Dokument'
+
+
 def saved_word(row, doc):
     """Render this immutable document with the same clinical letterhead and release state for both outputs."""
     template = db.session.get(recording_templates.ClinicRecordingTemplate, doc.template_id)
@@ -211,10 +219,25 @@ def saved_word(row, doc):
         doc.body_markdown, recording_type=row.recording_type, recording_time=moment,
         author_name=(author.name or author.username) if author is not None else None,
         letterhead=_letterhead(template), draft=document_released(row, doc) is False)
+    return content, _document_name(row, moment)
+
+
+def saved_mht(row, doc):
+    """OneNote Webarchiv of the saved document markdown (escaped HTML, no letterhead)."""
+    recording = db.session.get(Recording, row.recording_id)
+    moment = recording.created_at if recording is not None else None
+    author = db.session.get(User, row.author_user_id)
     label = RECORDING_TYPE_LABELS.get(row.recording_type, 'Dokument')
     date = moment.strftime('%d.%m.%Y') if moment is not None else ''
-    name = sanitize_export_filename(f'{label} {date}') or 'Dokument'
-    return content, name
+    author_name = (author.name or author.username) if author is not None else ''
+    draft = document_released(row, doc) is False and row.recording_type not in PRIVATE_TYPES
+    title = DRAFT_MARK if draft else label
+    meta = [line for line in (date, author_name) if line]
+    if draft:
+        meta = [DRAFT_MARK, *meta]
+    blocks = document_markdown.parse(doc.body_markdown)
+    content = render_mht_from_blocks(title=title, meta_lines=meta, blocks=blocks)
+    return content, _document_name(row, moment)
 
 
 @blueprint.route(BASE + '/<uuid:doc_id>/docx', methods=['GET'])
@@ -233,4 +256,24 @@ def download_docx(dictation_id, doc_id):
     response.headers['X-Content-Type-Options'] = 'nosniff'
     audit.record('recording.downloaded', recording_id=row.recording_id, actor_kind='session',
                  actor_user_id=current_user.id, details={'part': 'document', 'format': 'docx'})
+    return response
+
+
+@blueprint.route(BASE + '/<uuid:doc_id>/mht', methods=['GET'])
+def download_mht(dictation_id, doc_id):
+    row = _visible(dictation_id)
+    doc = dictation_documents.get_for_dictation(row.id, str(doc_id))
+    if doc is None:
+        abort(404)
+    try:
+        content, name = saved_mht(row, doc)
+    except document_markdown.MarkdownError:
+        return _error(422, 'document_invalid', message='Das Dokument kann nicht als OneNote-Datei erzeugt werden.')
+    response = send_file(BytesIO(content), mimetype=MHT_MIMETYPE, as_attachment=True,
+                         download_name=f'{name}.mht', max_age=0)
+    response.headers['Cache-Control'] = 'no-store'
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    response.headers['Content-Type'] = MHT_MIMETYPE
+    audit.record('recording.downloaded', recording_id=row.recording_id, actor_kind='session',
+                 actor_user_id=current_user.id, details={'part': 'document', 'format': 'mht'})
     return response

@@ -517,8 +517,8 @@ def test_review_and_release_current_bound_versions(review_scene, tmp_path):
                 receipts = session.query(ClinicOutputReceipt).filter_by(dictation_id=did).all()
                 assert [(receipt.actor_user_id, receipt.transcript_revision_id) for receipt in receipts] == [
                     (author, row.transcript_revision_id)] * 2
-            expect(output.locator('[data-target]')).to_have_count(4)
-            for target in ('txt', 'docx', 'rtf', 'odt'):
+            expect(output.locator('[data-target]')).to_have_count(5)
+            for target in ('txt', 'docx', 'rtf', 'odt', 'mht'):
                 expect(output.locator(f'[data-target={target}]')).to_have_count(1)
             expect(output.locator('[data-target=kis]')).to_have_count(0)
             _capture(output_page, output, artifacts, 'p16-released')

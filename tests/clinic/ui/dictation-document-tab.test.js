@@ -98,7 +98,9 @@ describe('Dokument tab content', () => {
             expect(findAll(view, (item) => item.tag === 'strong').map(textOf)).toEqual(['fett']);
             expect(findAll(view, (item) => item.tag === 'h3').map(textOf)).toEqual(['Befund']);
             expect(byTestId('document-word').props.href).toBe('/api/clinic/v1/dictations/d-1/document/doc-7/docx');
-            expect(textOf(byTestId('document-word'))).toBe('Word herunterladen');
+            expect(textOf(byTestId('document-word'))).toContain('Word herunterladen');
+            expect(byTestId('document-onenote').props.href).toBe('/api/clinic/v1/dictations/d-1/document/doc-7/mht');
+            expect(textOf(byTestId('document-onenote'))).toContain('OneNote (.mht)');
             expect(textOf(byTestId('document-basis'))).toContain('Vorlage Version 2');
             expect(client.request.mock.calls).toEqual([['/dictations/d-1/document']]);
         } finally {
