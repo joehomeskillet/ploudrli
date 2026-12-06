@@ -302,7 +302,7 @@ Die Importansicht zeigt die Löschfreigabe pro Quelle (standardmässig aus) und 
 Bestehenden Fortschritt nicht durch diese Anfangsnotiz löschen; versioniert zusammenführen und bereits belegte Tests mit realen Artefakten übernehmen.
 
 ## P-145 – PAR-COR-005
-Zeitbasierter Rücksprung im Schreibplatz (Standard 2 s, 0 s ohne Rücksprung) lokal in Chromium mit synthetischem Audio geprüft: Tipp-Pause, Weiterlaufmodus, manuelle Pause/Neustart und Tastaturemulation der Pedalsteuerung. Referenzvergleich, Wortzahl-Rücksprung und physisches Pedal bleiben `not_run`.
+Zeitbasierter Rücksprung im Schreibplatz (Standard 2 s, 0 s ohne Rücksprung) lokal in Chromium mit synthetischem Audio geprüft: Tipp-Pause, Weiterlaufmodus, manuelle Pause/Neustart und Tastaturemulation der Pedalsteuerung. NS-17b: Wortzahl-Rücksprung nur bei belegten Wortankern (Lücke ohne Seek/Schätzung; Sekunden bleibt Alternative) in Unit- und Chromium-Tests belegt (`evidence/acceptance/BT-COR-005-2026-12-06.json`). Referenzlabor und physisches Pedal bleiben `not_run`.
 
 ## RT-03 – Aufnahmevorlagen vor dem Start
 

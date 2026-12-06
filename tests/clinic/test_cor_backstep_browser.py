@@ -14,7 +14,18 @@ from test_wp_mount_correction import live_server  # noqa: F401 (fixture)
 STOP = "Auf zu hörendes Wort zeigen"
 CONTINUE = "Beim Tippen weiterlaufen"
 BACKSTEP = "Rücksprung in Sekunden"
+BACKSTEP_WORDS = "Rücksprung in Wörtern"
+UNIT_WORDS = "Wörter"
+UNIT_SECONDS = "Sekunden"
 EDITOR_TEXT = "Anamnese Husten seit drei Tagen."
+# Word spans of EDITOR_TEXT with synthetic audio anchors (ms); Tage starts at 5.0 s.
+WORD_SPANS = (
+    (0, 8, 1000, 1400),
+    (9, 15, 2000, 2400),
+    (16, 20, 3000, 3400),
+    (21, 25, 4000, 4400),
+    (26, 31, 5000, 5400),
+)
 
 
 @pytest.fixture(scope="module")
@@ -262,3 +273,190 @@ def _serve_empty_editor(route: Route) -> None:
     body = response.json()
     body.update(text="", text_revision_id=None, links=[], recognition_spans=[])
     route.fulfill(response=response, json=body)
+
+
+def _word_links(*, omit: frozenset[int] = frozenset()) -> list[dict]:
+    """Synthetic word anchors for EDITOR_TEXT; omit indices leave gaps (no estimate)."""
+    links = []
+    for index, (text_start, text_end, audio_start_ms, audio_end_ms) in enumerate(WORD_SPANS):
+        if index in omit:
+            continue
+        links.append({
+            "id": f"word-{index}",
+            "origin": "asr",
+            "text_start": text_start,
+            "text_end": text_end,
+            "audio_start_ms": audio_start_ms,
+            "audio_end_ms": audio_end_ms,
+            "granularity": "word",
+        })
+    return links
+
+
+def _serve_word_links(omit: frozenset[int] = frozenset()):
+    """Route handler: keep the live correction GET payload, replace links with word anchors."""
+
+    def handler(route: Route) -> None:
+        if route.request.method.upper() != "GET":
+            route.fallback()
+            return
+        response = route.fetch()
+        assert response.ok
+        body = response.json()
+        body["links"] = _word_links(omit=omit)
+        route.fulfill(response=response, json=body)
+
+    return handler
+
+
+def _block_alignment_overwrite(route: Route) -> None:
+    """Keep injected correction fallbacks: no live alignment job may replace them mid-test."""
+    if route.request.method.upper() == "GET":
+        route.fulfill(status=404, content_type="application/json", body='{"code":"ALIGNMENT_NOT_FOUND"}')
+        return
+    route.fulfill(status=200, content_type="application/json", body='{"state":"failed"}')
+
+
+def _choose_unit(view: Locator, unit: str) -> None:
+    radio = view.get_by_label(unit, exact=True)
+    radio.check()
+    expect(radio).to_be_checked()
+
+
+def _set_word_amount(view: Locator, words: int) -> None:
+    setting = view.get_by_label(BACKSTEP_WORDS, exact=True)
+    expect(setting).to_have_attribute("type", "number")
+    setting.fill(str(words))
+    setting.press("Tab")
+    expect(setting).to_have_value(str(words))
+
+
+def test_word_backstep_seeks_to_anchored_word(mounted: tuple[Page, str]) -> None:
+    """With stored word anchors, a two-word backstep lands on that word's audio start."""
+    page, base = mounted
+    page.route("**/dictations/*/correction", _serve_word_links())
+    page.route("**/dictations/*/alignment**", _block_alignment_overwrite)
+    try:
+        view, audio, play = _open_player(page, base)
+        stop = view.get_by_label(STOP)
+        stop.check()
+        expect(stop).to_be_checked()
+        _choose_unit(view, UNIT_WORDS)
+        expect(view.get_by_label(BACKSTEP_WORDS, exact=True)).to_be_visible()
+        _set_word_amount(view, 2)
+        expect(view.get_by_label(UNIT_SECONDS, exact=True)).not_to_be_checked()
+
+        editor = view.get_by_test_id("text")
+        view.locator("[data-action=acquire]").click()
+        expect(editor).to_be_editable()
+        original = editor.input_value()
+        assert original == EDITOR_TEXT
+        editor.focus()
+        editor.evaluate("editor => editor.setSelectionRange(editor.value.length, editor.value.length)")
+        # Past the last anchored word (Tagen ends at 5.4 s); two words back → "drei" at 4.0 s.
+        position = 5.5
+        _set_position(audio, position)
+        play.click()
+        expect(audio).to_have_js_property("paused", False)
+        _seek_before_pause_input(editor, audio, "keydown", position)
+        editor.press("x")
+        expect(editor).to_have_value(original + "x")
+        expect(audio).to_have_js_property("paused", True)
+        expect(audio).to_have_js_property("paused", False, timeout=4000)
+        seeks = audio.evaluate("audio => audio.backstepSeeks")
+        assert seeks == pytest.approx([4.0], abs=0.05), seeks
+        assert not page.js_errors, page.js_errors
+        editor.fill(original)
+        view.get_by_test_id("lease-bar").locator("[data-action=release]").click()
+        _dismiss_session_review(page, view.locator("[data-action=acquire]:enabled"))
+    finally:
+        page.unroute("**/dictations/*/correction")
+        page.unroute("**/dictations/*/alignment**")
+
+
+def test_word_backstep_without_anchor_does_not_seek(mounted: tuple[Page, str]) -> None:
+    """A gap in the word anchors means no seek and no estimated word length; seconds stay available."""
+    page, base = mounted
+    # Omit "drei" so a two-word backstep from past "Tagen" has a missing anchor in the way.
+    page.route("**/dictations/*/correction", _serve_word_links(omit=frozenset({3})))
+    page.route("**/dictations/*/alignment**", _block_alignment_overwrite)
+    try:
+        view, audio, play = _open_player(page, base)
+        stop = view.get_by_label(STOP)
+        stop.check()
+        expect(stop).to_be_checked()
+        _choose_unit(view, UNIT_WORDS)
+        _set_word_amount(view, 2)
+
+        editor = view.get_by_test_id("text")
+        view.locator("[data-action=acquire]").click()
+        expect(editor).to_be_editable()
+        original = editor.input_value()
+        editor.focus()
+        editor.evaluate("editor => editor.setSelectionRange(editor.value.length, editor.value.length)")
+        position = 5.5
+        _set_position(audio, position)
+        play.click()
+        expect(audio).to_have_js_property("paused", False)
+        _seek_before_pause_input(editor, audio, "keydown", position)
+        editor.press("x")
+        expect(audio).to_have_js_property("paused", True)
+        paused_at = audio.evaluate("audio => audio.currentTime")
+        expect(audio).to_have_js_property("paused", False, timeout=4000)
+        seeks = audio.evaluate("audio => audio.backstepSeeks")
+        assert seeks == [], seeks
+        assert audio.evaluate("audio => audio.currentTime") >= paused_at - 0.05
+        # Time backstep remains the alternative unit when word anchors are incomplete.
+        _choose_unit(view, UNIT_SECONDS)
+        expect(view.get_by_label(BACKSTEP, exact=True)).to_have_value("2")
+        assert not page.js_errors, page.js_errors
+        editor.fill(original)
+        view.get_by_test_id("lease-bar").locator("[data-action=release]").click()
+        _dismiss_session_review(page, view.locator("[data-action=acquire]:enabled"))
+    finally:
+        page.unroute("**/dictations/*/correction")
+        page.unroute("**/dictations/*/alignment**")
+
+
+def test_words_unit_without_any_anchors_keeps_time_unit_available(mounted: tuple[Page, str]) -> None:
+    """Default fixture has no word timings: Wörter does not seek; Sekunden still rewinds."""
+    page, base = mounted
+    view, audio, play = _open_player(page, base)
+    stop = view.get_by_label(STOP)
+    stop.check()
+    expect(stop).to_be_checked()
+    _choose_unit(view, UNIT_WORDS)
+    expect(view.get_by_label(BACKSTEP_WORDS, exact=True)).to_have_value("2")
+
+    editor = view.get_by_test_id("text")
+    view.locator("[data-action=acquire]").click()
+    expect(editor).to_be_editable()
+    original = editor.input_value()
+    editor.focus()
+    editor.evaluate("editor => editor.setSelectionRange(editor.value.length, editor.value.length)")
+    position = 10
+    _set_position(audio, position)
+    play.click()
+    expect(audio).to_have_js_property("paused", False)
+    _seek_before_pause_input(editor, audio, "keydown", position)
+    editor.press("x")
+    expect(audio).to_have_js_property("paused", True)
+    expect(audio).to_have_js_property("paused", False, timeout=4000)
+    assert audio.evaluate("audio => audio.backstepSeeks") == []
+
+    _choose_unit(view, UNIT_SECONDS)
+    setting = view.get_by_label(BACKSTEP, exact=True)
+    expect(setting).to_have_value("2")
+    _set_position(audio, position)
+    play.focus()
+    _seek_before_pause_input(play, audio, "click", position)
+    play.press("Space")
+    expect(audio).to_have_js_property("paused", True)
+    paused_at = audio.evaluate("audio => audio.currentTime")
+    play.press("Space")
+    expect(audio).to_have_js_property("paused", False)
+    _assert_backstep(audio, paused_at, 2)
+    assert not page.js_errors, page.js_errors
+    editor.fill(original)
+    view.get_by_test_id("lease-bar").locator("[data-action=release]").click()
+    _dismiss_session_review(page, view.locator("[data-action=acquire]:enabled"))
