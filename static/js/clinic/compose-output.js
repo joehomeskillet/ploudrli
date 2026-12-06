@@ -190,11 +190,11 @@ const LOCAL_CSS = `
 .v8-ui .clinic-output-view .out-template-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:8px;margin-top:8px;min-width:0}
 .v8-ui .clinic-output-view .out-template-fields .field{margin:0;min-width:0}
 .v8-ui .clinic-output-view .out-template-fields select{padding-inline:.5rem 1.5rem;background-size:1rem 1rem;text-overflow:ellipsis}
-.v8-ui .clinic-output-view .table-wrap{max-width:100%}
+.v8-ui .clinic-output-view .table-wrap{max-width:100%;overflow:visible;margin-top:var(--sp-3)}
+.v8-ui .clinic-output-view .out-targets-table{white-space:normal}
 .v8-ui .clinic-output-view .out-alert{margin-top:8px}
 @media(min-width:761px){.v8-ui .clinic-output-view td:last-child .actions{min-width:8.75rem}}
 @media(max-width:760px){
-    .v8-ui .clinic-output-view .table-wrap{overflow:visible}
     .v8-ui .clinic-output-view :is(table,tbody,td){display:block}
     .v8-ui .clinic-output-view thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
     .v8-ui .clinic-output-view tbody tr{display:grid;gap:var(--sp-2);padding:var(--sp-3)}
@@ -910,8 +910,8 @@ export const OutputView = {
         </div>
         <p v-if="c.needsSaveEach()" class="text-status" role="status" data-testid="save-each-hint">{{ TEXT.saveEachFile }}</p>
         <p v-if="c.releasedRevisionId.value && c.preferenceNotice.value" class="text-status" role="status">{{ c.preferenceNotice.value }}</p>
-        <div v-if="c.targets.value.some((t) => t.channel === 'file')" class="table-wrap" style="margin-top: 14px">
-          <table role="table" :aria-label="TEXT.targets" style="white-space: normal">
+        <div v-if="c.targets.value.some((t) => t.channel === 'file')" class="table-wrap" data-testid="output-targets-table">
+          <table role="table" :aria-label="TEXT.targets" class="out-targets-table">
             <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">{{ TEXT.colTarget }}</th><th v-if="showStatusColumn()" scope="col" role="columnheader">{{ TEXT.colStatus }}</th><th scope="col" role="columnheader">{{ TEXT.colAction }}</th></tr></thead>
             <tbody role="rowgroup">
               <tr role="row" v-for="t in c.targets.value.filter((x) => x.channel === 'file')" :key="t.id" :data-target="t.id">
