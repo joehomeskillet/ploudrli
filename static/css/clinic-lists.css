@@ -353,6 +353,10 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
     gap: var(--ui-space-2);
     min-block-size: 2.75rem;
 }
+.v8-ui .live-empty-hint {
+    margin: 0;
+    padding: var(--ui-space-6) var(--ui-space-8);
+}
 .live-inline-status.asr-wait-status > i,
 .v8-ui .recorder-caption.is-waiting > i {
     flex: none;

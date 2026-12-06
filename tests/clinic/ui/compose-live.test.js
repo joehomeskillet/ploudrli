@@ -7,6 +7,7 @@ import {
     ANNOUNCEMENTS,
     LiveView,
     PHASES,
+    TEXT,
     createLiveViewController,
     liveViewActions,
     registerLiveView,
@@ -525,5 +526,83 @@ describe('memory only', () => {
     it('liveViewActions offers the save button for unsaved phrases', () => {
         const session = { status: 'live', hasUnsaved: true, writable: true };
         expect(liveViewActions({ phase: 'live', session }).map((a) => a.id)).toEqual(['pause', 'stop', 'saveUnsaved']);
+    });
+});
+
+describe('NS-02 wait feedback', () => {
+    it('names empty and recognizing counts in Swiss High German without ß', () => {
+        expect(TEXT.noneSaved).toBe('Noch kein Satz gespeichert');
+        expect(TEXT.loadingPhrases).toBe('Sätze werden geladen …');
+        expect(TEXT.allSaved).toBe('Alle Sätze sind gespeichert.');
+        expect(TEXT.count(0)).toBe('Noch kein Satz gespeichert');
+        expect(TEXT.count(1)).toBe('1 Satz');
+        expect(TEXT.count(2)).toBe('2 Sätze');
+        expect(TEXT.recognizing(1)).toBe('1 Satz wird noch erkannt …');
+        expect(TEXT.recognizing(2)).toBe('2 Sätze werden noch erkannt …');
+        const blob = TEXT.noneSaved + TEXT.loadingPhrases + TEXT.allSaved
+            + TEXT.count(0) + TEXT.recognizing(2);
+        expect(blob).not.toMatch(/ß/);
+        expect(blob).not.toMatch(/0 Sätze/);
+    });
+
+    it('keeps wait copy in waitLabel, never in the phase announcement', async () => {
+        const client = fakeClient(baseRoutes({ 'POST /sessions/s1/phrases': fail('network') }));
+        const c = await live(client);
+        await c.finalizePhrase('Guten Tag', wire);
+        const state = c.getState();
+        // Recognised but not yet saved: the wait copy says «gespeichert», never «erkannt».
+        expect(state.waitLabel).toBe('1 Satz wird noch gespeichert …');
+        expect(state.waiting).toBe(true);
+        expect(state.announcement).not.toMatch(/Satz|erkannt/);
+        expect(state.note).toBe('Verbindung unterbrochen. Speichern wird wiederholt.');
+    });
+
+    it('confirms all saved only after a successful stop', async () => {
+        const c = await live(fakeClient(baseRoutes()));
+        await c.finalizePhrase('Guten Tag', wire);
+        expect(c.getState().note).not.toBe(TEXT.allSaved);
+        const state = await c.stop();
+        expect(state.phase).toBe('stopped');
+        expect(state.note).toBe(TEXT.allSaved);
+        expect(state.waitLabel).toBe('');
+        expect(state.waiting).toBe(false);
+    });
+
+    it('wires loader-circle wait markup and the empty phrase label into the live body', () => {
+        const template = LiveView.components.LiveBody.template;
+        expect(template).toMatch(/:class="\{\s*'is-waiting':\s*state\.waiting\s*\}"/);
+        expect(template).toMatch(/data-clinic-icon="loading"/);
+        expect(template).toMatch(/class="cl-spin"/);
+        expect(template).toContain('role="status"');
+        expect(template).toContain('aria-live="polite"');
+        expect(template).toContain('data-testid="live-phrase-count"');
+        expect(template).toContain('phraseCountLabel');
+        expect(template).toContain('statusText');
+        expect(template).toContain('emptyHint');
+        expect(template).not.toContain('Keine gespeicherten Sätze.');
+        expect(source).toContain('Noch kein Satz gespeichert');
+        expect(source).toContain('Sätze werden geladen');
+        expect(source).toContain('werden noch erkannt');
+    });
+
+    it('shows recovering while restore loads phrases after a reload', async () => {
+        let release;
+        const gate = new Promise((resolve) => { release = resolve; });
+        const client = fakeClient(baseRoutes({ 'POST /dictations/d1/resume': () => gate }));
+        const c = make(client);
+        const restoring = c.restore();
+        expect(c.getState().phase).toBe('recovering');
+        expect(c.getState().waiting).toBe(true);
+        expect(c.getState().session.phrases).toEqual([]);
+        expect(TEXT.count(0)).toBe('Noch kein Satz gespeichert');
+        release(ok(position({ sequence: 1, events: [{
+            sequence: 1, event_id: 'first', generation: 1, text: 'Geladen',
+            phrase_id: 'p1', audio_url: null,
+        }] })));
+        const state = await restoring;
+        expect(state.phase).toBe('paused');
+        expect(state.session.phrases).toHaveLength(1);
+        expect(state.waitLabel).toBe('');
+        expect(state.note).toBe('Die gespeicherten Sätze wurden geladen.');
     });
 });

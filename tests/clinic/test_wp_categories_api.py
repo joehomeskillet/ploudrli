@@ -1,7 +1,7 @@
 """Category set routes (PAR-CFG-003), HTTP slice.
 
 Positive, unauthorized, stale-version and failure cases against the real
-``presets`` category validation. BT-CFG-003 stays in its own file.
+``presets`` category validation. BT-CFG-003 oracle: test_bt_cfg_003.py.
 """
 
 import pytest

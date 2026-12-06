@@ -985,4 +985,10 @@ describe('compose-output', () => {
             expect(OutputView.template).toContain(snippet);
         }
     });
+
+    it('lets the format table grow without an inner scroll surface', () => {
+        expect(source).toMatch(/\.clinic-output-view \.table-wrap\{[^}]*overflow:visible/);
+        expect(OutputView.template).toContain('data-testid="output-targets-table"');
+        expect(OutputView.template).not.toMatch(/class="table-wrap"[^>]*style=/);
+    });
 });

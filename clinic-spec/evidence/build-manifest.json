@@ -237,6 +237,11 @@
       "sha256": "8688257b7027875d921ca83ec17541533ef07605f1a6afb94446596c27a528cd"
     },
     {
+      "path": "evidence/acceptance/BT-COR-004-2026-12-06.json",
+      "bytes": 15235,
+      "sha256": "90724a362cccf419f1d713c85fbc9a2e051f2bf42756dfe20e949475dd009008"
+    },
+    {
       "path": "evidence/acceptance/GRK-T-02-2026-12-04.json",
       "bytes": 4018,
       "sha256": "d53349fa92ae947c2769874ff2d19d736cfbf155de09275dc2e1e84c0dbaacee"
@@ -247,6 +252,11 @@
       "sha256": "55513545471d0b868e85664c5906cc551a1c80a0b8eca12c09d11f7f2c9b84f8"
     },
     {
+      "path": "evidence/acceptance/GRK-T-03-2026-12-06.json",
+      "bytes": 7082,
+      "sha256": "6129be8ccf52594c32226cd9a95428d892ab85d9c85f359ded3e1f543bc58ec3"
+    },
+    {
       "path": "evidence/acceptance/GRK-T-04-2026-12-04.json",
       "bytes": 2549,
       "sha256": "c5996ff7e0583adcafd4f289ea6fe5b51d2178208e2182c2fb48b7ed13707da7"
@@ -255,6 +265,11 @@
       "path": "evidence/acceptance/GRK-T-04-2026-12-05.json",
       "bytes": 2550,
       "sha256": "f96f39fc6af11795a048ecda407d44f58daad4f5b19820acf24412b69af25eae"
+    },
+    {
+      "path": "evidence/acceptance/GRK-T-05-2026-12-06.json",
+      "bytes": 2637,
+      "sha256": "39cd5b5c210cdb32179606a22d3e78ed0f3ff4328d3a4ea6064026d832a31151"
     },
     {
       "path": "evidence/acceptance/GRK-T-06-2026-12-04.json",
@@ -285,6 +300,11 @@
       "path": "evidence/acceptance/GRK-T-09-2026-12-05.json",
       "bytes": 3147,
       "sha256": "d93e33e12abf9957a9c90e3e7806651006d4b4b73c6e938094f23125b8a8d3a6"
+    },
+    {
+      "path": "evidence/acceptance/GRK-T-09-2026-12-06.json",
+      "bytes": 2679,
+      "sha256": "fe86279359f48cbd309fe46e24b62420589c1d8f5e9797d4c9be56c37ea27a0e"
     },
     {
       "path": "evidence/acceptance/T-003-2026-12-04.json",
@@ -397,6 +417,11 @@
       "sha256": "68c159dcdd96bb753536c5c30bd2802759e1a0d9954ee0f4cf72f0f8ac797736"
     },
     {
+      "path": "evidence/acceptance/T-017-2026-12-06.json",
+      "bytes": 2040,
+      "sha256": "304e210a05e381e5091e57bbd05a195c0863d17aabee75b94d696d27412c60fb"
+    },
+    {
       "path": "evidence/acceptance/T-020-2026-12-04.json",
       "bytes": 2639,
       "sha256": "19f98a65047799b47a9ab0cf32bbf4c789e7cf0f357f734f30e5cefceb906a63"
@@ -415,6 +440,11 @@
       "path": "evidence/acceptance/T-021-2026-12-05.json",
       "bytes": 2035,
       "sha256": "daf5a3a594aeeb866d8d37a9a1aa6c7d644aa3b7a2ed81e6c1334b7fe5b5278e"
+    },
+    {
+      "path": "evidence/acceptance/T-031-2026-12-06.json",
+      "bytes": 2402,
+      "sha256": "d2400fa1f69c7aeb4f4ca6eff0899348a7f3bd2d2923e8534b1e6b5a8fdb967a"
     },
     {
       "path": "evidence/acceptance/T-035-2026-12-04.json",
@@ -485,6 +515,11 @@
       "path": "evidence/acceptance/T-055-2026-12-05.json",
       "bytes": 3193,
       "sha256": "0ecd5e3258f1dfd15bca0b371e750f648db153dea7c9e368f537beb15aa2b029"
+    },
+    {
+      "path": "evidence/acceptance/T-055-2026-12-06.json",
+      "bytes": 2941,
+      "sha256": "ee2a58c25299e199df7ac1fbf9aac0ec1c958986d4451fe787833871f3a76b67"
     },
     {
       "path": "evidence/acceptance/T-056-2026-12-04.json",
@@ -1037,6 +1072,11 @@
       "sha256": "cc116de90aef9c5164765787db8f78f506cee5c807b21114e779722e9b6c39ab"
     },
     {
+      "path": "evidence/acceptance/WB-018-2026-12-06.json",
+      "bytes": 2008,
+      "sha256": "0e94071c5a6a21ac0d9a8f6d1b9ae15680ca39fffa0977040d686177bbcee324"
+    },
+    {
       "path": "evidence/acceptance/X-001-2026-12-04.json",
       "bytes": 2433,
       "sha256": "e4e0452a6c80d4dade7ada0f7b1c68255138b869e0b01bb01db5d299d8426f3a"
@@ -1157,6 +1197,11 @@
       "sha256": "5d9d2890e47a71ffca67347bdefb53c84343180e128a0572d7db8e459f110b41"
     },
     {
+      "path": "evidence/acceptance/X4-008-2026-12-06.json",
+      "bytes": 2064,
+      "sha256": "b472c21138b7541a97e9814e240180e360a9e43fd3988077230a6afc7f163596"
+    },
+    {
       "path": "evidence/acceptance/X4-010-2026-12-04.json",
       "bytes": 2395,
       "sha256": "fcd96dc7ab7b29f311a734e2b765b9d322f93bce9f719f8bf568e0c1e8b13867"
@@ -1185,6 +1230,11 @@
       "path": "evidence/acceptance/X4-012-2026-12-05.json",
       "bytes": 1939,
       "sha256": "6011ff26306a6d3493f95db5104cffe5d7f7009c7f5106606cc58cedb37860ef"
+    },
+    {
+      "path": "evidence/acceptance/X4-013-2026-12-06.json",
+      "bytes": 2043,
+      "sha256": "4049508e56d9b76aefb336c70d923ed6d91471cf60f3941f644fd3d88ebf0b2c"
     },
     {
       "path": "evidence/acceptance/X4-015-2026-12-04.json",
@@ -1265,6 +1315,11 @@
       "path": "evidence/acceptance/X4-024-2026-12-05.json",
       "bytes": 2887,
       "sha256": "cb0fc197b92f7ffa0604ee9a1f9a19d5838ecbe3e5c996dbdb8e62018c1ce90f"
+    },
+    {
+      "path": "evidence/asr/ns10-messung-2026-12-06.md",
+      "bytes": 9890,
+      "sha256": "895021b43898140728291b700841015e4c9a7f235dd6239e3bf0ec6638e7ef7c"
     },
     {
       "path": "evidence/design/cc06-round2.md",
@@ -2268,8 +2323,8 @@
     },
     {
       "path": "planning/backlog.json",
-      "bytes": 38238,
-      "sha256": "665b13ae26a6a629dfd4ded74f5505f1b6107ef6f5eaa1d6d71abe5e4a41397e"
+      "bytes": 39148,
+      "sha256": "efe627a178011b7d06eff2d860bf990f4ac78307618f05af90cf89d3bfd9fa9e"
     },
     {
       "path": "planning/blockers.json",
@@ -2290,6 +2345,11 @@
       "path": "planning/next-steps-2026-12-05.md",
       "bytes": 11811,
       "sha256": "01d60c6026e6915661291970366d771ae3463c22abcb5b2c4418ae8e8399b35c"
+    },
+    {
+      "path": "planning/ns16-19-arbeitspakete.md",
+      "bytes": 23225,
+      "sha256": "16a0085e91b6ad06733bdbb222580bc0e8c0dca45b4cd4163d83667b7812f44e"
     },
     {
       "path": "planning/opencloud-wps.json",
@@ -2663,8 +2723,8 @@
     },
     {
       "path": "tests/acceptance.json",
-      "bytes": 286026,
-      "sha256": "c89061eb404b7367337f2e182284b5d4bdecc6f14470cea3b4fb91462368c1de"
+      "bytes": 286594,
+      "sha256": "d5c1f21a5ff5ba2578e0fb4fd13260b407b17f7ce75f462fc5cd0222e510af0c"
     },
     {
       "path": "tests/dns-behavior-tests.original.json",

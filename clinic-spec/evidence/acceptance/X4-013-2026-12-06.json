@@ -1,0 +1,51 @@
+{
+  "run_id": "ACC-X4-013-20261206T101823Z",
+  "test_id": "X4-013",
+  "requirement_ids": [
+    "V4-008",
+    "PAR-ASR-004",
+    "PAR-ASR-005",
+    "PAR-VOC-007"
+  ],
+  "status": "passed",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "88286f81b0d90f8bd479e84ae441dabe13339954",
+  "build_hash": {
+    "git_tree": "3aa2fe5c5da47baa999b345d302787e53555785f",
+    "stylesheet_sha256": "16d4c338d911820726c01d653fc822fef52deb38383a7695ecbd2fef8ce5b5e2"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/test_asr_capability_probe.py": "cf7a3f798a509e1321837703d61fd982a5410a0c9b2e35f8b1b836e6ed957c2a"
+  },
+  "expected": [
+    "CAPABILITY_UNAVAILABLE / Gate offen; niemals Dummy-success oder Prompt als Trainingsbeleg."
+  ],
+  "actual": "Alle 1 Testfälle bestanden.",
+  "lab_gap": null,
+  "command": "venv/bin/python -m pytest tests/clinic/test_asr_capability_probe.py::test_x4_013_acoustic_adaptation_and_pronunciation_no_dummy_success -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "1 passed in 0.33s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_asr_capability_probe::test_x4_013_acoustic_adaptation_and_pronunciation_no_dummy_success",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "4237eb8d30ab4e25d028ca343d50bfba364b7f76a907b73390b9601a16e46fe1",
+    "junit_sha256": "d70ff7c336269eb132a6bd2b91b3c8dfdd04e75a41379f4c6f2962dc35f17c31"
+  },
+  "started_utc": "2026-12-06T10:18:23.329498+00:00",
+  "finished_utc": "2026-12-06T10:18:28.649733+00:00",
+  "scope": "X4-013 only, as far as the listed pytest nodes exercise it."
+}

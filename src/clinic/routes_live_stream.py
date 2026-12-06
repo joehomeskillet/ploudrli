@@ -303,14 +303,11 @@ def register_stream_route(blueprint, authorize_dictation, store, adapter_for, no
                 if reject_live_transcript(text, bytes(turn.audio), RATE):
                     ms = int(live_pcm_seconds(turn.audio, RATE) * 1000)
                     rms = live_pcm_rms(turn.audio)
-                    if is_silence_artifact(text):
-                        logger.info(
-                            "live ASR discarded silence hallucination %r (%d ms, rms=%.0f)",
-                            text, ms, rms)
-                    else:
-                        logger.info(
-                            "live ASR discarded untrusted buffer text %r (%d ms, rms=%.0f)",
-                            text, ms, rms)
+                    # Never log the recognised text: it can hold dictated patient content.
+                    logger.info(
+                        "live ASR discarded %s turn (%d chars, %d ms, rms=%.0f)",
+                        "silence_artifact" if is_silence_artifact(text) else "untrusted_buffer",
+                        len(text), ms, rms)
                     turn.emit("discarded", **position, reason="untrusted_buffer")
                     return
                 if not text:

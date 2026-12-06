@@ -1,6 +1,6 @@
 import { SPEEDS, TEMPO_DEFAULT } from './playback-tempo-ui.js';
 
-function selection(input, text) {
+export function selection(input, text) {
     if (!input?.closest('details')?.open || input.value !== text) return null;
     const codePointAt = (offset) => {
         // The stored text is already canonical. Textarea offsets count UTF-16 units.
@@ -18,11 +18,6 @@ function selection(input, text) {
 const NO_VOICE = 'Keine lokale Stimme verfügbar.';
 const FAILED = 'Vorlesen nicht möglich. Bitte erneut versuchen.';
 const LOAD_FAILED = 'Der gespeicherte Text konnte nicht geladen werden. Bitte laden Sie die Seite neu.';
-const TARGET = { minWidth: '48px', minHeight: '48px' };
-const SELECT = { ...TARGET, border: '1px solid var(--v8-text-2)', borderRadius: 'var(--ui-radius-sm)',
-    backgroundColor: 'var(--surface)', color: 'var(--v8-text)', padding: 'var(--ui-space-2) var(--ui-space-6) var(--ui-space-2) var(--ui-space-2)' };
-const TEXT_AREA = { ...SELECT, display: 'block', boxSizing: 'border-box', width: '100%', resize: 'vertical',
-    padding: '8px', marginBottom: '8px' };
 
 export const ReadAloud = {
     name: 'ClinicReadAloud',
@@ -121,7 +116,7 @@ export const ReadAloud = {
                 }
                 url = URL.createObjectURL(res.data);
                 audio.value.src = url;
-                audio.value.playbackRate = speed.value;
+                audio.value.playbackRate = Number(speed.value);
                 await audio.value.play();
                 if (request === generation) message.value = 'Text wird vorgelesen.';
             } catch {
@@ -134,39 +129,39 @@ export const ReadAloud = {
             stop(voice.value ? 'Deutsche Stimme eingeschaltet.' : 'Stimme ausgeschaltet.');
         }
         function changeSpeed() {
-            audio.value.playbackRate = speed.value;
+            audio.value.playbackRate = Number(speed.value);
             message.value = 'Geschwindigkeit: ' + speedLabel(speed.value) + '.';
         }
-        const speedLabel = (speed) => speed.toLocaleString('de-DE') + '×';
+        const speedLabel = (rate) => Number(rate).toLocaleString('de-DE') + '×';
         return { audio, selectionField, selectionOpen, snapshot, loadFailed, available, voice, speed, active, message,
             text, hasText, LOAD_FAILED,
-            toggle, stop, changeVoice, changeSpeed, speedLabel, SPEEDS, TARGET, SELECT, TEXT_AREA };
+            toggle, stop, changeVoice, changeSpeed, speedLabel, SPEEDS };
     },
     template: `
-<div class="clinic-live-read-aloud" role="group" aria-label="Text vorlesen" data-testid="live-read-aloud"
-     style="display:flex;flex-wrap:wrap;align-items:end;gap:8px 12px;padding:12px 16px;border-top:1px solid var(--v8-line-2)">
-  <details v-if="voice && hasText" style="flex-basis:100%;min-width:0"
+<div class="clinic-live-read-aloud" role="group" aria-label="Text vorlesen" data-testid="live-read-aloud">
+  <details v-if="voice && hasText" class="clinic-live-read-aloud__selection"
     @toggle="selectionOpen = $event.currentTarget.open">
-    <summary :style="TARGET" style="padding:12px 0;cursor:pointer">Text zum Vorlesen markieren</summary>
-    <textarea v-if="selectionOpen" ref="selectionField" data-read-aloud-text aria-readonly="true"
+    <summary class="clinic-live-read-aloud__summary">Text zum Vorlesen markieren</summary>
+    <textarea v-if="selectionOpen" ref="selectionField" class="clinic-live-read-aloud__text"
+      data-read-aloud-text aria-readonly="true"
       rows="3" inputmode="none" spellcheck="false" aria-label="Gespeicherter Text" :value="text"
-      :style="TEXT_AREA" @beforeinput.prevent @input="$event.target.value = text"></textarea>
+      @beforeinput.prevent @input="$event.target.value = text"></textarea>
   </details>
-  <button type="button" class="button" :style="TARGET" :disabled="!active && (!voice || !hasText)" @click="toggle">
+  <button type="button" class="button" :disabled="!active && (!voice || !hasText)" @click="toggle">
     {{ active ? 'Vorlesen stoppen' : 'Vorlesen' }}
   </button>
-  <label style="display:grid;gap:4px">Stimme
-    <select v-model="voice" aria-label="Stimme" :style="SELECT" :disabled="!available" @change="changeVoice">
+  <label class="clinic-live-read-aloud__field">Stimme
+    <select v-model="voice" class="clinic-live-read-aloud__control" aria-label="Stimme" :disabled="!available" @change="changeVoice">
       <option v-if="available" :value="available">Deutsch</option><option value="">Aus</option>
     </select>
   </label>
-  <label style="display:grid;gap:4px">Geschwindigkeit
-    <select v-model="speed" aria-label="Geschwindigkeit" :style="SELECT" :disabled="!available" @change="changeSpeed">
+  <label class="clinic-live-read-aloud__field">Geschwindigkeit
+    <select v-model="speed" class="clinic-live-read-aloud__control" aria-label="Geschwindigkeit" :disabled="!available" @change="changeSpeed">
       <option v-for="rate in SPEEDS" :key="rate" :value="rate">{{ speedLabel(rate) }}</option>
     </select>
   </label>
   <audio ref="audio" preload="none" @ended="stop('Vorlesen beendet.')" @error="active && stop('Die Stimme konnte nicht abgespielt werden.')"></audio>
-  <p role="status" style="flex-basis:100%;margin:0">
+  <p role="status" class="clinic-live-read-aloud__status">
     {{ loadFailed && voice ? LOAD_FAILED : message || (hasText ? 'Text markieren oder den Cursor setzen.'
         : snapshot ? 'Noch kein Text zum Vorlesen.' : 'Gespeicherter Text wird geladen …') }}
   </p>

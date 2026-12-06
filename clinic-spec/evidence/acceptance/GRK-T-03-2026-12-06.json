@@ -1,0 +1,159 @@
+{
+  "run_id": "ACC-GRK-T-03-20261206T101812Z",
+  "test_id": "GRK-T-03",
+  "requirement_ids": [
+    "R-014",
+    "R-015",
+    "R-016",
+    "R-037"
+  ],
+  "status": "passed",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "88286f81b0d90f8bd479e84ae441dabe13339954",
+  "build_hash": {
+    "git_tree": "3aa2fe5c5da47baa999b345d302787e53555785f",
+    "stylesheet_sha256": "16d4c338d911820726c01d653fc822fef52deb38383a7695ecbd2fef8ce5b5e2"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/test_d_grk_t_03.py": "72a13f5bcddfa4b9b10deb159cd04f59783ca5ba1b8019e038f9256af836ec1a"
+  },
+  "expected": "Fehlende Daten nicht als 0/PASS; Messgrössen getrennt; Schwellenänderung versioniert und erneut freigabepflichtig.",
+  "actual": "Alle 23 Testfälle bestanden.",
+  "lab_gap": null,
+  "command": "venv/bin/python -m pytest tests/clinic/test_d_grk_t_03.py::test_complete_data_set_reports_separate_metrics tests/clinic/test_d_grk_t_03.py::test_missing_or_invalid_value_is_neither_zero_nor_pass tests/clinic/test_d_grk_t_03.py::test_empty_broken_or_duplicate_cases_do_not_pass tests/clinic/test_d_grk_t_03.py::test_open_real_limits_and_missing_approval_do_not_pass tests/clinic/test_d_grk_t_03.py::test_bad_group_or_known_critical_error_fails_despite_other_gaps tests/clinic/test_d_grk_t_03.py::test_threshold_change_after_a_result_is_refused_and_needs_new_approval tests/clinic/test_d_grk_t_03.py::test_edited_ledger_and_unreadable_input_are_refused tests/clinic/test_d_grk_t_03.py::test_normalization_keeps_numbers_units_and_negations -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "23 passed in 1.77s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_d_grk_t_03::test_complete_data_set_reports_separate_metrics",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_d_grk_t_03::test_missing_or_invalid_value_is_neither_zero_nor_pass[raw_text-None-wer_raw[Standarddeutsch]]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_d_grk_t_03::test_missing_or_invalid_value_is_neither_zero_nor_pass[raw_text-   -wer_raw[Standarddeutsch]]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_d_grk_t_03::test_missing_or_invalid_value_is_neither_zero_nor_pass[reference_text-7-wer_raw[Standarddeutsch]]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_d_grk_t_03::test_missing_or_invalid_value_is_neither_zero_nor_pass[language_group-None-wer_raw]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_d_grk_t_03::test_missing_or_invalid_value_is_neither_zero_nor_pass[final_text-None-wer_final]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_d_grk_t_03::test_missing_or_invalid_value_is_neither_zero_nor_pass[final_critical_errors-None-critical_errors_final]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_d_grk_t_03::test_missing_or_invalid_value_is_neither_zero_nor_pass[raw_critical_errors-value6-critical_errors_raw]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_d_grk_t_03::test_missing_or_invalid_value_is_neither_zero_nor_pass[active_correction_seconds-None-correction_seconds_per_audio_minute]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_d_grk_t_03::test_missing_or_invalid_value_is_neither_zero_nor_pass[active_correction_seconds--1-correction_seconds_per_audio_minute]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_d_grk_t_03::test_missing_or_invalid_value_is_neither_zero_nor_pass[active_correction_seconds-60-correction_seconds_per_audio_minute]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_d_grk_t_03::test_missing_or_invalid_value_is_neither_zero_nor_pass[duration_seconds-0-correction_seconds_per_audio_minute]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_d_grk_t_03::test_missing_or_invalid_value_is_neither_zero_nor_pass[baseline_active_seconds-None-baseline_seconds_per_audio_minute]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_d_grk_t_03::test_missing_or_invalid_value_is_neither_zero_nor_pass[asr_seconds-nan-asr_seconds]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_d_grk_t_03::test_missing_or_invalid_value_is_neither_zero_nor_pass[queue_seconds-True-queue_seconds]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_d_grk_t_03::test_empty_broken_or_duplicate_cases_do_not_pass[corpus0]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_d_grk_t_03::test_empty_broken_or_duplicate_cases_do_not_pass[corpus1]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_d_grk_t_03::test_empty_broken_or_duplicate_cases_do_not_pass[corpus2]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_d_grk_t_03::test_open_real_limits_and_missing_approval_do_not_pass",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_d_grk_t_03::test_bad_group_or_known_critical_error_fails_despite_other_gaps",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_d_grk_t_03::test_threshold_change_after_a_result_is_refused_and_needs_new_approval",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_d_grk_t_03::test_edited_ledger_and_unreadable_input_are_refused",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_d_grk_t_03::test_normalization_keeps_numbers_units_and_negations",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "50e94d01f57e02b35c6616cf2bdde0a2a707b6c88433b377640bfded1135012e",
+    "junit_sha256": "77f329ab1f1d8c94b2bf7befd59655c61af74d460991644da7a71d98b555396b"
+  },
+  "started_utc": "2026-12-06T10:18:12.568126+00:00",
+  "finished_utc": "2026-12-06T10:18:18.473803+00:00",
+  "scope": "GRK-T-03 only, as far as the listed pytest nodes exercise it."
+}
