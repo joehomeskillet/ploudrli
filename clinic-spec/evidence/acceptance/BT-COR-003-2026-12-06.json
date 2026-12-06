@@ -1,14 +1,14 @@
 {
-  "run_id": "ACC-BT-COR-003-20261206T142857Z",
+  "run_id": "ACC-BT-COR-003-20261206T151419Z",
   "test_id": "BT-COR-003",
   "requirement_ids": [
     "PAR-COR-003"
   ],
-  "status": "passed",
+  "status": "not_run",
   "reference_or_target": "local running target (pytest)",
-  "git_commit": "79a1378d7353d455ffc5e5e4254f083e3e00734d",
+  "git_commit": "4f8ce3a56e8b86a89abf2997b967500bf7622716",
   "build_hash": {
-    "git_tree": "f79c7b178d7063a551ce7e11bff943a4945623b7",
+    "git_tree": "c3b11a8a53b9a1981565aaaacda7bade5655deea",
     "stylesheet_sha256": "16d4c338d911820726c01d653fc822fef52deb38383a7695ecbd2fef8ce5b5e2"
   },
   "environment": {
@@ -21,7 +21,7 @@
   "fixture_sha256": {
     "tests/clinic/test_cor_recognition_marks.py": "dc8b9886d63b8a28b319ea968426523a9bb85ac5e5c7ee873e88989483ad288c",
     "tests/clinic/test_cor_recognition_marks_api.py": "e2a865ae16ac9773f2d57858a192875cd1803a37cebd3aa09ba67b23d1a7c229",
-    "tests/clinic/test_cor_waveform_controls_browser.py": "c04145cb976dddb310d58ec12be36a9e071139a4e5aace127e02a1f266243806",
+    "tests/clinic/test_cor_waveform_controls_browser.py": "eb1ee22b7bf13ee1dfca4890a7c793b6273ec663079096589864a3b2fe7516e5",
     "tests/clinic/test_recognition_marks.py": "6fb980533f935e2df7881604a6bf013d44caeea36e792f5af9c82f0961a29882"
   },
   "expected": [
@@ -29,12 +29,12 @@
     "Vorhandene Unsicherheitsdaten werden unterscheidbar dargestellt.",
     "Fehlende Confidence-Werte werden als unbekannt behandelt, nicht automatisch als sicher."
   ],
-  "actual": "Alle 28 Testfälle bestanden.",
-  "lab_gap": null,
+  "actual": "Softwareteil bestanden, Laborlücke: Originalorakel nicht ersetzt (specified_not_observed); Referenzlabor offen.",
+  "lab_gap": "Originalorakel nicht ersetzt (specified_not_observed); Referenzlabor offen.",
   "command": "venv/bin/python -m pytest tests/clinic/test_cor_waveform_controls_browser.py tests/clinic/test_recognition_marks.py tests/clinic/test_cor_recognition_marks_api.py tests/clinic/test_cor_recognition_marks.py -p no:cacheprovider -q --junitxml=junit.xml",
   "exit_code": 0,
   "observations": {
-    "summary": "28 passed in 27.00s",
+    "summary": "28 passed in 27.76s",
     "testcases": [
       {
         "test": "tests.clinic.test_cor_waveform_controls_browser::test_waveform_zoom_hide_keyboard_focus_and_sync",
@@ -179,10 +179,10 @@
     ]
   },
   "artifacts": {
-    "runtime_log_sha256": "b0bf3f2aa80095498625f2c58cf13a804bbf6b8c655e208a0ce9a19901142871",
-    "junit_sha256": "3e0e3455025a73d9b8c1713be652036a6ad70d4b4380250431406fe0d3270a60"
+    "runtime_log_sha256": "93f4b6703a7d1d6cc227e6491152fa4c3d7358850d1ea90860acaffbf5c51dd6",
+    "junit_sha256": "f03de80919e8f05c9c3783fb50639e8561a56667e68d8f73f7ff8e79835ab444"
   },
-  "started_utc": "2026-12-06T14:28:57.923727+00:00",
-  "finished_utc": "2026-12-06T14:29:29.852304+00:00",
+  "started_utc": "2026-12-06T15:14:19.842602+00:00",
+  "finished_utc": "2026-12-06T15:14:54.018389+00:00",
   "scope": "BT-COR-003 only, as far as the listed pytest nodes exercise it."
 }
