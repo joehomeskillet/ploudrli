@@ -22,7 +22,10 @@ function setup(overrides = {}) {
             return responses.shift() || ok({});
         }),
     };
-    class Item { constructor(data) { this.data = data; } }
+    class Item {
+        constructor(data) { this.data = data; }
+        static supports(type) { return !overrides.rtfUnsupported || type !== 'text/rtf'; }
+    }
     const clipboard = {
         writeText: vi.fn(async () => {}),
         write: vi.fn(async () => {}),
@@ -62,6 +65,15 @@ describe('clinic clipboard ui', () => {
         expect(Object.keys(item.data)).toEqual(['text/plain', 'text/html', 'text/rtf']);
         expect(state.phase).toBe('copied');
         expect(state.statusClass).toContain('clinic-clipboard-status--success');
+    });
+
+    it('skips rtf with a plain-language note when the browser cannot write it', async () => {
+        const { clipboard, copier } = setup({ rtfUnsupported: true });
+        const state = await copier.copy('formatted');
+        const [item] = clipboard.write.mock.calls[0][0];
+        expect(Object.keys(item.data)).toEqual(['text/plain', 'text/html']);
+        expect(state.phase).toBe('copied');
+        expect(state.message).toBe('Dieser Browser kann kein RTF kopieren. Text und Formatierung wurden trotzdem kopiert.');
     });
 
     it('refuses without authorization and makes no request', async () => {

@@ -66,3 +66,37 @@ def test_render_rtf_refuses_missing_or_tampered_graphics():
         raise AssertionError("expected graphic_integrity_error")
     except FormatError as exc:
         assert str(exc) == "graphic_integrity_error"
+
+
+def test_untrusted_rtf_import_still_refuses_embedded_pictures():
+    from src.clinic.richtext_formats import import_rtf
+
+    exported = render_rtf(_doc(), {OBJECT_ID: PNG})
+    for raw in (
+        exported,
+        b"{\\rtf1\\ansi {\\pict\\pngblip 89504e47}}",
+        b"{\\rtf1\\ansi {\\*\\shppict{\\pict\\pngblip 00}}}",
+        b"{\\rtf1\\ansi {\\pict\\bin4 abcd}}",
+    ):
+        try:
+            import_rtf(raw)
+            raise AssertionError("expected FormatError")
+        except FormatError:
+            pass
+
+
+def test_png_alt_text_cannot_inject_rtf_control_words():
+    pict = png_pict_group(PNG, alt_text="x}{\\pard\\par \\bin9 é")
+    assert pict.count("{") == pict.count("}")
+    assert "x\\}\\{\\\\pard\\\\par \\\\bin9 \\u233?" in pict
+
+
+def test_png_pict_refuses_non_png_bytes():
+    from src.clinic.rich_text_doc import RichTextError
+
+    for bad in (b"", b"GIF89a", PNG[:-4], PNG + b"x"):
+        try:
+            png_pict_group(bad)
+            raise AssertionError("expected RichTextError")
+        except RichTextError:
+            pass

@@ -124,9 +124,9 @@ def test_txt_is_deliberately_plain_and_restricted_formats_preview_concrete_losse
     txt_preview = client.head(_url("txt"))
     txt_losses = {loss["code"] for loss in _losses(txt_preview)}
     assert {"heading", "font", "text_align", "line_spacing", "graphic", "plain_unformatted"} <= txt_losses
-    assert "TXT enthält nur ihren Alternativtext" in next(
-        loss for loss in _losses(txt_preview) if loss["code"] == "graphic"
-    )["detail"]
+    assert next(loss for loss in _losses(txt_preview) if loss["code"] == "graphic")["detail"].endswith(
+        "TXT enthält nur ihren Alternativtext."
+    )
 
     txt = client.get(_url("txt"))
     assert txt.data.decode("utf-8") == to_plain_text(_document())

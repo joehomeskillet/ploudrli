@@ -31,6 +31,7 @@ const MESSAGES = Object.freeze({
     failed: 'Das Kopieren ist fehlgeschlagen.',
     unreported: 'Kopiert, aber das Ergebnis konnte nicht gemeldet werden.',
 });
+const NO_RTF_NOTE = 'Dieser Browser kann kein RTF kopieren. Text und Formatierung wurden trotzdem kopiert.';
 
 const SURFACE = Object.freeze({
     idle: 'normal', working: 'processing', copied: 'success', denied: 'error',
@@ -78,13 +79,14 @@ export function createClipboardCopy(options) {
     let pending = null;
     let prepareRetry = null;
     let busy = false;
+    let rtfSkipped = false;
     const state = ref(view('idle'));
 
     function view(phase) {
         const surface = surfaceFor(SURFACE[phase]);
         const value = {
             phase,
-            message: MESSAGES[phase],
+            message: phase === 'copied' && rtfSkipped ? NO_RTF_NOTE : MESSAGES[phase],
             surface,
             statusClass: `clinic-clipboard-status clinic-clipboard-status--${surface.status}`,
             busy: phase === 'working',
@@ -200,6 +202,7 @@ export function createClipboardCopy(options) {
             const clip = clipboardApi(env);
             const Item = itemClass(env);
             let outcome = 'copied';
+            rtfSkipped = false;
             try {
                 if (format === 'plain' && typeof clip.writeText === 'function') {
                     await clip.writeText(String(flavors['text/plain'] ?? ''));
@@ -208,7 +211,12 @@ export function createClipboardCopy(options) {
                     if (format === 'formatted') {
                         data['text/html'] = new Blob([String(flavors['text/html'] ?? '')], { type: 'text/html' });
                         if (typeof flavors['text/rtf'] === 'string') {
-                            data['text/rtf'] = new Blob([flavors['text/rtf']], { type: 'text/rtf' });
+                            // Browsers that reject unknown flavours would fail the whole write.
+                            if (typeof Item.supports === 'function' && Item.supports('text/rtf')) {
+                                data['text/rtf'] = new Blob([flavors['text/rtf']], { type: 'text/rtf' });
+                            } else {
+                                rtfSkipped = true;
+                            }
                         }
                     }
                     await clip.write([new Item(data)]);

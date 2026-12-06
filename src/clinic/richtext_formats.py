@@ -530,7 +530,7 @@ def _export_losses(doc: CanonicalDocument) -> tuple[Loss, ...]:
     if any(node.kind == "graphic" for node in doc.nodes):
         losses.append(Loss(
             "graphic",
-            "Grafik entfällt in ODT und DOCX; TXT enthält nur ihren Alternativtext; RTF behält unterstützte PNG.",
+            "Grafik entfällt in ODT und DOCX; RTF behält unterstützte PNG; TXT enthält nur ihren Alternativtext.",
             ("txt", "odt", "docx"),
         ))
     if losses:
