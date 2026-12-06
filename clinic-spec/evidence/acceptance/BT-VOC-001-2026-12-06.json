@@ -1,0 +1,181 @@
+{
+  "run_id": "ACC-BT-VOC-001-20261206T142804Z",
+  "test_id": "BT-VOC-001",
+  "requirement_ids": [
+    "PAR-VOC-001"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "9889401d0de1daf3c6a327f7ee3a356e2a4bc014",
+  "build_hash": {
+    "git_tree": "02abbdab83ddad1e88602f947b2ab5a95ae7c884",
+    "stylesheet_sha256": "16d4c338d911820726c01d653fc822fef52deb38383a7695ecbd2fef8ce5b5e2"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/browser/test_admin_lists_blueprint.py": "50746aeb0a95165dd8bf701be80e19b42677910743acd9e339f1771edfd50775",
+    "tests/clinic/test_bt_voc_001.py": "2fc16f9be347a57684b792841ffdde994b68dbe3ad143e7900810af5ef961017",
+    "tests/clinic/test_wp_vocabulary_api.py": "d1ec0a6def632bd3d6573fbd4066618cae275590858cad2012cef189364563f4"
+  },
+  "expected": [
+    "Persönliche Phrase ist Alpha zugeordnet, Poolphrase den Mitgliedern von A.",
+    "Bestätigte Form bleibt gespeichert; abgebrochene Änderung nicht."
+  ],
+  "actual": "Softwareteil bestanden, Laborlücke: Softwareteil (persönliche und Autorenpool-Listen, written/spoken, Version/Status, Dialog Abbrechen/Speichern, Staff-Pool getrennt) belegt. 1:1-Vergleich gegen Referenzlabor bleibt offen.",
+  "lab_gap": "Softwareteil (persönliche und Autorenpool-Listen, written/spoken, Version/Status, Dialog Abbrechen/Speichern, Staff-Pool getrennt) belegt. 1:1-Vergleich gegen Referenzlabor bleibt offen.",
+  "command": "venv/bin/python -m pytest tests/clinic/test_bt_voc_001.py tests/clinic/test_wp_vocabulary_api.py tests/clinic/browser/test_admin_lists_blueprint.py::test_admin_vocabulary_create_search_and_retry -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "27 passed in 12.92s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_bt_voc_001::test_bt_voc_001_lists_start_empty",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_bt_voc_001::test_bt_voc_001_personal_phrase_only_for_alpha",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_bt_voc_001::test_bt_voc_001_pool_phrase_visible_to_pool_a_members",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_bt_voc_001::test_bt_voc_001_abort_keeps_forms_save_updates_version",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_bt_voc_001::test_bt_voc_001_staff_pool_id_rejected",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_vocabulary_api::test_add_search_export_and_import",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_vocabulary_api::test_create_only_rejects_duplicate_without_changing_existing_entry",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_vocabulary_api::test_import_encodings_keep_umlauts_and_dry_run_changes_nothing[utf-8]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_vocabulary_api::test_import_encodings_keep_umlauts_and_dry_run_changes_nothing[cp1252]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_vocabulary_api::test_import_encodings_keep_umlauts_and_dry_run_changes_nothing[latin-1]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_vocabulary_api::test_import_invalid_bytes_and_payloads_are_deterministic",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_vocabulary_api::test_effective_export_user_overrides_pool",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_vocabulary_api::test_suppress_reactivate_and_stale_version",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_vocabulary_api::test_edit_entry_persists_forms_and_rejects_stale_version",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_vocabulary_api::test_edit_entry_rejects_a_write_that_loses_the_version_race",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_vocabulary_api::test_edit_entry_rejects_invalid_forms_and_duplicate_words",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_vocabulary_api::test_edit_pool_entry_checks_live_membership_and_write_permission",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_vocabulary_api::test_pool_membership_and_write_policy",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_vocabulary_api::test_search_reports_write_permission_even_for_empty_pool",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_vocabulary_api::test_foreign_user_entry_is_hidden",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_vocabulary_api::test_selection_bounds_and_untrusted_payloads",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_vocabulary_api::test_search_field_covers_spoken_written_and_both",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_vocabulary_api::test_bulk_suppress_and_delete_check_version_and_permission",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_vocabulary_api::test_vocabulary_access_and_csrf[1]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_vocabulary_api::test_vocabulary_access_and_csrf[None]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_vocabulary_api::test_vocabulary_access_and_csrf[0]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.browser.test_admin_lists_blueprint::test_admin_vocabulary_create_search_and_retry",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "dffeefe967eeb513f912d765fd1bc11d0b0fc3de316d597c696148fae2927e96",
+    "junit_sha256": "fd25ee76f3741097e841d88b1a990c4628cec9deb147c66a7fe4886bac48c472"
+  },
+  "started_utc": "2026-12-06T14:28:04.432275+00:00",
+  "finished_utc": "2026-12-06T14:28:22.428741+00:00",
+  "scope": "BT-VOC-001 only, as far as the listed pytest nodes exercise it."
+}

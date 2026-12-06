@@ -1,0 +1,82 @@
+{
+  "run_id": "ACC-BT-VOC-006-20261206T151011Z",
+  "test_id": "BT-VOC-006",
+  "requirement_ids": [
+    "PAR-VOC-006"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "f4a0244f1142783c4dfec8d71dfd23b53a64c091",
+  "build_hash": {
+    "git_tree": "09c03256c61b4c861395f3974050eb0c910c7ecd",
+    "stylesheet_sha256": "16d4c338d911820726c01d653fc822fef52deb38383a7695ecbd2fef8ce5b5e2"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/browser/test_admin_lists_blueprint.py": "e498973a110de3005191c5f6447b4c1be6d134c6e8adb20f96cc7ef284fd9135",
+    "tests/clinic/test_bt_voc_006.py": "9705ba4a307d34dcfdd49e0fa1ae141e31d696e65b597e29e9dbb258df3aa02e",
+    "tests/clinic/test_wp_vocabulary_api.py": "d1ec0a6def632bd3d6573fbd4066618cae275590858cad2012cef189364563f4"
+  },
+  "expected": [
+    "Treffermengen entsprechen dem Suchmodus.",
+    "Markierter Text wird als Vorschlag übernommen, bleibt vor Speicherung änderbar.",
+    "Mehrfachlöschung verlangt die dokumentierte Bestätigung."
+  ],
+  "actual": "Softwareteil bestanden, Laborlücke: Softwareteil (Suchmodi prefix/suffix/contains über written/spoken, Markierung als editierbarer Vorschlag, bestätigte Mehrfachlöschung) belegt. Hotkey-Vergleich und 1:1 gegen Referenzlabor bleiben offen.",
+  "lab_gap": "Softwareteil (Suchmodi prefix/suffix/contains über written/spoken, Markierung als editierbarer Vorschlag, bestätigte Mehrfachlöschung) belegt. Hotkey-Vergleich und 1:1 gegen Referenzlabor bleiben offen.",
+  "command": "venv/bin/python -m pytest tests/clinic/test_bt_voc_006.py tests/clinic/test_wp_vocabulary_api.py::test_search_field_covers_spoken_written_and_both tests/clinic/test_wp_vocabulary_api.py::test_bulk_suppress_and_delete_check_version_and_permission tests/clinic/browser/test_admin_lists_blueprint.py::test_admin_vocabulary_search_selection_and_bulk_delete -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "7 passed in 11.18s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_bt_voc_006::test_bt_voc_006_search_modes_match_prefix_suffix_contains",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_bt_voc_006::test_bt_voc_006_selection_is_editable_before_save",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_bt_voc_006::test_bt_voc_006_bulk_delete_requires_confirm",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_bt_voc_006::test_bt_voc_006_single_delete_via_confirmed_bulk",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_vocabulary_api::test_search_field_covers_spoken_written_and_both",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_vocabulary_api::test_bulk_suppress_and_delete_check_version_and_permission",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.browser.test_admin_lists_blueprint::test_admin_vocabulary_search_selection_and_bulk_delete",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "5b5cefe0d8424698edb721d2774843c5e348a85d8d04ca2749b5aee87e3bbf78",
+    "junit_sha256": "2a1585fd14364f55733b2a18bb540a40011fbfd48cd36e619659e7e953b153e5"
+  },
+  "started_utc": "2026-12-06T15:10:11.992878+00:00",
+  "finished_utc": "2026-12-06T15:10:27.942635+00:00",
+  "scope": "BT-VOC-006 only, as far as the listed pytest nodes exercise it."
+}

@@ -112,7 +112,7 @@ export default {
     <admin-page-header title="Modellwahl" title-id="model-title" lead="Gilt für die ganze Einrichtung. Eine gespeicherte Vorgabe ist noch kein Modell, das gerade arbeitet."></admin-page-header>
     <p v-if="busy && !config" role="status" class="note">Modellwahl wird geladen …</p>
     <div v-if="error" class="note warning" role="alert">
-        <span v-text="error"></span> <button v-if="!config || conflict" type="button" class="button" :disabled="busy" @click="request()">Neu laden</button>
+        <span v-text="error"></span> <button v-if="!config || conflict" type="button" class="button" :disabled="busy" @click="request()">Erneut laden</button>
     </div>
     <admin-card v-if="config" tag="form" class="cadm-card--form" @submit.prevent="request(true)">
             <section v-for="section in sections" :key="section.title" class="cadm-form-section" :aria-label="section.title">

@@ -340,28 +340,30 @@ export const DictationDocument = {
     <p v-if="notice" role="status" class="hint" data-testid="document-notice">{{ notice }}</p>
     <p v-if="actionError && !editing" role="alert" data-testid="document-error">{{ actionError }}</p>
 
-    <dialog ref="editDialog" class="clinic-dialog clinic-dialog--wide" aria-labelledby="cdoc-edit-title" @cancel.prevent="cancel()">
-      <header class="clinic-dialog__head"><h2 id="cdoc-edit-title" class="clinic-dialog__title">{{ doc ? 'Dokument bearbeiten' : 'Ausfüllen' }}</h2></header>
+    <dialog ref="editDialog" class="clinic-dialog clinic-dialog--fullscreen" aria-labelledby="cdoc-edit-title" data-testid="document-edit-dialog" @cancel.prevent="cancel()">
+      <header class="clinic-dialog__head">
+        <h2 id="cdoc-edit-title" class="clinic-dialog__title">{{ doc ? 'Dokument bearbeiten' : 'Ausfüllen' }}</h2>
+        <div class="clinic-dialog__actions">
+          <button type="button" class="button" :disabled="busy" @click="cancel()">Abbrechen</button>
+          <button v-if="doc && !readOnly" type="button" class="button" :disabled="busy || data.may_export === false"
+                  @click="openCloud($event.currentTarget)">In OpenCloud speichern…</button>
+          <button type="button" class="button accent" :disabled="busy" @click="save()">Speichern</button>
+        </div>
+      </header>
       <div v-if="editing" class="clinic-dialog__body">
-      <div class="grid gap-4 lg:grid-cols-2 md-workspace">
-        <div class="space-y-2 min-w-0">
-          <label for="cdoc-markdown" class="font-semibold">Text des Dokuments</label>
-          <markdown-editor id="cdoc-markdown" v-model="draft" testid="document" :rows="14" :disabled="busy" autofocus></markdown-editor>
+        <div class="clinic-dialog__workspace md-workspace">
+          <div class="clinic-dialog__pane">
+            <label for="cdoc-markdown" class="font-semibold">Text des Dokuments</label>
+            <markdown-editor id="cdoc-markdown" v-model="draft" testid="document" :rows="14" :disabled="busy" autofocus></markdown-editor>
+          </div>
+          <div class="clinic-dialog__pane" aria-labelledby="cdoc-preview-title" role="region">
+            <p id="cdoc-preview-title" class="font-semibold">Vorschau</p>
+            <div data-testid="document-preview" class="clinic-dialog__preview"><SummaryText :text="draft" cls="clinic-document-text" /></div>
+          </div>
         </div>
-        <div class="space-y-2 min-w-0" aria-labelledby="cdoc-preview-title" role="region">
-          <p id="cdoc-preview-title" class="font-semibold">Vorschau</p>
-          <div data-testid="document-preview" style="max-inline-size: var(--ui-read-max); font-size: var(--ui-font-body)"><SummaryText :text="draft" cls="clinic-document-text" /></div>
-        </div>
+        <p v-if="actionError" class="clinic-dialog__error" role="alert" data-testid="document-error">{{ actionError }}</p>
+        <button v-if="conflict" type="button" class="button" @click="reload()">Neu laden</button>
       </div>
-      <p v-if="actionError" class="clinic-dialog__error" role="alert" data-testid="document-error">{{ actionError }}</p>
-      <button v-if="conflict" type="button" class="button" @click="reload()">Neu laden</button>
-      </div>
-      <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
-        <button type="button" class="button" :disabled="busy" @click="cancel()">Abbrechen</button>
-        <button v-if="doc && !readOnly" type="button" class="button !min-h-12" :disabled="busy || data.may_export === false"
-                @click="openCloud($event.currentTarget)">In OpenCloud speichern…</button>
-        <button type="button" class="button accent" :disabled="busy" @click="save()">Speichern</button>
-      </div></footer>
     </dialog>
 
     <template v-if="pending(status)">

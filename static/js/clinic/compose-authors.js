@@ -26,7 +26,7 @@ import { surfaceFor } from './tokens.js';
 export const LABELS = Object.freeze({
     title: 'Diktierende',
     reload: 'Aktualisieren',
-    retry: 'Erneut versuchen',
+    retry: 'Erneut laden',
     loading: 'Diktierende werden geladen.',
     denied: 'Dieses Konto hat keinen Zugriff auf die Diktierenden.',
     empty: 'Keine Diktierenden. Ordnen Sie ein Konto einem Autorenpool zu.',
@@ -316,7 +316,7 @@ export const AUTHORS_TEMPLATE = `
     <template #actions>
       <button v-if="state.status === 'ready'" type="button" class="btn btn--primary"
         aria-haspopup="dialog" aria-controls="authors-create" @click="openCreate()">{{ labels.createAction }}</button>
-      <button type="button" class="btn btn--ghost" :disabled="state.status === 'loading'" @click="controller.load()">{{ labels.reload }}</button>
+      <button type="button" class="btn btn--ghost" :disabled="state.status === 'loading'" @click="controller.load()"><i data-clinic-icon="reload" aria-hidden="true"></i> {{ labels.reload }}</button>
     </template>
   </admin-page-header>
   <p v-if="state.status === 'loading'" role="status" aria-live="polite" class="hint">{{ labels.loading }}</p>

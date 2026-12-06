@@ -411,7 +411,7 @@ const DIALOGS = {
       view: { loading: false, busy: false, error: null, stale: false, ready: true, empty: false, items: [
         { id: 'r1', resourceType: 'word', operation: 'ADD', writtenForm: 'Synthetikum', spokenForm: 'Sün-te-ti-kum', status: 'PENDING',
           canAcceptPool: true, teamName: 'Sekretariat Bern', stale: false, notice: false,
-          actions: { acceptUser: action, acceptPool: action, defer: action } }] },
+          actions: { acceptUser: action, acceptPool: action, reject: action, defer: action } }] },
       retryingWrite: false, results: new Map(), firstOpen: 'r1', changeLabel: () => 'Neu', errorText: () => '',
       run: main('run'), dismiss: shut, onClose() {},
     }) };
@@ -582,11 +582,15 @@ MEASURE = """(dialog) => {
   const isTool = (b) => b.matches('[role=toolbar] button.md-tool');
   const buttons = all.filter((b) => !isTool(b));
   const foot = part('foot');
-  const row = foot && [...foot.querySelectorAll(':scope > .clinic-dialog__actions, :scope > div.clinic-dialog__actions')].pop();
+  const head = part('head');
+  // Popup dialogs keep actions in the foot; the fullscreen document editor (owner 2026-12-06) puts them in the head.
+  const row = (foot && [...foot.querySelectorAll(':scope > .clinic-dialog__actions, :scope > div.clinic-dialog__actions')].pop())
+    || (head && [...head.querySelectorAll(':scope > .clinic-dialog__actions')].pop());
   const rowButtons = row ? [...row.querySelectorAll(':scope > button')].filter(visible) : [];
   const accents = rowButtons.filter((b) => b.classList.contains('accent'));
   return {
     modal: dialog.matches('dialog.clinic-dialog:modal'),
+    fullscreen: dialog.classList.contains('clinic-dialog--fullscreen'),
     name: named,
     parts: ['head', 'title', 'body', 'foot', 'actions'].filter((p) => part(p)),
     frame: {
@@ -598,7 +602,7 @@ MEASURE = """(dialog) => {
       foot: foot && css(foot).padding + ' ' + css(foot).backgroundColor + ' ' + css(foot).borderTopWidth,
       title: part('title') && css(part('title')).fontSize + ' ' + css(part('title')).fontWeight,
     },
-    width: box.width, left: box.left, right: innerWidth - box.right, top: box.top, bottom: innerHeight - box.bottom,
+    width: box.width, height: box.height, left: box.left, right: innerWidth - box.right, top: box.top, bottom: innerHeight - box.bottom,
     sideways: dialog.scrollWidth - dialog.clientWidth,
     buttons: buttons.map((b) => ({ text: b.textContent.trim(), boxed: b.classList.contains('button'),
       height: b.getBoundingClientRect().height, width: b.getBoundingClientRect().width,
@@ -721,9 +725,18 @@ def test_every_dialog_has_the_frame_of_the_opencloud_dialog(page, dark):
         seen = _measure(dialog)
         assert seen["modal"], name
         assert seen["name"], name
-        assert seen["parts"] == ["head", "title", "body", "foot", "actions"], (name, seen["parts"])
-        assert seen["frame"] == reference["frame"], (name, seen["frame"], reference["frame"])
-        assert seen["width"] <= 760 and abs(seen["left"] - seen["right"]) <= 1, (name, seen)
+        # Owner 2026-12-06: document edit is a fullscreen editor, not the popup frame.
+        if name == "document-edit":
+            assert seen["fullscreen"], name
+            assert seen["parts"] == ["head", "title", "body", "actions"], (name, seen["parts"])
+            assert abs(seen["width"] - 1440) <= 2 and abs(seen["height"] - 900) <= 2, (name, seen)
+            assert seen["left"] <= 2 and seen["right"] <= 2 and seen["top"] <= 2 and seen["bottom"] <= 2, (name, seen)
+            assert seen["frame"]["radius"] in ("0px", "0"), (name, seen["frame"])
+        else:
+            assert not seen["fullscreen"], name
+            assert seen["parts"] == ["head", "title", "body", "foot", "actions"], (name, seen["parts"])
+            assert seen["frame"] == reference["frame"], (name, seen["frame"], reference["frame"])
+            assert seen["width"] <= 760 and abs(seen["left"] - seen["right"]) <= 1, (name, seen)
         assert seen["sideways"] <= 0, name
         assert seen["focusInside"], name
         for button in seen["buttons"]:

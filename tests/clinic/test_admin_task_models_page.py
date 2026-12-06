@@ -91,7 +91,7 @@ def test_model_selection_handles_unavailable_and_conflict(live_server, browser):
     panel = page.get_by_role("region", name="Modellwahl", exact=True)
     expect(panel.get_by_role("alert")).to_contain_text("nicht geladen")
     page.unroute("**" + ENDPOINT)
-    panel.get_by_role("button", name="Neu laden").click()
+    panel.get_by_role("button", name="Erneut laden").click()
     summary = panel.get_by_label("Textmodell", exact=True)
     saved_value = summary.input_value()
     summary.fill("synthetic-conflicting-draft")
@@ -102,7 +102,7 @@ def test_model_selection_handles_unavailable_and_conflict(live_server, browser):
     expect(summary).to_have_value("synthetic-conflicting-draft")
     expect(submit).to_be_disabled()
     page.unroute("**" + ENDPOINT)
-    panel.get_by_role("button", name="Neu laden").click()
+    panel.get_by_role("button", name="Erneut laden").click()
     expect(summary).to_have_value(saved_value)
     expect(submit).to_be_disabled()
 

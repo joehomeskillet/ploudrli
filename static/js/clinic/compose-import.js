@@ -698,7 +698,7 @@ export const IMPORT_TEMPLATE = `
 <section class="${V8_PAGE} clinic-import-view" data-testid="clinic-import-view" aria-labelledby="civ-title">
   <admin-page-header :title="c.text.title" title-id="civ-title">
     <template #actions>
-      <button type="button" data-testid="reload" class="btn btn--ghost" :disabled="c.state.loading || c.state.sending || c.state.agentBusy || c.isAssigning()" @click="c.load()">{{ c.text.refresh }}</button>
+      <button type="button" data-testid="reload" class="btn btn--ghost" :disabled="c.state.loading || c.state.sending || c.state.agentBusy || c.isAssigning()" @click="c.load()"><i data-clinic-icon="reload" aria-hidden="true"></i> {{ c.text.refresh }}</button>
     </template>
   </admin-page-header>
   <p class="cadm-availability" data-testid="import-availability"><span class="cadm-availability__label">Status</span> <strong class="cadm-availability__state" :data-kind="c.importStatus().kind">{{ c.importStatus().label }}</strong></p>

@@ -1,4 +1,9 @@
-"""Apply the stored autosend rule to an authenticated agent's stable snapshot."""
+"""Apply the stored autosend rule to an authenticated agent's stable snapshot.
+
+Autosend and the EOL filter are independent source flags (PAR-IMP-004).
+Defaults: autosend off, EOL filter on. Filter-off imports of stable known
+authors keep ``completion_source`` / evidence as reported — never as EOL.
+"""
 
 from src.database import db
 

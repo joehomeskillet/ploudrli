@@ -423,7 +423,12 @@ export const REVIEW_TEMPLATE = `
   </ol>
 </section>`;
 
-const SESSION_RESULTS = { user: 'Für mich übernommen', pool: 'Für das Team übernommen', defer: 'Für später zurückgestellt' };
+const SESSION_RESULTS = {
+    user: 'Für mich übernommen',
+    pool: 'Für das Team übernommen',
+    reject: 'Verworfen',
+    defer: 'Für später zurückgestellt',
+};
 const REMOVAL_RESULTS = { user: 'Für mich entfernt', pool: 'Für das Team entfernt' };
 const CHANGE_LABELS = { ADD: 'Neu', MODIFY: 'Geändert', DELETE: 'Zum Entfernen vorgeschlagen' };
 // Keep the V8 :focus-visible ring, with a higher-contrast theme color.
@@ -543,8 +548,8 @@ export const SessionVocabularyReview = {
               :disabled="view.busy || view.loading" data-testid="session-review-reload" @click="run('load')">Vorschläge neu laden</button>
     </div>
     <p v-if="view.ready && view.empty" role="status" data-testid="session-review-empty">Keine offenen Vorschläge.</p>
-    <ul v-if="view.ready && view.items.length" class="stack" style="list-style:none;padding:0" aria-label="Vorschläge">
-      <li v-for="item in view.items" :key="item.id" :data-id="item.id" class="panel" style="overflow-wrap:anywhere" data-testid="session-review-row">
+    <ul v-if="view.ready && view.items.length" class="stack list-none p-0" aria-label="Vorschläge">
+      <li v-for="item in view.items" :key="item.id" :data-id="item.id" class="panel break-words" data-testid="session-review-row">
         <p class="hint">{{ item.resourceType === 'voice_command' ? 'Sprachbefehl' : 'Wort' }} · {{ changeLabel(item.operation) }}</p>
         <strong>{{ item.writtenForm }}</strong> <span v-if="item.spokenForm">({{ item.spokenForm }})</span>
         <p v-if="results.has(item.id)" role="status" data-testid="session-review-result">{{ results.get(item.id) }}</p>
@@ -562,6 +567,8 @@ export const SessionVocabularyReview = {
                     :disabled="retryingWrite || !item.actions.acceptPool.enabled" @click="run('acceptPool', item.id)">
               {{ item.operation === 'DELETE' ? 'Für das Team entfernen' : 'Für das Team übernehmen' }}
             </button>
+            <button type="button" class="button" data-testid="session-review-reject"
+                    :disabled="retryingWrite || !item.actions.reject.enabled" @click="run('reject', item.id)">Verwerfen</button>
             <button v-if="item.status === 'PENDING'" type="button" class="button" data-testid="session-review-defer"
                     :disabled="retryingWrite || !item.actions.defer.enabled" @click="run('defer', item.id)">Zurückstellen</button>
           </div>

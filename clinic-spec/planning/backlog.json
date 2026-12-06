@@ -714,7 +714,7 @@
       "needs_production_access": false,
       "real_lab_evidence_required": false,
       "no_routine_clarification": true,
-      "evidence": "NS-09 Abnahmewelle-2 2026-12-06: 1 von 9 Tests passed (X4-008 Späte Live-Events). Alle BT-LIVE bleiben not_run. status not_started → in_progress. Gesamtabnahme nicht belegt."
+      "evidence": "NS-19e 2026-12-06: X4-008 Softwarebeleg erneut passed. Alle BT-LIVE bleiben not_run. Gesamtabnahme nicht belegt."
     },
     {
       "id": "P07",
@@ -754,7 +754,8 @@
       "status": "not_started",
       "needs_production_access": false,
       "real_lab_evidence_required": false,
-      "no_routine_clarification": true
+      "no_routine_clarification": true,
+      "evidence": "NS-19u 2026-12-06: X4-004 Softwareteil bestanden (Snapshot-/Hash-Bindung); Status not_run wegen Laborlücke SD-Karte/Windows-Agent. BT-IMP bleiben not_run."
     },
     {
       "id": "P08",
@@ -903,7 +904,7 @@
       "needs_production_access": false,
       "real_lab_evidence_required": false,
       "no_routine_clarification": true,
-      "evidence": "Laut tests/acceptance.json 1 von 13 zugeordneten Tests passed (X4-015). Eine Gesamtabnahme des Pakets ist nicht belegt."
+      "evidence": "NS-19m 2026-12-06: X4-015 passed; X4-016 und X4-023 Softwareteil bestanden, Status not_run wegen offener WG-EXP-004/WG-LIVE-002 bzw. WG-EXP-010. Gesamtabnahme nicht belegt."
     },
     {
       "id": "P12",

@@ -59,7 +59,7 @@ export function matchAdminTargets(query, targets) {
     });
 }
 
-export const STATISTICS_DENIED = 'Die Statistik ist für dieses Konto nicht freigegeben. Freigabe erteilt die Klinik-IT.';
+export const STATISTICS_DENIED = 'Der Diktatverlauf ist für dieses Konto nicht freigegeben. Freigabe erteilt die Klinik-IT.';
 
 /** Zustände der Speicherleiste (ADM-05). */
 export const SAVE_STATES = Object.freeze(['clean', 'dirty', 'invalid', 'saving', 'saved', 'error', 'unknown', 'conflict', 'forbidden', 'readonly']);

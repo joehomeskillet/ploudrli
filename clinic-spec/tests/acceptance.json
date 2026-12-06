@@ -2448,7 +2448,9 @@
       "target_status": "not_run",
       "reference_status": "not_run",
       "comparison_status": "not_run",
-      "evidence": [],
+      "evidence": [
+        "evidence/acceptance/BT-CFG-001-2026-12-06.json"
+      ],
       "web_feasibility": "web_design",
       "original_oracle_not_replaced": true
     },
@@ -2503,7 +2505,9 @@
       "target_status": "not_run",
       "reference_status": "not_run",
       "comparison_status": "not_run",
-      "evidence": [],
+      "evidence": [
+        "evidence/acceptance/BT-CFG-002-2026-12-06.json"
+      ],
       "web_feasibility": "web_design",
       "original_oracle_not_replaced": true
     },
@@ -4978,7 +4982,9 @@
       "target_status": "not_run",
       "reference_status": "not_run",
       "comparison_status": "not_run",
-      "evidence": [],
+      "evidence": [
+        "evidence/acceptance/BT-COR-003-2026-12-06.json"
+      ],
       "web_feasibility": "dependency_validation",
       "original_oracle_not_replaced": true
     },
@@ -5404,7 +5410,9 @@
       "target_status": "not_run",
       "reference_status": "not_run",
       "comparison_status": "not_run",
-      "evidence": [],
+      "evidence": [
+        "evidence/acceptance/BT-VOC-001-2026-12-06.json"
+      ],
       "web_feasibility": "web_design",
       "original_oracle_not_replaced": true
     },
@@ -5453,7 +5461,9 @@
       "target_status": "not_run",
       "reference_status": "not_run",
       "comparison_status": "not_run",
-      "evidence": [],
+      "evidence": [
+        "evidence/acceptance/BT-VOC-002-2026-12-06.json"
+      ],
       "web_feasibility": "web_design",
       "original_oracle_not_replaced": true
     },
@@ -5560,7 +5570,9 @@
       "target_status": "not_run",
       "reference_status": "not_run",
       "comparison_status": "not_run",
-      "evidence": [],
+      "evidence": [
+        "evidence/acceptance/BT-VOC-004-2026-12-06.json"
+      ],
       "web_feasibility": "web_design",
       "original_oracle_not_replaced": true
     },
@@ -5618,7 +5630,9 @@
       "target_status": "not_run",
       "reference_status": "not_run",
       "comparison_status": "not_run",
-      "evidence": [],
+      "evidence": [
+        "evidence/acceptance/BT-VOC-005-2026-12-06.json"
+      ],
       "web_feasibility": "web_design",
       "original_oracle_not_replaced": true
     },
@@ -5672,7 +5686,9 @@
       "target_status": "not_run",
       "reference_status": "not_run",
       "comparison_status": "not_run",
-      "evidence": [],
+      "evidence": [
+        "evidence/acceptance/BT-VOC-006-2026-12-06.json"
+      ],
       "web_feasibility": "web_design",
       "original_oracle_not_replaced": true
     },
@@ -7532,7 +7548,8 @@
       "status": "not_run",
       "evidence": [
         "evidence/acceptance/X4-004-2026-12-04.json",
-        "evidence/acceptance/X4-004-2026-12-05.json"
+        "evidence/acceptance/X4-004-2026-12-05.json",
+        "evidence/acceptance/X4-004-2026-12-06.json"
       ],
       "source_catalog": "V4 design cross-tests",
       "requires_real_environment": false
@@ -7819,7 +7836,8 @@
       "status": "not_run",
       "evidence": [
         "evidence/acceptance/X4-016-2026-12-04.json",
-        "evidence/acceptance/X4-016-2026-12-05.json"
+        "evidence/acceptance/X4-016-2026-12-05.json",
+        "evidence/acceptance/X4-016-2026-12-06.json"
       ],
       "source_catalog": "V4 design cross-tests",
       "requires_real_environment": false
@@ -7981,7 +7999,9 @@
         "Fremde Bindung abgewiesen; Dokument-only erzeugt keine Audioquelle. Dieser Test ersetzt nicht den nativen Word-Add-in-BT."
       ],
       "status": "not_run",
-      "evidence": [],
+      "evidence": [
+        "evidence/acceptance/X4-023-2026-12-06.json"
+      ],
       "source_catalog": "V4 design cross-tests",
       "requires_real_environment": true
     },

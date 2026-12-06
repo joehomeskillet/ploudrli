@@ -1,5 +1,5 @@
 {
-  "run_id": "ACC-X4-008-20261206T101945Z",
+  "run_id": "ACC-X4-008-20261206T142950Z",
   "test_id": "X4-008",
   "requirement_ids": [
     "V4-007",
@@ -8,9 +8,9 @@
   ],
   "status": "passed",
   "reference_or_target": "local running target (pytest)",
-  "git_commit": "88286f81b0d90f8bd479e84ae441dabe13339954",
+  "git_commit": "4d62bd0aae7694e204491bc7fa03deb29c850cbf",
   "build_hash": {
-    "git_tree": "3aa2fe5c5da47baa999b345d302787e53555785f",
+    "git_tree": "1e815ba260bc4c1777039a98cb39f5f4bee63668",
     "stylesheet_sha256": "16d4c338d911820726c01d653fc822fef52deb38383a7695ecbd2fef8ce5b5e2"
   },
   "environment": {
@@ -31,7 +31,7 @@
   "command": "venv/bin/python -m pytest tests/clinic/browser/test_acc_14_offline_and_live.py::test_x4_008_duplicate_late_and_out_of_order_events_stay_in_their_draft -p no:cacheprovider -q --junitxml=junit.xml",
   "exit_code": 0,
   "observations": {
-    "summary": "1 passed in 13.46s",
+    "summary": "1 passed in 15.38s",
     "testcases": [
       {
         "test": "tests.clinic.browser.test_acc_14_offline_and_live::test_x4_008_duplicate_late_and_out_of_order_events_stay_in_their_draft",
@@ -41,10 +41,10 @@
     ]
   },
   "artifacts": {
-    "runtime_log_sha256": "913f030bcd0d52c0529d1f7ba662fa9e4e22445315ac8a1eba3b95c0a0f966b4",
-    "junit_sha256": "7585b0d79b67384c2357e1909073c9b1f9daf0dde8a021093d4bf2609e630744"
+    "runtime_log_sha256": "ae4f50e1e8b0378f6bbe28766b64724fc6647f46fe439b41091e57e714332911",
+    "junit_sha256": "fbc96aba464b7c0681c75aeead63661c90d114bcd94b80b171db1c992e1d191b"
   },
-  "started_utc": "2026-12-06T10:19:45.126439+00:00",
-  "finished_utc": "2026-12-06T10:20:02.906665+00:00",
+  "started_utc": "2026-12-06T14:29:50.963653+00:00",
+  "finished_utc": "2026-12-06T14:30:11.046567+00:00",
   "scope": "X4-008 only, as far as the listed pytest nodes exercise it."
 }

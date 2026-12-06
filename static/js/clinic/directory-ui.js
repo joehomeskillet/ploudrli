@@ -11,6 +11,7 @@
  */
 
 import { createClinicApiClient } from './api-client.js';
+import { AdminListState } from './admin-list.js';
 import { surfaceFor } from './tokens.js';
 
 const BASE = '/directory';
@@ -307,6 +308,7 @@ export function useDirectoryReview(vue, options) {
  */
 export const DirectoryReview = {
     name: 'ClinicDirectoryReview',
+    components: { AdminListState },
     props: {
         client: { type: Object, default: null },
         currentUser: { type: Object, default: null },
@@ -376,15 +378,17 @@ export const DirectoryReview = {
   <header class="pagehead">
     <h1 id="clinic-dir-title" class="cadm-title clinic-directory-heading">${LABELS.title}</h1>
     <div class="head-actions flex flex-wrap gap-2">
-      <button ref="reload" type="button" class="btn" :class="state.preview ? 'btn--ghost' : 'btn--primary'" :disabled="!allowed || state.status === 'processing'" @click="ctrl.load()">{{ state.message && !state.stale ? '${LABELS.retry}' : '${LABELS.reload}' }}</button>
-      <button type="button" class="btn btn--ghost" @click="$emit('open-accounts')">${LABELS.local}</button>
+      <button ref="reload" type="button" class="btn min-h-12" :class="state.preview ? 'btn--ghost' : 'btn--primary'" :disabled="!allowed || state.status === 'processing'" @click="ctrl.load()">${LABELS.reload}</button>
+      <button type="button" class="btn btn--ghost min-h-12" @click="$emit('open-accounts')">${LABELS.local}</button>
     </div>
   </header>
   <p class="cadm-availability" data-testid="directory-review-status"><span class="cadm-availability__label">Status</span> <strong class="cadm-availability__state" :data-kind="availability().kind">{{ availability().label }}</strong></p>
   <p role="note" class="cadm-hint">${LABELS.unresolved}</p>
-  <p v-if="state.message && !state.confirming" role="alert" class="banner banner--danger">{{ state.message }}</p>
+  <admin-list-state v-if="state.message && !state.confirming" state="error" :text="state.message">
+    <button type="button" class="btn btn--ghost min-h-12" :disabled="!allowed || state.status === 'processing'" @click="ctrl.load()">Erneut laden</button>
+  </admin-list-state>
   <p v-if="state.success" role="status" class="banner banner--info">{{ state.success }}</p>
-  <p v-if="state.preview && !state.stale && !hasChanges()" class="cadm-empty">${LABELS.empty}</p>
+  <admin-list-state v-if="state.preview && !state.stale && !hasChanges()" state="empty" icon="empty" title="Keine Änderungen" text="${LABELS.empty}"></admin-list-state>
   <fieldset v-if="poolOptions().length" class="cadm-fieldset" :disabled="state.status === 'processing'">
     <legend>Arbeitsgruppen für den Abgleich</legend>
     <p class="w-full cadm-hint">Wählen Sie nur Gruppen, die dieses Verzeichnis verwaltet.</p>

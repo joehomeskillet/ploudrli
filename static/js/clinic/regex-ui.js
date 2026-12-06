@@ -14,7 +14,7 @@
 
 import { surfaceFor } from './tokens.js';
 import { createAdminShellComponents } from './admin-shell.js';
-import { AdminIconAction, useAdminFormDialog } from './admin-list.js';
+import { AdminIconAction, AdminListState, useAdminFormDialog } from './admin-list.js';
 import { confirmDialog } from '../modules/utils/dialogs.js';
 
 const PREVIEW_PATH = '/regex/preview';
@@ -418,7 +418,7 @@ export function createRegexRulesComponent(Vue) {
             t: { type: Function, default: null },
         },
         emits: ['applied'],
-        components: { AdminPageHeader: createAdminShellComponents(Vue).AdminPageHeader, AdminIconAction, RegexRuleFields },
+        components: { AdminPageHeader: createAdminShellComponents(Vue).AdminPageHeader, AdminIconAction, AdminListState, RegexRuleFields },
         setup(props, ctx) {
             const model = createRegexRulesModel(props.client, {
                 get dictationId() { return props.dictationId; },
@@ -527,11 +527,8 @@ export function createRegexRulesComponent(Vue) {
     :role="manageRules ? 'tabpanel' : null" :aria-labelledby="manageRules ? 'clinic-regex-tab-rules' : null" data-testid="regex-panel-rules">
   <div v-if="manageRules && model.state.rulesLoaded" class="cadm-card cadm-card--zones">
     <div class="cadm-card__body cadm-card__body--flush">
-      <div v-if="!listedRules.length" class="cadm-list-state cadm-list-state--block" data-list-state="empty">
-        <i class="cadm-list-state__icon" data-clinic-icon="empty" aria-hidden="true"></i>
-        <p class="cadm-list-state__title">Noch keine Regel</p>
-        <p data-testid="regex-empty">{{ MANAGE_TEXT.empty }}</p>
-      </div>
+      <admin-list-state v-if="!listedRules.length" state="empty" icon="empty" title="Noch keine Regel"
+        data-testid="regex-empty" :text="MANAGE_TEXT.empty"></admin-list-state>
       <ul v-else role="list" class="cadm-rows" data-testid="regex-rule-list">
         <li v-for="(rule, i) in listedRules" :key="rule.key" class="cadm-row">
           <span class="cadm-row__main"><strong>{{ rule.name || model.label('rule') + ' ' + (i + 1) }}</strong>
