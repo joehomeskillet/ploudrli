@@ -245,7 +245,7 @@ npm test
 - `scripts/build_css.sh` downloads the pinned Tailwind CLI, checks its hash and builds `static/css/tailwind.css`.
 - `scripts/clinic_pg_run.sh` runs `tests/clinic` against a throwaway PostgreSQL container (requires Docker).
 - The Windows import agent is tested on Windows with the .NET 10 SDK: `dotnet test apps/windows-import/Speakr.Clinic.ImportAgent.sln`.
-- Known issue: `tests/test_audit_log_coverage.py::test_no_marker_reaches_a_row_or_a_fallback_line` can fail in the parallel run depending on test order; it passes when run on its own.
+- Resolved (NS-15): the parallel flake of `tests/test_audit_log_coverage.py::test_no_marker_reaches_a_row_or_a_fallback_line` came from audit writer backoff using `time.sleep` (ignored `flush`/`_wake`); fixed via `_wake.wait` (`8eaba5911`).
 
 ### Rules
 
