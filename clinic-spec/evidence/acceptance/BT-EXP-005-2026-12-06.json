@@ -1,0 +1,393 @@
+{
+  "run_id": "ACC-BT-EXP-005-20261206T160735Z",
+  "test_id": "BT-EXP-005",
+  "requirement_ids": [
+    "PAR-EXP-005"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "2ddbe548607b6fc5005fcce0d1fa7418221f4a72",
+  "build_hash": {
+    "git_tree": "03a4e443c13fc179d0169fbbc86295c3543762c3",
+    "stylesheet_sha256": "16d4c338d911820726c01d653fc822fef52deb38383a7695ecbd2fef8ce5b5e2"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/browser/test_acc_09_export_integrity.py": "9416474773a581794753b3e9f99e83da7897fa14234f759f2302ea298c3f32c3",
+    "tests/clinic/test_odt_export.py": "21c8f44dbedf011bbafaca3ca5f4b7e7f312965f0e3eee03870d23264a0328ae",
+    "tests/clinic/test_wp_odt_output.py": "90e56f23f48e7f72919ac2f63b40f803aa660b821db1b7a59c57ebf46e66794d",
+    "tests/clinic/test_wp_template_export_api.py": "f502e1ba3847589dca1d993880cf8ab2128aa60de556b8190dd6d9d4d4e6c5f3"
+  },
+  "expected": [
+    "ODT ist mit der vereinbarten Zielanwendung nutzbar.",
+    "Nur ausgewähltes Dokument wird verändert.",
+    "Kompatibilität mit LibreOffice wird erst nach Test behauptet."
+  ],
+  "actual": "Softwareteil bestanden, Laborlücke: Softwareteil (ODT aus Vorlage serverseitig erzeugen und herunterladen, mimetype-first ZIP, Einfügemarke) in pytest/Chromium belegt. Writer im Labor und Steuerung einer laufenden Writer-Instanz (BT-EXP-005) bleiben offen. WG-EXP-005 bleibt open. Softwareteil bestanden, offene Web-Paritätslücke: WG-EXP-005",
+  "lab_gap": "Softwareteil (ODT aus Vorlage serverseitig erzeugen und herunterladen, mimetype-first ZIP, Einfügemarke) in pytest/Chromium belegt. Writer im Labor und Steuerung einer laufenden Writer-Instanz (BT-EXP-005) bleiben offen. WG-EXP-005 bleibt open.",
+  "command": "venv/bin/python -m pytest tests/clinic/test_odt_export.py tests/clinic/test_wp_odt_output.py tests/clinic/test_wp_template_export_api.py tests/clinic/browser/test_acc_09_export_integrity.py::test_bt_exp_005_web_odt_export_leaves_wg_exp_005_and_bt_exp_005_open -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "69 passed in 17.72s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_odt_export::test_zip_structure_mimetype_first_stored_without_extra",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_odt_export::test_content_xml_parses_with_correct_namespaces",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_odt_export::test_manifest_lists_every_entry",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_odt_export::test_each_paragraph_is_one_text_p_and_empty_is_kept",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_odt_export::test_special_characters_are_escaped_not_written_raw",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_odt_export::test_illegal_xml_1_0_characters_are_removed",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_odt_export::test_tab_and_newline_are_not_removed_but_marked_up",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_odt_export::test_space_runs_become_text_s_with_count",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_odt_export::test_two_separate_space_runs_and_single_space_boundary",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_odt_export::test_german_text_round_trips_exactly",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_odt_export::test_title_written_to_meta_xml_escaped",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_odt_export::test_empty_title_omits_dc_title",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_odt_export::test_deterministic_bytes_and_fixed_date_time",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_odt_export::test_empty_paragraph_list_yields_valid_file_with_empty_body",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_odt_export::test_non_str_paragraph_raises_typeerror",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_odt_export::test_non_sequence_paragraphs_raise_module_error",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_odt_export::test_non_str_title_raises_module_error",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_odt_export::test_error_code_is_stable_string",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_odt_output::test_round_trip_unicode_paragraphs_and_formatting",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_odt_output::test_template_parts_other_than_content_are_copied_unchanged",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_odt_output::test_receipt_is_independent_of_the_generator_and_keeps_wg_open",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_odt_output::test_retry_after_failure_is_byte_identical_and_failure_returns_no_bytes",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_odt_output::test_unauthorized_and_stale_callers_get_no_bytes",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_odt_output::test_stale_source_revision_is_refused",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_odt_output::test_template_must_match_the_permitted_hash",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_odt_output::test_archive_traversal_in_template_is_refused",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_odt_output::test_oversized_and_non_odt_packages_are_refused",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_odt_output::test_external_references_dtd_and_active_content_are_refused",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_odt_output::test_internal_anchor_links_in_the_template_are_allowed",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_odt_output::test_insertion_mark_must_be_unique_and_present",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_odt_output::test_style_collision_with_template_is_refused",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_odt_output::test_read_odt_applies_the_same_safety_checks",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_template_export_keeps_the_released_format_and_download_hash[pinned-formatted-docx]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_template_export_keeps_the_released_format_and_download_hash[pinned-formatted-odt]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_template_export_keeps_the_released_format_and_download_hash[pinned-plain-docx]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_template_export_keeps_the_released_format_and_download_hash[pinned-plain-odt]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_template_export_keeps_the_released_format_and_download_hash[legacy-formatted-docx]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_template_export_keeps_the_released_format_and_download_hash[legacy-formatted-odt]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_invalid_bound_format_leaves_no_download_but_plain_export_works[missing-docx]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_invalid_bound_format_leaves_no_download_but_plain_export_works[missing-odt]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_invalid_bound_format_leaves_no_download_but_plain_export_works[mismatch-docx]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_invalid_bound_format_leaves_no_download_but_plain_export_works[mismatch-odt]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_old_formatted_docx_receipt_still_downloads_its_original_bytes[pinned]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_formatted_export_keeps_template_guards[missing-422-TEMPLATE_MARK_ERROR-docx-pinned]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_formatted_export_keeps_template_guards[missing-422-TEMPLATE_MARK_ERROR-odt-pinned]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_formatted_export_keeps_template_guards[multiple-422-TEMPLATE_MARK_ERROR-docx-pinned]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_formatted_export_keeps_template_guards[multiple-422-TEMPLATE_MARK_ERROR-odt-pinned]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_formatted_export_keeps_template_guards[macro-409-TEMPLATE_MACRO-docx-pinned]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_formatted_export_keeps_template_guards[macro-409-TEMPLATE_MACRO-odt-pinned]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_formatted_export_keeps_template_guards[foreign-404-NOT_FOUND-docx-pinned]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_formatted_export_keeps_template_guards[foreign-404-NOT_FOUND-odt-pinned]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_plain_export_without_template_is_unchanged",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_docx_template_can_be_placed_in_an_approved_alias[None-plain]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_docx_template_can_be_placed_in_an_approved_alias[pinned-formatted]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_named_docx_download_keeps_template_identity_in_output_targets",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_docx_inserts_plain_text_at_mark_and_keeps_header_and_footer",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_docx_formatted_mode_inserts_the_same_text_in_bold",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_docx_inserts_at_a_bookmark",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_missing_mark_aborts_with_422_and_stores_no_ready_file",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_ambiguous_mark_aborts_with_422",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_macro_template_is_rejected_with_409",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_foreign_template_is_404",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_unknown_template_is_404",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_template_fields_must_arrive_together[body0]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_template_fields_must_arrive_together[body1]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_odt_inserts_at_the_mark_through_odt_output",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_insert_into_template_refuses_without_appending",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_web_gaps_stay_open",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.browser.test_acc_09_export_integrity::test_bt_exp_005_web_odt_export_leaves_wg_exp_005_and_bt_exp_005_open",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "ff83112cb2236283a2b2a23a099752db67d0da6c7521cbd3bdfe921dc2f12759",
+    "junit_sha256": "4c36d06c0f3261e54a97defa083ccd2401035f55635b009f1520f16ef3415e84"
+  },
+  "started_utc": "2026-12-06T16:07:35.815006+00:00",
+  "finished_utc": "2026-12-06T16:08:00.120623+00:00",
+  "scope": "BT-EXP-005 only, as far as the listed pytest nodes exercise it."
+}

@@ -1,0 +1,48 @@
+{
+  "run_id": "ACC-WB-013-20261206T160800Z",
+  "test_id": "WB-013",
+  "requirement_ids": [
+    "PAR-EXP-004"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "2ddbe548607b6fc5005fcce0d1fa7418221f4a72",
+  "build_hash": {
+    "git_tree": "03a4e443c13fc179d0169fbbc86295c3543762c3",
+    "stylesheet_sha256": "16d4c338d911820726c01d653fc822fef52deb38383a7695ecbd2fef8ce5b5e2"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/browser/test_acc_09_export_integrity.py": "9416474773a581794753b3e9f99e83da7897fa14234f759f2302ea298c3f32c3"
+  },
+  "expected": [
+    "Exportbeleg erfüllt nur Exportteil; WG nicht geschlossen."
+  ],
+  "actual": "Softwareteil bestanden, Laborlücke: BT-EXP-004 bleibt not_run: Word im Labor, Vorlage mit Kopf- und Fusszeile und Einfügen in ein geöffnetes natives Dokument wurden nicht ausgeführt. Der Test belegt nur den serverseitigen DOCX-Export. WG-EXP-004 bleibt open. Softwareteil bestanden, offene Web-Paritätslücke: WG-EXP-004",
+  "lab_gap": "BT-EXP-004 bleibt not_run: Word im Labor, Vorlage mit Kopf- und Fusszeile und Einfügen in ein geöffnetes natives Dokument wurden nicht ausgeführt. Der Test belegt nur den serverseitigen DOCX-Export. WG-EXP-004 bleibt open.",
+  "command": "venv/bin/python -m pytest tests/clinic/browser/test_acc_09_export_integrity.py::test_wb_013_docx_export_evidence_leaves_wg_exp_004_and_bt_exp_004_open -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "1 passed in 10.13s",
+    "testcases": [
+      {
+        "test": "tests.clinic.browser.test_acc_09_export_integrity::test_wb_013_docx_export_evidence_leaves_wg_exp_004_and_bt_exp_004_open",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "081f65d3d67bcfa8384eb7a476c38edf274dfc02438d11db9f665fd7be1dee24",
+    "junit_sha256": "d40fdc504126535439021002655660df8b0d0af9475df4faadd8b46c82bf0b90"
+  },
+  "started_utc": "2026-12-06T16:08:00.122095+00:00",
+  "finished_utc": "2026-12-06T16:08:15.969996+00:00",
+  "scope": "WB-013 only, as far as the listed pytest nodes exercise it."
+}

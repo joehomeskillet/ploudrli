@@ -1,0 +1,287 @@
+{
+  "run_id": "ACC-BT-EXP-004-20261206T160712Z",
+  "test_id": "BT-EXP-004",
+  "requirement_ids": [
+    "PAR-EXP-004"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "2ddbe548607b6fc5005fcce0d1fa7418221f4a72",
+  "build_hash": {
+    "git_tree": "03a4e443c13fc179d0169fbbc86295c3543762c3",
+    "stylesheet_sha256": "16d4c338d911820726c01d653fc822fef52deb38383a7695ecbd2fef8ce5b5e2"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/browser/test_acc_09_export_integrity.py": "9416474773a581794753b3e9f99e83da7897fa14234f759f2302ea298c3f32c3",
+    "tests/clinic/test_wp_docx_bookmarks.py": "74580048d7dabcad2c256ea5204d93c3d646c18f2f65a984eb8aab890be05426",
+    "tests/clinic/test_wp_template_export_api.py": "f502e1ba3847589dca1d993880cf8ab2128aa60de556b8190dd6d9d4d4e6c5f3"
+  },
+  "expected": [
+    "Text erscheint am gewählten Ziel; Kopf-/Fusszeile bleiben erhalten.",
+    "Mehrdeutige Zielauswahl wird aufgelöst.",
+    "Fehlendes geöffnetes Dokument erzeugt einen nachvollziehbaren Fehler."
+  ],
+  "actual": "Softwareteil bestanden, Laborlücke: Softwareteil (DOCX aus Vorlage/Textmarken serverseitig erzeugen und herunterladen, Header/Fusszeile erhalten, fehlende/mehrdeutige Marke 422) in pytest belegt. Word im Labor, Einfügen in ein geöffnetes natives Dokument und Zielwahl unter mehreren offenen Dokumenten (BT-EXP-004) bleiben offen. WG-EXP-004 bleibt open. Softwareteil bestanden, offene Web-Paritätslücke: WG-EXP-004",
+  "lab_gap": "Softwareteil (DOCX aus Vorlage/Textmarken serverseitig erzeugen und herunterladen, Header/Fusszeile erhalten, fehlende/mehrdeutige Marke 422) in pytest belegt. Word im Labor, Einfügen in ein geöffnetes natives Dokument und Zielwahl unter mehreren offenen Dokumenten (BT-EXP-004) bleiben offen. WG-EXP-004 bleibt open.",
+  "command": "venv/bin/python -m pytest tests/clinic/test_wp_docx_bookmarks.py tests/clinic/test_wp_template_export_api.py tests/clinic/browser/test_acc_09_export_integrity.py::test_wb_013_docx_export_evidence_leaves_wg_exp_004_and_bt_exp_004_open -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "48 passed in 16.04s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_wp_docx_bookmarks::test_template_versions_are_defined",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_docx_bookmarks::test_template_version_v1_has_no_bookmarks",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_docx_bookmarks::test_template_version_v2_bookmarks",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_docx_bookmarks::test_template_version_v3_bookmarks",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_docx_bookmarks::test_render_v2_no_validation",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_docx_bookmarks::test_render_v3_no_validation",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_docx_bookmarks::test_render_v2_with_validation_requires_bookmarks",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_docx_bookmarks::test_render_v3_with_validation_requires_bookmarks",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_docx_bookmarks::test_apply_v3_adds_footer",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_docx_bookmarks::test_template_error_is_value_error",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_docx_bookmarks::test_insert_formats_pinned_runs_at_the_bookmark",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_template_export_keeps_the_released_format_and_download_hash[pinned-formatted-docx]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_template_export_keeps_the_released_format_and_download_hash[pinned-formatted-odt]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_template_export_keeps_the_released_format_and_download_hash[pinned-plain-docx]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_template_export_keeps_the_released_format_and_download_hash[pinned-plain-odt]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_template_export_keeps_the_released_format_and_download_hash[legacy-formatted-docx]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_template_export_keeps_the_released_format_and_download_hash[legacy-formatted-odt]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_invalid_bound_format_leaves_no_download_but_plain_export_works[missing-docx]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_invalid_bound_format_leaves_no_download_but_plain_export_works[missing-odt]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_invalid_bound_format_leaves_no_download_but_plain_export_works[mismatch-docx]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_invalid_bound_format_leaves_no_download_but_plain_export_works[mismatch-odt]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_old_formatted_docx_receipt_still_downloads_its_original_bytes[pinned]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_formatted_export_keeps_template_guards[missing-422-TEMPLATE_MARK_ERROR-docx-pinned]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_formatted_export_keeps_template_guards[missing-422-TEMPLATE_MARK_ERROR-odt-pinned]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_formatted_export_keeps_template_guards[multiple-422-TEMPLATE_MARK_ERROR-docx-pinned]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_formatted_export_keeps_template_guards[multiple-422-TEMPLATE_MARK_ERROR-odt-pinned]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_formatted_export_keeps_template_guards[macro-409-TEMPLATE_MACRO-docx-pinned]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_formatted_export_keeps_template_guards[macro-409-TEMPLATE_MACRO-odt-pinned]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_formatted_export_keeps_template_guards[foreign-404-NOT_FOUND-docx-pinned]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_formatted_export_keeps_template_guards[foreign-404-NOT_FOUND-odt-pinned]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_plain_export_without_template_is_unchanged",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_docx_template_can_be_placed_in_an_approved_alias[None-plain]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_docx_template_can_be_placed_in_an_approved_alias[pinned-formatted]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_named_docx_download_keeps_template_identity_in_output_targets",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_docx_inserts_plain_text_at_mark_and_keeps_header_and_footer",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_docx_formatted_mode_inserts_the_same_text_in_bold",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_docx_inserts_at_a_bookmark",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_missing_mark_aborts_with_422_and_stores_no_ready_file",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_ambiguous_mark_aborts_with_422",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_macro_template_is_rejected_with_409",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_foreign_template_is_404",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_unknown_template_is_404",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_template_fields_must_arrive_together[body0]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_template_fields_must_arrive_together[body1]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_odt_inserts_at_the_mark_through_odt_output",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_insert_into_template_refuses_without_appending",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_template_export_api::test_web_gaps_stay_open",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.browser.test_acc_09_export_integrity::test_wb_013_docx_export_evidence_leaves_wg_exp_004_and_bt_exp_004_open",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "4aff413479a19b235514bae006604c3bd9356649bc2699d2c5ab291b6fdbc031",
+    "junit_sha256": "b1b118ec92db3d1a602b4598bfc8dd2e12ea32132c0bddd6e04b154ab8dd101a"
+  },
+  "started_utc": "2026-12-06T16:07:12.652710+00:00",
+  "finished_utc": "2026-12-06T16:07:35.809514+00:00",
+  "scope": "BT-EXP-004 only, as far as the listed pytest nodes exercise it."
+}

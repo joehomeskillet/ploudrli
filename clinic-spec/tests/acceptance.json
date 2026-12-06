@@ -6401,7 +6401,9 @@
       "target_status": "not_run",
       "reference_status": "not_run",
       "comparison_status": "not_run",
-      "evidence": [],
+      "evidence": [
+        "evidence/acceptance/BT-EXP-004-2026-12-06.json"
+      ],
       "web_feasibility": "strict_web_conflict",
       "original_oracle_not_replaced": true
     },
@@ -6454,7 +6456,9 @@
       "target_status": "not_run",
       "reference_status": "not_run",
       "comparison_status": "not_run",
-      "evidence": [],
+      "evidence": [
+        "evidence/acceptance/BT-EXP-005-2026-12-06.json"
+      ],
       "web_feasibility": "strict_web_conflict",
       "original_oracle_not_replaced": true
     },
@@ -8324,7 +8328,8 @@
       "status": "not_run",
       "evidence": [
         "evidence/acceptance/WB-013-2026-12-04.json",
-        "evidence/acceptance/WB-013-2026-12-05.json"
+        "evidence/acceptance/WB-013-2026-12-05.json",
+        "evidence/acceptance/WB-013-2026-12-06.json"
       ],
       "source_catalog": "V4-web architecture tests",
       "replaces_original_BT": false
