@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createCorrectionViewController } from '../../../static/js/clinic/compose-correction.js';
-import { useCorrectionWaveform } from '../../../static/js/clinic/correction-waveform-ui.js';
+import {
+    formatRecognitionMarkText, LABELS, useCorrectionWaveform,
+} from '../../../static/js/clinic/correction-waveform-ui.js';
 
 const TEXT = 'text-1';
 const AUDIO = 'audio-1';
@@ -36,6 +38,22 @@ describe('sourced recognition marks', () => {
             ['uncertain', 'uncertain', null], ['command', 'command', null], ['unrecognized', 'unrecognized', null],
             ['recognition', 'recognition', 0], ['unknown-confidence', 'recognition', null],
         ]);
+        // Missing confidence is labelled unknown; measured 0 stays a known value. Source provenance is visible.
+        for (const span of wave.uncertainSpans.value) {
+            expect(span.text).toContain(`${LABELS.source}: ${span.kind === 'command' ? 'Sprachbefehl' : 'Andere Quelle'}`);
+            expect(span.text).not.toContain('synthetic-fixture');
+            if (span.confidence === null) expect(span.text).toContain(LABELS.unknownConfidence);
+            else expect(span.text).not.toContain(LABELS.unknownConfidence);
+        }
+        expect(formatRecognitionMarkText('uncertain', 0.4, 600, 1600, 'fixture:1'))
+            .toBe('Unsicher erkannt (0,6–1,6 s) · Herkunft: Andere Quelle');
+        expect(formatRecognitionMarkText('command', null, 5200, 6000, 'fixture:1'))
+            .toBe('Befehl erkannt · Sicherheit unbekannt (5,2–6 s) · Herkunft: Sprachbefehl');
+        // Plain words only; the raw reference never appears in the visible text.
+        expect(formatRecognitionMarkText('uncertain', 0.4, 0, 1000, 'fixture-asr:1/seg/0')).toContain('Herkunft: Spracherkennung');
+        expect(formatRecognitionMarkText('uncertain', 0.4, 0, 1000, 'model-x/word/probability')).toContain('Herkunft: Spracherkennung');
+        expect(formatRecognitionMarkText('recognition', 0.9, 0, 1000, 'manual:user')).toContain('Herkunft: Von Hand gesetzt');
+        expect(formatRecognitionMarkText('uncertain', 0.4, 0, 1000, 'abc-123')).not.toContain('abc-123');
         for (const span of wave.uncertainSpans.value) expect(await wave.seekToSpan(span)).toEqual({ ok: true });
         expect(playRange).toHaveBeenCalledTimes(5);
         expect(playRange).toHaveBeenCalledWith(0.5, 0.825);
