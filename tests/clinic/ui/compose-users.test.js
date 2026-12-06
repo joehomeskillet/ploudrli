@@ -259,6 +259,7 @@ describe('source rules', () => {
         expect(text).toContain("from './accounts-ui.js'");
         expect(text).toContain("from './pools-ui.js'");
         expect(text).toContain("from './grants-ui.js'");
+        expect(text).toContain('embedded: true');
         expect(text).toContain("from './tokens.js'");
         expect(text).not.toMatch(/localStorage|sessionStorage|indexedDB/);
         expect(text).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);

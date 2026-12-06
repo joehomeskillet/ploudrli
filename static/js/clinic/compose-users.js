@@ -266,7 +266,7 @@ export const UsersView = {
             const key = userId + ':' + canEdit;
             if (!grantsCache[key]) {
                 grantsCache[key] = Vue.markRaw(createGrantsComponent(Vue, props.client, {
-                    userId, canEdit, adminClient: props.adminClient || null,
+                    userId, canEdit, adminClient: props.adminClient || null, embedded: true,
                 }));
             }
             return grantsCache[key];

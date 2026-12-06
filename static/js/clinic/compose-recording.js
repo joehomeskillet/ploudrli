@@ -32,7 +32,8 @@ import { dispatchBinding, scopedKeyEvent, useKeyBindings } from './key-bindings-
 import { createHandmicView } from './handmic-webhid.js';
 import { DictationProtectionComponent } from './dictation-protection-ui.js';
 import {
-    BACKGROUND_TRANSCRIPTION_HINT, createRecorderPhases, formatRecordingDuration, hasUploadReceipt, isTitleEditable,
+    BACKGROUND_TRANSCRIPTION_HINT, SAVING_LABEL, TEXT_PENDING_LABEL, UPLOADING_LABEL,
+    createRecorderPhases, formatRecordingDuration, hasUploadReceipt, isTitleEditable,
     LABELS, receiptDictationId, UPLOAD_PROGRESS,
 } from './recorder-phases-ui.js';
 import { createRecordLevelController, RECORD_LEVEL_TEMPLATE } from './record-level-ui.js';
@@ -120,8 +121,8 @@ export const TEXT = Object.freeze({
     localDenied: 'Dateien auf diesem Gerät zu speichern oder hier zu öffnen ist nicht freigegeben.',
     upload: LABELS.send,
     uploading: LABELS.sending,
-    sendingBytes: 'Wird gesendet …',
-    awaitingReceipt: 'Empfang wird bestätigt …',
+    sendingBytes: UPLOADING_LABEL,
+    awaitingReceipt: SAVING_LABEL,
     slowUpload: 'Die Verbindung ist langsam. Es geht weiter – Sie müssen nichts tun.',
     recordingControls: 'Aufnahmesteuerung',
     pairHandmic: 'Handmikrofon koppeln',
@@ -1437,7 +1438,7 @@ export function createRecordingViewController(options) {
         if (routing && !created() && !recorderBusy()) return TEXT[routing];
         if (privateTake() && s.phase === 'sent') return 'Aufnahme gespeichert.';
         if (s.phase === 'sent') return TEXT.sent;
-        if ((opts.oneButton || privateTake()) && s.phase === 'sending') return 'Aufnahme wird gespeichert.';
+        if ((opts.oneButton || privateTake()) && s.phase === 'sending') return SAVING_LABEL;
         return machine.announcement();
     }
 
@@ -1546,12 +1547,20 @@ export function createRecordingViewController(options) {
                 : asrStatus === 'SUCCEEDED' ? 'Text erstellt'
                 : asrStatus === 'NO_SPEECH' ? 'Keine Sprache erkannt'
                 : asrStatus === 'FAILED' ? 'Text konnte nicht erstellt werden · Aufnahme gespeichert'
-                : textPending ? 'Text wird erstellt' : '',
+                : textPending ? TEXT_PENDING_LABEL : '',
             noSpeech: asrStatus === 'NO_SPEECH',
             textPending,
             mobileDestination: secretariat ? `${SENDS_TO_SECRETARIAT} ${secretariat.label}`
                 : !starting && !s.recordingType && routing ? '' : NO_SECRETARIAT,
-            saveStatus: phase() === 'sending' ? 'Wird gespeichert …' : '',
+            saveStatus: phase() === 'sending' ? SAVING_LABEL : '',
+            /** Post-capture wait on the phone: uploading → saving/confirming → text. */
+            waitKind: (() => {
+                if (phase() !== 'sending') return null;
+                const upload = transfer();
+                if (upload?.started && !upload.awaitingReceipt) return 'uploading';
+                if (upload?.awaitingReceipt) return 'confirming';
+                return 'saving';
+            })(),
             mobileCompletion: saveConfirmed && mobileDelivery !== null,
             mobileStatus: deliveryStatus,
             mobileSendDefault: Boolean(phone() && resumedDraftId && canConfirm() && sendPreview.default_version > 0),
@@ -1922,8 +1931,13 @@ const RECORDER_REVIEW = `
       {{ m.savedRouting }}
     </p>
     <p v-if="m.phase === 'submitted' && m.confirmedTarget" data-testid="saved-destination">Versandziel: {{ m.destinationName || secretariatName(m.confirmedTarget) }}</p>
-    <p v-if="m.savedText" :class="{ 'text-base': m.noSpeech }" role="status" data-testid="saved-text">{{ m.savedText }}</p>
-    <p v-if="m.textPending" class="hint">${BACKGROUND_TRANSCRIPTION_HINT}</p>
+    <p v-if="m.textPending" class="clinic-ki-wait" role="status" aria-live="polite" data-testid="saved-text">
+      <i class="cl-spin" data-clinic-icon="loading" aria-hidden="true"></i>
+      <span class="clinic-ki-wait__text">{{ m.savedText || '${TEXT_PENDING_LABEL}' }}
+        <span class="clinic-ki-wait__hint">${BACKGROUND_TRANSCRIPTION_HINT}</span>
+      </span>
+    </p>
+    <p v-else-if="m.savedText" :class="{ 'text-base': m.noSpeech }" role="status" data-testid="saved-text">{{ m.savedText }}</p>
     <p v-if="reviewDuration" data-testid="receipt-duration">Aufnahmedauer {{ reviewDuration }}</p>
     <p v-if="recorderOnly && m.privateTake">Sie finden die Aufnahme am Computer unter «Aufnahmen».</p>
     <p v-else-if="recorderOnly && m.phase === 'submitted'">Sie finden den Bericht am Computer unter «Aufnahmen».</p>
@@ -1937,7 +1951,6 @@ const RECORDER_REVIEW = `
     <div v-if="recorderOnly || !m.privateTake" class="recorder-complete-actions">
       <button type="button" class="button recorder-primary" data-testid="another" :disabled="!m.canStartAnother" @click="c.another()">{{ c.text.another }}</button>
     </div>
-    <div class="recorder-complete-progress" aria-hidden="true"></div>
     <button v-if="!recorderOnly" type="button" class="button quiet" data-testid="open-created" @click="c.openCreated()">Aufnahme öffnen</button>
   </div>
   <template v-else>
@@ -1949,8 +1962,12 @@ const RECORDER_REVIEW = `
              @durationchange="c.machine.syncPlayback()" @seeked="finishDurationProbe" @play="c.machine.syncPlayback()"
              @pause="c.machine.syncPlayback()" @ended="c.machine.syncPlayback()" @error="c.machine.playbackFailed()"></audio>
       <p v-if="reviewMediaNotice" role="status">{{ reviewMediaNotice }}</p>
-      <p v-if="m.authorized && m.saveStatus" role="status" data-testid="save-status">{{ m.saveStatus }}</p>
-      <p v-if="reviewStatus" role="status" data-testid="status">{{ reviewStatus + (m.uploadPercent === null ? '' : ' ' + m.uploadPercent + ' %') }}</p>
+      <p v-if="recorderWait" class="clinic-ki-wait clinic-ki-wait--recorder" role="status" aria-live="polite"
+         :data-testid="recorderWait.testId">
+        <i class="cl-spin" data-clinic-icon="loading" aria-hidden="true"></i>
+        <span class="clinic-ki-wait__text">{{ recorderWait.text }}</span>
+      </p>
+      <p v-else-if="reviewStatus" role="status" data-testid="status">{{ reviewStatus }}</p>
       <p v-if="m.slowUpload" role="status" data-testid="upload-slow">{{ m.slowUpload }}</p>
       <details v-if="m.authorized && (reviewAudio || m.handmic.available || m.canOpenLocal || m.canSaveLocal)" class="recorder-settings recorder-review-details">
         <summary class="button">Weitere Einstellungen</summary>
@@ -2042,8 +2059,8 @@ export const RECORDING_TEMPLATE = `
                     <svg width="28" height="28" :data-clinic-icon="purposeIcons[type.id]" aria-hidden="true" focusable="false"></svg>
                     <span lang="de" class="recorder-purpose-label">{{ type.label }}</span>
                     <small class="recorder-routing">
-                      <template v-if="type.id === 'bericht'">${ENVELOPE_ICON} <span class="recorder-routing-text">{{ recorderOnly ? 'geht ans Sekretariat' : 'Ans Sekretariat' }}</span></template>
-                      <template v-else>${LOCK_ICON} <span class="recorder-routing-text">Nur für mich · wird nicht gesendet</span></template>
+                      <template v-if="type.id === 'bericht'"><span class="recorder-routing-text">${ENVELOPE_ICON} {{ recorderOnly ? 'geht ans Sekretariat' : 'Ans Sekretariat' }}</span></template>
+                      <template v-else><span class="recorder-routing-text">${LOCK_ICON} Nur für mich</span></template>
                     </small>
                   </span>
                 </label>
@@ -2063,7 +2080,7 @@ export const RECORDING_TEMPLATE = `
               <p id="crv-recognition-hint">Die Spracherkennung läuft auf dem Klinikserver.</p>
             </fieldset>
             <p id="crv-start-destination" class="recorder-start-destination" aria-live="polite">
-              <template v-if="chosenType !== 'bericht'">${LOCK_ICON} Nur für mich · wird nicht gesendet</template>
+              <template v-if="chosenType !== 'bericht'">${LOCK_ICON} Nur für mich</template>
               <template v-else>{{ secretariatName(m.mobileDestination) }}</template>
             </p>
             <button type="button" class="button recorder-primary recorder-start" data-testid="rec-begin"
@@ -2220,7 +2237,12 @@ export const RECORDING_TEMPLATE = `
       <div v-if="m.privateSaved && m.created" data-testid="created" style="display: grid; justify-items: center; gap: var(--ui-space-2)">
         <span class="sr-only" data-testid="created-id">{{ m.created.dictationId }}</span>
         <p role="status" data-testid="private-saved" style="margin: 0; font-size: 1.25rem; font-weight: 650">{{ c.text.privateSaved }}</p>
-        <p v-if="m.textPending" class="hint">${BACKGROUND_TRANSCRIPTION_HINT}</p>
+        <p v-if="m.textPending" class="clinic-ki-wait" role="status" aria-live="polite" data-testid="saved-text">
+          <i class="cl-spin" data-clinic-icon="loading" aria-hidden="true"></i>
+          <span class="clinic-ki-wait__text">{{ m.savedText || '${TEXT_PENDING_LABEL}' }}
+            <span class="clinic-ki-wait__hint">${BACKGROUND_TRANSCRIPTION_HINT}</span>
+          </span>
+        </p>
         <button v-if="!recorderOnly" type="button" class="button quiet" style="${TOUCH}" data-testid="open-created" @click="c.openCreated()">Aufnahme öffnen</button>
         <button v-if="!recorderOnly" type="button" class="button" style="${TOUCH}" data-testid="another" @click="c.another()">{{ c.text.another }}</button>
       </div>
@@ -2472,10 +2494,27 @@ export const RecordingView = {
             || m.value.capturePhase === 'sent' || m.value.phase === 'submitted' || m.value.privateSaved));
         const canRetake = V.computed(() => m.value.authorized && (m.value.created ? m.value.canLeaveReview
             : ['review', 'failed'].includes(m.value.capturePhase)));
+        const recorderWait = V.computed(() => {
+            if (reviewComplete.value || !m.value.authorized) return null;
+            const { waitKind, uploadPercent } = m.value;
+            if (waitKind === 'uploading') {
+                const text = uploadPercent === null
+                    ? UPLOADING_LABEL
+                    : `${UPLOADING_LABEL} ${uploadPercent} %`;
+                return { text, testId: 'status' };
+            }
+            if (waitKind === 'confirming') {
+                return { text: SAVING_LABEL, testId: 'status' };
+            }
+            if (waitKind === 'saving') {
+                return { text: SAVING_LABEL, testId: 'save-status' };
+            }
+            return null;
+        });
         const reviewStatus = V.computed(() => {
             const { message, capturePhase, created, draft, privateTake, phase, routing, retryingTake, sendPreview, targetLabel } = m.value;
-            if (retryingTake || message === TEXT.sent || message === TEXT.takeSendUnconfirmed
-                || (capturePhase === 'sending' && message !== TEXT.sendingBytes && message !== TEXT.awaitingReceipt)) return '';
+            if (recorderWait.value || retryingTake || message === TEXT.sent || message === TEXT.takeSendUnconfirmed
+                || capturePhase === 'sending') return '';
             if (message) return message;
             if (routing && !privateTake) return TEXT[routing];
             if (created && draft?.fields && !draft.canSend && phase !== 'notDraft') return 'Sie können diesen Entwurf nicht senden.';
@@ -2722,7 +2761,7 @@ export const RecordingView = {
             Protection, protection, protecting,
             selectedType, chosenType, preparingRecording, purposeTypes, purposeIcons: RECORDING_TYPE_ICON_KEYS,
             recorderScreen, recorderTitle, captureReady, chooseType: c.selectRecordingType, beginRecording, openFileMode, routingHint, status,
-            postCapture, reviewComplete, reviewStatus, reviewDuration, reviewAudio, reviewMediaNotice, canRetake,
+            postCapture, reviewComplete, recorderWait, reviewStatus, reviewDuration, reviewAudio, reviewMediaNotice, canRetake,
             captureFormat,
             editingDraft, audioEditButton, openAudioEdits, closeAudioEdits,
             reviewSource,
@@ -2846,15 +2885,19 @@ export const ReportSend = {
     ${CHECK_ICON}
     <h2 id="ccv-report-sent" ref="completion" tabindex="-1">Aufnahme gespeichert</h2>
     <p role="status" data-testid="saved-routing">{{ m.savedRouting }}</p>
-    <p v-if="m.savedText" role="status" data-testid="saved-text">{{ m.savedText }}</p>
-    <p v-if="m.textPending" class="hint">${BACKGROUND_TRANSCRIPTION_HINT}</p>
+    <p v-if="m.textPending" class="clinic-ki-wait" role="status" aria-live="polite" data-testid="saved-text">
+      <i class="cl-spin" data-clinic-icon="loading" aria-hidden="true"></i>
+      <span class="clinic-ki-wait__text">{{ m.savedText || '${TEXT_PENDING_LABEL}' }}
+        <span class="clinic-ki-wait__hint">${BACKGROUND_TRANSCRIPTION_HINT}</span>
+      </span>
+    </p>
+    <p v-else-if="m.savedText" role="status" data-testid="saved-text">{{ m.savedText }}</p>
     <p v-if="m.confirmedTarget">{{ m.destinationName || secretariatName(m.confirmedTarget) }}</p>
     <p v-if="m.duration">Dauer {{ m.duration }}</p>
     <div class="recorder-complete-actions">
       <button type="button" class="button primary" @click="$emit('again')">${TEXT.another}</button>
       <button type="button" class="button quiet" @click="$emit('overview')">Zur Übersicht</button>
     </div>
-    <div class="recorder-complete-progress" aria-hidden="true"></div>
   </div>
   <template v-else-if="!m.privateTake && m.authorized">
   <section class="recorder-destination" aria-label="Versandziel und Zugriff">
@@ -2913,7 +2956,11 @@ export const ReportSend = {
     <template v-if="m.saveConfirmed">
       <p>Aufnahme gespeichert</p>
       <p role="status" data-testid="saved-routing">{{ m.savedRouting }}</p>
-      <p v-if="m.savedText" role="status" data-testid="saved-text">{{ m.savedText }}</p>
+      <p v-if="m.textPending" class="clinic-ki-wait" role="status" aria-live="polite" data-testid="saved-text">
+        <i class="cl-spin" data-clinic-icon="loading" aria-hidden="true"></i>
+        <span class="clinic-ki-wait__text">{{ m.savedText || '${TEXT_PENDING_LABEL}' }}</span>
+      </p>
+      <p v-else-if="m.savedText" role="status" data-testid="saved-text">{{ m.savedText }}</p>
     </template>
     <div class="actions">
       <button v-if="m.draft?.canSend" type="button" class="button primary" data-testid="confirm-send"

@@ -21,7 +21,7 @@ Diese Entscheide ersetzen abweichende Empfehlungen. Die Abschnitte unten sind en
 
 PAR-IMP-009 nennt «Aufnahmeverschlüsselung» und «PIN/Sperrregeln». Die PIN-Teilklausel (OQ-4) und die Aufnahmeverschlüsselung (OQ-5) werden nicht umgesetzt. Beide sind in [owner-scope-deviations.json](owner-scope-deviations.json) eingetragen (OSD-OQ-4, OSD-OQ-5). WG-IMP-009 und WG-IMP-010 bleiben `open`.
 
-**Noch nicht nachgeführt zu OQ-5.** Stellen weiter unten, die Aufnahmeverschlüsselung, das Verschlüsselungskennwort oder `clinic_device_secret` planen, sind überholt. Der Entscheid in dieser Tabelle geht vor. Diese Teile werden nicht gebaut.
+**Nachgeführt zu OQ-5 (NS-14).** Aufnahmeverschlüsselung, Verschlüsselungskennwort und Tabelle `clinic_device_secret` entfallen. Der Entscheid in dieser Tabelle geht vor. Diese Teile werden nicht gebaut.
 
 **Auslöser.** Owner-Entscheide vom 4. Dezember 2026, 17:26 Uhr (Register `.claude/state/acc-evidence/OWNER_QUESTIONS.json`):
 
@@ -42,7 +42,7 @@ Eine Administratorin oder ein Administrator pflegt die Philips-Diktiergeräte in
 
 1. Ploudrli kennt jedes Gerät (Modell, Seriennummer, Gerätesoftware, zuletzt gesehen an welchem Arbeitsplatz).
 2. Jedes Gerät ist einer Person zugeordnet (persönliches Gerät) oder als geteiltes Gerät mehreren Personen.
-3. Für jedes Gerät gibt es eine **Vorgabe** (Soll): Autorenliste, Aufnahmen verschlüsseln, Energiesparen, vorgesehene Gerätesoftware.
+3. Für jedes Gerät gibt es eine **Vorgabe** (Soll): Autorenliste, Energiesparen, vorgesehene Gerätesoftware. Aufnahmen verschlüsseln nie (OQ-5).
 4. Der Windows-Client meldet den **Ist-Zustand**, sobald das Gerät an einem Südhang-Arbeitsplatz angeschlossen ist.
 5. Weicht der Ist-Zustand ab, überträgt der Client die Vorgabe beim Anschliessen automatisch und meldet das Ergebnis zurück. Die Gerätesoftware wird nie automatisch aktualisiert, sondern nur auf Knopfdruck, mit freigegebenem Paket und nach festen Sicherungen.
 
@@ -51,7 +51,7 @@ Eine Administratorin oder ein Administrator pflegt die Philips-Diktiergeräte in
 - Geräte, Zuordnungen, Vorgaben, Ist-Berichte, Aufträge und Gerätesoftware-Pakete speichern.
 - Aufträge typisiert erzeugen, signieren, zustellen und quittieren. Jeder Schritt wird auditiert.
 - Abweichungen zwischen Vorgabe und Ist anzeigen.
-- Das Verschlüsselungskennwort nur verschlüsselt speichern. Die Oberfläche zeigt es nie wieder an.
+- Kein Verschlüsselungskennwort speichern oder anzeigen (OQ-5: Aufnahmeverschlüsselung nie).
 - Die Gerätezuordnung mit der bestehenden Autorenzuordnung beim Import abgleichen (`ClinicImportSourceConfig.target_author_user_id`, `src/clinic/import_source_config.py:46`). Eine Zuordnung gibt keine zusätzlichen Diktatrechte (DM-09).
 
 ### 1.3 Was der Windows-Client tut
@@ -125,7 +125,7 @@ Im Projekt selbst ([sources/dns-functional](../sources/dns-functional)) gibt es 
    | **C – Herstellerwerkzeug, Ploudrli zeigt Soll/Ist** | Die IT pflegt die Geräte mit dem Herstellerwerkzeug (zum Beispiel Remote Device Manager, bis 10 Geräte kostenlos). Ploudrli speichert Vorgabe und Zuordnung, zeigt Ist und Abweichungen. | Keine. | **Rückfallweg.** Erfüllt «übernehmen, wenn möglich» nur teilweise. WG-IMP-009/010 bleiben offen. |
 
 2. **Gerätemodell entscheidet.** Die aktuellen Herstellerprodukte nennen nur die PocketMemo-8000-Serie (DPM8000 bis DPM8900) sowie SpeechAir und SpeechMike. Die LFH9600-Familie hat seit März 2013 keine neue Gerätesoftware. Falls die Klinik LFH9600 oder LFH9620 einsetzt, ist offen, ob ein aktuelles Herstellerwerkzeug sie noch konfigurieren kann. Das Labor klärt zuerst das Modell ([L1](#laborplan)).
-3. **Verschlüsselung braucht den Schlüssel am Server.** Schaltet Ploudrli die Aufnahmeverschlüsselung ein, muss der Server jede verschlüsselte Aufnahme entschlüsseln können. Sonst sind importierte Aufnahmen unbrauchbar. `dss-codec` unterstützt verschlüsselte Eingaben laut Projekt; das ist für Philips-Dateien nicht belegt ([18_Web_Quellen.md](../docs/18_Web_Quellen.md)). Verschlüsselung bleibt deshalb bis zum Labornachweis ([L8](#laborplan)) aus.
+3. **Aufnahmeverschlüsselung nie (OQ-5).** Ploudrli schaltet sie nicht ein, speichert kein Kennwort und baut keine Entschlüsselung für Geräteaufnahmen. L8 entfällt. Ein eingeschaltetes Kennwort am Gerät wäre ein Labor- oder Herstellerzustand ausserhalb von Ploudrli.
 4. **Gerätesoftware ist eine Einbahnstrasse.** Keine Herstellerseite nennt eine Rückstufung. Ploudrli verspricht deshalb keinen Rückweg für die Gerätesoftware, nur für die Einstellungen.
 5. **Webweg bleibt ausgeschlossen.** WebHID-Schreibberichte an Pocket-Memo-Geräte bleiben verboten (kein Herstellervertrag, [12_Webclient_und_Importagent.md](../docs/12_Webclient_und_Importagent.md) «Browserhardware»).
 
@@ -153,7 +153,7 @@ Im Projekt selbst ([sources/dns-functional](../sources/dns-functional)) gibt es 
 
 | Nr. | Frage |
 |---|---|
-| HQ-1 | Deckt LFH7445 oder LFH7440 das Lesen und Schreiben von Autorenliste, Aufnahmeverschlüsselung und Energiesparen sowie das Aktualisieren der Gerätesoftware ab? Für welche Modelle, auch LFH9600/9620? |
+| HQ-1 | Deckt LFH7445 oder LFH7440 das Lesen und Schreiben von Autorenliste und Energiesparen sowie das Aktualisieren der Gerätesoftware ab? Für welche Modelle, auch LFH9600/9620? Aufnahmeverschlüsselung fragt Ploudrli nicht ab (OQ-5). |
 | HQ-2 | Lizenzbedingungen: Einsatz in einer klinikeigenen Software, Verteilung im eigenen Installer auf rund N Arbeitsplätze, Laufzeitlizenzen je Arbeitsplatz, Kombination mit AGPL-Code, Kosten. |
 | HQ-3 | Gibt es eine dokumentierte, für Drittsoftware freigegebene Dateischnittstelle auf dem Gerät (Konfigurations- oder Listendateien, Ablage einer Gerätesoftware-Datei)? |
 | HQ-4 | Gerätesoftware: Ist eine Rückstufung möglich? Bleiben Einstellungen und Aufnahmen erhalten? Gibt es veröffentlichte Prüfsummen? Unter welcher Lizenz darf die Datei gespeichert und verteilt werden? |
@@ -184,15 +184,15 @@ Neue Tabellen in einem neuen Modul `src/clinic/device_management.py`, angelegt w
 | `clinic_device` | Physisches Gerät | `id`, `device_type` (normalisiert wie `firmware_catalog.normalize_device_type`), `serial` (vom Gerät gemeldet), `label` (zum Beispiel «Gerät 07»), `status` (`active`, `retired`, `lost`), `profile_id`, `import_root_id` (Verknüpfung zur Importquelle, optional), `first_seen_at`, `last_seen_at`, `last_station_id`; eindeutig (`device_type`, `serial`) |
 | `clinic_device_assignment` | Zuordnung Gerät–Person mit Verlauf | `device_id`, `user_id`, `kind` (`personal`, `shared`), `valid_from`, `valid_to`, `created_by`; beendet statt gelöscht |
 | `clinic_device_profile` | Vorgabe je Modell | `id`, `name`, `device_type`, `settings` (JSON nach geschlossenem Schema), `revision`, `updated_by`, `updated_at` |
-| `clinic_device_secret` | Verschlüsselungskennwort | `device_id`, `kind` (`encryption`), `ciphertext` (MultiFernet mit Schlüsseldatei wie `opencloud_connection.py:35`, eigene Variable `PLOUDRLI_DEVICE_SECRET_KEY_FILE`), `revision`, `set_by`, `set_at`. Nie über eine Leseroute ausgegeben. |
-| `clinic_device_state` | Ist-Bericht (auch Sicherung vor jeder Änderung) | `id`, `device_id`, `station_id`, `reported_at`, `firmware_version`, `settings` (JSON, nur nicht geheime Werte; das Kennwort nur als «gesetzt ja/nein»), `capabilities`, `adapter` (`simulator`, `sdk`, `file`), `sha256` der kanonischen Form |
+| `clinic_device_secret` | Entfällt (OQ-5) | Keine Tabelle. Aufnahmeverschlüsselung und Verschlüsselungskennwort werden nicht gebaut. |
+| `clinic_device_state` | Ist-Bericht (auch Sicherung vor jeder Änderung) | `id`, `device_id`, `station_id`, `reported_at`, `firmware_version`, `settings` (JSON ohne Geheimnisse), `capabilities`, `adapter` (`simulator`, `sdk`, `file`), `sha256` der kanonischen Form |
 | `clinic_device_job` | Geräteauftrag | `id`, `device_id`, `kind` (`read_state`, `apply_settings`, `update_firmware`), `desired_revision`, `payload_sha256`, `firmware_package_id`, `status` (`OPEN`, `CLAIMED`, `DONE`, `FAILED`, `UNKNOWN`, `CANCELLED`, `EXPIRED`), `station_id` (ab Übernahme), `lease_until`, `created_by` (leer bei automatisch erzeugten Aufträgen), `trigger` (`auto`, `manual`), `created_at`, `expires_at`, `before_state_id`, `after_state_id`, `result` (JSON), `claim_key`, `result_key` |
 | `clinic_firmware_package` | Gerätesoftware-Datei | `id`, `device_type`, `version`, `sha256`, `size`, `storage_ref` (Datei im bestehenden Ablageverzeichnis, Name = SHA-256), `origin` (Herstellerquelle und Abrufdatum), `status` (`draft`, `approved`, `withdrawn`), `uploaded_by`, `approved_by`, `approved_at`, `lab_evidence_ref` |
 
 Bezug zum Bestand:
 
 - Die vorgesehene Version je Gerätetyp bleibt in `firmware_catalog` (`ClinicPreset`-Schlüssel `firmware:<TYP>`). Ein freigegebenes Paket muss genau diese Version tragen.
-- Die Fähigkeiten verwenden die bestehende geschlossene Liste `author_list`, `recording_encryption`, `pin_lock`, `power_saving` (`agent_channel.py:56`). `pin_lock` bleibt nur eine Angabe im bestehenden Importbericht; die Geräteverwaltung zeigt und schreibt sie nicht (OQ-4).
+- Die Fähigkeiten verwenden die bestehende geschlossene Liste `author_list`, `recording_encryption`, `pin_lock`, `power_saving` (`agent_channel.py:56`). `pin_lock` bleibt nur eine Angabe im bestehenden Importbericht; die Geräteverwaltung zeigt und schreibt sie nicht (OQ-4). `recording_encryption` darf im Ist-Bericht als Fähigkeit erscheinen; die Vorgabe setzt sie nie auf ein, und der Gerätedienst schaltet sie nie ein (OQ-5).
 - `clinic_device_job` ist **keine allgemeine Warteschlange**. Die Auftragsarten sind geschlossen, nur der Gerätedienst führt sie aus, und sie folgen dem Muster der bestehenden Importaufträge (`clinic_agent_intent`). `ProcessingJob` und `JobQueue` bleiben für Serverarbeit zuständig. Der Orchestrator bestätigt diese Einordnung im Paket [DM-01](#dm-01) (AGENTS.md: «No new general-purpose queue»).
 
 **Schema der Vorgabe** (geschlossen; unbekannte Schlüssel werden abgelehnt):
@@ -200,12 +200,12 @@ Bezug zum Bestand:
 ```json
 {
   "author_list": {"authors": ["SYNTH-A", "SYNTH-B"], "default": "SYNTH-A"},
-  "recording_encryption": {"enabled": false},
   "power_saving": {"standby_after_minutes": 5}
 }
 ```
 
 - `author_list.authors` entsteht aus den Zuordnungen und den bestehenden Autorenkürzeln (`src/clinic/author_aliases.py`). Ein persönliches Gerät hat genau einen Eintrag.
+- `recording_encryption` gehört nicht zur Vorgabe (OQ-5). Ein eingehender Wert mit `enabled: true` wird abgelehnt.
 - Werte und Grenzen je Modell kommen aus dem Labor und dem Handbuch. Bis dahin lehnt der Server Werte ausserhalb einer konservativen Liste ab.
 - Ein Schlüssel wird nur übertragen, wenn das Gerät die Fähigkeit meldet. Nicht unterstützte Werte zeigt die Oberfläche als «Kann dieses Gerät nicht» und nie als wirksam (BT-IMP-009).
 
@@ -216,8 +216,8 @@ Alle Maschinenrouten liegen in einem neuen Blueprint `src/clinic/routes_device_s
 | Methode und Pfad | Zweck | Antwort |
 |---|---|---|
 | `PUT /states` | Ist-Bericht für angeschlossene Geräte: `device_type`, `serial`, `firmware_version`, `capabilities`, `settings`, `pnp_instance_id_sha256`, `adapter` | `{accepted}`; legt unbekannte Geräte als «neu erkannt» an (ohne Zuordnung) |
-| `GET /jobs` | Offene, signierte Aufträge für Geräte, die diese Station in den letzten 5 Minuten als angeschlossen gemeldet hat | Liste ohne Nutzdaten und ohne Geheimnisse |
-| `POST /jobs/{id}/claim` | Auftrag übernehmen; Kopf `Idempotency-Key`; Body: `serial`, `observed_state_sha256` | Nutzdaten inklusive Geheimnisse, `lease_until`; nur in dieser Antwort |
+| `GET /jobs` | Offene, signierte Aufträge für Geräte, die diese Station in den letzten 5 Minuten als angeschlossen gemeldet hat | Liste ohne Nutzdaten |
+| `POST /jobs/{id}/claim` | Auftrag übernehmen; Kopf `Idempotency-Key`; Body: `serial`, `observed_state_sha256` | Nutzdaten der Vorgabe (ohne Verschlüsselungskennwort, OQ-5), `lease_until`; nur in dieser Antwort |
 | `POST /jobs/{id}/result` | Ergebnis melden; Kopf `Idempotency-Key`; Body: `outcome`, Ergebnis je Einstellung, `before_state_sha256`, `after_state_sha256`, `firmware_version_after`, `detail` (bereinigt, höchstens 240 Zeichen) | Quittung mit Endstatus |
 | `GET /firmware/{package_id}` | Paket herunterladen, nur mit übernommenem `update_firmware`-Auftrag dieser Station; `Range`-Unterstützung; Kopf `X-Content-SHA256` | Bytes |
 
@@ -285,7 +285,7 @@ Die Abdeckungsprüfung `tests/test_audit_log_coverage.py` erhält die neuen Mark
 
 | Rolle | Darf |
 |---|---|
-| Administration (`_is_active_site_admin`) | Alles: Geräte, Zuordnung, Vorgaben, Kennwort setzen, Aufträge auslösen und abbrechen, Pakete hochladen und freigeben, Stationen registrieren |
+| Administration (`_is_active_site_admin`) | Alles: Geräte, Zuordnung, Vorgaben, Aufträge auslösen und abbrechen, Pakete hochladen und freigeben, Stationen registrieren. Kein Kennwort setzen (OQ-5). |
 | Teamleitung (geführte Pools) | Lesen: Geräte der eigenen Pool-Autorinnen und -Autoren mit Soll/Ist-Status (Sichtbereich wie `device_inventory_view.py:44`); keine Änderung |
 | Autorin, Autor, Schreibdienst | Keine Geräteverwaltung |
 | Gerätedienst (Station) | Nur `/device-service/*`; keine Diktat-, Benutzer- oder Importrouten; kann keine Aufträge erzeugen |
@@ -296,7 +296,7 @@ Die Abdeckungsprüfung `tests/test_audit_log_coverage.py` erhält die neuen Mark
 - mTLS am vertrauenswürdigen Ingress wie beim Import-Agenten: Der Ingress leitet den SHA-256-Fingerabdruck des geprüften Client-Zertifikats und das Proxy-Geheimnis weiter (`routes_agent.py:42`). Der Ingress muss das neue Präfix genauso behandeln (Deploy-Konfiguration ausserhalb dieses Repositorys).
 - Der Fingerabdruck wird in `clinic_device_station` aufgelöst, nicht in `clinic_agent`. Gesperrte Station: sofort 401.
 - Registrierung, Sperren und Schlüsselwechsel über die Administration (Muster `routes_agent_admin.py`). Der Signaturschlüssel wird einmal bei der Registrierung ausgegeben und im Client mit DPAPI gespeichert (Muster `DpapiFileSecretStore.cs`).
-- Geheimnisse (Kennwort) gehen nur über die mTLS-Verbindung in der Claim-Antwort. Der Client hält sie nur im Speicher, bis der Auftrag abgeschlossen ist, und schreibt sie nie in Log, Ereignisprotokoll oder Datei.
+- Kein Verschlüsselungskennwort in der Claim-Antwort oder im Client (OQ-5). Der Signaturschlüssel der Station bleibt vom Geräteauftrag getrennt.
 
 ### 3.4 Gerätedienst (Client)
 
@@ -331,7 +331,7 @@ Filter: Suche (Bezeichnung, Person, Seriennummer) und «Nur Abweichungen» direk
 
 1. Kopf: Bezeichnung, Modell, Seriennummer, Status. Knopf «Bezeichnung ändern».
 2. Person: Auswahl «Persönliches Gerät von …» oder «Geteiltes Gerät für …», Knopf «Zuordnung speichern». Hinweis: «Aufnahmen von diesem Gerät gehen an diese Person. Die Zuordnung gibt keine zusätzlichen Rechte.»
-3. Einstellungen als Tabelle mit den Spalten «Vorgesehen», «Auf dem Gerät», «Stimmt?»: Autorenliste, Aufnahmen verschlüsseln, Energiesparen.
+3. Einstellungen als Tabelle mit den Spalten «Vorgesehen», «Auf dem Gerät», «Stimmt?»: Autorenliste, Energiesparen. Keine Zeile «Aufnahmen verschlüsseln» (OQ-5).
 4. Hinweis bei den Einstellungen: «Die Einstellungen werden von selbst übertragen, sobald das Gerät an einem Südhang-Computer angeschlossen ist. Bitte das Gerät bis zur Meldung «Übertragen» angeschlossen lassen.»
 5. Gerätesoftware: installiert und vorgesehen; Knopf «Gerätesoftware aktualisieren» (umrandet, Nebenaktion) mit Bestätigungsdialog nach [3.6](#36-ablauf-gerätesoftware-aktualisieren).
 6. Verlauf: Aufträge mit Zeit, Person, Ergebnis in einfachen Worten («Übertragen», «Teilweise übertragen: Energiesparen kann dieses Gerät nicht», «Nicht übertragen: Gerät wurde abgezogen»).
@@ -406,9 +406,9 @@ Hot-Dateien: `templates/admin.html` und `static/js/app.modular.js` nur in DM-05.
 <a id="dm-01"></a>
 ### DM-01 – Datenmodell und Dienstschicht · M
 
-- **Ziel:** Tabellen aus [3.2](#32-datenmodell-server), Schemaprüfung der Vorgabe, Ableitung der Autorenliste, Signatur, Lease, Zustandsübergänge, Geheimnisspeicher.
+- **Ziel:** Tabellen aus [3.2](#32-datenmodell-server) ohne `clinic_device_secret`, Schemaprüfung der Vorgabe, Ableitung der Autorenliste, Signatur, Lease, Zustandsübergänge.
 - **Dateien:** `src/clinic/device_management.py` (neu), Tabellenanlage beim Start neben `agent_channel.create_tables` (`src/app.py`).
-- **Tests:** `tests/clinic/test_device_management.py` (neu): Schema lehnt unbekannte Schlüssel ab; Signatur-Referenz wie `verify_intent_wire`; ein offener Auftrag je Gerät und Art; `UNKNOWN` erzwingt `read_state`; Geheimnis nur verschlüsselt gespeichert; `pin_lock` in der Vorgabe wird abgelehnt; automatischer Auftrag nur bei Abweichung und nach Abbruch kein neuer ohne «Erneut übertragen» oder neue Revision; Zuordnungsverlauf wird beendet, nicht gelöscht.
+- **Tests:** `tests/clinic/test_device_management.py` (neu): Schema lehnt unbekannte Schlüssel und `recording_encryption.enabled: true` ab; Signatur-Referenz wie `verify_intent_wire`; ein offener Auftrag je Gerät und Art; `UNKNOWN` erzwingt `read_state`; `pin_lock` in der Vorgabe wird abgelehnt; automatischer Auftrag nur bei Abweichung und nach Abbruch kein neuer ohne «Erneut übertragen» oder neue Revision; Zuordnungsverlauf wird beendet, nicht gelöscht.
 - **Klären im Paket:** Einordnung von `clinic_device_job` gegenüber «No new general-purpose queue» im Bericht begründen.
 
 <a id="dm-02"></a>
@@ -416,14 +416,14 @@ Hot-Dateien: `templates/admin.html` und `static/js/app.modular.js` nur in DM-05.
 
 - **Ziel:** Routen aus [3.3](#33-rest-kommandomodell-server--client), Stationsauthentisierung, Vertrag `clinic-evidence/contracts/device-channel.openapi.json`.
 - **Dateien:** `src/clinic/routes_device_service.py` (neu), Registrierung und `csrf.exempt` in `src/app.py` (neben `src/app.py:1345`), `tests/clinic/data/clinic_route_table.txt`.
-- **Tests:** `tests/clinic/test_device_service_routes.py` (neu): 401 ohne Proxy-Geheimnis, mit Import-Agent-Zertifikat und mit gesperrter Station; Claim und Ergebnis idempotent; Lease-Ablauf; Geheimnisse nur in der Claim-Antwort; keine Diktat-, Benutzer- oder Importroute mit Stationszertifikat erreichbar (Muster WB-004). X4-010, WB-002 und WB-012 bleiben unverändert grün.
+- **Tests:** `tests/clinic/test_device_service_routes.py` (neu): 401 ohne Proxy-Geheimnis, mit Import-Agent-Zertifikat und mit gesperrter Station; Claim und Ergebnis idempotent; Lease-Ablauf; keine Verschlüsselungskennwörter in der Claim-Antwort (OQ-5); keine Diktat-, Benutzer- oder Importroute mit Stationszertifikat erreichbar (Muster WB-004). X4-010, WB-002 und WB-012 bleiben unverändert grün.
 
 <a id="dm-03"></a>
 ### DM-03 – Admin-API, Audit, Rechte · M
 
-- **Ziel:** Geräte lesen und bearbeiten, Zuordnung, Vorgaben, Kennwort setzen (nur schreiben), Aufträge erzeugen und abbrechen, Stationen registrieren und sperren, Teamleitungs-Leseansicht.
+- **Ziel:** Geräte lesen und bearbeiten, Zuordnung, Vorgaben, Aufträge erzeugen und abbrechen, Stationen registrieren und sperren, Teamleitungs-Leseansicht. Kein Kennwort setzen (OQ-5).
 - **Dateien:** `src/clinic/routes_device_admin.py` (neu, Präfix `/api/clinic/v1/admin/devices`), `src/services/audit.py` (`EVENTS`), Registrierung in `src/app.py`.
-- **Tests:** `tests/clinic/test_device_admin_api.py` (neu): Rechte je Rolle, CSRF, Revisionsschutz, kein Geheimnis in einer Antwort oder im Audit; `tests/test_audit_log_coverage.py` mit neuen Markern.
+- **Tests:** `tests/clinic/test_device_admin_api.py` (neu): Rechte je Rolle, CSRF, Revisionsschutz, keine Verschlüsselungskennwörter in Antwort oder Audit; `tests/test_audit_log_coverage.py` mit neuen Markern.
 
 <a id="dm-04"></a>
 ### DM-04 – Gerätesoftware-Pakete · M
@@ -484,7 +484,7 @@ Hot-Dateien: `templates/admin.html` und `static/js/app.modular.js` nur in DM-05.
 |---|---|---|---|
 | L1 | Modell (Typschild, Gerätemenü), Gerätesoftware-Version (Gerätemenü), USB-Kennung und PnP-Instanz-ID im Gerätemanager, Massenspeichermodus ja/nein, Laufwerk und Ordnerstruktur (nur Namen) | Modell und Version eindeutig; Entscheid, ob LFH96x0 oder DPM8000-Serie | Foto Typschild, Bildschirmfoto Gerätemanager und Gerätemenü |
 | L2 | Vorhandene Herstellerwerkzeuge und Lizenzen in der Klinik (SpeechExec, Remote Device Manager, Konfigurationsassistent) | Liste mit Version und Lizenzart | Protokollzeile, Bildschirmfoto «Info» |
-| L3 | Offizielles Benutzerhandbuch des Modells: welche Einstellungen, welche Dateien auf dem Gerät, welcher Ablauf für Gerätesoftware, welcher Rücksetzweg | Seitenangaben für Autorenliste, Verschlüsselung, Energiesparen, Gerätesoftware | Seitenverweise im Protokoll |
+| L3 | Offizielles Benutzerhandbuch des Modells: welche Einstellungen, welche Dateien auf dem Gerät, welcher Ablauf für Gerätesoftware, welcher Rücksetzweg | Seitenangaben für Autorenliste, Energiesparen, Gerätesoftware; Verschlüsselung nur als Inventarnotiz (OQ-5: nie einschalten) | Seitenverweise im Protokoll |
 | L4 | Import mit dem bestehenden Agenten: freigegebene Quelle, synthetische Aufnahme («Test eins zwei drei»), Übertragung an Staging | `STORED`-Quittung, gleiche SHA-256 am Gerät und am Server | Quittungs-ID, Prüfsummen, Bildschirmfoto Importseite |
 | L5 | Ausgangszustand lesen: Einstellungen im Gerätemenü oder mit dem Herstellerwerkzeug, nur lesen | Vollständige Liste der lesbaren Einstellungen als Ausgangszustand (BT-IMP-009 «dokumentierter Ausgangszustand») | Bildschirmfotos, Tabelle im Protokoll |
 | L6 | Rücksetzweg laut Handbuch bestimmen, nicht ausführen | Dokumentierter Weg vorhanden oder nicht; ohne ihn keine Schreibtests | Seitenverweis |
@@ -559,9 +559,8 @@ O-WG-06 und O-WG-09 erweitern den Umfang. OQ-4 (keine PIN) und OQ-5 (Aufnahmever
 | Risiko | Wirkung | Massnahme |
 |---|---|---|
 | Patientendaten auf dem Gerät | Aufnahmen auf dem Gerät sind Gesundheitsdaten | Geräteverwaltung liest und überträgt keine Aufnahmeinhalte; Ist-Bericht nur Einstellungen; Gerätesoftware erst nach `STORED` aller Aufnahmen; Labor nur mit synthetischen Aufnahmen. |
-| Kennwort gelangt nach aussen | Aufnahmen ungeschützt | Verschlüsselt gespeichert, nie angezeigt, nie im Browserstorage, in der URL, im Log oder im Audit; nur in der Claim-Antwort über mTLS. |
 | Automatische Übertragung verteilt eine falsche Vorgabe | Geräte erhalten falsche Einstellungen | Sicherung vorher, Vergleich nachher, Abbruch bei Fehler, kein automatischer neuer Versuch; zuerst ein Pilotgerät; Rückweg über `before_state_id`. |
-| Verschlüsselung ohne Schlüssel am Server | Importierte Aufnahmen nicht lesbar | Verschlüsselung erst nach L8; Kennwort zentral; Probe-Import nach jeder Änderung. |
+| Aufnahmeverschlüsselung am Gerät (ausserhalb Ploudrli) | Importierte Aufnahmen nicht lesbar | OQ-5: Ploudrli schaltet Verschlüsselung nie ein und speichert kein Kennwort. Labor und IT lassen Verschlüsselung am Gerät aus. |
 | Gerät nach Gerätesoftware unbrauchbar | Ausfall des Geräts | Nur freigegebene Pakete mit Prüfsumme; Labor, Pilot, Gruppe; Sicherungen nach [3.6](#36-ablauf-gerätesoftware-aktualisieren); Ersatzgerät bereithalten; Herstellersupport als Wiederherstellung. |
 | Gerätesoftware mit bekanntem Fehler | Fehlfunktion im Alltag | Freigabe je Version; bekannte Fehler aus den Herstellerhinweisen sperren die Version. |
 | Keine Rückstufung | Neue Version bleibt | Im Dialog benannt; Ausrollen in Stufen. |

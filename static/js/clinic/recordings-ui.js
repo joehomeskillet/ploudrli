@@ -383,7 +383,7 @@ export function toViewRow(item, userId) {
         processing,
         processingIcon: item.text_created === true ? 'source-text'
             : processingStatus === 'FAILED' ? 'error'
-                : processingActive ? 'processing' : 'no-text',
+                : processingActive ? 'loading' : 'no-text',
         processingDetail,
         processingActive,
         duration: seconds === null ? TEXT.none : formatAudioDuration(seconds),

@@ -30,19 +30,19 @@ class ProofChecks(unittest.TestCase):
             page = browser.new_page()
             page.set_content(r"""
             <dialog open>
-              <nav aria-label="Pfadnavigation"><button>Arbeitsbereiche</button></nav>
-              <section aria-busy="false"><div class="oc-save-list">
-                <button>00142-alt<br>Ordner</button><button>00142<br>Ordner</button>
-              </div></section>
-              <p data-testid="opencloud-path"></p>
+              <section aria-busy="false">
+                <p data-testid="opencloud-path">Arbeitsbereiche</p>
+                <div class="oc-save-list">
+                  <button>00142-alt<br>Ordner</button><button>00142<br>Ordner</button>
+                </div>
+              </section>
             </dialog>
             <script>
               document.querySelector('.oc-save-list').onclick = event => {
                 const part = event.target.innerText.split('\n')[0];
-                const crumb = document.createElement('button');
-                crumb.textContent = part;
-                document.querySelector('nav').append(crumb);
-                document.querySelector('p').textContent = part;
+                const path = document.querySelector('[data-testid="opencloud-path"]');
+                if (path.textContent === 'Arbeitsbereiche') path.textContent = part;
+                else path.textContent += ' / ' + part;
               };
             </script>""")
             dialog = page.locator("dialog")
@@ -52,7 +52,7 @@ class ProofChecks(unittest.TestCase):
             with self.assertRaisesRegex(AssertionError, "exactly one"):
                 browse_path(dialog, ["00142"])
             page.evaluate("document.querySelector('.oc-save-list').lastElementChild.remove()")
-            # The matching leaf is visible, but an unexpected ancestor from the previous step persists.
+            # Path already shows 00142; browsing the same leaf again would expect only that segment.
             with self.assertRaises(AssertionError):
                 browse_path(dialog, ["00142"])
             browser.close()

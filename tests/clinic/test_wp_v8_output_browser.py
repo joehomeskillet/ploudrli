@@ -3,6 +3,8 @@
 import os
 import re
 from datetime import datetime, timezone
+from email import message_from_bytes
+from html import unescape
 from pathlib import Path
 from xml.etree import ElementTree
 from zipfile import ZipFile
@@ -24,7 +26,7 @@ from test_wp_v8_130_release_browser import _capture, _open_output, _output_dom
 AUTHOR = 'author213@local.test'
 BOLD = 'Befund'
 BODY = f'Korrigierter {BOLD}.'
-FORMATS = ('txt', 'docx', 'rtf', 'odt')
+FORMATS = ('txt', 'docx', 'rtf', 'odt', 'mht')
 SUCCESS = 'In die Zwischenablage kopiert.'
 
 
@@ -128,6 +130,11 @@ def _release_dictation(dic, text) -> tuple[str, str]:
 def _download_text(path: Path, fmt: str) -> str:
     if fmt in ('txt', 'rtf'):
         return path.read_text(encoding='utf-8')
+    if fmt == 'mht':
+        # OneNote web archive: the text sits in the base64 HTML part of the multipart/related message.
+        html = next(part for part in message_from_bytes(path.read_bytes()).walk()
+                    if part.get_content_type() == 'text/html')
+        return unescape(re.sub(r'<[^>]+>', '', html.get_payload(decode=True).decode('utf-8')))
     with ZipFile(path) as archive:
         member = 'word/document.xml' if fmt == 'docx' else 'content.xml'
         return ''.join(ElementTree.fromstring(archive.read(member)).itertext())

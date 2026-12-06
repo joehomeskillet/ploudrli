@@ -67,15 +67,19 @@ async function loaded(client, extra = {}) {
 }
 
 describe('compose-output', () => {
-    it('requests all file formats for the output page and labels RTF and ODT', async () => {
+    it('requests all file formats for the output page and labels RTF, ODT and OneNote', async () => {
         const data = TARGETS('r1');
-        data.targets.push(...['rtf', 'odt'].map((id) => ({ id, channel: 'file', available: true })));
+        data.targets.push(...['rtf', 'odt', 'mht'].map((id) => ({ id, channel: 'file', available: true })));
         const client = fakeClient({ targets: ok(data) });
         const c = await loaded(client, { includeAllFileFormats: true });
 
         expect(client.calls[0].path).toBe('/dictations/d1/output-targets?file_formats=all');
         expect(c.targets.value.find((target) => target.id === 'rtf').label).toBe('Rich-Text-Dokument (RTF)');
         expect(c.targets.value.find((target) => target.id === 'odt').label).toBe('OpenDocument-Text (ODT)');
+        const mht = c.targets.value.find((target) => target.id === 'mht');
+        expect(mht.label).toBe('OneNote (.mht)');
+        expect(mht.icon).toBe('onenote');
+        expect(mht.hint).toBe('In OneNote: Einfügen › Dateiausdruck');
     });
 
     it('round-trips file and KIS defaults without changing clipboard preferences', async () => {
@@ -955,14 +959,20 @@ describe('compose-output', () => {
     });
 
     it('explains the paste step beside the formatted copy action', () => {
+        expect(TEXT.wordHint).toBe('Für Word: Mit Formatierung kopieren.');
         expect(TEXT.pasteHint).toBe(
             'Danach im geöffneten Dokument an die gewünschte Stelle klicken und Strg+V drücken.');
+        expect(TEXT.wordHint).not.toMatch(/ß/);
         expect(TEXT.pasteHint).not.toMatch(/ß/);
         const template = OutputView.template;
+        const wordAt = template.indexOf('TEXT.wordHint');
         const copyAt = template.indexOf('<ClipboardCopy');
         const hintAt = template.indexOf('TEXT.pasteHint');
         expect(copyAt).toBeGreaterThan(template.indexOf('id="out-clip"'));
+        expect(wordAt).toBeGreaterThan(template.indexOf('id="out-clip"'));
+        expect(wordAt).toBeLessThan(copyAt);
         expect(hintAt).toBeGreaterThan(copyAt);
+        expect(template).toContain('data-testid="word-hint"');
         expect(template).toContain('data-testid="paste-hint"');
     });
 

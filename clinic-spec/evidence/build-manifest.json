@@ -18,8 +18,8 @@
     },
     {
       "path": "PROGRESS.md",
-      "bytes": 50371,
-      "sha256": "a8f631ac0f44b796f02b0868b5fa1081b93625be67c57aba6d3ea3ac52e102c3"
+      "bytes": 50903,
+      "sha256": "38bac1f87159fdaef0780d01a5bf21402a5b9f6488cf68058b76c8b0bd562738"
     },
     {
       "path": "README.md",
@@ -1517,6 +1517,41 @@
       "sha256": "1c0e58955c2a1c2f941f02289fce5fb4c9c46c97862b970977ceddf04762d0f1"
     },
     {
+      "path": "evidence/opencloud/ns21-staging-export/report.md",
+      "bytes": 2640,
+      "sha256": "b2c0ca6f490282d6f2f29d0616f7bd76489484f07e57a3f1f5d789d6d76945ea"
+    },
+    {
+      "path": "evidence/opencloud/ns21-staging-export/run-ac7076458e/evidence.json",
+      "bytes": 3809,
+      "sha256": "0a84222f9164f68190f9a2bd0cac31b0bc38dd38b67659892509bc213cc6e9e7"
+    },
+    {
+      "path": "evidence/opencloud/ns21-staging-export/run-ac7076458e/mobile-folder.png",
+      "bytes": 56133,
+      "sha256": "484bd13005f4a39525cef1b03e56190e5857c5efb820e819ae49b49a6f438058"
+    },
+    {
+      "path": "evidence/opencloud/ns21-staging-export/run-ac7076458e/opencloud-docx.png",
+      "bytes": 93679,
+      "sha256": "33820ef328c6da16adec25549979eb5afc6bc457a35b2f45a15914aa2e44583f"
+    },
+    {
+      "path": "evidence/opencloud/ns21-staging-export/run-ac7076458e/opencloud-md.png",
+      "bytes": 39027,
+      "sha256": "5ac24a04464c769350c6b340cf4548b4a7747aa22cafce648005839a5b1db43e"
+    },
+    {
+      "path": "evidence/opencloud/ns21-staging-export/run-ac7076458e/targets.png",
+      "bytes": 52376,
+      "sha256": "2e56d2f45be2fffae46e99c22b7119c41e48d5f88c992e80ce641835499480de"
+    },
+    {
+      "path": "evidence/opencloud/ns21-staging-export/source-staging.json",
+      "bytes": 211,
+      "sha256": "284162e792f45252e4d90623c496b870fda6de02efc2a8b6e855e67b8aa57bb8"
+    },
+    {
       "path": "evidence/opencloud/oc-16c/archiv-2026-12-03/Aufnahmen.json",
       "bytes": 16701,
       "sha256": "28cbd56516c1ab628353fe4b1a2ff0bc2442a52a416d81b8c215439eb159a35f"
@@ -2083,8 +2118,8 @@
     },
     {
       "path": "evidence/opencloud/produkt-ruecklesen.json",
-      "bytes": 822,
-      "sha256": "14351574e23fb8e254cfa7555d7b609a5e717014bb81a2cf2d64a135ff4e9c21"
+      "bytes": 821,
+      "sha256": "10f27e56e13bfd8e95b7851051a301d020001790b711fa7e7f8a41316c8d0b6a"
     },
     {
       "path": "evidence/opencloud/produkt-sekretariatsleitung.json",
@@ -2248,8 +2283,8 @@
     },
     {
       "path": "planning/device-management-plan.md",
-      "bytes": 64977,
-      "sha256": "1907ccd190a58a9141a4bd09ff84f674482aaa96958e682a3dc85782b634a1b6"
+      "bytes": 64735,
+      "sha256": "3e52aab491dfb8c1676ef99eb66aba73dc6be87ae58bfcc93782295345341abd"
     },
     {
       "path": "planning/next-steps-2026-12-05.md",
