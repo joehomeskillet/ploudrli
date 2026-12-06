@@ -12,7 +12,7 @@
  * storage. Status colours come from tokens.js only.
  */
 
-import { useAdminFormDialog, useAdminListSearch } from './admin-list.js';
+import { AdminListState, useAdminFormDialog, useAdminListSearch } from './admin-list.js';
 
 import { createClinicApiClient } from './api-client.js';
 import { surfaceFor } from './tokens.js';
@@ -371,6 +371,7 @@ export function useTemplatesManager(vue, options) {
 export function templatesComponent(vue, options) {
     return {
         name: 'ClinicTemplates',
+        components: { AdminListState },
         setup() {
             const manager = useTemplatesManager(vue, options);
             const management = options?.listQuery === '?scope=management';
@@ -495,17 +496,12 @@ export function templatesComponent(vue, options) {
       </div>
     </div>
     <div class="cadm-card__body cadm-card__body--flush">
-      <div v-if="manager.state.loaded && !manager.state.items.length" class="cadm-list-state cadm-list-state--block" data-list-state="empty">
-        <i class="cadm-list-state__icon" data-clinic-icon="empty" aria-hidden="true"></i>
-        <p class="cadm-list-state__title">Noch keine Vorlagen</p>
-        <p role="status">Keine Vorlagen vorhanden.</p>
-      </div>
-      <div v-else-if="manager.state.items.length && !visible.length" class="cadm-list-state cadm-list-state--block">
-        <i class="cadm-list-state__icon" data-clinic-icon="no-match" aria-hidden="true"></i>
-        <p class="cadm-list-state__title">Keine Treffer</p>
-        <p role="status" data-list-state="no-results">Keine Vorlagen für diese Suche.</p>
+      <admin-list-state v-if="manager.state.loaded && !manager.state.items.length" state="empty" icon="empty"
+        title="Noch keine Vorlagen" text="Keine Vorlagen vorhanden."></admin-list-state>
+      <admin-list-state v-else-if="manager.state.items.length && !visible.length" state="no-results" icon="no-match"
+        title="Keine Treffer" text="Keine Vorlagen für diese Suche.">
         <button type="button" class="btn btn--ghost" @click="query = ''">Filter zurücksetzen</button>
-      </div>
+      </admin-list-state>
       <ul v-if="visible.length" class="cadm-rows" aria-label="${LABELS.list}">
         <li v-for="row in visible" :key="row.id" class="cadm-row">
           <span class="cadm-row__main">
