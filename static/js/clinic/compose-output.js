@@ -118,6 +118,10 @@ export const TEXT = Object.freeze({
     templatesUnavailable: 'Vorlagen konnten nicht geladen werden. Ausgabe ohne Vorlage weiterhin möglich.',
     previousDownload: 'Vorherige Datei öffnen (Stand davor)',
     reconcileFirst: 'Eine frühere Ausgabe ist noch nicht abgeschlossen. Bitte prüfen Sie diese zuerst. Danach können Sie die Datei erzeugen.',
+    downloadOriginal: 'Originalaufnahme herunterladen',
+    originalReady: 'Die Originalaufnahme wurde als Datei bereitgestellt.',
+    originalFailed: 'Die Originalaufnahme konnte nicht heruntergeladen werden.',
+    originalHint: 'Erfordert das Recht «Originalaudio exportieren». Kein Mailentwurf.',
 });
 
 export const TARGET_LABELS = Object.freeze({
@@ -128,6 +132,7 @@ export const TARGET_LABELS = Object.freeze({
     mht: 'OneNote (.mht)',
     kis: 'KIS',
     clipboard: 'Zwischenablage',
+    original: 'Originalaufnahme',
 });
 
 export const TARGET_ICONS = Object.freeze({
@@ -238,17 +243,21 @@ function newKey() {
  * waits for the release; the view explains that once above the list instead of in every row.
  */
 export function targetView(target, releasedRevisionId) {
-    const available = target.available === true && Boolean(releasedRevisionId);
+    const audio = target.channel === 'audio';
+    const available = audio
+        ? target.available === true
+        : target.available === true && Boolean(releasedRevisionId);
     const reason = available ? null : (target.reason && REASONS[target.reason]) || TEXT.unavailable;
     return {
         id: target.id,
         channel: target.channel,
         label: TARGET_LABELS[target.id] || String(target.id),
         icon: TARGET_ICONS[target.id] || null,
-        hint: TARGET_HINTS[target.id] || null,
+        hint: audio ? TEXT.originalHint : (TARGET_HINTS[target.id] || null),
         available,
         reason,
-        needsRelease: !available && !releasedRevisionId && (!target.reason || target.reason === 'not_released'),
+        needsRelease: !audio && !available && !releasedRevisionId
+            && (!target.reason || target.reason === 'not_released'),
     };
 }
 
@@ -283,6 +292,8 @@ export function createOutputViewController(options) {
     const releaseFacts = ref(null); // { at, by } of the released version, when the server names them
     const releasedRevisionId = ref(null);
     const clipboardTarget = ref(null);
+    const originalBusy = ref(false);
+    const originalNotice = ref('');
     let releaseId = null;
     let loadVersion = 0;
     const targets = ref([]);
@@ -443,7 +454,13 @@ export function createOutputViewController(options) {
         if (copy && copyRevision) {
             clipboardTarget.value = { revisionId: copyRevision, binding: copy.binding, label: copy.label };
         }
-        targets.value = offered.map((t) => targetView(t, t.channel === 'clipboard' ? copyRevision : releasedRevisionId.value));
+        targets.value = offered.map((t) => targetView(
+            t,
+            t.channel === 'clipboard' ? copyRevision
+                : t.channel === 'audio' ? true
+                    : releasedRevisionId.value,
+        ));
+        originalNotice.value = '';
         if (opts.fileOptions && offered.some((t) => t.channel === 'file' && t.available)) {
             const catalog = await client.request(base + '/output-destinations');
             if (!isCurrent(version)) return false;
@@ -772,16 +789,45 @@ export function createOutputViewController(options) {
         return clipboard;
     }
 
+    function canDownloadOriginal() {
+        return isReady() && find('original')?.available === true;
+    }
+
+    async function downloadOriginal() {
+        if (!canDownloadOriginal() || originalBusy.value) return;
+        const version = loadVersion;
+        originalBusy.value = true;
+        originalNotice.value = '';
+        try {
+            const response = await client.request(base + '/audio/original', { responseType: 'blob' });
+            if (!isReady(version)) return;
+            if (response.outcome !== 'ok' || !(response.data instanceof Blob) || !response.data.size) {
+                originalNotice.value = TEXT.originalFailed;
+                return;
+            }
+            const url = URL.createObjectURL(response.data);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = '';
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            originalNotice.value = TEXT.originalReady;
+        } finally {
+            if (isCurrent(version)) originalBusy.value = false;
+        }
+    }
+
     return {
         dictationId, phase, releasedRevisionId, releaseFacts, clipboardTarget, targets, results,
         templates, templatesFailed, templateDetails, selectedTemplates, selectedModes,
-        previousDownloads, includeTemplates,
+        previousDownloads, includeTemplates, originalBusy, originalNotice,
         supportsTemplates, templatesFor, selectedTemplateDetail, setTemplate, setTextMode,
         selected, toggleTarget, preferences, preferenceNotice, savingDefaults, saveDefaults, exportingSelected, exportSelected,
-        load, canExport, exportTo, downloadUrl, needsSaveEach, markDownloadStarted, saveOnDevice, savingOnDevice, refreshStatus, clipboardCopy,
+        load, find, canExport, exportTo, downloadUrl, needsSaveEach, markDownloadStarted, saveOnDevice, savingOnDevice, refreshStatus, clipboardCopy,
+        canDownloadOriginal, downloadOriginal,
         text: TEXT,
         destination, destinations, catalogFailed, nameMode, filename, collisionPolicy, placementUnconfirmed,
-        busy: () => inflight.value.size > 0 || savingOnDevice.value,
+        busy: () => inflight.value.size > 0 || savingOnDevice.value || originalBusy.value,
     };
 }
 
@@ -864,6 +910,13 @@ export const OutputView = {
       </section>
       <section class="panel" aria-labelledby="out-targets" style="min-width: 0">
         <h2 id="out-targets">{{ TEXT.targets }}</h2>
+        <div v-if="c.find('original')" class="actions flex flex-wrap gap-2 mb-3" data-testid="original-audio-target">
+          <button type="button" class="button !min-h-12" data-testid="download-original"
+                  :disabled="!c.canDownloadOriginal() || c.originalBusy.value"
+                  @click="c.downloadOriginal()">{{ TEXT.downloadOriginal }}</button>
+          <span v-if="!c.canDownloadOriginal()" class="hint">{{ c.find('original').reason || TEXT.originalHint }}</span>
+          <p v-if="c.originalNotice.value" class="hint" role="status" data-testid="original-download-notice">{{ c.originalNotice.value }}</p>
+        </div>
         <div v-if="c.releasedRevisionId.value" data-testid="revision">
           <p class="text-status break-words">{{ releaseLine(c.releaseFacts.value) }}</p>
           <details class="mb-3">

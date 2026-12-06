@@ -167,7 +167,8 @@ def test_targets_follow_release(web):
     by_id = {t["id"]: t for t in after["targets"]}
     assert after["released_revision_id"] == c["text"].id
     assert by_id["txt"]["available"] and by_id["docx"]["available"]
-    assert set(by_id) == {"txt", "docx", "clipboard"}
+    assert set(by_id) == {"txt", "docx", "clipboard", "original"}
+    assert by_id["original"] == {"id": "original", "channel": "audio", "available": False, "reason": "forbidden"}
 
 
 def test_targets_name_who_released_and_when(web):
@@ -178,6 +179,50 @@ def test_targets_name_who_released_and_when(web):
     _release(c)
     after = cl.get(url).json
     assert after["released_at"].endswith("Z") and after["released_by"]
+
+
+def test_original_audio_target_needs_audio_export_and_clinic_key(world, monkeypatch):
+    with real_app.app_context():
+        actor = world["user_a"]
+        dictation = ClinicDictation(recording_id=world["rec_a"], author_user_id=actor)
+        db.session.add(dictation)
+        db.session.flush()
+        db.session.add(ClinicOriginal(
+            dictation_id=dictation.id, content_hash="c" * 64, size_bytes=4,
+            storage_key="clinic/originals/v1/synthetic", receipt="stored", origin_ref="test"))
+        db.session.commit()
+        dictation_id, actor_id = dictation.id, actor
+
+    def authorize(user, action, dictation_row):
+        return user.id == dictation_row.author_user_id and action in ("export", "audio_export")
+
+    app = Flask(__name__)
+    app.config.update(TESTING=True, SECRET_KEY="synthetic-audio-target",
+                      SQLALCHEMY_DATABASE_URI=real_app.config["SQLALCHEMY_DATABASE_URI"])
+    db.init_app(app)
+    login = LoginManager(app)
+    CSRFProtect(app)
+    login.user_loader(lambda uid: db.session.get(User, int(uid)))
+
+    @app.get("/login/<int:uid>")
+    def _login(uid):
+        login_user(db.session.get(User, uid))
+        return jsonify(csrf=generate_csrf())
+
+    app.register_blueprint(ro.create_blueprint(authorize=authorize, jobs={}))
+    try:
+        http = app.test_client()
+        http.get(f"/login/{actor_id}")
+        url = f"/api/clinic/v1/dictations/{dictation_id}/output-targets"
+        offered = next(t for t in http.get(url).json["targets"] if t["id"] == "original")
+        assert offered == {"id": "original", "channel": "audio", "available": True, "reason": None}
+
+        monkeypatch.setattr("src.clinic.routes_output.client_profile", lambda: "byod_internal")
+        blocked = next(t for t in http.get(url).json["targets"] if t["id"] == "original")
+        assert blocked["available"] is False and blocked["reason"] == "profile"
+    finally:
+        with real_app.app_context():
+            db.session.rollback()
 
 
 def test_http_refusals(web):

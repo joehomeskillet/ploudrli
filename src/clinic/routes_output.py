@@ -45,11 +45,13 @@ from src.clinic import docx_template, export as export_service, odt_output
 from src.clinic import config, kis, parity_receipts, presets, release
 from src.clinic import routes_clipboard, routes_templates
 from src.clinic.parity_dispatch import CommandProblem
-from src.clinic.config import FALLBACK_CLIENT_PROFILE, config_dir
+from src.clinic.config import FALLBACK_CLIENT_PROFILE, client_profile, config_dir
 from src.clinic.dictation_roles import display_name
 from src.clinic.models import (
-    ClinicAudioRevision, ClinicContextRevision, ClinicDictation, ClinicRelease, ClinicTranscriptRevision,
+    ClinicAudioRevision, ClinicContextRevision, ClinicDictation, ClinicOriginal, ClinicRelease,
+    ClinicTranscriptRevision,
 )
+from src.clinic.original_audio_output import export_allowed
 from src.clinic.output import (
     CHANNEL_TEXT, FORMAT_PLAIN, ClinicOutputReceipt, OutputNameContext, OutputNameError,
     OutputReceiptError, expand_filename, record_output,
@@ -147,6 +149,23 @@ def _clipboard_target(dictation, can_export, active, *, include_binding):
         item.update(revision_id=revision.id, binding=binding)
         if binding == routes_clipboard.WORKING_COPY:
             item['label'] = routes_clipboard.WORKING_COPY_LABEL
+    return item
+
+
+def _original_audio_target(dictation: ClinicDictation, *, can_audio_export: bool) -> dict:
+    """Offer the exact original download. Release is not required; mail/EML is never offered."""
+    item = {'id': 'original', 'channel': 'audio', 'available': False, 'reason': 'forbidden'}
+    if not can_audio_export:
+        return item
+    if not export_allowed(client_profile()):
+        return dict(item, reason='profile')
+    originals = ClinicOriginal.query.filter(
+        ClinicOriginal.dictation_id == dictation.id,
+        ClinicOriginal.storage_key.startswith('clinic/originals/v1/'),
+    ).limit(2).all()
+    if len(originals) != 1:
+        return dict(item, reason='unavailable')
+    item.update(available=True, reason=None)
     return item
 
 
@@ -446,8 +465,9 @@ def create_blueprint(
         if dictation is None:
             abort(404)
         can_export = authorize(current_user, ACTION, dictation)
+        can_audio_export = authorize(current_user, 'audio_export', dictation)
         # The app's audio and correction wiring maps correction_read to the shared view action.
-        if not can_export and not authorize(current_user, 'correction_read', dictation):
+        if not can_export and not can_audio_export and not authorize(current_user, 'correction_read', dictation):
             abort(404)
 
         active = release.active_release(dictation) if can_export else None
@@ -482,6 +502,7 @@ def create_blueprint(
         else:
             listed.append({'id': 'clipboard', 'channel': 'clipboard', 'available': False,
                            'reason': clipboard_gate})
+        listed.append(_original_audio_target(dictation, can_audio_export=can_audio_export))
         binding = {'release_id': None if active is None else active.id} if released_only else {}
         if include_all and active is not None:  # who and when, so the page needs no technical id to name the version
             binding.update(released_at=stamp(active.created_at),
