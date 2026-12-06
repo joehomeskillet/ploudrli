@@ -1343,7 +1343,8 @@ dialog.clinic-dialog.clinic-dialog--fullscreen .clinic-dialog__pane {
     gap: var(--sp-2);
     min-width: 0;
     min-height: 0;
-    overflow: hidden;
+    /* Not clipped: the 3 px focus outline of the Markdown editor lies outside its box. */
+    overflow: visible;
 }
 dialog.clinic-dialog.clinic-dialog--fullscreen .clinic-dialog__pane > .md-editor {
     flex: 1;
@@ -1358,6 +1359,12 @@ dialog.clinic-dialog.clinic-dialog--fullscreen .clinic-dialog__pane > .md-editor
     height: auto;
     resize: none;
     overflow: auto;
+}
+/* The editor box clips its overflow, so toolbar tooltips open downwards into the box instead of above it. */
+dialog.clinic-dialog.clinic-dialog--fullscreen .md-toolbar .tooltip {
+    top: calc(100% + 4px);
+    bottom: auto;
+    z-index: 2;
 }
 dialog.clinic-dialog.clinic-dialog--fullscreen .clinic-dialog__preview {
     flex: 1;

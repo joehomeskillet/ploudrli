@@ -40,7 +40,7 @@ describe('dialog standard', () => {
         }
         // Every action is a boxed button of the standard; only the icon toolbar of the Markdown editor
         // (owner 2026-12-04) brings its own compact buttons.
-        const toolbar = dialog.markup.includes('role="toolbar"') || dialog.markup.includes('<markdown-editor');
+        const toolbar = dialog.markup.includes('role="toolbar"');
         for (const button of dialog.markup.matchAll(/<button\b[^>]*>/g)) {
             expect(button[0]).toMatch(toolbar ? /class="(button[ "]|md-tool")/ : /class="button[ "]/);
         }

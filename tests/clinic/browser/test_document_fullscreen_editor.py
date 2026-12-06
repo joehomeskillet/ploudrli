@@ -116,3 +116,45 @@ def test_escape_with_unsaved_changes_asks_before_leaving(browser, fullscreen_bas
         question.get_by_role("button", name="Verwerfen", exact=True).click()
         expect(question).to_have_count(0)
         expect(dialog).not_to_be_visible()
+
+
+_TIP_BOX = """(tip) => {
+    const r = tip.getBoundingClientRect();
+    const cs = getComputedStyle(tip);
+    const cx = Math.min(Math.max(r.x + r.width / 2, 0), innerWidth - 1);
+    const cy = Math.min(Math.max(r.y + r.height / 2, 0), innerHeight - 1);
+    const top = document.elementFromPoint(cx, cy);
+    return {
+        x: r.x, y: r.y, right: r.right, bottom: r.bottom, w: r.width, h: r.height,
+        vw: innerWidth, vh: innerHeight,
+        shown: cs.display !== 'none' && cs.visibility !== 'hidden' && Number(cs.opacity) > 0,
+        covered: !(top && (tip === top || tip.contains(top))),
+    };
+}"""
+
+
+def _assert_tooltip_whole(page, tip, label):
+    expect(tip).to_be_visible()
+    box = page.evaluate(_TIP_BOX, tip.element_handle())
+    assert box["shown"] and box["w"] > 8 and box["h"] > 8, (label, box)
+    assert box["x"] >= 0 and box["y"] >= 0, (label, box)
+    assert box["right"] <= box["vw"] and box["bottom"] <= box["vh"], (label, box)
+    assert not box["covered"], (label, box)
+
+
+@pytest.mark.parametrize("name", ["bold", "undo"])
+def test_toolbar_tooltip_is_fully_visible_on_hover_and_focus(browser, fullscreen_base, author, name):
+    with _context(browser, author) as context:
+        page = context.new_page()
+        page.set_viewport_size({"width": 1440, "height": 900})
+        doc = _private_document(page, fullscreen_base)
+        _open_editor(doc)
+        button = doc.get_by_test_id(f"document-format-{name}")
+        tip = button.locator("xpath=..").locator(".tooltip")
+        button.hover()
+        _assert_tooltip_whole(page, tip, f"hover-{name}")
+        page.mouse.move(700, 600)
+        button.focus()
+        page.keyboard.press("Shift+Tab")
+        page.keyboard.press("Tab")
+        _assert_tooltip_whole(page, tip, f"focus-{name}")
