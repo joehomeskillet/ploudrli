@@ -542,10 +542,14 @@ def _execute_regex_rules(
         if m:
             rep = _get(r, "replacement")
             val = m.expand(rep) if rep else (m.group(1) if m.groups() else m.group(0))
+            raw = val.strip() if isinstance(val, str) else str(val).strip()
+            # BT-CFG-004: never overwrite with empty values from a hollow match.
+            if not raw:
+                continue
             if target in ("priority", "urgency"):
-                final_val = PRIORITY_NAME_MAP.get(val.strip().lower(), PRIORITY_NORMAL)
+                final_val = PRIORITY_NAME_MAP.get(raw.lower(), PRIORITY_NORMAL)
             else:
-                final_val = val.strip()
+                final_val = raw
 
             results[target] = final_val
             matches_info.append({

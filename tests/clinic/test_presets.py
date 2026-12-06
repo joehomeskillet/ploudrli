@@ -446,6 +446,23 @@ def test_regex_rules_max_input_length_truncation():
     assert res_found["resulting_fields"]["notes"] == "GEHEIMES_WORT"
 
 
+def test_regex_rules_skip_empty_extracted_values():
+    """BT-CFG-004: hollow matches must not overwrite with empty values."""
+    rules = [
+        {"name": "empty-title", "pattern": r"Titel:", "target_field": "title",
+         "replacement": "   ", "priority_order": 10},
+        {"name": "empty-prio", "pattern": r"Prio:", "target_field": "priority",
+         "replacement": "   ", "priority_order": 20},
+        {"name": "real-note", "pattern": r"Hinweis:\s*(\S+)", "target_field": "notes",
+         "priority_order": 30},
+    ]
+    sample = "Titel: X Prio: Y Hinweis: Vorbefund"
+    preview = preview_regex_rules(rules, sample)
+    assert preview["resulting_fields"] == {"notes": "Vorbefund"}
+    assert [m["target_field"] for m in preview["matches"]] == ["notes"]
+    assert apply_regex_rules(rules, sample) == {"notes": "Vorbefund"}
+
+
 # ---------------------------------------------------------------------------
 # 8. Vorlagen (Templates, PAR-CFG-002)
 # ---------------------------------------------------------------------------
