@@ -91,14 +91,14 @@ describe('preferences panel component', () => {
         const client = makeClient(routes({
             'PUT /preferences/recipient-default': (o) => { puts.push(o.body); return ok({ version: 3 }); },
         }));
-        const { b } = await mountPanel(client);
+        const { comp, b } = await mountPanel(client);
         b.controller.setMode('staff_pool');
         b.controller.setTarget('p1');
         expect(b.view.value.dirty).toBe(true);
         expect(await b.onSave('recipient')).toBe(true);
         expect(puts).toEqual([{ mode: 'staff_pool', target_ids: ['p1'], choice: 'open', expected_version: 2 }]);
         expect(b.view.value.notice).toBe('Gespeichert.');
-        expect(b.noticeStyle.background).toBe('var(--bg-success-light)');
+        expect(comp.template).toContain('banner banner--success');
         expect(b.busy.value).toBe(false);
     });
 
@@ -154,7 +154,7 @@ describe('preferences panel component', () => {
         expect(await b.onSave('recipient')).toBe(false);
         const v = b.view.value;
         expect(v.error).toMatchObject({ outcome: 'permission', retryable: false });
-        expect(b.errorStyle.value.background).toBe('var(--bg-danger-light)');
+        expect(comp.template).toContain('banner banner--danger');
         expect(comp.template).toContain('v-if="view.error && view.error.retryable &&');
     });
 
@@ -319,6 +319,13 @@ describe('central preferences component', () => {
         });
         expect(comp.template).toContain('data-testid="central-origin"');
         expect(comp.template).toContain('Herkunft:');
+        expect(comp.template).toContain('admin-list-state');
+        expect(comp.template).toContain('Erneut laden');
+        expect(comp.template).toContain('Aktualisieren');
+        expect(comp.template).toContain('data-clinic-icon="reload"');
+        expect(comp.template).toContain('Wert festlegen und sperren');
+        expect(comp.template).toContain('Vorgabe speichern');
+        expect(comp.template).not.toContain('Neu laden');
         b.select('priority');
         expect(b.originLabel.value).toBe('Zentrale Vorgabe (gesperrt)');
         b.select('with_approval');

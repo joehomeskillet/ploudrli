@@ -12,6 +12,8 @@
  * `clinic.preferences.*`); the German default applies when a key is missing.
  */
 
+import { AdminListState } from './admin-list.js';
+import { AdminPageHeader } from './admin-shell.js';
 import { surfaceFor } from './tokens.js';
 import { confirmDialog } from '../modules/utils/dialogs.js';
 
@@ -67,7 +69,7 @@ const LABELS = Object.freeze({
     'clinic.preferences.save': 'Speichern',
     'clinic.preferences.cancel': 'Abbrechen',
     'clinic.preferences.retry': 'Erneut versuchen',
-    'clinic.preferences.reload': 'Neu laden',
+    'clinic.preferences.reload': 'Erneut laden',
     'clinic.preferences.removed': 'Die gewählte Auswahl ist nicht mehr verfügbar.',
     'clinic.preferences.saved': 'Gespeichert.',
     'clinic.preferences.loading': 'Wird geladen …',
@@ -494,9 +496,9 @@ export function usePreferences(deps, VueArg) {
 
 const feedback = (section) => `
 <template v-if="feedbackSection === '${section}'">
-  <p v-if="view.error" role="alert" aria-live="assertive" class="mb-3 p-2 border rounded" :style="errorStyle"
+  <p v-if="view.error" role="alert" aria-live="assertive" class="banner banner--danger"
      ${section === 'recipient' ? 'data-testid="clinic-preferences-error"' : ''}>{{ view.error.message }}</p>
-  <p v-if="view.notice" role="status" aria-live="polite" class="mb-3 p-2 border rounded" :style="noticeStyle"
+  <p v-if="view.notice" role="status" aria-live="polite" class="banner banner--success"
      ${section === 'recipient' ? 'data-testid="clinic-preferences-notice"' : ''}>{{ view.notice }}</p>
 </template>`;
 
@@ -520,30 +522,30 @@ const PANEL_TEMPLATE = `
     <p v-if="loading" role="status">{{ view.labels.loading }}</p>
     <form v-else @submit.prevent="onSave('recipient')" @keydown.esc="onCancel('recipient')" :aria-busy="busy" novalidate>
     ${feedback('recipient')}
-    <div v-if="view.defaultOnly" class="mb-4">
-      <h3 class="text-sm font-semibold">{{ view.a11y.modeGroup.label }}</h3>
+    <div v-if="view.defaultOnly" class="cadm-form-section">
+      <h3 class="cadm-form-section__title">{{ view.a11y.modeGroup.label }}</h3>
       <p data-testid="clinic-preferences-saved-default">{{ view.savedDefault }}</p>
     </div>
-    <fieldset v-else class="mb-4" :aria-label="view.a11y.modeGroup.label" role="radiogroup">
-      <legend class="px-1 text-sm font-semibold text-[var(--text-primary)]">{{ view.a11y.modeGroup.label }}</legend>
-      <label v-for="m in view.modes" :key="m.value" class="flex cursor-pointer items-center gap-2 min-h-12 rounded-md px-2 py-1.5 text-sm text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)]">
+    <fieldset v-else class="cadm-fieldset" :aria-label="view.a11y.modeGroup.label" role="radiogroup">
+      <legend>{{ view.a11y.modeGroup.label }}</legend>
+      <label v-for="m in view.modes" :key="m.value" class="flex cursor-pointer items-center gap-2 min-h-12">
         <input type="radio" name="clinic-preferences-mode" :value="m.value" :checked="m.selected" :disabled="m.disabled || busy"
                :data-testid="'clinic-preferences-mode-' + m.value" @change="controller.setMode(m.value)">
         {{ m.label }}
       </label>
     </fieldset>
-    <div v-if="view.targets.length" class="mb-4">
-      <label for="clinic-preferences-target" class="mb-1 block text-sm font-medium text-[var(--text-secondary)]">{{ view.labels.target }}</label>
-      <select id="clinic-preferences-target" class="field min-h-12 !border-ui-text-muted" :disabled="busy" data-testid="clinic-preferences-target"
+    <div v-if="view.targets.length" class="cadm-field">
+      <label for="clinic-preferences-target">{{ view.labels.target }}</label>
+      <select id="clinic-preferences-target" class="field min-h-12" :disabled="busy" data-testid="clinic-preferences-target"
               v-model="selectedTarget">
         <option value="" disabled>Bitte wählen</option>
         <option v-for="x in view.targets" :key="x.value" :value="x.value">{{ x.name }}</option>
       </select>
     </div>
-    <p v-if="view.targetMessage" role="status" class="mb-4 text-sm">{{ view.targetMessage }}</p>
+    <p v-if="view.targetMessage" role="status" class="hint">{{ view.targetMessage }}</p>
     ${preferenceActions('recipient')}
-    <p v-if="!view.defaultOnly" class="hint mt-2">Erst mit «Speichern» übernommen.</p>
-    <button type="button" class="mt-4 min-h-12" :aria-expanded="more ? 'true' : 'false'" aria-controls="clinic-recipient-more"
+    <p v-if="!view.defaultOnly" class="hint">Erst mit «Speichern» übernommen.</p>
+    <button type="button" class="btn btn--ghost min-h-12" :aria-expanded="more ? 'true' : 'false'" aria-controls="clinic-recipient-more"
             @click="openMore">Mehr Möglichkeiten</button>
     <dialog id="clinic-recipient-more" class="clinic-dialog" aria-labelledby="clinic-recipient-more-title" @close="closeMore" @keydown.esc.stop>
       <header class="clinic-dialog__head">
@@ -552,13 +554,13 @@ const PANEL_TEMPLATE = `
         </div>
       </header>
       <div class="clinic-dialog__body">
-        <div v-if="view.recipientChoiceGrant" class="mb-4">
-          <h3 class="text-sm font-semibold">Empfängerwahl beim Versand</h3>
+        <div v-if="view.recipientChoiceGrant" class="cadm-form-section">
+          <h3 class="cadm-form-section__title">Empfängerwahl beim Versand</h3>
           <p data-testid="clinic-preferences-recipient-limit">{{ view.recipientChoiceGrant }} (von der Verwaltung festgelegt)</p>
         </div>
-        <fieldset v-else class="mb-4" :aria-label="view.a11y.choiceGroup.label" role="radiogroup">
-          <legend class="px-1 text-sm font-semibold text-[var(--text-primary)]">{{ view.a11y.choiceGroup.label }}</legend>
-          <label v-for="c in view.choices" :key="c.value" class="flex cursor-pointer items-center gap-2 min-h-12 rounded-md px-2 py-1.5 text-sm text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)]">
+        <fieldset v-else class="cadm-fieldset" :aria-label="view.a11y.choiceGroup.label" role="radiogroup">
+          <legend>{{ view.a11y.choiceGroup.label }}</legend>
+          <label v-for="c in view.choices" :key="c.value" class="flex cursor-pointer items-center gap-2 min-h-12">
             <input type="radio" name="clinic-preferences-choice" :value="c.value" :checked="c.selected" :disabled="c.disabled || busy"
                    :data-testid="'clinic-preferences-choice-' + c.value" @change="controller.setChoice(c.value)">
             {{ c.label }}
@@ -579,24 +581,24 @@ const PANEL_TEMPLATE = `
   <p v-if="loading" role="status">{{ view.labels.loading }}</p>
   <form v-else @submit.prevent="onSave('workstation')" @keydown.esc="onCancel('workstation')" :aria-busy="busy" novalidate>
     ${feedback('workstation')}
-    <fieldset v-if="view.settings.length" class="min-w-0" :aria-label="view.labels.workstation">
-      <p v-if="view.noOverrides" class="hint mb-2">Es gelten Ihre Kontoeinstellungen.</p>
-      <div v-for="s in view.settings" :key="s.key" class="py-1" :data-testid="'clinic-preferences-setting-' + s.key">
-        <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+    <fieldset v-if="view.settings.length" class="cadm-fieldset min-w-0" :aria-label="view.labels.workstation">
+      <p v-if="view.noOverrides" class="hint">Es gelten Ihre Kontoeinstellungen.</p>
+      <div v-for="s in view.settings" :key="s.key" class="cadm-field" :data-testid="'clinic-preferences-setting-' + s.key">
+        <div class="cadm-inline">
           <label :for="'clinic-workstation-' + s.key">{{ s.label }}</label>
-          <span class="text-ui-text-muted" :id="'clinic-origin-' + s.key">{{ s.origin }}</span>
+          <span class="hint" :id="'clinic-origin-' + s.key">{{ s.origin }}</span>
         </div>
         <template v-if="s.locked">
           <output :id="'clinic-workstation-' + s.key" :data-testid="'clinic-preferences-locked-' + s.key">
             {{ s.options?.find(([v]) => v === s.value)?.[1] ?? (typeof s.value === 'boolean' ? (s.value ? 'Ein' : 'Aus') : s.value) }}
           </output>
         </template>
-        <select v-else-if="s.options || typeof s.value === 'boolean'" :id="'clinic-workstation-' + s.key" :aria-describedby="'clinic-origin-' + s.key" class="field min-h-12 !border-ui-text-muted"
+        <select v-else-if="s.options || typeof s.value === 'boolean'" :id="'clinic-workstation-' + s.key" :aria-describedby="'clinic-origin-' + s.key" class="field min-h-12"
                 :value="s.value" :disabled="busy" @change="controller.setWorkstationValue(s.key, typeof s.value === 'boolean' ? $event.target.value === 'true' : $event.target.value)">
           <option v-if="s.options && !s.options.some(([v]) => v === s.value)" :value="s.value">{{ s.value }}</option>
           <option v-for="[value, label] in s.options || [[true, 'Ein'], [false, 'Aus']]" :key="value" :value="value">{{ label }}</option>
         </select>
-        <input v-else :id="'clinic-workstation-' + s.key" :aria-describedby="'clinic-origin-' + s.key" type="text" class="field min-h-12 !border-ui-text-muted" :value="s.value" :disabled="busy" @input="controller.setWorkstationValue(s.key, $event.target.value)">
+        <input v-else :id="'clinic-workstation-' + s.key" :aria-describedby="'clinic-origin-' + s.key" type="text" class="field min-h-12" :value="s.value" :disabled="busy" @input="controller.setWorkstationValue(s.key, $event.target.value)">
       </div>
     </fieldset>
     ${preferenceActions('workstation')}
@@ -633,12 +635,6 @@ export function createPreferencesComponent(Vue, client, props = {}) {
             const feedbackSection = Vue.ref('workstation');
             const syncFlags = () => { loading.value = controller.state.loading; busy.value = controller.state.busy; };
             controller.subscribe(syncFlags);
-            const errorStyle = Vue.computed(() => {
-                const s = view.value.errorSurface;
-                return s ? { background: s.background, color: s.color, borderColor: s.border } : {};
-            });
-            const success = surfaceFor('success');
-            const noticeStyle = { background: success.background, color: success.color, borderColor: success.border };
 
             function onSave(section) {
                 if (loading.value || busy.value) return;
@@ -649,7 +645,7 @@ export function createPreferencesComponent(Vue, client, props = {}) {
             async function onReload(section) {
                 const dirty = section === 'recipient' ? view.value.recipientDirty : view.value.workstationDirty;
                 if (dirty && !await confirmDialog({
-                    title: 'Neu laden', message: 'Neu laden und ungespeicherte Änderungen verwerfen?',
+                    title: 'Erneut laden', message: 'Erneut laden und ungespeicherte Änderungen verwerfen?',
                     confirmLabel: 'Verwerfen und neu laden', cancelLabel: 'Abbrechen', danger: true,
                 })) return;
                 feedbackSection.value = section;
@@ -678,7 +674,7 @@ export function createPreferencesComponent(Vue, client, props = {}) {
                 syncFlags();
             });
             Vue.onBeforeUnmount(() => { if (unsubscribe) unsubscribe(); });
-            return { controller, view, selectedTarget, loading, busy, more, recipientReady, feedbackSection, errorStyle, noticeStyle, onSave, onReload, onCancel, openMore, closeMore };
+            return { controller, view, selectedTarget, loading, busy, more, recipientReady, feedbackSection, onSave, onReload, onCancel, openMore, closeMore };
         },
     };
 }
@@ -698,21 +694,29 @@ const PRESET_VALUE_LABELS = new Map([
 ]);
 
 const CENTRAL_TEMPLATE = `
-<section v-if="!denied" class="mb-6" aria-labelledby="clinic-central-title" data-testid="clinic-central-preferences">
-  <admin-page-header title="Vorgaben"></admin-page-header>
-  <p v-if="error" role="alert" class="banner banner--danger mb-3">{{ error }}</p>
-  <p v-if="notice" role="status" class="banner banner--success mb-3">{{ notice }}</p>
-  <form class="cadm-card cadm-card--zones cadm-card--form" @submit.prevent="save" :aria-busy="busy">
-    <header class="cadm-card__head"><h2 id="clinic-central-title" class="cadm-card__title">Zentrale Vorgaben</h2></header>
+<section v-if="!denied" aria-labelledby="clinic-central-title" data-testid="clinic-central-preferences">
+  <admin-page-header title="Vorgaben" title-id="clinic-central-title">
+    <template #actions>
+      <button type="button" class="btn btn--ghost" :disabled="busy" data-testid="central-refresh" @click="load">
+        <i data-clinic-icon="reload" aria-hidden="true"></i> Aktualisieren
+      </button>
+    </template>
+  </admin-page-header>
+  <p v-if="error && data" role="alert" class="banner banner--danger">{{ error }}</p>
+  <p v-if="notice" role="status" class="banner banner--success">{{ notice }}</p>
+  <admin-list-state v-if="!data && busy" state="loading" text="Zentrale Vorgaben werden geladen …"></admin-list-state>
+  <admin-list-state v-else-if="!data" state="error" :text="error || 'Zentrale Vorgaben konnten nicht geladen werden.'">
+    <button type="button" class="btn btn--ghost min-h-12" @click="load">Erneut laden</button>
+  </admin-list-state>
+  <form v-else class="cadm-card cadm-card--zones cadm-card--form" @submit.prevent="save" :aria-busy="busy">
+    <header class="cadm-card__head"><h2 class="cadm-card__title">Zentrale Vorgaben</h2></header>
     <div class="cadm-card__body">
       <p class="hint">Jede Schaltfläche speichert nur die ausgewählte Einstellung. Persönliche Werte stehen hier nicht.</p>
-      <p v-if="!data && busy" role="status">Zentrale Vorgaben werden geladen …</p>
-      <div v-else-if="!data"><button type="button" class="btn btn--ghost min-h-12" @click="load">Erneut laden</button></div>
-      <fieldset v-else :disabled="busy" class="min-w-0 border-0 p-0 m-0">
+      <fieldset :disabled="busy" class="cadm-fieldset min-w-0">
         <div class="cadm-form cadm-form--fields">
           <div class="cadm-field">
             <label for="clinic-central-field">Einstellung</label>
-            <select id="clinic-central-field" class="field min-h-12 !border-ui-text-muted" :value="key" @change="select($event.target.value)">
+            <select id="clinic-central-field" class="field min-h-12" :value="key" @change="select($event.target.value)">
               <optgroup label="Arbeitsplatz">
                 <option v-for="f in workstationFields" :key="f.key" :value="f.key">{{ f.label }}</option>
               </optgroup>
@@ -723,25 +727,25 @@ const CENTRAL_TEMPLATE = `
           </div>
           <div v-if="field" :key="key" class="cadm-field">
             <label for="clinic-central-value">Neuer Wert</label>
-            <select v-if="options" id="clinic-central-value" class="field min-h-12 !border-ui-text-muted" v-model="draftValue">
+            <select v-if="options" id="clinic-central-value" class="field min-h-12" v-model="draftValue">
               <option v-for="[value, label] in options" :key="value" :value="value">{{ label }}</option>
             </select>
-            <input v-else id="clinic-central-value" class="field min-h-12 !border-ui-text-muted" type="text" maxlength="128"
+            <input v-else id="clinic-central-value" class="field min-h-12" type="text" maxlength="128"
                    :required="key !== 'typist'" v-model.trim="draftValue">
           </div>
         </div>
-        <div v-if="field" class="mt-4 space-y-2">
-          <h3 class="t-subhead">{{ isPreset ? 'Diktatablauf' : 'Arbeitsplatz' }}</h3>
+        <div v-if="field" class="cadm-form-section">
+          <h3 class="cadm-form-section__title">{{ isPreset ? 'Diktatablauf' : 'Arbeitsplatz' }}</h3>
           <p class="hint">{{ isPreset ? 'Gilt für neue Diktate der Einrichtung.' : 'Gilt für die Arbeitsplätze der Einrichtung.' }}</p>
           <p class="hint" role="status" data-testid="central-origin">Herkunft: {{ originLabel }}</p>
           <p class="hint" role="status">{{ currentStatus }}</p>
-          <label v-if="isPreset" class="flex items-center gap-2 min-h-12 text-sm cursor-pointer">
+          <label v-if="isPreset" class="flex items-center gap-2 min-h-12 cursor-pointer">
             <input type="checkbox" v-model="draftLocked"> Persönliche Änderungen sperren
           </label>
         </div>
       </fieldset>
     </div>
-    <footer v-if="data && field" class="cadm-card__foot">
+    <footer v-if="field" class="cadm-card__foot">
       <div class="cadm-card__actions">
         <button type="submit" class="btn btn--primary min-h-12" :disabled="busy || !dirty">{{ isPreset ? 'Vorgabe speichern' : 'Wert festlegen und sperren' }}</button>
         <button type="button" class="btn btn--ghost min-h-12" data-testid="central-discard" :disabled="busy || !dirty" @click="discard">Änderungen verwerfen</button>
@@ -749,7 +753,7 @@ const CENTRAL_TEMPLATE = `
           {{ isPreset ? 'Vorgabe entfernen' : 'Sperre aufheben' }}
         </button>
       </div>
-      <p v-if="dirty">Ungespeicherte Änderungen.</p>
+      <p v-if="dirty" class="hint">Ungespeicherte Änderungen.</p>
     </footer>
   </form>
 </section>`;
@@ -757,6 +761,7 @@ const CENTRAL_TEMPLATE = `
 export function createCentralPreferencesComponent(Vue, client) {
     return {
         name: 'ClinicCentralPreferences',
+        components: { AdminPageHeader, AdminListState },
         template: CENTRAL_TEMPLATE,
         setup() {
             const data = Vue.ref(null);
