@@ -67,15 +67,15 @@ describe('clinic clipboard ui', () => {
         expect(state.statusClass).toContain('clinic-clipboard-status--success');
     });
 
-    it('skips rtf with a plain-language note when the browser cannot write it', async () => {
+    it('skips rtf silently when the browser cannot write it', async () => {
         const { clipboard, copier } = setup({ rtfUnsupported: true });
         const state = await copier.copy('formatted');
         const [item] = clipboard.write.mock.calls[0][0];
         expect(Object.keys(item.data)).toEqual(['text/plain', 'text/html']);
         expect(state.phase).toBe('copied');
-        // The status line stays the plain success text (browser test pins it); the RTF hint is a separate note.
+        // Plain and html were written, so nothing important is missing: no hint, only the success line.
         expect(state.message).toBe('In die Zwischenablage kopiert.');
-        expect(state.note).toBe('Dieser Browser kann kein RTF kopieren. Text und Formatierung wurden trotzdem kopiert.');
+        expect(state.note).toBeUndefined();
     });
 
     it('refuses without authorization and makes no request', async () => {

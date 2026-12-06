@@ -31,7 +31,6 @@ const MESSAGES = Object.freeze({
     failed: 'Das Kopieren ist fehlgeschlagen.',
     unreported: 'Kopiert, aber das Ergebnis konnte nicht gemeldet werden.',
 });
-const NO_RTF_NOTE = 'Dieser Browser kann kein RTF kopieren. Text und Formatierung wurden trotzdem kopiert.';
 
 const SURFACE = Object.freeze({
     idle: 'normal', working: 'processing', copied: 'success', denied: 'error',
@@ -79,7 +78,6 @@ export function createClipboardCopy(options) {
     let pending = null;
     let prepareRetry = null;
     let busy = false;
-    let rtfSkipped = false;
     const state = ref(view('idle'));
 
     function view(phase) {
@@ -87,7 +85,6 @@ export function createClipboardCopy(options) {
         const value = {
             phase,
             message: MESSAGES[phase],
-            note: phase === 'copied' && rtfSkipped ? NO_RTF_NOTE : '',
             surface,
             statusClass: `clinic-clipboard-status clinic-clipboard-status--${surface.status}`,
             busy: phase === 'working',
@@ -203,7 +200,6 @@ export function createClipboardCopy(options) {
             const clip = clipboardApi(env);
             const Item = itemClass(env);
             let outcome = 'copied';
-            rtfSkipped = false;
             try {
                 if (format === 'plain' && typeof clip.writeText === 'function') {
                     await clip.writeText(String(flavors['text/plain'] ?? ''));
@@ -215,8 +211,6 @@ export function createClipboardCopy(options) {
                             // Browsers that reject unknown flavours would fail the whole write.
                             if (typeof Item.supports === 'function' && Item.supports('text/rtf')) {
                                 data['text/rtf'] = new Blob([flavors['text/rtf']], { type: 'text/rtf' });
-                            } else {
-                                rtfSkipped = true;
                             }
                         }
                     }
@@ -297,6 +291,5 @@ export const ClipboardCopy = {
             <button type="button" class="button clinic-clipboard__action" :disabled="state.busy" @click="copier.copy('formatted')">{{ labels.formatted }}</button>
             <button v-if="state.phase === 'unreported'" type="button" class="button clinic-clipboard__action" @click="copier.retryReport()">Erneut melden</button>
             <p role="status" aria-live="polite" class="clinic-clipboard__status" :class="state.statusClass" :data-status="state.surface.status">{{ state.message }}</p>
-            <p v-if="state.note" class="clinic-clipboard__note" data-testid="clipboard-rtf-note">{{ state.note }}</p>
         </div>`,
 };

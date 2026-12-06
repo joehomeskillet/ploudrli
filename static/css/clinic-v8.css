@@ -695,7 +695,6 @@
 .v8-ui .clinic-clipboard{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ui-space-2)}
 .v8-ui .clinic-clipboard__action{min-width:var(--ui-touch-min);min-height:var(--ui-touch-min)}
 .v8-ui .clinic-clipboard__status{flex-basis:100%;margin:0;padding:var(--ui-space-2) var(--ui-space-3);border:1px solid var(--border-primary);border-radius:var(--ui-radius-sm);background:var(--bg-secondary);color:var(--text-primary)}
-.v8-ui .clinic-clipboard__note{flex-basis:100%;margin:0;color:var(--text-primary)}
 .v8-ui .clinic-clipboard-status--success{background:var(--bg-success-light);color:var(--text-success-strong)}
 .v8-ui .clinic-clipboard-status--processing{background:var(--bg-processing-light);color:var(--text-processing-strong)}
 .v8-ui .clinic-clipboard-status--warning{background:var(--bg-warn-light);color:var(--text-warn-strong)}
