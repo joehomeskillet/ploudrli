@@ -188,6 +188,29 @@ def test_merge_respects_explicit_empty_sort_and_grouping():
     assert merge_layout(base, saved, ["author"]) == saved
 
 
+def test_merge_restores_standard_columns_after_custom_xml_layout():
+    """BT-CFG-005: Zurücksetzen stellt nachvollziehbare Standardspalten her."""
+    standard = _layout(
+        _column("status"),
+        _column("priority"),
+        _column("created_at"),
+        sort=[["created_at", "desc"]],
+    )
+    custom = _layout(
+        _column("Station", 160),
+        _column("status", 100, False),
+        sort=[["Station", "asc"]],
+        group_by=["Station"],
+    )
+    allowed = ["status", "priority", "created_at", "Station"]
+    restored = merge_layout(standard, None, allowed)
+    assert restored == standard
+    after_custom = merge_layout(standard, custom, ["status", "priority", "created_at"])
+    assert [column["key"] for column in after_custom["columns"]] == ["status", "priority", "created_at"]
+    assert after_custom["sort"] == []
+    assert after_custom["group_by"] == []
+
+
 @pytest.mark.parametrize("text", ["{", "[]", "null", "42", 42])
 def test_layout_from_json_rejects_garbage(text):
     with pytest.raises(LayoutError, match="^bad_layout$"):

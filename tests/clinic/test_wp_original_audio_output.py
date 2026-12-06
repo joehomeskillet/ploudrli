@@ -9,6 +9,7 @@ from src.clinic import original_audio_output
 from src.clinic.models import ClinicAudioRevision, ClinicContextRevision, ClinicDictation, ClinicOriginal
 from src.clinic.original_audio_output import (
     CHANNEL_AUDIO, FORMAT_ORIGINAL, AudioOutputRefused, export_allowed, export_original_audio,
+    receipt_matches,
 )
 from src.clinic.output_attempts import (
     OutputAttemptError, begin_output, bind_output_source, freeze_output_attempts, record_output_result,
@@ -58,6 +59,14 @@ def test_profile_capability():
     assert export_allowed("managed_web_online") and export_allowed("managed_web_offline")
     for profile in ("byod_internal", "import_agent", "kis_webview", "unknown"):
         assert not export_allowed(profile)
+
+
+def test_receipt_matches_exact_digest_and_size(case):
+    original = case[5]
+    digest = original.content_hash
+    assert receipt_matches(original, digest, len(AUDIO))
+    assert not receipt_matches(original, digest, len(AUDIO) + 1)
+    assert not receipt_matches(original, "0" * 64, len(AUDIO))
 
 
 def test_exact_original_bytes_and_hash(case):

@@ -3,7 +3,8 @@
 The caller claims the frozen attempt with ``begin_output`` first. This module
 then re-checks authorisation, the revision binding and the client profile's
 document-export capability, and returns only bytes whose hash equals the stored
-original receipt. WG-EXP-009 tracks the open mail handoff clause.
+original receipt. ``receipt_matches`` is the shared check used by the download
+route. WG-EXP-009 tracks the open mail handoff clause; no EML is built here.
 """
 
 from __future__ import annotations
@@ -66,10 +67,19 @@ def _checked(
         raise AudioOutputRefused("original belongs to another dictation")
 
 
+def receipt_matches(original: ClinicOriginal, digest: str, size: int) -> bool:
+    """True when digest and size equal the immutable original receipt."""
+    return (
+        isinstance(digest, str)
+        and hmac.compare_digest(digest, original.content_hash)
+        and size == original.size_bytes
+    )
+
+
 def _read_verified(original: ClinicOriginal, read_bytes: Callable[[str], bytes]) -> tuple[bytes, str]:
     data = read_bytes(original.storage_key)
     digest = hashlib.sha256(data).hexdigest()
-    if not hmac.compare_digest(digest, original.content_hash) or len(data) != original.size_bytes:
+    if not receipt_matches(original, digest, len(data)):
         raise AudioOutputRefused("stored original does not match its receipt")
     return data, digest
 

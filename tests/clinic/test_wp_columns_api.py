@@ -827,6 +827,33 @@ def test_mounted_rows_project_only_active_xml_for_visible_dictations(mounted_wor
     assert "Private" not in response.get_data(as_text=True)
 
 
+def test_mounted_display_format_does_not_rewrite_identity_or_utc(mounted_worklist):
+    """BT-CFG-005: Formatänderungen betreffen Anzeige, nicht gespeicherte Identität oder Zeit."""
+    (admin, csrf), (author, _), ids = mounted_worklist
+    field = "/api/clinic/v1/metadata-fields/Clinician"
+    created = admin.put(
+        field,
+        json={
+            "label": "Behandelnde Person",
+            "field_type": "string",
+            "xml_path": "patient/name",
+            "display_format": "Nachname, Vorname",
+        },
+        headers=csrf,
+    )
+    assert created.status_code == 201
+    assert created.json["display_format"] == "Nachname, Vorname"
+
+    response = author.get("/api/clinic/v1/worklist/rows")
+    assert response.status_code == 200
+    rows = {row["title"]: row for row in response.json["items"]}
+    # Projection keeps the raw XML text; the client applies display_format.
+    assert rows["XML"]["Clinician"] == "Private"
+    assert rows["XML"]["dictation_id"] == ids["XML"]
+    assert rows["XML"]["created_at"] == "2026-11-27T08:30:00Z"
+    assert rows["Legacy"]["Clinician"] is None
+
+
 def test_mounted_layout_accepts_and_retires_xml_column(mounted_worklist):
     (admin, csrf), (author, author_csrf), ids = mounted_worklist
     field = "/api/clinic/v1/metadata-fields/Station"

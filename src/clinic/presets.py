@@ -39,6 +39,9 @@ ALLOWED_REGEX_TARGETS = frozenset({
 FORBIDDEN_REGEX_TARGETS = frozenset({
     "user_id", "author_id", "patient_id", "case_id", "integration_id", "client_id", "account_id"
 })
+# Categories only ever annotate notes; never a clinical or identity field (PAR-CFG-003).
+ALLOWED_CATEGORY_TARGETS = frozenset({"notes"})
+FORBIDDEN_CATEGORY_TARGETS = FORBIDDEN_REGEX_TARGETS
 
 GERMAN_FIELD_ALIASES: dict[str, str] = {
     "Autor": "author", "Sprache": "language", "Diktatname": "dictation_name",
@@ -459,6 +462,12 @@ def save_category_set(
     name: str, categories: list[str], is_required: bool = False, scope: str = "system",
     scope_id: str | int | None = None, target_field: str = "notes", session=None,
 ) -> ClinicCategorySet:
+    if target_field in FORBIDDEN_CATEGORY_TARGETS or target_field not in ALLOWED_CATEGORY_TARGETS:
+        raise ValidationError(
+            f"Category target '{target_field}' is not permitted.",
+            field="target_field",
+            code="forbidden_category_target",
+        )
     s = session or db.session
     sid = SYSTEM_SCOPE_ID if scope == "system" else str(scope_id)
     cset = ClinicCategorySet(
@@ -542,10 +551,14 @@ def _execute_regex_rules(
         if m:
             rep = _get(r, "replacement")
             val = m.expand(rep) if rep else (m.group(1) if m.groups() else m.group(0))
+            raw = val.strip() if isinstance(val, str) else str(val).strip()
+            # BT-CFG-004: never overwrite with empty values from a hollow match.
+            if not raw:
+                continue
             if target in ("priority", "urgency"):
-                final_val = PRIORITY_NAME_MAP.get(val.strip().lower(), PRIORITY_NORMAL)
+                final_val = PRIORITY_NAME_MAP.get(raw.lower(), PRIORITY_NORMAL)
             else:
-                final_val = val.strip()
+                final_val = raw
 
             results[target] = final_val
             matches_info.append({
@@ -571,7 +584,9 @@ def preview_regex_rules(
 # Metadata Fields & Safe XML Extraction (PAR-CFG-005)
 def extract_xml_metadata(xml_data: str | bytes, field_definitions: list[ClinicMetadataField]) -> dict[str, Any]:
     xml_bytes = xml_data.encode("utf-8") if isinstance(xml_data, str) else xml_data
-    if b"<!ENTITY" in xml_bytes or b"<!DOCTYPE" in xml_bytes:
+    # Match routes_columns guards: case-insensitive DOCTYPE/ENTITY and parameter entities.
+    upper = xml_bytes.upper()
+    if b"<!DOCTYPE" in upper or b"<!ENTITY" in upper or b"%ENTITY" in upper:
         raise ValidationError("XML with DOCTYPE or entity declarations is rejected for security.")
     try:
         root = ET.fromstring(xml_bytes)  # nosec B314
