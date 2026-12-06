@@ -4340,7 +4340,8 @@
       "target_evidence": [
         "P-018 [Ledger: merged] 46e0c0b16: clinic(P-018): partition clinic route catalogs with parity checks",
         "P-092 [Ledger: merged] febc5c27c: clinic(P-092): wire export filenames and server alias placement",
-        "P-126 [Ledger: merged] 8f2c2895a: clinic(P-126): add named downloads and approved output destinations"
+        "P-126 [Ledger: merged] 8f2c2895a: clinic(P-126): add named downloads and approved output destinations",
+        "NS-19k: tests/clinic/test_output.py + test_wp_output_destinations.py + test_wp_destinations_api.py + test_acc_09_export_integrity.py (Platzhalter, Kollision, Workflowablage, Download ≠ Datenträger; evidence/acceptance/BT-EXP-006-2026-12-06.json, Status not_run wegen lab_gap/Originalorakel; WB-014 passed)"
       ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
