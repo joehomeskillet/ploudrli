@@ -2,9 +2,6 @@ import { capabilities } from './clipboard-ui.js';
 import { createOutputViewController } from './compose-output.js';
 import { confirmDialog } from '../modules/utils/dialogs.js';
 
-const TOUCH = { minHeight: '48px', minWidth: '48px' };
-const SELECT = { ...TOUCH, borderColor: 'var(--v8-text-2)', width: 'auto', maxWidth: '100%', paddingInlineEnd: '36px' };
-const DISABLED = { backgroundColor: 'var(--v8-s1)', color: 'var(--v8-text-2)', cursor: 'not-allowed', opacity: 1 };
 const FILE_FORMATS = ['txt', 'docx', 'rtf', 'odt'];
 const COPY_CONFIRMATION = {
     clear: 'Text kopieren und die Ansicht leeren? Das gespeicherte Diktat bleibt erhalten.',
@@ -74,53 +71,54 @@ const LiveTransferPanel = {
 
         void output.load();
         return { output, formats, clipboard, copyState, afterCopy, selected,
-            supported, copyLocked, canFollowUp, canCopy, copy, retryReport, hasFile, canPrepare,
-            touch: TOUCH, selectStyle: SELECT, disabledStyle: DISABLED };
+            supported, copyLocked, canFollowUp, canCopy, copy, retryReport, hasFile, canPrepare };
     },
     template: `
-<section id="live-transfer-panel" class="panel" aria-labelledby="live-transfer-title" style="margin-block-end:16px; min-width:0">
+<section id="live-transfer-panel" class="panel live-transfer-panel" aria-labelledby="live-transfer-title">
   <h2 id="live-transfer-title">Freigegebene Fassung ausgeben</h2>
   <p>Der Arbeitsstand kann hier weder kopiert noch als Datei heruntergeladen werden.</p>
+  <p class="live-transfer-panel__scope">Ploudrli schreibt nicht in andere Programme. Nach dem Kopieren oder Download fügen Sie den Text selbst ein oder öffnen die Datei selbst.</p>
   <p v-if="output.phase.value === 'loading'" role="status">Möglichkeiten werden geladen …</p>
   <div v-else-if="output.phase.value === 'failed'">
     <p role="alert">Die Möglichkeiten konnten nicht geladen werden.</p>
-    <button type="button" class="button" :style="touch" @click="output.load()">Erneut laden</button>
+    <button type="button" class="button live-transfer-panel__action" @click="output.load()">Erneut laden</button>
   </div>
   <template v-else>
     <p v-if="!clipboard && !hasFile" role="status">
       {{ formats[0]?.reason || 'Es steht keine freigegebene Fassung zur Ausgabe bereit.' }}
     </p>
     <p v-else>In einer anderen Anwendung müssen Sie den Text selbst einfügen oder die Datei selbst öffnen. Ob das gelingt, kann Ploudrli nicht feststellen.</p>
-    <div v-if="clipboard" class="actions" style="margin-block:12px; gap:8px 16px">
-        <label for="live-copy-after" style="display:grid; gap:4px; min-width:0">
+    <div v-if="clipboard" class="actions live-transfer-panel__actions">
+        <label for="live-copy-after" class="live-transfer-panel__field">
           Nach dem Kopieren
-          <select id="live-copy-after" v-model="afterCopy" :style="selectStyle" :disabled="copyLocked">
+          <select id="live-copy-after" class="live-transfer-panel__control" v-model="afterCopy" :disabled="copyLocked">
             <option value="none">Diktat offen lassen</option>
             <option value="clear" :disabled="!canFollowUp">Ansicht leeren</option>
             <option value="close" :disabled="!canFollowUp">Diktat schliessen</option>
           </select>
         </label>
     </div>
-    <div class="actions" style="margin-block:12px">
-      <button type="button" class="button" :class="{ primary: canCopy }" :style="[touch, !canCopy && disabledStyle]"
+    <div class="actions live-transfer-panel__actions">
+      <button type="button" class="button live-transfer-panel__action" :class="{ primary: canCopy }"
         :disabled="!canCopy" @click="copy">Text kopieren</button>
       <p id="live-copy-format">Der Text wird ohne Formatierung kopiert.</p>
-      <button v-if="copyState?.canRetryReport" type="button" class="button" :style="touch"
+      <button v-if="copyState?.canRetryReport" type="button" class="button live-transfer-panel__action"
         :disabled="copyState.busy" @click="retryReport">Ergebnis erneut melden</button>
-      <button v-if="copyState?.phase === 'stale' && !copyLocked" type="button" class="button" :style="touch"
+      <button v-if="copyState?.phase === 'stale' && !copyLocked" type="button" class="button live-transfer-panel__action"
         @click="output.load()">Freigegebene Fassung neu laden</button>
     </div>
     <p v-if="clipboard && !supported.plain">Dieser Browser unterstützt das Kopieren nicht.</p>
     <p v-if="clipboard && !canFollowUp && afterCopy !== 'none'">Offene Änderungen zuerst speichern und die Aufnahme beenden.</p>
     <p v-if="copyState" role="status">{{ copyState.message }}</p>
-    <div class="actions" style="margin-block:12px">
-      <label for="live-transfer-format">Dateiformat</label>
-      <select id="live-transfer-format" v-model="selected" :style="[selectStyle, !hasFile && disabledStyle]" :disabled="!hasFile">
-        <option v-for="file in formats" :key="file.id" :value="file.id" :disabled="!file.available">{{ file.label }}</option>
-      </select>
-      <a v-if="output.downloadUrl(selected)" class="button" :style="touch"
+    <div class="actions live-transfer-panel__actions">
+      <label for="live-transfer-format" class="live-transfer-panel__field">Dateiformat
+        <select id="live-transfer-format" class="live-transfer-panel__control" v-model="selected" :disabled="!hasFile">
+          <option v-for="file in formats" :key="file.id" :value="file.id" :disabled="!file.available">{{ file.label }}</option>
+        </select>
+      </label>
+      <a v-if="output.downloadUrl(selected)" class="button live-transfer-panel__action"
         :href="output.downloadUrl(selected)" download @click="output.markDownloadStarted(selected)">Datei herunterladen</a>
-      <button v-else type="button" class="button" :style="[touch, !canPrepare && disabledStyle]" :disabled="!canPrepare"
+      <button v-else type="button" class="button live-transfer-panel__action" :disabled="!canPrepare"
         @click="output.exportTo(selected)">Datei vorbereiten</button>
     </div>
     <p role="status">{{ output.results.value[selected]?.label }}</p>
@@ -141,13 +139,13 @@ export const LiveTransfer = {
             open.value = !open.value;
             visited.value = true;
         }
-        return { open, visited, toggle, touch: TOUCH };
+        return { open, visited, toggle };
     },
     template: `
-<div data-testid="live-transfer" style="margin-block-end:16px">
-  <button type="button" class="button" :style="touch" :aria-expanded="open" aria-controls="live-transfer-panel"
+<div data-testid="live-transfer" class="live-transfer">
+  <button type="button" class="button live-transfer__toggle" :aria-expanded="open" aria-controls="live-transfer-panel"
     @click="toggle">{{ open ? 'Ausgabemöglichkeiten ausblenden' : 'Freigegebene Fassung ausgeben' }}</button>
-  <LiveTransferPanel v-if="visited" v-show="open" :open="open" :client="client" :dictation-id="dictationId"
-    :transfer-context="transferContext" :vue="vue" style="margin-block-start:12px" @confirmed="$emit('confirmed', $event)" />
+  <LiveTransferPanel v-if="visited" v-show="open" class="live-transfer__panel" :open="open" :client="client" :dictation-id="dictationId"
+    :transfer-context="transferContext" :vue="vue" @confirmed="$emit('confirmed', $event)" />
 </div>`,
 };
