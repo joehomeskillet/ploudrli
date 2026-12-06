@@ -1,0 +1,169 @@
+{
+  "at": "2026-12-05T18:17:12.010864+00:00",
+  "status": "ok",
+  "retries": 0,
+  "instance": "https://opelcoud.joelduss.xyz",
+  "upstream": "staged",
+  "ploudrli": "https://speakr.joelduss.xyz",
+  "keycloak": "https://keycloak.joelduss.xyz",
+  "account": "p-sozialarbeit",
+  "account_confirmed": true,
+  "operator_write": true,
+  "did": "f115e8b9-9b1d-4868-b9c1-bfbdc219465c",
+  "fid": "00004201",
+  "fixture": {
+    "name": "source-staging.json",
+    "sha256": "284162e792f45252e4d90623c496b870fda6de02efc2a8b6e855e67b8aa57bb8",
+    "did": "f115e8b9-9b1d-4868-b9c1-bfbdc219465c",
+    "fid": "00004201",
+    "local_user": 37
+  },
+  "checks": [
+    "exact_test_user",
+    "synthetic_document_confirmed",
+    "own_opencloud_consent",
+    "browse_cancel_zero_writes",
+    "md_destination_verified",
+    "md_explicit_save_201",
+    "md_same_account_fid",
+    "docx_destination_verified",
+    "docx_explicit_save_201",
+    "docx_same_account",
+    "mobile_browse_cancel"
+  ],
+  "files": [
+    {
+      "name": "Ploudrli-ac7076458e.md",
+      "format": "md",
+      "target": [
+        "Klinik",
+        "Faelle",
+        "00142",
+        "Verlauf",
+        "Berichte"
+      ],
+      "open_url": "https://opelcoud.joelduss.xyz/f/0b4e6200-3025-428b-bbfe-179662cf5430%243aeb61da-8f8f-4ced-80b4-59335f6ecd28%21318197e4-0264-4c2c-bca0-10d17c61c963",
+      "http_status": 201
+    },
+    {
+      "name": "Ploudrli-ac7076458e.docx",
+      "format": "docx",
+      "target": [
+        "Test p-sozialarbeit"
+      ],
+      "open_url": "https://opelcoud.joelduss.xyz/f/0b4e6200-3025-428b-bbfe-179662cf5430%24f209e7c6-476e-47b0-8964-c5d385889a75%21aa623afd-b01e-4808-9dde-0e3b541efdd5",
+      "http_status": 201
+    }
+  ],
+  "screenshots": [
+    "targets.png",
+    "opencloud-md.png",
+    "opencloud-docx.png",
+    "mobile-folder.png"
+  ],
+  "navigations": [
+    [
+      "speakr.joelduss.xyz",
+      "/login",
+      200
+    ],
+    [
+      "speakr.joelduss.xyz",
+      "/api/clinic/v1/oidc/keycloak/login",
+      200
+    ],
+    [
+      "keycloak.joelduss.xyz",
+      "/realms/ploudrli-test/protocol/openid-connect/auth",
+      200
+    ],
+    [
+      "keycloak.joelduss.xyz",
+      "/realms/ploudrli-test/login-actions/authenticate",
+      302
+    ],
+    [
+      "speakr.joelduss.xyz",
+      "/api/clinic/v1/oidc/keycloak/callback",
+      303
+    ],
+    [
+      "speakr.joelduss.xyz",
+      "/",
+      200
+    ],
+    [
+      "speakr.joelduss.xyz",
+      "/account",
+      200
+    ],
+    [
+      "speakr.joelduss.xyz",
+      "/",
+      200
+    ],
+    [
+      "opelcoud.joelduss.xyz",
+      "/f/0b4e6200-3025-428b-bbfe-179662cf5430%243aeb61da-8f8f-4ced-80b4-59335f6ecd28%21318197e4-0264-4c2c-bca0-10d17c61c963",
+      200
+    ],
+    [
+      "keycloak.joelduss.xyz",
+      "/realms/ploudrli-test/protocol/openid-connect/auth",
+      302
+    ],
+    [
+      "opelcoud.joelduss.xyz",
+      "/oidc-callback.html",
+      200
+    ],
+    [
+      "opelcoud.joelduss.xyz",
+      "/web-oidc-callback",
+      200
+    ],
+    [
+      "opelcoud.joelduss.xyz",
+      "/f/0b4e6200-3025-428b-bbfe-179662cf5430%24f209e7c6-476e-47b0-8964-c5d385889a75%21aa623afd-b01e-4808-9dde-0e3b541efdd5",
+      200
+    ]
+  ],
+  "targets": [
+    "Klinik",
+    "Team Hauptklinik",
+    "Test p-sozialarbeit"
+  ],
+  "confirmed_local_user": 37,
+  "desktop_browse_target": [
+    "Klinik",
+    "Faelle",
+    "00142",
+    "Verlauf",
+    "Berichte"
+  ],
+  "confirmed_destinations": [
+    {
+      "name": "Ploudrli-ac7076458e.md",
+      "target": [
+        "Klinik",
+        "Faelle",
+        "00142",
+        "Verlauf",
+        "Berichte"
+      ]
+    },
+    {
+      "name": "Ploudrli-ac7076458e.docx",
+      "target": [
+        "Test p-sozialarbeit"
+      ]
+    }
+  ],
+  "mobile_browse_target": [
+    "Klinik",
+    "Faelle",
+    "00142",
+    "Verlauf",
+    "Berichte"
+  ]
+}
