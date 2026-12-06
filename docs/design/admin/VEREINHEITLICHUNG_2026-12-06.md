@@ -277,3 +277,27 @@ Phase `implementation` des Blueprint-Gates bleibt erwartungsgemäss offen (viele
 - Schwesterprojekt: `../flask-tabler-starter` — Muster bereits in ADMIN_BLUEPRINTS §7 übernommen; keine Tabler-CSS-Kopie
 - Harness: `tests/clinic/browser/v8_browser_support.py`, Skript `.wp/shot_admin_pages.py`
 - Inventarscan: `.wp/inventory_admin_dupes.py` → `.wp/inventory.json`
+
+## 10. Review Orchestrator (06.12.2026) — Ergänzungen aus den Screenshots und Schnitt der Umsetzung
+
+### Zusätzliche Befunde (Bilder .wp/shots, Regeln ADMIN_BLUEPRINTS.md)
+
+| ID | Befund | Regel | Paket |
+|---|---|---|---|
+| V-B | «Aktualisieren» im Seitenkopf mal mit Symbol (Systemeinstellungen, Diktiergeräte, Statistik, Befehle), mal ohne (Diktierende, Import, Systemprotokoll) | ein Baustein, eine Darstellung; Monitor: «Aktualisieren» sekundär | alle UV je eigene Dateien |
+| V-C | Speichertexte uneinheitlich: «Einstellung übernehmen» (Andere Dienste), «Profilvorgabe übernehmen» (Sprachprofile) neben «Modellwahl speichern» | ADMIN_BLUEPRINTS Z. 86: «Änderungen speichern» bzw. etablierter spezifischer Speichertext; «Wert festlegen und sperren» bleibt (andere Bedeutung) | UV-03 |
+| V-D | Diktatvorlagen: Aufnahmearten und Dokument/Zusammenfassung als Kasten-Reiter | ADMIN_BLUEPRINTS Z. 138: flache Textreiter | UV-06 |
+| V-E | Systemprotokoll: Hinweis-Box mit «Schliessen» als reiner Text | Owner Q-BUTTONS: jede Aktion ein Knopf | UV-02 |
+| V-F | Diktatverlauf ohne Recht zeigt «Die Statistik ist für dieses Konto nicht freigegeben» | Text passt nicht zur Seite | UV-01 |
+
+### Entscheide zu den Owner-Fragen (Empfehlung übernommen, reversibel)
+- O-UV-01: «Erneut laden» nur im Fehler-/Kein-Zugriff-Zweig über AdminListState; «Aktualisieren» bleibt als ruhiger Refresh im Seitenkopf, überall gleich dargestellt (Symbol + Text, sekundär).
+- O-UV-02: IST_ANALYSE_ADMIN.md auf 22 Seiten nachziehen — eigenes Docs-Mikropaket später.
+
+### Schnitt der Umsetzung (dateidisjunkt)
+- **UV-A** = UV-01 ohne import-source-routing.js (gehört NS-19q bis Merge) + V-F: regex-ui.js, templates-ui.js, admin-keycloak.js, compose-activity.js
+- **UV-B** = UV-02 + UV-05 + V-E + Kopf-Aktionen Audit/Statistik: templates/admin.html, static/css/clinic-admin.css
+- **UV-C** = UV-03 + V-C: admin-task-models.js, asr-profiles-ui.js, compose-authors.js, compose-jobs.js, compose-import.js, compose-devices-model.js, admin-other-services.js
+- **UV-D** = UV-04 + UV-09: statistics-grants-ui.js, grants-ui.js, accounts-ui.js, directory-ui.js
+- **UV-E** = UV-06 + V-D: admin-recording-templates.js
+- Später (nach Merge der Besitzer): UV-07 preferences-ui.js (NS-16a/b), UV-08 vocabulary-ui.js, import-source-routing.js-Leerzustand (NS-19q), Docs O-UV-02.
