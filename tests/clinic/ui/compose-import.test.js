@@ -903,6 +903,49 @@ describe('import source routing (dropfolders and devices)', () => {
         expect(src).not.toMatch(/patient_(name|ref|display|reference)/);
         expect(src).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     });
+
+    it('saves autosend and EOL filter independently and documents defaults in the template', async () => {
+        const src = readFileSync(new URL('../../../static/js/clinic/import-source-routing.js', import.meta.url), 'utf8');
+        expect(src).toContain('isr-autosend-hint');
+        expect(src).toContain('autosend-state-');
+        expect(src).toContain('eol-filter-state-');
+        expect(src).toMatch(/Standard: Versenden aus, EOL-Filter an/);
+
+        const vue = makeVueStub();
+        const device = {
+            id: 'd1', source_kind: 'device', source_ref: 'usb-1',
+            target_author_user_id: 1, target_pool_id: null, policy_version: 1,
+            autosend_enabled: false, eol_filter_enabled: true,
+        };
+        const client = fakeClient({
+            '/imports/sources': () => ok({ items: [device], authors: AUTHORS, pools: POOLS }),
+            '/imports/sources/d1': () => ok({
+                ...device, autosend_enabled: true, eol_filter_enabled: false, policy_version: 2,
+            }),
+        });
+        const vm = ImportSourceRouting.setup({ client, vue });
+        await vue.runMounted();
+
+        vm.startCreate();
+        expect(vm.form.value.autosend_enabled).toBe(false);
+        expect(vm.form.value.eol_filter_enabled).toBe(true);
+        vm.cancelForm();
+
+        vm.edit(device);
+        expect(vm.form.value.autosend_enabled).toBe(false);
+        expect(vm.form.value.eol_filter_enabled).toBe(true);
+        vm.form.value.autosend_enabled = true;
+        vm.form.value.eol_filter_enabled = false;
+        await vm.save();
+
+        const put = client.request.mock.calls.find((c) => c[0] === '/imports/sources/d1' && c[1]?.method === 'PUT');
+        expect(put[1].body).toEqual({
+            expected_version: 1,
+            autosend_enabled: true,
+            eol_filter_enabled: false,
+        });
+        expect(vm.notice.value).toBe('Importzuordnung gespeichert.');
+    });
 });
 
 describe('import findings of WP-ACC-11', () => {

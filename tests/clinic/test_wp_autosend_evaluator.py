@@ -225,3 +225,39 @@ def test_finalize_uses_exact_pair_and_preserves_verified_author_check(autosend, 
         assert original.origin_ref == f'upload:recording:{job.recording_id}:time=upload'
     saved = ch.ClinicAgentInventory.query.filter_by(snapshot_version='second').one()
     assert saved.completion_source == ('philips_eol' if eol else 'unknown')
+
+
+def test_bt_imp_004_autosend_and_eol_filter_are_independent(autosend):
+    """BT-IMP-004 / PAR-IMP-004: EOL-only default, filter-off opt-in, unknown author, autosend off.
+
+    Synthetic agent inventory only — not a Philips hardware or Windows-agent lab run.
+    """
+    env = autosend
+    config = env['source'](bound_author=env['author_id'], autosend_enabled=True, eol_filter_enabled=True)
+
+    # With EOL filter on: only a known completed (EOL) snapshot is queued.
+    _report(env, _eol(snapshot='eol-known'), _item(snapshot='draft-known'),
+            _eol(snapshot='eol-unknown', root_id='usb-2'))
+    assert [w['snapshot_version'] for w in _poll(env)] == ['eol-known']
+
+    # Turning the filter off opts the same known author into stable non-EOL imports.
+    update_source_config(actor_user_id=env['admin_id'], config_id=config['id'], expected_version=1,
+                         eol_filter_enabled=False)
+    _report(env, _item(snapshot='draft-known'))
+    assert {w['snapshot_version'] for w in _poll(env)} == {'eol-known', 'draft-known'}
+    draft = ch.ClinicAgentInventory.query.filter_by(snapshot_version='draft-known').one()
+    assert (draft.completion_source, draft.evidence_level) == ('unknown', 'unverified')
+
+    # Unknown author on another device stays out of the queue even with the filter off.
+    env['source']('usb-2', autosend_enabled=True, eol_filter_enabled=False)
+    _report(env, {**_item(snapshot='draft-unknown'), 'root_id': 'usb-2'},
+            _eol(snapshot='eol-unknown-again', root_id='usb-2'))
+    assert [w['snapshot_version'] for w in _poll(env)
+            if w['snapshot_version'].startswith(('draft-unknown', 'eol-unknown'))] == []
+
+    # Autosend off delivers nothing, including a verified EOL file.
+    update_source_config(actor_user_id=env['admin_id'], config_id=config['id'], expected_version=2,
+                         autosend_enabled=False)
+    _report(env, _eol(snapshot='eol-after-off'), _item(snapshot='draft-after-off'))
+    assert [w['snapshot_version'] for w in _poll(env)
+            if w['snapshot_version'].endswith('-after-off')] == []

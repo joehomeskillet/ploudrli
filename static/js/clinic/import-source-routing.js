@@ -412,15 +412,18 @@ export const ImportSourceRouting = {
             <p id="source-delete-hint" class="hint">Nur wenn das Löschen beim Import gewählt wurde und Ploudrli die sichere Übernahme und Sicherung bestätigt hat.</p>
           </div>
         </div>
-        <div v-if="choice" class="mt-3 flex flex-wrap gap-x-4">
+        <div v-if="choice" class="mt-3 flex flex-wrap gap-x-4" aria-describedby="isr-autosend-hint">
           <label class="inline-label min-h-12">
             <input id="isr-autosend" type="checkbox" class="focus-visible:!outline-ui-text"
-                   v-model="form.autosend_enabled" :disabled="busy"> Automatisch versenden
+                   v-model="form.autosend_enabled" :disabled="busy"
+                   aria-describedby="isr-autosend-hint"> Automatisch versenden
           </label>
           <label class="inline-label min-h-12">
             <input id="isr-eol-filter" type="checkbox" class="focus-visible:!outline-ui-text"
-                   v-model="form.eol_filter_enabled" :disabled="busy"> Nur beendete Diktate (EOL)
+                   v-model="form.eol_filter_enabled" :disabled="busy"
+                   aria-describedby="isr-autosend-hint"> Nur beendete Diktate (EOL)
           </label>
+          <p id="isr-autosend-hint" class="hint full">Standard: Versenden aus, EOL-Filter an. Beide Schalter sind unabhängig; ausgeschalteter EOL-Filter nennt stabile bekannte Aufnahmen nicht als beendet.</p>
         </div>
         <fieldset v-if="choice && canConfigureBackup" :disabled="busy" class="mt-3 min-w-0">
           <legend class="font-semibold">Sicherungskopien</legend>
@@ -494,6 +497,8 @@ export const ImportSourceRouting = {
 
         <div class="cadm-row__full">
           <p class="note break-words">{{ source.source_kind === 'device' ? 'Importautor' : 'Diktiert von' }} · {{ authorName(source.target_author_user_id) }}</p>
+          <p class="note" :data-testid="'autosend-state-' + source.source_ref">Automatisch versenden: {{ source.autosend_enabled === true ? 'an' : 'aus' }}</p>
+          <p class="note" :data-testid="'eol-filter-state-' + source.source_ref">Nur beendete Diktate (EOL): {{ source.eol_filter_enabled !== false ? 'an' : 'aus' }}</p>
           <p v-if="source.can_set_source_delete" class="note" :data-testid="'source-delete-state-' + source.source_ref">Automatisches Löschen: {{ source.allow_source_delete === true ? 'erlaubt' : 'aus' }}</p>
           <p v-if="canConfigureBackup" class="note" data-testid="backup-expiry">
             <strong>Nächster Ablauf</strong>
