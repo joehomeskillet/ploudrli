@@ -229,7 +229,8 @@ export const TEXT = Object.freeze({
     denied: 'Kein Zugriff. Bitte anmelden.',
     forbidden: 'Keine Berechtigung für den Wortschatz.',
     failed: 'Der Wortschatz konnte nicht geladen werden.',
-    retry: 'Erneut versuchen',
+    reload: 'Aktualisieren',
+    retry: 'Erneut laden',
     empty: 'Noch keine Wörter für diese Auswahl.',
 });
 
@@ -330,6 +331,9 @@ export const VOCABULARY_VIEW_TEMPLATE = `
       <p v-if="state.status === 'loading'" class="subline" role="status">${TEXT.loading}</p>
     </template>
     <template #actions>
+      <button type="button" class="btn btn--ghost" data-testid="reload" :disabled="state.status === 'loading'" @click="reload">
+        <i data-clinic-icon="reload" aria-hidden="true"></i> ${TEXT.reload}
+      </button>
       <button v-if="state.active === 'words' && words?.canAdd" ref="addWord" type="button" class="btn btn--primary"
         aria-haspopup="dialog" @click="words.openEntry()">Wort hinzufügen</button>
     </template>
@@ -337,7 +341,7 @@ export const VOCABULARY_VIEW_TEMPLATE = `
   <p v-if="state.status === 'denied'" role="alert" class="note burgundy" :style="errorStyle">${TEXT.denied}</p>
   <p v-else-if="state.status === 'forbidden'" role="alert" data-testid="forbidden" class="note burgundy" :style="errorStyle">${TEXT.forbidden}</p>
   <admin-list-state v-else-if="state.status === 'error'" state="error" data-testid="load-error" :text="'${TEXT.failed} ' + state.message">
-    <button type="button" class="btn btn--ghost" @click="load()">${TEXT.retry}</button>
+    <button type="button" class="btn btn--ghost" @click="reload">${TEXT.retry}</button>
   </admin-list-state>
   <template v-else-if="state.status !== 'loading'">
     <div class="tabs" role="tablist" style="flex-wrap:wrap" aria-label="${TEXT.tablist}" @keydown="onKey">
@@ -407,6 +411,12 @@ export const VocabularyView = {
         Vue.watch(() => userIdOf(props.currentUser), () => { ctrl.setUser(props.currentUser); ctrl.load(); });
         Vue.onMounted(() => ctrl.load());
         Vue.onBeforeUnmount(() => ctrl.dispose());
+        async function reload() {
+            await ctrl.load();
+            if (ctrl.state.status === 'ready' && words.value && words.value.store) {
+                await words.value.store.reload();
+            }
+        }
         function onKey(e) {
             const next = ctrl.onKeydown(e);
             if (!next) return;
@@ -416,7 +426,7 @@ export const VocabularyView = {
             if (tab) tab.focus();
         }
         return {
-            state: ctrl.state, text: TEXT, tabs: TABS, select: ctrl.select, load: ctrl.load, onKey,
+            state: ctrl.state, text: TEXT, tabs: TABS, select: ctrl.select, load: ctrl.load, reload, onKey,
             activeComponent, activeProps, cautionComponent, words, addWord, errorStyle: box('error'),
         };
     },
