@@ -90,7 +90,9 @@ def test_stale_version_and_changed_input(api):
     assert state['assigned'] == []
 
 
-@pytest.mark.parametrize('target', ['patient_id', 'author_id', 'user_id'])
+@pytest.mark.parametrize('target', [
+    'patient_id', 'author_id', 'user_id', 'case_id', 'integration_id', 'client_id', 'account_id',
+])
 def test_identity_targets_rejected(api, target):
     client, headers, state = api
     rules = [{'pattern': r'(\d+)', 'target_field': target}]
@@ -98,6 +100,35 @@ def test_identity_targets_rejected(api, target):
         resp = client.post(path, headers=headers, json=body(rules=rules, **extra))
         assert (resp.status_code, resp.json['code']) == (403, 'POLICY_DENIED')
     assert state['assigned'] == []
+
+
+def test_apply_refuses_empty_resulting_fields(api):
+    """BT-CFG-004: no silent overwrite when preview yields no values."""
+    client, headers, state = api
+    rules = [{'pattern': r'kein-treffer-xyz', 'target_field': 'notes'}]
+    preview = client.post(PREVIEW, headers=headers, json=body(rules=rules, text=TEXT))
+    assert preview.status_code == 200
+    assert preview.json['resulting_fields'] == {}
+    confirm = body(
+        rules=rules, text=TEXT,
+        rule_version=preview.json['rule_version'], input_digest=preview.json['input_digest'],
+    )
+    refused = client.post(APPLY, headers=headers, json=confirm)
+    assert (refused.status_code, refused.json['code']) == (400, 'INVALID_PAYLOAD')
+    assert state['assigned'] == []
+
+
+def test_preview_skips_empty_capture_groups(api):
+    client, headers, _ = api
+    rules = [
+        {'name': 'hollow', 'pattern': r'Titel:', 'target_field': 'title', 'replacement': '   '},
+        {'name': 'note', 'pattern': r'Hinweis:\s*(\S+)', 'target_field': 'notes'},
+    ]
+    text = 'Titel: X Hinweis: Vorbefund'
+    preview = client.post(PREVIEW, headers=headers, json=body(rules=rules, text=text))
+    assert preview.status_code == 200
+    assert preview.json['resulting_fields'] == {'notes': 'Vorbefund'}
+    assert [m['target_field'] for m in preview.json['matches']] == ['notes']
 
 
 @pytest.mark.parametrize('pattern', ['(a+)+$', '(a*)*b', r'(x{1,})*', r'(a)\1', 'a' * 300, '(unclosed'])
