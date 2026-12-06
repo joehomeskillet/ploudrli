@@ -905,6 +905,14 @@ describe('import source routing (dropfolders and devices)', () => {
         expect(src).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     });
 
+    it('renders the empty source list via AdminListState', () => {
+        const src = readFileSync(new URL('../../../static/js/clinic/import-source-routing.js', import.meta.url), 'utf8');
+        expect(src).toMatch(/import\s*\{[^}]*AdminListState[^}]*\}\s*from\s*'\.\/admin-list\.js'/);
+        expect(src).toContain('components: { AdminListState }');
+        expect(src).toMatch(/<admin-list-state[\s\S]*data-testid="source-routing-empty"/);
+        expect(src).not.toMatch(/class="cadm-list-state cadm-list-state--block"/);
+    });
+
     it('saves autosend and EOL filter independently and documents defaults in the template', async () => {
         const src = readFileSync(new URL('../../../static/js/clinic/import-source-routing.js', import.meta.url), 'utf8');
         expect(src).toContain('isr-autosend-hint');
