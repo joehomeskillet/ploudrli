@@ -242,6 +242,16 @@
       "sha256": "90724a362cccf419f1d713c85fbc9a2e051f2bf42756dfe20e949475dd009008"
     },
     {
+      "path": "evidence/acceptance/BT-VOC-002-2026-12-06.json",
+      "bytes": 6437,
+      "sha256": "46084a2effceb7092d8bdafce81c71fe4daf162259cb28d9c3106a409a537635"
+    },
+    {
+      "path": "evidence/acceptance/BT-VOC-006-2026-12-06.json",
+      "bytes": 3997,
+      "sha256": "2bbad2c15d1147784277a12ee782a761c760cd01d340985f682b0bb74fa79111"
+    },
+    {
       "path": "evidence/acceptance/GRK-T-02-2026-12-04.json",
       "bytes": 4018,
       "sha256": "d53349fa92ae947c2769874ff2d19d736cfbf155de09275dc2e1e84c0dbaacee"
@@ -2723,8 +2733,8 @@
     },
     {
       "path": "tests/acceptance.json",
-      "bytes": 286594,
-      "sha256": "d5c1f21a5ff5ba2578e0fb4fd13260b407b17f7ce75f462fc5cd0222e510af0c"
+      "bytes": 286722,
+      "sha256": "226f3135ddafa90fc1d81084499ddfac6ebd738bd0d04d758f650f605bc0bf71"
     },
     {
       "path": "tests/dns-behavior-tests.original.json",
