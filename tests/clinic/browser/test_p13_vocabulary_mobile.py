@@ -69,7 +69,7 @@ def test_p13_compact_filters_and_accessible_scope_feedback(browser, vocabulary_b
         assert feedback.bounding_box()['height'] > 1
         assert feedback.inner_text().strip()
         page.unroute('**/api/clinic/v1/vocabulary/search?**')
-        page.get_by_role('button', name='Aktuellen Stand laden', exact=True).click()
+        page.get_by_role('button', name='Erneut laden', exact=True).click()
         expect(rows).to_have_count(3)
     finally:
         context.close()

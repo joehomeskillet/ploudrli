@@ -1,5 +1,5 @@
 /** Routes files from locally approved devices and dropfolders to an author and pool. */
-import { useAdminFormDialog } from './admin-list.js';
+import { AdminListState, useAdminFormDialog } from './admin-list.js';
 import { PRIORITY_OPTIONS } from './dictation-properties-ui.js';
 
 export const LANGUAGE_OPTIONS = Object.freeze([
@@ -30,6 +30,7 @@ export const ImportSourceRouting = {
         vue: { type: Object, default: null },
         canConfigureBackup: { type: Boolean, default: false },
     },
+    components: { AdminListState },
     setup(props) {
         const V = props.vue || (typeof window !== 'undefined' ? window.Vue : null);
         const { ref, onMounted, nextTick } = V;
@@ -464,11 +465,10 @@ export const ImportSourceRouting = {
       </form>
       </dialog>
 
-      <div v-if="!sources.length && !creating" class="cadm-list-state cadm-list-state--block" data-list-state="empty">
-        <i class="cadm-list-state__icon" data-clinic-icon="empty" aria-hidden="true"></i>
-        <p class="cadm-list-state__title" data-testid="source-routing-empty">Keine Geräte oder Ordner eingerichtet.</p>
-        <p>Mit «Ordner hinzufügen» richten Sie den ersten Eingangsordner ein.</p>
-      </div>
+      <admin-list-state v-if="!sources.length && !creating" state="empty" icon="empty"
+        title="Keine Geräte oder Ordner eingerichtet."
+        text="Mit «Ordner hinzufügen» richten Sie den ersten Eingangsordner ein."
+        data-testid="source-routing-empty"></admin-list-state>
 
       <ul v-if="sources.length" class="cadm-rows">
       <li v-for="source in sources" :key="source.id" :data-source-id="source.id">

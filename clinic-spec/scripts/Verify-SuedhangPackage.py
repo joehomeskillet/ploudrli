@@ -81,10 +81,33 @@ def validate(root: Path, verify_integrity: bool = True, deep_originals: bool = F
                 check(ts[tid].get(field) == src.get(field), f"Original {field} retained {tid}")
         for r in requirements:
             check(bool(r.get("tests")) and all(t in ts for t in r["tests"]), f"Requirement has valid tests {r['id']}")
+        def has_reference_lab_evidence(test_row: dict[str, Any]) -> bool:
+            for relative in test_row.get("evidence") or []:
+                if not isinstance(relative, str):
+                    continue
+                try:
+                    path = safe_child(b, relative)
+                except ValueError:
+                    continue
+                if not path.is_file():
+                    continue
+                try:
+                    evidence = read_json(path)
+                except (OSError, ValueError, TypeError, json.JSONDecodeError):
+                    continue
+                if evidence.get("reference_lab_run") is True and evidence.get("reference_lab_protocol_sha256"):
+                    return True
+            return False
+
         for t in tests:
             check(all(r in rs for r in t.get("requirements", [])), f"Known requirements for test {t['id']}")
             if t.get("status") == "passed":
                 check(bool(t.get("evidence")), f"Evidence for passed test {t['id']}")
+                if t.get("original_oracle_not_replaced") is True and t.get("evidence"):
+                    check(
+                        has_reference_lab_evidence(t),
+                        f"Original BT passed only with reference-lab evidence {t['id']}",
+                    )
         for t in tasks:
             check(all(r in rs for r in t.get("requirements", [])), f"Known task requirements {t['id']}")
             check(all(i in ts for i in t.get("tests", [])), f"Known task tests {t['id']}")

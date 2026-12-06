@@ -63,6 +63,16 @@ describe('vocabulary view composition', () => {
         for (const b of buttons) expect(b.replace(/<[^>]+>/g, '').trim()).not.toBe('');
     });
 
+    it('uses Aktualisieren in the header and Erneut laden on load errors', () => {
+        expect(TEXT.reload).toBe('Aktualisieren');
+        expect(TEXT.retry).toBe('Erneut laden');
+        expect(VOCABULARY_VIEW_TEMPLATE).toContain('data-testid="reload"');
+        expect(VOCABULARY_VIEW_TEMPLATE).toContain('data-clinic-icon="reload"');
+        expect(VOCABULARY_VIEW_TEMPLATE).toContain('Aktualisieren');
+        expect(VOCABULARY_VIEW_TEMPLATE).toContain('state="error"');
+        expect(VOCABULARY_VIEW_TEMPLATE).toContain('Erneut laden');
+    });
+
     it('moves between tabs with arrow keys, Home and End once ready', async () => {
         const ctrl = createVocabularyViewController({ client: fakeClient(), currentUser: { id: 7 } });
         expect(ctrl.select('proposals')).toBe(false);
