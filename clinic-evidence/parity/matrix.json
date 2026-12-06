@@ -297,25 +297,26 @@
   "title": "Geräte erkennen und Diktate auflisten",
   "status": "partial",
   "evidence": [
-   "apps/windows-import/src/Speakr.Clinic.ImportAgent/SourceWalker.cs",
+   "src/clinic/device_inventory_view.py",
    "src/clinic/agent_channel.py",
-   "tests/clinic/test_agent_channel.py::test_inventory_grants_no_rights_and_creates_no_intent"
+   "static/js/clinic/compose-import.js",
+   "tests/clinic/test_bt_imp_001_geraeteliste.py",
+   "tests/clinic/test_wp_v8_import_routes.py"
   ],
-  "note": "Inventar-Kanal serverseitig getestet; echte Philips-Geräte nicht (Hardware-Tests not_run)."
+  "note": "Web-Geräteliste mit Status, device_count, Treiber fehlt vs. nicht gefunden, Wiederanschluss ohne Duplikate, Inventardateien und Typfilter (NS-19n). BT-IMP-001 bleibt not_run mit lab_gap (Philips-Labor)."
  },
  {
   "id": "PAR-IMP-002",
   "title": "Autor aus Geräte-ID oder Aufnahme-Autor auflösen",
   "status": "partial",
   "evidence": [
-   "src/clinic/ingest.py",
-   "tests/clinic/test_ingest.py::test_missing_author_keeps_the_file_until_an_author_is_known",
-   "src/clinic/import_centre.py",
-   "tests/clinic/test_import_centre.py",
    "src/clinic/author_resolution.py",
+   "src/clinic/import_centre.py",
+   "tests/clinic/test_bt_imp_002_autoraufloesung.py",
+   "tests/clinic/test_wp_import_author_wire.py",
    "tests/clinic/test_author_resolution.py"
   ],
-  "note": "Autor-Auflösung aus Geräte-ID/Aufnahme-Autor als Service getestet; zusammen mit Import-Zentrale (Intent-Match, Nachlieferung). Verdrahtung in den Agent-Kanal fehlt. Owner-Entscheid W13 (2026-11-18): Unzugewiesene Diktate sind für Admins und Pool-Leads der Schreibkraftpools sichtbar; diese können ein Diktat jedem (auch fremden) Autor zuweisen, audit-logged; normale Schreibkräfte sehen nur ihnen zugewiesene Diktate."
+  "note": "Geräte-ID und Header-Alias auflösen; unbekannt bleibt UNASSIGNED ohne Desktoplogin-Fallback; manuelle Klärung vor Übergabe (NS-19o). BT-IMP-002 bleibt not_run mit lab_gap. Owner W13: Klärliste für Admins und Pool-Leads."
  },
  {
   "id": "PAR-IMP-003",

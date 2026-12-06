@@ -1,0 +1,277 @@
+{
+  "run_id": "ACC-BT-IMP-002-20261206T183934Z",
+  "test_id": "BT-IMP-002",
+  "requirement_ids": [
+    "PAR-IMP-002"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "508be329bce0d0c04847eb21ce013ea6f8919477",
+  "build_hash": {
+    "git_tree": "6d04036b806d3a57c6824d86e2b89c61e009ca97",
+    "stylesheet_sha256": "7fe752e44875dce0c079d49ba59a50e604d25c982f1ddbb70eedd1b4ee863da9"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/test_author_resolution.py": "a253141e76d03a0c7fe418ba0d6d51d4e1e35940bfaf92af4fe7cf37d5ed3fce",
+    "tests/clinic/test_bt_imp_002_autoraufloesung.py": "a097554fb823538675b30ab2dd037c629460b8deaf76e62bc3bbd3c936cb4b4f",
+    "tests/clinic/test_wp_import_author_wire.py": "b432de818c9f547ca64501169b93715a1ae0ab26280710e84c6f4179c1f71a92"
+  },
+  "expected": [
+    "Bekannte Kennungen führen zum richtigen Autor.",
+    "Unbekannte Kennung wird nicht dem am PC angemeldeten Konto zugeschlagen.",
+    "Manuelle Korrektur ist vor Übergabe sichtbar."
+  ],
+  "actual": "Softwareteil bestanden, Laborlücke: Softwareteil (Autorauflösung Geräte-ID und Header-Alias, kein Desktoplogin-Fallback, manuelle Klärung vor Übergabe) lokal belegt. Philips-/DNS-Referenzlabor und Original-BT bleiben offen.",
+  "lab_gap": "Softwareteil (Autorauflösung Geräte-ID und Header-Alias, kein Desktoplogin-Fallback, manuelle Klärung vor Übergabe) lokal belegt. Philips-/DNS-Referenzlabor und Original-BT bleiben offen.",
+  "command": "venv/bin/python -m pytest tests/clinic/test_bt_imp_002_autoraufloesung.py tests/clinic/test_wp_import_author_wire.py::test_resolved_author_selects_the_compatible_intent tests/clinic/test_wp_import_author_wire.py::test_unresolved_original_survives_until_confirmed_assignment tests/clinic/test_author_resolution.py -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "46 passed in 1.52s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_bt_imp_002_autoraufloesung::test_bt_imp_002_device_id_maps_to_correct_author",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_bt_imp_002_autoraufloesung::test_bt_imp_002_header_alias_maps_when_device_shared",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_bt_imp_002_autoraufloesung::test_bt_imp_002_unknown_never_uses_desktop_login[unknown-header-extra_body0]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_bt_imp_002_autoraufloesung::test_bt_imp_002_unknown_never_uses_desktop_login[no-id-extra_body1]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_bt_imp_002_autoraufloesung::test_bt_imp_002_unknown_never_uses_desktop_login[login-hint-extra_body2]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_bt_imp_002_autoraufloesung::test_bt_imp_002_manual_assignment_visible_before_handoff",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_import_author_wire::test_resolved_author_selects_the_compatible_intent[True-False]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_import_author_wire::test_resolved_author_selects_the_compatible_intent[False-True]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_import_author_wire::test_resolved_author_selects_the_compatible_intent[True-True]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_import_author_wire::test_unresolved_original_survives_until_confirmed_assignment[missing]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_import_author_wire::test_unresolved_original_survives_until_confirmed_assignment[unknown]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_import_author_wire::test_unresolved_original_survives_until_confirmed_assignment[stale-header]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_import_author_wire::test_unresolved_original_survives_until_confirmed_assignment[header-conflict]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_import_author_wire::test_unresolved_original_survives_until_confirmed_assignment[intent-conflict]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_author_resolution.TestNormaliseAlias::test_nfc_normalisation",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_author_resolution.TestNormaliseAlias::test_strip_whitespace",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_author_resolution.TestNormaliseAlias::test_collapse_inner_whitespace",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_author_resolution.TestNormaliseAlias::test_casefold",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_author_resolution.TestNormaliseAlias::test_no_reordering",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_author_resolution.TestNormaliseAlias::test_equal_after_normalisation",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_author_resolution.TestNormaliseAlias::test_empty_raises",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_author_resolution.TestNormaliseAlias::test_control_character_raises",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_author_resolution.TestNormaliseAlias::test_non_string_raises",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_author_resolution.TestResolveAuthor::test_only_device_resolves",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_author_resolution.TestResolveAuthor::test_device_id_case_insensitive",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_author_resolution.TestResolveAuthor::test_device_id_stripped",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_author_resolution.TestResolveAuthor::test_unknown_device_id_unresolved",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_author_resolution.TestResolveAuthor::test_only_alias_resolves_single_user",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_author_resolution.TestResolveAuthor::test_only_alias_resolves_ambiguous",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_author_resolution.TestResolveAuthor::test_both_resolve_same_user_device_wins",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_author_resolution.TestResolveAuthor::test_both_resolve_different_users_conflict",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_author_resolution.TestResolveAuthor::test_device_resolves_one_of_ambiguous_alias",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_author_resolution.TestResolveAuthor::test_both_absent_unresolved",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_author_resolution.TestResolveAuthor::test_empty_string_counts_as_absent",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_author_resolution.TestResolveAuthor::test_near_miss_unresolved",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_author_resolution.TestResolveAuthor::test_invalid_device_map_non_int_raises",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_author_resolution.TestResolveAuthor::test_invalid_device_map_negative_raises",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_author_resolution.TestResolveAuthor::test_invalid_device_map_bool_raises",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_author_resolution.TestResolveAuthor::test_invalid_alias_map_non_int_raises",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_author_resolution.TestResolveAuthor::test_invalid_alias_map_negative_raises",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_author_resolution.TestResolveAuthor::test_invalid_alias_map_bool_raises",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_author_resolution.TestResolveAuthor::test_maps_not_mutated",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_author_resolution.TestResolveAuthor::test_device_map_key_non_string_raises",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_author_resolution.TestResolveAuthor::test_alias_map_key_non_string_raises",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_author_resolution.TestResolveAuthor::test_alias_map_value_not_collection_raises",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_author_resolution.TestResolveAuthor::test_resolution_dataclass_immutable",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "40387c92e6526a716df97c3a054b0d0f0ea5f956456e9c22013984977a840fe7",
+    "junit_sha256": "58f0c9a2aa1bec417024a17e28de3e88527da4940d3b217d182aea1d9a4dae39"
+  },
+  "started_utc": "2026-12-06T18:39:34.733430+00:00",
+  "finished_utc": "2026-12-06T18:39:40.767704+00:00",
+  "scope": "BT-IMP-002 only, as far as the listed pytest nodes exercise it."
+}
