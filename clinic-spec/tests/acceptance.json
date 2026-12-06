@@ -3901,7 +3901,9 @@
       "target_status": "not_run",
       "reference_status": "not_run",
       "comparison_status": "not_run",
-      "evidence": [],
+      "evidence": [
+        "evidence/acceptance/BT-IMP-007-2026-12-06.json"
+      ],
       "web_feasibility": "dependency_validation",
       "original_oracle_not_replaced": true
     },

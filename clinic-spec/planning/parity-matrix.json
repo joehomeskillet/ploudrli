@@ -1937,7 +1937,8 @@
       "reference_evidence": [],
       "target_evidence": [
         "P-018 [Ledger: merged] 46e0c0b16: clinic(P-018): partition clinic route catalogs with parity checks",
-        "P-095 [Ledger: merged] c9485cf4d: clinic(P-095): decode AMR-NB and AMR-WB from magic bytes"
+        "P-095 [Ledger: merged] c9485cf4d: clinic(P-095): decode AMR-NB and AMR-WB from magic bytes",
+        "NS-19s: Web-Mehrfachimport WAV/DSS/DS2/AMR mit Magic-Byte-Prüfung, erhaltenen Dateinamen und Dokumentablehnung (OSD-Q-13); tests/clinic/test_bt_imp_007_audio_webimport.py"
       ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
@@ -1952,8 +1953,8 @@
         ]
       },
       "implementation_gaps": [
-        "nicht umgesetzte Pakete: P-082 (nicht im Ledger: nie dispatcht oder verworfen), P-127 (Ledger merged, aber kein Commit in der Integrationshistorie; SA-04 hat die Dokumentaufnahme entfernt), P-182 (nicht im Ledger: nie dispatcht oder verworfen), P-198 (nicht im Ledger: nie dispatcht oder verworfen), P-225 (nicht im Ledger: nie dispatcht oder verworfen)",
-        "Owner-Abweichung OSD-Q-13 (REG-01)"
+        "Dokumentteil gestrichen (OSD-Q-13 / REG-01): P-082, P-182, P-198, P-225 und entfernte Dokumentaufnahme P-127",
+        "Owner-Abweichung OSD-Q-13 (REG-01); Audio-Mehrfachimport Webteil vorhanden"
       ]
     },
     {

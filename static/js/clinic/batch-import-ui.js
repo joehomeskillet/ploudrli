@@ -100,8 +100,6 @@ export function createBatchImportController({ client, desktop = true } = {}) {
     return { model, show, hide, choose, upload };
 }
 
-const BTN = 'min-height:48px;min-width:44px';
-
 export const BatchImportPanel = {
     name: 'ClinicBatchImport',
     props: { client: { type: Object, default: null } },
@@ -147,20 +145,20 @@ export const BatchImportPanel = {
   <dialog ref="dialog" class="clinic-dialog" aria-labelledby="batch-import-title" @cancel.prevent="close">
     <header class="clinic-dialog__head"><h2 id="batch-import-title" class="clinic-dialog__title">Mehrere Audiodateien</h2></header>
     <div class="clinic-dialog__body">
-    <p style="margin:0">Nur Tonaufnahmen. Dokumente und Bilder werden nicht übernommen.</p>
+    <p>Nur Tonaufnahmen. Dokumente und Bilder werden nicht übernommen.</p>
     <input ref="picker" type="file" multiple accept="audio/*,.wav,.mp3,.m4a,.ogg,.opus,.flac,.dss,.ds2,.amr" hidden
            data-testid="batch-picker" aria-label="Audiodateien auswählen" @change="pick" />
-    <ul v-if="m.files.length" data-testid="batch-names" style="margin:0;padding:0;list-style:none;display:grid;gap:var(--ui-space-2);min-width:0">
-      <li v-for="(name, index) in m.files" :key="index" style="overflow-wrap:anywhere">{{ name }}</li>
+    <ul v-if="m.files.length" data-testid="batch-names" class="m-0 list-none p-0 flex flex-col gap-2 min-w-0">
+      <li v-for="(name, index) in m.files" :key="index" class="min-w-0 break-words">{{ name }}</li>
     </ul>
-    <ul v-if="m.items.length" data-testid="batch-results" style="margin:0;padding:0;list-style:none;display:grid;gap:var(--ui-space-2);min-width:0">
-      <li v-for="(item, index) in m.items" :key="'r' + index" style="overflow-wrap:anywhere"
+    <ul v-if="m.items.length" data-testid="batch-results" class="m-0 list-none p-0 flex flex-col gap-2 min-w-0">
+      <li v-for="(item, index) in m.items" :key="'r' + index" class="min-w-0 break-words"
           :data-testid="item.stored ? 'batch-kept' : 'batch-error'">
         <span>{{ item.name }}</span>
         <span :role="item.stored ? 'status' : 'alert'"> — {{ item.message }}</span>
       </li>
     </ul>
-    <p v-if="m.notice" role="alert" data-testid="batch-notice" style="margin:0">{{ m.notice }}</p>
+    <p v-if="m.notice" role="alert" data-testid="batch-notice">{{ m.notice }}</p>
     </div>
     <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
       <button type="button" class="button" data-testid="batch-close" :disabled="m.busy" @click="close">Schliessen</button>

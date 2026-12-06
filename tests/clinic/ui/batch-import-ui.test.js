@@ -108,4 +108,15 @@ describe('Mehrfachimport', () => {
         expect(recorder).not.toContain('batch-import-panel');
         expect(recorder).not.toContain('Dateien auswählen');
     });
+
+    it('bietet WAV/DSS/DS2/AMR an und schliesst Dokumente aus', () => {
+        expect(BatchImportPanel.template).toContain('.wav');
+        expect(BatchImportPanel.template).toContain('.dss');
+        expect(BatchImportPanel.template).toContain('.ds2');
+        expect(BatchImportPanel.template).toContain('.amr');
+        expect(BatchImportPanel.template).toContain('Dokumente und Bilder werden nicht übernommen');
+        expect(BatchImportPanel.template).not.toMatch(/style="/);
+        expect(BatchImportPanel.template).not.toContain('.pdf');
+        expect(BatchImportPanel.template).not.toContain('.docx');
+    });
 });
