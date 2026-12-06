@@ -1,0 +1,148 @@
+{
+  "run_id": "ACC-BT-VOC-002-20261206T150954Z",
+  "test_id": "BT-VOC-002",
+  "requirement_ids": [
+    "PAR-VOC-002"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "f4a0244f1142783c4dfec8d71dfd23b53a64c091",
+  "build_hash": {
+    "git_tree": "09c03256c61b4c861395f3974050eb0c910c7ecd",
+    "stylesheet_sha256": "16d4c338d911820726c01d653fc822fef52deb38383a7695ecbd2fef8ce5b5e2"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/browser/test_admin_lists_blueprint.py": "e498973a110de3005191c5f6447b4c1be6d134c6e8adb20f96cc7ef284fd9135",
+    "tests/clinic/test_bt_voc_002.py": "46489296a240125c0fc8cbe590b1f7cf691de96a2c8fb22d65d33c3af97367a9",
+    "tests/clinic/test_vocabulary_io.py": "3c75763805537d93b439ee162a98750101ed53e88b24864c01242df91b6c2923",
+    "tests/clinic/test_wp_vocabulary_api.py": "d1ec0a6def632bd3d6573fbd4066618cae275590858cad2012cef189364563f4"
+  },
+  "expected": [
+    "Unterstützte Eintragsformen bleiben im dokumentierten Format erhalten.",
+    "Duplikatbehandlung ist deterministisch und sichtbar.",
+    "Zeichenkodierung und ungültige Zeilen werden im Testbericht festgehalten."
+  ],
+  "actual": "Softwareteil bestanden, Laborlücke: Softwareteil (UTF-Import mit Preview/Duplikatregel/Kodierung, Export-Roundtrip in zweite Testliste, sichtbarer Importbericht) belegt. 1:1-Vergleich gegen Referenzlabor bleibt offen.",
+  "lab_gap": "Softwareteil (UTF-Import mit Preview/Duplikatregel/Kodierung, Export-Roundtrip in zweite Testliste, sichtbarer Importbericht) belegt. 1:1-Vergleich gegen Referenzlabor bleibt offen.",
+  "command": "venv/bin/python -m pytest tests/clinic/test_bt_voc_002.py tests/clinic/test_vocabulary_io.py tests/clinic/test_wp_vocabulary_api.py::test_add_search_export_and_import tests/clinic/test_wp_vocabulary_api.py::test_import_encodings_keep_umlauts_and_dry_run_changes_nothing tests/clinic/test_wp_vocabulary_api.py::test_import_invalid_bytes_and_payloads_are_deterministic tests/clinic/test_wp_vocabulary_api.py::test_effective_export_user_overrides_pool tests/clinic/browser/test_admin_lists_blueprint.py::test_admin_vocabulary_import_export_roundtrip -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "20 passed in 12.66s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_bt_voc_002::test_bt_voc_002_lists_start_empty",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_bt_voc_002::test_bt_voc_002_preview_then_import_keeps_forms_and_reports_bad_lines",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_bt_voc_002::test_bt_voc_002_duplicate_rules_are_deterministic",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_bt_voc_002::test_bt_voc_002_export_roundtrip_into_second_empty_list",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_bt_voc_002::test_bt_voc_002_encodings_keep_umlauts[utf-8]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_bt_voc_002::test_bt_voc_002_encodings_keep_umlauts[cp1252]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_bt_voc_002::test_bt_voc_002_encodings_keep_umlauts[latin-1]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_vocabulary_io::test_PAR_VOC_002_roundtrip_raw",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_vocabulary_io::test_PAR_VOC_002_roundtrip_effective",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_vocabulary_io::test_PAR_VOC_002_duplicate_rules",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_vocabulary_io::test_PAR_VOC_002_bad_lines_do_not_abort",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_vocabulary_io::test_PAR_VOC_002_scope_separation",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_vocabulary_io::test_PAR_VOC_002_case_sensitive_written_form",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_vocabulary_api::test_add_search_export_and_import",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_vocabulary_api::test_import_encodings_keep_umlauts_and_dry_run_changes_nothing[utf-8]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_vocabulary_api::test_import_encodings_keep_umlauts_and_dry_run_changes_nothing[cp1252]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_vocabulary_api::test_import_encodings_keep_umlauts_and_dry_run_changes_nothing[latin-1]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_vocabulary_api::test_import_invalid_bytes_and_payloads_are_deterministic",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_vocabulary_api::test_effective_export_user_overrides_pool",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.browser.test_admin_lists_blueprint::test_admin_vocabulary_import_export_roundtrip",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "388c38454153a3b53d164f74607c034c1b4243ae02d967070281cf9f470e11fa",
+    "junit_sha256": "928b742dfa70ebd1dccfb3d25b43d0d489f6d4a74ca32d868e2ccf84c0ad3c3b"
+  },
+  "started_utc": "2026-12-06T15:09:54.007138+00:00",
+  "finished_utc": "2026-12-06T15:10:11.987005+00:00",
+  "scope": "BT-VOC-002 only, as far as the listed pytest nodes exercise it."
+}
