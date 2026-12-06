@@ -21,7 +21,7 @@
 
 import { MISSING_POLICY_FILTER, PAGE_SIZE, readAccountPage, readDirectory } from './account-pages.js';
 import { confirmDialog } from '../modules/utils/dialogs.js';
-import { AdminIconAction, useAdminFormDialog } from './admin-list.js';
+import { AdminIconAction, AdminListState, useAdminFormDialog } from './admin-list.js';
 
 export const LOGIN_POLICIES = ['local_only', 'local_and_entra', 'entra_only'];
 export const SELECTABLE_POLICIES = ['local_only'];
@@ -433,7 +433,7 @@ export function createAccountsAdmin(options) {
 export const AccountsAdminPanel = {
     name: 'AccountsAdminPanel',
     props: { controller: { type: Object, required: true }, embedded: Boolean },
-    components: { AdminIconAction },
+    components: { AdminIconAction, AdminListState },
     data() {
         const filters = this.controller.state.filters;
         return {
@@ -612,9 +612,12 @@ export const AccountsAdminPanel = {
       </tbody>
     </table>
   </div>
-  <p v-else-if="s.loaded && !s.tableLoading" role="status" class="cadm-empty"
-    :data-list-state="s.accounts.length ? 'no-results' : 'empty'">{{ s.accounts.length ? 'Keine passenden Konten.' : labels.empty }}</p>
-  <p v-else-if="s.loading" role="status" class="cadm-empty">{{ labels.loading }}</p>
+  <admin-list-state v-else-if="s.loaded && !s.tableLoading"
+    :state="s.accounts.length ? 'no-results' : 'empty'"
+    :icon="s.accounts.length ? 'no-match' : 'empty'"
+    :title="s.accounts.length ? 'Keine Treffer' : 'Noch keine Konten'"
+    :text="s.accounts.length ? 'Keine passenden Konten.' : labels.empty"></admin-list-state>
+  <admin-list-state v-else-if="s.loading" state="loading" :text="labels.loading"></admin-list-state>
   </div>
   <div v-if="(s.loaded && (rows.length || filterActive)) || s.table.pages > 1" class="cadm-card__foot">
   <p v-if="s.loaded && (rows.length || filterActive)" role="status" class="hint">{{ s.table.total }} {{ s.table.total === 1 ? 'Konto' : 'Konten' }}</p>

@@ -2,7 +2,6 @@ import { loadGrantUsers } from './grants-ui.js';
 import { POOL_TYPES } from './pools-ui.js';
 
 const TARGET_LABELS = { author: 'Diktierende Person', author_pool: 'Autorengruppe' };
-const TOUCH = 'min-height: var(--sp-7); min-width: var(--sp-7)';
 const targetIds = (grant) => grant.scope === 'author' ? grant.author_ids : grant.pool_ids;
 
 function validGrant(grant) {
@@ -12,27 +11,27 @@ function validGrant(grant) {
 }
 
 const TEMPLATE = `
-<section data-testid="statistics-grants" aria-label="Statistikfreigaben" style="margin-top: var(--sp-5)">
-  <h3 ref="heading" tabindex="-1" style="overflow-wrap: break-word">Statistikfreigaben</h3>
+<section data-testid="statistics-grants" aria-label="Statistikfreigaben" class="cadm-section">
+  <h3 ref="heading" tabindex="-1" class="break-words">Statistikfreigaben</h3>
   <p class="hint">Dieses Konto sieht nur zusammengefasste Zahlen. Die Freigabe gibt keinen Zugriff auf Ton, Diktattexte oder die Kontoverwaltung.</p>
   <p v-if="state.loading" class="hint" role="status">Statistikfreigaben werden geladen …</p>
   <div v-if="state.error" class="note">
     <p role="alert">{{ state.error }}</p>
-    <button ref="reloadButton" type="button" :style="touch" @click="load(true)">Aktuellen Stand laden</button>
+    <button ref="reloadButton" type="button" class="btn btn--ghost min-h-12" @click="load(true)">Aktuellen Stand laden</button>
   </div>
   <div role="status"><p v-if="state.success" class="note">{{ state.success }}</p></div>
   <form v-if="state.items !== null" @submit.prevent="addGrant">
-    <div style="display: flex; flex-wrap: wrap; column-gap: var(--sp-4)">
-    <div class="field" style="flex: 1 1 14rem; min-width: 0">
+    <div class="cadm-inline">
+    <div class="cadm-field field">
       <label :for="'statistics-scope-' + userId">Freigabe für</label>
-      <select :id="'statistics-scope-' + userId" v-model="state.scope" :disabled="!canWrite || !!state.confirmId" :style="selectStyle" @change="state.target = ''">
+      <select :id="'statistics-scope-' + userId" class="field min-h-12" v-model="state.scope" :disabled="!canWrite || !!state.confirmId" @change="state.target = ''">
         <option value="author">Diktierende Person</option>
         <option value="author_pool">Autorengruppe</option>
       </select>
     </div>
-    <div class="field" style="flex: 1 1 14rem; min-width: 0">
+    <div class="cadm-field field">
       <label :for="'statistics-target-' + userId">{{ targetLabel }}</label>
-      <select :id="'statistics-target-' + userId" ref="targetSelect" v-model="state.target" :disabled="!canWrite || !!state.confirmId" :style="selectStyle">
+      <select :id="'statistics-target-' + userId" ref="targetSelect" class="field min-h-12" v-model="state.target" :disabled="!canWrite || !!state.confirmId">
         <option value="" disabled>Bitte auswählen</option>
         <option v-for="option in targets" :key="option.id" :value="option.id" :disabled="authorized.has(option.id)">{{ option.name }}</option>
       </select>
@@ -40,21 +39,21 @@ const TEMPLATE = `
     </div>
     <p v-if="canWrite && !targets.some(option => !authorized.has(option.id))" class="hint">Hier ist nichts Weiteres zum Freigeben verfügbar.</p>
     <div class="head-actions">
-      <button type="submit" class="primary" :style="canAdd ? touch : disabledPrimary" :disabled="!canAdd">Statistik freigeben</button>
+      <button type="submit" class="btn btn--primary min-h-12" :disabled="!canAdd">Statistik freigeben</button>
     </div>
   </form>
   <p v-if="state.version !== null && !state.items.length" class="note">Keine Statistikfreigaben für dieses Konto.</p>
-  <ul v-if="state.items?.length" role="list" aria-label="Erteilte Statistikfreigaben" style="margin-top: var(--sp-4)">
+  <ul v-if="state.items?.length" role="list" aria-label="Erteilte Statistikfreigaben" class="cadm-rows">
     <li v-for="grant in state.items" :key="grant.id" class="note">
-      <p style="overflow-wrap: anywhere"><strong>{{ labels[grant.scope] }}:</strong> {{ namesOf(grant) }}</p>
+      <p class="break-words"><strong>{{ labels[grant.scope] }}:</strong> {{ namesOf(grant) }}</p>
       <div v-if="state.confirmId === grant.id" role="group" :aria-labelledby="'statistics-revoke-' + grant.id" @keydown.esc.stop.prevent="cancelRevoke">
         <p :id="'statistics-revoke-' + grant.id">Statistikzugriff entziehen?</p>
         <div class="actions">
-          <button type="button" class="danger" :style="touch" :disabled="!canWrite" @click="revokeGrant(grant)">Entziehen</button>
-          <button :ref="rememberCancel" type="button" :style="touch" :disabled="state.writing" @click="cancelRevoke">Abbrechen</button>
+          <button type="button" class="btn btn--danger min-h-12" :disabled="!canWrite" @click="revokeGrant(grant)">Entziehen</button>
+          <button :ref="rememberCancel" type="button" class="btn btn--ghost min-h-12" :disabled="state.writing" @click="cancelRevoke">Abbrechen</button>
         </div>
       </div>
-      <button v-else type="button" :style="touch" :disabled="!canWrite || !!state.confirmId" @click="confirmRevoke(grant)">Zugriff entziehen</button>
+      <button v-else type="button" class="btn btn--ghost min-h-12" :disabled="!canWrite || !!state.confirmId" @click="confirmRevoke(grant)">Zugriff entziehen</button>
     </li>
   </ul>
 </section>`;
@@ -179,9 +178,7 @@ export function createStatisticsGrantsPanel(Vue) {
 
             Vue.onMounted(() => load());
             return {
-                state, userId, heading, reloadButton, targetSelect, rememberCancel, touch: TOUCH,
-                selectStyle: 'min-height: var(--sp-7); min-width: 0; border-color: var(--v8-text-2)',
-                disabledPrimary: TOUCH + '; opacity: 1; color: var(--v8-text-2); background: var(--v8-s2); border-color: var(--v8-text-2); cursor: not-allowed',
+                state, userId, heading, reloadButton, targetSelect, rememberCancel,
                 labels: TARGET_LABELS,
                 targetLabel, targets, authorized, canWrite, canAdd, namesOf, load, addGrant,
                 confirmRevoke, cancelRevoke, revokeGrant,

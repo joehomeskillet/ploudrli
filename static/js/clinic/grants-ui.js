@@ -342,7 +342,7 @@ export const GRANTS_TEMPLATE = `
     </div>
   </header>
   <div :class="embedded ? 'grants-ui__body' : 'cadm-card__body'">
-  <p role="status" aria-live="polite" class="cadm-status" :style="surfaceStyle">
+  <p role="status" aria-live="polite" class="cadm-status" :class="statusClass">
     <span>{{ label('clinic.grants.revision') }}: {{ state.revision === null ? '–' : state.revision }}</span>
     <span v-if="state.status === 'stale'">{{ label('clinic.grants.stale') }}</span>
     <span v-else>{{ state.message }}</span>
@@ -482,10 +482,11 @@ export function createGrantsComponent(Vue, client, props) {
                 if (!names.length) return '';
                 return label(item.effect === 'deny' ? 'clinic.grants.except' : 'clinic.grants.only') + ' ' + names.join(', ');
             }
-            const surfaceStyle = Vue.computed(() => {
-                if (state.status === 'ready') return {};
-                const s = statusSurface(state);
-                return { background: s.background, color: s.color, borderColor: s.border };
+            const statusClass = Vue.computed(() => {
+                if (state.status === 'stale') return 'banner banner--warn';
+                if (state.status === 'error' || state.status === 'denied') return 'banner banner--danger';
+                if (state.status === 'loading') return 'banner banner--info';
+                return '';
             });
             function submit() {
                 const check = validateDraft(draft);
@@ -506,7 +507,7 @@ export function createGrantsComponent(Vue, client, props) {
             }
             Vue.onMounted(reload);
             return {
-                embedded, state, store, draft, errors, preview, surfaceStyle, submit, label, authorPools, poolNames, poolMessage, reload,
+                embedded, state, store, draft, errors, preview, statusClass, submit, label, authorPools, poolNames, poolMessage, reload,
                 authors, authorsMessage, showAuthors, showExceptions, authorText,
                 recipientChoice, recipientChoices: RECIPIENT_CHOICES,
                 actions: ACTIONS, scopes: SCOPES, effects: EFFECTS,

@@ -159,6 +159,8 @@ describe('grants ui', () => {
         const src = readFileSync(new URL('../../../static/js/clinic/grants-ui.js', import.meta.url), 'utf8');
         expect(src).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
         expect(src).not.toMatch(/localStorage|sessionStorage|indexedDB/);
+        expect(GRANTS_TEMPLATE).not.toMatch(/:style=/);
+        expect(GRANTS_TEMPLATE).toContain(':class="statusClass"');
     });
 
     it('loads every page of account names and rejects a broken directory', async () => {
