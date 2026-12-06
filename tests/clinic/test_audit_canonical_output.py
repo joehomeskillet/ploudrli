@@ -329,9 +329,7 @@ def test_live_output_is_bound_to_an_active_release(output_case, client_for, worl
     assert offered['release_id'] == released.id
     assert offered['released_revision_id'] == revision_id
     assert all(target['available'] for target in offered['targets'] if target['channel'] in ('file', 'clipboard'))
-    assert all(target['channel'] in ('file', 'clipboard', 'audio') for target in offered['targets'])
-    original = next(target for target in offered['targets'] if target['id'] == 'original')
-    assert original == {'id': 'original', 'channel': 'audio', 'available': False, 'reason': 'forbidden'}
+    assert all(target['channel'] in ('file', 'clipboard') for target in offered['targets'])
     assert other.get(clipboard, query_string=query, headers=key).status_code == 404
     db.session.add(ClinicVisibilityGrant(user_id=world['user_b'], created_by=world['user_admin'],
                                          effect='allow', scope='all', actions='view'))

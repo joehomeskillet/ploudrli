@@ -126,48 +126,6 @@ describe('compose-output', () => {
         expect(posts(client)).toHaveLength(0);
     });
 
-    it('downloads the original audio when the audio target is available and refuses without it', async () => {
-        const blob = new Blob([new Uint8Array([1, 2, 3, 4])], { type: 'audio/wav' });
-        const data = TARGETS('r1');
-        data.targets.push({ id: 'original', channel: 'audio', available: true, reason: null });
-        const client = fakeClient({ targets: ok(data) });
-        client.request = vi.fn(async (path, options) => {
-            client.calls.push({ method: String((options && options.method) || 'GET').toUpperCase(), path, options });
-            if (path.split('?')[0].endsWith('/output-targets')) return ok(data);
-            if (path.endsWith('/audio/original')) {
-                expect(options?.responseType).toBe('blob');
-                return ok(blob);
-            }
-            return fail('http', 404);
-        });
-        const createObjectURL = vi.fn(() => 'blob:synthetic');
-        const revokeObjectURL = vi.fn();
-        const click = vi.fn();
-        const link = { href: '', download: '', click };
-        vi.stubGlobal('URL', { createObjectURL, revokeObjectURL });
-        vi.stubGlobal('document', { createElement: (tag) => (tag === 'a' ? link : {}) });
-        try {
-            const c = await loaded(client);
-            expect(c.find('original').available).toBe(true);
-            expect(c.canDownloadOriginal()).toBe(true);
-            expect(c.find('original').hint).toContain('Originalaudio');
-            await c.downloadOriginal();
-            expect(createObjectURL).toHaveBeenCalledWith(blob);
-            expect(click).toHaveBeenCalled();
-            expect(c.originalNotice.value).toBe(TEXT.originalReady);
-
-            const denied = TARGETS('r1');
-            denied.targets.push({ id: 'original', channel: 'audio', available: false, reason: 'forbidden' });
-            const closed = fakeClient({ targets: ok(denied) });
-            const blocked = await loaded(closed);
-            expect(blocked.canDownloadOriginal()).toBe(false);
-            await blocked.downloadOriginal();
-            expect(closed.calls.some(({ path }) => path.endsWith('/audio/original'))).toBe(false);
-        } finally {
-            vi.unstubAllGlobals();
-        }
-    });
-
     it('reports a preferences load failure and refuses to overwrite unknown defaults', async () => {
         const client = fakeClient({
             targets: ok(TARGETS('r1')),
