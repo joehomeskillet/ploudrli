@@ -550,7 +550,8 @@ describe('NS-02 wait feedback', () => {
         const c = await live(client);
         await c.finalizePhrase('Guten Tag', wire);
         const state = c.getState();
-        expect(state.waitLabel).toBe('1 Satz wird noch erkannt …');
+        // Recognised but not yet saved: the wait copy says «gespeichert», never «erkannt».
+        expect(state.waitLabel).toBe('1 Satz wird noch gespeichert …');
         expect(state.waiting).toBe(true);
         expect(state.announcement).not.toMatch(/Satz|erkannt/);
         expect(state.note).toBe('Verbindung unterbrochen. Speichern wird wiederholt.');

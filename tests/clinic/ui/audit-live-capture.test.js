@@ -119,6 +119,23 @@ describe('browser live capture', () => {
         h.c.dispose();
     });
 
+    it('never leaves the wait label hanging after a socket error or an abandoned stop', async () => {
+        const h = harness();
+        const start = h.c.start();
+        const first = await h.ready(0);
+        await start;
+        h.frame(0.1);
+        for (let i = 0; i < 33; i += 1) h.frame(0);
+        expect(h.c.getState().waitLabel).toBe('1 Satz wird noch erkannt …');
+        first.onerror();
+        const failed = h.c.getState();
+        expect(failed.waitLabel).toBe('');
+        expect(failed.recognitionPending).toBe(0);
+        expect(failed.note).not.toBe('Alle Sätze sind gespeichert.');
+        expect(failed.phase).not.toBe('stopped');
+        h.c.dispose();
+    });
+
     it('pauses, requests fresh capture on continue, and closes and releases on leaving', async () => {
         const h = harness();
         const start = h.c.start();

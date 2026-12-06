@@ -74,6 +74,7 @@ export const TEXT = Object.freeze({
     loadingPhrases: 'Sätze werden geladen …',
     allSaved: 'Alle Sätze sind gespeichert.',
     count: (n) => (n === 0 ? 'Noch kein Satz gespeichert' : n === 1 ? '1 Satz' : n + ' Sätze'),
+    saving: (n) => (n === 1 ? '1 Satz wird noch gespeichert …' : n + ' Sätze werden noch gespeichert …'),
     recognizing: (n) => (n === 1 ? '1 Satz wird noch erkannt …' : n + ' Sätze werden noch erkannt …'),
 });
 
@@ -197,21 +198,22 @@ export function createLiveViewController(options) {
         canWrite: () => !disposed && (phase === 'live' || (draftSession && phase === 'paused')) && canWriteOuter(),
     });
 
-    function outstandingCount() {
-        const unsaved = session.getState().phrases.filter((p) => p.state === 'final_unsaved').length;
-        return recognitionPending + unsaved;
+    // Recognised but not yet saved phrases wait for the server; a stale or failed session shows no spinner.
+    function unsavedCount() {
+        if (!['live', 'paused', 'stopping', 'reconnecting'].includes(phase)) return 0;
+        return session.getState().phrases.filter((p) => p.state === 'final_unsaved').length;
     }
 
     function waitLabel() {
-        const n = outstandingCount();
-        if (n > 0) return TEXT.recognizing(n);
-        return '';
+        if (recognitionPending > 0) return TEXT.recognizing(recognitionPending);
+        const unsaved = unsavedCount();
+        return unsaved > 0 ? TEXT.saving(unsaved) : '';
     }
 
     function snapshot() {
         const s = session.getState();
         const wait = waitLabel();
-        const waiting = busy || outstandingCount() > 0
+        const waiting = busy || wait !== ''
             || ['starting', 'recovering', 'stopping', 'reconnecting'].includes(phase);
         return {
             phase,
