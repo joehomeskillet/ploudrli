@@ -6,6 +6,7 @@
 // (the API client keeps only the status of a refusal, not its line number).
 import { createClinicApiClient } from './api-client.js';
 import { confirmDialog } from '../modules/utils/dialogs.js';
+import { MarkdownEditor, TEMPLATE_TOOLS } from './markdown-toolbar-ui.js';
 
 export const PATH = '/admin/recording-templates';
 export const PRIVACY_HINT = 'Bitte keine Patientendaten';
@@ -225,7 +226,7 @@ export function changedText(row) {
 
 export default {
     name: 'ClinicRecordingTemplates',
-    components: { TemplatePreview },
+    components: { TemplatePreview, MarkdownEditor },
     props: { client: { type: Object, default: null }, ask: { type: Function, default: confirmDialog } },
     setup(props) {
         const { ref, computed, nextTick, onMounted, onBeforeUnmount } = globalThis.Vue;
@@ -501,7 +502,7 @@ export default {
         });
         return { items, loaded, letterheads, selectedType, selected, draft, busy, loadError, error, conflict, saved, versions, viewing,
             dirty, check, viewingCheck, privacyMissing, letterheadChoices, letterheadName, changedText, when, PRIVACY_HINT,
-            summaryText, summaryBlank, MAX_CHARS, edit, editSummary, restoreSummary, pickLetterhead, choose, reload,
+            summaryText, summaryBlank, MAX_CHARS, TEMPLATE_TOOLS, edit, editSummary, restoreSummary, pickLetterhead, choose, reload,
             agentKnown, pane, part, agentDefault, agentCurrent, agentDraft, agentInput, agentDirty, agentBusy, agentError, agentSaved, saveAgent,
             save, showVersions, view, adopt };
     },
@@ -582,9 +583,8 @@ export default {
             <div :hidden="part !== 'document'" class="grid grid-cols-1 gap-5 lg:grid-cols-2">
                 <div class="field !mb-0">
                     <label for="rt-markdown">Text der Vorlage</label>
-                    <textarea id="rt-markdown" :value="draft.markdown" rows="16" spellcheck="true"
-                        class="w-full font-mono" aria-describedby="rt-markdown-help" :disabled="busy"
-                        data-testid="rt-markdown" @input="edit($event.target.value)"></textarea>
+                    <markdown-editor id="rt-markdown" :model-value="draft.markdown" :rows="16" describedby="rt-markdown-help" :disabled="busy"
+                        testid="rt-document" area-testid="rt-markdown" :tools="TEMPLATE_TOOLS" @update:model-value="edit"></markdown-editor>
                     <small id="rt-markdown-help">So schreiben Sie: «## Überschrift», «- Aufzählung», «1. Nummer», «**fett**», «*kursiv*», «&gt; Hinweis».</small>
                 </div>
                 <div class="min-w-0" aria-labelledby="rt-preview-title" role="region">
@@ -597,11 +597,9 @@ export default {
             <div :hidden="part !== 'summary'" class="field">
                 <label for="rt-summary-markdown">Vorlage für die Zusammenfassung</label>
                 <small id="rt-summary-help">Überschriften und Regeln für die automatische Zusammenfassung dieser Aufnahmeart. Der Dokumenttext bleibt erhalten.</small>
-                <textarea id="rt-summary-markdown" :value="summaryText" rows="8" spellcheck="true"
-                    class="w-full font-mono" :maxlength="MAX_CHARS" :disabled="busy"
-                    :aria-describedby="summaryBlank ? 'rt-summary-help rt-summary-blank' : 'rt-summary-help'"
-                    :aria-invalid="summaryBlank ? 'true' : undefined" data-testid="rt-summary-markdown"
-                    @input="editSummary($event.target.value)"></textarea>
+                <markdown-editor id="rt-summary-markdown" :model-value="summaryText" :rows="8" :maxlength="MAX_CHARS" :disabled="busy"
+                    :describedby="summaryBlank ? 'rt-summary-help rt-summary-blank' : 'rt-summary-help'" :invalid="summaryBlank"
+                    testid="rt-summary" area-testid="rt-summary-markdown" :tools="TEMPLATE_TOOLS" @update:model-value="editSummary"></markdown-editor>
                 <small v-if="summaryBlank" id="rt-summary-blank" role="status">Geben Sie eine Vorlage ein oder stellen Sie den Standard wieder her.</small>
                 <div class="actions mt-2">
                     <button type="button" class="btn btn--ghost min-h-12" :disabled="busy || draft.summaryMarkdown === null"
