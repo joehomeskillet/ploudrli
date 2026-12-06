@@ -12,7 +12,6 @@ from collections.abc import Callable, Mapping
 from contextlib import ExitStack
 from datetime import datetime, timezone
 from hashlib import sha256
-from hmac import compare_digest
 import json
 import os
 import tempfile
@@ -31,7 +30,7 @@ from src.clinic.config import client_profile
 from src.clinic.decoder import detect_container
 from src.clinic.ingest import init_deferred_audio_revision
 from src.clinic.models import ClinicDictation, ClinicOriginal
-from src.clinic.original_audio_output import export_allowed
+from src.clinic.original_audio_output import export_allowed, receipt_matches
 from src.clinic.parity_dispatch import JSON, CommandProblem, RunOnce
 from src.clinic.startup import originals_root
 from src.database import db
@@ -452,7 +451,7 @@ def create_blueprint(
                         digest.update(chunk)
                         copy.write(chunk)
                 actual = digest.hexdigest()
-                if size != original.size_bytes or not compare_digest(actual, original.content_hash):
+                if not receipt_matches(original, actual, size):
                     abort(409)
                 copy.seek(0)
                 header = copy.read(16)
