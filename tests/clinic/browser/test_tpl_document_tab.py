@@ -155,7 +155,7 @@ def test_admin_template_v2_then_author_fills_saves_views_and_downloads_word(brow
             editor.get_by_test_id("rt-save").click()
         assert put.value.status == 200, put.value.text()
         expect(editor.get_by_test_id("rt-saved")).to_have_text("Gespeichert als Version 2.")
-        expect(section.get_by_test_id("rt-type-bericht")).to_contain_text("Version 2")
+        expect(editor).to_contain_text("Aktuell Version 2")
         _shot(page, "admin-template-v2")
 
     with _desktop(browser, states["author"]) as context:
