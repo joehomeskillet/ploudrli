@@ -89,14 +89,15 @@ it('preselects saved formats and never offers kis, even when one target fails', 
         { id: 'kis', channel: 'kis', available: true },
         { id: 'kis_draft', channel: 'kis_draft', available: true },
     ];
-    const { c, check, paths } = setup({
-        formats: ['clipboard', 'txt', 'kis_draft', 'formatted'], targets, clipboard: { writeText },
+    const { c, check, client, paths } = setup({
+        formats: ['clipboard', 'txt', 'kis_draft'], targets, clipboard: { writeText },
     });
     c.open();
     check();
     await c.release(true);
-    expect(c.state.targets.map(({ id }) => id)).toEqual(['clipboard', 'txt', 'rtf', 'docx', 'mht']);
+    expect(c.state.targets.map(({ id }) => id)).toEqual(['clipboard', 'txt', 'rtf', 'docx', 'odt', 'mht']);
     expect(c.state.selected).toEqual({ clipboard: true, txt: true });
+    expect(c.state.savedFormats).toEqual(['clipboard', 'txt']);
     expect(paths().some((path) => path.includes('kis'))).toBe(false);
     c.state.selected.rtf = true;
     await c.exportSelected();
@@ -107,6 +108,58 @@ it('preselects saved formats and never offers kis, even when one target fails', 
     expect(c.state.results.kis).toBeUndefined();
     expect(c.state.results.kis_draft).toBeUndefined();
     expect(c.state.step).toBe('done');
+    const preferenceWrites = client.request.mock.calls.filter(
+        ([path, options]) => path === '/preferences/output' && options?.method === 'PUT',
+    );
+    expect(preferenceWrites).toHaveLength(1);
+    expect(preferenceWrites[0][1].body).toEqual({
+        formats: ['clipboard', 'txt', 'rtf'],
+        open_after_export: false,
+    });
+    expect(preferenceWrites[0][1].ifMatch).toBe('"1"');
+});
+
+it('keeps independent clipboard and rtf results and restores them after reopen', async () => {
+    const writeText = vi.fn(async () => {});
+    let stored = ['clipboard', 'rtf'];
+    const targets = [
+        { id: 'clipboard', channel: 'clipboard', available: true, revision_id: 'reviewed', binding: 'released' },
+        fileTarget('rtf'), fileTarget('docx'),
+        { id: 'kis', channel: 'kis', available: true },
+    ];
+    const { c, check, client } = setup({ formats: stored, targets, clipboard: { writeText } });
+    client.request.mockImplementation(async (path, options) => {
+        if (path.endsWith('/leases')) return ok({ held: true, lease_id: 'lease', generation: 1 });
+        if (path.endsWith('/releases')) return ok({ transcript_revision_id: 'reviewed' });
+        if (path.includes('/output-targets')) return ok({ released_revision_id: 'reviewed', targets });
+        if (path === '/preferences/output') {
+            if (options?.method === 'PUT') {
+                stored = options.body.formats;
+                return ok({ version: 2, formats: stored, open_after_export: false });
+            }
+            return ok({ version: 1, formats: stored, open_after_export: false });
+        }
+        if (path.includes('/clipboard/')) {
+            if (path.endsWith('/outcome')) return ok({ status: 'recorded' });
+            return ok({ 'text/plain': 'Text', 'text/html': '<p>Text</p>', revision_id: 'reviewed' });
+        }
+        if (options?.body?.format === 'rtf') return { outcome: 'validation' };
+        throw new Error(`Unexpected request: ${path}`);
+    });
+    c.open();
+    check();
+    await c.release(true);
+    expect(c.state.selected).toEqual({ clipboard: true, rtf: true });
+    await c.exportSelected();
+    expect(c.state.results.clipboard).toMatchObject({ phase: 'copied' });
+    expect(c.state.results.rtf).toMatchObject({ phase: 'validation' });
+    expect(stored).toEqual(['clipboard', 'rtf']);
+    expect(c.close()).toBe(true);
+    c.open();
+    check();
+    await c.release(true);
+    expect(c.state.selected).toEqual({ clipboard: true, rtf: true });
+    expect(c.state.targets.some((target) => target.id === 'kis')).toBe(false);
 });
 
 it.each([{ active: 'different' }, { released: 'different' }, { empty: true }])('does not export when no bound targets are presented (%j)', async (fixture) => {

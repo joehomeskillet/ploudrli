@@ -21,6 +21,9 @@ from src.database import db
 MAX_TARGETS = 8
 MAX_ALIAS = 128
 _TARGET_KEYS = frozenset({"channel", "target_alias", "format", "selected_by_default"})
+# OSD-Q-05: KIS delivery is out of scope. ``kis_draft`` remains readable so an
+# older row does not become corrupt; writers must not offer it as a delivery path.
+KIS_DELIVERY_CHANNELS = frozenset({"kis_draft"})
 # Text flavours stay on text channels. File flavours stay on file channels.
 _CHANNEL_FORMATS = {
     "clipboard": frozenset({"plain", "formatted"}),
@@ -54,6 +57,11 @@ class OutputPreferences:
     version: int
     targets: tuple[OutputTarget, ...]
     open_after_export: bool
+
+
+def without_kis_delivery(targets: tuple[OutputTarget, ...] | list[OutputTarget]) -> tuple[OutputTarget, ...]:
+    """Drop KIS delivery channels (OSD-Q-05). Other named targets stay as stored."""
+    return tuple(item for item in targets if item.channel not in KIS_DELIVERY_CHANNELS)
 
 
 class ClinicOutputPreference(db.Model):
