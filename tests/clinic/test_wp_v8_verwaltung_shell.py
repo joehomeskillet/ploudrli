@@ -362,8 +362,8 @@ def test_asr_settings_persist_and_render_in_both_views(live_server, browser, tmp
     panel = open_view("admin")
     panel.get_by_role("radio", name="Aufnahmegerät").click()
     panel.get_by_label("Speicherregel").select_option("ask")
-    panel.get_by_role("button", name="Profilvorgabe übernehmen", exact=True).click()
-    expect(panel.get_by_text("Profilvorgabe gespeichert.", exact=True)).to_be_visible()
+    panel.get_by_role("button", name="Änderungen speichern", exact=True).click()
+    expect(panel.get_by_text("Änderungen gespeichert.", exact=True)).to_be_visible()
 
     second, second_errors = _login(browser, base, ADMIN_EMAIL)
     second.goto(route)
@@ -391,8 +391,8 @@ def test_asr_settings_persist_and_render_in_both_views(live_server, browser, tmp
 
     panel.get_by_label("Quellenzuordnung").select_option("separate")
     panel.get_by_label("Gerät für nachträgliche Erkennung", exact=True).select_option("headset")
-    panel.get_by_role("button", name="Profilvorgabe übernehmen", exact=True).click()
-    expect(panel.get_by_text("Profilvorgabe gespeichert.", exact=True)).to_be_visible()
+    panel.get_by_role("button", name="Änderungen speichern", exact=True).click()
+    expect(panel.get_by_text("Änderungen gespeichert.", exact=True)).to_be_visible()
     second.reload()
     open_settings(second)
     expect(second.get_by_label("Quellenzuordnung")).to_have_value("separate")

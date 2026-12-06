@@ -75,7 +75,7 @@ const LABELS = Object.freeze({
     'clinic.asr.save': 'Übernehmen',
     'clinic.asr.cancel': 'Abbrechen',
     'clinic.asr.retry': 'Erneut versuchen',
-    'clinic.asr.reload': 'Neu laden',
+    'clinic.asr.reload': 'Erneut laden',
     'clinic.asr.saved': 'Gespeichert.',
     'clinic.asr.removed': 'Das gewählte Profil ist nicht mehr verfügbar.',
 });
@@ -86,8 +86,8 @@ const ADMIN_LABELS = Object.freeze({
     'clinic.asr.live': 'Profil beim Diktieren',
     'clinic.asr.batch': 'Profil für nachträgliche Erkennung',
     'clinic.asr.wait': 'Wartezeit bis zum manuellen Schreiben (Minuten)',
-    'clinic.asr.save': 'Profilvorgabe übernehmen',
-    'clinic.asr.saved': 'Profilvorgabe gespeichert.',
+    'clinic.asr.save': 'Änderungen speichern',
+    'clinic.asr.saved': 'Änderungen gespeichert.',
 });
 
 const SERVER_MESSAGES = Object.freeze({
