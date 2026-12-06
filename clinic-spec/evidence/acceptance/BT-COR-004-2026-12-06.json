@@ -1,0 +1,446 @@
+{
+  "run_id": "ACC-BT-COR-004-20261206T121750Z",
+  "test_id": "BT-COR-004",
+  "requirement_ids": [
+    "PAR-COR-004"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "3ccf0d3b53428c15af5de2063cd05b243eefa228",
+  "build_hash": {
+    "git_tree": "7857cc820499d1f1674c805dc1de12b46f12ed48",
+    "stylesheet_sha256": "16d4c338d911820726c01d653fc822fef52deb38383a7695ecbd2fef8ce5b5e2"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/test_cor_tempo_browser.py": "61f3e5079f93dcc54ecfff5ea836f3622f77a79ed3cd5227610b449a1b316bb3",
+    "tests/clinic/test_playback_tempo.py": "6fbf34e11b8186f9283559d09560f566f0e795e5ef88e637c0b09efb0b671ca3"
+  },
+  "expected": [
+    "Ausgabe bleibt verständlich und Position im Text/Audio konsistent.",
+    "Normalstellung entspricht 1x.",
+    "Zeit-/Positionsanzeige verwendet nachvollziehbare Audiozeit statt vermischter Wandzeit."
+  ],
+  "actual": "Softwareteil bestanden, Laborlücke: Softwareteil (Tempo 0.5×–2×, Rechtsklick/Entf Normaltempo, Tastatur Vor-/Rückspulen, Audiozeit) in Chromium belegt. Physisches Fussgerät und hörbare Marken gegen Referenzlabor bleiben offen (NS-17f / NS-05).",
+  "lab_gap": "Softwareteil (Tempo 0.5×–2×, Rechtsklick/Entf Normaltempo, Tastatur Vor-/Rückspulen, Audiozeit) in Chromium belegt. Physisches Fussgerät und hörbare Marken gegen Referenzlabor bleiben offen (NS-17f / NS-05).",
+  "command": "venv/bin/python -m pytest tests/clinic/test_playback_tempo.py tests/clinic/test_cor_tempo_browser.py -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "80 passed in 14.23s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_playback_tempo::test_tempo_constants",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_clamp_tempo_below_min",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_clamp_tempo_above_max",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_clamp_tempo_within_range",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_clamp_tempo_rounds_to_two_decimals",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_clamp_tempo_rejects_bool",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_clamp_tempo_rejects_nan",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_clamp_tempo_rejects_infinity",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_clamp_tempo_rejects_str",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_clamp_tempo_rejects_none",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_step_tempo_up_one",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_step_tempo_down_one",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_step_tempo_ten_steps_up_from_1_0_reaches_2_0_exactly",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_step_tempo_ten_steps_down_from_1_0_reaches_0_5_exactly",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_step_tempo_clamped_at_max",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_step_tempo_clamped_at_min",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_step_tempo_rejects_invalid_direction",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_step_tempo_rejects_bool_for_current",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_step_tempo_rejects_nan",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_step_tempo_rejects_infinity",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_step_tempo_rejects_str",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_seek_forward",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_seek_backward",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_seek_clamped_at_zero",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_seek_clamped_at_duration",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_seek_rejects_negative_duration",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_seek_rejects_bool_for_position",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_seek_rejects_bool_for_delta",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_seek_rejects_bool_for_duration",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_seek_rejects_str",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_jump_back_basic",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_jump_back_clamped_at_zero",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_jump_back_zero_seconds",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_jump_back_rejects_negative_seconds",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_jump_back_rejects_bool_for_position",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_jump_back_rejects_bool_for_seconds",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_jump_back_rejects_str",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_wall_to_media_ms_basic",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_wall_to_media_ms_rejects_non_positive_tempo",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_media_to_wall_ms_basic",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_media_to_wall_ms_rejects_non_positive_tempo",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_roundtrip_wall_media_wall",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_roundtrip_media_wall_media",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_wall_to_media_rejects_bool",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_media_to_wall_rejects_bool",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_resume_position_none_returns_zero",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_resume_position_clamped_to_duration",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_resume_position_subtracts_back_ms",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_resume_position_back_ms_clamped_at_zero",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_resume_position_rejects_negative_duration",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_resume_position_rejects_negative_back_ms",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_resume_position_rejects_bool_for_saved",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_resume_position_rejects_bool_for_duration",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_resume_position_rejects_bool_for_back",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_rewind_words_basic",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_rewind_words_fewer_words_than_count_returns_first",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_rewind_words_at_exact_word_boundary",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_rewind_words_before_first_word_returns_first",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_rewind_words_rejects_none",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_rewind_words_rejects_empty_list",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_rewind_words_rejects_unsorted_list",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_rewind_words_rejects_duplicate_entries",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_rewind_words_rejects_negative_entry",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_rewind_words_rejects_non_int_entry",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_rewind_words_rejects_bool_entry",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_rewind_words_rejects_non_positive_count",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_rewind_words_rejects_bool_for_position",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_rewind_words_rejects_bool_for_count",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_playback_tempo::test_rewind_words_rejects_str_for_position",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_cor_tempo_browser::test_reset_returns_audio_and_selection_to_normal_speed[contextmenu-0.5]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_cor_tempo_browser::test_reset_returns_audio_and_selection_to_normal_speed[contextmenu-2]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_cor_tempo_browser::test_reset_returns_audio_and_selection_to_normal_speed[Delete-0.5]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_cor_tempo_browser::test_reset_returns_audio_and_selection_to_normal_speed[Delete-2]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_cor_tempo_browser::test_reset_returns_audio_and_selection_to_normal_speed[Backspace-0.5]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_cor_tempo_browser::test_reset_returns_audio_and_selection_to_normal_speed[Backspace-2]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_cor_tempo_browser::test_seek_changes_audio_time_not_wall_time_at_any_tempo",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_cor_tempo_browser::test_keyboard_seek_and_speed_use_media_time",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_cor_tempo_browser::test_playback_rate_advances_media_faster_than_wall",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_cor_tempo_browser::test_time_label_shows_media_position",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_cor_tempo_browser::test_reset_control_visuals",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "f1f6f5e57e55d61dc673addd75e81080b3ec0d248bc5a5064197997845100012",
+    "junit_sha256": "32c038c75e2b61e393d87e915e5a0c41eef3fe1d4bfee54f4e250fc9e079dc1a"
+  },
+  "started_utc": "2026-12-06T12:17:50.303935+00:00",
+  "finished_utc": "2026-12-06T12:18:10.789851+00:00",
+  "scope": "BT-COR-004 only, as far as the listed pytest nodes exercise it."
+}
