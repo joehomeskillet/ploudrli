@@ -90,7 +90,11 @@ describe('browser live capture', () => {
         expect(h.c.getState().session.partial).toBe('Vorläufig');
         for (let i = 0; i < 33; i += 1) h.frame(0);
         expect(first.send.mock.lastCall[0]).toBe('finish');
+        expect(h.c.getState().waitLabel).toBe('1 Satz wird noch erkannt …');
+        expect(h.c.getState().waiting).toBe(true);
+        expect(h.c.getState().announcement).toBe('Live-Diktat läuft.');
         h.save(first, 1);
+        expect(h.c.getState().waitLabel).toBe('');
         expect(h.c.getState().session).toMatchObject({ partial: null, checkpoint: 1, phrases: [{ text: 'Testsatz 1', state: 'server_saved' }] });
         const second = await h.ready(1);
         first.receive(event('partial', 1, { text: 'Verspätet' }));
@@ -98,15 +102,38 @@ describe('browser live capture', () => {
         const stop = h.c.stop();
         expect(h.track.stop).toHaveBeenCalledOnce();
         await vi.waitFor(() => expect(second.send.mock.lastCall[0]).toBe('finish'));
+        expect(h.c.getState().waitLabel).toMatch(/Satz wird noch erkannt/);
+        expect(h.c.getState().waiting).toBe(true);
         expect(h.command).toHaveBeenCalledTimes(1);
         expect(h.onStopConfirmed).not.toHaveBeenCalled();
         h.save(second, 2);
-        expect((await stop).phase).toBe('stopped');
+        const stopped = await stop;
+        expect(stopped.phase).toBe('stopped');
+        expect(stopped.note).toBe('Alle Sätze sind gespeichert.');
+        expect(stopped.waitLabel).toBe('');
         expect(h.onStopConfirmed.mock.calls).toEqual([[{ dictationId: 'd1', sessionId: 's1' }]]);
         expect(h.command.mock.lastCall[0]).toMatchObject({ expected_revision: 3, payload: { last_sequence: 2 } });
         expect(h.request.mock.calls.some(([path]) => path.endsWith('/phrases'))).toBe(false);
         expect(first.close).toHaveBeenCalledOnce();
         expect(second.close).toHaveBeenCalledOnce();
+        h.c.dispose();
+    });
+
+    it('never leaves the wait label hanging after a socket error or an abandoned stop', async () => {
+        const h = harness();
+        const start = h.c.start();
+        const first = await h.ready(0);
+        await start;
+        // A real sentence (as in the first test): since NS-01 a single short frame is a remnant the speech gate drops.
+        for (let i = 0; i < 25; i += 1) h.frame(0.1);
+        for (let i = 0; i < 33; i += 1) h.frame(0);
+        expect(h.c.getState().waitLabel).toBe('1 Satz wird noch erkannt …');
+        first.onerror();
+        const failed = h.c.getState();
+        expect(failed.waitLabel).toBe('');
+        expect(failed.recognitionPending).toBe(0);
+        expect(failed.note).not.toBe('Alle Sätze sind gespeichert.');
+        expect(failed.phase).not.toBe('stopped');
         h.c.dispose();
     });
 
