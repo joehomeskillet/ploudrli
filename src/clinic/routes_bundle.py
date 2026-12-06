@@ -156,7 +156,17 @@ def create_blueprint(
                 body = formats.web_html(current.doc, graphics).encode('utf-8')
                 mime, ext = 'text/html; charset=utf-8', 'html'
             elif kind == 'rtf':
-                body, mime, ext = formats.render_rtf(current.doc), 'application/rtf', 'rtf'
+                graphics = {}
+                for node in current.doc.nodes:
+                    if node.kind == 'graphic' and node.object_id not in graphics:
+                        try:
+                            graphics[node.object_id] = graphic_bytes(
+                                current_user.id, str(UUID(dictation_id)), node.object_id,
+                            )
+                        except (RichTextError, OSError) as error:
+                            raise formats.FormatError('graphic_unavailable') from error
+                body = formats.render_rtf(current.doc, graphics)
+                mime, ext = 'application/rtf', 'rtf'
             elif kind == 'sdict':
                 out = formats.export_document(current.doc, expected_version=SCHEMA_VERSION,
                                               allowed=True, audio=current.audio)
