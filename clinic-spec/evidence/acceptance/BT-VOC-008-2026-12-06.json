@@ -1,0 +1,303 @@
+{
+  "run_id": "ACC-BT-VOC-008-20261206T170946Z",
+  "test_id": "BT-VOC-008",
+  "requirement_ids": [
+    "PAR-VOC-008"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "c191e5bca91bba8a962f54777f12b68bab4196c2",
+  "build_hash": {
+    "git_tree": "e2a5eb80d5916370dbf76805b2c535dd6fdd6b72",
+    "stylesheet_sha256": "16d4c338d911820726c01d653fc822fef52deb38383a7695ecbd2fef8ce5b5e2"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/test_bt_voc_008.py": "44d8feeebcac105f9595402aefca872024f3af9152a074935208843b5240c8e9",
+    "tests/clinic/test_par_text_blocks.py": "5cd10a02dd48b8f3874e520264ab640ab013d69fd8daf298a4817a8087155c85",
+    "tests/clinic/test_wp_commands_api.py": "6c1eca887dde924853e8f0f85c76dca978a97c16a6adff78d6aa1753c48a16dd",
+    "tests/clinic/test_wp_voice_command_runtime.py": "3dbcc437c747dd0e72ce77c7f56c6aa91c0cacf80e9d5576d8df425d6689ac60"
+  },
+  "expected": [
+    "Sichtbare Aktionen laufen in konfigurierter Reihenfolge.",
+    "Importkollision wird nicht still überschrieben.",
+    "Benutzer-/Poolgeltung und deaktivierte Befehle werden eingehalten."
+  ],
+  "actual": "Softwareteil bestanden, Laborlücke: Softwareteil (Befehle anlegen/ändern/auslösen, before/after nur erlaubte Webaktionen, Import/Export mit Kollisionsbestätigung, Benutzer-/Poolgeltung, deaktivierte Befehle, persönliche Textbausteine) belegt. 1:1-Vergleich gegen Referenzlabor und Sprachauslösung im Menü bleiben offen.",
+  "lab_gap": "Softwareteil (Befehle anlegen/ändern/auslösen, before/after nur erlaubte Webaktionen, Import/Export mit Kollisionsbestätigung, Benutzer-/Poolgeltung, deaktivierte Befehle, persönliche Textbausteine) belegt. 1:1-Vergleich gegen Referenzlabor und Sprachauslösung im Menü bleiben offen.",
+  "command": "venv/bin/python -m pytest tests/clinic/test_bt_voc_008.py tests/clinic/test_wp_commands_api.py tests/clinic/test_wp_voice_command_runtime.py tests/clinic/test_par_text_blocks.py -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "51 passed in 15.05s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_bt_voc_008::test_bt_voc_008_create_change_and_execute_safe_actions",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_bt_voc_008::test_bt_voc_008_before_builtin_after_order_and_menu_description",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_bt_voc_008::test_bt_voc_008_import_export_collision_confirm_and_reject",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_bt_voc_008::test_bt_voc_008_rejects_shell_eval_and_unlisted_hooks",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_bt_voc_008::test_bt_voc_008_user_pool_scope_and_disabled_commands",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_bt_voc_008::test_bt_voc_008_personal_text_block_create_and_read",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_commands_api::test_commands_resource_positive_etag_and_precedence",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_commands_api::test_commands_resource_requires_a_session[1]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_commands_api::test_commands_resource_requires_a_session[None]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_commands_api::test_commands_resource_requires_a_session[0]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_commands_api::test_pronunciations_resource_and_local_edit_before_provider_proven",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_commands_api::test_pronunciation_capabilities_explicitly_reported",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_commands_api::test_parity_dispatch_save_command_and_stale_revision",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_commands_api::test_parity_dispatch_request_adaptation_pronunciation",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_commands_api::test_declarative_web_command_execute_positive_and_hooks",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_commands_api::test_declarative_web_command_sensitive_confirmation",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_commands_api::test_declarative_web_command_rejects_recursive_and_unsafe_macros",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_commands_api::test_declarative_web_command_execute_unauthorized_and_csrf",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_commands_api::test_export_reimport_with_hooks_collision_needs_confirmation",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_commands_api::test_import_creates_text_block_and_rejects_unlisted_hooks",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_commands_api::test_import_export_guards_scope_csrf_and_auth",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_voice_command_runtime::test_hooks_macro_order_scope_resolution_and_idempotent_plan",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_voice_command_runtime::test_disabled_and_other_user_commands_are_unavailable",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_voice_command_runtime::test_executable_and_unlisted_actions_rejected_before_dispatch[eval-1+1]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_voice_command_runtime::test_executable_and_unlisted_actions_rejected_before_dispatch[shell-whoami]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_voice_command_runtime::test_executable_and_unlisted_actions_rejected_before_dispatch[os_hotkey-Alt+F4]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_voice_command_runtime::test_executable_and_unlisted_actions_rejected_before_dispatch[window_automation-close]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_voice_command_runtime::test_executable_and_unlisted_actions_rejected_before_dispatch[python-print('x')]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_voice_command_runtime::test_executable_and_unlisted_actions_rejected_before_dispatch[app_command-Ctrl+Alt+Delete]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_voice_command_runtime::test_executable_and_unlisted_actions_rejected_before_dispatch[app_command-os.execute]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_voice_command_runtime::test_executable_and_unlisted_actions_rejected_before_dispatch[app_command-window.close]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_voice_command_runtime::test_inserted_text_is_always_literal",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_voice_command_runtime::test_bad_expansion_never_dispatches_even_after_valid_prefix[[\"Kreis\"]-macro_cycle]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_voice_command_runtime::test_bad_expansion_never_dispatches_even_after_valid_prefix[[\"Nicht vorhanden\"]-unknown_reference]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_voice_command_runtime::test_bad_expansion_never_dispatches_even_after_valid_prefix[[\"focus_editor\", \"Alt+F4\"]-unknown_reference]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_voice_command_runtime::test_bad_expansion_never_dispatches_even_after_valid_prefix[{\"invalid\": true}-invalid_macro]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_voice_command_runtime::test_bad_expansion_never_dispatches_even_after_valid_prefix[[23]-invalid_reference]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_voice_command_runtime::test_bad_expansion_never_dispatches_even_after_valid_prefix[not json-invalid_macro]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_voice_command_runtime::test_mutual_cycle_depth_and_step_limits",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_voice_command_runtime::test_length_limit_counts_entire_expansion",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_voice_command_runtime::test_current_permissions_deny_and_lease_are_required",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_voice_command_runtime::test_stale_command_version_and_retry_after_failure",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_voice_command_runtime::test_sensitive_actions_require_current_rights_and_server_confirmation",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_voice_command_runtime::test_send_action_needs_independent_export_grant_and_confirmation",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_voice_command_runtime::test_release_cannot_be_expanded_twice_with_one_confirmation",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_voice_command_runtime::test_late_macro_error_cannot_partially_release_or_send",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_par_text_blocks::test_pool_visibility_and_write_authority",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_par_text_blocks::test_pool_member_inserts_block_in_word_aligned_editor",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_par_text_blocks::test_personal_and_global_visibility_and_paging",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_par_text_blocks::test_graphics_require_scoped_allowlist_and_current_read_access",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_par_text_blocks::test_session_csrf_and_resource_limits",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "833c8c71fb7d17e14d82cb5766cccd005f48689e92bf29ad2bbd0fec4ccd4ebe",
+    "junit_sha256": "17630f934a496fe9bcdd301f2a2cbc2665c749a8c061d44c67e02c3f27f23402"
+  },
+  "started_utc": "2026-12-06T17:09:46.133932+00:00",
+  "finished_utc": "2026-12-06T17:10:05.341180+00:00",
+  "scope": "BT-VOC-008 only, as far as the listed pytest nodes exercise it."
+}
