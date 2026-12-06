@@ -1267,6 +1267,11 @@
       "sha256": "cb0fc197b92f7ffa0604ee9a1f9a19d5838ecbe3e5c996dbdb8e62018c1ce90f"
     },
     {
+      "path": "evidence/asr/ns10-messung-2026-12-06.md",
+      "bytes": 9890,
+      "sha256": "895021b43898140728291b700841015e4c9a7f235dd6239e3bf0ec6638e7ef7c"
+    },
+    {
       "path": "evidence/design/cc06-round2.md",
       "bytes": 13997,
       "sha256": "83b197adb0447c1ea5f69e87df7e74e727e0edfad57dffa24beff6512628cfa1"
