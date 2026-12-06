@@ -605,4 +605,31 @@ describe('NS-02 wait feedback', () => {
         expect(state.waitLabel).toBe('');
         expect(state.note).toBe('Die gespeicherten Sätze wurden geladen.');
     });
+
+    it('loads confirmed phrases read-only for a named draft without a speaker fence', async () => {
+        const draftSession = { tabId: 'tab-draft', position: null, uncertain: false };
+        const client = fakeClient(baseRoutes({
+            'POST /dictations/d1/resume': (_path, { body }) => {
+                expect(body).toEqual({ after_sequence: 0 });
+                return ok(position({
+                    sequence: 2, read_only: true, can_start: true,
+                    events: [
+                        { sequence: 1, event_id: 'a', generation: 1, phrase_id: 'p1', status: 'server_saved',
+                            text: 'Erster Satz', audio_url: '/api/clinic/v1/live/dictations/d1/phrases/p1/audio' },
+                        { sequence: 2, event_id: 'b', generation: 1, phrase_id: 'p2', status: 'server_saved',
+                            text: 'Zweiter Satz', audio_url: '/api/clinic/v1/live/dictations/d1/phrases/p2/audio' },
+                    ],
+                }));
+            },
+        }));
+        const c = make(client, { draftSession });
+        const state = await c.restore();
+        expect(state.phase).toBe('stopped');
+        expect(state.session.phrases.map((p) => [p.text, p.audioUrl])).toEqual([
+            ['Erster Satz', '/api/clinic/v1/live/dictations/d1/phrases/p1/audio'],
+            ['Zweiter Satz', '/api/clinic/v1/live/dictations/d1/phrases/p2/audio'],
+        ]);
+        expect(state.note).toBe('Die gespeicherten Sätze wurden geladen.');
+        expect(client.request.mock.calls[0][1].body).toEqual({ after_sequence: 0 });
+    });
 });

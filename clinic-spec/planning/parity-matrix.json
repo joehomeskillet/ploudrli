@@ -1290,7 +1290,8 @@
       "reference_evidence": [],
       "target_evidence": [
         "P-159 [Ledger: merged] 534bfe0e4: clinic(P-159): page live phrase recovery and authorize playback",
-        "P-195 [Ledger: merged] 90bafb7b2: clinic(P-195): restore saved live dictation text and audio"
+        "P-195 [Ledger: merged] 90bafb7b2: clinic(P-195): restore saved live dictation text and audio",
+        "NS-19a: Phrase-Recovery-UI — resume ohne Sprecherbindung, Audio-URL nach Save, Browser-Test und 1440-px-Shots"
       ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
@@ -1298,7 +1299,7 @@
       "feasibility_is_implementation_proof": false,
       "scope_waived": false,
       "implementation_gaps": [
-        "bereits vorher partial"
+        "BT-LIVE-003 und Staging noch offen; Softwareteil UI/API belegt"
       ]
     },
     {

@@ -292,15 +292,20 @@ export function createLiveViewController(options) {
 
     async function resumeSession(autoContinue) {
         const position = draftSession?.position;
-        if (draftSession && (!position || draftSession.uncertain)) return state();
+        // Uncertain fence: do not reclaim. Missing fence: still load confirmed phrases read-only.
+        if (draftSession?.uncertain) return state();
         recovering = true;
         // The draft picker owns and releases a named draft's holder.
         const onHolder = captureModule && !draftSession ? (position) => {
             if (disposed) releaseHolder(position);
             else holder = position;
         } : undefined;
-        const generation = holder?.generation ?? position?.generation ?? session.getState().generation;
-        const snap = await session.resume(clientId, clientId ? generation : undefined, onHolder);
+        // Named draft without fence: read-only history (no client_id). Capture and bound drafts keep the fence.
+        const fenceId = (draftSession && !position) ? null : clientId;
+        const generation = (draftSession && !position)
+            ? undefined
+            : (holder?.generation ?? position?.generation ?? session.getState().generation);
+        const snap = await session.resume(fenceId, fenceId ? generation : undefined, onHolder);
         recovering = false;
         if (disposed) return state();
         if (snap.recovery === 'failed') setPhase('reconnecting', captureModule ? NOTES.checkSaved : NOTES.recoveryFailed);
@@ -468,7 +473,8 @@ export function createLiveViewController(options) {
 
         async restore() {
             if (disposed || recovering || phase !== 'idle') return state();
-            if (draftSession && (!draftSession.position || draftSession.uncertain)) return state();
+            // After restart, confirmed phrases/audio must load even before the speaker fence is claimed.
+            if (draftSession?.uncertain) return state();
             setPhase('recovering');
             return adoptSession();
         },

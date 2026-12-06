@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-    createLiveSessionComponent, createLiveSessionController, liveActions, phraseView, useLiveSession,
+    createLiveSessionComponent, createLiveSessionController, liveActions, phraseAudioUrl, phraseView, useLiveSession,
 } from '../../../static/js/clinic/live-session-ui.js';
 
 const DID = '22222222-2222-4222-8222-222222222222';
@@ -107,7 +107,8 @@ describe('live session ui', () => {
         controller.finalize('B', {});
         client.request.mockResolvedValueOnce(ok({
             session_id: SID, generation: 1, sequence: 2,
-            events: [{ phrase_id: 'p2', generation: 1, sequence: 2, event_id: 'ev-2', status: 'server_saved' }],
+            events: [{ phrase_id: 'p2', generation: 1, sequence: 2, event_id: 'ev-2', status: 'server_saved',
+                text: 'B', audio_url: '/api/clinic/v1/live/dictations/' + DID + '/phrases/p2/audio' }],
         }));
         const state = await controller.resume('tab-1');
         expect(client.request).toHaveBeenLastCalledWith(RESUME, {
@@ -116,6 +117,29 @@ describe('live session ui', () => {
         expect(state).toMatchObject({ status: 'live', checkpoint: 2, hasUnsaved: false });
         expect(state.phrases.map((p) => p.state)).toEqual(['server_saved', 'server_saved']);
         expect(state.phrases[1].text).toBe('B');
+        expect(state.phrases[1].audioUrl).toBe(phraseAudioUrl(DID, 'p2'));
+    });
+
+    it('exposes playback URLs after save and keeps a denied resume audio_url as null', async () => {
+        const { client, controller } = setup();
+        controller.finalize('Gesicherter Satz.', {});
+        client.request.mockResolvedValueOnce(receipt(1));
+        let state = await controller.save(1);
+        expect(state.phrases[0].audioUrl).toBe(phraseAudioUrl(DID, 'p1'));
+        expect(controller.acceptSaved({
+            status: 'server_saved', phrase_id: 'p2', session_id: SID, generation: 1, sequence: 2,
+            event_id: 'ev-stream', text: 'Aus dem Stream.',
+        })).toBe(true);
+        expect(controller.getState().phrases[1].audioUrl).toBe(phraseAudioUrl(DID, 'p2'));
+
+        const denied = setup({ fullRecovery: true });
+        denied.client.request.mockResolvedValueOnce(ok({
+            session_id: SID, generation: 1, sequence: 1, state: 'PAUSED', read_only: true,
+            events: [{ phrase_id: 'p1', generation: 1, sequence: 1, event_id: 'ev-1', status: 'server_saved',
+                text: 'Nur Text.', audio_url: null }],
+        }));
+        state = await denied.controller.resume();
+        expect(state.phrases[0]).toMatchObject({ text: 'Nur Text.', audioUrl: null, state: 'server_saved' });
     });
 
     it('marks local unsaved phrases stale when resume lands on a new generation', async () => {
