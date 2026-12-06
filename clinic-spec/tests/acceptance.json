@@ -7532,7 +7532,8 @@
       "status": "not_run",
       "evidence": [
         "evidence/acceptance/X4-004-2026-12-04.json",
-        "evidence/acceptance/X4-004-2026-12-05.json"
+        "evidence/acceptance/X4-004-2026-12-05.json",
+        "evidence/acceptance/X4-004-2026-12-06.json"
       ],
       "source_catalog": "V4 design cross-tests",
       "requires_real_environment": false
@@ -7819,7 +7820,8 @@
       "status": "not_run",
       "evidence": [
         "evidence/acceptance/X4-016-2026-12-04.json",
-        "evidence/acceptance/X4-016-2026-12-05.json"
+        "evidence/acceptance/X4-016-2026-12-05.json",
+        "evidence/acceptance/X4-016-2026-12-06.json"
       ],
       "source_catalog": "V4 design cross-tests",
       "requires_real_environment": false
@@ -7981,7 +7983,9 @@
         "Fremde Bindung abgewiesen; Dokument-only erzeugt keine Audioquelle. Dieser Test ersetzt nicht den nativen Word-Add-in-BT."
       ],
       "status": "not_run",
-      "evidence": [],
+      "evidence": [
+        "evidence/acceptance/X4-023-2026-12-06.json"
+      ],
       "source_catalog": "V4 design cross-tests",
       "requires_real_environment": true
     },
