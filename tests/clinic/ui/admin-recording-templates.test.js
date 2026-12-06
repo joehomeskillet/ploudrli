@@ -110,6 +110,11 @@ describe('admin recording templates', () => {
         expect(textOf(m.byTestId('rt-editor'))).toMatch(/Aktuell Version 3 · Geändert am \d\d\.\d\d\.2026, \d\d:\d\d von QA Admin/);
         expect(m.byTestId('rt-type-bericht').props['aria-pressed']).toBe('true');
         expect(m.byTestId('rt-markdown').props.value).toBe('## Anlass\n## Verlauf\n');
+        // Version, Änderungsstand und Startvorlage der übrigen Arten stehen nach dem Wechsel im Editorkopf.
+        await click(m, 'rt-type-sitzung');
+        expect(m.byTestId('rt-type-sitzung').props['aria-pressed']).toBe('true');
+        expect(textOf(m.byTestId('rt-editor'))).toContain('Aktuell Version 1 · Startvorlage');
+        expect(textOf(m.byTestId('rt-editor'))).not.toContain('QA Admin');
     });
 
     it('saves a change as a new version with the expected version and shows a confirmation', async () => {
