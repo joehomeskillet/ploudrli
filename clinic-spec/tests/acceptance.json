@@ -2422,7 +2422,7 @@
         "relevante Datei-/Ereignisdifferenz",
         "sichtbarer Fehler oder Erfolg"
       ],
-      "status": "passed",
+      "status": "not_run",
       "oracle_status": "specified_not_observed",
       "expected_artifacts": [
         "Laufmanifest mit Quelle/Version/Fixturehashes",
@@ -2481,7 +2481,7 @@
         "relevante Datei-/Ereignisdifferenz",
         "sichtbarer Fehler oder Erfolg"
       ],
-      "status": "passed",
+      "status": "not_run",
       "oracle_status": "specified_not_observed",
       "expected_artifacts": [
         "Laufmanifest mit Quelle/Version/Fixturehashes",

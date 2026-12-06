@@ -1,14 +1,14 @@
 {
-  "run_id": "ACC-BT-CFG-001-20261206T150813Z",
+  "run_id": "ACC-BT-CFG-001-20261206T153220Z",
   "test_id": "BT-CFG-001",
   "requirement_ids": [
     "PAR-CFG-001"
   ],
-  "status": "passed",
+  "status": "not_run",
   "reference_or_target": "local running target (pytest)",
-  "git_commit": "53237b37ed8652002f56915bb8c1c4a73a294db6",
+  "git_commit": "0820a4b0a5d719277f8112c0096fe4e842a5ff50",
   "build_hash": {
-    "git_tree": "2b26398d5ab77f83bf3c8ac32fc0e4d51fd49f5e",
+    "git_tree": "7d9fd3f524f1aa01b993e68af29ef027734b91cb",
     "stylesheet_sha256": "16d4c338d911820726c01d653fc822fef52deb38383a7695ecbd2fef8ce5b5e2"
   },
   "environment": {
@@ -27,12 +27,12 @@
     "Nicht zentral fixierter Wert bleibt entsprechend lokaler Speicherung erhalten.",
     "Übernehmen und Abbrechen haben unterschiedliche, nachvollziehbare Wirkung."
   ],
-  "actual": "Alle 35 Testfälle bestanden.",
-  "lab_gap": null,
+  "actual": "Softwareteil bestanden, Laborlücke: Originalorakel nicht ersetzt (specified_not_observed); Referenzlabor offen.",
+  "lab_gap": "Originalorakel nicht ersetzt (specified_not_observed); Referenzlabor offen.",
   "command": "venv/bin/python -m pytest tests/clinic/test_presets.py tests/clinic/test_wp_workstation_overrides.py -p no:cacheprovider -q --junitxml=junit.xml",
   "exit_code": 0,
   "observations": {
-    "summary": "35 passed in 0.65s",
+    "summary": "35 passed in 0.64s",
     "testcases": [
       {
         "test": "tests.clinic.test_presets::test_default_hierarchy_resolution",
@@ -212,10 +212,10 @@
     ]
   },
   "artifacts": {
-    "runtime_log_sha256": "5caa8e978a225ec0cad7ae24126d5e26bfdaec916f06936e3225b3ddf62356e4",
-    "junit_sha256": "931204fb3bbab6c3fb30e3f5a84c177ef5201b2d5aebd7534fbf52ad7641773e"
+    "runtime_log_sha256": "143189cfc05ea8381b57fa90c4fcb0ea57dc94920ec07c989e42d0b17f667cf3",
+    "junit_sha256": "58d3e40c53aab73604a54119a6a95341f1b268caa6e6b0a2db5c725d76c73d2d"
   },
-  "started_utc": "2026-12-06T15:08:13.243708+00:00",
-  "finished_utc": "2026-12-06T15:08:19.258691+00:00",
+  "started_utc": "2026-12-06T15:32:20.112367+00:00",
+  "finished_utc": "2026-12-06T15:32:26.662542+00:00",
   "scope": "BT-CFG-001 only, as far as the listed pytest nodes exercise it."
 }
