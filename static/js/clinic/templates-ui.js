@@ -24,6 +24,8 @@ export const LABELS = Object.freeze({
     title: 'Vorlagen',
     list: 'Gespeicherte Vorlagen',
     history: 'Frühere Versionen',
+    displayName: 'Anzeigename',
+    notes: 'Anmerkung',
     marker: 'Einfügemarke',
     preview: 'Textvorschau',
     assign: 'Zuweisen',
@@ -467,19 +469,19 @@ export function templatesComponent(vue, options) {
       <header class="clinic-dialog__head"><div class="clinic-dialog__titles"><h2 id="tpl-upload-title" class="clinic-dialog__title">Vorlage hochladen</h2></div></header>
       <div class="clinic-dialog__body">
         <p v-if="form.message && form.error" role="alert" class="clinic-dialog__error">{{ form.message }}</p>
-        <div class="clinic-dialog__field"><label for="tpl-upload-name">Name</label><input id="tpl-upload-name" class="field" v-model="form.name" required maxlength="128" :disabled="form.busy || !form.ready"></div>
-        <div class="clinic-dialog__field"><label for="tpl-upload-file">Datei (DOCX oder ODT, bis 2 MiB)</label><input id="tpl-upload-file" class="field" type="file" accept=".docx,.odt" required :disabled="form.busy || !form.ready" @change="form.file = $event.target.files[0] || null"></div>
-        <div class="clinic-dialog__field"><label for="tpl-scope">${LABELS.scope}</label><select id="tpl-scope" class="field" v-model="form.scope" :disabled="form.busy || !form.ready" @change="form.scopeId = ''"><option v-for="(label, value) in scopeLabels" :key="value" :value="value">{{ label }}</option></select></div>
-        <div v-if="form.scope !== 'system'" class="clinic-dialog__field"><label for="tpl-upload-scope-id">{{ form.scope === 'pool' ? 'Kennung des Autorenpools' : 'Kontokennung (leer für Ihr eigenes Konto)' }}</label><input id="tpl-upload-scope-id" class="field" v-model="form.scopeId" :required="form.scope === 'pool'" :disabled="form.busy || !form.ready"></div>
+        <div class="clinic-dialog__field"><label for="tpl-upload-name">${LABELS.displayName}</label><input id="tpl-upload-name" class="field min-h-12" v-model="form.name" required maxlength="128" :disabled="form.busy || !form.ready" data-testid="tpl-upload-name"></div>
+        <div class="clinic-dialog__field"><label for="tpl-upload-file">Datei (DOCX oder ODT, bis 2 MiB)</label><input id="tpl-upload-file" class="field min-h-12" type="file" accept=".docx,.odt" required :disabled="form.busy || !form.ready" @change="form.file = $event.target.files[0] || null"></div>
+        <div class="clinic-dialog__field"><label for="tpl-scope">${LABELS.scope}</label><select id="tpl-scope" class="field min-h-12" v-model="form.scope" :disabled="form.busy || !form.ready" @change="form.scopeId = ''"><option v-for="(label, value) in scopeLabels" :key="value" :value="value">{{ label }}</option></select></div>
+        <div v-if="form.scope !== 'system'" class="clinic-dialog__field"><label for="tpl-upload-scope-id">{{ form.scope === 'pool' ? 'Kennung des Autorenpools' : 'Kontokennung (leer für Ihr eigenes Konto)' }}</label><input id="tpl-upload-scope-id" class="field min-h-12" v-model="form.scopeId" :required="form.scope === 'pool'" :disabled="form.busy || !form.ready"></div>
         <details class="v8-ui">
           <summary class="button !min-h-12">Weitere Einstellungen</summary>
-          <div class="clinic-dialog__field"><label for="tpl-upload-notes">Anmerkung</label><textarea id="tpl-upload-notes" class="field" v-model="form.notes" maxlength="4000" rows="2" :disabled="form.busy || !form.ready"></textarea></div>
-          <div class="clinic-dialog__field"><label for="tpl-upload-marker">Einfügemarke</label><input id="tpl-upload-marker" class="field" v-model="form.marker" maxlength="128" placeholder="[[TEXT]]" :disabled="form.busy || !form.ready"></div>
+          <div class="clinic-dialog__field"><label for="tpl-upload-notes">${LABELS.notes}</label><textarea id="tpl-upload-notes" class="field" v-model="form.notes" maxlength="4000" rows="2" :disabled="form.busy || !form.ready" data-testid="tpl-upload-notes"></textarea></div>
+          <div class="clinic-dialog__field"><label for="tpl-upload-marker">${LABELS.marker}</label><input id="tpl-upload-marker" class="field min-h-12" v-model="form.marker" maxlength="128" placeholder="[[TEXT]]" :disabled="form.busy || !form.ready" data-testid="tpl-upload-marker"></div>
         </details>
       </div>
       <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
-        <button type="button" class="button" :disabled="form.busy" @click="cancelUpload()">Abbrechen</button>
-        <button type="submit" class="button accent" :disabled="form.busy || !form.ready">${LABELS.save}</button>
+        <button type="button" class="button !min-h-12" :disabled="form.busy" @click="cancelUpload()">Abbrechen</button>
+        <button type="submit" class="button accent !min-h-12" :disabled="form.busy || !form.ready">${LABELS.save}</button>
       </div></footer>
     </form>
   </dialog>
@@ -529,14 +531,19 @@ export function templatesComponent(vue, options) {
   <div v-if="manager.state.selectedId && (!management || form.ready)" role="group" :aria-label="selected().name" :class="management ? 'cadm-card cadm-card--zones' : 'space-y-3 border-t border-ui-border pt-3'">
     <header :class="management ? 'cadm-card__head' : 'contents'"><h3 :class="management ? 'cadm-card__title' : 'cadm-subtitle'">{{ selected().name }}</h3></header>
     <div :class="management ? 'cadm-card__body' : 'contents'">
-    <p v-if="selected().notes" class="break-words">{{ selected().notes }}</p>
+    <dl class="keyvalues" data-testid="tpl-selected-meta" aria-label="Vorlagendetails">
+      <div><dt>${LABELS.displayName}</dt><dd>{{ selected().name }}</dd></div>
+      <div><dt>${LABELS.scope}</dt><dd>{{ scopeLabels[selected().scope] || 'Unbekannter Bereich' }}</dd></div>
+      <div><dt>${LABELS.marker}</dt><dd><code data-testid="tpl-selected-marker">{{ selected().marker || '–' }}</code></dd></div>
+      <div v-if="selected().notes"><dt>${LABELS.notes}</dt><dd class="break-words" data-testid="tpl-selected-notes">{{ selected().notes }}</dd></div>
+    </dl>
     <div class="cadm-inline">
-      <a v-if="selected().active" class="btn btn--ghost" :href="contentUrl(manager.state.selectedId)" download>Vorlage herunterladen</a>
-      <button type="button" class="btn btn--ghost" :disabled="form.busy || !form.ready || !selected().active" @click="deactivate">Deaktivieren</button>
+      <a v-if="selected().active" class="btn btn--ghost min-h-12" :href="contentUrl(manager.state.selectedId)" download>Vorlage herunterladen</a>
+      <button type="button" class="btn btn--ghost min-h-12" :disabled="form.busy || !form.ready || !selected().active" @click="deactivate">Deaktivieren</button>
     </div>
     <div class="cadm-inline">
-      <button type="button" class="btn btn--ghost" aria-haspopup="dialog" :disabled="form.busy || !form.ready || !selected().active" @click="openAssign">Vorlage zuweisen</button>
-      <button type="button" class="btn btn--ghost" aria-haspopup="dialog" @click="openPreview">${LABELS.preview}</button>
+      <button type="button" class="btn btn--ghost min-h-12" aria-haspopup="dialog" :disabled="form.busy || !form.ready || !selected().active" @click="openAssign">Vorlage zuweisen</button>
+      <button type="button" class="btn btn--ghost min-h-12" aria-haspopup="dialog" @click="openPreview">${LABELS.preview}</button>
     </div>
     <details class="v8-ui">
       <summary class="button !min-h-12">${LABELS.history}</summary>

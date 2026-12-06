@@ -309,6 +309,28 @@ describe('central preferences component', () => {
         expect(client.calls.map(({ method }) => method)).toEqual(['GET']);
     });
 
+    it('shows Herkunft for system, central locked and locally allowed values (PAR-CFG-001)', async () => {
+        const { b, comp } = await mountCentral({
+            'GET /preferences/central': () => ok({
+                workstation_locks: { theme_dark_mode: false },
+                presets: { priority: { value: 128, is_locked: true }, with_approval: { value: true, is_locked: false } },
+                preset_defaults: { priority: 1, use_speech_recognition: true, with_approval: false },
+            }),
+        });
+        expect(comp.template).toContain('data-testid="central-origin"');
+        expect(comp.template).toContain('Herkunft:');
+        b.select('priority');
+        expect(b.originLabel.value).toBe('Zentrale Vorgabe (gesperrt)');
+        b.select('with_approval');
+        expect(b.originLabel.value).toBe('Zentrale Vorgabe (änderbar)');
+        b.select('use_speech_recognition');
+        expect(b.originLabel.value).toBe('Systemvorgabe');
+        b.select('theme_dark_mode');
+        expect(b.originLabel.value).toBe('Zentral festgelegt');
+        b.select('ui_language');
+        expect(b.originLabel.value).toBe('Lokal erlaubt');
+    });
+
     it('keeps the open setting when a switch is declined and keeps the draft on a conflict', async () => {
         const { b } = await mountCentral({
             'PUT /preferences/presets/priority': () => bad('conflict', 'conflict', 409, 'Konflikt'),
