@@ -36,7 +36,7 @@ export function releaseLiveHolder(position, fence) {
     }).catch(() => {});
 }
 
-export function createLiveCapture({ position, clientId, onPartial, onSaved, onFailure, canWrite, renew }) {
+export function createLiveCapture({ position, clientId, onPartial, onSaved, onFailure, canWrite, renew, onPendingChange }) {
     let context, stream, source, node, turn;
     let closed = false;
     let draining = false;
@@ -51,6 +51,21 @@ export function createLiveCapture({ position, clientId, onPartial, onSaved, onFa
     let readyWait;
     let started = false;
     let turnSeconds = LEGACY_TURN_SECONDS;
+    let awaitingSave = 0;
+    let lastPending = -1;
+
+    function pendingRecognition() {
+        let n = awaitingSave;
+        if (draining && (queue.length || (turn && !turn.finishing && frames))) n += 1;
+        return n;
+    }
+
+    function notifyPending() {
+        const n = pendingRecognition();
+        if (n === lastPending) return;
+        lastPending = n;
+        onPendingChange?.(n);
+    }
 
     function silenceInput() {
         if (node) node.port.onmessage = null;
@@ -71,12 +86,14 @@ export function createLiveCapture({ position, clientId, onPartial, onSaved, onFa
         clearTimeout(current.retry);
         current.socket.onopen = current.socket.onmessage = current.socket.onerror = current.socket.onclose = null;
         current.socket.close();
+        if (current.finishing) awaitingSave = Math.max(0, awaitingSave - 1);
         current.done(saved);
         frames = quiet = speechHeld = 0;
         // Three separate arrays: a shared one would send leading silence through the outbox.
         lead = [];
         held = [];
         outbox = [];
+        notifyPending();
     }
 
     function close() {
@@ -87,8 +104,10 @@ export function createLiveCapture({ position, clientId, onPartial, onSaved, onFa
         held = [];
         outbox = [];
         speechHeld = 0;
+        awaitingSave = 0;
         if (turn) endTurn(turn, false);
         readyWait?.(false);
+        notifyPending();
     }
 
     function armStreaming() {
@@ -152,9 +171,11 @@ export function createLiveCapture({ position, clientId, onPartial, onSaved, onFa
             frames += 1;
         }
         current.finishing = true;
+        awaitingSave += 1;
         clearTimeout(current.timer);
         current.timer = setTimeout(() => fail('network'), (turnSeconds + FINISH_GRACE_SECONDS) * 1000);
         current.socket.send('finish');
+        notifyPending();
     }
 
     function waitForSocket(current) {
@@ -306,6 +327,7 @@ export function createLiveCapture({ position, clientId, onPartial, onSaved, onFa
         async drain() {
             draining = true;
             silenceInput();
+            notifyPending();
             while (!closed) {
                 await opening;
                 if (!turn) break;
@@ -317,6 +339,7 @@ export function createLiveCapture({ position, clientId, onPartial, onSaved, onFa
             close();
             return true;
         },
+        pendingRecognition,
         close,
     };
 }

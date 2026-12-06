@@ -1,5 +1,6 @@
 """Browser WebSocket, local realtime peer and durable phrase tests."""
 
+import logging
 import json
 import socket
 import uuid
@@ -418,7 +419,8 @@ def test_duplicate_open_turns_can_only_commit_one_phrase(world):
     (b"\x00\x00" * (stream.FRAME_BYTES // 2), False),  # digital silence: no text is kept
     (PCM, True),  # short, quiet buffer: a known silence floskel is not kept
 ])
-def test_invented_text_on_silent_live_audio_is_discarded_not_saved(world, monkeypatch, audio, floskel):
+def test_invented_text_on_silent_live_audio_is_discarded_not_saved(world, monkeypatch, caplog, audio, floskel):
+    caplog.set_level(logging.INFO)
     w = world
     w.peer = ManualSpeaches()
     if floskel:  # the peer always answers «Guten Tag»
@@ -431,3 +433,6 @@ def test_invented_text_on_silent_live_audio_is_discarded_not_saved(world, monkey
         result = wire.receive()
         assert (result["status"], result["reason"]) == ("discarded", "untrusted_buffer")
     assert _persisted(w) == ((0, 0), [], [])
+    # The discarded text never reaches the log, only its length and the reason.
+    assert "Guten Tag" not in caplog.text
+    assert "live ASR discarded" in caplog.text

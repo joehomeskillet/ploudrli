@@ -70,7 +70,12 @@ export const TEXT = Object.freeze({
     eyebrow: 'Aufnahmen',
     subline: 'Nach jedem Satz kurz pausieren. Gespeicherte Sätze sind markiert.',
     transcript: 'Live-Transkription',
-    count: (n) => (n === 1 ? '1 Satz' : n + ' Sätze'),
+    noneSaved: 'Noch kein Satz gespeichert',
+    loadingPhrases: 'Sätze werden geladen …',
+    allSaved: 'Alle Sätze sind gespeichert.',
+    count: (n) => (n === 0 ? 'Noch kein Satz gespeichert' : n === 1 ? '1 Satz' : n + ' Sätze'),
+    saving: (n) => (n === 1 ? '1 Satz wird noch gespeichert …' : n + ' Sätze werden noch gespeichert …'),
+    recognizing: (n) => (n === 1 ? '1 Satz wird noch erkannt …' : n + ' Sätze werden noch erkannt …'),
 });
 
 /** Announced when the phase changes. Never used for words, partials or phrases. */
@@ -163,6 +168,7 @@ export function createLiveViewController(options) {
     let captureFailureNote = '';
     let holder = null;
     let stopPending = false;
+    let recognitionPending = 0;
 
     let phase = 'idle';
     let announcement = '';
@@ -192,9 +198,35 @@ export function createLiveViewController(options) {
         canWrite: () => !disposed && (phase === 'live' || (draftSession && phase === 'paused')) && canWriteOuter(),
     });
 
+    // Recognised but not yet saved phrases wait for the server; a stale or failed session shows no spinner.
+    function unsavedCount() {
+        if (!['live', 'paused', 'stopping', 'reconnecting'].includes(phase)) return 0;
+        return session.getState().phrases.filter((p) => p.state === 'final_unsaved').length;
+    }
+
+    function waitLabel() {
+        if (recognitionPending > 0) return TEXT.recognizing(recognitionPending);
+        const unsaved = unsavedCount();
+        return unsaved > 0 ? TEXT.saving(unsaved) : '';
+    }
+
     function snapshot() {
         const s = session.getState();
-        return { phase, announcement, note: pendingNote || note, dictationId, session: s, busy, actions: [] };
+        const wait = waitLabel();
+        const waiting = busy || wait !== ''
+            || ['starting', 'recovering', 'stopping', 'reconnecting'].includes(phase);
+        return {
+            phase,
+            announcement,
+            note: pendingNote || note || wait,
+            waitLabel: wait,
+            recognitionPending,
+            waiting,
+            dictationId,
+            session: s,
+            busy,
+            actions: [],
+        };
     }
 
     function state() {
@@ -219,8 +251,10 @@ export function createLiveViewController(options) {
 
     function confirmStop(s) {
         holder = null;
+        recognitionPending = 0;
         draftSession?.ended(s.sessionId);
-        setPhase('stopped');
+        const saved = s.phrases.filter((p) => p.state === 'server_saved').length;
+        setPhase('stopped', saved > 0 ? TEXT.allSaved : '');
         if (!disposed && !switchingUser) opts.onStopConfirmed?.({ dictationId, sessionId: s.sessionId });
     }
 
@@ -287,6 +321,7 @@ export function createLiveViewController(options) {
         session.setPartial(null);
         capture?.close();
         capture = null;
+        recognitionPending = 0;
     }
 
     async function transition(name) {
@@ -329,6 +364,11 @@ export function createLiveViewController(options) {
                 onPartial: session.setPartial, onSaved: session.acceptSaved, onFailure: captureFailed,
                 canWrite: canWriteOuter,
                 renew: async () => (await transition('continue')).data?.state === 'RECORDING',
+                onPendingChange: (n) => {
+                    if (disposed) return;
+                    recognitionPending = n;
+                    emit();
+                },
             });
             return await capture.prepare();
         } catch (error) {
@@ -356,6 +396,7 @@ export function createLiveViewController(options) {
         session.setPartial(null);
         const ok = await capture.drain();
         capture = null;
+        recognitionPending = 0;
         return ok && !disposed;
     }
 
@@ -754,6 +795,16 @@ const LiveBody = {
         });
         const confirmed = V.computed(() => state.value.session.phrases.filter((p) => p.state === 'server_saved'));
         const local = V.computed(() => state.value.session.phrases.filter((p) => p.state !== 'server_saved'));
+        const phraseCountLabel = V.computed(() => {
+            if (state.value.phase === 'recovering') return TEXT.loadingPhrases;
+            if (!confirmed.value.length) return TEXT.noneSaved;
+            return TEXT.count(confirmed.value.length) + ' · ' + TEXT.saved;
+        });
+        const statusText = V.computed(() => state.value.waitLabel || state.value.announcement || '');
+        const emptyHint = V.computed(() => {
+            if (!props.draftSession && state.value.phase === 'idle') return TEXT.empty;
+            return TEXT.noneSaved;
+        });
         const handoffLocked = V.ref(false);
         const submitted = V.ref(false);
         const showHandoff = V.computed(() => userId != null && state.value.phase === 'stopped' && confirmed.value.length > 0
@@ -807,7 +858,8 @@ const LiveBody = {
             }
             return actions;
         });
-        return { c, state, actions, pending, confirmed, local, controlsPinned, toggleControlsPin, handoffLocked, submitted, openCorrection,
+        return { c, state, actions, pending, confirmed, local, phraseCountLabel, statusText, emptyHint,
+            controlsPinned, toggleControlsPin, handoffLocked, submitted, openCorrection,
             cleared, restoreButton, workspaceTitle, transferContext, finishTransfer, restoreWorkspace,
             showHandoff, handoffReady, FOCUS, DISABLED, box, TEXT, LIVE_ICON_KEYS,
             client, userId, controls, reviewOpen, dismissReview, SessionVocabularyReview, LiveHandoff, LiveFloatControl };
@@ -850,7 +902,7 @@ const LiveBody = {
         <h2 ref="workspaceTitle" tabindex="-1" style="${H2}; margin: 0; white-space: normal">{{ TEXT.transcript }}</h2>
         <span v-if="!draftTitle" class="document-id" style="white-space: normal; overflow-wrap: anywhere">{{ TEXT.dictation }} {{ state.dictationId }}</span>
       </div>
-      <span class="tag neutral dot">{{ TEXT.count(confirmed.length) }} · {{ TEXT.saved }}</span>
+      <span class="tag neutral dot" data-testid="live-phrase-count">{{ phraseCountLabel }}</span>
     </div>
     <slot name="binding" :phase="state.phase" :busy="state.busy" />
     <div class="recorder compact-recorder" data-testid="live-recorder"
@@ -879,12 +931,11 @@ const LiveBody = {
         </button>
       </div>
       <div class="recorder-caption" data-testid="live-caption"
-           :class="{ 'is-waiting': state.busy || ['starting', 'recovering', 'stopping', 'reconnecting'].includes(state.phase) }">
-        <i v-if="state.busy || ['starting', 'recovering', 'stopping', 'reconnecting'].includes(state.phase)"
-           class="cl-spin" data-clinic-icon="loading" aria-hidden="true"></i>
-        <strong v-if="!state.announcement">{{ TEXT.ready }}</strong>
-        <span role="status" aria-live="polite" data-testid="live-announcement">{{ state.announcement }}</span>
-        <small v-if="state.note" role="note" data-testid="live-note">{{ state.note }}</small>
+           :class="{ 'is-waiting': state.waiting }">
+        <i v-if="state.waiting" class="cl-spin" data-clinic-icon="loading" aria-hidden="true"></i>
+        <strong v-if="!statusText">{{ TEXT.ready }}</strong>
+        <span role="status" aria-live="polite" data-testid="live-announcement">{{ statusText }}</span>
+        <small v-if="state.note && state.note !== statusText" role="note" data-testid="live-note">{{ state.note }}</small>
       </div>
     </div>
     <slot name="draft-text" />
@@ -902,7 +953,7 @@ const LiveBody = {
           </li>
         </ol>
         <p v-if="!confirmed.length && !local.length && !state.session.partial && (draftSession || ['idle', 'read_only', 'stopped'].includes(state.phase))"
-           role="note" class="hint" style="margin: 0; padding: 22px 28px">{{ !draftSession && state.phase === 'idle' ? TEXT.empty : 'Keine gespeicherten Sätze.' }}</p>
+           role="note" class="hint live-empty-hint">{{ emptyHint }}</p>
         <section v-if="local.length || state.session.partial" aria-labelledby="clv-local" style="padding: 12px 28px">
           <h3 id="clv-local" style="${H2}">{{ TEXT.unsaved }}</h3>
           <ul style="list-style: none; margin: 0; padding: 0; overflow-wrap: anywhere">
@@ -916,7 +967,7 @@ const LiveBody = {
           :checkpoint="state.session.checkpoint" />
       </div>
     </div>
-    <div class="editor-status"><span>{{ TEXT.saved }}: {{ confirmed.length }}</span><span class="editor-status-right"><span>{{ state.announcement }}</span></span></div>
+    <div class="editor-status"><span data-testid="live-saved-count">{{ phraseCountLabel }}</span><span class="editor-status-right"><span>{{ statusText }}</span></span></div>
   </section>
   <component :is="SessionVocabularyReview" v-if="reviewOpen" :client="client" :user-id="userId" :vue="vue" skip-empty @close="dismissReview" />
 </section>`,

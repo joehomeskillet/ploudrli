@@ -264,6 +264,9 @@ class RegexApi:
             fresh = _request_preview(body, missing_code="REVISION_CONFLICT")
             if (fresh["rule_version"], fresh["input_digest"]) != (body["rule_version"], body["input_digest"]):
                 raise CommandProblem("REVISION_CONFLICT")
+            # BT-CFG-004: refuse confirmations that would write nothing / clear via empties.
+            if not fresh["resulting_fields"]:
+                raise CommandProblem("INVALID_PAYLOAD")
             try:
                 saved = self._assign(actor, body["dictation_id"], fresh["resulting_fields"])
             except CommandProblem:

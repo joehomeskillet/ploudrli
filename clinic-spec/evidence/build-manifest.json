@@ -237,6 +237,11 @@
       "sha256": "8688257b7027875d921ca83ec17541533ef07605f1a6afb94446596c27a528cd"
     },
     {
+      "path": "evidence/acceptance/BT-COR-004-2026-12-06.json",
+      "bytes": 15235,
+      "sha256": "90724a362cccf419f1d713c85fbc9a2e051f2bf42756dfe20e949475dd009008"
+    },
+    {
       "path": "evidence/acceptance/GRK-T-02-2026-12-04.json",
       "bytes": 4018,
       "sha256": "d53349fa92ae947c2769874ff2d19d736cfbf155de09275dc2e1e84c0dbaacee"
@@ -1312,6 +1317,11 @@
       "sha256": "cb0fc197b92f7ffa0604ee9a1f9a19d5838ecbe3e5c996dbdb8e62018c1ce90f"
     },
     {
+      "path": "evidence/asr/ns10-messung-2026-12-06.md",
+      "bytes": 9890,
+      "sha256": "895021b43898140728291b700841015e4c9a7f235dd6239e3bf0ec6638e7ef7c"
+    },
+    {
       "path": "evidence/design/cc06-round2.md",
       "bytes": 13997,
       "sha256": "83b197adb0447c1ea5f69e87df7e74e727e0edfad57dffa24beff6512628cfa1"
@@ -2337,6 +2347,11 @@
       "sha256": "01d60c6026e6915661291970366d771ae3463c22abcb5b2c4418ae8e8399b35c"
     },
     {
+      "path": "planning/ns16-19-arbeitspakete.md",
+      "bytes": 23225,
+      "sha256": "16a0085e91b6ad06733bdbb222580bc0e8c0dca45b4cd4163d83667b7812f44e"
+    },
+    {
       "path": "planning/opencloud-wps.json",
       "bytes": 38750,
       "sha256": "5c9285c7dbc268d8c0ec11bfa656c67f2d2f939dbc14f891d246544346e2ea83"
@@ -2708,8 +2723,8 @@
     },
     {
       "path": "tests/acceptance.json",
-      "bytes": 286530,
-      "sha256": "befe6f5e73f57e22ff63d97c2041eaa9edf3fdbd97c8d11e02df9a498e52b478"
+      "bytes": 286594,
+      "sha256": "d5c1f21a5ff5ba2578e0fb4fd13260b407b17f7ce75f462fc5cd0222e510af0c"
     },
     {
       "path": "tests/dns-behavior-tests.original.json",

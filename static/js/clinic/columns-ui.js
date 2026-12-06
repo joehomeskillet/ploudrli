@@ -90,6 +90,47 @@ export function escapeHtml(value) {
     ));
 }
 
+const xmlDateTimeFormat = typeof Intl !== 'undefined'
+    ? new Intl.DateTimeFormat('de-CH', {
+        timeZone: 'Europe/Zurich', day: '2-digit', month: '2-digit', year: 'numeric',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+    })
+    : null;
+
+/**
+ * Apply a metadata display_format for worklist cells and the columns preview.
+ * Raw identity and UTC values stay unchanged; only the returned text is formatted.
+ */
+export function formatXmlCellDisplay(value, { type, format } = {}) {
+    if (value == null || value === '') return '';
+    const text = String(value);
+    if (!format) return text;
+    if (type === 'string' && (format === 'Nachname, Vorname' || format === 'Vorname Nachname')) {
+        const name = /^([^,]+),\s*([^,]+)$/.exec(text);
+        if (name) return format === 'Vorname Nachname' ? `${name[2].trim()} ${name[1].trim()}` : text;
+        const parts = /^([^\s,]+)\s+([^\s,]+)$/.exec(text);
+        return parts && format === 'Nachname, Vorname' ? `${parts[2]}, ${parts[1]}` : text;
+    }
+    if (type !== 'date' && type !== 'datetime') return text;
+    const calendar = /^(\d{4})-(\d{2})-(\d{2})/.exec(text);
+    const at = new Date(text);
+    if (!calendar || Number.isNaN(at.getTime())) return text;
+    const day = calendar[0];
+    const utcDay = new Date(day);
+    if (Number.isNaN(utcDay.getTime()) || !utcDay.toISOString().startsWith(day)) return text;
+    let parts = { year: calendar[1], month: calendar[2], day: calendar[3] };
+    if (type === 'datetime') {
+        if (!/^T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/.test(text.slice(day.length))) return text;
+        if (!xmlDateTimeFormat) return text;
+        parts = Object.fromEntries(xmlDateTimeFormat.formatToParts(at).map(({ type: part, value: token }) => [part, token]));
+    } else if (text !== day) return text;
+    const tokens = { YYYY: 'year', yyyy: 'year', MM: 'month', DD: 'day', dd: 'day', HH: 'hour', mm: 'minute', ss: 'second' };
+    const pattern = /YYYY|yyyy|MM|DD|dd|HH|mm|ss/g;
+    const requested = format.match(pattern);
+    if (!requested || requested.some((token) => !parts[tokens[token]])) return text;
+    return format.replace(pattern, (token) => parts[tokens[token]]);
+}
+
 function refuse(code) {
     return { ok: false, code: code, message: REASONS[code] || REASONS.failure };
 }
@@ -274,11 +315,15 @@ export function createColumnsEditor(options) {
             if (refusal) return refusal;
             if (!DISPLAY_TYPES.includes(item.display_type)) return refuse('bad_display_type');
             const empty = item.value == null || item.value === '';
+            const shown = empty ? LABELS.empty : formatXmlCellDisplay(item.value, {
+                type: item.display_type,
+                format: item.display_format || find(key)?.displayFormat || '',
+            });
             out.push({
                 key: key,
                 label: escapeHtml(item.label),
                 displayType: item.display_type,
-                value: empty ? escapeHtml(LABELS.empty) : escapeHtml(item.value),
+                value: escapeHtml(shown),
                 empty: empty,
                 ariaLabel: escapeHtml(item.label) + ' (' + TYPE_LABELS[item.display_type] + ')',
             });

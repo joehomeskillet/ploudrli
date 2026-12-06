@@ -1,0 +1,23 @@
+{
+  "approx_3s": {
+    "path": "scripts/asr_probe/fixtures/approx_3s.wav",
+    "duration_s": 4.299,
+    "text_chars": 70,
+    "synthetic": true,
+    "contains_patient_data": false
+  },
+  "approx_10s": {
+    "path": "scripts/asr_probe/fixtures/approx_10s.wav",
+    "duration_s": 12.885,
+    "text_chars": 269,
+    "synthetic": true,
+    "contains_patient_data": false
+  },
+  "approx_25s": {
+    "path": "scripts/asr_probe/fixtures/approx_25s.wav",
+    "duration_s": 28.277,
+    "text_chars": 590,
+    "synthetic": true,
+    "contains_patient_data": false
+  }
+}

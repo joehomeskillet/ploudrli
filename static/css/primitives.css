@@ -1272,8 +1272,8 @@ dialog.clinic-dialog[open] {
     gap: 0;
     padding: 0;
     margin: auto;
-    overflow-y: auto;
-    overflow-x: hidden;
+    /* Panel clips; the body scrolls so head and foot stay on screen. */
+    overflow: hidden;
     border: var(--border-hairline) solid var(--ui-border);
     border-radius: var(--radius-lg);
     background: var(--ui-surface);
@@ -1283,6 +1283,9 @@ dialog.clinic-dialog[open] {
     line-height: var(--lh-base);
     text-align: start;
 }
+/* A parent's spacing utility (Tailwind space-y-*, space-x-*) sets margin-top/-left on its
+   later children, also on a dialog, and pinned it to the top edge; auto margins centre it. */
+dialog.clinic-dialog.clinic-dialog[open] { margin: auto; }
 dialog.clinic-dialog.clinic-dialog--wide { --clinic-dialog-width: 760px; }
 /* Full-window document editor (owner 2026-12-06): no floating frame, no page margin, no rounded card.
  * Top-layer, focus trap and Escape stay with <dialog showModal()>. Other dialogs keep the popup frame. */
@@ -1376,7 +1379,11 @@ dialog.clinic-dialog.clinic-dialog--fullscreen .clinic-dialog__preview {
 dialog.clinic-dialog::backdrop { background: var(--brand-dark); opacity: .52; }
 /* A form around head, body and foot (submit with Enter) does not change the layout. */
 dialog.clinic-dialog > form:not(.clinic-dialog__foot) { display: contents; }
-.clinic-dialog__head, .clinic-dialog__body, .clinic-dialog__foot { padding: var(--sp-5); flex: none; }
+.clinic-dialog__head,
+.clinic-dialog__body,
+.clinic-dialog__foot { padding: var(--sp-5); }
+.clinic-dialog__head,
+.clinic-dialog__foot { flex: 0 0 auto; }
 .clinic-dialog__head { display: flex; align-items: flex-start; gap: var(--sp-4); }
 .clinic-dialog__titles { flex: 1; min-width: 0; }
 dialog.clinic-dialog .clinic-dialog__title {
@@ -1397,8 +1404,11 @@ dialog.clinic-dialog .clinic-dialog__subtitle {
 .clinic-dialog__body {
     display: grid;
     gap: var(--sp-5);
+    flex: 1 1 auto;
     min-height: 0;
     min-width: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
     overflow-wrap: anywhere;
     scroll-padding-bottom: var(--sp-4);
 }

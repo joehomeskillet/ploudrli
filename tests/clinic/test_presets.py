@@ -446,6 +446,23 @@ def test_regex_rules_max_input_length_truncation():
     assert res_found["resulting_fields"]["notes"] == "GEHEIMES_WORT"
 
 
+def test_regex_rules_skip_empty_extracted_values():
+    """BT-CFG-004: hollow matches must not overwrite with empty values."""
+    rules = [
+        {"name": "empty-title", "pattern": r"Titel:", "target_field": "title",
+         "replacement": "   ", "priority_order": 10},
+        {"name": "empty-prio", "pattern": r"Prio:", "target_field": "priority",
+         "replacement": "   ", "priority_order": 20},
+        {"name": "real-note", "pattern": r"Hinweis:\s*(\S+)", "target_field": "notes",
+         "priority_order": 30},
+    ]
+    sample = "Titel: X Prio: Y Hinweis: Vorbefund"
+    preview = preview_regex_rules(rules, sample)
+    assert preview["resulting_fields"] == {"notes": "Vorbefund"}
+    assert [m["target_field"] for m in preview["matches"]] == ["notes"]
+    assert apply_regex_rules(rules, sample) == {"notes": "Vorbefund"}
+
+
 # ---------------------------------------------------------------------------
 # 8. Vorlagen (Templates, PAR-CFG-002)
 # ---------------------------------------------------------------------------
@@ -544,11 +561,15 @@ def test_xml_metadata_safe_extraction():
     assert extracted["room"] == "Unbekannt"
 
 
-def test_xml_metadata_security_disallows_doctype():
+@pytest.mark.parametrize("payload", [
+    """<!DOCTYPE foo [<!ENTITY xxe SYSTEM "file:///etc/passwd">]><DictationMeta><Station>&xxe;</Station></DictationMeta>""",
+    """<!doctype foo [<!entity xxe "val">]><DictationMeta><Station>&xxe;</Station></DictationMeta>""",
+    """<!DOCTYPE root [<!ENTITY % pe "test"> %pe;]><DictationMeta><Station>1</Station></DictationMeta>""",
+])
+def test_xml_metadata_security_disallows_doctype(payload):
     fields = [ClinicMetadataField(name="station", label="Station", xml_path="Station")]
-    xml_xxe = """<!DOCTYPE foo [<!ENTITY xxe SYSTEM "file:///etc/passwd">]><DictationMeta><Station>&xxe;</Station></DictationMeta>"""
     with pytest.raises(ValidationError) as exc:
-        extract_xml_metadata(xml_xxe, fields)
+        extract_xml_metadata(payload, fields)
     assert "security" in str(exc.value)
 
 
