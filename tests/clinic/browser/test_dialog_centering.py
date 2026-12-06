@@ -16,7 +16,9 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import expect
 
+import v8_browser_support as support
 from test_dialog_standard_browser import DEPARTURE, HARNESS, HARNESS_JS, USER_SWITCH
+from test_tpl_document_tab import PRIVATE_ID, SEED
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -158,3 +160,80 @@ def test_change_password_markup_is_clinic_dialog():
     assert 'id="change-password-title" class="clinic-dialog__title"' in html
     assert 'id="cancelBtn" class="button"' in html
     assert "modal-panel--sm" not in html.split("changePasswordModal", 1)[-1].split("{% endif %}", 1)[0]
+
+
+# --- Real app: seeded server, real login, all page stylesheets -------------------------------------
+
+@pytest.fixture(scope="module")
+def real_base(tmp_path_factory):
+    source = support.SERVER.replace("server = make_server", SEED + "    db.session.commit()\nserver = make_server")
+    assert source != support.SERVER
+    with support.serve_app(tmp_path_factory.mktemp("dialog-centering"), source) as base:
+        yield base
+
+
+@pytest.fixture(scope="module")
+def author_state(browser, real_base):
+    return support.login(browser, real_base, support.ROLES["author"])
+
+
+@pytest.fixture
+def real_page(browser, author_state):
+    context = browser.new_context(storage_state=author_state, viewport={"width": 1440, "height": 900}, locale="de-CH")
+    page = context.new_page()
+    yield page
+    context.close()
+
+
+REAL_VIEWPORTS = ((1440, 900), (1280, 720))
+
+
+@pytest.mark.parametrize("viewport", REAL_VIEWPORTS, ids=["1440x900", "1280x720"])
+def test_real_password_dialog_is_narrow_and_centered(real_page, real_base, viewport):
+    """/account: short form dialog, standard width, equal left/right and top/bottom space."""
+    real_page.set_viewport_size({"width": viewport[0], "height": viewport[1]})
+    real_page.goto(real_base + "/account")
+    real_page.get_by_role("button", name="Passwort ändern").click()
+    dialog = real_page.locator("dialog#changePasswordModal[open]")
+    expect(dialog).to_have_count(1)
+    seen = dialog.evaluate(LAYOUT)
+    _assert_centered(seen, "changePasswordModal", viewport)
+    assert seen["width"] <= 640 + 1, seen
+    assert dialog.evaluate("el => el.matches(':modal')")
+
+
+@pytest.mark.parametrize("viewport", REAL_VIEWPORTS, ids=["1440x900", "1280x720"])
+def test_real_document_editor_is_wide_centered_and_tooltips_are_not_clipped(real_page, real_base, viewport):
+    """The editor lies inside a space-y-3 section: its utility margin must not pin the dialog to the top,
+    and the toolbar tooltips must stay inside the scrolling body."""
+    real_page.set_viewport_size({"width": viewport[0], "height": viewport[1]})
+    real_page.goto(real_base + "/#/aufnahmen")
+    support._wait_loading_overlay_gone(real_page)
+    row = real_page.locator(f'[data-testid=open-link][data-id="{PRIVATE_ID}"]')
+    expect(row).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
+    row.click()
+    doc = real_page.get_by_test_id("dictation-document")
+    fill = doc.get_by_test_id("document-fill")
+    change = doc.get_by_role("button", name="Dokument bearbeiten", exact=True)
+    expect(fill.or_(change)).to_be_visible(timeout=support.SHOW_TIMEOUT_MS)
+    (fill if fill.is_visible() else change).click()
+    dialog = real_page.locator("dialog.clinic-dialog--wide[open]")
+    expect(dialog.get_by_test_id("document-toolbar")).to_be_visible()
+    real_page.wait_for_timeout(100)
+    seen = dialog.evaluate(LAYOUT)
+    _assert_centered(seen, "document-editor", viewport)
+    assert 700 <= seen["width"] <= 761, seen
+    for kind in ("h1", "bold", "redo"):
+        dialog.get_by_test_id("document-format-" + kind).hover()
+        real_page.wait_for_timeout(150)
+        tip = dialog.evaluate(
+            """(dlg) => {
+              const tip = [...dlg.querySelectorAll('.tooltip')].find(
+                (t) => getComputedStyle(t).visibility === 'visible' && getComputedStyle(t).opacity !== '0');
+              if (!tip) return null;
+              const t = tip.getBoundingClientRect(), b = dlg.querySelector('.clinic-dialog__body').getBoundingClientRect();
+              return {top: t.top - b.top, left: t.left - b.left, right: b.right - t.right, bottom: b.bottom - t.bottom};
+            }"""
+        )
+        assert tip is not None, kind
+        assert min(tip.values()) >= -1, (kind, tip)

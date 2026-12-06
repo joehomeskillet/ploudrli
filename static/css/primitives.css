@@ -1283,6 +1283,9 @@ dialog.clinic-dialog[open] {
     line-height: var(--lh-base);
     text-align: start;
 }
+/* A parent's spacing utility (Tailwind space-y-*, space-x-*) sets margin-top/-left on its
+   later children, also on a dialog, and pinned it to the top edge; auto margins centre it. */
+dialog.clinic-dialog.clinic-dialog[open] { margin: auto; }
 dialog.clinic-dialog.clinic-dialog--wide { --clinic-dialog-width: 760px; }
 dialog.clinic-dialog::backdrop { background: var(--brand-dark); opacity: .52; }
 /* A form around head, body and foot (submit with Enter) does not change the layout. */
