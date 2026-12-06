@@ -466,6 +466,14 @@
 .v8-ui .editor-workspace .editor:focus-visible{outline:3px solid var(--border-focus);outline-offset:-3px}
 .v8-ui .editor-workspace .writing-surface:focus-within{box-shadow:inset 3px 0 var(--v8-input-line)}
 .v8-ui .editor-workspace .editor-status{display:flex;align-items:center;justify-content:space-between;margin:0;padding:var(--ui-space-2) var(--ui-v8-space-18);border-top:1px solid var(--v8-line-2);color:var(--v8-muted);font-size:var(--ui-font-meta);min-height:29px;gap:var(--ui-space-3)}
+.v8-ui .clinic-live-read-aloud{display:flex;flex-wrap:wrap;align-items:end;gap:var(--ui-space-2) var(--ui-space-3);padding:var(--ui-space-3) var(--ui-space-4);border-top:1px solid var(--v8-line-2)}
+.v8-ui .clinic-live-read-aloud__selection{flex-basis:100%;min-width:0}
+.v8-ui .clinic-live-read-aloud__summary{min-width:var(--ui-touch-min);min-height:var(--ui-touch-min);padding:var(--ui-space-3) 0;cursor:pointer}
+.v8-ui .clinic-live-read-aloud__text{display:block;box-sizing:border-box;width:100%;min-width:var(--ui-touch-min);min-height:var(--ui-touch-min);resize:vertical;margin:0 0 var(--ui-space-2);padding:var(--ui-space-2);border:1px solid var(--v8-text-2);border-radius:var(--ui-radius-sm);background:var(--surface);color:var(--v8-text)}
+.v8-ui .clinic-live-read-aloud__field{display:grid;gap:var(--ui-space-1)}
+.v8-ui .clinic-live-read-aloud__control{min-width:var(--ui-touch-min);min-height:var(--ui-touch-min);border:1px solid var(--v8-text-2);border-radius:var(--ui-radius-sm);background:var(--surface);color:var(--v8-text);padding:var(--ui-space-2) var(--ui-space-6) var(--ui-space-2) var(--ui-space-2)}
+.v8-ui .clinic-live-read-aloud .button{min-width:var(--ui-touch-min);min-height:var(--ui-touch-min)}
+.v8-ui .clinic-live-read-aloud__status{flex-basis:100%;margin:0}
 .v8-ui .clinic-live-read-aloud :is(button,select,summary,textarea):focus-visible{outline:2px solid var(--v8-text);outline-offset:2px}
 .v8-ui .clinic-live-read-aloud :is(button,select):disabled{opacity:1;color:var(--v8-muted);background:var(--v8-s2);cursor:not-allowed}
 .v8-ui .editor-status-right{display:flex;gap:var(--ui-space-4);white-space:nowrap}
