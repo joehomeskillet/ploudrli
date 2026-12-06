@@ -1167,6 +1167,11 @@
       "sha256": "c0c41581480c783618aa32668d57c251d12443b2be7622281c7832f4737a569b"
     },
     {
+      "path": "evidence/acceptance/X4-004-2026-12-06.json",
+      "bytes": 2608,
+      "sha256": "7af85abac77af6acd8253e5649215ea44cd3089337f0a4baed34a849c6b6f3ff"
+    },
+    {
       "path": "evidence/acceptance/X4-005-2026-12-04.json",
       "bytes": 2483,
       "sha256": "00751656dfbeaf0106b9869976bcc651ef04f7e50859ef0b78f6d0911c5f649b"
@@ -1199,7 +1204,7 @@
     {
       "path": "evidence/acceptance/X4-008-2026-12-06.json",
       "bytes": 2064,
-      "sha256": "b472c21138b7541a97e9814e240180e360a9e43fd3988077230a6afc7f163596"
+      "sha256": "f59ccd0e4ede437eb365c9e32acd779fa87e15ba8aabd7ced0252e758be3e701"
     },
     {
       "path": "evidence/acceptance/X4-010-2026-12-04.json",
@@ -1257,6 +1262,11 @@
       "sha256": "ebb35a198917fb34c8e32956c375eaf8999f40ca7004fd31f9e79a35d9bd34a8"
     },
     {
+      "path": "evidence/acceptance/X4-016-2026-12-06.json",
+      "bytes": 2133,
+      "sha256": "f2e650ff66ff37ed858ccc305afae632721017e0648adcd86e0f9eb37b166225"
+    },
+    {
       "path": "evidence/acceptance/X4-017-2026-12-04.json",
       "bytes": 2103,
       "sha256": "23633f0097374f68a269b5c96be490c67b670dbb6e7168d653af036d0f234aaa"
@@ -1305,6 +1315,11 @@
       "path": "evidence/acceptance/X4-022-2026-12-05.json",
       "bytes": 2704,
       "sha256": "2eae63f98aca8aa5e2f0385957f58e116faf7827b17b0f44586c54bad58a6a59"
+    },
+    {
+      "path": "evidence/acceptance/X4-023-2026-12-06.json",
+      "bytes": 2113,
+      "sha256": "1b9f249bb64bb5e4ec18b62a0d4d5657ba580db9eb5ff1c800f7866ba3e1a433"
     },
     {
       "path": "evidence/acceptance/X4-024-2026-12-04.json",
@@ -2323,8 +2338,8 @@
     },
     {
       "path": "planning/backlog.json",
-      "bytes": 39148,
-      "sha256": "efe627a178011b7d06eff2d860bf990f4ac78307618f05af90cf89d3bfd9fa9e"
+      "bytes": 39314,
+      "sha256": "138fb40e06dd586d4640777cdddd4c32bbf6d539aa117bcb45d00aa6008c0ad8"
     },
     {
       "path": "planning/blockers.json",
@@ -2723,8 +2738,8 @@
     },
     {
       "path": "tests/acceptance.json",
-      "bytes": 286594,
-      "sha256": "d5c1f21a5ff5ba2578e0fb4fd13260b407b17f7ce75f462fc5cd0222e510af0c"
+      "bytes": 286762,
+      "sha256": "90a2be1347a5e6e04787220cf084de5b2e89d487b39e0314b7a2c076b2eec43f"
     },
     {
       "path": "tests/dns-behavior-tests.original.json",
