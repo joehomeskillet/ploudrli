@@ -76,7 +76,7 @@ describe('activity view composition', () => {
         const text = source();
         expect(text).toMatch(/from '\.\/history-ui\.js'/);
         expect(text).toMatch(/from '\.\/worklist-ui\.js'/);
-        expect(text).toMatch(/from '\.\/tokens\.js'/);
+        expect(text).toMatch(/from '\.\/admin-list\.js'/);
         expect(text).not.toMatch(/\/dictations\/'/);
         expect(text).not.toMatch(/function formatAudioDuration/);
         expect(text).not.toMatch(/localStorage|sessionStorage|indexedDB/);

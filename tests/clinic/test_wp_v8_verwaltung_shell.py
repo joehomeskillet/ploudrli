@@ -176,7 +176,7 @@ def test_activity_is_withheld_when_the_api_refuses_the_statistics_probe(live_ser
     denied = page.get_by_test_id("clinic-admin-denied")
     expect(denied).to_have_attribute("role", "status")
     expect(page.get_by_role("heading", name="Diktatverlauf", level=1, exact=True)).to_be_visible()
-    expect(denied).to_contain_text("Die Statistik ist für dieses Konto nicht freigegeben.")
+    expect(denied).to_contain_text("Der Diktatverlauf ist für dieses Konto nicht freigegeben.")
     assert page.url == _canonical(base, PAGES["clinic-admin-activity"][0])
     assert page.request.get(base + "/api/clinic/v1/statistics/aggregates").status == 403
     assert not page.get_by_test_id("clinic-activity-view").count()

@@ -1,4 +1,4 @@
-import { useAdminListSearch } from './admin-list.js';
+import { AdminListState, useAdminListSearch } from './admin-list.js';
 import { createClinicApiClient } from './api-client.js';
 
 export const PATH = '/admin/keycloak';
@@ -152,6 +152,7 @@ function sameMappings(left, right) {
 
 export const KeycloakAdmin = {
     name: 'KeycloakAdmin',
+    components: { AdminListState },
     props: { client: { type: Object, default: null } },
     setup(props) {
         const { ref, computed, onMounted, onBeforeUnmount } = globalThis.Vue;
@@ -395,17 +396,12 @@ export const KeycloakAdmin = {
                     </tbody>
                 </table>
             </div>
-            <div v-else-if="groups.length" class="cadm-list-state cadm-list-state--block" data-list-state="no-match">
-                <i class="cadm-list-state__icon" data-clinic-icon="no-match" aria-hidden="true"></i>
-                <p class="cadm-list-state__title">Keine passende Gruppe</p>
-                <p role="status">Ändern Sie den Suchbegriff.</p>
+            <admin-list-state v-else-if="groups.length" state="no-results" icon="no-match"
+                title="Keine passende Gruppe" text="Ändern Sie den Suchbegriff.">
                 <button type="button" class="btn btn--ghost min-h-12" @click="resetGroupSearch">Suche zurücksetzen</button>
-            </div>
-            <div v-else-if="loaded" class="cadm-list-state cadm-list-state--block" data-list-state="empty">
-                <i class="cadm-list-state__icon" data-clinic-icon="empty" aria-hidden="true"></i>
-                <p class="cadm-list-state__title" data-testid="kc-groups-empty">Keine AD-Gruppen gemeldet.</p>
-                <p>Ohne Gruppen aus dem Verzeichnis lässt sich nichts zuordnen.</p>
-            </div>
+            </admin-list-state>
+            <admin-list-state v-else-if="loaded" state="empty" icon="empty" data-testid="kc-groups-empty"
+                title="Keine AD-Gruppen gemeldet." text="Ohne Gruppen aus dem Verzeichnis lässt sich nichts zuordnen."></admin-list-state>
             <p v-else class="hint" v-text="directoryText"></p>
         </div>
         <footer v-if="groups.length" class="cadm-card__foot">
@@ -417,11 +413,8 @@ export const KeycloakAdmin = {
             <h2 id="kc-mappings-title" class="cadm-card__title">Zuordnungen</h2>
         </header>
         <div class="cadm-card__body cadm-card__body--flush">
-            <div v-if="loaded && !rows.length" class="cadm-list-state cadm-list-state--block" data-list-state="empty">
-                <i class="cadm-list-state__icon" data-clinic-icon="empty" aria-hidden="true"></i>
-                <p class="cadm-list-state__title" data-testid="kc-mappings-empty">Noch keine Zuordnung.</p>
-                <p>Wählen Sie darunter eine AD-Gruppe und ein Ziel.</p>
-            </div>
+            <admin-list-state v-if="loaded && !rows.length" state="empty" icon="empty" data-testid="kc-mappings-empty"
+                title="Noch keine Zuordnung." text="Wählen Sie darunter eine AD-Gruppe und ein Ziel."></admin-list-state>
             <div class="table-wrap" v-if="rows.length">
                 <table data-testid="kc-mappings">
                     <thead><tr><th scope="col">AD-Gruppe</th><th scope="col">Ziel</th><th scope="col">Art</th><th scope="col">Aktion</th></tr></thead>
