@@ -712,7 +712,7 @@ const CENTRAL_TEMPLATE = `
     <header class="cadm-card__head"><h2 class="cadm-card__title">Zentrale Vorgaben</h2></header>
     <div class="cadm-card__body">
       <p class="hint">Jede Schaltfläche speichert nur die ausgewählte Einstellung. Persönliche Werte stehen hier nicht.</p>
-      <fieldset :disabled="busy" class="cadm-fieldset min-w-0">
+      <fieldset :disabled="busy" class="min-w-0 border-0 p-0 m-0">
         <div class="cadm-form cadm-form--fields">
           <div class="cadm-field">
             <label for="clinic-central-field">Einstellung</label>
@@ -734,7 +734,7 @@ const CENTRAL_TEMPLATE = `
                    :required="key !== 'typist'" v-model.trim="draftValue">
           </div>
         </div>
-        <div v-if="field" class="cadm-form-section">
+        <div v-if="field" class="cadm-form-section mt-4">
           <h3 class="cadm-form-section__title">{{ isPreset ? 'Diktatablauf' : 'Arbeitsplatz' }}</h3>
           <p class="hint">{{ isPreset ? 'Gilt für neue Diktate der Einrichtung.' : 'Gilt für die Arbeitsplätze der Einrichtung.' }}</p>
           <p class="hint" role="status" data-testid="central-origin">Herkunft: {{ originLabel }}</p>
