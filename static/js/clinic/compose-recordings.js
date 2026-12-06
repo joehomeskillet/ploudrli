@@ -456,8 +456,10 @@ export const RecordingsView = {
                 <span class="record-title" :data-testid="r.ownTitle ? 'own-title' : null">{{ recordingLabel(r) }}</span>
                 <span class="record-subtitle" :id="'crv-processing-' + r.key">
                   <RecordingTypeDetails :kind="r.recordingType" />
-                  <span class="record-processing" :class="{ 'is-active': r.processingActive }">
-                    <i :data-clinic-icon="r.processingIcon" aria-hidden="true"></i>
+                  <span class="record-processing" :class="{ 'is-active': r.processingActive }"
+                        :role="r.processingActive ? 'status' : null"
+                        :aria-live="r.processingActive ? 'polite' : null">
+                    <i :class="{ 'cl-spin': r.processingActive }" :data-clinic-icon="r.processingIcon" aria-hidden="true"></i>
                     <span class="cl-sr-only">Spracherkennung: </span>
                     <span data-testid="recording-text-state">{{ r.processing || r.processingDetail || t.noText }}</span>
                     <span v-if="r.processingActive && r.processingDetail"

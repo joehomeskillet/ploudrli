@@ -1,3 +1,5 @@
+import { SUMMARY_PENDING_LABEL } from './recorder-phases-ui.js';
+
 // Marked is already shipped with Ploudrli. Render its tokens as fixed Vue elements;
 // model-provided strings only become text nodes, including raw HTML and link labels.
 export const SummaryText = {
@@ -120,8 +122,8 @@ const SummaryBody = {
         const messages = {
             empty: 'Für dieses Diktat liegt noch keine Zusammenfassung vor.',
             waiting_for_transcription: 'Die Zusammenfassung wird nach der Transkription automatisch erstellt.',
-            queued: 'Die Zusammenfassung wartet auf die Verarbeitung.',
-            processing: 'Die Zusammenfassung wird erstellt …',
+            queued: SUMMARY_PENDING_LABEL,
+            processing: SUMMARY_PENDING_LABEL,
             failed: 'Die Erstellung ist fehlgeschlagen.',
             stale: 'Der Bezug zur aktuellen Textfassung ist nicht bestätigt.',
             ready: '',
@@ -193,7 +195,12 @@ const SummaryBody = {
   <div class="clinic-summary-body">
     <p class="hint">${SUMMARY_NOTE}</p>
     <p v-if="error" role="alert">{{ error }}</p>
-    <p role="status" class="hint">{{ submitting ? 'Erstellung wird angefordert …' : (data ? messages[data.status] : (busy ? 'Stand wird geladen …' : '')) }}</p>
+    <p v-if="submitting || (data && isPending(data.status)) || (!data && busy)"
+       class="clinic-ki-wait" role="status" aria-live="polite" data-testid="summary-pending">
+      <i class="cl-spin" data-clinic-icon="loading" aria-hidden="true"></i>
+      <span class="clinic-ki-wait__text">{{ submitting ? 'Erstellung wird angefordert …' : (data ? messages[data.status] : 'Stand wird geladen …') }}</span>
+    </p>
+    <p v-else-if="data && messages[data.status]" role="status" class="hint" aria-live="polite">{{ messages[data.status] }}</p>
     <div v-if="data?.text" style="max-inline-size: var(--ui-read-max); font-size: var(--ui-font-body)"><SummaryText :text="shown" /></div>
     <p v-if="data?.status === 'stale'" class="hint" data-testid="summary-stale-hint">Der Text wurde seither vielleicht geändert. {{ !readOnly && data.may_generate
       ? 'Mit «Zusammenfassung neu erstellen» passt sie wieder zum Text.' : 'Neu erstellen kann sie, wer den Text bearbeiten darf.' }}</p>
@@ -277,7 +284,10 @@ export const SavedSummary = {
 <section v-if="!['checking', 'hidden'].includes(state)" class="panel clinic-saved-summary" aria-labelledby="clinic-saved-summary-title"
          data-testid="saved-summary" style="display: grid; gap: var(--ui-space-2); box-sizing: border-box; inline-size: min(100%, 27.5rem); text-align: start">
   <h2 id="clinic-saved-summary-title" style="font-size: 1.125rem; font-weight: 650">Zusammenfassung</h2>
-  <p v-if="state === 'pending'" role="status">Zusammenfassung wird erstellt …</p>
+  <p v-if="state === 'pending'" class="clinic-ki-wait" role="status" aria-live="polite" data-testid="saved-summary-pending">
+    <i class="cl-spin" data-clinic-icon="loading" aria-hidden="true"></i>
+    <span class="clinic-ki-wait__text">${SUMMARY_PENDING_LABEL}</span>
+  </p>
   <p v-else-if="state === 'failed'" role="status">Die Zusammenfassung konnte nicht erstellt werden. Die Aufnahme ist gespeichert.</p>
   <SummaryText v-else :text="shown" />
   <p class="hint">${SUMMARY_NOTE}</p>

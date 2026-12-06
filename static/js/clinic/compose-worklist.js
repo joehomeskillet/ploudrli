@@ -1419,8 +1419,15 @@ export const WorklistView = {
                     <span class="record-text">
                       <span class="record-title">{{ rowTitle(row) }}</span>
                       <span class="record-subtitle">
-                        <i :data-clinic-icon="row.asr_state === 'SUCCEEDED' ? 'source-text' : row.asr_state === 'FAILED' ? 'error' : c.badge(row).processing ? 'processing' : 'no-text'" aria-hidden="true"></i>
-                        {{ row.asr_state === 'SUCCEEDED' ? 'Text erstellt' : c.badge(row).processing || 'Noch kein Text' }}
+                        <span class="record-processing" :class="{ 'is-active': ['PENDING', 'RUNNING'].includes(row.asr_state) }"
+                              :role="['PENDING', 'RUNNING'].includes(row.asr_state) ? 'status' : null"
+                              :aria-live="['PENDING', 'RUNNING'].includes(row.asr_state) ? 'polite' : null">
+                          <i :class="{ 'cl-spin': ['PENDING', 'RUNNING'].includes(row.asr_state) }"
+                             :data-clinic-icon="row.asr_state === 'SUCCEEDED' ? 'source-text' : row.asr_state === 'FAILED' ? 'error' : ['PENDING', 'RUNNING'].includes(row.asr_state) ? 'loading' : 'no-text'"
+                             aria-hidden="true"></i>
+                          <span class="cl-sr-only">Spracherkennung: </span>
+                          {{ row.asr_state === 'SUCCEEDED' ? 'Text erstellt' : c.badge(row).processing || 'Noch kein Text' }}
+                        </span>
                         <span class="record-tablet-team"><span class="cl-sr-only">Sekretariat: </span>{{ c.cell(row, 'staff_pools') }}</span>
                       </span>
                     </span>
@@ -1471,7 +1478,14 @@ export const WorklistView = {
                           <small v-for="field in c.searchMetadata(item.row)" :key="field.key" class="cl-search-metadata" :data-search-field="field.key">
                             {{ field.label }}: <template v-for="(part, index) in field.segments" :key="index"><mark v-if="part.match" :style="c.searchMarkStyle">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template>
                           </small>
-                          <span v-if="c.badge(item.row).processing" class="cl-processing">Spracherkennung: {{ c.badge(item.row).processing }}</span>
+                          <span v-if="c.badge(item.row).processing" class="cl-processing"
+                                :class="{ 'is-active': ['PENDING', 'RUNNING'].includes(item.row.asr_state) }"
+                                :role="['PENDING', 'RUNNING'].includes(item.row.asr_state) ? 'status' : null"
+                                :aria-live="['PENDING', 'RUNNING'].includes(item.row.asr_state) ? 'polite' : null">
+                            <i v-if="['PENDING', 'RUNNING'].includes(item.row.asr_state)" class="cl-spin"
+                               data-clinic-icon="loading" aria-hidden="true"></i>
+                            Spracherkennung: {{ c.badge(item.row).processing }}
+                          </span>
                         </div>
                         <div class="cl-row-actions">
                           <button type="button" class="cl-preview" data-testid="preview-row" :aria-label="'Vorschau: ' + c.dictationLabel(item.row)"

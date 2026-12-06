@@ -878,7 +878,10 @@ const LiveBody = {
           Bedienung anheften <span class="tag neutral" aria-hidden="true">{{ controlsPinned ? 'An' : 'Aus' }}</span>
         </button>
       </div>
-      <div class="recorder-caption" data-testid="live-caption">
+      <div class="recorder-caption" data-testid="live-caption"
+           :class="{ 'is-waiting': state.busy || ['starting', 'recovering', 'stopping', 'reconnecting'].includes(state.phase) }">
+        <i v-if="state.busy || ['starting', 'recovering', 'stopping', 'reconnecting'].includes(state.phase)"
+           class="cl-spin" data-clinic-icon="loading" aria-hidden="true"></i>
         <strong v-if="!state.announcement">{{ TEXT.ready }}</strong>
         <span role="status" aria-live="polite" data-testid="live-announcement">{{ state.announcement }}</span>
         <small v-if="state.note" role="note" data-testid="live-note">{{ state.note }}</small>

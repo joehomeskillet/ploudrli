@@ -74,6 +74,7 @@ FILE_FORMATS = {'txt': export_service.render_text, 'docx': export_service.render
 _ADDITIONAL_FILE_FORMATS = {
     'rtf': export_service.render_rtf,
     'odt': export_service.render_odt,
+    'mht': export_service.render_mht,
 }
 ACTION = 'export'
 _PROBLEMS = {
@@ -88,7 +89,7 @@ _OPTIONAL_EXPORT_KEYS = frozenset({
     'filename_pattern', 'manual_name', 'destination_alias', 'collision_policy',
     'client_path', 'path', 'destination_path', 'browser_download',
 })
-_FORMAT_EXTENSION = {'txt': 'txt', 'rtf': 'rtf', 'docx': 'docx', 'odt': 'odt'}
+_FORMAT_EXTENSION = {'txt': 'txt', 'rtf': 'rtf', 'docx': 'docx', 'odt': 'odt', 'mht': 'mht'}
 _ALIAS_ACTIONS = frozenset({'export'})
 
 

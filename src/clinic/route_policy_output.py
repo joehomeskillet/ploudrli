@@ -35,6 +35,7 @@ AUTH: tuple[str, ...] = (
     'clinic_dictation_documents.save_document',
     'clinic_dictation_documents.generate_document',
     'clinic_dictation_documents.download_docx',
+    'clinic_dictation_documents.download_mht',
     'clinic_keycloak.connection_status',
     'clinic_keycloak.connection_start',
     'clinic_keycloak.connection_callback',

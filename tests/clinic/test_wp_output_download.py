@@ -19,7 +19,7 @@ from flask_wtf.csrf import CSRFProtect, generate_csrf
 
 from src.app import app as real_app
 from src.clinic import routes_output as ro
-from src.clinic.export import render_docx, render_odt, render_rtf, render_text
+from src.clinic.export import render_docx, render_mht, render_odt, render_rtf, render_text
 from src.clinic.models import (
     ClinicAudioRevision, ClinicContextRevision, ClinicDictation, ClinicOriginal,
 )
@@ -30,7 +30,9 @@ from src.models import AuditEvent, User
 from src.services import audit
 
 NOW = datetime(2026, 11, 20, 9, 0, tzinfo=timezone.utc)
-RENDERERS = {'txt': render_text, 'docx': render_docx, 'rtf': render_rtf, 'odt': render_odt}
+RENDERERS = {
+    'txt': render_text, 'docx': render_docx, 'rtf': render_rtf, 'odt': render_odt, 'mht': render_mht,
+}
 
 
 @pytest.fixture
@@ -123,7 +125,7 @@ def _post(http, c, csrf, fmt, key=None):
 
 def test_rtf_and_odt_are_supported_without_listing_them_by_default(case, monkeypatch):
     monkeypatch.delenv('CLINIC_MODE', raising=False)
-    assert list(ro.file_formats()) == ['txt', 'docx', 'rtf', 'odt']
+    assert list(ro.file_formats()) == ['txt', 'docx', 'rtf', 'odt', 'mht']
     assert list(ro.FILE_FORMATS) == ['txt', 'docx']
 
 
@@ -143,14 +145,15 @@ def test_output_page_can_list_all_file_formats_with_ready_job(web, monkeypatch):
     expanded = http.get(url, query_string={'file_formats': 'all'})
     assert expanded.status_code == 200
     files = {target['id']: target for target in expanded.json['targets'] if target['channel'] == 'file'}
-    assert list(files) == ['txt', 'docx', 'rtf', 'odt']
+    assert list(files) == ['txt', 'docx', 'rtf', 'odt', 'mht']
     assert files['rtf'] == {'id': 'rtf', 'channel': 'file', 'available': True, 'reason': None,
                             'status': 'ready', 'job_id': created.json['id']}
     assert files['odt']['available'] is True
+    assert files['mht']['available'] is True
     assert 'job_id' not in files['odt']
 
 
-@pytest.mark.parametrize('fmt', ['txt', 'docx', 'rtf', 'odt'])
+@pytest.mark.parametrize('fmt', ['txt', 'docx', 'rtf', 'odt', 'mht'])
 def test_download_matches_the_release_render(web, fmt):
     client, c = web
     release = _release(c)

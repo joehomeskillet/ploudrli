@@ -189,7 +189,7 @@ describe('post-recording review and mobile delivery', () => {
         await toReview(c, type);
         expect(c.model()).toMatchObject({ saveConfirmed: true, privateSaved: true, canConfirm: false,
             // owner 2026-11-30: every recording type starts with recognition on
-            savedRouting: 'Nur für mich sichtbar · nicht gesendet', savedText: 'Text wird erstellt' });
+            savedRouting: 'Nur für mich sichtbar · nicht gesendet', savedText: 'Text wird erstellt …' });
         expect(await c.sendReviewed()).toMatchObject({ ok: false });
         await vi.advanceTimersByTimeAsync(30_000);
         expect(c.model()).toMatchObject({ saveConfirmed: true, privateSaved: true, canStartAnother: true });
@@ -433,7 +433,7 @@ describe('post-recording review and mobile delivery', () => {
         c.selectRecordingType('notiz');
         c.setSpeechRecognition(true);
         await toReview(c, 'notiz');
-        expect(c.model()).toMatchObject({ saveConfirmed: true, savedText: 'Text wird erstellt', textPending: true });
+        expect(c.model()).toMatchObject({ saveConfirmed: true, savedText: 'Text wird erstellt …', textPending: true });
         await vi.advanceTimersByTimeAsync(1000);
         expect(c.model()).toMatchObject({ saveConfirmed: true, savedText, textPending: false });
         expect(request.mock.calls.map(([path]) => path)).toEqual(Array(2).fill('/dictations/private/detail'));
@@ -2082,7 +2082,7 @@ describe('upload progress (PB-02)', () => {
         expect(c.model()).toMatchObject({ message: TEXT.uploading, uploadPercent: null, slowUpload: '' });
         emit('loadstart', { loaded: 0, total: 100, lengthComputable: true });
         emit('progress', { loaded: 60, total: 100, lengthComputable: true });
-        expect(c.model()).toMatchObject({ message: 'Wird gesendet …', uploadPercent: 60, slowUpload: '' });
+        expect(c.model()).toMatchObject({ message: 'Aufnahme wird hochgeladen …', uploadPercent: 60, slowUpload: '', waitKind: 'uploading' });
         vi.advanceTimersByTime(9_999);
         emit('progress', { loaded: 60, total: 100, lengthComputable: true });
         expect(c.model().slowUpload).toBe('');
@@ -2093,7 +2093,7 @@ describe('upload progress (PB-02)', () => {
         emit('progress', { loaded: 61, total: 100, lengthComputable: true });
         expect(c.model()).toMatchObject({ uploadPercent: 61, slowUpload: '' });
         emit('load', { loaded: 100, total: 100, lengthComputable: true });
-        expect(c.model()).toMatchObject({ message: 'Empfang wird bestätigt …', uploadPercent: null, slowUpload: '' });
+        expect(c.model()).toMatchObject({ message: 'Wird gespeichert …', uploadPercent: null, slowUpload: '', waitKind: 'confirming' });
         vi.advanceTimersByTime(30_000);
         expect(c.model().slowUpload).toBe('');
         attempts[0].resolve({ dictation_id: 'd-9' });
@@ -2111,7 +2111,7 @@ describe('upload progress (PB-02)', () => {
         vi.advanceTimersByTime(1);
         expect(c.model().slowUpload).toBe(TEXT.slowUpload);
         emit('progress', { loaded: 10, total: 0, lengthComputable: false });
-        expect(c.model()).toMatchObject({ message: 'Wird gesendet …', uploadPercent: null, slowUpload: '' });
+        expect(c.model()).toMatchObject({ message: 'Aufnahme wird hochgeladen …', uploadPercent: null, slowUpload: '' });
         attempts[0].reject(new Error('timeout'));
         expect((await sending).code).toBe('no_receipt');
         expect(c.model()).toMatchObject({ message: TEXT.fileFailed, uploadPercent: null, slowUpload: '' });
@@ -2147,7 +2147,7 @@ describe('upload progress (PB-02)', () => {
         const sending = c.send();
         emit('loadstart', { loaded: 0, total: 200, lengthComputable: true });
         emit('progress', { loaded: 120, total: 200, lengthComputable: true });
-        expect(c.model()).toMatchObject({ phase: 'sending', message: 'Wird gesendet …', uploadPercent: 60 });
+        expect(c.model()).toMatchObject({ phase: 'sending', message: 'Aufnahme wird hochgeladen …', uploadPercent: 60, waitKind: 'uploading' });
         expect(await c.send()).toEqual({ ok: false, code: 'invalid_phase' });
         expect(c.model().uploadPercent).toBe(60);
         vi.advanceTimersByTime(10_000);
@@ -2158,9 +2158,12 @@ describe('upload progress (PB-02)', () => {
         expect(vi.getTimerCount()).toBe(0);
     });
 
-    it('shows the percentage and the note in the status line, without a spinner', () => {
+    it('shows the percentage and the note in the status line, with the calm clinic wait spinner', () => {
         expect(RECORDING_TEMPLATE).toContain('data-testid="upload-percent"');
         expect(RECORDING_TEMPLATE).toContain('data-testid="upload-slow"');
-        expect(RECORDING_TEMPLATE).not.toMatch(/spinner|animate-spin|fa-circle-notch/);
+        expect(RECORDING_TEMPLATE).toContain('clinic-ki-wait--recorder');
+        expect(RECORDING_TEMPLATE).toContain('data-clinic-icon="loading"');
+        expect(RECORDING_TEMPLATE).toContain('class="cl-spin"');
+        expect(RECORDING_TEMPLATE).not.toMatch(/animate-spin|fa-circle-notch|fa-spinner/);
     });
 });

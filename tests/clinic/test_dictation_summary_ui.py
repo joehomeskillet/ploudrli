@@ -50,7 +50,8 @@ def test_summary_from_recording_row_and_detail(live_server, width, height):
             assert calls == ["GET"]
             original = editor.get_by_test_id("text").input_value()
             editor.get_by_role("button", name="Zusammenfassung erstellen").click()
-            expect(editor.get_by_text("Die Zusammenfassung wartet auf die Verarbeitung.")).to_be_visible()
+            expect(editor.get_by_text(
+                "Zusammenfassung wird erstellt – das kann 1 bis 3 Minuten dauern.")).to_be_visible()
             state.update(text=saved, status="ready")
             expect(editor.locator(".clinic-summary-text")).to_have_text(saved, timeout=8000)
             assert editor.locator(".clinic-summary-text em").count() == 0

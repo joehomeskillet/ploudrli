@@ -38,7 +38,7 @@ export function createDictationChoices({ client, makeState = (s) => s, authorId 
             state.rows.push({ id: row.dictation_id, label: `${label} · Aufnahme ${state.rows.length + 1}` });
         }
         state.cursor = result.data.next_cursor || null;
-        if (!state.rows.length) state.message = 'Keine passenden Diktate im eigenen Berechtigungsbereich.';
+        if (!state.rows.length) state.message = 'Sie haben noch keine eigene Aufnahme.';
     }
     function resolve(text) {
         const value = String(text || '').trim();

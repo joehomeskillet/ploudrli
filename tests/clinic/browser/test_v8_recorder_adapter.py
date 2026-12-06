@@ -113,10 +113,10 @@ def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_ba
         expect(tiles.get_by_role("radio", name="Bericht Ans Sekretariat", exact=True)).to_be_checked()
         for kind in ("sitzung", "patientengespraech", "notiz"):
             expect(tiles.get_by_test_id(f"rec-start-{kind}").get_by_role("radio")).to_be_enabled()
-        tiles.get_by_role("radio", name="Patientengespräch Nur für mich · wird nicht gesendet", exact=True).check()
+        tiles.get_by_role("radio", name="Patientengespräch Nur für mich", exact=True).check()
         expect(view.locator("#crv-purpose-note")).to_have_text(
             "Informieren Sie die Patientin oder den Patienten vor der Aufnahme und holen Sie die Einwilligung ein.")
-        tiles.get_by_role("radio", name="Persönliche Notizen Nur für mich · wird nicht gesendet", exact=True).check()
+        tiles.get_by_role("radio", name="Persönliche Notizen Nur für mich", exact=True).check()
         expect(view.locator("#crv-purpose-note")).to_have_text("Für Ihre eigenen Gedanken. Bitte keine Patientendaten.")
         expect(view.get_by_test_id("recording-type")).to_have_count(0)
         expect(view.get_by_test_id("rec-stop")).to_have_count(0)
@@ -1219,8 +1219,9 @@ def test_send_shows_real_upload_progress_and_a_calm_slow_note(browser, app_base,
 
         page.evaluate(_UPLOAD_EVENT, ['loadstart', 0])
         page.evaluate(_UPLOAD_EVENT, ['progress', 60])
-        expect(status).to_have_text('Wird gesendet … 60 %')
+        expect(status).to_have_text('Aufnahme wird hochgeladen … 60 %')
         expect(view.get_by_test_id('upload-slow')).to_have_count(0)
+        expect(view.locator('.clinic-ki-wait .cl-spin')).to_have_count(1)
         expect(spinners.filter(visible=True)).to_have_count(0)
         capture('progress')
 
@@ -1228,14 +1229,14 @@ def test_send_shows_real_upload_progress_and_a_calm_slow_note(browser, app_base,
         expect(view.get_by_test_id('upload-slow')).to_have_count(0)
         page.clock.run_for(1)
         expect(view.get_by_test_id('upload-slow')).to_have_text(_SLOW)
-        expect(status).to_have_text('Wird gesendet … 60 %')
+        expect(status).to_have_text('Aufnahme wird hochgeladen … 60 %')
         expect(spinners.filter(visible=True)).to_have_count(0)
         capture('slow')
 
         page.evaluate(_UPLOAD_EVENT, ['progress', 80])
-        expect(status).to_have_text('Wird gesendet … 80 %')
+        expect(status).to_have_text('Aufnahme wird hochgeladen … 80 %')
         page.evaluate(_UPLOAD_EVENT, ['load', 100])
-        expect(status).to_have_text('Empfang wird bestätigt …')
+        expect(status).to_have_text('Wird gespeichert …')
         page.clock.resume()
         with page.expect_response(app_base + '/upload') as upload:
             page.evaluate('window.__heldUploads[0].release()')

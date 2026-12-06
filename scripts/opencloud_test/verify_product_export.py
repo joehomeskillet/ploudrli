@@ -79,30 +79,36 @@ def finish_consent(context, page, dialog, job: argparse.Namespace) -> None:
 
 
 def observed_path(dialog, expected: list[str]) -> list[str]:
+    """Read the visible destination from opencloud-path (current dialog has no crumb nav)."""
     from playwright.sync_api import expect
 
     expect(dialog.locator("section[aria-busy]")).to_have_attribute("aria-busy", "false")
-    crumbs = dialog.get_by_role("navigation", name="Pfadnavigation").get_by_role("button")
-    expect(crumbs).to_have_text(["Arbeitsbereiche", *expected], use_inner_text=True)
-    parts = crumbs.all_inner_texts()[1:]
+    path = dialog.get_by_test_id("opencloud-path")
+    wanted = " / ".join(expected) if expected else "Arbeitsbereiche"
+    expect(path).to_have_text(wanted, use_inner_text=True)
+    text = path.inner_text().strip()
+    parts = [] if text == "Arbeitsbereiche" else [part.strip() for part in text.split(" / ")]
     if parts != expected:
-        raise AssertionError("Displayed breadcrumb differs from the selected destination")
-    expect(dialog.get_by_test_id("opencloud-path")).to_have_text(" / ".join(parts))
+        raise AssertionError("Displayed path differs from the selected destination")
     return parts
 
 
-def browse_path(dialog, labels: list[str]) -> list[str]:
+def click_unique_row(dialog, label: str) -> None:
     from playwright.sync_api import expect
 
     rows = dialog.locator(".oc-save-list button")
+    expect(rows.first).to_be_visible(timeout=12000)
+    indexes = [i for i, value in enumerate(rows.all_inner_texts())
+               if value.splitlines()[:1] == [label]]
+    if len(indexes) != 1:
+        raise AssertionError("Expected exactly one visible entry named " + label)
+    rows.nth(indexes[0]).click()
+
+
+def browse_path(dialog, labels: list[str]) -> list[str]:
     parts = []
     for label in labels:
-        expect(rows.first).to_be_visible(timeout=12000)
-        indexes = [i for i, value in enumerate(rows.all_inner_texts())
-                   if value.splitlines()[:1] == [label]]
-        if len(indexes) != 1:
-            raise AssertionError("Expected exactly one visible entry named " + label)
-        rows.nth(indexes[0]).click()
+        click_unique_row(dialog, label)
         parts = observed_path(dialog, [*parts, label])
     return parts
 
@@ -232,8 +238,10 @@ def drive(job: argparse.Namespace, meta: dict[str, str | int], run_id: str) -> i
             stage = "browse_cancel"
             before = len(traffic)
             result["desktop_browse_target"] = browse_path(dialog, clinic)
-            dialog.get_by_role("button", name=re.compile("Eine Ebene nach oben")).click()
-            dialog.get_by_role("button", name=re.compile("Zurück")).click()
+            # Current dialog: one «Zurück» goes up one level; re-enter the leaf, then cancel.
+            dialog.get_by_role("button", name="Zurück", exact=True).click()
+            observed_path(dialog, clinic[:-1])
+            click_unique_row(dialog, clinic[-1])
             observed_path(dialog, clinic)
             dialog.get_by_role("button", name="Abbrechen").click()
             if len(traffic) != before:
@@ -318,7 +326,8 @@ def save_and_open(page, card, labels, fmt, name, job, traffic, result, note, sho
         note("docx_same_account")
     shoot(remote, f"opencloud-{fmt}.png")
     remote.close()
-    dialog.get_by_role("button", name="Schliessen").click()
+    # Header close control is labelled «Dialog schliessen»; footer uses exact «Schliessen».
+    dialog.get_by_role("button", name="Schliessen", exact=True).click()
 
 
 def browse_mobile(page, job, clinic, traffic, shoot, note) -> list[str]:

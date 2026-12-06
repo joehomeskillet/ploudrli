@@ -29,6 +29,8 @@ from src.clinic.models import (
     ClinicRelease,
     ClinicTranscriptRevision,
 )
+from src.clinic.export_mht import MHT_MIMETYPE
+from src.clinic.export_mht import render_mht_bytes as build_mht_bytes
 from src.clinic.odt_export import ODT_MIMETYPE, OdtExportError
 from src.clinic.odt_export import render_odt as render_odt_file
 from src.clinic.output_rtf import RTFValidationError, get_rtf_bytes, validate_rtf
@@ -123,7 +125,7 @@ def sanitize_export_filename(name: str) -> str:
 
 def export_filename(dictation_id: str, revision_id: str, extension: str, *, mode: str, label: str = '') -> str:
     """One path segment. User-controlled path characters are not kept."""
-    if extension not in ('.txt', '.docx', '.rtf', '.odt'):
+    if extension not in ('.txt', '.docx', '.rtf', '.odt', '.mht'):
         raise ExportRefused('unsupported_extension')
     if mode not in ('released', 'draft'):
         raise ExportRefused('unsupported_source')
@@ -167,6 +169,14 @@ def render_odt(release_or_draft, *, allow_draft: bool = False, filename_label: s
     return _render(release_or_draft, kind='odt', allow_draft=allow_draft, filename_label=filename_label)
 
 
+def render_mht(release_or_draft, *, allow_draft: bool = False, filename_label: str | None = None) -> RenderedExport:
+    """OneNote Webarchiv (.mht) of the bound revision, or of a draft when allowed.
+
+    MIME multipart/related with one escaped HTML part. No external resources.
+    """
+    return _render(release_or_draft, kind='mht', allow_draft=allow_draft, filename_label=filename_label)
+
+
 def download_started(rendered: RenderedExport) -> ExportOutcome:
     """Record that a download response was started.
 
@@ -196,6 +206,8 @@ def _render(release_or_draft, *, kind: str, allow_draft: bool, filename_label: s
         extension = '.rtf'
     elif kind == 'odt':
         extension = '.odt'
+    elif kind == 'mht':
+        extension = '.mht'
     else:
         extension = '.docx'
     label = source.document_type if filename_label is None else filename_label
@@ -217,6 +229,9 @@ def _render(release_or_draft, *, kind: str, allow_draft: bool, filename_label: s
     elif kind == 'odt':
         content = _odt_bytes(title, header, _paragraphs(body))
         mimetype = ODT_MIMETYPE
+    elif kind == 'mht':
+        content = build_mht_bytes(title=title, meta_lines=header, paragraphs=_paragraphs(body))
+        mimetype = MHT_MIMETYPE
     else:
         content = _docx_bytes(title, header, _paragraphs(body))
         mimetype = DOCX_MIMETYPE

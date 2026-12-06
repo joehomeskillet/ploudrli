@@ -28,7 +28,7 @@ Für Testdaten auf oberster Ebene `"synthetic": true` setzen. Der Bericht kennze
 
 ### Stand und Geltung
 
-Dieser Eintrag trennt zwei Stände. Der Stand `probe/b2-plus` (Commit `b1ff67e24`) wird beim Schreiben nach `dev` integriert. Der Abschluss dieser Integration ist hier nicht belegt. Weitere Arbeitspakete liegen auf eigenen Branches und sind weder integriert noch gemeinsam geprüft. Für beide Stände ist hier keine Staging-Abnahme belegt.
+Dieser Eintrag beschreibt den Stand der Abnahmewelle um `probe/b2-plus` (Commit `b1ff67e24`) vom 4. Dezember 2026. Spätere Deploys vom 4./5. Dezember haben diesen Stand erweitert; die Klinik-Release-Notiz dazu ist ein eigenes Paket (siehe Offene Grenzen). Die drei schweren Upload-Integritätsbefunde aus diesem Eintrag sind mit `502c25f83` behoben. Weitere Arbeitspakete können auf eigenen Branches liegen.
 
 Alle Nachweise stammen aus lokalen Läufen mit synthetischen Konten und Daten. Die Zahlen gelten für den jeweiligen Paketstand. `tests/acceptance.json` bleibt bei 247 Tests `not_run` und 5 `passed`; ein grüner Pytest-Knoten ändert diesen Status nicht. Dieser Eintrag ist keine Produktivfreigabe und behauptet keine 1:1-Parität. Die 13 offenen Webkonflikte (WG) bleiben offen.
 
@@ -62,7 +62,7 @@ Die Zeilen nennen Softwarebelege. Wo eine Abnahme Philips, Entra, KIS, Pedal, Of
 |---|---|---|
 | X4-002: Fallansicht ignorierte ausdrückliche Sichtbereiche | `1d4510206` | 608 bestanden, 2 erwartete Fehler |
 | T-036/X-006: Absturz zwischen Speichern und Erkennungsauftrag | `aca2a72c3`, `b1ff67e24` | 138 gezielte Python- und Browsertests bestanden |
-| T-064/WB-010: Abschluss ohne Manifestprüfung, gekürzte Datei erhielt Quittung | `ca5499b34`, `b1ff67e24` | 12 Fälle zu T-064/WB-010 bestanden, 258 gezielte Tests bestanden. Der Wiederholungs- und Stitch-Weg hat offene Reviewbefunde (siehe unten) |
+| T-064/WB-010: Abschluss ohne Manifestprüfung, gekürzte Datei erhielt Quittung | `ca5499b34`, `b1ff67e24`, `502c25f83` | 12 Fälle zu T-064/WB-010 bestanden, 258 gezielte Tests bestanden. Die drei schweren Reviewbefunde zum Wiederholungs- und Stitch-Weg sind mit `502c25f83` behoben (siehe Offene Grenzen) |
 | ORIG-BYTES: umgewandelte Bytes als Original gespeichert | `ca5499b34` | in denselben Läufen belegt |
 | T-068: Agent brach nach unklarem Abschluss ab | `66524c0fb` | 116 bestanden |
 | T-056: Dev-Mock scheiterte an komprimierten WAV-Uploads | `240b8a3ff` | Paket ACC17-Korrektur, siehe unten |
@@ -123,10 +123,11 @@ Die Pakete liefen ohne gemeinsamen vollen Suitenlauf. Wo keine Prüfung auf echt
 
 ### Offene Grenzen
 
-- Reviewbefunde zur Upload-Integrität auf `b1ff67e24`, drei als schwer eingestuft und mit lokalen Proben belegt: Ein wiederholter Abschluss vergleicht nur die gespeicherte Manifest-Angabe statt der Stücke; der Zusammenbau schreibt ersetzte Bytes und löscht die angenommene Prüfsumme; eine Aufnahme ohne Manifest wird vor dem Speichern um führende Bytes gekürzt. Eine Korrektur auf `fix/chunk-review-findings` ist hier nicht bewertet.
+- Upload-Integrität: Die drei schweren Reviewbefunde auf `b1ff67e24` (wiederholter Abschluss vergleicht nur die Manifest-Angabe; Zusammenbau schreibt ersetzte Bytes und löscht die Prüfsumme; Aufnahme ohne Manifest wird vor dem Speichern gekürzt) sind mit `502c25f83` (`fix(clinic): verify and preserve recording upload bytes`) behoben und in diesem Stand enthalten. Gezielte Läufe: `tests/test_recording_stitch.py`, `tests/test_recording_sessions.py`, `tests/clinic/test_wp_v8_web_ingest.py` (55 bestanden).
 - Laborlücken: echtes iPhone (M-Prüfungen), Philips-Geräte und Importagent am Gerät, Pedal und Mikrofone, Entra-Tenant, Windows-Domäne, KIS, Word und Writer, Referenzvergleich mit DNS Comfort, ASR-Qualität und Betrieb vor Ort.
-- Geräteverwaltung (DM-11): Die Owner-Entscheide vom 4. Dezember 2026 zu OQ-1 bis OQ-9 stehen im [Geräteplan](planning/device-management-plan.md); PIN und Aufnahmeverschlüsselung sind als [Scope-Abweichungen](planning/owner-scope-deviations.json) eingetragen, WG-IMP-009/010 bleiben `open`, ohne Produktänderung und ohne Gerätenachweis.
+- Geräteverwaltung (DM-11 / NS-14): Die Owner-Entscheide vom 4. Dezember 2026 zu OQ-1 bis OQ-9 stehen im [Geräteplan](planning/device-management-plan.md); PIN und Aufnahmeverschlüsselung sind als [Scope-Abweichungen](planning/owner-scope-deviations.json) eingetragen. Die Planabschnitte zu Kennwort, `clinic_device_secret` und Vorgabe «Aufnahmen verschlüsseln» sind an OQ-5 (nie) angepasst. WG-IMP-009/010 bleiben `open`, ohne Gerätenachweis.
 - Weblücken: Die 13 WG bleiben `open`. Der AD-Abgleich braucht lesenden Zugriff auf eine Testdomäne, die Philips-Schreibwege brauchen einen geprüften Gerätevertrag, PAR-EXP-010 braucht eine ausdrückliche Entscheidung im Verhältnis zu OSD-Q-10 und OSD-Q-13.
+- Klinik-Release-Notiz: Der Stand der Deploys vom 4./5. Dezember 2026 für Mitarbeitende ist als separates Paket `docs/release-notiz-2026-12-05` vorgesehen (`docs/de/release-notes/2026-12-05.md`). HANDOFF bleibt unberührt.
 
 ### Fragen an den Owner
 
