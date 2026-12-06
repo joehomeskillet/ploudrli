@@ -39,6 +39,9 @@ ALLOWED_REGEX_TARGETS = frozenset({
 FORBIDDEN_REGEX_TARGETS = frozenset({
     "user_id", "author_id", "patient_id", "case_id", "integration_id", "client_id", "account_id"
 })
+# Categories only ever annotate notes; never a clinical or identity field (PAR-CFG-003).
+ALLOWED_CATEGORY_TARGETS = frozenset({"notes"})
+FORBIDDEN_CATEGORY_TARGETS = FORBIDDEN_REGEX_TARGETS
 
 GERMAN_FIELD_ALIASES: dict[str, str] = {
     "Autor": "author", "Sprache": "language", "Diktatname": "dictation_name",
@@ -459,6 +462,12 @@ def save_category_set(
     name: str, categories: list[str], is_required: bool = False, scope: str = "system",
     scope_id: str | int | None = None, target_field: str = "notes", session=None,
 ) -> ClinicCategorySet:
+    if target_field in FORBIDDEN_CATEGORY_TARGETS or target_field not in ALLOWED_CATEGORY_TARGETS:
+        raise ValidationError(
+            f"Category target '{target_field}' is not permitted.",
+            field="target_field",
+            code="forbidden_category_target",
+        )
     s = session or db.session
     sid = SYSTEM_SCOPE_ID if scope == "system" else str(scope_id)
     cset = ClinicCategorySet(
