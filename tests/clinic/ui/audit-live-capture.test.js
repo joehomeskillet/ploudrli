@@ -90,7 +90,11 @@ describe('browser live capture', () => {
         expect(h.c.getState().session.partial).toBe('Vorläufig');
         for (let i = 0; i < 33; i += 1) h.frame(0);
         expect(first.send.mock.lastCall[0]).toBe('finish');
+        expect(h.c.getState().waitLabel).toBe('1 Satz wird noch erkannt …');
+        expect(h.c.getState().waiting).toBe(true);
+        expect(h.c.getState().announcement).toBe('Live-Diktat läuft.');
         h.save(first, 1);
+        expect(h.c.getState().waitLabel).toBe('');
         expect(h.c.getState().session).toMatchObject({ partial: null, checkpoint: 1, phrases: [{ text: 'Testsatz 1', state: 'server_saved' }] });
         const second = await h.ready(1);
         first.receive(event('partial', 1, { text: 'Verspätet' }));
@@ -98,10 +102,15 @@ describe('browser live capture', () => {
         const stop = h.c.stop();
         expect(h.track.stop).toHaveBeenCalledOnce();
         await vi.waitFor(() => expect(second.send.mock.lastCall[0]).toBe('finish'));
+        expect(h.c.getState().waitLabel).toMatch(/Satz wird noch erkannt/);
+        expect(h.c.getState().waiting).toBe(true);
         expect(h.command).toHaveBeenCalledTimes(1);
         expect(h.onStopConfirmed).not.toHaveBeenCalled();
         h.save(second, 2);
-        expect((await stop).phase).toBe('stopped');
+        const stopped = await stop;
+        expect(stopped.phase).toBe('stopped');
+        expect(stopped.note).toBe('Alle Sätze sind gespeichert.');
+        expect(stopped.waitLabel).toBe('');
         expect(h.onStopConfirmed.mock.calls).toEqual([[{ dictationId: 'd1', sessionId: 's1' }]]);
         expect(h.command.mock.lastCall[0]).toMatchObject({ expected_revision: 3, payload: { last_sequence: 2 } });
         expect(h.request.mock.calls.some(([path]) => path.endsWith('/phrases'))).toBe(false);

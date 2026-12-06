@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NS-02 Live-Warten (synthetisch)</title>
+  <link rel="stylesheet" href="../../../static/css/tokens.css">
+  <link rel="stylesheet" href="../../../static/css/clinic-v8.css">
+  <link rel="stylesheet" href="../../../static/css/clinic-lists.css">
+  <link rel="stylesheet" href="../../../static/css/clinic-icons.css">
+  <style>
+    body { margin: 0; background: var(--v8-bg); color: var(--v8-text); font: 16px/1.5 system-ui, sans-serif; }
+    main { max-width: 1440px; margin: 0 auto; padding: 24px; display: grid; gap: 28px; }
+    .state { border: 1px solid var(--v8-line-2); border-radius: 12px; padding: 16px; background: var(--v8-s1); }
+    .state h2 { margin: 0 0 12px; font-size: 18px; }
+    .editor-heading { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 12px; }
+    .tag.neutral.dot { display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px; border-radius: 999px; background: var(--v8-s2); }
+    .recorder { border: 1px solid var(--v8-line-2); border-radius: 12px; padding: 12px; }
+    .recorder-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+    .button { min-width: 48px; min-height: 48px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--v8-line); background: var(--v8-s1); font: inherit; }
+    .button.primary { background: var(--v8-accent); color: var(--v8-on-accent); border-color: transparent; }
+    .hint { margin: 0; padding: 12px 0; color: var(--v8-muted); }
+    .phrases { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+    .phrases li { padding: 8px 0; border-bottom: 1px solid var(--v8-line-2); }
+  </style>
+</head>
+<body class="v8-ui">
+<main>
+  <section class="state" data-state="reload-empty" id="state-reload-empty">
+    <h2>Nach Neuladen / leer</h2>
+    <div class="editor-heading">
+      <h3>Live-Transkription</h3>
+      <span class="tag neutral dot" data-testid="live-phrase-count">Noch kein Satz gespeichert</span>
+    </div>
+    <div class="recorder compact-recorder" data-testid="live-recorder">
+      <div class="recorder-controls" role="group" aria-label="Aufnahme">
+        <button type="button" class="button primary">Starten</button>
+      </div>
+      <div class="recorder-caption" data-testid="live-caption">
+        <strong>Bereit zum Diktieren</strong>
+        <span role="status" aria-live="polite" data-testid="live-announcement"></span>
+      </div>
+    </div>
+    <p class="hint" role="note">Noch kein Satz gespeichert</p>
+  </section>
+
+  <section class="state" data-state="recovering" id="state-recovering">
+    <h2>Nach Neuladen / lädt</h2>
+    <div class="editor-heading">
+      <h3>Live-Transkription</h3>
+      <span class="tag neutral dot" data-testid="live-phrase-count">Sätze werden geladen …</span>
+    </div>
+    <div class="recorder compact-recorder">
+      <div class="recorder-caption is-waiting" data-testid="live-caption">
+        <i class="cl-spin" data-clinic-icon="loading" aria-hidden="true"></i>
+        <span role="status" aria-live="polite" data-testid="live-announcement">Gespeicherte Sätze werden geladen.</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="state" data-state="recognizing" id="state-recognizing">
+    <h2>Wartend / n ausstehend</h2>
+    <div class="editor-heading">
+      <h3>Live-Transkription</h3>
+      <span class="tag neutral dot" data-testid="live-phrase-count">1 Satz · Gespeichert</span>
+    </div>
+    <div class="recorder compact-recorder recording">
+      <div class="recorder-controls" role="group" aria-label="Aufnahme">
+        <button type="button" class="button">Pausieren</button>
+        <button type="button" class="button">Beenden</button>
+      </div>
+      <div class="recorder-caption is-waiting" data-testid="live-caption">
+        <i class="cl-spin" data-clinic-icon="loading" aria-hidden="true"></i>
+        <span role="status" aria-live="polite" data-testid="live-announcement">2 Sätze werden noch erkannt …</span>
+      </div>
+    </div>
+    <ol class="phrases" aria-label="Sätze">
+      <li data-state="server_saved"><small class="tag neutral">Satz 1 · Gespeichert</small><div>Synthetischer Testsatz eins.</div></li>
+    </ol>
+  </section>
+
+  <section class="state" data-state="done" id="state-done">
+    <h2>Fertig</h2>
+    <div class="editor-heading">
+      <h3>Live-Transkription</h3>
+      <span class="tag neutral dot" data-testid="live-phrase-count">2 Sätze · Gespeichert</span>
+    </div>
+    <div class="recorder compact-recorder">
+      <div class="recorder-controls" role="group" aria-label="Aufnahme">
+        <button type="button" class="button primary">Starten</button>
+      </div>
+      <div class="recorder-caption" data-testid="live-caption">
+        <span role="status" aria-live="polite" data-testid="live-announcement">Live-Sitzung beendet.</span>
+        <small role="note" data-testid="live-note">Alle Sätze sind gespeichert.</small>
+      </div>
+    </div>
+    <ol class="phrases" aria-label="Sätze">
+      <li data-state="server_saved"><small class="tag neutral">Satz 1 · Gespeichert</small><div>Synthetischer Testsatz eins.</div></li>
+      <li data-state="server_saved"><small class="tag neutral">Satz 2 · Gespeichert</small><div>Synthetischer Testsatz zwei.</div></li>
+    </ol>
+  </section>
+</main>
+</body>
+</html>
