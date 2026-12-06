@@ -27,8 +27,8 @@ export const FILTER_ALL = 'all';
 
 // The label does not change while loading (the loading text lives in the status line), so the width stays stable.
 // A failed load offers the same button as a clear retry; it stays disabled while a request runs.
-const REFRESH_BUTTON = `<button type="button" :disabled="c.state.value.loading" :aria-busy="c.state.value.loading ? 'true' : 'false'"
-              data-testid="reload" @click="c.load()">{{ c.state.value.error && !c.denied.value ? c.text.reloadRetry : c.text.refresh }}</button>`;
+const REFRESH_BUTTON = `<button type="button" class="btn btn--ghost" :disabled="c.state.value.loading" :aria-busy="c.state.value.loading ? 'true' : 'false'"
+              data-testid="reload" @click="c.load()"><i data-clinic-icon="reload" aria-hidden="true"></i> {{ c.state.value.error && !c.denied.value ? c.text.reloadRetry : c.text.refresh }}</button>`;
 
 export const TEXT = Object.freeze({
     title: 'Verarbeitung',

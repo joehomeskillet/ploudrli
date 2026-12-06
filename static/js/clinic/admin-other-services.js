@@ -187,7 +187,7 @@ export default {
         </div>
         <footer v-if="!loadError" class="cadm-card__foot">
             <div class="cadm-card__actions">
-                <button type="submit" form="oc-form" class="btn btn--lg min-h-12" :class="leads ? 'btn--primary primary' : 'btn--ghost'" data-testid="oc-save" :disabled="busy || !dirty">Einstellung übernehmen</button>
+                <button type="submit" form="oc-form" class="btn btn--lg min-h-12" :class="leads ? 'btn--primary primary' : 'btn--ghost'" data-testid="oc-save" :disabled="busy || !dirty">Änderungen speichern</button>
                 <button type="button" class="btn btn--ghost btn--lg min-h-12" data-testid="oc-discard" :disabled="busy || !dirty" @click="discard">Änderungen verwerfen</button>
             </div>
             <p v-if="message" class="note" role="status" data-testid="oc-message" v-text="message"></p>
