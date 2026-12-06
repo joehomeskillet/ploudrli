@@ -165,10 +165,34 @@ def test_identical_words_keep_their_own_ids():
     assert ja_new == ja_old
 
 
-def test_moved_word_gets_a_new_id():
+def _id_sets(document):
+    return {text: set(ids) for text, ids in _by_text(document).items()}
+
+
+def test_moved_word_keeps_its_id():
     parent, child = _carried("alpha beta gamma", "beta gamma alpha")
-    assert _by_text(child)["beta"] == _by_text(parent)["beta"]
-    assert _by_text(child)["alpha"] != _by_text(parent)["alpha"]
+    assert _id_sets(child) == _id_sets(parent)
+
+
+def test_moved_paragraph_keeps_word_ids():
+    parent, child = _carried(
+        "Absatz eins hier.\nAbsatz zwei dort.\nAbsatz drei ende.",
+        "Absatz drei ende.\nAbsatz eins hier.\nAbsatz zwei dort.",
+    )
+    assert _id_sets(child) == _id_sets(parent)
+    assert {n["text_node_id"] for n in child["nodes"]} == {
+        n["text_node_id"] for n in parent["nodes"]
+    }
+
+
+def test_typed_copy_does_not_reuse_moved_ids():
+    parent, child = _carried("Absatz eins.\nAbsatz zwei.", "Absatz eins.\nAbsatz zwei.\nAbsatz eins.")
+    old, new = _by_text(parent), _by_text(child)
+    assert new["zwei."] == old["zwei."]
+    assert new["Absatz"][:2] == old["Absatz"]
+    assert new["eins."][:1] == old["eins."]
+    assert new["Absatz"][2] not in old["Absatz"]
+    assert new["eins."][1] not in old["eins."]
 
 
 def test_split_line_keeps_ids_on_both_sides():

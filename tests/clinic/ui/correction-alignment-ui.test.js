@@ -126,6 +126,35 @@ describe('correction alignment ui', () => {
         expect(align.segments.value.find((s) => s.text.includes('heutx')).aligned).toBe(false);
     });
 
+    it('keeps anchors when a passage is moved and refuses seek on typed text', async () => {
+        const body = 'Eins hier.\nZwei dort.\nDrei ende.';
+        const editor = mockEditor(body);
+        const { align, seek } = await make(happy({
+            ['GET ' + base + '/correction']: ok({
+                dictation_id: D, text_revision_id: REV, text: body, links: wordLinks(body), markers: [],
+            }),
+        }), editor);
+        await align.refresh();
+        const moved = 'Drei ende.\nEins hier.\nZwei dort.';
+        editor.text.value = moved;
+        for (const word of ['Eins', 'hier.', 'Zwei', 'dort.', 'Drei', 'ende.']) {
+            const seg = align.segments.value.find((s) => s.text === word);
+            expect(seg).toMatchObject({ aligned: true, text: word });
+        }
+        align.setSelection(moved.indexOf('Drei'), moved.indexOf('Drei') + 1);
+        expect(align.seekToSelection().ok).toBe(true);
+        expect(seek).toHaveBeenCalled();
+        const dreiMs = wordLinks(body).find((link) => body.slice(link.text_start, link.text_end) === 'Drei').audio_start_ms;
+        expect(seek).toHaveBeenCalledWith(dreiMs / 1000);
+
+        editor.text.value = 'Neu ' + moved;
+        const typed = align.segments.value.find((s) => s.text.includes('Neu'));
+        expect(typed).toMatchObject({ aligned: false, flagged: true });
+        align.setSelection(0, 2);
+        expect(align.seekToSelection()).toMatchObject({ ok: false, code: 'unaligned' });
+        expect(align.segments.value.find((s) => s.text === 'Drei')).toMatchObject({ aligned: true, start: 4 });
+    });
+
     it('marks anchors unavailable when the audio or text revision moved on', async () => {
         const editor = mockEditor();
         const { align } = await make(happy(), editor);

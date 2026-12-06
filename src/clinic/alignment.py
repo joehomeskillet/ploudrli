@@ -260,7 +260,9 @@ def validate_items(document: dict, items, audio_duration_ms: int) -> list:
             raise AlignmentInvalid("unknown word_id")
     if len(items) != len(words):
         raise AlignmentInvalid("a word token has no item")
-    previous_end = 0
+    # Interval overlap only (PAR-COR-002): after a text move, reading order can
+    # diverge from speaking order; backwards times stay valid when spans do not overlap.
+    seen_intervals: list[tuple[int, int]] = []
     for item, (word_id, node_id, index, text) in zip(items, words):
         if item["word_id"] != word_id:
             raise AlignmentInvalid("items are not in document order")
@@ -278,9 +280,10 @@ def validate_items(document: dict, items, audio_duration_ms: int) -> list:
                 raise AlignmentInvalid("times are outside 0 <= start < end <= duration")
             if reason is not None:
                 raise AlignmentInvalid("a valid item has no reason_code")
-            if start < previous_end:
-                raise AlignmentInvalid("valid items overlap")
-            previous_end = end
+            for other_start, other_end in seen_intervals:
+                if start < other_end and end > other_start:
+                    raise AlignmentInvalid("valid items overlap")
+            seen_intervals.append((start, end))
         elif item["state"] in ITEM_STATES:
             if start is not None or end is not None:
                 raise AlignmentInvalid("a non-valid item has no times")

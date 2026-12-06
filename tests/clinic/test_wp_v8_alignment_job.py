@@ -199,6 +199,22 @@ def test_typed_insertion_leaves_only_inserted_words_unaligned(env):
                       "sind": "valid", "bereit.": "valid"}
 
 
+def test_moved_paragraph_keeps_word_times(env):
+    body = "Eins hier.\nZwei dort.\nDrei ende."
+    user, dictation, audio, rev1 = _scene(body)
+    seed = _seed(dictation, audio, rev1)
+    add_human_revision(dictation, rev1, "Drei ende.\nEins hier.\nZwei dort.", user.id)
+    row = _run(_request(user, dictation))
+    assert row.state == "succeeded" and row.operation_state == "succeeded"
+    old = _by_text(seed)
+    new = _by_text(row)
+    for word in ("Eins", "hier.", "Zwei", "dort.", "Drei", "ende."):
+        assert new[word]["state"] == "valid"
+        assert (new[word]["start_ms"], new[word]["end_ms"]) == (
+            old[word]["start_ms"], old[word]["end_ms"]
+        )
+
+
 def test_audio_cut_marks_later_words_stale(env):
     user, dictation, audio, rev1 = _scene()
     _seed(dictation, audio, rev1)

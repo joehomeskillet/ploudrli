@@ -129,19 +129,41 @@ def _flatten(document: dict):
 
 
 def carry(parent_document: dict, body: str, revision_id: str) -> dict:
-    """Tokenize ``body``; tokens in diff-equal blocks keep the parent token id."""
+    """Tokenize ``body``; unchanged tokens keep the parent token id, including moves.
+
+    Contiguous equal blocks from the order-preserving diff keep their ids first.
+    Remaining new tokens then reuse unused parent tokens with the same
+    ``(kind, text)`` in parent order (PAR-COR-002 / W10: moved words keep times;
+    purely typed tokens get fresh ids and no audio carry-over).
+    """
     document = tokenize(body, revision_id)
     prefix = _id_prefix(revision_id)
     old_seq, old_refs = _flatten(parent_document)
-    new_seq, new_refs = _flatten(document)
+    new_seq, _new_refs = _flatten(document)
     matcher = difflib.SequenceMatcher(None, old_seq, new_seq, autojunk=False)
     carried = {}  # new flat index -> (parent node index, parent token id)
+    used_old = set()
     for tag, i1, _i2, j1, j2 in matcher.get_opcodes():
         if tag != "equal":
             continue
         for k in range(j2 - j1):
-            if old_refs[i1 + k] is not None:
-                carried[j1 + k] = old_refs[i1 + k]
+            old_i = i1 + k
+            if old_refs[old_i] is not None:
+                carried[j1 + k] = old_refs[old_i]
+                used_old.add(old_i)
+
+    # Moved equal tokens: match leftover new slots to unused parent tokens by content.
+    unused: dict[tuple, list] = {}
+    for old_i, item in enumerate(old_seq):
+        if old_i in used_old or old_refs[old_i] is None or item == _BREAK:
+            continue
+        unused.setdefault(item, []).append(old_refs[old_i])
+    for new_i, item in enumerate(new_seq):
+        if new_i in carried or item == _BREAK:
+            continue
+        bucket = unused.get(item)
+        if bucket:
+            carried[new_i] = bucket.pop(0)
 
     used = {ref[1] for ref in carried.values()}
     node_used = set()
