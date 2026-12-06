@@ -53,6 +53,8 @@
  * SOFTWARE.
  */
 
+import { vTip } from './correction-toolbar-ui.js';
+
 export const MARKDOWN_TOOLS = Object.freeze([
     Object.freeze([
         { kind: 'h1', label: 'Überschrift 1', icon: 'heading-1' },
@@ -401,3 +403,84 @@ export function moveToolbarFocus(event) {
     if (event.key === 'End') next = buttons.length - 1;
     buttons[next].focus();
 }
+
+/**
+ * Kinds that the template renderers of the clinic understand (checkTemplate and TemplatePreview in
+ * admin-recording-templates.js, document_markdown.TEMPLATE on the server, the summary instructions):
+ * headings 1-3, bold, italic, bullet and numbered lists, quote. Strike, check list and rule are not
+ * accepted or not shown there, so those fields pass this list as `tools`.
+ */
+export const TEMPLATE_TOOLS = Object.freeze(['h1', 'h2', 'h3', 'bold', 'italic', 'bullet', 'number', 'quote', 'undo', 'redo']);
+
+// vTip draws into the DOM; a renderer without a document (unit tests) keeps the aria-label only.
+const tip = { mounted: (el, binding) => { if (el.ownerDocument) vTip.mounted(el, binding); }, updated: vTip.updated };
+
+/**
+ * The one Markdown editor: icon toolbar, text field, shortcuts and undo-capable writing.
+ * v-model is the text. The label stays outside (for = id). Test ids: `<testid>-editor`, `-toolbar`,
+ * `-format-<kind>`, and `-textarea` (or `areaTestid` for the text field). `tools` limits the kinds shown.
+ */
+export const MarkdownEditor = {
+    name: 'ClinicMarkdownEditor',
+    components: { MarkdownIcon },
+    directives: { tip },
+    props: {
+        modelValue: { type: String, default: '' },
+        id: { type: String, required: true },
+        rows: { type: Number, default: 14 },
+        disabled: Boolean,
+        required: Boolean,
+        autofocus: Boolean,
+        maxlength: { type: Number, default: 0 },
+        describedby: { type: String, default: '' },
+        invalid: Boolean,
+        testid: { type: String, default: 'markdown' },
+        areaTestid: { type: String, default: '' },
+        tools: { type: Array, default: null },
+    },
+    emits: ['update:modelValue'],
+    setup(props, { emit }) {
+        const { ref, computed } = globalThis.Vue;
+        const area = ref(null);
+        const groups = computed(() => MARKDOWN_TOOLS
+            .map((group) => group.filter((tool) => !props.tools || props.tools.includes(tool.kind)))
+            .filter((group) => group.length));
+        const allowed = (kind) => groups.value.some((group) => group.some((tool) => tool.kind === kind));
+
+        // Toolbar action at the selection or caret; the selection stays on the formatted text.
+        // Undo and redo use the browser's own history of the field, so typing and formatting share one history.
+        function applyFormat(kind) {
+            const el = area.value;
+            if (props.disabled || !allowed(kind) || !el || typeof el.setRangeText !== 'function') return;
+            el.focus();
+            if (kind === 'undo' || kind === 'redo') el.ownerDocument?.execCommand?.(kind);
+            else writeEditorText(el, applyMarkdownFormat(el.value, el.selectionStart, el.selectionEnd, kind));
+            if (props.modelValue !== el.value) emit('update:modelValue', el.value);
+        }
+
+        function onKeydown(event) {
+            // Recorder bindings are Alt+Shift (key_bindings.DEFAULTS); these Strg/Cmd chords are not among them.
+            const kind = markdownShortcut(event);
+            if (!kind || props.disabled || !allowed(kind)) return;
+            event.preventDefault();
+            applyFormat(kind);
+        }
+
+        return { area, groups, applyFormat, onKeydown, moveToolbarFocus, onInput: (event) => emit('update:modelValue', event.target.value) };
+    },
+    template: `
+<div class="md-editor" :data-testid="testid + '-editor'">
+  <div class="md-toolbar" role="toolbar" aria-label="Text formatieren" :aria-controls="id" :data-testid="testid + '-toolbar'"
+       @keydown="moveToolbarFocus">
+    <div v-for="(group, index) in groups" :key="index" class="toolbar-group">
+      <span v-for="tool in group" :key="tool.kind" class="tool-wrap" v-tip="{ label: tool.label, keys: tool.keys }">
+        <button type="button" class="md-tool" :aria-label="tool.label" :aria-keyshortcuts="tool.aria || null"
+                :data-testid="testid + '-format-' + tool.kind" :disabled="disabled" @mousedown.prevent @click="applyFormat(tool.kind)"><MarkdownIcon :name="tool.icon" /></button>
+      </span>
+    </div>
+  </div>
+  <textarea :id="id" ref="area" :autofocus="autofocus" :value="modelValue" @input="onInput" @keydown="onKeydown" :rows="rows" spellcheck="true"
+            class="w-full font-mono" :data-testid="areaTestid || testid + '-textarea'" :disabled="disabled" :required="required || undefined"
+            :maxlength="maxlength || undefined" :aria-describedby="describedby || undefined" :aria-invalid="invalid ? 'true' : undefined"></textarea>
+</div>`,
+};

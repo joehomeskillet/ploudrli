@@ -17,9 +17,8 @@
  */
 
 import { confirmDialog } from '../modules/utils/dialogs.js';
-import { vTip } from './correction-toolbar-ui.js';
 import { SummaryText } from './dictation-summary-ui.js';
-import { MARKDOWN_TOOLS, MarkdownIcon, applyMarkdownFormat, markdownShortcut, moveToolbarFocus, writeEditorText } from './markdown-toolbar-ui.js';
+import { MarkdownEditor, applyMarkdownFormat } from './markdown-toolbar-ui.js';
 import { RECORDING_TYPES } from './recordings-ui.js';
 import { OpenCloudSaveDialog } from './opencloud-save-dialog.js';
 
@@ -141,13 +140,9 @@ export function applyDocumentFormat(text, start, end, kind) {
     return applyLines(value, from, to, kind);
 }
 
-// vTip draws into the DOM; a renderer without a document (unit tests) keeps the aria-label only.
-const tip = { mounted: (el, binding) => { if (el.ownerDocument) vTip.mounted(el, binding); }, updated: vTip.updated };
-
 export const DictationDocument = {
     name: 'ClinicDictationDocument',
-    components: { SummaryText, OpenCloudSaveDialog, MarkdownIcon },
-    directives: { tip },
+    components: { SummaryText, OpenCloudSaveDialog, MarkdownEditor },
     props: {
         client: { type: Object, required: true },
         dictationId: { type: String, required: true },
@@ -179,8 +174,7 @@ export const DictationDocument = {
         const doc = computed(() => data.value?.document || null);
         const cloudDialog = ref(null);
         const cloudReady = ref(false);
-        const editor = ref(null);
-        const editDialog = ref(null);
+                const editDialog = ref(null);
         async function openCloud(button) {
             if (data.value?.may_export === false) return;
             cloudReady.value = true;
@@ -316,25 +310,6 @@ export const DictationDocument = {
                 'text/markdown;charset=utf-8');
         }
 
-        // Toolbar action at the selection or caret of the text field; the selection stays on the formatted text.
-        // Undo and redo use the browser's own history of the field, so typing and formatting share one history.
-        function applyFormat(kind) {
-            const area = editor.value;
-            if (!area || typeof area.setRangeText !== 'function') return;
-            area.focus();
-            if (kind === 'undo' || kind === 'redo') area.ownerDocument?.execCommand?.(kind);
-            else writeEditorText(area, applyDocumentFormat(area.value, area.selectionStart, area.selectionEnd, kind));
-            if (draft.value !== area.value) draft.value = area.value;
-        }
-
-        function onEditorKeydown(event) {
-            // Recorder bindings are Alt+Shift (key_bindings.DEFAULTS); these Strg/Cmd chords are not among them.
-            const kind = markdownShortcut(event);
-            if (!kind) return;
-            event.preventDefault();
-            applyFormat(kind);
-        }
-
         onMounted(() => {
             window.addEventListener('beforeunload', onUnload);
             load();
@@ -346,8 +321,8 @@ export const DictationDocument = {
             emit('dirty', false);
         });
         return { data, doc, status, loading, loadError, busy, editing, editDialog, draft, actionError, conflict, notice, label, title,
-            headings, dirty, wordHref, basis, cloudDialog, cloudReady, cloudFilename, editor, openCloud, load, edit, cancel, save, reload, generate, downloadMarkdown,
-            applyFormat, onEditorKeydown, moveToolbarFocus, MARKDOWN_TOOLS, confirmLeave, pending, NO_PATIENT_DATA, LOCAL_AI, isNote: computed(() => props.recordingType === 'notiz') };
+            headings, dirty, wordHref, basis, cloudDialog, cloudReady, cloudFilename, openCloud, load, edit, cancel, save, reload, generate, downloadMarkdown,
+            confirmLeave, pending, NO_PATIENT_DATA, LOCAL_AI, isNote: computed(() => props.recordingType === 'notiz') };
     },
     template: `
 <section class="panel clinic-document space-y-3" data-testid="dictation-document" aria-labelledby="cdoc-title">
@@ -369,19 +344,7 @@ export const DictationDocument = {
       <div class="grid gap-4 lg:grid-cols-2 md-workspace">
         <div class="space-y-2 min-w-0">
           <label for="cdoc-markdown" class="font-semibold">Text des Dokuments</label>
-          <div class="md-editor" data-testid="document-editor">
-            <div class="md-toolbar" role="toolbar" aria-label="Text formatieren" aria-controls="cdoc-markdown" data-testid="document-toolbar"
-                 @keydown="moveToolbarFocus">
-              <div v-for="(group, index) in MARKDOWN_TOOLS" :key="index" class="toolbar-group">
-                <span v-for="tool in group" :key="tool.kind" class="tool-wrap" v-tip="{ label: tool.label, keys: tool.keys }">
-                  <button type="button" class="md-tool" :aria-label="tool.label" :aria-keyshortcuts="tool.aria || null"
-                          :data-testid="'document-format-' + tool.kind" :disabled="busy" @mousedown.prevent @click="applyFormat(tool.kind)"><MarkdownIcon :name="tool.icon" /></button>
-                </span>
-              </div>
-            </div>
-            <textarea id="cdoc-markdown" ref="editor" autofocus :value="draft" @input="draft = $event.target.value" @keydown="onEditorKeydown" rows="14" spellcheck="true"
-                      class="w-full font-mono" data-testid="document-textarea"></textarea>
-          </div>
+          <markdown-editor id="cdoc-markdown" v-model="draft" testid="document" :rows="14" :disabled="busy" autofocus></markdown-editor>
         </div>
         <div class="space-y-2 min-w-0" aria-labelledby="cdoc-preview-title" role="region">
           <p id="cdoc-preview-title" class="font-semibold">Vorschau</p>

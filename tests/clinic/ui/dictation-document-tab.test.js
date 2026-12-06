@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     DictationDocument, applyDocumentFormat, documentFileName, saveTextFile, templateHeadings,
 } from '../../../static/js/clinic/document-ui.js';
+import { MarkdownEditor } from '../../../static/js/clinic/markdown-toolbar-ui.js';
 
 const read = (path) => readFileSync(new URL('../../../' + path, import.meta.url), 'utf8');
 const Vue = runInNewContext(read('static/vendor/js/vue.global.js') + '\nVue', { console });
@@ -353,7 +354,9 @@ describe('cards instead of tabs', () => {
             expect(textOf(root)).not.toContain('Die Knöpfe setzen');
             expect(findAll(root, (item) => item.props.id === 'cdoc-help')).toEqual([]);
             expect(byTestId('document-textarea').props['aria-describedby']).toBeUndefined();
-            expect(DictationDocument.template).toContain('v-tip="{ label: tool.label, keys: tool.keys }"');
+            // The toolbar lives in the shared MarkdownEditor since the owner order of 2026-12-06; the tooltip binding moved with it.
+            expect(DictationDocument.template).toContain('<markdown-editor id="cdoc-markdown"');
+            expect(MarkdownEditor.template).toContain('v-tip="{ label: tool.label, keys: tool.keys }"');
         } finally {
             app.unmount();
         }
