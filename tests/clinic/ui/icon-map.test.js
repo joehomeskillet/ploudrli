@@ -31,11 +31,9 @@ const indirect = {
     'admin-list.js': ['icon'],
     'opencloud-save-dialog.js': ['markGlyph', 'kindIcon(s.targetKind)', "s.here ? 'folder' : kindIcon(item.kind)"],
     '_queue.html': ['item.view.mark.icon'],
-    'asr-editor-pane.html': ['item.icon'],
 };
 const marks = {
     'account.html': ['fa-github'],
-    'system-audio-help-modal.html': ['fa-apple', 'fa-windows', 'fa-linux'],
     'recording-sheets.html': ['fa-history'], // Legacy metadata identifier, not a rendered class.
     'classic.css': ['fa-exclamation-circle', 'fa-star', 'fa-inbox'], // Legacy row selectors.
     'focus.css': ['fa-calendar-alt', 'fa-users'], // Legacy row selectors.
@@ -46,7 +44,6 @@ const diagrams = {
 };
 const additionalSources = [
     'static/js/modules/utils/queue-view.js',
-    'static/js/modules/asr-editor/pane.js',
 ];
 
 function literalChoices(binding) {

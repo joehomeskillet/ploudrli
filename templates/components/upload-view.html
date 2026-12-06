@@ -315,7 +315,7 @@
                     <i class="clinic-icon-warning" data-clinic-icon="information" aria-hidden="true"></i>
                     <span>
                         ${ t('recording.tabAudioHintPrefix') } <span v-text="platformInfo.os"></span> ${ t('recording.tabAudioHintSuffix') } <strong>${ t('recording.tabAudioBold') }</strong> ${ t('recording.tabAudioHintDash') }
-                        <button @click="showSystemAudioHelp = true" class="underline" style="color: var(--text-accent);">${ t('recording.howToEnableFullSystemAudio') }</button>.
+                        ${ t('recording.howToEnableFullSystemAudio') }.
                     </span>
                 </div>
 
@@ -420,7 +420,6 @@
                                    class="text-[10px] mt-1" style="color: var(--text-muted);">
                                     <i class="clinic-icon-warning" data-clinic-icon="information" aria-hidden="true"></i>
                                     ${ t('recording.linuxMonitorHintPrefix') } <code style="background: var(--bg-secondary); padding: 0 2px; border-radius: 2px;">pactl</code> ${ t('recording.linuxMonitorHintSuffix') }
-                                    <button @click.prevent="showSystemAudioHelp = true" class="underline" style="color: var(--text-accent);">${ t('recording.openGuide') }</button>
                                 </p>
                             </div>
                         </template>
@@ -455,9 +454,6 @@
                 <div v-if="!canRecordSystemAudio" class="text-[10px] text-amber-600 dark:text-amber-400 mt-2">
                     <i class="mr-1" data-clinic-icon="warning" aria-hidden="true"></i>
                     ${ t('recording.systemAudioNotSupported') }
-                    <button @click="showSystemAudioHelp = true" class="ml-1 text-blue-500 hover:text-blue-600 underline">
-                        <span v-text="t('buttons.help')"></span>
-                    </button>
                 </div>
             </div>
 
