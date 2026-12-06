@@ -22,6 +22,7 @@ function registry() {
 const indirect = {
     'compose-correction.js': ['name'],
     'compose-live.js': ['LIVE_ICON_KEYS[a.id]'],
+    'compose-output.js': ['t.icon'],
     'compose-recording.js': ['purposeIcons[type.id]', 'icons.pause', 'icons.resume', 'icons.stop'],
     'compose-recordings.js': ['r.typeIcon', 'r.processingIcon'],
     'compose-worklist.js': ['c.sortMark(col.key)'],

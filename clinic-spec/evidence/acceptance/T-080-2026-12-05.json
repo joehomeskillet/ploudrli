@@ -1,0 +1,52 @@
+{
+  "run_id": "ACC-T-080-20261205T182315Z",
+  "test_id": "T-080",
+  "requirement_ids": [
+    "R-054"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "2bab1eca393f032cf669997b01f6d1243fcc5976",
+  "build_hash": {
+    "git_tree": "ebf71f62b0be95fb945e5cd1b2e583b536bbdec0",
+    "stylesheet_sha256": "a2c295bec515a973d0caa0824252df6a8e79b4463af2b60d0720dee5210b2559"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/test_acc_04_session_security.py": "295243139c16f0e0a7f50a979c574a7623f3cadb8ef3d0b089bd65904fd76554",
+    "tests/clinic/test_session_hardening.py": "2a1703afad19e3da13acbae4fb82dd51ddac9730220af67143bbe039ce224796"
+  },
+  "expected": "Gemeinsamer Kontolock/Backpressure; keine Benutzerexistenzoffenbarung; ungeprüfter Proxyheader wirkungslos.",
+  "actual": "Softwareteil bestanden, Laborlücke: Kein Lauf hinter dem echten Reverse-Proxy und nicht mit PostgreSQL; verschiedene IPs sind Loopback-Adressen.",
+  "lab_gap": "Kein Lauf hinter dem echten Reverse-Proxy und nicht mit PostgreSQL; verschiedene IPs sind Loopback-Adressen.",
+  "command": "venv/bin/python -m pytest tests/clinic/test_acc_04_session_security.py::test_t_080_shared_lock_across_processes_and_ips_without_enumeration_or_spoofing tests/clinic/test_session_hardening.py::test_forwarded_for_requires_a_trusted_peer -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "2 passed in 16.43s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_acc_04_session_security::test_t_080_shared_lock_across_processes_and_ips_without_enumeration_or_spoofing",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_session_hardening::test_forwarded_for_requires_a_trusted_peer",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "91f17892f2b76d89387633b53a41f810200f0e704bae787b9a37e2e91f3783d7",
+    "junit_sha256": "0bf6cdc2173f9cf64bbb208e9adef394b5df13c07058dde978bada8025501093"
+  },
+  "started_utc": "2026-12-05T18:23:15.420988+00:00",
+  "finished_utc": "2026-12-05T18:23:36.176754+00:00",
+  "scope": "T-080 only, as far as the listed pytest nodes exercise it."
+}

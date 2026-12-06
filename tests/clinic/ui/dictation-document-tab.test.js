@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     DictationDocument, applyDocumentFormat, documentFileName, saveTextFile, templateHeadings,
 } from '../../../static/js/clinic/document-ui.js';
+import { MarkdownEditor } from '../../../static/js/clinic/markdown-toolbar-ui.js';
 
 const read = (path) => readFileSync(new URL('../../../' + path, import.meta.url), 'utf8');
 const Vue = runInNewContext(read('static/vendor/js/vue.global.js') + '\nVue', { console });
@@ -98,7 +99,9 @@ describe('Dokument tab content', () => {
             expect(findAll(view, (item) => item.tag === 'strong').map(textOf)).toEqual(['fett']);
             expect(findAll(view, (item) => item.tag === 'h3').map(textOf)).toEqual(['Befund']);
             expect(byTestId('document-word').props.href).toBe('/api/clinic/v1/dictations/d-1/document/doc-7/docx');
-            expect(textOf(byTestId('document-word'))).toBe('Word herunterladen');
+            expect(textOf(byTestId('document-word'))).toContain('Word herunterladen');
+            expect(byTestId('document-onenote').props.href).toBe('/api/clinic/v1/dictations/d-1/document/doc-7/mht');
+            expect(textOf(byTestId('document-onenote'))).toContain('OneNote (.mht)');
             expect(textOf(byTestId('document-basis'))).toContain('Vorlage Version 2');
             expect(client.request.mock.calls).toEqual([['/dictations/d-1/document']]);
         } finally {
@@ -353,7 +356,9 @@ describe('cards instead of tabs', () => {
             expect(textOf(root)).not.toContain('Die Knöpfe setzen');
             expect(findAll(root, (item) => item.props.id === 'cdoc-help')).toEqual([]);
             expect(byTestId('document-textarea').props['aria-describedby']).toBeUndefined();
-            expect(DictationDocument.template).toContain('v-tip="{ label: tool.label, keys: tool.keys }"');
+            // The toolbar lives in the shared MarkdownEditor since the owner order of 2026-12-06; the tooltip binding moved with it.
+            expect(DictationDocument.template).toContain('<markdown-editor id="cdoc-markdown"');
+            expect(MarkdownEditor.template).toContain('v-tip="{ label: tool.label, keys: tool.keys }"');
         } finally {
             app.unmount();
         }

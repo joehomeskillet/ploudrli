@@ -1,34 +1,37 @@
 [
   {
-    "format": "md",
-    "name": "Ploudrli-adc68dd8f7.md",
-    "target": [
-      "Klinik",
-      "Faelle",
-      "00142",
-      "Verlauf",
-      "Berichte"
-    ],
-    "sha256": "24596004fef45db10e0f6bf1ba6438f43f4b3256135f5f76998891555b2c8546",
-    "bytes": 88,
-    "sha256_agrees_with_saved_operation": true,
-    "same_remote_id": true,
-    "same_local_document_version": true,
+    "at": "2026-12-05T18:17:12.010864+00:00",
+    "staging": "https://speakr.joelduss.xyz",
+    "upstream": "staged",
+    "account": "p-sozialarbeit",
+    "local_user": 37,
+    "did": "f115e8b9-9b1d-4868-b9c1-bfbdc219465c",
     "source_fid": "00004201",
-    "http": 200
-  },
-  {
-    "format": "docx",
-    "name": "Ploudrli-b84ee157b6.docx",
-    "target": [
-      "Test p-sozialarbeit"
-    ],
-    "sha256": "60923b7854aad4ac0e9a72685c02c3299f8055067e43cd502f4184a24aff7075",
-    "bytes": 36854,
-    "sha256_agrees_with_saved_operation": true,
-    "same_remote_id": true,
-    "same_local_document_version": true,
-    "source_fid": "00004201",
-    "http": 200
+    "run": "ns21-staging-export/run-ac7076458e",
+    "status": "ok",
+    "files": [
+      {
+        "format": "md",
+        "name": "Ploudrli-ac7076458e.md",
+        "target": [
+          "Klinik",
+          "Faelle",
+          "00142",
+          "Verlauf",
+          "Berichte"
+        ],
+        "http": 201,
+        "fid_readback": true
+      },
+      {
+        "format": "docx",
+        "name": "Ploudrli-ac7076458e.docx",
+        "target": [
+          "Test p-sozialarbeit"
+        ],
+        "http": 201,
+        "name_readback": true
+      }
+    ]
   }
 ]

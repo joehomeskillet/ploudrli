@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0",
   "sourceRevision": "f943a2a85269fc877cda3d261aa0aa392f357a33",
-  "status": "Entwurfsvertrag; kein Nachweis einer implementierten Migration",
+  "status": "Teilweise implementiert; AWP-08 Regressionsbelege in evidence/AWP-08.md; --phase implementation noch nicht vollständig",
   "groups": [
     {
       "id": "people",
@@ -207,8 +207,8 @@
           "evidence": "evidence/AWP-04.md"
         },
         "empty": {
-          "status": "not_run",
-          "evidence": null
+          "status": "passed",
+          "evidence": "evidence/AWP-08.md"
         },
         "no-results": {
           "status": "not_run",
@@ -334,9 +334,8 @@
           "evidenceTask": "Recovery-Code nur einmal im berechtigten Kontext anzeigen, ausblenden und weder in Mockupdauerdaten noch Logs übernehmen."
         },
         "grants-clean": {
-          "status": "not_run",
-          "evidence": null,
-          "evidenceTask": "Einzelner Fachrechte-Grant bzw. vorhandene Poolausnahme — Bestätigten Ausgangsstand anzeigen; kein vorgetäuschter Speicherbedarf."
+          "status": "passed",
+          "evidence": "evidence/AWP-08.md"
         },
         "grants-dirty": {
           "status": "not_run",
@@ -354,9 +353,8 @@
           "evidenceTask": "Einzelner Fachrechte-Grant bzw. vorhandene Poolausnahme — Ausstehenden Request anzeigen und Doppelauslösung innerhalb dieser Operation verhindern."
         },
         "grants-saved": {
-          "status": "not_run",
-          "evidence": null,
-          "evidenceTask": "Einzelner Fachrechte-Grant bzw. vorhandene Poolausnahme — Erfolg erst nach bestätigter Antwort anzeigen; nur die betreffende Speichergrenze aktualisieren."
+          "status": "passed",
+          "evidence": "evidence/AWP-08.md"
         },
         "grants-save-error": {
           "status": "not_run",
@@ -384,9 +382,8 @@
           "evidenceTask": "Fachrecht explizit entziehen — Explizite Auslösung, laufende Operation und Schutz vor doppelter Auslösung prüfen."
         },
         "grant-revoke-confirmed": {
-          "status": "not_run",
-          "evidence": null,
-          "evidenceTask": "Fachrecht explizit entziehen — Erst die bestätigte Serverwirkung benennen; keine weitergehende Wirkung aus einer Annahme oder Vormerkung ableiten."
+          "status": "passed",
+          "evidence": "evidence/AWP-08.md"
         },
         "grant-revoke-error": {
           "status": "not_run",
@@ -3692,16 +3689,16 @@
       "saveBoundary": "Bezeichnung (PATCH Gerät), Zuordnung (PUT assignments) und Vorgabe (POST Profil mit PATCH Gerät beziehungsweise PUT Profil mit expected_revision) je getrennt nach Rückfrage. Kein Geräteauftrag und keine Übertragung aus dieser Oberfläche.",
       "stateCoverage": {
         "loading": {
-          "status": "not_run",
-          "evidence": null
+          "status": "passed",
+          "evidence": "evidence/AWP-08.md"
         },
         "load-error": {
           "status": "not_run",
           "evidence": null
         },
         "access-denied": {
-          "status": "not_run",
-          "evidence": null
+          "status": "passed",
+          "evidence": "evidence/AWP-08.md"
         },
         "read-only": {
           "status": "not_run",
@@ -3716,25 +3713,24 @@
           "evidence": null
         },
         "data": {
-          "status": "not_run",
-          "evidence": null
+          "status": "passed",
+          "evidence": "evidence/AWP-08.md"
         },
         "empty": {
-          "status": "not_run",
-          "evidence": null
+          "status": "passed",
+          "evidence": "evidence/AWP-08.md"
         },
         "no-results": {
-          "status": "not_run",
-          "evidence": null
+          "status": "passed",
+          "evidence": "evidence/AWP-08.md"
         },
         "busy": {
           "status": "not_run",
           "evidence": null
         },
         "device-label-clean": {
-          "status": "not_run",
-          "evidence": null,
-          "evidenceTask": "Bezeichnung eines Geräts ändern — Bestätigten Ausgangsstand anzeigen; kein vorgetäuschter Speicherbedarf."
+          "status": "passed",
+          "evidence": "evidence/AWP-08.md"
         },
         "device-label-dirty": {
           "status": "not_run",
@@ -3772,9 +3768,8 @@
           "evidenceTask": "Zuordnung eines Geräts speichern — Bestätigten Ausgangsstand anzeigen; kein vorgetäuschter Speicherbedarf."
         },
         "device-assignment-dirty": {
-          "status": "not_run",
-          "evidence": null,
-          "evidenceTask": "Zuordnung eines Geräts speichern — Geänderten Entwurf und seine Speichergrenze anzeigen."
+          "status": "passed",
+          "evidence": "evidence/AWP-08.md"
         },
         "device-assignment-invalid": {
           "status": "not_run",
@@ -3787,9 +3782,8 @@
           "evidenceTask": "Zuordnung eines Geräts speichern — Ausstehenden Request anzeigen und Doppelauslösung verhindern."
         },
         "device-assignment-saved": {
-          "status": "not_run",
-          "evidence": null,
-          "evidenceTask": "Zuordnung eines Geräts speichern — Erfolg erst nach bestätigter Antwort anzeigen."
+          "status": "passed",
+          "evidence": "evidence/AWP-08.md"
         },
         "device-assignment-save-error": {
           "status": "not_run",
@@ -3842,7 +3836,7 @@
           "evidenceTask": "Vorgabe eines Geräts speichern — Vorhandene expected_revision erhalten; veralteten Stand nicht überschreiben."
         }
       },
-      "implementationStatus": "planned",
+      "implementationStatus": "implemented",
       "featureInventory": [
         "Geräteliste mit Suche und Filter «Nur Abweichungen»",
         "Soll/Ist-Stand und Übertragungsstand je Gerät",

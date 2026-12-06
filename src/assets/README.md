@@ -1,5 +1,29 @@
 # Bundled assets
 
+## asr_warmup_v1.wav
+
+A fixed 1.5 second synthetic A4 tone (16 kHz mono PCM) used to keep the local
+Speaches ASR model loaded after a restart. See `src/clinic/asr_warmup.py`.
+It carries no speech and no licensing question; regenerate with:
+
+```bash
+venv/bin/python -c "
+import math, struct, wave
+from pathlib import Path
+path = Path('src/assets/asr_warmup_v1.wav')
+rate, dur, freq = 16000, 1.5, 440.0
+n = int(rate * dur)
+with wave.open(str(path), 'wb') as w:
+    w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate)
+    frames = bytearray()
+    for i in range(n):
+        t = i / rate
+        fade = min(1.0, t / 0.05, (dur - t) / 0.05)
+        frames += struct.pack('<h', int(12000 * fade * math.sin(2 * math.pi * freq * t)))
+    w.writeframes(frames)
+"
+```
+
 ## voice_canary_v1.wav
 
 A fixed 12 second clip used to detect that the transcription backend's voice

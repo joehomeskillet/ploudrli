@@ -241,10 +241,10 @@ def test_combined_filters_reset_and_open_template_step(browser, app_base, role_s
             expect(purposes).to_be_visible()
             expect(purposes.get_by_role("radio")).to_have_count(4)
             for name in (
-                "Sitzung Nur für mich · wird nicht gesendet",
-                "Patientengespräch Nur für mich · wird nicht gesendet",
+                "Sitzung Nur für mich",
+                "Patientengespräch Nur für mich",
                 "Bericht Ans Sekretariat",
-                "Persönliche Notizen Nur für mich · wird nicht gesendet",
+                "Persönliche Notizen Nur für mich",
             ):
                 expect(purposes.get_by_role("radio", name=name, exact=True)).to_be_enabled()
             expect(purposes.get_by_role("radio", name="Bericht Ans Sekretariat", exact=True)).to_be_checked()

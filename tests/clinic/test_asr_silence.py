@@ -12,7 +12,7 @@ import pytest
 
 from src.app import app, db
 from src.clinic import revisions
-from src.clinic.asr_silence import discard_non_speech
+from src.clinic.asr_silence import discard_non_speech, is_silence_artifact
 from src.clinic.models import ClinicDictation, ClinicDictationSummary
 from src.models import ProcessingJob, Recording
 from src.services.job_queue import DICTATION_SUMMARY_JOB
@@ -171,7 +171,8 @@ def test_asr_silence_from_upload(clinic_on, originals, author, monkeypatch, kind
     summary_jobs = ProcessingJob.query.filter_by(job_type=DICTATION_SUMMARY_JOB, recording_id=dictation.recording_id)
     if expected:
         assert head is not None and head.body == expected
-        assert summary_jobs.count() == 1
+        # Pure silence floskels are not summary input, even when speech audio kept the words.
+        assert summary_jobs.count() == (0 if is_silence_artifact(expected) else 1)
     else:
         assert not revisions.history(dictation)
         assert (job.status, job.error_message, job.retry_count) == ('failed', 'no_speech', 0)

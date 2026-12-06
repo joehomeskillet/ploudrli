@@ -1,0 +1,56 @@
+{
+  "run_id": "ACC-X4-024-20261205T183538Z",
+  "test_id": "X4-024",
+  "requirement_ids": [
+    "V4-006",
+    "PAR-COR-002",
+    "PAR-REC-008"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "2bab1eca393f032cf669997b01f6d1243fcc5976",
+  "build_hash": {
+    "git_tree": "ebf71f62b0be95fb945e5cd1b2e583b536bbdec0",
+    "stylesheet_sha256": "a2c295bec515a973d0caa0824252df6a8e79b4463af2b60d0720dee5210b2559"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/browser/test_acc_14_offline_and_live.py": "c0af6adf540c0caf5526378f3552c6503cd89beb2dd0c373c10939dce3858568",
+    "tests/clinic/test_sdict_audio_anchors.py": "8448541242618571e708df5a339f00a361b89de517ef9adf3764cf1abc05617f"
+  },
+  "expected": [
+    "Anker zur korrekten Audiofassung; nichtzugeordneter Text sichtbar, keine UTF-16/Codepoint-Verwechslung."
+  ],
+  "actual": "Softwareteil bestanden, Laborlücke: Produktbefund: nach dem Laden eines .sdict-Bündels sind alle Audioanker weg (roter Probe-Test, untracked). Der committete Test ist grün und belegt Verschieben, Einfügen, UTF-16-Offsets und die sichtbare Kennzeichnung.",
+  "lab_gap": "Produktbefund: nach dem Laden eines .sdict-Bündels sind alle Audioanker weg (roter Probe-Test, untracked). Der committete Test ist grün und belegt Verschieben, Einfügen, UTF-16-Offsets und die sichtbare Kennzeichnung.",
+  "command": "venv/bin/python -m pytest tests/clinic/browser/test_acc_14_offline_and_live.py::test_x4_024_move_insert_and_sdict_round_trip_keep_utf16_anchors tests/clinic/test_sdict_audio_anchors.py::test_x4_024_sdict_reload_keeps_audio_anchors -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "2 passed in 39.98s",
+    "testcases": [
+      {
+        "test": "tests.clinic.browser.test_acc_14_offline_and_live::test_x4_024_move_insert_and_sdict_round_trip_keep_utf16_anchors",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_sdict_audio_anchors::test_x4_024_sdict_reload_keeps_audio_anchors",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "7036a3418db0c1e04f58819aaffdfa957102f50267ebcc9c61d3367509ef7268",
+    "junit_sha256": "921442a453336f02150200df16be6e603b1a154bcda58367eb235df2646526bf"
+  },
+  "started_utc": "2026-12-05T18:35:38.172446+00:00",
+  "finished_utc": "2026-12-05T18:36:24.097141+00:00",
+  "scope": "X4-024 only, as far as the listed pytest nodes exercise it."
+}

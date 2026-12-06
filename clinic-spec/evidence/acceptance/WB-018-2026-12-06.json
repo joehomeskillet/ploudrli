@@ -1,0 +1,48 @@
+{
+  "run_id": "ACC-WB-018-20261206T102002Z",
+  "test_id": "WB-018",
+  "requirement_ids": [
+    "V4-008"
+  ],
+  "status": "passed",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "88286f81b0d90f8bd479e84ae441dabe13339954",
+  "build_hash": {
+    "git_tree": "3aa2fe5c5da47baa999b345d302787e53555785f",
+    "stylesheet_sha256": "16d4c338d911820726c01d653fc822fef52deb38383a7695ecbd2fef8ce5b5e2"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/test_acc_17_supply_chain_training_refusal.py": "0cbcea41497e8f086834db3e8b0d8a2c3d46fb254a4beb2892cee5c41016a1e4"
+  },
+  "expected": [
+    "CAPABILITY_UNAVAILABLE und offenes Gate statt Dummy-success."
+  ],
+  "actual": "Alle 1 Testfälle bestanden.",
+  "lab_gap": null,
+  "command": "venv/bin/python -m pytest tests/clinic/test_acc_17_supply_chain_training_refusal.py::test_wb_018_acoustic_training_is_refused_and_profile_survives_reload -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "1 passed in 1.52s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_acc_17_supply_chain_training_refusal::test_wb_018_acoustic_training_is_refused_and_profile_survives_reload",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "a447b0ef6625e5f28651aff634c1379f233d8e6c96a9490bcd361bc624dc0b5f",
+    "junit_sha256": "40735e42d5af096f3d867c3a40f11a24c76604cca8299a10559831b16a494376"
+  },
+  "started_utc": "2026-12-06T10:20:02.907319+00:00",
+  "finished_utc": "2026-12-06T10:20:08.868143+00:00",
+  "scope": "WB-018 only, as far as the listed pytest nodes exercise it."
+}

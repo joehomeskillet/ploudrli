@@ -7,7 +7,7 @@ import json
 import time
 import logging
 import httpx
-from openai import OpenAI, APITimeoutError, BadRequestError
+from openai import OpenAI, APIStatusError, APITimeoutError, BadRequestError
 
 # Use standard logging instead of current_app.logger for context independence
 logger = logging.getLogger(__name__)
@@ -293,6 +293,43 @@ class LLMNotConfiguredError(ValueError):
     """No text model is configured; the API answers with text_model_not_configured."""
 
 
+def _create_with_busy_backoff(limited_client, completion_args, *, started_at, operation_type):
+    """Call chat.completions.create; on 503+Retry-After wait and retry a few times.
+
+    CLINIC_LLM_MAX_RETRIES still covers other errors via the SDK. Connection
+    refused and 503 without Retry-After fail immediately so the job queue can
+    retry later. The whole cycle stays inside CLINIC_LLM_TIMEOUT_SECONDS.
+    """
+    from src.clinic import llm_limits
+
+    attempts = llm_limits.busy_attempts()
+    deadline = llm_limits.busy_deadline(started_at)
+    last_error = None
+    for attempt in range(1, attempts + 1):
+        try:
+            return limited_client.chat.completions.create(**completion_args)
+        except APIStatusError as error:
+            last_error = error
+            if error.status_code != 503 or attempt >= attempts:
+                raise
+            response = getattr(error, 'response', None)
+            wait = llm_limits.retry_after_seconds(
+                None if response is None else response.headers)
+            if wait is None:
+                raise
+            logger.warning(
+                f"LLM busy (503 Retry-After={wait:.0f}s) on attempt {attempt}/{attempts} "
+                f"for operation={operation_type or 'unspecified'}; waiting before retry"
+            )
+            if not llm_limits.sleep_for_busy(wait, deadline):
+                logger.error(
+                    f"LLM busy retry would exceed CLINIC_LLM_TIMEOUT_SECONDS "
+                    f"(operation={operation_type or 'unspecified'})"
+                )
+                raise
+    raise last_error  # pragma: no cover — loop always returns or raises
+
+
 def call_llm_completion(messages, temperature=0.7, response_format=None, stream=False, max_tokens=None,
                         user_id=None, operation_type=None, model_client=None, model_name=None):
     """
@@ -374,6 +411,11 @@ def call_llm_completion(messages, temperature=0.7, response_format=None, stream=
 
         _add_extra_body(completion_args, TEXT_MODEL_EXTRA_BODY, TEXT_MODEL_EXTRA_BODY_ERROR)
 
+        from src.clinic import llm_limits
+        priority = llm_limits.priority_headers(operation_type)
+        if priority:
+            completion_args['extra_headers'] = priority
+
         # Make the resolved max_tokens visible in logs so users can confirm
         # their token settings actually
         # took effect for a given operation. The "key" used here is
@@ -385,8 +427,12 @@ def call_llm_completion(messages, temperature=0.7, response_format=None, stream=
         )
 
         request_started_at = time.monotonic()
-        from src.clinic.llm_limits import limited
-        response = limited(completion_client).chat.completions.create(**completion_args)
+        response = _create_with_busy_backoff(
+            llm_limits.limited(completion_client),
+            completion_args,
+            started_at=request_started_at,
+            operation_type=operation_type,
+        )
 
         # Track usage for non-streaming calls
         if user_id and operation_type and not stream and response.usage:

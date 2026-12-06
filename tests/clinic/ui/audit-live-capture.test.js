@@ -83,7 +83,7 @@ describe('browser live capture', () => {
         expect(first.protocols).toEqual(['clinic-live-v1', 'token']);
         expect(JSON.parse(first.send.mock.calls[0][0])).toEqual({ client_id: 'key-1', generation: 1, after_sequence: 0 });
         expect(h.c.getState().phase).toBe('live');
-        h.frame(0.1);
+        for (let i = 0; i < 25; i += 1) h.frame(0.1);
         first.receive(event('partial', 1, { text: 'Vorher' }));
         first.receive(event('partial', 1, { text: 'Vorläufig' }));
         first.receive(event('partial', 1, { text: 'Fremd', generation: 2 }));
@@ -98,7 +98,7 @@ describe('browser live capture', () => {
         expect(h.c.getState().session).toMatchObject({ partial: null, checkpoint: 1, phrases: [{ text: 'Testsatz 1', state: 'server_saved' }] });
         const second = await h.ready(1);
         first.receive(event('partial', 1, { text: 'Verspätet' }));
-        h.frame(0.1);
+        for (let i = 0; i < 25; i += 1) h.frame(0.1);
         const stop = h.c.stop();
         expect(h.track.stop).toHaveBeenCalledOnce();
         await vi.waitFor(() => expect(second.send.mock.lastCall[0]).toBe('finish'));
@@ -124,7 +124,8 @@ describe('browser live capture', () => {
         const start = h.c.start();
         const first = await h.ready(0);
         await start;
-        h.frame(0.1);
+        // A real sentence (as in the first test): since NS-01 a single short frame is a remnant the speech gate drops.
+        for (let i = 0; i < 25; i += 1) h.frame(0.1);
         for (let i = 0; i < 33; i += 1) h.frame(0);
         expect(h.c.getState().waitLabel).toBe('1 Satz wird noch erkannt …');
         first.onerror();
@@ -246,7 +247,7 @@ describe('browser live capture', () => {
         const start = h.c.start();
         const first = await h.ready(0, extra);
         await start;
-        h.frame(0.1);
+        for (let i = 0; i < 25; i += 1) h.frame(0.1);
         for (let i = 0; i < 33; i += 1) h.frame(0);
         expect(first.send.mock.lastCall[0]).toBe('finish');
         return { h, first };
@@ -337,6 +338,7 @@ describe('browser live capture', () => {
         const start = h.c.start();
         const socket = await h.ready(0);
         await start;
+        for (let i = 0; i < 25; i += 1) h.frame(0.1);
         socket.bufferedAmount = 48001;
         h.frame(0.1);
         await vi.advanceTimersByTimeAsync(9900);
@@ -344,6 +346,36 @@ describe('browser live capture', () => {
         await vi.advanceTimersByTimeAsync(200);
         expect(h.c.getState().phase).toBe('reconnecting');
         expect(socket.close).toHaveBeenCalledOnce();
+        h.c.dispose();
+    });
+
+    it('keeps the speech gate closed on the turn after a saved phrase', async () => {
+        const { h, first } = await finishedTurn();
+        h.save(first, 1);
+        const second = await h.ready(1);
+        second.send.mockClear();
+        for (let i = 0; i < 40; i += 1) h.frame(0);
+        for (let i = 0; i < 15; i += 1) h.frame(0.1);
+        for (let i = 0; i < 33; i += 1) h.frame(0);
+        expect(second.send).not.toHaveBeenCalled();
+        h.c.dispose();
+    });
+
+    it('does not send a 0.3 s remnant or silence to recognition', async () => {
+        const h = harness();
+        const start = h.c.start();
+        const first = await h.ready(0);
+        await start;
+        first.send.mockClear();
+        for (let i = 0; i < 15; i += 1) h.frame(0.1);
+        for (let i = 0; i < 33; i += 1) h.frame(0);
+        expect(first.send).not.toHaveBeenCalled();
+        expect(first.close).toHaveBeenCalledOnce();
+        await vi.waitFor(() => expect(h.sockets).toHaveLength(2));
+        const second = await h.ready(1);
+        second.send.mockClear();
+        for (let i = 0; i < 40; i += 1) h.frame(0);
+        expect(second.send).not.toHaveBeenCalled();
         h.c.dispose();
     });
 });

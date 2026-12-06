@@ -1,0 +1,66 @@
+{
+  "run_id": "ACC-T-078-20261205T182301Z",
+  "test_id": "T-078",
+  "requirement_ids": [
+    "R-054"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "2bab1eca393f032cf669997b01f6d1243fcc5976",
+  "build_hash": {
+    "git_tree": "ebf71f62b0be95fb945e5cd1b2e583b536bbdec0",
+    "stylesheet_sha256": "a2c295bec515a973d0caa0824252df6a8e79b4463af2b60d0720dee5210b2559"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/test_acc_02_identity_bootstrap_pw.py": "0f29d5cd6de7435d50e9234d7e2b4025ee0856656dceb7b4938b520d5f31e7c4"
+  },
+  "expected": "Keine 60-Zeichen-Abschneidung oder 72-Byte-Kürzung; unbekannte Formate abweisen.",
+  "actual": "Softwareteil bestanden, Laborlücke: Kein PostgreSQL in diesem Lauf (PYTEST_DATABASE_URI ungesetzt). VARCHAR(60)-Umbau und HTTP-Rehash liefen auf isoliertem SQLite.",
+  "lab_gap": "Kein PostgreSQL in diesem Lauf (PYTEST_DATABASE_URI ungesetzt). VARCHAR(60)-Umbau und HTTP-Rehash liefen auf isoliertem SQLite.",
+  "command": "venv/bin/python -m pytest tests/clinic/test_acc_02_identity_bootstrap_pw.py::test_t_078_http_login_rehashes_migrated_legacy_bcrypt 'tests/clinic/test_acc_02_identity_bootstrap_pw.py::test_t_078_http_login_refuses_unknown_hash[plaintext]' 'tests/clinic/test_acc_02_identity_bootstrap_pw.py::test_t_078_http_login_refuses_unknown_hash[truncated-bcrypt]' 'tests/clinic/test_acc_02_identity_bootstrap_pw.py::test_t_078_http_login_refuses_unknown_hash[two-hundred-chars]' tests/clinic/test_acc_02_identity_bootstrap_pw.py::test_t_078_http_login_keeps_passphrase_beyond_72_bytes -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "5 passed in 2.88s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_acc_02_identity_bootstrap_pw::test_t_078_http_login_rehashes_migrated_legacy_bcrypt",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_acc_02_identity_bootstrap_pw::test_t_078_http_login_refuses_unknown_hash[plaintext]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_acc_02_identity_bootstrap_pw::test_t_078_http_login_refuses_unknown_hash[truncated-bcrypt]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_acc_02_identity_bootstrap_pw::test_t_078_http_login_refuses_unknown_hash[two-hundred-chars]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_acc_02_identity_bootstrap_pw::test_t_078_http_login_keeps_passphrase_beyond_72_bytes",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "f972831d66b916c87eab7cdb7e622d4816e28c019c28f7649672bf249c8a3a8c",
+    "junit_sha256": "c750ab9dcb2f2621f83089913f57a3f1957f3d6d2b6c4bc15b96a2f9dfeec4cc"
+  },
+  "started_utc": "2026-12-05T18:23:01.568149+00:00",
+  "finished_utc": "2026-12-05T18:23:08.621992+00:00",
+  "scope": "T-078 only, as far as the listed pytest nodes exercise it."
+}

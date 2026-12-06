@@ -1,0 +1,53 @@
+{
+  "run_id": "ACC-X4-021-20261205T183526Z",
+  "test_id": "X4-021",
+  "requirement_ids": [
+    "V4-003"
+  ],
+  "status": "passed",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "2bab1eca393f032cf669997b01f6d1243fcc5976",
+  "build_hash": {
+    "git_tree": "ebf71f62b0be95fb945e5cd1b2e583b536bbdec0",
+    "stylesheet_sha256": "a2c295bec515a973d0caa0824252df6a8e79b4463af2b60d0720dee5210b2559"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/test_acc_17_supply_chain_training_refusal.py": "0cbcea41497e8f086834db3e8b0d8a2c3d46fb254a4beb2892cee5c41016a1e4"
+  },
+  "expected": [
+    "Keine übernommenen proprietären Implementierungsartefakte; Originalarchiv bleibt ausserhalb."
+  ],
+  "actual": "Alle 2 Testfälle bestanden.",
+  "lab_gap": null,
+  "command": "venv/bin/python -m pytest tests/clinic/test_acc_17_supply_chain_training_refusal.py::test_x4_021_no_vendor_artifacts_in_repository tests/clinic/test_acc_17_supply_chain_training_refusal.py::test_x4_021_build_excludes_original_archive_from_copy_context -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "2 passed in 0.33s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_acc_17_supply_chain_training_refusal::test_x4_021_no_vendor_artifacts_in_repository",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_acc_17_supply_chain_training_refusal::test_x4_021_build_excludes_original_archive_from_copy_context",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "7a20eee6295224dc03c515c61effeca0082f5cf97cc770f7af5dcd2d4e9fd718",
+    "junit_sha256": "49c8fcb36ca1914bfd1a4b685bbf84c03b700035bf85fb0d8bb4404b8e308697"
+  },
+  "started_utc": "2026-12-05T18:35:26.154476+00:00",
+  "finished_utc": "2026-12-05T18:35:31.888221+00:00",
+  "scope": "X4-021 only, as far as the listed pytest nodes exercise it."
+}
