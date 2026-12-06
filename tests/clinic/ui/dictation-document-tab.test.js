@@ -359,9 +359,25 @@ describe('cards instead of tabs', () => {
             // The toolbar lives in the shared MarkdownEditor since the owner order of 2026-12-06; the tooltip binding moved with it.
             expect(DictationDocument.template).toContain('<markdown-editor id="cdoc-markdown"');
             expect(MarkdownEditor.template).toContain('v-tip="{ label: tool.label, keys: tool.keys }"');
+            // Owner 2026-12-06: document edit is a fullscreen editor, not clinic-dialog--wide.
+            const editDialog = findAll(root, (item) => item.tag === 'dialog' && item.props['data-testid'] === 'document-edit-dialog')[0];
+            expect(editDialog.props.class).toBe('clinic-dialog clinic-dialog--fullscreen');
+            expect(editDialog.props.class).not.toContain('clinic-dialog--wide');
+            expect(findAll(editDialog, (item) => item.tag === 'footer')).toEqual([]);
+            expect(findAll(editDialog, (item) => item.tag === 'header')[0].children
+                .some((item) => item.props?.class === 'clinic-dialog__actions')).toBe(true);
         } finally {
             app.unmount();
         }
+    });
+
+    it('opens the edit dialog as a fullscreen clinic-dialog modifier', () => {
+        const css = read('static/css/primitives.css');
+        expect(css).toMatch(/dialog\.clinic-dialog\.clinic-dialog--fullscreen\[open\]/);
+        expect(css).toMatch(/border-radius:\s*0/);
+        expect(DictationDocument.template).toMatch(/class="clinic-dialog clinic-dialog--fullscreen"/);
+        expect(DictationDocument.template).toMatch(/data-testid="document-edit-dialog"/);
+        expect(DictationDocument.template).not.toMatch(/editDialog"[^>]*clinic-dialog--wide/);
     });
 
     it('formats at the selection, updates the preview and keeps undo and the shortcuts on the text field', async () => {

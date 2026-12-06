@@ -1284,6 +1284,88 @@ dialog.clinic-dialog[open] {
     text-align: start;
 }
 dialog.clinic-dialog.clinic-dialog--wide { --clinic-dialog-width: 760px; }
+/* Full-window document editor (owner 2026-12-06): no floating frame, no page margin, no rounded card.
+ * Top-layer, focus trap and Escape stay with <dialog showModal()>. Other dialogs keep the popup frame. */
+dialog.clinic-dialog.clinic-dialog--fullscreen[open] {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    overflow: hidden;
+}
+dialog.clinic-dialog.clinic-dialog--fullscreen::backdrop {
+    background: var(--ui-surface);
+    opacity: 1;
+}
+dialog.clinic-dialog.clinic-dialog--fullscreen .clinic-dialog__head {
+    flex: none;
+    align-items: center;
+    flex-wrap: wrap;
+    border-bottom: var(--border-hairline) solid var(--ui-border);
+    background: var(--ui-hover);
+}
+dialog.clinic-dialog.clinic-dialog--fullscreen .clinic-dialog__head .clinic-dialog__title {
+    flex: 1;
+    min-width: 0;
+}
+dialog.clinic-dialog.clinic-dialog--fullscreen .clinic-dialog__head .clinic-dialog__actions {
+    flex: none;
+}
+dialog.clinic-dialog.clinic-dialog--fullscreen .clinic-dialog__body {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-4);
+}
+dialog.clinic-dialog.clinic-dialog--fullscreen .clinic-dialog__workspace {
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+    display: grid;
+    gap: var(--sp-4);
+    grid-template-columns: 1fr;
+    align-content: stretch;
+}
+@media (min-width: 1024px) {
+    dialog.clinic-dialog.clinic-dialog--fullscreen .clinic-dialog__workspace {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+}
+dialog.clinic-dialog.clinic-dialog--fullscreen .clinic-dialog__pane {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-2);
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+}
+dialog.clinic-dialog.clinic-dialog--fullscreen .clinic-dialog__pane > .md-editor {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+dialog.clinic-dialog.clinic-dialog--fullscreen .clinic-dialog__pane > .md-editor > textarea {
+    flex: 1;
+    min-height: 0;
+    height: auto;
+    resize: none;
+    overflow: auto;
+}
+dialog.clinic-dialog.clinic-dialog--fullscreen .clinic-dialog__preview {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    max-inline-size: none;
+    font-size: var(--ui-font-body);
+}
 dialog.clinic-dialog::backdrop { background: var(--brand-dark); opacity: .52; }
 /* A form around head, body and foot (submit with Enter) does not change the layout. */
 dialog.clinic-dialog > form:not(.clinic-dialog__foot) { display: contents; }
