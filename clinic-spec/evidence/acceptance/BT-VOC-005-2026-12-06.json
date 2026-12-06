@@ -1,0 +1,60 @@
+{
+  "run_id": "ACC-BT-VOC-005-20261206T143227Z",
+  "test_id": "BT-VOC-005",
+  "requirement_ids": [
+    "PAR-VOC-005"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "cf9374a652dcb2ca6f122413956b4388bebef36c",
+  "build_hash": {
+    "git_tree": "67163c2b1384cac20af40349f4a1d0aa0d2967a5",
+    "stylesheet_sha256": "16d4c338d911820726c01d653fc822fef52deb38383a7695ecbd2fef8ce5b5e2"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/test_wp_vocabulary_review_api.py": "79c0ec5f2ba3a8afe108a5d90d21494aec9f4ed19ef8c680a9b30ce06992d21f"
+  },
+  "expected": [
+    "Offene Änderungen werden erneut angeboten.",
+    "Bestätigte Zuordnung erscheint im richtigen Geltungsbereich.",
+    "Keine anderen Nutzer erhalten persönliche Änderungen."
+  ],
+  "actual": "Softwareteil bestanden, Laborlücke: Softwareteil (Sitzungsende-Prüfung, Abbruch/Zurückstellen, Phrase Nutzer / Befehl Pool, Fremdnutzer ohne persönliche Änderungen) in pytest belegt. Unveränderter BT-VOC-005 gegen DNS-Referenzlabor und Fork-Vergleich bleibt offen (original_oracle_not_replaced).",
+  "lab_gap": "Softwareteil (Sitzungsende-Prüfung, Abbruch/Zurückstellen, Phrase Nutzer / Befehl Pool, Fremdnutzer ohne persönliche Änderungen) in pytest belegt. Unveränderter BT-VOC-005 gegen DNS-Referenzlabor und Fork-Vergleich bleibt offen (original_oracle_not_replaced).",
+  "command": "venv/bin/python -m pytest tests/clinic/test_wp_vocabulary_review_api.py::test_bt_voc_005_session_review_and_defer tests/clinic/test_wp_vocabulary_review_api.py::test_session_review_is_private_until_explicit_pool_confirmation tests/clinic/test_wp_vocabulary_review_api.py::test_open_review_query_combines_pending_and_deferred -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "3 passed in 0.88s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_wp_vocabulary_review_api::test_bt_voc_005_session_review_and_defer",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_vocabulary_review_api::test_session_review_is_private_until_explicit_pool_confirmation",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_vocabulary_review_api::test_open_review_query_combines_pending_and_deferred",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "aab38a08cfe5b2f9e5b0f811b2d71f2a45fb046dac9322174fe3334dc95cdb08",
+    "junit_sha256": "d1fd7e36df242f5f249ac1440abdbec30123bdf9223d59f7aa5ea2f141bae89b"
+  },
+  "started_utc": "2026-12-06T14:32:27.080965+00:00",
+  "finished_utc": "2026-12-06T14:32:32.340755+00:00",
+  "scope": "BT-VOC-005 only, as far as the listed pytest nodes exercise it."
+}
