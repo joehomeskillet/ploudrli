@@ -254,6 +254,16 @@ describe('accounts admin', () => {
         expect(t).toContain('scope="col"');
     });
 
+    it('shows empty and loading through AdminListState', () => {
+        const t = AccountsAdminPanel.template;
+        expect(t).toContain('<admin-list-state');
+        expect(t).toContain(":state=\"s.accounts.length ? 'no-results' : 'empty'\"");
+        expect(t).toContain('state="loading"');
+        expect(t).toContain('Keine passenden Konten.');
+        expect(t).not.toContain('class="cadm-empty"');
+        expect(AccountsAdminPanel.components.AdminListState).toBeTruthy();
+    });
+
     it('opens the editor as dialog.clinic-dialog and keeps list and filters in place (H-01, N-01)', () => {
         const t = AccountsAdminPanel.template;
         expect(t).toMatch(/<dialog ref="dialog" class="clinic-dialog clinic-dialog--wide"[^>]*@cancel\.prevent="cancelDialog\(\)"/);
