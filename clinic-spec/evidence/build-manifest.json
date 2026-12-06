@@ -2508,8 +2508,8 @@
     },
     {
       "path": "scripts/Verify-SuedhangPackage.py",
-      "bytes": 13340,
-      "sha256": "215731207e118f7176e79af3c91f7a5c87a37f7c3333ad507a7967ef6813a88b"
+      "bytes": 14363,
+      "sha256": "a5485c093353a9f47138fdfd1da3d7a7fc9e081034a0daca9031cc617b13174d"
     },
     {
       "path": "sources/dns-functional/contracts/status_catalog.json",
