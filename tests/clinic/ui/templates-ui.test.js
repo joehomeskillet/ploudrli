@@ -7,6 +7,7 @@ import {
     validateMarker,
     expandPlaceholders,
     KEYS,
+    LABELS,
 } from '../../../static/js/clinic/templates-ui.js';
 
 const vue = {
@@ -417,5 +418,20 @@ describe('upload and assign dialogs', () => {
         expect(ui.assignOpen.value).toBe(true);
         ui.cancelAssign();
         expect(ui.assignOpen.value).toBe(false);
+    });
+    it('exposes Anzeigename, Anmerkung and Einfügemarke for user/pool templates (PAR-CFG-002)', () => {
+        expect(LABELS.displayName).toBe('Anzeigename');
+        expect(LABELS.notes).toBe('Anmerkung');
+        expect(LABELS.marker).toBe('Einfügemarke');
+        const T = component().template;
+        expect(T).toContain('data-testid="tpl-upload-name"');
+        expect(T).toContain('data-testid="tpl-upload-notes"');
+        expect(T).toContain('data-testid="tpl-upload-marker"');
+        expect(T).toContain('data-testid="tpl-selected-meta"');
+        expect(T).toContain('data-testid="tpl-selected-marker"');
+        expect(T).toContain('option value="user"');
+        expect(T).toContain('option value="pool"');
+        expect(T).toContain('scopeLabels.user');
+        expect(T).toContain('scopeLabels.pool');
     });
 });
