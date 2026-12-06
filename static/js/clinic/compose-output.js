@@ -51,7 +51,9 @@ export const TEXT = Object.freeze({
     withoutRelease: 'Ohne Freigabe',
     workingCopyHint: 'Kopieren gibt den Text nicht frei.',
     releasedCopy: 'Freigegebene Version',
+    wordHint: 'Für Word: Mit Formatierung kopieren.',
     pasteHint: 'Danach im geöffneten Dokument an die gewünschte Stelle klicken und Strg+V drücken.',
+    saveEachFile: 'Jetzt jede Datei speichern.',
     loading: 'Laden …',
     loadFailed: 'Die Ausgabeziele konnten nicht geladen werden.',
     reload: 'Erneut laden',
@@ -536,6 +538,12 @@ export function createOutputViewController(options) {
         return jobDownloadUrl(result.job.id);
     }
 
+    /** True after a batch export left ready files that still need a per-file save. */
+    function needsSaveEach() {
+        return targets.value.some((t) => t.channel === 'file' && results.value[t.id]?.phase === 'ready'
+            && (downloadUrl(t.id) || (!destination.value && results.value[t.id]?.job?.kind === 'file')));
+    }
+
     function markDownloadStarted(format, label = TEXT.downloadStarted) {
         if (!downloadUrl(format)) return;
         const updated = { ...results.value[format], label };
@@ -755,7 +763,7 @@ export function createOutputViewController(options) {
         previousDownloads, includeTemplates,
         supportsTemplates, templatesFor, selectedTemplateDetail, setTemplate, setTextMode,
         selected, toggleTarget, preferences, preferenceNotice, savingDefaults, saveDefaults, exportingSelected, exportSelected,
-        load, canExport, exportTo, downloadUrl, markDownloadStarted, saveOnDevice, savingOnDevice, refreshStatus, clipboardCopy,
+        load, canExport, exportTo, downloadUrl, needsSaveEach, markDownloadStarted, saveOnDevice, savingOnDevice, refreshStatus, clipboardCopy,
         text: TEXT,
         destination, destinations, catalogFailed, nameMode, filename, collisionPolicy, placementUnconfirmed,
         busy: () => inflight.value.size > 0 || savingOnDevice.value,
@@ -831,6 +839,7 @@ export const OutputView = {
           <p>{{ TEXT.workingCopyHint }}</p>
         </div>
         <p v-else class="text-status">{{ c.clipboardTarget.value.label || TEXT.releasedCopy }}</p>
+        <p class="hint" data-testid="word-hint">{{ TEXT.wordHint }}</p>
         <ClipboardCopy class="actions [&>button]:min-h-12 [&>button]:min-w-12"
                        :class="{ 'out-clipboard-primary': !c.selected.value.length && !primaryTemplateFormat() }"
                        :key="JSON.stringify([c.clipboardTarget.value.revisionId, c.clipboardTarget.value.binding])"
@@ -881,9 +890,10 @@ export const OutputView = {
           </label>
         </div>
         <div v-if="c.releasedRevisionId.value && c.targets.value.some((t) => t.channel === 'file')" class="actions" style="margin-top: var(--sp-3)">
-          <button type="button" class="out-batch-action" :class="c.selected.value.length ? 'primary' : 'secondary'" :disabled="!c.selected.value.length || c.exportingSelected.value" @click="c.exportSelected()">{{ TEXT.exportSelected }}</button>
+          <button type="button" class="out-batch-action" :class="c.selected.value.length && !c.needsSaveEach() ? 'primary' : 'secondary'" :disabled="!c.selected.value.length || c.exportingSelected.value" @click="c.exportSelected()">{{ TEXT.exportSelected }}</button>
           <button type="button" class="secondary" style="min-height: 48px; padding-inline: var(--sp-3)" :disabled="!c.preferences.value || c.savingDefaults.value" @click="c.saveDefaults()">{{ TEXT.saveDefaults }}</button>
         </div>
+        <p v-if="c.needsSaveEach()" class="text-status" role="status" data-testid="save-each-hint">{{ TEXT.saveEachFile }}</p>
         <p v-if="c.releasedRevisionId.value && c.preferenceNotice.value" class="text-status" role="status">{{ c.preferenceNotice.value }}</p>
         <div v-if="c.targets.value.some((t) => t.channel === 'file')" class="table-wrap" style="margin-top: 14px">
           <table role="table" :aria-label="TEXT.targets" style="white-space: normal">
