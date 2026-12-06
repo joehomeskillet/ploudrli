@@ -411,7 +411,7 @@ const DIALOGS = {
       view: { loading: false, busy: false, error: null, stale: false, ready: true, empty: false, items: [
         { id: 'r1', resourceType: 'word', operation: 'ADD', writtenForm: 'Synthetikum', spokenForm: 'Sün-te-ti-kum', status: 'PENDING',
           canAcceptPool: true, teamName: 'Sekretariat Bern', stale: false, notice: false,
-          actions: { acceptUser: action, acceptPool: action, defer: action } }] },
+          actions: { acceptUser: action, acceptPool: action, reject: action, defer: action } }] },
       retryingWrite: false, results: new Map(), firstOpen: 'r1', changeLabel: () => 'Neu', errorText: () => '',
       run: main('run'), dismiss: shut, onClose() {},
     }) };

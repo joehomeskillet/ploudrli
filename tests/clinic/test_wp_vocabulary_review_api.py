@@ -839,21 +839,148 @@ def test_bt_voc_004_oracle_behavior(app_env):
         assert "Spezialbegriff" in eff_beta
 
 
+def test_bt_voc_004_add_delete_reject_and_abort_stay_pending(app_env):
+    """BT-VOC-004: add/delete stay pending until Prüfer decides; reject leaves pool unchanged."""
+    app, _ = app_env
+    client = app.test_client()
+
+    with app.app_context():
+        vocabulary.add_vocabulary_entry(
+            scope="pool", pool_id="pool-cardio", written_form="LoeschKandidat",
+        )
+        add_item = vocabulary.submit_review_item(
+            user_id=101, written_form="NeuPhrase", pool_id="pool-cardio",
+            operation=vocabulary.REVIEW_OP_ADD,
+        )
+        delete_item = vocabulary.submit_review_item(
+            user_id=101, written_form="LoeschKandidat", pool_id="pool-cardio",
+            operation=vocabulary.REVIEW_OP_DELETE,
+        )
+        db.session.commit()
+        add_id, delete_id = add_item.id, delete_item.id
+        before = vocabulary.get_effective_vocabulary(user_id=101, pool_ids=["pool-cardio"])
+        assert "NeuPhrase" not in before
+        assert "LoeschKandidat" in before
+
+    h_alpha = _login(client, 101)
+    open_queue = client.get(
+        f"{PATH_REVIEWS}?scope_type=author_pool&scope_id=pool-cardio&status=OPEN",
+        headers=_login(client, 999),
+    )
+    assert open_queue.status_code == 200
+    open_ids = {row["id"] for row in open_queue.json["items"]}
+    assert {add_id, delete_id} <= open_ids
+
+    # Aborted review (no decision write): both stay pending/open.
+    still_open = client.get(
+        f"{PATH_REVIEWS}?scope_type=author_pool&scope_id=pool-cardio&status=OPEN",
+        headers=_login(client, 999),
+    )
+    assert {row["id"] for row in still_open.json["items"]} >= {add_id, delete_id}
+    with app.app_context():
+        assert db.session.get(vocabulary.ClinicVocabularyReviewItem, add_id).status == (
+            vocabulary.REVIEW_STATUS_PENDING
+        )
+        assert db.session.get(vocabulary.ClinicVocabularyReviewItem, delete_id).status == (
+            vocabulary.REVIEW_STATUS_PENDING
+        )
+        mid = vocabulary.get_effective_vocabulary(user_id=101, pool_ids=["pool-cardio"])
+        assert "NeuPhrase" not in mid
+        assert "LoeschKandidat" in mid
+
+    # Prüfer rejects the add; accepts the delete for the pool.
+    reject_add = client.post(
+        PATH_PARITY,
+        headers=_login(client, 999),
+        json={
+            "command": "review_resource_change",
+            "request_id": str(uuid.uuid4()),
+            "expected_revision": 1,
+            "payload": {"proposal_id": add_id, "decision": "reject"},
+        },
+    )
+    assert reject_add.status_code == 200
+    accept_delete = client.post(
+        PATH_PARITY,
+        headers=_login(client, 999),
+        json={
+            "command": "review_resource_change",
+            "request_id": str(uuid.uuid4()),
+            "expected_revision": 1,
+            "payload": {"proposal_id": delete_id, "decision": "pool"},
+        },
+    )
+    assert accept_delete.status_code == 200
+
+    with app.app_context():
+        after = vocabulary.get_effective_vocabulary(user_id=101, pool_ids=["pool-cardio"])
+        assert "NeuPhrase" not in after
+        assert "LoeschKandidat" not in after
+        assert db.session.get(vocabulary.ClinicVocabularyReviewItem, add_id).status == (
+            vocabulary.REVIEW_STATUS_REJECTED
+        )
+
+    # Alpha still cannot force a rejected add into the pool.
+    denied = client.post(
+        PATH_PARITY,
+        headers=h_alpha,
+        json={
+            "command": "review_resource_change",
+            "request_id": str(uuid.uuid4()),
+            "expected_revision": 2,
+            "payload": {"proposal_id": add_id, "decision": "pool"},
+        },
+    )
+    assert denied.status_code in (403, 409, 400)
+
+
 def test_bt_voc_005_session_review_and_defer(app_env):
     """BT-VOC-005: Session review deferred remains pending; user-approved stays private."""
     app, _ = app_env
     client = app.test_client()
 
     with app.app_context():
-        item = vocabulary.submit_review_item(
-            user_id=101,
-            written_form="Privatwort",
-            origin=vocabulary.ORIGIN_SESSION,
+        # Session owner may assign to the pool they administer.
+        db.session.get(ClinicAuthorPool, "pool-cardio").created_by = 101
+        db.session.add(ClinicAuthorPoolMember(pool_id="pool-cardio", user_id=102, created_by=101))
+        now = datetime.now(timezone.utc)
+        command = vocabulary.add_voice_command(
+            scope="user", user_id=101, trigger_phrase="Befund einfuegen", action_payload="alt",
+        )
+        command.created_at = command.updated_at = now - timedelta(minutes=2)
+        db.session.commit()
+        vocabulary.add_voice_command(
+            scope="user", user_id=101, trigger_phrase="Befund einfuegen", action_payload="neu",
+        )
+        captured = vocabulary.capture_session_changes(
+            user_id=101, dictation_id=str(uuid.uuid4()), pool_id="pool-cardio",
+            started_at=now - timedelta(minutes=1), ended_at=now + timedelta(minutes=1),
+            after_text="Privatwort",
         )
         db.session.commit()
-        item_id = item.id
+        item = next(row for row in captured if row.written_form == "Privatwort")
+        command_item = next(row for row in captured if row.written_form == "Befund einfuegen")
+        item_id, command_id = item.id, command_item.id
 
-    # 1. Defer at end of session
+    # 1. Abort without decision: OPEN list still offers phrase and command.
+    h_alpha = _login(client, 101)
+    open_before = client.get(
+        f"{PATH_REVIEWS}?scope_type=user&scope_id=101&status=OPEN", headers=h_alpha,
+    )
+    assert open_before.status_code == 200
+    assert {row["id"] for row in open_before.json["items"]} >= {item_id, command_id}
+    # Foreign users must not see private session proposals.
+    for actor in (102, 999):
+        foreign = client.get(
+            f"{PATH_REVIEWS}?scope_type=user&scope_id=101&status=OPEN",
+            headers=_login(client, actor),
+        )
+        assert foreign.status_code in (200, 403)
+        if foreign.status_code == 200:
+            assert item_id not in {row["id"] for row in foreign.json["items"]}
+            assert command_id not in {row["id"] for row in foreign.json["items"]}
+
+    # 2. Defer phrase; keep command open for later pool assignment.
     h_alpha = _login(client, 101)
     r_def = client.post(
         PATH_PARITY,
@@ -867,12 +994,13 @@ def test_bt_voc_005_session_review_and_defer(app_env):
     )
     assert r_def.status_code == 200
 
-    # 2. Offered again in pending/deferred list
-    r_list = client.get(f"{PATH_REVIEWS}?scope_type=user&scope_id=101&status=DEFERRED", headers=h_alpha)
+    # 3. Offered again in OPEN list after abort/defer.
+    r_list = client.get(f"{PATH_REVIEWS}?scope_type=user&scope_id=101&status=OPEN", headers=h_alpha)
     assert r_list.status_code == 200
     assert any(i["id"] == item_id for i in r_list.json["items"])
+    assert any(i["id"] == command_id for i in r_list.json["items"])
 
-    # 3. Alpha accepts to user scope
+    # 4. Session user assigns phrase to self and command to the pool.
     r_accept = client.post(
         PATH_PARITY,
         headers=_login(client, 101),
@@ -884,13 +1012,31 @@ def test_bt_voc_005_session_review_and_defer(app_env):
         },
     )
     assert r_accept.status_code == 200
+    r_pool = client.post(
+        PATH_PARITY,
+        headers=_login(client, 101),
+        json={
+            "command": "review_resource_change",
+            "request_id": str(uuid.uuid4()),
+            "expected_revision": 1,
+            "payload": {"proposal_id": command_id, "decision": "pool"},
+        },
+    )
+    assert r_pool.status_code == 200
 
-    # 4. Visible only to Alpha, never to Beta
+    # 5. Phrase only for Alpha; command in pool for both.
     with app.app_context():
         eff_alpha = vocabulary.get_effective_vocabulary(user_id=101, pool_ids=["pool-cardio"])
         assert "Privatwort" in eff_alpha
         eff_beta = vocabulary.get_effective_vocabulary(user_id=102, pool_ids=["pool-cardio"])
         assert "Privatwort" not in eff_beta
+        cmd = db.session.get(vocabulary.ClinicVocabularyReviewItem, command_id)
+        assert cmd.status == vocabulary.REVIEW_STATUS_ACCEPTED_POOL
+        target = db.session.get(vocabulary.ClinicVoiceCommand, cmd.target_entry_id)
+        assert target is not None
+        assert target.scope == "pool"
+        assert target.pool_id == "pool-cardio"
+        assert target.action_payload == "neu"
 
 
 
