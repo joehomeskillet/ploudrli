@@ -11,7 +11,9 @@ describe('clinic live-transfer ui', () => {
         expect(panel.template).toContain('Text kopieren');
         expect(panel.template).toContain('Datei vorbereiten');
         expect(panel.template).toContain('schreibt nicht in andere Programme');
-        expect(panel.template).toContain('selbst einfügen');
+        expect(panel.template).toContain('prüft nicht, ob das Einfügen klappt');
+        expect(panel.template).toContain('selbst ein');
+        expect(panel.template.match(/selbst/g)).toHaveLength(2);
         expect(panel.template).not.toMatch(/\bstyle\s*=/);
     });
 });

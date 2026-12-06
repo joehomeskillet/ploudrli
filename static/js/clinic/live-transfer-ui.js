@@ -77,7 +77,7 @@ const LiveTransferPanel = {
 <section id="live-transfer-panel" class="panel live-transfer-panel" aria-labelledby="live-transfer-title">
   <h2 id="live-transfer-title">Freigegebene Fassung ausgeben</h2>
   <p>Der Arbeitsstand kann hier weder kopiert noch als Datei heruntergeladen werden.</p>
-  <p class="live-transfer-panel__scope">Ploudrli schreibt nicht in andere Programme. Nach dem Kopieren oder Download fügen Sie den Text selbst ein oder öffnen die Datei selbst.</p>
+  <p class="live-transfer-panel__scope">Ploudrli schreibt nicht in andere Programme und prüft nicht, ob das Einfügen klappt. Fügen Sie den Text selbst ein oder öffnen Sie die Datei selbst.</p>
   <p v-if="output.phase.value === 'loading'" role="status">Möglichkeiten werden geladen …</p>
   <div v-else-if="output.phase.value === 'failed'">
     <p role="alert">Die Möglichkeiten konnten nicht geladen werden.</p>
@@ -87,7 +87,6 @@ const LiveTransferPanel = {
     <p v-if="!clipboard && !hasFile" role="status">
       {{ formats[0]?.reason || 'Es steht keine freigegebene Fassung zur Ausgabe bereit.' }}
     </p>
-    <p v-else>In einer anderen Anwendung müssen Sie den Text selbst einfügen oder die Datei selbst öffnen. Ob das gelingt, kann Ploudrli nicht feststellen.</p>
     <div v-if="clipboard" class="actions live-transfer-panel__actions">
         <label for="live-copy-after" class="live-transfer-panel__field">
           Nach dem Kopieren

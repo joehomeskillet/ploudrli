@@ -478,7 +478,7 @@
 .v8-ui .clinic-live-read-aloud :is(button,select):disabled{opacity:1;color:var(--v8-muted);background:var(--v8-s2);cursor:not-allowed}
 .v8-ui .live-binding-status{display:flex;gap:var(--ui-space-2) var(--ui-space-4);justify-content:space-between;align-items:flex-start}
 .v8-ui .live-binding-status__text{min-width:0;margin:0;overflow-wrap:anywhere}
-.v8-ui .live-binding-status__scope,.v8-ui .live-binding-rule__scope{display:inline-block;margin-top:var(--ui-space-1);font-size:var(--ui-font-meta);color:var(--v8-text-2)}
+.v8-ui .live-binding-status__scope{display:inline-block;margin-top:var(--ui-space-1);font-size:var(--ui-font-meta);color:var(--v8-text-2)}
 .v8-ui .live-binding-status__release,.v8-ui .live-binding-rule__toggle{min-width:var(--ui-touch-min);min-height:var(--ui-touch-min);font-size:var(--ui-font-control);max-width:100%;white-space:normal}
 .v8-ui .live-binding-rule{display:flex;flex-wrap:wrap;gap:var(--ui-space-2) var(--ui-space-4);align-items:center;justify-content:space-between;margin-bottom:var(--ui-space-4)}
 .v8-ui .live-binding-rule__text{margin:0;min-width:0;overflow-wrap:anywhere;flex:1 1 220px}

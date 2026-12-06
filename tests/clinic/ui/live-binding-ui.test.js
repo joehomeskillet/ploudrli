@@ -7,11 +7,13 @@ describe('clinic live-binding ui', () => {
         expect(LiveBindingStatus.template).toContain('Bindung lösen');
         expect(LiveBindingStatus.template).toContain('Gebunden:');
         expect(LiveBindingStatus.template).toContain('Kein Entwurf gebunden');
-        expect(LiveBindingStatus.template).toContain('Nur dieser Webentwurf');
+        expect(LiveBindingStatus.template).toContain('Nur dieser Webentwurf, keine anderen Programme.');
+        expect(LiveBindingRule.template).not.toContain('Webentwurf');
         expect(LiveBindingStatus.template).not.toMatch(/\bstyle\s*=/);
         expect(LiveBindingRule.template).toContain('data-testid="live-automatic-binding"');
         expect(LiveBindingRule.template).toContain('Automatik einschalten');
-        expect(LiveBindingRule.template).toContain('nicht für Fenster anderer Programme');
+        expect(LiveBindingRule.template).toContain('in dieser Ansicht');
+        expect(LiveBindingRule.template).not.toMatch(/Fenster|Programm/);
         expect(LiveBindingRule.template).not.toMatch(/\bstyle\s*=/);
     });
 
