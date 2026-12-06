@@ -894,6 +894,10 @@
 /* In the editor dialog a hidden tooltip must not widen the dialog; the last group opens its tooltip inwards. */
 .v8-ui .clinic-dialog .md-toolbar .tooltip:not([data-visible]){display:none}
 .v8-ui .clinic-dialog .md-toolbar .toolbar-group:last-child .tooltip{left:auto;right:0;transform:none}
+/* The dialog body clips what leaves it, so the tooltips open below the toolbar, and the first one inwards from the left edge. */
+.v8-ui .clinic-dialog .md-toolbar .tooltip{top:calc(100% + 8px);bottom:auto}
+.v8-ui .clinic-dialog .md-toolbar .tooltip::after{top:auto;bottom:100%}
+.v8-ui .clinic-dialog .md-toolbar .toolbar-group:first-child .tool-wrap:first-child .tooltip{left:0;transform:none}
 .v8-ui .md-editor>textarea{display:block;border:0;border-radius:0!important;background:transparent} /* design-lint-ignore: LINT-MD-TOOLBAR-FIELD */
 .v8-ui .md-editor>textarea:focus{box-shadow:none}
 .v8-ui .md-editor:has(>textarea:focus-visible){outline:3px solid var(--border-focus);outline-offset:2px}

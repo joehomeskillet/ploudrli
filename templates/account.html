@@ -224,23 +224,10 @@
             box-shadow: inset 0 -2px var(--text-accent);
         }
 
-        .tab-content-wrapper :is(h1, h2, h3, h4),
-        .modal-overlay .modal-title {
+        .tab-content-wrapper :is(h1, h2, h3, h4) {
             min-width: 0;
             overflow-wrap: break-word;
             text-wrap: balance;
-        }
-        #changePasswordModal {
-            width: 100%;
-            height: 100%;
-            max-width: none;
-            max-height: none;
-            margin: 0;
-            border: 0;
-        }
-        #changePasswordModal:not([open]) { display: none; }
-        @media (prefers-reduced-motion: reduce) {
-            #changePasswordModal, #changePasswordModal .modal-panel { animation: none; }
         }
 
         .v8-focus .ui-theme-picker__head .t-label {
@@ -556,37 +543,38 @@
     </div>
 
     {% if can_change_password %}
-    <!-- Change Password Modal -->
-    <dialog id="changePasswordModal" class="modal-overlay" aria-labelledby="change-password-title">
-        <div class="modal-panel modal-panel--sm">
-            <form id="changePasswordForm" method="POST" action="{{ url_for('auth.change_password') }}" style="display: contents;">
-                <div class="modal-header">
-                    <h3 id="change-password-title" class="modal-title" data-i18n="account.changePassword">Passwort ändern</h3>
-                    <button type="button" id="closeModalBtn" class="modal-close !min-h-12 !min-w-12" title="Schliessen" data-i18n-title="common.close" aria-label="Schliessen"><i data-clinic-icon="close" aria-hidden="true"></i></button>
+    <dialog id="changePasswordModal" class="clinic-dialog" aria-labelledby="change-password-title">
+        <form id="changePasswordForm" method="POST" action="{{ url_for('auth.change_password') }}">
+            <header class="clinic-dialog__head">
+                <div class="clinic-dialog__titles">
+                    <h2 id="change-password-title" class="clinic-dialog__title" data-i18n="account.changePassword">Passwort ändern</h2>
                 </div>
-                <div class="modal-body space-y-4">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                    <div>
-                        <label for="current_password" class="block text-sm font-medium text-[var(--text-secondary)] mb-1" data-i18n="changePasswordModal.currentPassword">Aktuelles Passwort</label>
-                        <input type="password" id="current_password" name="current_password" autocomplete="current-password" required autofocus class="field !min-h-12">
-                    </div>
-                    <div>
-                        <label for="new_password" class="block text-sm font-medium text-[var(--text-secondary)] mb-1" data-i18n="changePasswordModal.newPassword">Neues Passwort</label>
-                        <input type="password" id="new_password" name="new_password" autocomplete="new-password" required minlength="{{ password_min_chars }}" aria-describedby="new-password-requirement" class="field !min-h-12">
-                        <p id="new-password-requirement" class="t-meta mt-1">{{ password_min_chars }}–{{ password_max_chars }} Zeichen.</p>
-                    </div>
-                    <div>
-                        <label for="confirm_password" class="block text-sm font-medium text-[var(--text-secondary)] mb-1" data-i18n="changePasswordModal.confirmPassword">Neues Passwort bestätigen</label>
-                        <input type="password" id="confirm_password" name="confirm_password" autocomplete="new-password" required aria-describedby="password-mismatch" class="field !min-h-12">
-                        <p id="password-mismatch" class="t-meta mt-1 text-[var(--text-danger)]" role="alert" hidden data-i18n="account.passwordMismatch">Das neue Passwort und die Bestätigung stimmen nicht überein.</p>
-                    </div>
+                <button type="button" id="closeModalBtn" class="button clinic-dialog__close" title="Schliessen" data-i18n-title="common.close" aria-label="Schliessen"><i data-clinic-icon="close" aria-hidden="true"></i></button>
+            </header>
+            <div class="clinic-dialog__body">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                <div class="clinic-dialog__field">
+                    <label for="current_password" data-i18n="changePasswordModal.currentPassword">Aktuelles Passwort</label>
+                    <input type="password" id="current_password" name="current_password" autocomplete="current-password" required autofocus class="field">
                 </div>
-                <div class="modal-footer">
-                    <button type="button" id="cancelBtn" class="btn btn--ghost !min-h-12" data-i18n="common.cancel">Abbrechen</button>
-                    <button type="submit" class="btn btn--primary !min-h-12" data-i18n="account.changePassword">Passwort ändern</button>
+                <div class="clinic-dialog__field">
+                    <label for="new_password" data-i18n="changePasswordModal.newPassword">Neues Passwort</label>
+                    <input type="password" id="new_password" name="new_password" autocomplete="new-password" required minlength="{{ password_min_chars }}" aria-describedby="new-password-requirement" class="field">
+                    <p id="new-password-requirement" class="t-meta">{{ password_min_chars }}–{{ password_max_chars }} Zeichen.</p>
                 </div>
-            </form>
-        </div>
+                <div class="clinic-dialog__field">
+                    <label for="confirm_password" data-i18n="changePasswordModal.confirmPassword">Neues Passwort bestätigen</label>
+                    <input type="password" id="confirm_password" name="confirm_password" autocomplete="new-password" required aria-describedby="password-mismatch" class="field">
+                    <p id="password-mismatch" class="clinic-dialog__error" role="alert" hidden data-i18n="account.passwordMismatch">Das neue Passwort und die Bestätigung stimmen nicht überein.</p>
+                </div>
+            </div>
+            <footer class="clinic-dialog__foot">
+                <div class="clinic-dialog__actions">
+                    <button type="button" id="cancelBtn" class="button" data-i18n="common.cancel">Abbrechen</button>
+                    <button type="submit" class="button accent" data-i18n="account.changePassword">Passwort ändern</button>
+                </div>
+            </footer>
+        </form>
     </dialog>
     {% endif %}
 
