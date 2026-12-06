@@ -237,9 +237,49 @@
       "sha256": "8688257b7027875d921ca83ec17541533ef07605f1a6afb94446596c27a528cd"
     },
     {
+      "path": "evidence/acceptance/BT-CFG-001-2026-12-06.json",
+      "bytes": 8191,
+      "sha256": "f01afab0f84525bb6bd53233278cb552c4ae24b6c3bb8ffb7c3a589274600588"
+    },
+    {
+      "path": "evidence/acceptance/BT-CFG-002-2026-12-06.json",
+      "bytes": 4309,
+      "sha256": "371929b88c7fc097c93063123a73a3a4906df8f4254b1e5d10cf820f00d89d95"
+    },
+    {
+      "path": "evidence/acceptance/BT-COR-003-2026-12-06.json",
+      "bytes": 7692,
+      "sha256": "c625484631bf09648a397363c4e9aa9faa9bac337e9f296f98a7be26b215d6b0"
+    },
+    {
       "path": "evidence/acceptance/BT-COR-004-2026-12-06.json",
       "bytes": 15235,
       "sha256": "90724a362cccf419f1d713c85fbc9a2e051f2bf42756dfe20e949475dd009008"
+    },
+    {
+      "path": "evidence/acceptance/BT-VOC-001-2026-12-06.json",
+      "bytes": 7227,
+      "sha256": "136b0373e919e1959543a2ea20aca86e0127b24adb602bc638bd774baf65633f"
+    },
+    {
+      "path": "evidence/acceptance/BT-VOC-002-2026-12-06.json",
+      "bytes": 6437,
+      "sha256": "46084a2effceb7092d8bdafce81c71fe4daf162259cb28d9c3106a409a537635"
+    },
+    {
+      "path": "evidence/acceptance/BT-VOC-004-2026-12-06.json",
+      "bytes": 3455,
+      "sha256": "f1157fbe041d1b9af6375e02e3ac2cb46c9d85f1e43995ae9c08e56f6cb65b0c"
+    },
+    {
+      "path": "evidence/acceptance/BT-VOC-005-2026-12-06.json",
+      "bytes": 3174,
+      "sha256": "318852db9bf05eb6eec34a69bc428868ccb64e9a452ff4c1b57e608f3ce8ae9e"
+    },
+    {
+      "path": "evidence/acceptance/BT-VOC-006-2026-12-06.json",
+      "bytes": 3997,
+      "sha256": "2bbad2c15d1147784277a12ee782a761c760cd01d340985f682b0bb74fa79111"
     },
     {
       "path": "evidence/acceptance/GRK-T-02-2026-12-04.json",
@@ -1167,6 +1207,11 @@
       "sha256": "c0c41581480c783618aa32668d57c251d12443b2be7622281c7832f4737a569b"
     },
     {
+      "path": "evidence/acceptance/X4-004-2026-12-06.json",
+      "bytes": 2608,
+      "sha256": "7af85abac77af6acd8253e5649215ea44cd3089337f0a4baed34a849c6b6f3ff"
+    },
+    {
       "path": "evidence/acceptance/X4-005-2026-12-04.json",
       "bytes": 2483,
       "sha256": "00751656dfbeaf0106b9869976bcc651ef04f7e50859ef0b78f6d0911c5f649b"
@@ -1199,7 +1244,7 @@
     {
       "path": "evidence/acceptance/X4-008-2026-12-06.json",
       "bytes": 2064,
-      "sha256": "b472c21138b7541a97e9814e240180e360a9e43fd3988077230a6afc7f163596"
+      "sha256": "f59ccd0e4ede437eb365c9e32acd779fa87e15ba8aabd7ced0252e758be3e701"
     },
     {
       "path": "evidence/acceptance/X4-010-2026-12-04.json",
@@ -1257,6 +1302,11 @@
       "sha256": "ebb35a198917fb34c8e32956c375eaf8999f40ca7004fd31f9e79a35d9bd34a8"
     },
     {
+      "path": "evidence/acceptance/X4-016-2026-12-06.json",
+      "bytes": 2133,
+      "sha256": "f2e650ff66ff37ed858ccc305afae632721017e0648adcd86e0f9eb37b166225"
+    },
+    {
       "path": "evidence/acceptance/X4-017-2026-12-04.json",
       "bytes": 2103,
       "sha256": "23633f0097374f68a269b5c96be490c67b670dbb6e7168d653af036d0f234aaa"
@@ -1305,6 +1355,11 @@
       "path": "evidence/acceptance/X4-022-2026-12-05.json",
       "bytes": 2704,
       "sha256": "2eae63f98aca8aa5e2f0385957f58e116faf7827b17b0f44586c54bad58a6a59"
+    },
+    {
+      "path": "evidence/acceptance/X4-023-2026-12-06.json",
+      "bytes": 2113,
+      "sha256": "1b9f249bb64bb5e4ec18b62a0d4d5657ba580db9eb5ff1c800f7866ba3e1a433"
     },
     {
       "path": "evidence/acceptance/X4-024-2026-12-04.json",
@@ -2323,8 +2378,8 @@
     },
     {
       "path": "planning/backlog.json",
-      "bytes": 39148,
-      "sha256": "efe627a178011b7d06eff2d860bf990f4ac78307618f05af90cf89d3bfd9fa9e"
+      "bytes": 39314,
+      "sha256": "138fb40e06dd586d4640777cdddd4c32bbf6d539aa117bcb45d00aa6008c0ad8"
     },
     {
       "path": "planning/blockers.json",
@@ -2508,8 +2563,8 @@
     },
     {
       "path": "scripts/Verify-SuedhangPackage.py",
-      "bytes": 14363,
-      "sha256": "a5485c093353a9f47138fdfd1da3d7a7fc9e081034a0daca9031cc617b13174d"
+      "bytes": 14385,
+      "sha256": "4644fcc8368a07722d5df4833a82812e516e55a77362bff745e1546f8ba117e4"
     },
     {
       "path": "sources/dns-functional/contracts/status_catalog.json",
@@ -2723,8 +2778,8 @@
     },
     {
       "path": "tests/acceptance.json",
-      "bytes": 286594,
-      "sha256": "d5c1f21a5ff5ba2578e0fb4fd13260b407b17f7ce75f462fc5cd0222e510af0c"
+      "bytes": 287274,
+      "sha256": "43fc65dc0cae9f80d50f716766182117fcf1c35ca5d2a31a8b5a0c29def8e749"
     },
     {
       "path": "tests/dns-behavior-tests.original.json",

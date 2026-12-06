@@ -103,7 +103,7 @@ def validate(root: Path, verify_integrity: bool = True, deep_originals: bool = F
             check(all(r in rs for r in t.get("requirements", [])), f"Known requirements for test {t['id']}")
             if t.get("status") == "passed":
                 check(bool(t.get("evidence")), f"Evidence for passed test {t['id']}")
-                if t.get("original_oracle_not_replaced") is True:
+                if t.get("original_oracle_not_replaced") is True and t.get("evidence"):
                     check(
                         has_reference_lab_evidence(t),
                         f"Original BT passed only with reference-lab evidence {t['id']}",
