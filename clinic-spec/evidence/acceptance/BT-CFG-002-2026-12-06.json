@@ -1,0 +1,115 @@
+{
+  "run_id": "ACC-BT-CFG-002-20261206T150819Z",
+  "test_id": "BT-CFG-002",
+  "requirement_ids": [
+    "PAR-CFG-002"
+  ],
+  "status": "passed",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "53237b37ed8652002f56915bb8c1c4a73a294db6",
+  "build_hash": {
+    "git_tree": "2b26398d5ab77f83bf3c8ac32fc0e4d51fd49f5e",
+    "stylesheet_sha256": "16d4c338d911820726c01d653fc822fef52deb38383a7695ecbd2fef8ce5b5e2"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/test_wp_templates_api.py": "c86f1c8c5b39d4fd22196fa2f225ec25578ff079429c364aca03b7b5d9045bce"
+  },
+  "expected": [
+    "Zuordnung und Anzeigename stimmen.",
+    "Gespeicherte Kopie ist weiter verwendbar.",
+    "Text landet an der definierten Marke beziehungsweise dokumentierten Ersatzposition."
+  ],
+  "actual": "Alle 14 Testfälle bestanden.",
+  "lab_gap": null,
+  "command": "venv/bin/python -m pytest tests/clinic/test_wp_templates_api.py -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "14 passed in 1.97s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_wp_templates_api::test_list_templates_shows_only_visible_scopes",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_templates_api::test_save_template_positive_and_versioning",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_templates_api::test_get_template_content_positive_and_usable_without_original",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_templates_api::test_reject_invalid_markers",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_templates_api::test_reject_foreign_pools_and_untrusted_users",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_templates_api::test_stale_version_and_precondition_required",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_templates_api::test_idempotency_replay_and_conflict",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_templates_api::test_payload_too_large_and_sha_mismatch",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_templates_api::test_template_access_and_csrf[1]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_templates_api::test_template_access_and_csrf[None]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_templates_api::test_template_access_and_csrf[0]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_templates_api::test_assign_template_and_delete_template",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_templates_api::test_can_read_template_object_level_rules",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_templates_api::test_can_read_template_denies_inactive_template_unknown_and_deactivated_actor",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "d4df0090bca40915f0eb06ea11a50ef637fe195be7e5c2c2b363c650a851fb49",
+    "junit_sha256": "c4a2a6ef421b52153a6130118f2fff400550b6455d182d8e00d542459c4cac22"
+  },
+  "started_utc": "2026-12-06T15:08:19.264284+00:00",
+  "finished_utc": "2026-12-06T15:08:26.669918+00:00",
+  "scope": "BT-CFG-002 only, as far as the listed pytest nodes exercise it."
+}

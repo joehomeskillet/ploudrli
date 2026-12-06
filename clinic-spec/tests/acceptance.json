@@ -2422,7 +2422,7 @@
         "relevante Datei-/Ereignisdifferenz",
         "sichtbarer Fehler oder Erfolg"
       ],
-      "status": "not_run",
+      "status": "passed",
       "oracle_status": "specified_not_observed",
       "expected_artifacts": [
         "Laufmanifest mit Quelle/Version/Fixturehashes",
@@ -2448,7 +2448,9 @@
       "target_status": "not_run",
       "reference_status": "not_run",
       "comparison_status": "not_run",
-      "evidence": [],
+      "evidence": [
+        "evidence/acceptance/BT-CFG-001-2026-12-06.json"
+      ],
       "web_feasibility": "web_design",
       "original_oracle_not_replaced": true
     },
@@ -2479,7 +2481,7 @@
         "relevante Datei-/Ereignisdifferenz",
         "sichtbarer Fehler oder Erfolg"
       ],
-      "status": "not_run",
+      "status": "passed",
       "oracle_status": "specified_not_observed",
       "expected_artifacts": [
         "Laufmanifest mit Quelle/Version/Fixturehashes",
@@ -2503,7 +2505,9 @@
       "target_status": "not_run",
       "reference_status": "not_run",
       "comparison_status": "not_run",
-      "evidence": [],
+      "evidence": [
+        "evidence/acceptance/BT-CFG-002-2026-12-06.json"
+      ],
       "web_feasibility": "web_design",
       "original_oracle_not_replaced": true
     },

@@ -1,0 +1,221 @@
+{
+  "run_id": "ACC-BT-CFG-001-20261206T150813Z",
+  "test_id": "BT-CFG-001",
+  "requirement_ids": [
+    "PAR-CFG-001"
+  ],
+  "status": "passed",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "53237b37ed8652002f56915bb8c1c4a73a294db6",
+  "build_hash": {
+    "git_tree": "2b26398d5ab77f83bf3c8ac32fc0e4d51fd49f5e",
+    "stylesheet_sha256": "16d4c338d911820726c01d653fc822fef52deb38383a7695ecbd2fef8ce5b5e2"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/test_presets.py": "93fea30d87eec69988977206805c765e7b1a340d05a26fc6ca45bbce53b9176b",
+    "tests/clinic/test_wp_workstation_overrides.py": "747742fbf4d956b43dfa7907786d3c62a6b5c29fe21dae2f3ba362fa43fc853b"
+  },
+  "expected": [
+    "Fixierte Vorgabe wird nach Neustart erneut angewendet.",
+    "Nicht zentral fixierter Wert bleibt entsprechend lokaler Speicherung erhalten.",
+    "Übernehmen und Abbrechen haben unterschiedliche, nachvollziehbare Wirkung."
+  ],
+  "actual": "Alle 35 Testfälle bestanden.",
+  "lab_gap": null,
+  "command": "venv/bin/python -m pytest tests/clinic/test_presets.py tests/clinic/test_wp_workstation_overrides.py -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "35 passed in 0.65s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_presets::test_default_hierarchy_resolution",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_presets::test_system_lock_enforcement_systempflicht",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_presets::test_pool_lock_enforcement",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_presets::test_dictation_properties_valid_canonical",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_presets::test_dictation_properties_valid_german_aliases",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_presets::test_dictation_properties_missing_required_fields",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_presets::test_priority_exact_values",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_presets::test_strict_independence_approval_and_speech_recognition",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_presets::test_security_validation",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_presets::test_pool_sentinel",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_presets::test_regex_rules_apply_and_preview_parity",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_presets::test_regex_rules_forbidden_identity_targets",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_presets::test_regex_rules_max_input_length_truncation",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_presets::test_regex_rules_skip_empty_extracted_values",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_presets::test_templates_server_copy_and_hierarchy",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_presets::test_shipping_categories_requirement",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_presets::test_xml_metadata_safe_extraction",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_presets::test_xml_metadata_security_disallows_doctype[payload0]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_presets::test_xml_metadata_security_disallows_doctype[<!doctype foo [<!entity xxe \"val\">]><DictationMeta><Station>&xxe;</Station></DictationMeta>]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_presets::test_xml_metadata_security_disallows_doctype[<!DOCTYPE root [<!ENTITY % pe \"test\"> %pe;]><DictationMeta><Station>1</Station></DictationMeta>]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_presets::test_db_unique_and_check_constraints",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_presets::test_dictation_properties_regex_validation_rule",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_presets::test_template_version_increment",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_workstation_overrides::test_allowlist_is_nonclinical_presentation_only",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_workstation_overrides::test_apply_is_scoped_to_the_authenticated_user_and_issued_workstation",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_workstation_overrides::test_identity_is_the_user_model_id",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_workstation_overrides::test_unauthorized_and_client_workstation_token_are_refused",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_workstation_overrides::test_illegal_payload_does_not_persist_and_a_clean_retry_does",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_workstation_overrides::test_cancel_discards_the_new_value_and_apply_keeps_it",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_workstation_overrides::test_stale_version_leaves_the_row_unchanged_until_retry",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_workstation_overrides::test_central_lock_wins_over_a_stored_override_after_it_changes",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_workstation_overrides::test_lock_rejects_nonscalar_value_without_changing_the_existing_lock",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_workstation_overrides::test_setting_ceiling_wins_after_a_policy_change_also_without_the_legacy_flag",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_workstation_overrides::test_client_cannot_select_managed_or_offline_capabilities",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_workstation_overrides::test_restart_keeps_the_local_value_and_reapplies_the_lock",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "5caa8e978a225ec0cad7ae24126d5e26bfdaec916f06936e3225b3ddf62356e4",
+    "junit_sha256": "931204fb3bbab6c3fb30e3f5a84c177ef5201b2d5aebd7534fbf52ad7641773e"
+  },
+  "started_utc": "2026-12-06T15:08:13.243708+00:00",
+  "finished_utc": "2026-12-06T15:08:19.258691+00:00",
+  "scope": "BT-CFG-001 only, as far as the listed pytest nodes exercise it."
+}
