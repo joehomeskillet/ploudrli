@@ -230,6 +230,7 @@ def _exercise_trash(app, browser, headers, other_clients, author, note, report,
     from src.clinic.audio_revisions import ClinicAudioSegment
     from src.clinic.models import ClinicTranscriptRevision
     from src.clinic.richtext import ClinicRichTextSnapshot
+    from src.clinic.bundle_store import ClinicBundleDocument
     from src.config.startup import run_daily_maintenance
     from src.models import AuditEvent, RecordingTombstone
     from src.services.storage import get_storage_service
@@ -258,7 +259,15 @@ def _exercise_trash(app, browser, headers, other_clients, author, note, report,
         db.session.add(ClinicAudioSegment(dictation_id=target, storage_key=segment_path.name,
                                          content_hash='c' * 64, duration_ms=50))
         db.session.add(ClinicRichTextSnapshot(revision_id=revision, version=1, payload={'text': SECRET}))
+        db.session.add(ClinicBundleDocument(text_revision_id=revision, payload={'text': SECRET}))
         db.session.commit()
+        purged = {table for table in db.metadata.tables.values() if table.name.startswith('clinic_')
+                  and ('dictation_id' in table.c or table.name in trash.INDIRECT_CHILDREN)}
+        left_behind = sorted({(table.name, fk.target_fullname) for table in db.metadata.tables.values()
+                              if table not in purged for fk in table.foreign_keys if fk.column.table in purged})
+        # Agent imports are always reports; only web uploads become private (web_ingest).
+        assert left_behind == [('clinic_agent_chunk', 'clinic_agent_ingest.id'),
+                               ('clinic_import_delivery', 'clinic_agent_ingest.id')], left_behind
         install_audio_db_guards(db.engine)
 
     assert browser.post(f'{collection}/{report}/trash', headers=headers).status_code == 404
@@ -331,6 +340,7 @@ def _exercise_trash(app, browser, headers, other_clients, author, note, report,
         assert db.session.get(ProcessingJob, job) is None
         assert db.session.get(ClinicTranscriptRevision, revision) is None
         assert db.session.get(ClinicRichTextSnapshot, (revision, 1)) is None
+        assert db.session.get(ClinicBundleDocument, revision) is None
         assert not ClinicAudioSegment.query.filter_by(dictation_id=target).count()
         assert not ClinicAudioRevision.query.filter_by(dictation_id=target).count()
         assert not ClinicOriginal.query.filter_by(dictation_id=target).count()

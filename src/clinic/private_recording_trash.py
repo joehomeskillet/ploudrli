@@ -106,6 +106,17 @@ def _recordings(row, originals):
         .order_by(Recording.id).all())
 
 
+# Content tied to a dictation only through a parent row. A table missing here
+# would survive the purge (SQLite) or block it (PostgreSQL).
+INDIRECT_CHILDREN = {
+    'clinic_bundle_document': ('text_revision_id', 'clinic_transcript_revision'),
+    'clinic_context_grant_use': ('revision_id', 'clinic_context_revision'),
+    'clinic_rich_text_snapshot': ('revision_id', 'clinic_transcript_revision'),
+    'clinic_delivery': ('release_id', 'clinic_release'),
+    **PRIVATE_PURGE_GUARDED_CHILDREN,
+}
+
+
 def _delete_content(row):
     originals = ClinicOriginal.query.filter_by(dictation_id=row.id).all()
     recordings = _recordings(row, originals)
@@ -122,17 +133,11 @@ def _delete_content(row):
     # Revision graphs use non-cascading FKs. Delete children before parents,
     # including rows tied to the dictation through a revision or a release.
     tables = db.metadata.tables
-    indirect = {
-        'clinic_context_grant_use': ('revision_id', 'clinic_context_revision'),
-        'clinic_rich_text_snapshot': ('revision_id', 'clinic_transcript_revision'),
-        'clinic_delivery': ('release_id', 'clinic_release'),
-        **PRIVATE_PURGE_GUARDED_CHILDREN,
-    }
     owned = [table for table in tables.values() if table.name.startswith('clinic_')
-             and ('dictation_id' in table.c or table.name in indirect)]
+             and ('dictation_id' in table.c or table.name in INDIRECT_CHILDREN)]
     for table in reversed(sort_tables(owned)):
-        if table.name in indirect:
-            key, parent_name = indirect[table.name]
+        if table.name in INDIRECT_CHILDREN:
+            key, parent_name = INDIRECT_CHILDREN[table.name]
             parent = tables[parent_name]
             condition = table.c[key].in_(select(parent.c.id).where(parent.c.dictation_id == row.id))
         else:

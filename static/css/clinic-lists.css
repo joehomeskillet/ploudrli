@@ -250,6 +250,7 @@ html[data-ui-theme] body .v8-ui .main-content > .content:has(> .clinic-list-page
     cursor: pointer;
 }
 .v8-ui .clinic-list-page .recording-row:disabled { cursor: default; }
+.v8-ui .clinic-list-page .recording-row:focus-visible { background: var(--v8-s1); }
 @media (hover:hover) {
     .v8-ui .clinic-list-page .recording-row:hover:enabled .record-title { text-decoration: underline; text-underline-offset: .15em; }
 }

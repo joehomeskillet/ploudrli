@@ -52,12 +52,12 @@
 @media (hover:hover){
 .v8-ui .button:hover:not(:disabled,.primary,.accent,.quiet),
 .v8-ui :where(:is(.v8-page,.v8-chrome) button:hover:not(:disabled,.primary,.accent,.quiet)){background-color:var(--v8-s1)}
-.v8-ui .primary:hover:not(:disabled){background-color:var(--brand2);border-color:var(--brand2)}
+.v8-ui .primary:hover:not(:disabled){background-color:var(--v8-accent-hover);border-color:var(--v8-accent-hover);color:var(--ui-on-accent)}
 .v8-ui .accent:hover:not(:disabled){background-color:var(--v8-accent-hover);border-color:var(--v8-accent-hover)}
 }
 .v8-ui .button:active:not(:disabled,.primary,.accent),
 .v8-ui :where(:is(.v8-page,.v8-chrome) button:active:not(:disabled,.primary,.accent)){background-color:var(--v8-s2)}
-.v8-ui .primary:active:not(:disabled){background-color:var(--brand2);border-color:var(--brand2)}
+.v8-ui .primary:active:not(:disabled){background-color:var(--v8-accent-hover);border-color:var(--v8-accent-hover);color:var(--ui-on-accent)}
 .v8-ui .accent:active:not(:disabled){background-color:var(--v8-accent-hover);border-color:var(--v8-accent-hover)}
 .v8-ui .quiet{background:transparent;border-color:transparent}
 .v8-ui :where(.pagehead,.page-head,.filterbar,.panel-header,.panel,.record-list-actions,.tablefooter,.cadm-list-filters,.cadm-card) :is(.button,.btn--ghost):where(:not(.primary,.accent,.btn--primary,.btn--danger,.icon-button,.btn--icon,.back-link,.md-tool,.finish-options-trigger)),
