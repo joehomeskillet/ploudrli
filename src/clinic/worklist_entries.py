@@ -383,7 +383,7 @@ def load_entries(actor: int, *, include_own_private: bool = False,
         if conditions is not None:
             query = query.filter(or_(*conditions))
     from src.clinic.dictation_roles import project_roles  # lazy: dictation_roles imports stamp from here
-    from src.clinic.routes_dictation_properties import content_unlocked
+    from src.clinic.routes_dictation_properties import content_unlocked, preloaded_protection
 
     found = []
     outcomes, states = {}, {}
@@ -404,6 +404,8 @@ def load_entries(actor: int, *, include_own_private: bool = False,
     roles = project_roles(dictation for dictation, _row, _rec in found)
     sources = _sources([dictation.id for dictation, _row, _rec in found])
     names = _assignee_names(row for _dictation, row, _rec in found if row is not None)
+    with preloaded_protection([dictation.id for dictation, _row, _rec in found]):
+        unlocked = {dictation.id for dictation, _row, _rec in found if content_unlocked(actor, dictation.id)}
     entries = []
     for dictation, row, rec in found:
         status, resume, anchor_status = states[dictation.id]
@@ -416,7 +418,7 @@ def load_entries(actor: int, *, include_own_private: bool = False,
             author_user_id=dictation.author_user_id, priority=row.priority if row is not None else workflow.PRIORITY_NORMAL,
             deadline_at=stamp(row.deadline_at) if row is not None else None, assignee_user_id=assignee,
             assigned_at=stamp(row.assigned_at) if assignee is not None else None,
-            notes=(rec.notes or "") if content_unlocked(actor, dictation.id) else "",
+            notes=(rec.notes or "") if dictation.id in unlocked else "",
             created_at=stamp(row.created_at if row is not None else dictation.created_at),
             duration_seconds=row.audio_seconds if row is not None else int(rec.audio_duration_seconds or 0),
             recipient=names.get(assignee),

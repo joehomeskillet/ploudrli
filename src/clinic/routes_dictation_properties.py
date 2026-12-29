@@ -20,6 +20,7 @@ consumer packages (w133, w134, w198).
 from __future__ import annotations
 
 from collections.abc import Callable
+from contextlib import nullcontext
 from datetime import date, datetime, time, timezone
 from typing import Any, Protocol
 
@@ -41,6 +42,15 @@ def content_unlocked(user_id: int, dictation_id: str) -> bool:
         return True
     routes = current_app.extensions.get("clinic_dictation_protection")
     return routes is None or routes.is_unlocked(user_id, dictation_id)
+
+
+def preloaded_protection(dictation_ids):
+    """Load the protection of many dictations at once; each one is still decided on its own."""
+    if not has_request_context():
+        return nullcontext()
+    routes = current_app.extensions.get("clinic_dictation_protection")
+    preload = getattr(getattr(routes, "store", None), "preload", None)
+    return nullcontext() if preload is None else preload(dictation_ids)
 
 
 def recording_content_unlocked(user_id: int, recording_id: int) -> bool:
