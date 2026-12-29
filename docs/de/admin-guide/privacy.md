@@ -2,7 +2,7 @@
 
 [English](../../admin-guide/privacy.md)
 
-Diese Seite beschreibt den aktuellen webbasierten Klinik-Build mit aktiviertem `CLINIC_MODE`. Klinikprüfungen sind keine Produktionsfreigabe. Die ausgelieferte Entwicklungskonfiguration ist ausschliesslich für synthetische Daten vorgesehen; `allow_real_data`, `production_approved` und `retention_policy_approved` stehen auf `false`. Produktive Aufbewahrungs- und Wiederherstellungswerte bleiben offen. Mocks und Fixtures belegen weder Philips-Geräte noch Entra, KIS oder Fusspedale; die Web-Paritätslücken bleiben offen.
+Diese Seite beschreibt die webbasierte Klinik-Anwendung Ploudrli. Klinikprüfungen sind keine Produktionsfreigabe. Die ausgelieferte Entwicklungskonfiguration ist ausschliesslich für synthetische Daten vorgesehen; `allow_real_data`, `production_approved` und `retention_policy_approved` stehen auf `false`. Produktive Aufbewahrungs- und Wiederherstellungswerte bleiben offen. Mocks und Fixtures belegen weder Philips-Geräte noch Entra, KIS oder Fusspedale; die Web-Paritätslücken bleiben offen.
 
 ## Daten und Zugriff
 
@@ -64,7 +64,7 @@ Benutzer verwalten ihre Einwilligung in **Einstellungen**; auch das Panel **Eige
 
 Der Klinik-Fork bietet keine automatische endgültige Löschung. Der Aufbewahrungslauf archiviert Aufnahmezeilen und behält Medien; Klinikdiktate verwenden die ausdrückliche Archivaktion. Die tägliche Klinik-Auditbereinigung löscht keine Zeilen. Bestimmte Lebenszyklusbereinigungen für temporäre Uploads, eigentümerlose Aufnahmezeilen und widerrufene Stimmvektoren bestehen weiterhin. Legen Sie Aufbewahrungs- und Sicherungsverantwortung lokal fest; siehe [Aufbewahrung](retention.md).
 
-Öffentliche Freigabelinks, interne Freigaben, Webhooks, Ordner, Inkognitomodus, Ereignis-/Kalenderextraktion und das What's-New-Popup werden vom Klinik-Fork nicht angeboten. Sie sind keine alternativen Wege zur Zustellung oder zum Schutz eines Diktats.
+Öffentliche Freigabelinks, interne Freigaben, Webhooks, Ordner, Tags, Transkriptvorlagen, Inkognitomodus, Ereignis-/Kalenderextraktion und das What's-New-Popup werden vom Klinik-Fork nicht angeboten. Sie sind keine alternativen Wege zur Zustellung oder zum Schutz eines Diktats.
 
 Workflowhinweise innerhalb der Anwendung bleiben dort. Der Klinik-Fork versendet keinerlei E-Mail; kein Aufnahmetitel verlässt die Anwendung über einen Mailserver. Es gibt keine SMTP-Konfiguration, keine Benachrichtigungsmails, keinen EML-Download und keinen Mailadapter; `SMTP_*`-Variablen haben keine unterstützte Funktion. Siehe [Interne Workflow-Hinweise](#interne-workflow-hinweise). Ein S3-Backend und konfigurierte Modelldienste sind ebenfalls Datenziele, nicht bloss technische Einstellungen. Die KIS-Anbindung ist rein lesend (Fall-ID als URL-Kontext); nichts wird an das KIS geliefert oder zurückgeschrieben. Die Klinik arbeitet ausschliesslich lokal: keine Citrix-, RDP- oder ICA-Sitzungen, keine Cloud-Spracherkennung und keine PDF- oder Bildanhänge. Vorbereitete Identitätsprovider-Anbindungen belegen keine Freigabe für ein reales Fremdsystem.
 

@@ -4,23 +4,28 @@
 
 | Aufgabe | Bedienweg | Woran Sie den Erfolg erkennen |
 |---|---|---|
-| Aufnehmen oder hochladen | Unter **Neue Aufnahme** Mikrofon oder Audiodatei wählen und den Entwurf sichern. | Der Server bestätigt das gespeicherte Audio. Erst das Einreichen startet den Schreibablauf. |
-| Sprache lokal erkennen | Das konfigurierte lokale ASR-Profil verwenden und den Verarbeitungsstand beobachten. | Einen bekannten Satz anhören und mit dem gespeicherten Text vergleichen. Wortgenaues Anspringen setzt Zeitangaben der Engine voraus. |
-| Zuweisen und korrigieren | In der **Arbeitsliste** nach Pool oder Status filtern, Eintrag öffnen und Bearbeitung übernehmen. | Eine weitere berechtigte Person kann während der Bearbeitung zuhören. Nach dem Speichern den korrigierten Text erneut öffnen. |
-| Audio bearbeiten | Bei vorhandener Berechtigung am Schreibplatz die Audiobearbeitung öffnen. Eine neue Fassung speichern und die bearbeitete Stelle anhören. | Das Original bleibt erhalten. Vor einer erneuten Erkennung aktuelle Audio- und Textfassung prüfen. |
-| Prüfen und freigeben | Der Abnahmerichtlinie folgen. Eine benannte Prüfperson muss gegebenenfalls erst die Prüfung beginnen und abnehmen. | Die Freigabe bindet konkrete Text- und Audiofassungen. Der Download des Originalaudios benötigt eine eigene Berechtigung. |
-| Dokumente vorbereiten | Bei freigegebener Revision bietet die Ausgabe Aufträge für TXT und DOCX. | Ein Auftrag kann Dateinamen und Prüfsumme quittieren. Erst den tatsächlichen Dateiempfang im vorgesehenen Ausgabekanal als Zustellung verbuchen. |
+| Aufnehmen oder Audiodateien importieren | Unter **Neue Aufnahme** Aufnahmeart wählen (**Bericht**, **Sitzung**, **Patientengespräch**, **Persönliche Notizen**) und per Mikrofon aufnehmen oder einzelne/mehrere Audiodateien (bis zu 50 Dateien am Computer) hochladen. | Der Server bestätigt das gespeicherte Audio (**Aufnahme gespeichert**). Ein Bericht lässt sich am Computer separat ans Sekretariat senden; auf dem Telefon geht er automatisch ans Standard-Sekretariat. |
+| Live diktieren | Im Profilmenü **Diktat und Ausgabe → Live-Diktat** wählen und nach jedem Satz kurz pausieren. | Spinner und Wartehinweise zeigen laufende Sätze (typischerweise 15–30 Sekunden pro Satz); bestätigte Sätze sind markiert. |
+| Sprache lokal erkennen | Das konfigurierte lokale ASR-Profil arbeitet im Hintergrund; Ladeanzeigen zeigen den Fortschritt. | Einen bekannten Satz anhören und mit dem gespeicherten Text vergleichen. Wortgenaues Anspringen setzt Wortzeiten der Engine voraus. |
+| Zuweisen und korrigieren | In der **Arbeitsliste** filtern, Eintrag zuerst lesend öffnen und mit **Übernehmen und bearbeiten** übernehmen. | Im Schreibplatz stehen Vollbildmodus (`Strg/Cmd+Umschalt+F`), **Textbausteine**, nicht destruktive Audiobearbeitung (≥ 16 Rückgängig-Schritte) und **Verlauf** bereit. |
+| Dokumente im Vollbild bearbeiten | Auf der Karte **Word-Dokument** **Dokument bearbeiten** öffnen. | Ein Vollbild-Dialog bietet links den **Markdown-Editor** mit Werkzeugleiste und rechts die laufende **Vorschau**. |
+| Prüfen, freigeben und exportieren | Unter **Prüfen und Freigeben** exakt geprüfte Versionen abnehmen und über **Ausgabe** exportieren. | Bereit stehen **TXT**, **RTF**, **DOCX** und **ODT** (mit Vorlagenwahl), **OneNote (.mht)**, **Markdown (.md)**, **OpenCloud** und die **Zwischenablage**. |
 
-## Unterschiede zum Desktop-Diktat
+## Unterschiede zum Desktop-Diktat und offene Laborlücken
 
-Die Stapelerkennung nach der Aufnahme ist verfügbar. Für durchgängiges Live-Diktat mit vorläufigem Text aus dem Browsermikrofon, verlässliches Wiederöffnen eines Offline-Audioentwurfs und die Anwendung zentraler Word-Vorlagen mit Textmarken auf freigegebene Dokumente fehlen noch Teile des durchgängigen Ablaufs. Der optionale Windows-Agent importiert zugelassene Aufnahmen. Die Zuordnung des Importautors in Speakr programmiert keine Autorenliste auf einem Philips-Rekorder.
+Ploudrli läuft vollständig im Webclient; einen nativen Desktop-Diktatclient gibt es nicht. Der optionale Windows-Importagent (`apps/windows-import`) überträgt zugelassene Diktatdateien an die Klinik. Die Verwaltung der **Diktiergeräte** (`/admin#/diktiergeraete`) ist im Webclient integriert, der Gerätedienst (`Ploudrli.DeviceService`) arbeitet bislang aber nur mit einem Simulator:
 
-Weitere Grenzen, auch zur realen KIS-Zustellung, stehen im [Funktionsvergleich](roadmap.md). Die [Galerie](screenshots.md) zeigt die Bedienoberfläche.
+- **Philips-Geräte:** Physische Abnahme (LFH9600/LFH9620, SpeechMike) und SDK-Zugang sind noch offen (`WG-IMP-009`, `WG-IMP-010`).
+- **KIS:** Rein lesender URL-Kontext (`?fall=`), bisher nur mit Simulator geprüft; nichts wird ins KIS zurückgeschrieben.
+- **Entra:** Adapter vorbereitet und deaktiviert (`enabled: false`), ohne reale Mandantenabnahme.
+- **Office-Fenster & globale Tasten:** Das direkte Einfügen in bereits geöffnete native Word-/Writer-Fenster sowie globale OS-Tastenkürzel ausserhalb des Browsers bleiben offen (`WG-EXP-004`, `WG-EXP-005`, `WG-OPS-003`).
 
-**Videodateien im gemeinsamen Importpfad.** Die übernommene Einstellung `VIDEO_PASSTHROUGH_ASR` ist standardmässig ausgeschaltet. Aktiviert überträgt der gemeinsame Videoimport den ursprünglichen Videocontainer an den gewählten ASR-Dienst. Reine Audio-APIs können ihn abweisen. Die Klinikauswahl für Diktate nimmt Audiodateien an. Prüfen Sie den privaten Dienst und sein Eingabeformat vor einer Aktivierung.
+Weitere Einzelheiten stehen im [Funktionsvergleich](roadmap.md) und in der [Bildergalerie](screenshots.md).
 
-## Verwandte Upstream-Funktionen
+**Videodateien im gemeinsamen Importpfad.** Die übernommene Einstellung `VIDEO_PASSTHROUGH_ASR` ist standardmässig ausgeschaltet. Aktiviert überträgt der gemeinsame Videoimport den ursprünglichen Videocontainer an den gewählten ASR-Dienst. Reine Audio-APIs können ihn abweisen. Die Klinikauswahl für Diktate nimmt Audiodateien an.
 
-Die Klinikzusammenarbeit verwendet begrenzte Pools, Zuweisungen und versionierte Abnahme. Für Kontorollen bietet die [Benutzerverwaltung](admin-guide/user-management.md) den Einstieg, für Gruppierung die [Gruppenverwaltung](admin-guide/group-management.md). Prüfen Sie die Sicht am vorgesehenen Konto. Upstream-Ordner, Gruppenfreigaben, öffentliche Links und API-Tokens haben eigene Richtlinien und Datenflüsse. Die jeweiligen Kapitel des [Benutzerhandbuchs](user-guide/index.md) ordnen sie für die Klinik ein. Prüfen Sie vor einer generativen Funktion die [Modellkonfiguration](admin-guide/model-configuration.md), vor einer Integration die [API-Referenz](user-guide/api-reference.md).
+## Verwaltung und entfernte Speakr-Funktionen
+
+Die vereinheitlichte Administration umfasst **22 Bereiche in 6 Gruppen** ([Administrationshandbuch](admin-guide/index.md)). Öffentliche Freigabelinks, Ordner, offene Gruppen, Tags, mobile Begleit-Apps, Transkriptvorlagen, Aufnahmechat, E-Mail-Versand und Cloud-ASR sind in Ploudrli nicht enthalten. Für lokale Textmodelle siehe [Modellwahl](admin-guide/model-configuration.md), für Schnittstellen die [API-Referenz](user-guide/api-reference.md).
 
 Originalreferenz zu Upstream-Speakr: [archivierte Upstream-Seite](https://github.com/murtaza-nasir/speakr/blob/039a19b1f1c7f0ddaeac0a49b806845626f48a6c/docs/features.md).

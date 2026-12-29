@@ -40,7 +40,7 @@ Der Dienstclient für den Gruppenkatalog besitzt im Testrealm `realm-management/
 ### AD-Gruppen in Ploudrli zuordnen
 
 1. Melden Sie sich mit einem zugelassenen Konto mit Standort- und Identitätsadministration an.
-2. Öffnen Sie **Verwaltung → Andere Dienste → Keycloak und AD-Gruppen**. Prüfen Sie den angezeigten Issuer und den Verzeichnisstatus.
+2. Öffnen Sie **Administration → Integrationen → Andere Dienste** (`/admin#/system/andere-dienste`). Prüfen Sie den angezeigten Issuer und den Verzeichnisstatus.
 3. Wählen Sie eine AD-Gruppe und ein bestehendes Ploudrli-Ziel. Klicken Sie auf **Zuordnung hinzufügen** und danach auf **Zuordnungen speichern**.
 4. Melden Sie eine berechtigte Testperson erneut an. Prüfen Sie ihren Zugriff im gewählten Pool oder in der gewählten Gruppe.
 5. Eine Zuordnung lässt sich aus der Liste entfernen. Speichern Sie erneut und prüfen Sie den Entzug mit einer frischen Anmeldung. Schon vorher manuell vergebene Mitgliedschaften behalten ihre Herkunft.
@@ -89,7 +89,7 @@ Windows-Einmalanmeldung wird in diesem Fork nicht angeboten (siehe oben). Vom Cl
 
 `GET /api/clinic/v1/identity/providers` meldet in der aktuellen Anwendungseinbindung `entra`, `iwa` und `ldap` mit `enabled: false`. Der Eintrag `iwa` ist ein veralteter Platzhalter, der deaktiviert bleibt; er ist keine Anmeldemethode dieses Forks. Ein deaktivierter Anbietereinstieg antwortet mit `422 CAPABILITY_UNAVAILABLE` und **Anbieter nicht aktiviert**. Dies sind Klinik-Identitätsrouten, kein allgemeiner API-Tokenzugriff.
 
-Unter **Verwaltung → Konten und Pools → Verzeichnis** (`/admin#/verzeichnis`) sieht die Identitätsadministration, dass der Verzeichnisabgleich nicht aktiviert ist. **Lokale Konten verwalten** führt zur Kontoverwaltung zurück. Die Verzeichniskapazität meldet `directory_available: false`, `local_accounts: true`, `local_windows_accounts: "unavailable"` und die Lücke `WG-ADM-009`. Kein Verzeichnisanbieter ist registriert; Vorschau und Anwendung antworten mit `503 ldap_capability_unavailable`.
+Unter **Administration → Personen & Zugriff → Verzeichnisabgleich** (`/admin#/verzeichnis`) sieht die Identitätsadministration, dass der Verzeichnisabgleich nicht aktiviert ist. **Lokale Konten verwalten** führt zur Kontoverwaltung zurück. Die Verzeichniskapazität meldet `directory_available: false`, `local_accounts: true`, `local_windows_accounts: "unavailable"` und die Lücke `WG-ADM-009`. Kein Verzeichnisanbieter ist registriert; Vorschau und Anwendung antworten mit `503 ldap_capability_unavailable`.
 
 Der vorbereitete Verzeichnisabgleich verwendet unveränderliche externe Objekt-IDs und eine geprüfte Vorschau; er gleicht nicht anhand von Namen oder E-Mail-Adressen ab. Er ist kein nachgewiesener Verzeichnisimport oder Offboarding-Prozess. Behalten Sie die lokale Kontoverwaltung als Betriebsweg bei.
 

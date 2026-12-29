@@ -2,7 +2,7 @@
 
 [Deutsch](../de/admin-guide/privacy.md)
 
-This page describes the current web-only clinic build with `CLINIC_MODE` enabled. Clinic checks are not a production approval. The shipped development configuration is synthetic-only, with `allow_real_data`, `production_approved` and `retention_policy_approved` set to `false`. Production retention and recovery values remain unset. Mocks and fixtures are not evidence for Philips devices, Entra, KIS or foot pedals, and the web-parity gaps remain open.
+This page describes the web-only clinic application Ploudrli. Clinic checks are not a production approval. The shipped development configuration is synthetic-only, with `allow_real_data`, `production_approved` and `retention_policy_approved` set to `false`. Production retention and recovery values remain unset. Mocks and fixtures are not evidence for Philips devices, Entra, KIS or foot pedals, and the web-parity gaps remain open.
 
 ## Data and access
 
@@ -64,7 +64,7 @@ Users manage consent in **Einstellungen**; the **Eigenes Stimmprofil (freiwillig
 
 The clinic fork does not offer hard automatic deletion. The retention sweep archives recording rows and keeps media; clinic dictations use the explicit archive action. Daily clinic audit pruning deletes no rows. Specific lifecycle cleanup still exists for temporary uploads, ownerless recording rows and revoked voice vectors. Define retention and backup responsibilities locally; see [Retention](retention.md).
 
-Public share links, internal shares, webhooks, folders, incognito mode, event/calendar extraction and the What's-New popup are not offered by the clinic fork. They are not alternate ways to deliver or protect a dictation.
+Public share links, internal shares, webhooks, folders, tags, transcript templates, incognito mode, event/calendar extraction and the What's-New popup are not offered by the clinic fork. They are not alternate ways to deliver or protect a dictation.
 
 In-app workflow notices stay in the application. The clinic fork sends no mail of any kind, so no recording title leaves the application through a mail server. There is no SMTP configuration, no notification mail, no EML download and no mail adapter; `SMTP_*` variables have no supported function. See [In-app workflow notices](#in-app-workflow-notices). An S3 backend and configured model services are also data destinations, not just technical settings. The KIS integration is read-only (case ID as URL context); nothing is delivered or written back to the KIS. The clinic works locally only: no Citrix, RDP or ICA sessions, no cloud ASR and no PDF or image attachments. Identity-provider preparation does not establish approval for a real external system.
 

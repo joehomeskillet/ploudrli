@@ -97,7 +97,7 @@ Leave `VIDEO_PASSTHROUGH_ASR=false` for an audio-only service. Setting it to tru
 
 ## Import dictation files
 
-Dictation files from approved devices and folders reach Ploudrli through the [Windows import agent](../user-guide/companion-apps.md). It uses the folders, devices and filename patterns approved for each source. Ploudrli has no server-side watch folder.
+Dictation files from approved devices and folders reach Ploudrli through the [Windows import agent](../admin-guide/devices.md). It uses the folders, devices and filename patterns approved for each source. Ploudrli has no server-side watch folder.
 
 ## Maintenance and upgrades
 
