@@ -227,7 +227,6 @@ const REPORT = 'bericht';
 const validType = (type) => RECORDING_TYPES.some(({ id }) => id === type);
 
 export const MODES = Object.freeze(['record', 'file']);
-export const FILE_PHASES = Object.freeze(['idle', 'selected', 'sending', 'sent', 'failed']);
 
 const AUDIO_EXTENSION = /\.(wav|mp3|m4a|aac|ogg|oga|opus|flac|webm|wma|ds2|dss)$/i;
 

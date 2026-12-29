@@ -366,16 +366,6 @@ export function createVocabularyReviewController(deps) {
     };
 }
 
-/** Vue composable: reactive snapshot of the controller view (needs window.Vue). */
-export function useVocabularyReview(deps) {
-    const controller = createVocabularyReviewController(deps);
-    const Vue = typeof window !== 'undefined' ? window.Vue : null;
-    if (!Vue) return { controller, view: null };
-    const view = Vue.shallowRef(controller.view());
-    controller.subscribe(() => { view.value = controller.view(); });
-    return { controller, view };
-}
-
 export const REVIEW_TEMPLATE = `
 <section class="v8-page stack" :aria-busy="view.loading || view.busy" role="region" :aria-label="view.title" @keydown="onKey">
   <div v-if="reviewPools.length" class="field">
