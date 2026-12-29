@@ -22,6 +22,15 @@ from tests.clinic.test_wp_asr_engine_wire import PLAN_CPU, PLAN_GPU, _job, ctx  
 
 
 @pytest.fixture
+def registry(monkeypatch):
+    """Restore the app's active connector after testing environment selection."""
+    instance = ConnectorRegistry()
+    monkeypatch.setattr(instance, "_active_connector", None)
+    monkeypatch.setattr(instance, "_connector_name", "")
+    return instance
+
+
+@pytest.fixture
 def mounted(ctx, monkeypatch):
     monkeypatch.setenv("CLINIC_GPU_ASR_BASE_URL", "http://127.0.0.1:9100/v1")
     flask = Flask(__name__)
@@ -53,13 +62,13 @@ def _transcribe(user, connector, plan, monkeypatch, tmp_path):
 
 
 @pytest.mark.parametrize(("gpu_status", "actual", "posts"), [(200, "gpu", (1, 0)), (503, "cpu", (1, 1))])
-def test_local_http_request_job_and_mounted_view_agree(ctx, mounted, stubs, monkeypatch, tmp_path,
+def test_local_http_request_job_and_mounted_view_agree(ctx, mounted, stubs, registry, monkeypatch, tmp_path,
                                                      gpu_status, actual, posts):
     cpu, gpu = stubs("cpu"), stubs("gpu", status=gpu_status)
     monkeypatch.setenv("TRANSCRIPTION_CONNECTOR", "openai_whisper")
     monkeypatch.setenv("TRANSCRIPTION_BASE_URL", cpu.url)
     monkeypatch.setenv("CLINIC_GPU_ASR_BASE_URL", gpu.url)
-    job = _transcribe(ctx, ConnectorRegistry().initialize_from_env(), PLAN_GPU, monkeypatch, tmp_path)
+    job = _transcribe(ctx, registry.initialize_from_env(), PLAN_GPU, monkeypatch, tmp_path)
 
     response = mounted[1].get(PREFIX, query_string={"job_id": job.id})
     engine = response.json["engine"]
@@ -92,10 +101,10 @@ def test_capability_registry_is_live_and_missing_observation_is_unavailable(ctx,
     )
 
 
-def test_synthetic_receipt_is_visible_only_to_the_job_owner(ctx, mounted, monkeypatch, tmp_path):
+def test_synthetic_receipt_is_visible_only_to_the_job_owner(ctx, mounted, registry, monkeypatch, tmp_path):
     monkeypatch.setenv("CLINIC_PROFILE", "staging")
     monkeypatch.setenv("TRANSCRIPTION_CONNECTOR", "clinic_stub")
-    job = _transcribe(ctx, ConnectorRegistry().initialize_from_env(), PLAN_CPU, monkeypatch, tmp_path)
+    job = _transcribe(ctx, registry.initialize_from_env(), PLAN_CPU, monkeypatch, tmp_path)
     _, client = mounted
     view = client.get(PREFIX).json
     assert (view["engine"]["status"], view["engine"]["actual"], view["engine"]["job_id"]) == (

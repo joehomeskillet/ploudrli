@@ -1,5 +1,11 @@
 # Fortschritt V4
 
+## CI-Korrektur vom 29. Dezember 2026
+
+Die Speicherbestätigung und die Arbeitslistentabelle bleiben mit breiteren Systemschriften im verfügbaren Platz. Die Browserprüfungen für Abmeldung verwenden eigene Sitzungen. Der Entra-Loopback-Test verwendet die Browserauflösung von Playwright. Die ASR-Tests stellen ihren globalen Connector wieder her, damit nachfolgende Uploadtests Remux und Kompression prüfen können.
+
+Die gemeldeten Fehler wurden lokal vor der Korrektur nachgestellt. Die gezielten Prüfungen liefen danach grün, einschliesslich der Uploadfälle auf PostgreSQL 16. Der Lauf auf GitHub Actions steht aus.
+
 ## Batch 3 – Browserabnahme und Auditkatalog
 
 Die Prüfung T-055 wartet nach der Abmeldung auf das Anmeldedokument und danach auf die Browserbereinigung. Eine verzögert ausgelieferte Anmeldeseite reproduzierte den bisherigen Testfehler. Der [Auditkatalog](../docs/admin-guide/audit-log.md#clinic-events) dokumentiert angenommene Aufnahmen älterer Webrecorder ohne Prüfangaben.
