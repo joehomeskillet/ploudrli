@@ -47,7 +47,6 @@ The inherited `/upload/session` endpoints remain available to signed-in users an
 | `RECORDING_SESSION_MAX_BYTES_PER_USER` | `5368709120` (5 GiB) | Soft cap on unfinished sessions per user |
 | `RECORDING_SESSION_TTL_HOURS` | `24` | Inactivity cutoff for cleanup |
 | `RECORDING_SESSION_CLEANUP_INTERVAL_SECONDS` | `3600` | Cleanup interval; zero or less disables the sweep |
-| `RECORDING_SESSION_COMMIT_BATCH_SIZE` | `1` | Keep this default for chunk bookkeeping |
 
 Chunks live under `UPLOAD_FOLDER/_sessions/`. Finalizing a sliced upload reassembles and ingests the file; allow disk headroom for the joined copy and a sufficiently long proxy timeout. Finalizing a recorder session creates a recording and queues stitching. That recorder-session result does not automatically become a clinic dictation; use the checked [legacy migration procedure](migration-guide.md) where applicable.
 

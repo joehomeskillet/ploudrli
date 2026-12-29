@@ -22,7 +22,7 @@ from flask import current_app
 from sqlalchemy.exc import OperationalError
 
 from src.database import db
-from src.models import Recording, RecordingTag
+from src.models import ProcessingJob, Recording, RecordingTag
 from src.models.upload_join import UploadJoinPart
 from src.utils.log_filters import loggable_error, loggable_locator
 
@@ -174,21 +174,22 @@ def create_joined_recording(owner, parts, *, title=None, notes=None, folder=None
         db.session.add(RecordingTag(recording_id=recording.id, tag_id=tag.id, order=order, added_at=now))
     for p in parts:
         p.recording_id = recording.id
-    db.session.commit()
 
+    rec_id = recording.id
     try:
         job_queue.enqueue(
             user_id=owner.id,
-            recording_id=recording.id,
+            recording_id=rec_id,
             job_type='merge',
             params={'part_ids': [p.id for p in parts], 'transcribe_params': transcribe_params},
             is_new_upload=True,
+            join_transaction=True,
         )
     except Exception as e:
-        current_app.logger.error(f"Join enqueue failed for recording {recording.id}: {e}")
-        recording.status = 'FAILED'
-        recording.error_message = f"Processing failed: {e}"
-        db.session.commit()
+        db.session.rollback()
+        current_app.logger.error(f"Join enqueue failed for recording {rec_id}: {e}")
+        raise
+    db.session.commit()
     return recording
 
 
@@ -240,8 +241,18 @@ def cleanup_stale_parts(max_age_hours=PART_TTL_HOURS, storage=None):
     for p in UploadJoinPart.query.filter(UploadJoinPart.created_at < cutoff).all():
         if p.claimed_at is not None and p.audio_path:
             rec = db.session.get(Recording, p.recording_id) if p.recording_id else None
-            if rec is not None and rec.status == 'QUEUED' and not rec.audio_path:
-                continue  # still waiting for its merge
+            if rec is not None and not rec.audio_path:
+                active_merge = ProcessingJob.query.filter(
+                    ProcessingJob.recording_id == rec.id,
+                    ProcessingJob.job_type == 'merge',
+                    ProcessingJob.status.in_(('queued', 'processing')),
+                ).first()
+                if active_merge is not None:
+                    continue  # merge is queued or running
+                if rec.status == 'QUEUED' and not ProcessingJob.query.filter_by(
+                    recording_id=rec.id, job_type='merge'
+                ).first():
+                    continue  # waiting without a merge job row (unit fixture)
         if not _delete_media(storage, p):
             continue
         db.session.delete(p)

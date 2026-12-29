@@ -216,6 +216,42 @@ def test_a_user_title_is_kept(ctx):
 
 # ------------------------------------------------------------ retries and races
 
+def test_a_failed_merge_insert_is_not_success_and_the_retry_starts_one(ctx):
+    """The completing part must not answer success when the merge job is missing.
+
+    The job row and the part assignment commit together. A failed insert
+    leaves the group unclaimed, and the retry creates exactly one merge job.
+    """
+    from src.services.job_queue import job_queue
+
+    user = _user()
+    client, group = _client(user), _group()
+    real_enqueue = job_queue.enqueue
+    state = {"raised": False}
+
+    def fail_once(*args, **kwargs):
+        if kwargs.get("job_type") == "merge" and not state["raised"]:
+            state["raised"] = True
+            raise RuntimeError("job insert failed")
+        return real_enqueue(*args, **kwargs)
+
+    with _upload_mocks(ctx) as (_storage, enqueue):
+        enqueue.side_effect = fail_once
+        assert _part(client, group, 0, 2).status_code == 202
+        failed = _part(client, group, 1, 2)
+        assert failed.status_code >= 400, failed.data
+        assert Recording.query.filter_by(user_id=user.id).count() == 0
+        assert all(part.claimed_at is None for part in UploadJoinPart.query.filter_by(user_id=user.id))
+        again = _part(client, group, 1, 2)
+
+    assert again.status_code == 202, again.data
+    recordings = Recording.query.filter_by(user_id=user.id).all()
+    assert len(recordings) == 1
+    jobs = ProcessingJob.query.filter_by(recording_id=recordings[0].id, job_type="merge").all()
+    assert len(jobs) == 1
+    assert jobs[0].status == "queued"
+
+
 def test_retrying_a_part_after_the_join_returns_the_same_recording(ctx):
     user = _user()
     c, group = _client(user), _group()
@@ -302,8 +338,12 @@ def test_cleanup_removes_stale_parts_but_waits_for_a_pending_merge(ctx):
     old = datetime.utcnow() - timedelta(hours=30)
     waiting = Recording(user_id=user.id, title="w", status="QUEUED", audio_path=None, original_filename="w.m4a")
     done = Recording(user_id=user.id, title="d", status="COMPLETED", audio_path="local://d", original_filename="d.m4a")
-    db.session.add_all([waiting, done])
+    merging = Recording(user_id=user.id, title="m", status="PROCESSING", audio_path=None, original_filename="m.m4a")
+    abandoned_merge = Recording(user_id=user.id, title="x", status="PROCESSING", audio_path=None, original_filename="x.m4a")
+    db.session.add_all([waiting, done, merging, abandoned_merge])
     db.session.flush()
+    db.session.add(ProcessingJob(user_id=user.id, recording_id=merging.id, job_type="merge", status="processing"))
+    db.session.add(ProcessingJob(user_id=user.id, recording_id=abandoned_merge.id, job_type="merge", status="failed"))
     rows = [
         UploadJoinPart(user_id=user.id, group_id="abandoned1", part_index=0, part_count=2,
                        audio_path="local://a", created_at=old),
@@ -313,6 +353,10 @@ def test_cleanup_removes_stale_parts_but_waits_for_a_pending_merge(ctx):
                        audio_path=None, created_at=old, claimed_at=old, recording_id=done.id),
         UploadJoinPart(user_id=user.id, group_id="fresh12345", part_index=0, part_count=2,
                        audio_path="local://f"),
+        UploadJoinPart(user_id=user.id, group_id="merging1234", part_index=0, part_count=2,
+                       audio_path="local://m", created_at=old, claimed_at=old, recording_id=merging.id),
+        UploadJoinPart(user_id=user.id, group_id="failedmerge", part_index=0, part_count=2,
+                       audio_path="local://x", created_at=old, claimed_at=old, recording_id=abandoned_merge.id),
     ]
     db.session.add_all(rows)
     db.session.commit()
@@ -320,8 +364,8 @@ def test_cleanup_removes_stale_parts_but_waits_for_a_pending_merge(ctx):
     removed = uj.cleanup_stale_parts(storage=storage)
     assert removed >= 2
     left = {p.group_id for p in UploadJoinPart.query.filter_by(user_id=user.id).all()}
-    assert left == {"waiting123", "fresh12345"}
-    assert storage.deleted == ["local://a"]
+    assert left == {"waiting123", "fresh12345", "merging1234"}
+    assert sorted(storage.deleted) == ["local://a", "local://x"]
 
 
 # ------------------------------------------------------------ the merge job

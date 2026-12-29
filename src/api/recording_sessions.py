@@ -133,20 +133,6 @@ def _ingest_abandoned_after_seconds():
     return _ingest_heartbeat_seconds() * 3
 
 
-def _commit_batch_size():
-    """How many chunks to accumulate before committing session bookkeeping.
-
-    Default 1 = commit every chunk (the previous behaviour). Higher
-    values reduce fsync overhead on slow or network-backed storage at
-    the cost of stale chunk_count/bytes_received between commits if
-    the process is killed. Finalize and abort always force a commit.
-    """
-    try:
-        return max(1, int(os.environ.get('RECORDING_SESSION_COMMIT_BATCH_SIZE', '1')))
-    except (TypeError, ValueError):
-        return 1
-
-
 # --- Helpers ----------------------------------------------------------------
 
 def _ensure_owned(session):
@@ -245,7 +231,8 @@ def _remove_session_dir(session_id, app=None):
 
 
 def _finalize_session_into_stitch(session, *, user_id, title, notes=None,
-                                  resolved_folder_id=None, metadata=None):
+                                  resolved_folder_id=None, metadata=None,
+                                  stale_before=None):
     """Create the placeholder Recording, flip the session to ``finalizing``,
     and enqueue the stitch job.
 
@@ -254,8 +241,9 @@ def _finalize_session_into_stitch(session, *, user_id, title, notes=None,
     behave identically (same Recording shape, same job, same downstream
     transcription kickoff). Returns ``(recording, enqueue_error)`` where
     ``enqueue_error`` is ``None`` on success, or ``(None, None)`` when the
-    session was not in ``recording`` status at claim time — i.e. a concurrent
-    finalize won the race and the caller should replay its result instead.
+    session was not in ``recording`` status at claim time (or no longer
+    stale when ``stale_before`` is given) — i.e. a concurrent finalize or
+    resumed upload won the race.
     """
     # Atomically claim the session (recording -> finalizing). Concurrent
     # finalize calls — a double-clicked Upload button whose requests all
@@ -264,10 +252,15 @@ def _finalize_session_into_stitch(session, *, user_id, title, notes=None,
     # to stitch the same session, and every row except the one the session
     # ended up pointing at was orphaned in PROCESSING forever (no audio, no
     # transcribe job, since both key off session.finalized_recording_id).
-    claimed = db.session.query(RecordingSession).filter(
+    filters = [
         RecordingSession.id == session.id,
         RecordingSession.status == 'recording',
-    ).update({'status': 'finalizing'}, synchronize_session=False)
+    ]
+    if stale_before is not None:
+        filters.append(RecordingSession.last_seen_at < stale_before)
+    claimed = db.session.query(RecordingSession).filter(*filters).update(
+        {'status': 'finalizing'}, synchronize_session=False
+    )
     if not claimed:
         db.session.rollback()
         return None, None
@@ -533,19 +526,9 @@ def upload_chunk(session_id, chunk_index):
     session.chunk_count = chunk_index
     session.bytes_received = (session.bytes_received or 0) + len(chunk_bytes)
     session.last_seen_at = datetime.utcnow()
-    # Commit every chunk by default. Opt-in batching is available via
-    # RECORDING_SESSION_COMMIT_BATCH_SIZE for deployments on slow or
-    # network-backed storage where per-chunk fsync is the bottleneck.
-    # The chunk file itself is already written to disk above; what
-    # batching skips is the in-row bookkeeping commit. If the process
-    # restarts between commits, chunk_count and bytes_received fall
-    # back to the last committed value, but the chunk files survive
-    # and finalize re-derives the count from disk (see _stitch path).
-    batch_size = _commit_batch_size()
-    if batch_size <= 1 or (chunk_index % batch_size) == 0:
-        db.session.commit()
-    else:
-        db.session.flush()
+    # Commit every acknowledged chunk before answering 204 so the next
+    # request always sees the updated chunk_count and bytes_received.
+    db.session.commit()
 
     # Manifest is best-effort; missing it doesn't break the flow.
     _write_session_manifest(session)
@@ -896,10 +879,10 @@ def _fail_sliced_upload(session, message):
 def abort_session(session_id):
     """Abort an in-progress session and clean up its on-disk chunks.
 
-    If the session has already finalized, this returns 409; finalized
-    sessions are owned by the stitch worker, not the user. A sliced
-    upload that is finalizing is refused too: its slices are being read
-    in-request, so removing them would fail the ingestion under way.
+    If the session has already finalized or is currently finalizing, this
+    returns 409 because a stitch worker or in-flight ingest owns its files.
+    The transition to ``aborted`` uses a conditional UPDATE and files are
+    deleted only after the commit succeeds.
     """
     session = db.session.get(RecordingSession, session_id)
     err = _ensure_owned(session)
@@ -909,13 +892,34 @@ def abort_session(session_id):
     if session.status == 'finalized':
         return jsonify(api_error('session_already_finalized')), 409
 
-    if session.status == 'finalizing' and session.is_sliced_upload:
+    if session.status == 'finalizing':
         return jsonify(api_error('session_finalizing')), 409
 
-    session.status = 'aborted'
-    session.last_seen_at = datetime.utcnow()
-    session.upload_filename = None
-    session.finalize_metadata = None
+    expected_status = session.status
+    claimed = db.session.query(RecordingSession).filter(
+        RecordingSession.id == session.id,
+        RecordingSession.status == expected_status,
+        RecordingSession.status.notin_(('finalizing', 'finalized')),
+    ).update({
+        'status': 'aborted',
+        'last_seen_at': datetime.utcnow(),
+        'upload_filename': None,
+        'finalize_metadata': None,
+    }, synchronize_session=False)
+    if not claimed:
+        db.session.rollback()
+        db.session.expire_all()
+        current = db.session.get(RecordingSession, session_id)
+        if current is None:
+            return jsonify(api_error('session_not_found')), 404
+        if current.status == 'finalized':
+            return jsonify(api_error('session_already_finalized')), 409
+        if current.status == 'finalizing':
+            return jsonify(api_error('session_finalizing')), 409
+        if current.status == 'aborted':
+            return ('', 204)
+        return jsonify(api_error('session_not_accepting_chunks', status=current.status)), 409
+
     db.session.commit()
 
     # Best-effort directory cleanup; if the dir is already gone or the FS
@@ -984,6 +988,7 @@ def cleanup_expired_sessions(app=None):
                     recovered_rec, _enq_err = _finalize_session_into_stitch(
                         s, user_id=s.user_id, title=title,
                         metadata={'recovered': True},
+                        stale_before=cutoff,
                     )
                     if recovered_rec is None:
                         # A concurrent finalize claimed this session between

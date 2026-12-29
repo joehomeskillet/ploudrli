@@ -24,6 +24,8 @@ import uuid
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
+from sqlalchemy.orm import sessionmaker
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
@@ -617,6 +619,171 @@ def test_cleanup_auto_finalizes_with_chunks_expires_empty_and_rekicks_stalled():
             db.session.delete(s)
         for r in Recording.query.filter_by(user_id=user.id).all():
             db.session.delete(r)
+        db.session.delete(user)
+        db.session.commit()
+    shutil.rmtree(upload_folder, ignore_errors=True)
+
+
+def test_every_acknowledged_chunk_is_committed(monkeypatch):
+    """A 204 means the next request can continue from that chunk.
+
+    RECORDING_SESSION_COMMIT_BATCH_SIZE used to flush the first chunk of a
+    batch and answer 204 without committing. The next request then still
+    saw chunk 0. The counter is committed before every 204, and the old
+    variable does not bring the flush back.
+    """
+    monkeypatch.setenv("RECORDING_SESSION_COMMIT_BATCH_SIZE", "2")
+    upload_folder = _make_tmp_upload_folder()
+    payload = b"z" * 40
+    with app.app_context():
+        app.config["UPLOAD_FOLDER"] = upload_folder
+        user = _setup_user("sess_batch")
+        user_id = user.id
+        client = app.test_client()
+        _login(client, user)
+        sid = client.post("/upload/session", json={"mime_type": "audio/webm"}).get_json()["session_id"]
+
+        first = client.post(
+            f"/upload/session/{sid}/chunks/1",
+            data=payload, content_type="application/octet-stream")
+        assert first.status_code == 204, first.data
+        from flask import g
+        db.session.remove()
+        g.pop("_login_user", None)
+        other = sessionmaker(bind=db.engine)()
+        try:
+            seen = other.get(RecordingSession, sid)
+            assert seen.chunk_count == 1
+            assert seen.bytes_received == len(payload)
+        finally:
+            other.close()
+
+        second = client.post(
+            f"/upload/session/{sid}/chunks/2",
+            data=payload, content_type="application/octet-stream")
+        assert second.status_code == 204, second.data
+        db.session.remove()
+        g.pop("_login_user", None)
+        finished = db.session.get(RecordingSession, sid)
+        assert finished.chunk_count == 2
+        assert finished.bytes_received == len(payload) * 2
+
+        db.session.delete(finished)
+        db.session.delete(db.session.get(User, user_id))
+        db.session.commit()
+    shutil.rmtree(upload_folder, ignore_errors=True)
+
+
+def test_cleanup_leaves_a_session_that_received_a_chunk_before_the_claim():
+    """A chunk that lands after the sweep picks a session keeps that session.
+
+    The claim has to repeat the age check. A status-only update finalises a
+    recording the browser has just resumed, and the next chunk then gets 409.
+    """
+    from src.api import recording_sessions as sessions
+    from src.services.job_queue import job_queue
+
+    upload_folder = _make_tmp_upload_folder()
+    old = datetime.utcnow() - timedelta(hours=48)
+    with app.app_context():
+        app.config["UPLOAD_FOLDER"] = upload_folder
+        user = _setup_user("sess_resume")
+        stale = RecordingSession(
+            user_id=user.id, mime_type="audio/webm", status="recording",
+            chunk_count=2, bytes_received=100)
+        db.session.add(stale)
+        db.session.flush()
+        stale.last_seen_at = old
+        db.session.commit()
+        os.makedirs(os.path.join(upload_folder, "_sessions", stale.id), exist_ok=True)
+        sid = stale.id
+        before = {row.id for row in Recording.query.filter_by(user_id=user.id)}
+
+        real = sessions._finalize_session_into_stitch
+
+        def chunk_arrived(session, **kwargs):
+            if session.id == sid:
+                previous = db.session().expire_on_commit
+                db.session().expire_on_commit = False
+                try:
+                    db.session.commit()
+                    other = sessionmaker(bind=db.engine)()
+                    try:
+                        other.query(RecordingSession).filter_by(id=sid).update(
+                            {"last_seen_at": datetime.utcnow(), "chunk_count": 3},
+                            synchronize_session=False,
+                        )
+                        other.commit()
+                    finally:
+                        other.close()
+                finally:
+                    db.session().expire_on_commit = previous
+            return real(session, **kwargs)
+
+        with patch.object(sessions, "_finalize_session_into_stitch", side_effect=chunk_arrived), \
+                patch.object(job_queue, "enqueue", return_value=1):
+            sessions.cleanup_expired_sessions(app)
+
+        db.session.rollback()
+        db.session.expire_all()
+        row = db.session.get(RecordingSession, sid)
+        assert row.status == "recording"
+        assert row.chunk_count == 3
+        assert {item.id for item in Recording.query.filter_by(user_id=user.id)} == before
+        assert os.path.isdir(os.path.join(upload_folder, "_sessions", sid))
+
+        db.session.delete(row)
+        db.session.delete(user)
+        db.session.commit()
+    shutil.rmtree(upload_folder, ignore_errors=True)
+
+
+def test_abort_keeps_chunks_when_finalize_already_claimed():
+    """Abort must not delete chunks if finalize claimed a recorder session in between."""
+    from src.api import recording_sessions as sessions
+
+    upload_folder = _make_tmp_upload_folder()
+    with app.app_context():
+        app.config["UPLOAD_FOLDER"] = upload_folder
+        user = _setup_user("sess_abort_race")
+        client = app.test_client()
+        _login(client, user)
+        sid = client.post("/upload/session", json={"mime_type": "audio/webm"}).get_json()["session_id"]
+        client.post(f"/upload/session/{sid}/chunks/1", data=b"a" * 32, content_type="application/octet-stream")
+        sess_dir = os.path.join(upload_folder, "_sessions", sid)
+        real = sessions._ensure_owned
+
+        def claimed_meanwhile(session):
+            result = real(session)
+            if session is not None and session.id == sid and session.status == "recording":
+                previous = db.session().expire_on_commit
+                db.session().expire_on_commit = False
+                try:
+                    db.session.commit()
+                    other = sessionmaker(bind=db.engine)()
+                    try:
+                        other.query(RecordingSession).filter_by(id=session.id).update(
+                            {"status": "finalizing", "last_seen_at": datetime.utcnow()},
+                            synchronize_session=False,
+                        )
+                        other.commit()
+                    finally:
+                        other.close()
+                finally:
+                    db.session().expire_on_commit = previous
+            return result
+
+        with patch.object(sessions, "_ensure_owned", side_effect=claimed_meanwhile):
+            response = client.delete(f"/upload/session/{sid}")
+
+        db.session.rollback()
+        db.session.expire_all()
+        row = db.session.get(RecordingSession, sid)
+        assert response.status_code == 409, response.data
+        assert row.status == "finalizing"
+        assert os.path.isfile(os.path.join(sess_dir, "chunk-000001.bin"))
+
+        db.session.delete(row)
         db.session.delete(user)
         db.session.commit()
     shutil.rmtree(upload_folder, ignore_errors=True)
