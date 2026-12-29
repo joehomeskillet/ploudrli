@@ -1248,7 +1248,8 @@ def register_clinic_audio(flask_app):
 
     def tts_load(actor, kind, object_id):
         dictation = db.session.get(ClinicDictation, object_id) if kind == routes_tts.SELECTION_KIND else None
-        if dictation is None or not may(actor, 'play', dictation):
+        if (dictation is None or not may(actor, 'play', dictation)
+                or not routes_dictation_properties.content_unlocked(actor, dictation.id)):
             return None
         head = revisions.current_revision(dictation)
         if head is None:

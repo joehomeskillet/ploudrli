@@ -1372,8 +1372,9 @@ def _run_migrations(app, engine):
         app.logger.error("Sections after a failed one were still applied, but the schema "
                          "may be partly upgraded.")
         app.logger.error("The application will keep starting, but expect errors until this is fixed.")
-        app.logger.error("Please report this with the tracebacks above: "
-                         "https://github.com/murtaza-nasir/speakr/issues")
+        app.logger.error("Please report this with the tracebacks above "
+                         "(do not include patient data / keine Patientendaten im Ticket): "
+                         "https://github.com/joehomeskillet/ploudrli/issues")
         app.logger.error("=" * 72)
         app.config['MIGRATION_FAILED'] = "; ".join(
             f"{name}: {error}" for name, error in failures)

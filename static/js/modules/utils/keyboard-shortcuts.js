@@ -53,7 +53,14 @@ const tagOf = (el) => (el && el.tagName ? String(el.tagName).toUpperCase() : '')
 /** True when typing goes into `el`: an input, textarea, select or editable element. */
 export function isTypingTarget(el) {
     const tag = tagOf(el);
-    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!(el && el.isContentEditable);
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!(el && el.isContentEditable)) return true;
+    if (!el) return false;
+    if (typeof el.getAttribute === 'function') {
+        if (el.getAttribute('role') === 'textbox') return true;
+        const ce = el.getAttribute('contenteditable');
+        if (ce !== null && ce !== 'false') return true;
+    }
+    return typeof el.closest === 'function' && !!el.closest('[contenteditable]:not([contenteditable="false"]), [role="textbox"]');
 }
 
 /** True when `el` is a link, a button or another control that keeps Enter, Space, Tab and the arrows. */
