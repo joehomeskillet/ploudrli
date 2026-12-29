@@ -2,13 +2,15 @@
 
 Keyword mode: the query splits into terms (a quoted phrase stays one term).
 A recording is a candidate when every term appears in one of the selected
-fields (ILIKE, on SQLite and PostgreSQL); at most MAX_CANDIDATES candidates,
-newest first, are read. Each field then gives hits: the title and the
-participants as a whole, notes and summary per line, the transcript per
-segment. The access filter runs first, so a recording the caller cannot read
-is never a candidate.
+fields (ILIKE, on SQLite and PostgreSQL). All candidates are read, in blocks of
+BLOCK, and only the hits up to the requested page are kept. Each field gives
+hits: the title and the participants as a whole, notes and summary per line,
+the transcript per segment. The owner filter runs first, so another user's
+recording is never a candidate; a locked dictation gives no hit from its notes,
+summary or transcript.
 """
 
+import heapq
 import re
 from datetime import datetime
 
@@ -19,7 +21,8 @@ from src.utils.search import LIKE_ESCAPE, contains_pattern
 
 FIELDS = ('title', 'participants', 'notes', 'summary', 'transcript')
 WEIGHTS = {'title': 1.0, 'summary': 0.9, 'notes': 0.8, 'participants': 0.8, 'transcript': 0.7}
-MAX_CANDIDATES = 200
+BLOCK = 200
+LOCKABLE_FIELDS = frozenset({'notes', 'summary', 'transcript'})
 TEXT_LIMIT = 400
 
 _TERM = re.compile(r'"([^"]+)"|(\S+)')
@@ -140,6 +143,27 @@ def candidate_query(user, terms, fields, recording_ids=None, tag_id=None, folder
     return query.order_by(when.desc(), Recording.id.desc()), when
 
 
+def _blocks(candidates):
+    """(recording, content unlocked) for every candidate, loaded BLOCK at a time."""
+    from src.clinic.policy import preloaded_dictation, preloaded_dictations
+    from src.clinic.routes_dictation_properties import preloaded_protection, recording_content_unlocked
+    from src.models import Recording
+
+    ids = [rid for (rid,) in candidates.with_entities(Recording.id)]
+    for start in range(0, len(ids), BLOCK):
+        part = ids[start:start + BLOCK]
+        with preloaded_dictations(part) as recordings:
+            dictations = [preloaded_dictation(rid)[1] for rid in part]
+            with preloaded_protection([d.id for d in dictations if d is not None]):
+                rows = [(r, recording_content_unlocked(r.user_id, r.id)) for r in recordings]
+        yield rows
+
+
+def _order(hit):
+    return (-hit['score'], -hit['_when'].timestamp() if hit['_when'] != datetime.min else 0,
+            -hit['recording_id'], hit['segment_index'] if hit['segment_index'] is not None else -1)
+
+
 def keyword_search(user, query_text, fields=FIELDS, speaker=None, limit=20, page=1, **filters):
     from src.services.transcript_segments import segments_of
     terms = parse_terms(query_text)
@@ -148,21 +172,24 @@ def keyword_search(user, query_text, fields=FIELDS, speaker=None, limit=20, page
     if speaker:
         fields = ('transcript',)
     candidates, _ = candidate_query(user, terms, fields, **filters)
-    hits = []
-    for recording in candidates.limit(MAX_CANDIDATES).all():
+    start = (page - 1) * limit
+    wanted = start + limit + 1  # one more than the page tells whether another follows
+    best = []
+    for recording, unlocked in (row for block in _blocks(candidates) for row in block):
+        allowed = fields if unlocked else tuple(f for f in fields if f not in LOCKABLE_FIELDS)
         when = recording.meeting_date or recording.created_at or datetime.min
         found = []
-        if 'title' in fields and recording.title:
+        if 'title' in allowed and recording.title:
             found.append(_hit(recording, 'title', recording.title, terms, when, None))
-        if 'participants' in fields and recording.participants:
+        if 'participants' in allowed and recording.participants:
             found.append(_hit(recording, 'participants', recording.participants, terms, when, None))
-        if 'notes' in fields:
+        if 'notes' in allowed:
             for line in _lines(recording.get_user_notes(user)):
                 found.append(_hit(recording, 'notes', line, terms, when, None))
-        if 'summary' in fields:
+        if 'summary' in allowed:
             for line in _lines(recording.summary):
                 found.append(_hit(recording, 'summary', line, terms, when, None))
-        if 'transcript' in fields and recording.transcription:
+        if 'transcript' in allowed and recording.transcription:
             segments = segments_of(recording.transcription)
             if segments is None:
                 if not speaker:
@@ -179,12 +206,9 @@ def keyword_search(user, query_text, fields=FIELDS, speaker=None, limit=20, page
         # candidate filter also matched JSON keys of the stored transcript).
         covered = set().union(*(h['_terms'] for h in found)) if found else set()
         if covered >= {t.lower() for t in terms}:
-            hits.extend(found)
-    hits.sort(key=lambda h: (-h['score'], -h['_when'].timestamp() if h['_when'] != datetime.min else 0,
-                             -h['recording_id'], h['segment_index'] if h['segment_index'] is not None else -1))
-    start = (page - 1) * limit
-    page_hits = hits[start:start + limit]
+            best = heapq.nsmallest(wanted, best + found, key=_order)
+    page_hits = best[start:start + limit]
     for h in page_hits:
         h.pop('_when', None)
         h.pop('_terms', None)
-    return page_hits, len(hits) > start + limit
+    return page_hits, len(best) > start + limit

@@ -18,7 +18,7 @@ from src.clinic import policy, workflow
 from src.clinic.list_layout import Group
 from src.clinic.parity_dispatch import CommandProblem, ParityDispatch
 from src.clinic.presets import ClinicMetadataField
-from src.clinic.saved_filters import FilterError, search_metadata, validate_filter
+from src.clinic.saved_filters import FilterError, search_metadata
 from src.clinic.worklist_etag import list_etag
 from src.clinic.worklist_filters import SavedFilter, WorklistFilterStore, WorklistPage, query_worklist
 from src.clinic.worklist_layout import LayoutStore, StoredLayout
@@ -361,17 +361,8 @@ def create_blueprint(
             abort(400)
 
         def apply():
-            actor = current_user.id
-            if 'spec' in payload:
-                validate_filter(payload['spec'])
-            saved = filters.get(actor, filter_id)
-            if 'name' in payload:
-                saved = filters.rename(actor, filter_id, payload['name'], expected_version=version)
-                version_now = saved.version
-            else:
-                version_now = version
-            if 'spec' in payload:
-                saved = filters.replace(actor, filter_id, payload['spec'], expected_version=version_now)
+            saved = filters.update(current_user.id, filter_id, name=payload.get('name'),
+                                   spec=payload.get('spec'), expected_version=version)
             return jsonify(filter_body(saved))
 
         return run_filter_write(filter_id, apply)
