@@ -90,8 +90,7 @@ def browser():
 
 @pytest.fixture(scope="module")
 def session_cookies(browser):
-    """One sign-in through the form for the whole file (sign-ins are rate
-    limited); every test starts a browser profile of its own from its cookies."""
+    """Reuse one sign-in across tests that leave the server session active."""
     ctx = browser.new_context(locale="en-US")
     page = ctx.new_page()
     login(page, BASE, ADMIN_EMAIL, ADMIN_PASSWORD)
@@ -116,6 +115,14 @@ def signed_in(context, session_cookies):
     page.goto(f"{BASE}/")
     page.wait_for_load_state("load")
     assert "/login" not in page.url, "the session of this test file has ended"
+    return page
+
+
+@pytest.fixture
+def signed_in_to_log_out(context):
+    """Sign in separately because logout revokes the session on the server."""
+    page = context.new_page()
+    login(page, BASE, ADMIN_EMAIL, ADMIN_PASSWORD)
     return page
 
 
@@ -368,8 +375,8 @@ LOCAL_STATE = """async () => {
 }"""
 
 
-def test_sign_out_empties_cache_storage(context, signed_in):
-    page = signed_in
+def test_sign_out_empties_cache_storage(signed_in_to_log_out):
+    page = signed_in_to_log_out
     controlled(page)
     page.goto(f"{BASE}/account")
     page.wait_for_load_state("load")
@@ -423,8 +430,8 @@ def app_version_of_worker(page):
     return page.evaluate("() => new URL(navigator.serviceWorker.controller.scriptURL).searchParams.get('v')")
 
 
-def test_sign_out_asks_before_copies_in_the_browser_are_deleted(context, signed_in):
-    page = signed_in
+def test_sign_out_asks_before_copies_in_the_browser_are_deleted(signed_in_to_log_out):
+    page = signed_in_to_log_out
     controlled(page)
     page.evaluate("() => localStorage.setItem('preferredLanguage', 'de')")
     page.goto(f"{BASE}/account")
