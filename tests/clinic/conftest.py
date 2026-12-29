@@ -26,6 +26,13 @@ from src.clinic.append_only_guards import (
     install_append_only_guards,
     trigger_names,
 )
+from src.clinic.audio_db_guards import (
+    AUDIO_IMMUTABLE_TABLES,
+    install_audio_db_guards,
+    trigger_names as audio_trigger_names,
+)
+from src.clinic.output_db_guards import install_output_db_guards
+from src.clinic.correction_db_guards import install_correction_db_guards
 from src.models import (
     AuditEvent, Group, GroupMembership, ProcessingJob, Recording, RecordingTag, SystemSetting,
     Tag, User,
@@ -177,7 +184,7 @@ def _guarded_tables():
     present = set(inspect(db.engine).get_table_names())
     return [
         name
-        for name in (*_FIXED_GUARDED_TABLES, *APPEND_ONLY_TABLES)
+        for name in (*_FIXED_GUARDED_TABLES, *APPEND_ONLY_TABLES, *AUDIO_IMMUTABLE_TABLES)
         if name in present
     ]
 
@@ -209,12 +216,23 @@ def _purge_sqlite_without_rebuilding_guards(conn):
     _, tables, query, names = plan
     occupied = set(conn.exec_driver_sql(query, names).scalars()) if tables else set()
     # Some fixtures register more guards in APPEND_ONLY_TABLES during the run.
-    if not occupied.isdisjoint((*_FIXED_GUARDED_TABLES, *APPEND_ONLY_TABLES)):
+    if not occupied.isdisjoint((
+        *_FIXED_GUARDED_TABLES, *APPEND_ONLY_TABLES, *AUDIO_IMMUTABLE_TABLES,
+    )):
         return False
     for table in tables:
         if table.name in occupied:
             conn.execute(table.delete())
     return True
+
+
+def _reinstall_product_db_guards(engine):
+    """Restore the same product guards initialize_database installs."""
+    install_clinic_guards(engine)
+    install_append_only_guards(engine)
+    install_audio_db_guards(engine)
+    install_output_db_guards(engine)
+    install_correction_db_guards(engine)
 
 
 def _purge_clinic_rows():
@@ -233,6 +251,7 @@ def _purge_clinic_rows():
                 "clinic_archive_no_delete",
                 "clinic_lease_generation_monotone",
                 *(name for table in APPEND_ONLY_TABLES for name in trigger_names(table)),
+                *(name for table in AUDIO_IMMUTABLE_TABLES for name in audio_trigger_names(table)),
             ):
                 conn.execute(text("DROP TRIGGER IF EXISTS " + trigger))
         elif dialect == "postgresql":
@@ -244,8 +263,7 @@ def _purge_clinic_rows():
             for table_name in _guarded_tables():
                 conn.execute(text("ALTER TABLE " + table_name + " ENABLE TRIGGER USER"))
     if dialect == "sqlite":
-        install_clinic_guards(engine)
-        install_append_only_guards(engine)
+        _reinstall_product_db_guards(engine)
         with engine.connect() as conn:
             format_table = conn.dialect.identifier_preparer.format_table
             query = " UNION ALL ".join(

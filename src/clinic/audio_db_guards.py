@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from sqlalchemy import text
 
+from src.clinic.audio_invalidation import ClinicAudioInvalidationEvent
 from src.clinic.audio_revisions import (
     ClinicAudioActionLog,
     ClinicAudioEditOperation,
@@ -28,6 +29,8 @@ AUDIO_IMMUTABLE_TABLES: dict[str, str] = {
     ClinicAudioSegment.__tablename__: "clinic audio segment",
     ClinicAudioActionLog.__tablename__: "clinic audio action log",
     ClinicAudioRevision.__tablename__: "clinic audio revision",
+    # Append-only audit of invalidated anchors; ORM listeners alone are not enough.
+    ClinicAudioInvalidationEvent.__tablename__: "clinic audio invalidation event",
 }
 
 _PG_FUNCTION = "clinic_audio_immutable"

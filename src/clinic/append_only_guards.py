@@ -28,6 +28,8 @@ _PG_FUNCTION = "clinic_append_only"
 _PRIVATE_CONTENT_TABLES = {
     "clinic_output_receipt", "clinic_marker_event", "clinic_recognition_mark",
     "clinic_dictation_document",
+    # Registered by output_db_guards; private trash purge deletes these rows.
+    "clinic_release", "clinic_context_revision", "clinic_work_state_transfer",
 }
 
 

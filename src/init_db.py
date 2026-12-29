@@ -23,6 +23,9 @@ import src.clinic.models  # noqa: F401
 # Imports every clinic model module so create_all() builds all clinic tables.
 import src.clinic.registry
 import src.clinic.append_only_guards
+import src.clinic.audio_db_guards
+import src.clinic.output_db_guards
+import src.clinic.correction_db_guards
 import src.clinic.startup
 from src.utils import (
     add_column_if_not_exists,
@@ -328,6 +331,9 @@ def _run_migrations(app, engine):
         src.clinic.registry.create_clinic_tables(engine)
         src.clinic.models.install_clinic_guards(engine)
         src.clinic.append_only_guards.install_append_only_guards(engine)
+        src.clinic.audio_db_guards.install_audio_db_guards(engine)
+        src.clinic.output_db_guards.install_output_db_guards(engine)
+        src.clinic.correction_db_guards.install_correction_db_guards(engine)
 
     with _migration_section(app, failures, "audit protection"):
         src.clinic.startup.protect_audit_log(app, engine)

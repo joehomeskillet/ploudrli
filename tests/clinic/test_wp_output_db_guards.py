@@ -67,7 +67,7 @@ class _OtherEngine:
 
 @pytest.fixture
 def guards(clinic_isolation):
-    """Install after the shared purge, and drop before the next purge."""
+    """Install after the shared purge. Isolation drops triggers when it clears rows."""
     del clinic_isolation
     with app.app_context():
         install_output_db_guards(db.engine)
@@ -75,7 +75,7 @@ def guards(clinic_isolation):
     with app.app_context():
         db.session.rollback()
         db.session.remove()
-        remove_output_db_guards(db.engine)
+        install_output_db_guards(db.engine)
 
 
 def _scene():
