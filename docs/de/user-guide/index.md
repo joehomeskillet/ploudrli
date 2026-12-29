@@ -2,15 +2,15 @@
 
 [English](../../user-guide/index.md) · Deutsch
 
-Im Browser können Sie ein Diktat aufnehmen, die lokale Abschrift mit dem Audio vergleichen und den Auftrag an den berechtigten Schreibdienst weitergeben.
+Im Browser können Sie ein Diktat aufnehmen, Live-Diktat nutzen oder Audiodateien hochladen, die lokale Abschrift mit dem Audio vergleichen, Dokumente im Vollbild bearbeiten und exportieren sowie den Auftrag an den berechtigten Schreibdienst weitergeben.
 
 ## Was möchten Sie tun?
 
-- **Diktieren:** [Anmelden und orientieren](first-steps.md), dann [aufnehmen, sichern und einreichen](recording.md). Beim Sichern entsteht ein Serverentwurf. Erst das Einreichen übergibt ihn in den Arbeitsablauf.
-- **Schreiben oder prüfen:** [Abschrift öffnen und korrigieren](transcripts.md), [Vorlagen prüfen](transcript-templates.md) oder [mit der Tastatur arbeiten](keyboard-shortcuts.md).
-- **Zusammenarbeiten:** [Diktat übergeben](sharing.md), [Pools verstehen](groups.md) und [Einträge in Listen finden](folders.md).
-- **Arbeitsplatz einrichten:** [Einstellungen](settings.md), [Browserinstallation und Offlinegrenzen](pwa.md), [Mobilgeräte und Geräteimport](companion-apps.md).
-- **Funktion der Originalversion gesucht?** Siehe die [API-Referenz](api-reference.md) und [Quellen und Originalhandbuch](../sources.md).
+- **Diktieren:** [Anmelden und orientieren](first-steps.md), dann [aufnehmen, hochladen und einreichen](recording.md). Beim Sichern entsteht ein Serverentwurf; erst das Einreichen übergibt ihn in den Arbeitsablauf.
+- **Schreiben, prüfen und exportieren:** [Abschrift anhören, korrigieren und Dokument bearbeiten/exportieren](transcripts.md) oder [mit der Tastatur arbeiten](keyboard-shortcuts.md).
+- **Arbeitsplatz einrichten:** [Konto und Arbeitsplatz einstellen](settings.md), [Browser-App und Offlinegrenzen](pwa.md).
+- **Geräte und Import:** [Diktiergeräte und Windows-Importagent](../admin-guide/devices.md).
+- **Schnittstellen:** [Klinik-API-Referenz](api-reference.md) und [Quellen und Originalhandbuch](../sources.md).
 
 Ein sichtbarer Listeneintrag, Abspielrecht, Bearbeitungssperre, Freigaberecht und Originalaudio-Export sind getrennt. Arbeiten Sie mit Ihrem zugewiesenen Konto und den dort angezeigten Diktaten.
 

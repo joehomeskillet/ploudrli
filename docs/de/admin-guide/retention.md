@@ -8,7 +8,7 @@ Zwei unterschiedliche Mechanismen bleiben: der tägliche Aufbewahrungslauf für 
 
 ## Einstellungen der automatischen Archivierung
 
-Öffnen Sie **Verwaltung → System → Systemeinstellungen** als Standortadministration. Die alten Einstellungsnamen bleiben zur Kompatibilität erhalten.
+Öffnen Sie **Administration → System & Verarbeitung → Systemeinstellungen** als Standortadministration. Die alten Einstellungsnamen bleiben zur Kompatibilität erhalten.
 
 | Einstellung | Umgebungsvariable | Standard und Wirkung |
 |---|---|---|
@@ -31,7 +31,7 @@ Der Lauf betrachtet Aufnahmezeilen mit `COMPLETED` oder `FAILED` und prüft jede
 | Anwendbare positive Tagfristen | Die kürzeste positive Frist ersetzt die globale Frist. |
 | Keine anwendbare positive Tagfrist | Die positive globale Frist gilt, sofern konfiguriert. |
 
-Persönliche Tags des Eigentümers und bestehende Gruppentags zählen. Der persönliche Tag eines anderen Benutzers ändert die Aufbewahrungsfrist des Eigentümers nicht. Der Klinik-Fork bietet keine Ordner; übernommene Ordner-Aufbewahrungsfelder werden nicht ausgewertet.
+Geerbte persönliche Tags des Eigentümers und bestehende Gruppentags aus einer Speakr-Datenbank zählen weiter; neue Tags und Ordner bietet der Klinik-Fork in der Oberfläche nicht an. Übernommene Ordner-Aufbewahrungsfelder werden nicht ausgewertet.
 
 Der Klinikimport erstellt die Ankeraufnahme eines Diktats mit `deletion_exempt=True`; der allgemeine Lauf überspringt sie deshalb normalerweise. Eine separate Uploadaufnahme, Import-Arbeitskopie oder ältere Quellaufnahme fällt nicht unter diese Ausnahme und kann bei erfüllten Bedingungen archiviert werden. Ihr Klinikoriginal bleibt erhalten.
 
@@ -50,7 +50,7 @@ Die Aktion ist für abgeschlossene Arbeit vorgesehen, der Server akzeptiert aber
 
 Das Archivbuch bewahrt Verweise auf Original, Audio, Text, Kontext und aktive Freigabe sowie eine Version und ein idempotentes Ergebnis auf. Diese Objekte werden nicht entfernt. Der Workflowübergang unterscheidet sich von der Aufnahmeaufbewahrung: Eine ausgenommene Ankeraufnahme erhält normalerweise keinen Aufbewahrungszeitstempel, und der Workflow-Archiveintrag selbst ist kein Auditereignis `recording.archived`.
 
-Öffnen Sie **Verwaltung & Seiten → Diktat und Ausgabe → Archiv** (`/#/archiv`), um das Ergebnis zu prüfen. Diese schreibgeschützte Ansicht listet sichtbare Diktate in **Zu archivieren**. Sie bietet Filter nach Datum, Autor und Schreibkräfte-Pool, aber keine Wiederherstellungs-, Wiederöffnungs- oder Löschfunktion. Wird kein Aufbewahrungsstatus geliefert, bedeutet **Aufbewahrung nicht angegeben**, dass diese Information fehlt; es bedeutet nicht, dass das Diktat gelöscht wird.
+Öffnen Sie im Profilmenü **Diktat und Ausgabe → Archiv** (`/#/archiv`), um das Ergebnis zu prüfen. Diese schreibgeschützte Ansicht listet sichtbare Diktate in **Zu archivieren**. Sie bietet Filter nach Datum, Autor und Schreibkräfte-Pool, aber keine Wiederherstellungs-, Wiederöffnungs- oder Löschfunktion. Wird kein Aufbewahrungsstatus geliefert, bedeutet **Aufbewahrung nicht angegeben**, dass diese Information fehlt; es bedeutet nicht, dass das Diktat gelöscht wird.
 
 ## Archivnachweise und Wiederherstellung
 

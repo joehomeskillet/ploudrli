@@ -2,7 +2,7 @@
 
 [Deutsch](../de/advanced/custom-connectors.md)
 
-The [connector interface](https://github.com/joehomeskillet/speakr/blob/main/src/services/transcription/base.py) transports audio and returns text, segments and any supported timing data. Select the connector that matches the API served by the model. The name `openai_whisper` describes a protocol here; clinic processing requires a local/private destination.
+The [connector interface](https://github.com/joehomeskillet/ploudrli/blob/main/src/services/transcription/base.py) transports audio and returns text, segments and any supported timing data. Select the connector that matches the API served by the model. The name `openai_whisper` describes a protocol here; clinic processing requires a local/private destination.
 
 | Server API | Application configuration | First test |
 |---|---|---|
@@ -12,7 +12,7 @@ The [connector interface](https://github.com/joehomeskillet/speakr/blob/main/src
 
 ## Implementing another local connector
 
-Extend `BaseTranscriptionConnector` in the transcription connector package. Implement request transformation and response parsing; return a `TranscriptionResponse` and advertise only capabilities actually supplied. Register the connector in the [registry](https://github.com/joehomeskillet/speakr/blob/main/src/services/transcription/registry.py), including setting validation. Apply the existing local URL guard before transferring audio. Keep retryable transport failures distinct from unsupported features and permanent configuration errors.
+Extend `BaseTranscriptionConnector` in the transcription connector package. Implement request transformation and response parsing; return a `TranscriptionResponse` and advertise only capabilities actually supplied. Register the connector in the [registry](https://github.com/joehomeskillet/ploudrli/blob/main/src/services/transcription/registry.py), including setting validation. Apply the existing local URL guard before transferring audio. Keep retryable transport failures distinct from unsupported features and permanent configuration errors.
 
 Use synthetic audio for the normal upload, reprocess and retry paths. Verify missing words, timing units, language and speaker fields with a real backend response. Run `python -m pytest tests/test_connector_architecture.py tests/clinic/test_gpu_connector_everywhere.py` in the project test environment. Keep endpoint credentials, raw audio and transcript bodies out of diagnostic logs.
 

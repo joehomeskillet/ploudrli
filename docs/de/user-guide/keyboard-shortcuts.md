@@ -1,8 +1,10 @@
-# Tastatur im Schreibplatz
+# Tastatur im Schreibplatz und Dokumenteditor
 
 [English](../../user-guide/keyboard-shortcuts.md) · Deutsch
 
-Öffnen Sie ein bearbeitbares Diktat im **Schreibplatz**. Setzen Sie den Fokus ins Dokument. **F1** oder die Schaltfläche **Tastaturhilfe** zeigt die Befehle. Unter macOS verwenden Sie **Cmd** anstelle von **Strg**.
+Öffnen Sie ein bearbeitbares Diktat im **Schreibplatz**. Setzen Sie den Fokus ins Transkript. **F1** oder die Schaltfläche **Tastaturhilfe** zeigt die Befehle. Unter macOS verwenden Sie **Cmd** anstelle von **Strg**.
+
+## Schreibplatz (Transkript)
 
 | Aktion | Tasten |
 |---|---|
@@ -13,7 +15,19 @@
 | Nächster / vorheriger Treffer im Suchfeld | Enter / Umschalt+Enter |
 | Vollbildmodus des Editors umschalten | Strg+Umschalt+F |
 
-In den Diktatdetails erreichen Sie die Wiedergabeschaltfläche mit Tab und starten oder pausieren mit Enter. Über die fokussierte Zeitleiste springen Sie im Audio. Einen Kontextdialog schliessen Sie mit Escape oder der sichtbaren Schaltfläche. Der Fokus kehrt zum Auslöser zurück. Schreibbefehle benötigen einen bearbeitbaren Schreibplatz. Text-Undo und das Rückgängigmachen eines Audioschnitts sind getrennt.
+## Markdown-Editor (Dokumentkarte im Vollbild)
+
+| Aktion | Tasten |
+|---|---|
+| Fett | Strg+B |
+| Kursiv | Strg+I |
+| Durchgestrichen | Strg+Umschalt+X |
+| Aufzählung | Strg+Umschalt+8 |
+| Nummerierte Liste | Strg+Umschalt+7 |
+| Checkliste | Strg+Umschalt+9 |
+| Rückgängig / Wiederholen | Strg+Z / Strg+Y |
+
+In den Diktatdetails erreichen Sie die Wiedergabeschaltfläche mit Tab und starten oder pausieren mit Enter. Über die fokussierte Zeitleiste springen Sie im Audio. Einen Dialog schliessen Sie mit Escape oder der sichtbaren Schaltfläche; der Fokus kehrt zum Auslöser zurück. Text-Undo und das Rückgängigmachen eines Audioschnitts sind getrennt.
 
 Ein Fusspedal im Tastaturmodus sendet Tasten an den fokussierten Browser. Die Zuordnung finden Sie in den [Arbeitsplatzeinstellungen](settings.md). Systemweite Tastenkürzel in anderen Anwendungen gehören nicht zum Webclient.
 

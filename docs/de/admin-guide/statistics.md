@@ -6,9 +6,9 @@ Der Klinik-Fork besitzt getrennte Ansichten für Systemverbrauch und klinische A
 
 | Ansicht | Ort | Zugriff und Verfügbarkeit |
 | --- | --- | --- |
-| **Systemstatistik** | **Verwaltung → System**, `/admin#/system/statistik` | Für die Administration verfügbar |
-| **Aktivität und Audit → Statistik** | `/admin#/aktivitaet` | Vorbereitete klinische Aggregate; die Anwendung hat keinen betrieblichen Weg zur Rechteverwaltung, daher wird die Seite ohne Statistikrecht zurückgehalten |
-| **Verarbeitung** | **Verwaltung → Betrieb**, `/admin#/verarbeitung` | Zustand von Verarbeitungsaufträgen und kontrollierte Wiederholung |
+| **Systemstatistik** | **Administration → Protokolle & Auswertungen**, `/admin#/system/statistik` | Für die Administration verfügbar |
+| **Diktatverlauf → Statistik** | **Administration → Protokolle & Auswertungen**, `/admin#/diktatverlauf` (Alias `/admin#/aktivitaet`) | Vorbereitete klinische Aggregate; die Anwendung hat keinen betrieblichen Weg zur Rechteverwaltung, daher wird die Seite ohne Statistikrecht zurückgehalten |
+| **Verarbeitung** | **Administration → System & Verarbeitung**, `/admin#/verarbeitung` | Zustand von Verarbeitungsaufträgen und kontrollierte Wiederholung |
 
 Identitätsadministration und Poolleitung allein öffnen die Systemstatistik nicht. Die Administrationsrolle allein erteilt keinen Zugriff auf die getrennten klinischen Aggregate.
 
@@ -42,7 +42,7 @@ Ereignis-/Kalenderextraktion und Cloud-ASR-Konnektoren werden im Klinik-Fork nic
 
 Der klinische Statistikcode zählt Klinikdiktate innerhalb ausdrücklicher Autoren- oder Autorenpoolrechte. Er leitet diese Rechte nicht aus Administration, Identitätsadministration, Poolleitung oder gewöhnlichen **Fachrechten** ab. Ein Statistikrecht erteilt weder Audio-, Transkript-, Export- noch Freigaberecht.
 
-Der Rechtespeicher liegt im Arbeitsspeicher eines einzelnen Prozesses. Nur Tests rufen `grant_aggregate()` auf; die Anwendung bietet keine Seite, keinen Endpunkt und keinen Betreiberbefehl zur Einrichtung dieser Rechte. Sie würden weder einen Neustart überstehen noch automatisch einen anderen Prozess erreichen. Ohne Recht antwortet die Statistikprobe mit `403`, und die Verwaltung hält **Aktivität und Audit** zurück. Stellen Sie dies nicht als aktivierten Berichtsdienst dar.
+Der Rechtespeicher liegt im Arbeitsspeicher eines einzelnen Prozesses. Nur Tests rufen `grant_aggregate()` auf; die Anwendung bietet keine Seite, keinen Endpunkt und keinen Betreiberbefehl zur Einrichtung dieser Rechte. Sie würden weder einen Neustart überstehen noch automatisch einen anderen Prozess erreichen. Ohne Recht antwortet die Statistikprobe mit `403`, und die Verwaltung hält **Diktatverlauf** zurück. Stellen Sie dies nicht als aktivierten Berichtsdienst dar.
 
 Das vorbereitete Aggregationsverhalten ist:
 
@@ -56,7 +56,7 @@ Die Aggregatroute ist `GET /api/clinic/v1/statistics/aggregates`. Sie ist eine K
 
 ## Verarbeitungszustand und Wiederholung
 
-Öffnen Sie **Verarbeitung**, um Verarbeitungsaufträge zu prüfen. Der Zustandsendpunkt liest höchstens die neuesten 5000 Aufträge. Eine aktive Administration sieht alle Aufträge; andere angemeldete Benutzer sehen nur Aufträge von Diktaten, die sie ansehen dürfen. Die Antwort zeigt Kennungen, Typen, Zustände, Zeitstempel und bereinigte Fehlerklassen, keine Transkripte, Audiopfade, Anfrageparameter oder unveränderten Auftragsfehler.
+Öffnen Sie **Administration → System & Verarbeitung → Verarbeitung**, um Verarbeitungsaufträge zu prüfen. Der Zustandsendpunkt liest höchstens die neuesten 5000 Aufträge. Eine aktive Administration sieht alle Aufträge; andere angemeldete Benutzer sehen nur Aufträge von Diktaten, die sie ansehen dürfen. Die Antwort zeigt Kennungen, Typen, Zustände, Zeitstempel und bereinigte Fehlerklassen, keine Transkripte, Audiopfade, Anfrageparameter oder unveränderten Auftragsfehler.
 
 Die Seite zeigt abgeschlossene, fehlgeschlagene und hängende Aufträge sowie letzte Fehler. Ein seit mehr als 1800 Sekunden laufender Auftrag gilt als hängend. Prüfen Sie den konfigurierten lokalen Dienst und Workerzustand; eine wachsende Warteschlange allein bestimmt die Ursache nicht.
 

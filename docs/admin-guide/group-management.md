@@ -19,9 +19,9 @@ Staff-pool membership plus a routing link grants **Ansehen** (view) on that auth
 
 ## Administration pages
 
-An active site administrator manages pools under **Verwaltung → Konten und Pools**. Identity-administration rights alone and pool leadership do not grant pool administration.
+An active site administrator manages pools under **Administration → Personen & Zugriff**. Identity-administration rights alone and pool leadership do not grant pool administration.
 
-### Schreibkräfte-Pools
+### Sekretariate (writing teams)
 
 Open `/admin#/schreibkraefte-pools`.
 
@@ -39,7 +39,7 @@ Open `/admin#/diktierende`. The table lists authors, their author pools, their o
 
 Expand **Autorenpools und Schreibkräfte-Pools** to use **Pools verwalten**. Add author-pool members by user ID or remove a membership after confirmation. Each save sends the complete member list and its last-read revision. Reload after a conflict. Membership changes are committed one at a time; if a save fails midway, inspect the current membership list before repeating it.
 
-Author-pool creation, renaming, deactivation, validity and routing links currently have API endpoints but no corresponding author-pool controls here. **Benutzer und Rollen → Poolbezüge** is read-only.
+Author-pool creation, renaming, deactivation, validity and routing links currently have API endpoints but no corresponding author-pool controls here. **Benutzer → Zuordnung zu Sekretariaten** is read-only.
 
 ## API-only pool operations
 
@@ -68,7 +68,7 @@ The lead role does not allow pool creation, renaming, membership changes, role c
 
 ## Clinical permissions
 
-Manage **Fachrechte** under **Benutzer und Rollen**. Choose a user, effect (**Erlauben** or **Verweigern**), scope (**Eigene Diktate**, an author **Pool**, or **Alle Diktate**) and explicit actions. Only an active site administrator can change these entries. **Entziehen** revokes an entry. A stale revision returns a conflict; reload before repeating the change.
+Manage **Fachrechte** under **Benutzer**. Choose a user by name, effect (**Erlauben** or **Verweigern**), scope (**Eigene Diktate**, an author **Pool**, or **Alle Diktate**) and explicit actions. Only an active site administrator can change these entries. **Entziehen** revokes an entry. A stale revision returns a conflict; reload before repeating the change.
 
 | Account or relationship | Default dictation access |
 | --- | --- |
@@ -88,13 +88,13 @@ Pool-resource permissions also differ from dictation permissions. An edit or rel
 
 **Freigeben** is an explicit permission, including for authors and site administrators. Submission for acceptance needs editing and release rights; acceptance, rejection and reopening need release rights. Assignment through **Zuweisen** follows the separate lead/administrator rules above.
 
-The **Abnahme** page sets an acceptance policy for a selected dictation: whether acceptance is required and which active users may accept. Only an active site administrator can publish the policy. Without a published policy, acceptance is not required. A listed approver still needs the release permission. Final release is distinct from acceptance and requires the current revisions. The KIS integration is read-only: the KIS opens Speakr with a case (Fall) ID as URL context, and Speakr shows only dictations linked to that case that the user may already see. Nothing is delivered or written back to the KIS (no document delivery, no receipts, no reissue or addendum). A simulation is not evidence of a working clinical integration.
+The **Abnahme je Diktat** page (`/admin#/abnahme`) sets an acceptance policy for a selected dictation: whether acceptance is required and which active users may accept. Only an active site administrator can publish the policy. Without a published policy, acceptance is not required. A listed approver still needs the release permission. Final release is distinct from acceptance and requires the current revisions. The KIS integration is read-only: the KIS opens Ploudrli with a case (Fall) ID as URL context, and Ploudrli shows only dictations linked to that case that the user may already see. Nothing is delivered or written back to the KIS (no document delivery, no receipts, no reissue or addendum). A simulation is not evidence of a working clinical integration.
 
 **Originalaudio exportieren** (`audio_export`) is separate from document **Exportieren**. Neither own defaults nor administrator playback access include original-audio download. No mail handoff or mail attachment is offered in this fork. See [Privacy](privacy.md) and [Retention](retention.md) for data handling.
 
 ## History and common problems
 
-Pool, membership, routing, lead and grant changes are recorded in `clinic_pool_history`, separately from the system audit log. The application treats this history as append-only. The administration has no history viewer for it. Assignment and workflow actions use audit events; see [Audit log](audit-log.md).
+Pool, membership, routing, lead and grant changes are recorded in `clinic_pool_history`, separately from **Systemprotokoll**. The application treats this history as append-only. The administration has no history viewer for it. Assignment and workflow actions use audit events; see [Audit log](audit-log.md).
 
 - **Recording cannot become a dictation:** check the author's active, currently valid author-pool membership.
 - **Assigned dictation cannot be played or edited:** grant the required action within the appropriate author-pool scope; assignment alone is insufficient.

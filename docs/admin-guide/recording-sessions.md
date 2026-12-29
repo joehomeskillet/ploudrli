@@ -6,13 +6,13 @@ The clinic recorder captures audio in browser memory and sends the finished take
 
 ## Clinic recorder: Neue Aufnahme
 
-Open **Neue Aufnahme** (New recording), at `/#/neu`. **Diktiert von** (Dictated by) shows the signed-in person and cannot be changed here. Under **Quelle** (Source), choose **Aufnehmen** (Record) or **Datei hochladen** (Upload file).
+Open **Neue Aufnahme** (New recording), at `/#/neu`. **Diktiert von** (Dictated by) shows the signed-in person and cannot be changed here. First choose the recording type (**Bericht**, **Sitzung**, **Patientengespräch** or **Persönliche Notizen**) and whether automatic transcription should run (**Ja**/**Nein**). **Datei hochladen** opens single-file and multi-file upload.
 
-For microphone recording, enter a title before starting. The controls allow starting, pausing, continuing, stopping and listening back. **Entwurf sichern** (Save draft) sends the finished take to the server. A selected audio file uses the same upload path. The page accepts a non-empty audio file, including supported dictation files with `.ds2` or `.dss` extensions.
+For microphone recording, controls allow starting, pausing, continuing, stopping and listening back. For single files, the page accepts a non-empty audio file, including supported `.ds2` or `.dss` dictation files. For multiple files on desktop, **Dateien auswählen** opens the **Mehrere Audiodateien** dialog (`/api/clinic/v1/imports/batch`), accepting up to 50 audio files (`.wav`, `.mp3`, `.m4a`, `.ogg`, `.opus`, `.flac`, `.dss`, `.ds2`, `.amr`) in one batch and reporting per-file results; documents and images are rejected.
 
-The page sends one multipart `POST /upload`; it does not stream recording chunks or split the file into upload slices. Size and SHA-256 are checked before the file is stored. The accepted original stays byte-for-byte unchanged. See [File storage](storage.md). `ENABLE_SERVER_RECORDING_CHUNKS` does not change this. Each author needs a routable author pool. Without one, the server refuses the upload as a clinic dictation with `clinic_no_author_pool`. See [Pools](group-management.md).
+The single recorder sends one multipart `POST /upload`; it does not stream recording chunks or split the file into upload slices. Size and SHA-256 are checked before the file is stored. The accepted original stays byte-for-byte unchanged. See [File storage](storage.md). `ENABLE_SERVER_RECORDING_CHUNKS` does not change this. Each author needs a routable author pool. Without one, the server refuses the upload as a clinic dictation with `clinic_no_author_pool`. See [Pools](group-management.md).
 
-Wait for **Gespeichert. Noch nicht an den Schreibdienst gesendet.** and the dictation ID before closing the page. Saving a draft and submitting it are separate actions. **Einreichen** (Submit) needs the author's edit right, a draft with a valid audio revision and routing to an active staff pool. After submission, use **Zur Arbeitsliste** or **Öffnen** to check the result.
+Wait for confirmation (**Aufnahme gespeichert**) and the dictation ID before closing the page. For reports on desktop, saving a draft and **Ans Sekretariat senden** are separate actions; on a phone, a report is sent automatically to the stored default secretariat after saving (without one, it stays a draft). While background speech recognition runs, loading spinners and status notices indicate progress.
 
 ## Missing receipts and recovery
 
@@ -54,16 +54,16 @@ The cleanup sweep can finalize abandoned recorder sessions with chunks, requeue 
 
 ## Live dictation
 
-**Live-Diktat**, at `/#/live`, selects an existing dictation. Session start, pause, continue, stop and reconnect controls are present, as are server routes for storing final phrases and resuming from receipts. Live actions need the dictation's edit right. A live speech lock expires after 60 seconds without a renewing action; reconnect checks whether the caller still owns the session.
+**Live-Diktat**, at `/#/live`, selects a permitted draft. Session start, pause, continue, stop and reconnect controls plus a floating control window (**Schwebendes Fenster öffnen**) are available. Over WebSocket (`clinic-live-v1`, 24 kHz PCM microphone stream), speech segments are sent to the server, recognised via the configured live-ASR adapter and stored as final sentences with receipts. Live actions require the dictation's edit right; the speech lock expires after 60 seconds without a renewing action.
 
-The shipped page does not connect audio capture or a recognition feed to those phrase routes. The local live-ASR adapter exists, but setting `CLINIC_LIVE_ASR_BASE_URL` alone does not wire it into the page. Do not present this page as a working live-recognition pipeline. Switching between live drafts returns `CAPABILITY_UNAVAILABLE`.
+Text appears **sentence by sentence with delay** (typically ~15–30 seconds per sentence; while recognition or saving runs, the page shows a spinner and wait notice). If live recognition is unavailable, the UI displays an explicit message.
 
 Dictation into foreign Windows fields, foreign-window speech locks and native focus binding remain open gaps WG-LIVE-002, WG-LIVE-006 and WG-LIVE-007.
 
 ## Offline use and imports
 
-The server chooses the client profile; client-supplied headers do not select it. Without a trusted mapping, requests use the configured default, `managed_web_online`. Managed offline storage is not enabled: its capability route answers that offline storage is not approved because no trusted browser and grant provider are wired. The **Offline und Wiederherstellung** page therefore offers no local recovery.
+The server chooses the client profile; client-supplied headers do not select it. Without a trusted mapping, requests use the configured default, `managed_web_online`. Managed offline storage is not enabled: its capability route answers that offline storage is not approved because no trusted browser and grant provider are wired. **Verbindungsstatus / Entwürfe** (`/#/offline`) therefore offers no local recovery.
 
-**Dateien und Geräteimport** and the administration's **Import** page concern approved device and filesystem sources. `apps/windows-import` is the only local agent; it imports files and does not record or play audio or automate another application. Registration and source-provisioning service code are not a complete deployment procedure. Simulator output does not prove Philips-device compatibility. Source cleanup requires the separate receipt and policy rules; it is not browser recording recovery.
+**Dateien und Geräteimport** and the administration pages **Import** (`/admin#/import`) and **Diktiergeräte** (`/admin#/diktiergeraete`) concern approved device and filesystem sources. `apps/windows-import` holds the import agent and device service; neither records or plays audio or automates other applications. Simulator output does not prove Philips-device compatibility; see [Dictation devices and Windows import](devices.md).
 
-For completed uploads, **Verwaltung → Betrieb → Verarbeitung** shows subsequent processing jobs. Check the actual dictation, playback and transcript when verifying success; a queue status alone does not prove recognition quality. See [Local speech recognition](whisperx-setup.md).
+For completed uploads, **Administration → System & Verarbeitung → Verarbeitung** (`/admin#/verarbeitung`) shows processing jobs. Check the actual dictation, playback and transcript when verifying success; a queue status alone does not prove recognition quality. See [Local speech recognition](whisperx-setup.md).

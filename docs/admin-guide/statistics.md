@@ -6,9 +6,9 @@ The clinic build has separate system-usage and clinical-aggregate views. They co
 
 | View | Location | Access and availability |
 | --- | --- | --- |
-| **Systemstatistik** | **Verwaltung → System**, `/admin#/system/statistik` | Available to site administrators |
-| **Aktivität und Audit → Statistik** | `/admin#/aktivitaet` | Prepared clinical aggregates; the application has no operational grant-management path, so the page is withheld without a statistics grant |
-| **Verarbeitung** | **Verwaltung → Betrieb**, `/admin#/verarbeitung` | Processing-job health and controlled retry |
+| **Systemstatistik** | **Administration → Protokolle & Auswertungen**, `/admin#/system/statistik` | Available to site administrators |
+| **Diktatverlauf → Statistik** | **Administration → Protokolle & Auswertungen**, `/admin#/diktatverlauf` (alias `/admin#/aktivitaet`) | Prepared clinical aggregates; the application has no operational grant-management path, so the page is withheld without a statistics grant |
+| **Verarbeitung** | **Administration → System & Verarbeitung**, `/admin#/verarbeitung` | Processing-job health and controlled retry |
 
 Identity-administration and pool-lead roles alone do not open system statistics. A site-administration role alone does not grant access to the separate clinical aggregates.
 
@@ -42,7 +42,7 @@ Event/calendar extraction and cloud ASR connectors are not offered in the clinic
 
 The clinical statistics code counts clinic dictations within explicit author or author-pool grants. It does not derive these grants from site administration, identity administration, pool leadership or ordinary **Fachrechte**. A statistics grant gives no audio, transcript, export or release permission.
 
-The grant store is process-local memory. Only tests call `grant_aggregate()`; the application has no page, endpoint or operator command that provisions these grants. They would not survive a restart or automatically reach another process. Without a grant, the statistics probe returns `403`, and the administration withholds **Aktivität und Audit**. Do not present this as an enabled reporting service.
+The grant store is process-local memory. Only tests call `grant_aggregate()`; the application has no page, endpoint or operator command that provisions these grants. They would not survive a restart or automatically reach another process. Without a grant, the statistics probe returns `403`, and the administration withholds **Diktatverlauf**. Do not present this as an enabled reporting service.
 
 The prepared aggregation behavior is:
 
@@ -56,7 +56,7 @@ The aggregate route is `GET /api/clinic/v1/statistics/aggregates`. It is a clini
 
 ## Processing health and retry
 
-Open **Verarbeitung** to inspect processing jobs. Its health endpoint reads at most the newest 5000 jobs. An active site administrator sees all jobs; other authenticated users see only jobs of dictations they may view. The response exposes identifiers, types, states, timestamps and redacted error classes, not transcripts, audio paths, request parameters or raw job errors.
+Open **Administration → System & Verarbeitung → Verarbeitung** to inspect processing jobs. Its health endpoint reads at most the newest 5000 jobs. An active site administrator sees all jobs; other authenticated users see only jobs of dictations they may view. The response exposes identifiers, types, states, timestamps and redacted error classes, not transcripts, audio paths, request parameters or raw job errors.
 
 The page shows completed, failed and stuck jobs and recent failures. A running job older than 1800 seconds counts as stuck. Investigate the configured local service and worker state; a growing queue alone does not identify the cause.
 

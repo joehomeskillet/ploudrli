@@ -2,7 +2,7 @@
 
 [Deutsch](../de/admin-guide/whisperx-setup.md)
 
-The clinic fork uses local speech-recognition services. Cloud ASR connectors and cloud fallback are not offered. Run the clinic application with `CLINIC_MODE=1`; the local-address checks described here depend on clinic mode.
+The clinic fork uses local speech-recognition services only. Cloud ASR connectors and cloud fallback are not offered; clinic behaviour applies unconditionally without a mode switch.
 
 The registered connectors are `openai_whisper` for an OpenAI-compatible local service such as Speaches, `asr_endpoint` for a self-hosted `/asr` service, and `clinic_stub` for synthetic tests. `TRANSCRIPTION_CONNECTOR` selects one explicitly. Otherwise `ASR_BASE_URL` selects `asr_endpoint`; without it, the default is `openai_whisper`. The legacy `USE_ASR_ENDPOINT=true` also selects `asr_endpoint`, with a deprecation warning.
 
@@ -11,7 +11,6 @@ The registered connectors are `openai_whisper` for an OpenAI-compatible local se
 Use a locally operated OpenAI-compatible endpoint. For example:
 
 ```bash
-CLINIC_MODE=1
 TRANSCRIPTION_CONNECTOR=openai_whisper
 TRANSCRIPTION_BASE_URL=http://speaches:8000/v1
 TRANSCRIPTION_API_KEY=not-needed-for-local
@@ -35,7 +34,7 @@ CLINIC_GPU_ASR_TIMEOUT=300
 
 `CLINIC_GPU_ASR_API_KEY` falls back to the CPU key, then to `local`. For each request or audio chunk:
 
-1. Speakr checks the GPU service's root `/healthz`, with a 5-second timeout.
+1. Ploudrli checks the GPU service's root `/healthz`, with a 5-second timeout.
 2. A healthy target gets one GPU attempt, with no SDK retry.
 3. An unhealthy or unreachable health endpoint, a GPU connection error, timeout or HTTP 5xx triggers one CPU attempt.
 4. A CPU failure ends that attempt. Other GPU errors, including HTTP 4xx such as `model_not_found`, do not trigger CPU fallback.
@@ -44,7 +43,7 @@ The job queue can retry a transiently failed job; each new attempt starts at the
 
 The bundled optional service is under `deployment/gpu-asr-service`. Its Compose snippet exposes port 8000, passes `/dev/dri`, and selects `GPU.0`. It is not the default ASR deployment. Its `/healthz` identifies the loaded model; the fallback can use that name when no explicit GPU model is set. The bundled service accepts its served model name and `whisper-1`.
 
-Use **Verwaltung → System → Modellwahl** to set **GPU-Modell** and **CPU-Modell**. These controls are present in this build. A valid saved GPU override takes precedence over `CLINIC_GPU_ASR_MODEL` and the service-reported model. Selecting a name does not load a different model into the service. See [Model configuration](model-configuration.md) for catalog checks, inactive services and saved overrides.
+Use **Administration → System & Verarbeitung → Modellwahl** (`/admin#/system/modelle`) to set **GPU-Modell** and **CPU-Modell**. These controls are present in this build. A valid saved GPU override takes precedence over `CLINIC_GPU_ASR_MODEL` and the service-reported model. Selecting a name does not load a different model into the service. See [Model configuration](model-configuration.md) for catalog checks, inactive services and saved overrides.
 
 ## Timeouts and retries
 
@@ -65,7 +64,7 @@ Deployment addresses, keys and connector configuration are loaded when the conne
 
 `asr_endpoint` uses `ASR_BASE_URL` and optional `ASR_API_KEY`. **The connector does not enforce locality of `ASR_BASE_URL`.** Point it only at an approved local service; the lack of this check is not permission to use cloud ASR.
 
-- With `ASR_ASYNC_JOBS=true` (default), or the corresponding system setting `asr_async_jobs`, a service advertising the jobs API can receive an asynchronous job that Speakr polls. Otherwise the connector uses synchronous `/asr`.
+- With `ASR_ASYNC_JOBS=true` (default), or the corresponding system setting `asr_async_jobs`, a service advertising the jobs API can receive an asynchronous job that Ploudrli polls. Otherwise the connector uses synchronous `/asr`.
 - `ASR_ENABLE_CHUNKING` defaults to `false`; `ASR_MAX_DURATION_SECONDS` defaults to `7200` for that connector's app-level chunking.
 - `ASR_DIARIZE` defaults to `true`; set it to `false` if diarization is not intended. The clinic contract's `asr.diarization` field does not control this connector.
 - Clinic mode does not retain diarized speakers' voice embeddings as upstream speaker profiles. Speaker identification is outside the default clinic workflow.
@@ -80,14 +79,14 @@ Hotwords, vocabulary and profile settings are decoder hints, not acoustic traini
 
 **Erneut transkribieren** (Repeat transcription) in **Schreibplatz** needs the edit right and current edit lease. The result is checked against its source revisions; later human corrections must not be overwritten by an outdated ASR result. See the [user workflow](../user-guide/recording.md).
 
-The separate local speaker service is optional for consented own-voice enrollment. It is configured with `CLINIC_SPEAKER_SERVICE_URL`; the client does not check that URL for locality, so operations must keep it local. Its diarization helper is not connected to the processing pipeline. See [Privacy](privacy.md) for consent and revocation. The live-ASR adapter is also not connected to the shipped live page; see [Recording sessions](recording-sessions.md).
+The separate local speaker service is optional for consented own-voice enrollment. It is configured with `CLINIC_SPEAKER_SERVICE_URL`; the client does not check that URL for locality, so operations must keep it local. Its diarization helper is not connected to the processing pipeline. See [Privacy](privacy.md) for consent and revocation. Live dictation uses the WebSocket stream (`clinic-live-v1`) through the configured live-ASR adapter; see [Recording sessions](recording-sessions.md).
 
 ## Verify operation and diagnose failures
 
 1. Upload a short neutral speech sample and wait for its processing result.
 2. Listen to the audio and compare the transcript. Check word timing separately if required.
 3. When GPU fallback is configured, inspect `/healthz` and application log lines beginning `ASR fallback:`. Keep the CPU target functional.
-4. Inspect **Verwaltung → Betrieb → Verarbeitung** for failed or stuck jobs. An active site administrator can retry failed jobs; do not infer recognition quality from a green job status.
+4. Inspect **Administration → System & Verarbeitung → Verarbeitung** for failed or stuck jobs. An active site administrator can retry failed jobs; do not infer recognition quality from a green job status.
 
 | Symptom | Check |
 |---|---|

@@ -2,7 +2,7 @@
 
 [Deutsch](../de/admin-guide/user-management.md)
 
-With `CLINIC_MODE` enabled, open **Verwaltung → Konten und Pools → Benutzer und Rollen** (`/admin#/benutzer`). This replaces upstream user administration. The page combines **Konten** (accounts), read-only **Poolbezüge** (pool memberships) and **Fachrechte** (clinical permissions). The German labels below match the clinic interface.
+Open **Administration → Personen & Zugriff → Benutzer** (`/admin#/benutzer`). This replaces upstream user administration. The page combines **Konten** (accounts), read-only **Zuordnung zu Sekretariaten** (pool memberships) and **Fachrechte** (clinical permissions, plus statistics grants). The German labels below match the clinic interface.
 
 ## Roles and access
 
@@ -34,11 +34,11 @@ The code also defines `flask clinic-identity` console commands, but application 
 ## Accounts and one-time codes
 
 1. Choose **Konto anlegen**. Enter a unique username, email and optional display name. The account starts as **Aktivierung ausstehend**, with **Nur lokal**, no password and no administration role.
-2. Choose **Einmalcode ausstellen**. A pending account receives an activation code; an active local account receives a password-reset code.
-3. Deliver the code through the site's approved confidential channel. It is shown once, expires after 30 minutes and can be used once. The server stores its hash. A new code invalidates older open codes.
-4. The account holder redeems the code, sets and confirms a password, then signs in normally. Check that the account now shows **Aktiv**.
+2. In the account list, choose **Neues Passwort** and confirm with **Einmalcode ausstellen**. A pending account receives an activation code; an active local account receives a password-reset code.
+3. Deliver the code through the site's approved confidential channel. It is shown once (**Code ausblenden** hides it), expires after 30 minutes and can be used once. The server stores its hash. A new code invalidates older open codes.
+4. On `/login`, the holder selects **Konto aktivieren** (`?activate=1`), enters the one-time code, sets a password (at least 15 characters), and then signs in normally. Check that the account now shows **Aktiv**.
 
-**Current interface gap:** the sign-in page has no code-redemption form. The signed-out, CSRF-protected `POST /login` endpoint accepts `purpose` (`activate_local` or `reset_local`), `code`, `new_password` and `confirmation`. It returns `204` on success and leaves the browser signed out. Use the site's approved activation procedure; creating the account alone does not make it usable.
+The CSRF-protected `POST /login` endpoint handles both activation from the sign-in page (`activate_local`) and `reset_local` (signed-out code redemption). Use the site's approved activation procedure; creating the account alone does not make it usable.
 
 Issuing a reset code ends existing sessions and prevents sign-in with the old password until redemption. Confirm that the holder can complete the activation procedure before issuing it. Disabled accounts and accounts without a local sign-in policy cannot receive a local code.
 
@@ -54,7 +54,7 @@ Administrators do not set other users' passwords. Users can change their own pas
 
 ## Editing, deactivation and limits
 
-Search or filter the account list, then choose **Bearbeiten**. The editor shows profile fields, limits, **Zuletzt aktiv**, usage, sign-in policy and administration flags. **Übernehmen** saves and keeps it open; **Speichern und schließen** saves and closes it. **Systemaktivität dieses Kontos** opens the system audit log filtered to the account.
+Search or filter the account list, then choose **Bearbeiten**. The editor shows profile fields, limits, **Zuletzt aktiv**, usage, sign-in policy and administration flags. **Übernehmen ohne Schliessen** saves and keeps it open; **Speichern und schliessen** saves and closes it. **Systemaktivität dieses Kontos** opens **Systemprotokoll** filtered to the account (`/admin#/system/audit?konto=<id>`).
 
 Removing **Administrationsrolle** also removes **Identitätsadministration**. Changing either flag ends the target account's sessions. The last active, locally usable identity administrator is protected from deactivation, role removal and a transition to Entra-only.
 
@@ -85,7 +85,7 @@ The body must contain exactly these two keys. Adoption requires a supported loca
 
 ## Pool memberships and clinical permissions
 
-**Poolbezüge** shows the selected account's author and writing pools; memberships are edited on the pool pages. In **Fachrechte**, choose the user, **Geltungsbereich** (**Eigene Diktate**, an author **Pool**, or **Alle Diktate**), **Wirkung** (**Erlauben** or **Verweigern**) and explicit actions, then save. **Entziehen** revokes an entry. Reload on a stale revision.
+**Zuordnung zu Sekretariaten** shows the selected account's author and writing pools; memberships are edited on the pool pages. In **Fachrechte**, choose the user (selected by name), **Geltungsbereich** (**Eigene Diktate**, an author **Pool**, or **Alle Diktate**), **Wirkung** (**Erlauben** or **Verweigern**) and explicit actions, then save. **Entziehen** revokes an entry. Reload on a stale revision.
 
 Authors can view, play and edit their own dictations unless a matching deny applies. Other actions need explicit permissions, including document export, final release, archiving and **Originalaudio exportieren** (`audio_export`). Original-audio export is separate from text export and is not included in administrator playback access. Pool membership or assignment alone does not grant editing. See [Pools and permissions](group-management.md) before granting additional scope.
 

@@ -12,11 +12,11 @@
 
 **How long can a recording be? Which languages and speakers are recognized?** Check the selected model, upload limits, proxy timeout and available storage. Test the longest intended recording and its language. Speaker labels and word timing depend on the connector and its response. An unknown speaker needs human identification. For a mobile or ARM host, validate the container build, decoder and local model separately; this guide’s build example targets Linux x86-64.
 
-**Where does speech recognition run?** Ploudrli sends audio to the configured local speech recognition service.
+**Can I run cross-recording chat or use cloud ASR?** No. Cross-recording Q&A (Inquire assistant), public share links, folders, groups, tags and cloud ASR providers are not included in Ploudrli. Speech recognition runs strictly on local infrastructure.
 
-**What do titles and summaries depend on?** Text generation uses a separately configured local text model and feature permissions. A completed transcript is available for human correction independently. Compare any generated wording with the saved revision and original audio.
+**What do titles and summaries depend on?** Text generation uses a separately configured local text model and feature permissions. An **KI-Zusammenfassung** can take 1 to 3 minutes. A completed transcript can be corrected independently. Compare any generated wording with the saved revision and original audio.
 
-**Can I make a Word file?** The release output page accepts TXT and DOCX jobs. It records a job result for a specified revision. A receipt alone does not verify download, Word-template application or delivery to a hospital system. See [document output limits](roadmap.md).
+**Which export formats are supported?** On the **Word-Dokument** card, **Word (.docx)**, **OneNote (.mht)**, **Markdown (.md)** and **OpenCloud** are available. Under **Ausgabe** for released dictations, **TXT**, **RTF**, **DOCX**, **ODT** (with stored templates and formatted/plain mode for DOCX and ODT), **OneNote (.mht)** and **Zwischenablage** (clipboard) are supported. Inserting directly into already open native Word/Writer windows and writing back to a KIS are not offered (KIS integration is read-only URL context). See [desktop parity and acceptance](roadmap.md).
 
 **How do I protect or restore data?** Back up the database, audio storage and the stable application secret through your approved operator procedure. Restore them together into an isolated installation and use a synthetic recording to check playback, correction and permissions. Collect consent and retention requirements before recording. See [administration](admin-guide/index.md).
 

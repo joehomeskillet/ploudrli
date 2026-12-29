@@ -1,31 +1,37 @@
-# Ein Diktat in drei Ansichten
+# Ploudrli in Bildern
 
 [English](../screenshots.md)
 
-Die Bilder zeigen eine synthetische Teambesprechung. Vergleichen Sie in den Ansichten dieselbe Kennung, wenn Sie Rechte oder Arbeitsstände überprüfen.
+Alle Bilder zeigen erfundene Personen und Diktate aus einer Testumgebung.
 
-## Schreibplatz
+## Aufnahmen
 
-![Schreibplatz auf dem Desktop mit Wiedergabetaste, Zeitleiste und bearbeitbarem Text](../images/clinic/editor.png)
+![Liste «Aufnahmen» mit Titel, Aufnahmeart, Sekretariat, Status und Dauer](../images/clinic/readme/aufnahmen.png)
 
-Über dem Text können Sie abspielen, pausieren oder um fünf Sekunden zurück- und vorspringen. Speichern Sie die Textkorrektur danach. Die Zuordnungszeile nennt den Pool und die aktuelle Bearbeitung.
+Hier finden Diktierende ihre Aufnahmen, nach Tagen geordnet. Das Symbol unter dem Titel nennt die Aufnahmeart. Aufnahmen mit «Nur für mich» sieht das Sekretariat nicht. Ein Klick auf die Zeile öffnet die Aufnahme.
+
+## Neue Aufnahme
+
+![Seite «Neue Aufnahme» mit vier Aufnahmearten und der Wahl, ob automatisch Text entsteht](../images/clinic/readme/neu-desktop.png)
+
+Zuerst die Aufnahmeart wählen, dann **Aufnahme starten**. Der Hinweis über dem Knopf nennt das Sekretariat, an das ein Bericht nach dem Speichern geht.
 
 ## Arbeitsliste
 
-![Dunkle Arbeitsliste mit Pool, Arbeitsstand, Erkennungsstand und Dauer](../images/clinic/worklist.png)
+![Dunkle Arbeitsliste mit Status, Sekretariat und Dauer](../images/clinic/worklist.png)
 
-Arbeitsstand und Erkennungsstand beschreiben unterschiedliche Vorgänge. Ein vollständig transkribiertes Diktat kann weiterhin auf die Abnahme durch eine Person warten.
+Der Schreibdienst arbeitet diese Liste ab. Das Bild zeigt die dunkle Darstellung; hell und dunkel wechseln Sie im Kontomenü.
 
-## Aufnahmen auf dem Telefon
+## Schreibplatz
 
-![Mobile Aufnahmenliste mit Poolfilter, Diktatkennung und Arbeitsstand](../images/clinic/mobile-recordings.png)
+![Schreibplatz mit Wiedergabeleiste, Werkzeugleiste und bearbeitbarem Text](../images/clinic/editor.png)
 
-Ein Druck auf den Titel öffnet die Aufnahme. Fehlt eine Zeile, setzen Sie Pool- und Datumsfilter zurück und prüfen Sie den Sichtbereich des Kontos. So lassen sich die Ansichten mit einem [ersten Diktat](getting-started.md) selbst nachvollziehen.
+**Übernehmen und bearbeiten** sperrt das Diktat für andere. Danach anhören, korrigieren und speichern. Die Wiedergabe springt mit **Zurück 5 s** und **Vor 5 s**.
 
-## Wiedergabe und Korrektur in Bewegung
+## Auf dem Telefon
 
-[Wortmarkierung während der Wiedergabe ansehen (GIF)](../images/clinic/wiedergabe-mit-wortmarkierung.gif). Verfolgen Sie das markierte Wort und die zugehörige Tonposition.
+![Aufnahmeseite von Ploudrli auf einem Smartphone](../images/clinic/readme/phone-neu.png){ width="320" }
 
-[Textkorrektur ansehen (GIF)](../images/clinic/text-korrigieren.gif). Vergleichen Sie das Wort mit dem Ton und speichern Sie die Änderung. Das Desktop-Standbild oben zeigt die Bedienelemente ohne Animation.
+Das Telefon ist ein Aufnahmegerät: aufnehmen, speichern, fertig. Lesen und Korrigieren sind am Computer möglich.
 
-Originalreferenz zu Upstream-Speakr: [archivierte Upstream-Seite](https://github.com/murtaza-nasir/speakr/blob/039a19b1f1c7f0ddaeac0a49b806845626f48a6c/docs/screenshots.md).
+So lassen sich die Ansichten mit einem [ersten Diktat](getting-started.md) selbst nachvollziehen.

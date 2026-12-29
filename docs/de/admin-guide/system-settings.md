@@ -2,7 +2,7 @@
 
 [English](../../admin-guide/system-settings.md)
 
-Öffnen Sie als Standortadministration **Verwaltung → Betrieb → Weitere Einstellungen → Systemeinstellungen** unter `/admin#/system/einstellungen`. Identitätsadministration und Poolleitung gewähren für sich allein keinen Zugang zu dieser Seite. Diktatrechte wie Freigeben und Originalaudioexport bleiben getrennt; siehe [Benutzerverwaltung](user-management.md).
+Öffnen Sie als Standortadministration **Administration → System & Verarbeitung → Systemeinstellungen** unter `/admin#/system/einstellungen`. Identitätsadministration und Poolleitung gewähren für sich allein keinen Zugang zu dieser Seite. Diktatrechte wie Freigeben und Originalaudioexport bleiben getrennt; siehe [Benutzerverwaltung](user-management.md).
 
 ## Einstellung ändern und prüfen
 
@@ -107,7 +107,7 @@ Davon getrennt ist `video_retention` / `VIDEO_RETENTION`, ebenfalls standardmäs
 
 `api_query_tokens_enabled` und `sso_api_tokens_enabled` wirken immer als `false` und sind in der Einstellungsliste ausgeblendet. Aktivierungsversuche über die Einstellungs-API liefern `403 clinic_policy_ceiling`. Ein gespeicherter Wert belegt keine Nutzbarkeit einer Funktion.
 
-Ploudrli bietet keinen Aufnahmechat und keine Assistentenseite, keine öffentlichen oder internen Freigaben, Webhooks, allgemeine API v1, keinen Inkognitomodus, Cloud-ASR, Organisationsordner, Selbstregistrierung, E-Mail jeder Art (kein SMTP, keine Benachrichtigungsmails, kein EML-Download; Benachrichtigungen erscheinen nur in der Anwendung), Passwort-Reset per Mail, Kalenderextraktion oder What's-New-Popup. API-Tokens sind dem Importagenten-Zweck vorbehalten. Übernommene Einstellungen stellen diese entfernten Funktionen nicht wieder her.
+Ploudrli bietet keinen Aufnahmechat und keine Assistentenseite, keine öffentlichen oder internen Freigaben, Webhooks, allgemeine API v1, keinen Inkognitomodus, Cloud-ASR, Organisationsordner, Tags, Transkriptvorlagen, Selbstregistrierung, E-Mail jeder Art (kein SMTP, keine Benachrichtigungsmails, kein EML-Download; Benachrichtigungen erscheinen nur in der Anwendung), Passwort-Reset per Mail, Kalenderextraktion oder What's-New-Popup. API-Tokens sind dem Importagenten-Zweck vorbehalten. Übernommene Einstellungen stellen diese entfernten Funktionen nicht wieder her.
 
 Der Betrieb verwaltet diese Werte ausserhalb der Einstellungsseite:
 

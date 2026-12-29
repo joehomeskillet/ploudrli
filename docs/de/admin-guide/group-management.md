@@ -19,9 +19,9 @@ Schreibkräfte-Pool-Mitgliedschaft zusammen mit einer Verknüpfung erteilt **Ans
 
 ## Verwaltungsseiten
 
-Eine aktive Administration verwaltet Pools unter **Verwaltung → Konten und Pools**. Identitätsadministration allein und Poolleitung erteilen keine Poolverwaltung.
+Eine aktive Administration verwaltet Pools unter **Administration → Personen & Zugriff**. Identitätsadministration allein und Poolleitung erteilen keine Poolverwaltung.
 
-### Schreibkräfte-Pools
+### Sekretariate (Schreibkräfte-Pools)
 
 Öffnen Sie `/admin#/schreibkraefte-pools`.
 
@@ -39,7 +39,7 @@ Ein Team ohne Mitglieder wird als unbesetzt angezeigt. Ein Pool ausserhalb seine
 
 Erweitern Sie **Autorenpools und Schreibkräfte-Pools**, um **Pools verwalten** zu verwenden. Ergänzen Sie Autorenpool-Mitglieder per Benutzer-ID oder entfernen Sie eine Mitgliedschaft nach Bestätigung. Jeder Speichervorgang sendet die vollständige Mitgliederliste und deren zuletzt gelesenen Stand. Laden Sie nach einem Konflikt neu. Mitgliedschaftsänderungen werden einzeln bestätigt; scheitert ein Speichervorgang teilweise, prüfen Sie die aktuelle Mitgliederliste vor der Wiederholung.
 
-Für Autorenpool-Anlage, Umbenennung, Deaktivierung, Gültigkeit und Verknüpfungen bestehen derzeit API-Endpunkte, hier aber keine entsprechenden Autorenpool-Bedienelemente. **Benutzer und Rollen → Poolbezüge** ist schreibgeschützt.
+Für Autorenpool-Anlage, Umbenennung, Deaktivierung, Gültigkeit und Verknüpfungen bestehen derzeit API-Endpunkte, hier aber keine entsprechenden Autorenpool-Bedienelemente. **Benutzer → Zuordnung zu Sekretariaten** ist schreibgeschützt.
 
 ## Pooloperationen nur über die API
 
@@ -68,7 +68,7 @@ Die Leitungsrolle erlaubt weder Poolanlage noch Umbenennung, Mitgliedschaftsänd
 
 ## Fachrechte
 
-Verwalten Sie **Fachrechte** unter **Benutzer und Rollen**. Wählen Sie Benutzer, Wirkung (**Erlauben** oder **Verweigern**), Geltungsbereich (**Eigene Diktate**, einen Autoren-**Pool** oder **Alle Diktate**) und ausdrückliche Aktionen. Nur eine aktive Administration darf diese Einträge ändern. **Entziehen** widerruft einen Eintrag. Ein veralteter Stand ergibt einen Konflikt; laden Sie vor der Wiederholung neu.
+Verwalten Sie **Fachrechte** unter **Benutzer**. Wählen Sie Benutzer nach Namen, Wirkung (**Erlauben** oder **Verweigern**), Geltungsbereich (**Eigene Diktate**, einen Autoren-**Pool** oder **Alle Diktate**) und ausdrückliche Aktionen. Nur eine aktive Administration darf diese Einträge ändern. **Entziehen** widerruft einen Eintrag. Ein veralteter Stand ergibt einen Konflikt; laden Sie vor der Wiederholung neu.
 
 | Konto oder Beziehung | Standardzugriff auf Diktate |
 | --- | --- |
@@ -88,13 +88,13 @@ Poolressourcenrechte unterscheiden sich ebenfalls von Diktatrechten. Eine Bearbe
 
 **Freigeben** ist ein ausdrückliches Recht, auch für Autoren und Administration. Das Einreichen zur Abnahme benötigt Bearbeitungs- und Freigaberechte; Abnahme, Zurückweisung und Wiederöffnung benötigen Freigaberechte. Die Zuweisung über **Zuweisen** folgt den getrennten Leitungs-/Administrationsregeln oben.
 
-Die Seite **Abnahme** setzt eine Abnahmerichtlinie für ein ausgewähltes Diktat: ob Abnahme erforderlich ist und welche aktiven Benutzer abnehmen dürfen. Nur eine aktive Administration kann die Richtlinie veröffentlichen. Ohne veröffentlichte Richtlinie ist keine Abnahme erforderlich. Eine aufgeführte abnehmende Person benötigt weiterhin das Freigaberecht. Endgültige Freigabe ist von Abnahme getrennt und erfordert die aktuellen Revisionen. Die KIS-Anbindung ist rein lesend: Das KIS öffnet Speakr mit einer Fall-ID als URL-Kontext, und Speakr zeigt nur Diktate, die mit diesem Fall verknüpft sind und die die Person ohnehin sehen darf. Nichts wird an das KIS geliefert oder zurückgeschrieben (keine Dokumentlieferung, keine Quittungen, keine Neuausstellung oder Ergänzung). Eine Simulation beweist keine funktionierende klinische Anbindung.
+Die Seite **Abnahme je Diktat** (`/admin#/abnahme`) setzt eine Abnahmerichtlinie für ein ausgewähltes Diktat: ob Abnahme erforderlich ist und welche aktiven Benutzer abnehmen dürfen. Nur eine aktive Administration kann die Richtlinie veröffentlichen. Ohne veröffentlichte Richtlinie ist keine Abnahme erforderlich. Eine aufgeführte abnehmende Person benötigt weiterhin das Freigaberecht. Endgültige Freigabe ist von Abnahme getrennt und erfordert die aktuellen Revisionen. Die KIS-Anbindung ist rein lesend: Das KIS öffnet Ploudrli mit einer Fall-ID als URL-Kontext, und Ploudrli zeigt nur Diktate, die mit diesem Fall verknüpft sind und die die Person ohnehin sehen darf. Nichts wird an das KIS geliefert oder zurückgeschrieben (keine Dokumentlieferung, keine Quittungen, keine Neuausstellung oder Ergänzung). Eine Simulation beweist keine funktionierende klinische Anbindung.
 
 **Originalaudio exportieren** (`audio_export`) ist vom Dokument-**Exportieren** getrennt. Weder eigene Standardrechte noch administrativer Abspielzugriff umfassen den Originalaudio-Download. Eine Übergabe an ein Mailprogramm oder ein Mailanhang wird in diesem Fork nicht angeboten. Siehe [Datenschutz](privacy.md) und [Aufbewahrung](retention.md) zum Umgang mit Daten.
 
 ## Verlauf und häufige Probleme
 
-Pool-, Mitgliedschafts-, Zuordnungs-, Leitungs- und Rechteänderungen werden in `clinic_pool_history` getrennt vom System-Auditprotokoll aufgezeichnet. Die Anwendung behandelt diesen Verlauf als nur ergänzbar. Die Verwaltung bietet dafür keine Verlaufsansicht. Zuweisungs- und Workflowaktionen verwenden Auditereignisse; siehe [Auditprotokoll](audit-log.md).
+Pool-, Mitgliedschafts-, Zuordnungs-, Leitungs- und Rechteänderungen werden in `clinic_pool_history` getrennt vom **Systemprotokoll** aufgezeichnet. Die Anwendung behandelt diesen Verlauf als nur ergänzbar. Die Verwaltung bietet dafür keine Verlaufsansicht. Zuweisungs- und Workflowaktionen verwenden Auditereignisse; siehe [Auditprotokoll](audit-log.md).
 
 - **Aufnahme kann kein Diktat werden:** Prüfen Sie die aktive, aktuell gültige Autorenpool-Mitgliedschaft des Autors.
 - **Zugewiesenes Diktat lässt sich nicht abspielen oder bearbeiten:** Erteilen Sie die erforderliche Aktion im passenden Autorenpool-Geltungsbereich; Zuweisung allein reicht nicht.
