@@ -1991,7 +1991,7 @@ const RECORDER_REVIEW = `
     </div>
     <div class="recorder-review-bar">
       <button v-if="!m.created && ['failed', 'review'].includes(m.capturePhase)" type="button" class="button recorder-primary"
-              data-testid="rec-send" :disabled="!m.authorized" :aria-keyshortcuts="shortcuts.send" @click="c.sendRecording()">{{ m.capturePhase === 'failed' ? 'Erneut speichern' : 'Aufnahme speichern' }}</button>
+              data-testid="rec-send" :disabled="!m.authorized || m.starting" :aria-keyshortcuts="shortcuts.send" @click="c.sendRecording()">{{ m.capturePhase === 'failed' ? 'Erneut speichern' : 'Aufnahme speichern' }}</button>
       <button v-else-if="m.mobileSendDefault" type="button" class="button recorder-primary" data-testid="confirm-send"
               :aria-keyshortcuts="shortcuts.send" @click="sendReviewed">Ans Sekretariat senden</button>
     </div>
@@ -2309,7 +2309,7 @@ export const RECORDING_TEMPLATE = `
       <p v-if="m.handmic.message" role="status" aria-live="polite" data-testid="handmic-status" style="margin: 0">{{ m.handmic.message }}</p>
     </div>
     <div v-if="m.canSaveRecording" style="margin-top: var(--ui-space-3)">
-      <button type="button" class="button" style="${TOUCH}; width: 100%" data-testid="rec-save-draft" @click="c.saveRecording()">
+      <button type="button" class="button" style="${TOUCH}; width: 100%" data-testid="rec-save-draft" :disabled="m.starting" @click="c.saveRecording()">
         {{ m.phase === 'review' ? c.text.upload : c.text.retrySave }}
       </button>
     </div>

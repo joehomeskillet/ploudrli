@@ -111,7 +111,8 @@ export function createLiveCapture({ position, clientId, onPartial, onSaved, onFa
     }
 
     function armStreaming() {
-        outbox = lead.concat(held);
+        // At the frame limit only the silent pre-roll may give way; the turn end drops what is left unsent.
+        outbox = lead.concat(held).slice(-MAX_FRAMES);
         lead = [];
         held = [];
     }
@@ -189,7 +190,11 @@ export function createLiveCapture({ position, clientId, onPartial, onSaved, onFa
         if (!current?.ready || current.finishing) return;
         try {
             while ((outbox.length || queue.length) && !current.finishing && turn === current) {
-                if (current.socket.bufferedAmount > SOCKET_BYTES) return waitForSocket(current);
+                if (current.socket.bufferedAmount > SOCKET_BYTES) {
+                    // A due turn may finish once the outbox is out; queued frames go to the next turn.
+                    if (current.due && !outbox.length) break;
+                    return waitForSocket(current);
+                }
                 current.blockedSince = undefined;
                 if (outbox.length) {
                     current.socket.send(outbox.shift());
@@ -224,6 +229,7 @@ export function createLiveCapture({ position, clientId, onPartial, onSaved, onFa
                 quiet = voice ? 0 : quiet + 1;
                 if (frames >= MAX_FRAMES || quiet >= QUIET_FRAMES) finish(current);
             }
+            if (current.due && !current.finishing && turn === current) finish(current);
             if (draining && !current.finishing && turn === current) {
                 if (!frames && !outbox.length && speechHeld >= MIN_SPEECH_FRAMES) armStreaming();
                 if (outbox.length) return flush();
@@ -276,16 +282,8 @@ export function createLiveCapture({ position, clientId, onPartial, onSaved, onFa
                 clearTimeout(current.timer);
                 current.timer = setTimeout(() => {
                     if (frames || outbox.length) {
-                        try {
-                            if (!frames && speechHeld >= MIN_SPEECH_FRAMES) armStreaming();
-                            flush();
-                            if (frames && !current.finishing) finish(current);
-                        } catch { fail('network'); }
-                        return;
-                    }
-                    if (speechHeld >= MIN_SPEECH_FRAMES) {
-                        try { armStreaming(); flush(); if (!current.finishing) finish(current); }
-                        catch { fail('network'); }
+                        current.due = true;
+                        flush();
                         return;
                     }
                     dropShortTurn(current);
