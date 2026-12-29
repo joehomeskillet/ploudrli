@@ -279,9 +279,14 @@ class FairJobQueue:
         self._app = app
 
     @contextmanager
-    def _app_context(self):
+    def _app_context(self, reuse_current: bool = False):
         """Get application context for database operations."""
         if self._app:
+            if reuse_current:
+                from flask import current_app, has_app_context
+                if has_app_context() and current_app._get_current_object() is self._app:
+                    yield
+                    return
             with self._app.app_context():
                 yield
         else:
@@ -1043,7 +1048,8 @@ class FairJobQueue:
         job_type: str,
         params: Dict[str, Any] = None,
         is_new_upload: bool = False,
-        restore_state: Dict[str, Any] = None
+        restore_state: Dict[str, Any] = None,
+        join_transaction: bool = False
     ) -> int:
         """
         Add a job to the database queue.
@@ -1056,6 +1062,8 @@ class FairJobQueue:
             is_new_upload: True if this is a new file upload (for cleanup on failure)
             restore_state: What a reprocess cleared before it queued this job
                 (job_cancel.snapshot_for_reprocess), put back by a cancel
+            join_transaction: Write the job in the caller's session, so the caller's
+                pending rows and the job are committed together or not at all
 
         Returns:
             The created job ID
@@ -1064,7 +1072,7 @@ class FairJobQueue:
             raise ClinicJobRefused("KIS delivery is retired; nothing was sent")
         if job_type == RETIRED_INDEX_JOB:
             raise ClinicJobRefused("Semantic indexing is retired")
-        with self._app_context():
+        with self._app_context(reuse_current=join_transaction):
             from src.database import db
             from src.models import ProcessingJob, Recording
             from sqlalchemy.exc import IntegrityError

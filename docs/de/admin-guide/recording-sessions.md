@@ -47,7 +47,6 @@ Die übernommenen `/upload/session`-Endpunkte bleiben für angemeldete Benutzer 
 | `RECORDING_SESSION_MAX_BYTES_PER_USER` | `5368709120` (5 GiB) | Weiche Grenze offener Sitzungen je Benutzer |
 | `RECORDING_SESSION_TTL_HOURS` | `24` | Inaktivitätsgrenze für die Bereinigung |
 | `RECORDING_SESSION_CLEANUP_INTERVAL_SECONDS` | `3600` | Bereinigungsintervall; null oder weniger deaktiviert den Lauf |
-| `RECORDING_SESSION_COMMIT_BATCH_SIZE` | `1` | Diesen Standard für die Blockbuchhaltung beibehalten |
 
 Blöcke liegen unter `UPLOAD_FOLDER/_sessions/`. Der Abschluss eines geteilten Uploads setzt die Datei zusammen und übernimmt sie. Planen Sie Platz für die zusammengesetzte Kopie und einen ausreichend langen Proxy-Timeout ein. Der Abschluss einer Rekordersitzung erstellt eine Aufnahme und stellt das Zusammensetzen in die Warteschlange. Dieses Rekordersitzungsergebnis wird nicht automatisch zum Klinikdiktat; nutzen Sie gegebenenfalls das geprüfte [Verfahren zur Altbestandsübernahme](migration-guide.md).
 
