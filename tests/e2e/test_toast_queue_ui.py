@@ -2,11 +2,8 @@
 
 The four cases check type, colour, badge, role and time; hold on hover and
 focus with Escape; a repeated message counted with its time started again;
-and an old call whose type is read from its icon. The organizer queue panel
-(sidebar, docked groups, phone sheet, upload rows) is in
-tests/e2e/historical/toast_queue_ui.py.reference and is not collected.
-Clinic processing and queue behaviour is covered by the clinic browser suites
-named in tests/e2e/README.md.
+and an old call whose type is read from its icon. Clinic processing and queue
+behaviour is covered by the clinic browser suites named in tests/e2e/README.md.
 
 It runs only with SPEAKR_BROWSER_SMOKE=1 against a running Ploudrli at
 SPEAKR_BASE_URL. With SPEAKR_E2E_SHOTS set, screenshots are saved in that directory.
