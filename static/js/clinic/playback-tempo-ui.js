@@ -2,10 +2,10 @@
  * Playback tempo and seek controls for the correction view.
  *
  * Exports:
- *   - TEMPO_MIN / TEMPO_MAX / TEMPO_STEP / TEMPO_DEFAULT / SPEEDS: the values of
- *     src/clinic/playback_tempo.py (0.5 to 2.0 in steps of 0.1, default 1.0).
+ *   - TEMPO_MIN / TEMPO_MAX / TEMPO_STEP / TEMPO_DEFAULT / SPEEDS: browser-owned tempo
+ *     range (0.5 to 2.0 in steps of 0.1, default 1.0).
  *   - clampTempo(value), stepTempo(current, direction), seekMs(positionMs, deltaMs, durationMs):
- *     browser mirrors of the server arithmetic (tenths in integers, bounded positions).
+ *     tempo/seek arithmetic in the browser (tenths in integers, bounded positions).
  *   - usePlaybackTempo(options): controller with setRate(), faster(), slower(), skip(seconds),
  *     rewind(seconds), rate, state, dispose(). Options: audio (HTMLMediaElement-like adapter:
  *     currentTime, duration, playbackRate, preservesPitch, addEventListener/removeEventListener),

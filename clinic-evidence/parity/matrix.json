@@ -195,10 +195,11 @@
   "title": "Audio-Geräte und Aufnahme-/Wiedergabepegel",
   "status": "partial",
   "evidence": [
-   "src/clinic/level_meter.py",
-   "tests/clinic/test_level_meter.py"
+   "static/js/modules/composables/audio.js",
+   "static/js/clinic/playback-gain-ui.js",
+   "tests/clinic/test_playback_gain.py"
   ],
-  "note": "Pegelanzeige-Berechnung als Service getestet; Recorder-UI-Anbindung fehlt. Routen-/UI-Wiring fehlt (Wiring-Welle)."
+  "note": "Pegelanzeige und Wiedergabeverstärkung laufen clientseitig (Visualizer, playback-gain-ui); Gerätewahl und vollständige Recorder-Anbindung bleiben offen."
  },
  {
   "id": "PAR-REC-006",
@@ -549,10 +550,10 @@
   "title": "Tempo und Spulen",
   "status": "partial",
   "evidence": [
-   "src/clinic/playback_tempo.py",
-   "tests/clinic/test_playback_tempo.py"
+   "static/js/clinic/playback-tempo-ui.js",
+   "tests/clinic/test_cor_tempo_browser.py"
   ],
-  "note": "Tempo-/Spul-Logik als Service getestet; Player-Anbindung fehlt. Routen-/UI-Wiring fehlt (Wiring-Welle)."
+  "note": "Tempo-/Spul-Logik im Browser (playback-tempo-ui); Browser-Test vorhanden. Pedal-/Laborteil und weitere Abnahme bleiben offen."
  },
  {
   "id": "PAR-COR-005",

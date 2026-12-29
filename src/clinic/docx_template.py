@@ -27,7 +27,6 @@ from docx.shared import Pt
 from lxml import etree
 
 from src.clinic.export import RENDERER_VERSION
-from src.clinic.models import ClinicRelease, ClinicTranscriptRevision
 from src.clinic.rich_text_doc import Node, Run, graphic_plain_text
 from src.clinic.richtext import CanonicalDocument
 from src.services.document import add_document_header, new_document
@@ -370,63 +369,3 @@ def insert_into_template(
                 clone.external_attr = info.external_attr
                 out.writestr(clone, payload)
     return buffer.getvalue()
-
-
-# ---------------------------------------------------------------------------
-# Convenience: render from a clinic source (release or draft)
-# ---------------------------------------------------------------------------
-
-def render_from_source(
-    source: ClinicRelease | ClinicTranscriptRevision,
-    *,
-    allow_draft: bool = False,
-    filename_label: str | None = None,
-    validate: bool = True,
-) -> dict:
-    """Render a DOCX from a ``ClinicRelease`` or ``ClinicTranscriptRevision``.
-
-    Returns a dict compatible with the existing ``RenderedExport`` contract
-    (``content``, ``filename``, ``mimetype``, ``sha256``, plus
-    ``template_version`` and ``bookmarks_valid`` fields).
-    """
-    from src.clinic.export import _header_lines as _eh, _paragraphs as _ep
-
-    if isinstance(source, ClinicRelease):
-        title = "Freigegebenes Diktat"
-        header = _eh(source)
-        body = source.body or ""
-    else:
-        if not allow_draft:
-            raise ValueError("Draft not explicit; pass allow_draft=True")
-        title = f"{RENDERER_VERSION} – Entwurf"
-        header = _eh(source)
-        body = source.body or ""
-
-    paragraphs = _ep(body)
-
-    rendered_bytes = render(
-        version=source.document_type or TemplateVersion.V1,
-        title=title,
-        header_lines=header,
-        paragraphs=paragraphs,
-        validate=validate,
-    )
-
-    from hashlib import sha256
-
-    digest = sha256(rendered_bytes).hexdigest()
-
-    from io import BytesIO
-
-    filename = (
-        f"clinic-{source.mode}-{source.dictation_id}-{source.transcript_revision_id}.docx"
-    )
-
-    return {
-        "content": rendered_bytes,
-        "filename": filename,
-        "mimetype": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        "sha256": digest,
-        "template_version": source.document_type or TemplateVersion.V1,
-        "bookmarks_valid": validate,
-    }

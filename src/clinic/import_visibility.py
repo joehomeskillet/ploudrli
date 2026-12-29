@@ -8,16 +8,14 @@ plain pool membership and identity-admin flags do not imply this authority.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 
 from src.clinic import agent_channel, import_centre, pools, workflow
 from src.clinic.agent_channel import AgentChannelError
-from src.clinic.author_suggestion import suggest_author
 from src.clinic.identity import ClinicAccountPolicy
 from src.clinic.models import ClinicOriginal
-from src.clinic.voice_consent import has_active_consent
 from src.database import db
 from src.models import User
 from src.services import audit
@@ -91,22 +89,6 @@ def _require_delivery(
                 if _allows(policy, actor, action, scope):
                     return delivery, scope
     raise AgentChannelError("not_found", "delivery")
-
-
-def author_suggestions(
-    policy: ClarificationPolicy, *, actor_user_id: int, delivery_id: str,
-    load_evidence: Callable[[str], tuple[Sequence[float], Iterable[tuple[int, Sequence[float]]], float]],
-) -> dict:
-    delivery, scope = _require_delivery(policy, actor_user_id, "suggest_author", delivery_id)
-    if delivery.status != "UNASSIGNED":
-        raise AgentChannelError("not_found", "delivery")
-    may_target = policy.may_target
-    if may_target is None:
-        raise AgentChannelError("forbidden", "author scope unavailable")
-    embedding, candidates, seconds = load_evidence(delivery.id)
-    allowed = ((uid, vector) for uid, vector in candidates
-               if may_target(actor_user_id, scope, uid, None) is True and has_active_consent(uid))
-    return suggest_author(embedding, allowed, speech_seconds=seconds).to_dict()
 
 
 def _targets():
