@@ -1630,7 +1630,8 @@
         "P-114 [Ledger: merged] d2f4c9402: clinic(P-114): report approved removable device presence and driver state",
         "P-150 [Ledger: merged] c7fc75cbe, a48ea6c5b: clinic(P-150): expose scoped import device observations",
         "P-156 [Ledger: merged] 6feb92c4e: clinic(P-156): show import device reports and manage stations",
-        "P-223 [Ledger: merged] 1c1dd512e: clinic(P-223): document pending Philips import lab evidence"
+        "P-223 [Ledger: merged] 1c1dd512e: clinic(P-223): document pending Philips import lab evidence",
+        "NS-19n [local] 508be329b: test(clinic): NS-19n/o Geräteliste und Autorauflösung Softwarebeleg; BT-IMP-001 evidence with lab_gap"
       ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
@@ -1685,7 +1686,8 @@
         "P-181 [Ledger: merged] aa612d66b: clinic(P-181): send optional inventory provenance hints",
         "P-193 [Ledger: merged] 3331cf1bf: clinic(P-193): resolve import authors from verified DSS headers",
         "P-194 [Ledger: merged] 00bf65e6f: clinic(P-194): add optional voice hints to import clarification",
-        "P-223 [Ledger: merged] 1c1dd512e: clinic(P-223): document pending Philips import lab evidence"
+        "P-223 [Ledger: merged] 1c1dd512e: clinic(P-223): document pending Philips import lab evidence",
+        "NS-19o [local] 508be329b: test(clinic): NS-19n/o Geräteliste und Autorauflösung Softwarebeleg; BT-IMP-002 evidence with lab_gap"
       ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,

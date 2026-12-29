@@ -600,6 +600,11 @@ describe('import view composition', () => {
         expect(c.state.deviceCount).toBeNull();
         expect(c.state.lastReport).toBeNull();
         expect(calls(client, ENDPOINTS.agents)).toHaveLength(0);
+        // PAR-IMP-001 Web: Typfilter und unterscheidbare Leer-/Treiberzustände in der Vorlage.
+        expect(IMPORT_TEMPLATE).toContain('data-testid="device-model-filter"');
+        expect(IMPORT_TEMPLATE).toContain('In den letzten Meldungen wurden keine Geräte gefunden.');
+        expect(IMPORT_TEMPLATE).toContain('data-testid="device-card"');
+        expect(IMPORT_TEMPLATE).toContain('data-testid="confirm-assign"');
     });
 
     it('accepts only the explicit site-admin flag and refreshes the registry on enablement', async () => {
