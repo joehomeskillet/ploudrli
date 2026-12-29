@@ -158,6 +158,18 @@ def test_metadata_positive_stale_and_idempotent_retry(world):
     assert _post(w, 'metadata', {'fields': {'title': 'Zwei'}}, version=1).json['version'] == 2
 
 
+def test_clearing_the_deadline_date_while_setting_a_time_is_refused(world):
+    w = world
+    assert _post(w, 'metadata', {'fields': {'deadline_date': '2030-02-01'}}).status_code == 200
+    row = db.session.get(workflow.ClinicWorkflowDictation, w['item'].id)
+    before = (row.deadline_date, row.deadline_time, row.deadline_at, len(w['state']['audit']))
+    refused = _post(w, 'metadata', {'fields': {'deadline_date': None, 'deadline_time': '08:30'}}, version=1)
+    assert (refused.status_code, refused.json.get('code')) == (422, 'DEADLINE_DATE_REQUIRED')
+    db.session.expire_all()
+    assert (row.deadline_date, row.deadline_time, row.deadline_at, len(w['state']['audit'])) == before
+    assert db.session.get(ClinicDictation, w['item'].id).version_counter == 1
+
+
 def _finalizable(w):
     workflow.set_acceptance(db.session(), w['item'].id, False)
     w['state']['required'] = False

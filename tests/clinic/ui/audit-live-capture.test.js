@@ -56,7 +56,7 @@ function harness() {
     };
     return {
         c, command, request, track, microphone, sockets, ready, onStopConfirmed,
-        frame(peak) { port.onmessage?.({ data: { pcm: new ArrayBuffer(960), peak } }); },
+        frame(peak, pcm = new ArrayBuffer(960)) { port.onmessage?.({ data: { pcm, peak } }); },
         save(socket, n) {
             sequence = n;
             socket.receive(event('server_saved', n, { text: `Testsatz ${n}`, event_id: `ev${n}`, phrase_id: `p${n}` }));
@@ -346,6 +346,47 @@ describe('browser live capture', () => {
         await vi.advanceTimersByTimeAsync(200);
         expect(h.c.getState().phase).toBe('reconnecting');
         expect(socket.close).toHaveBeenCalledOnce();
+        h.c.dispose();
+    });
+
+    const audioSent = (socket) => socket.send.mock.calls.filter(([data]) => data?.byteLength === 960).length;
+
+    it('holds back finish at the 20 s turn limit until the whole outbox is sent', async () => {
+        vi.useFakeTimers();
+        const h = harness();
+        const start = h.c.start();
+        const socket = await h.ready(0);
+        await start;
+        socket.send = vi.fn(() => { if (audioSent(socket) >= 10) socket.bufferedAmount = 48001; });
+        await vi.advanceTimersByTimeAsync(19000);
+        for (let i = 0; i < 25; i += 1) h.frame(0.1);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(socket.send).not.toHaveBeenCalledWith('finish');
+        socket.send.mockImplementation(() => {});
+        socket.bufferedAmount = 0;
+        await vi.advanceTimersByTimeAsync(100);
+        expect(socket.send.mock.lastCall[0]).toBe('finish');
+        expect(audioSent(socket)).toBe(25);
+        h.c.dispose();
+    });
+
+    it('drops silent pre-roll, never speech, when a turn starts at the frame limit', async () => {
+        const h = harness();
+        const start = h.c.start();
+        const socket = await h.ready(0);
+        await start;
+        socket.send.mockClear();
+        for (let i = 0; i < 5; i += 1) h.frame(0);
+        // 25 voiced frames, the last one as held frame 497: pre-roll plus speech exceeds 500.
+        const voiced = new Set([...Array(16).keys()].map((n) => n * 21));
+        for (let n = 1; n <= 8; n += 1) voiced.add(315 + n * 20);
+        const last = new ArrayBuffer(960);
+        for (let i = 0; i < 496; i += 1) h.frame(voiced.has(i) ? 0.1 : 0);
+        h.frame(0.1, last);
+        const sent = socket.send.mock.calls.map(([data]) => data);
+        expect(sent.at(-1)).toBe('finish');
+        expect(audioSent(socket)).toBe(500);
+        expect(sent).toContain(last);
         h.c.dispose();
     });
 

@@ -21,6 +21,31 @@ async function toReview(machine) {
 }
 
 describe('recorder phases', () => {
+    it('cannot send while «Weiter aufnehmen» is still opening the microphone', async () => {
+        const rec = { ...recorder(), openRecordedFile: vi.fn(), hasRecoveredAudio: () => true };
+        let open;
+        rec.startRecording.mockImplementation(() => new Promise((resolve) => { open = resolve; }));
+        const m = createRecorderPhases({ recorder: rec, automaticTitle: true });
+        const sendDisabled = () => m.controls().find(({ id }) => id === 'send').disabled;
+        m.openFile({}, 'bericht');
+        const starting = m.start('bericht');
+        expect(sendDisabled()).toBe(true);
+        expect((await m.send()).code).toBe('capture_pending');
+        expect(rec.uploadRecordedAudio).not.toHaveBeenCalled();
+        open(true);
+        expect(await starting).toEqual({ ok: true });
+        expect(m.getState().phase).toBe('recording');
+        expect(rec.discardRecording).not.toHaveBeenCalled();
+    });
+
+    it('offers send again once stopping has finished', async () => {
+        const m = createRecorderPhases({ recorder: recorder() });
+        let disabled;
+        m.subscribe(() => { disabled = m.controls().find(({ id }) => id === 'send').disabled; });
+        await toReview(m);
+        expect(disabled).toBe(false);
+    });
+
     it('requires a title before recording', async () => {
         const rec = recorder();
         const m = createRecorderPhases({ recorder: rec });
