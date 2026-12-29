@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { hasSpeakerLabels } from './speaker-labels.js';
 
 describe('hasSpeakerLabels', () => {
@@ -22,19 +21,3 @@ describe('hasSpeakerLabels', () => {
     });
 });
 
-describe('read view timestamps', () => {
-    const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
-    const panels = [
-        '../../../../templates/components/detail/desktop-transcription-panel.html',
-        '../../../../templates/components/detail/mobile-transcript-panel.html',
-    ];
-
-    it('shows the segment timestamp of a transcript without speakers unconditionally', () => {
-        for (const panel of panels) {
-            const html = read(panel);
-            const span = html.match(/<span[^>]*data-segment-timestamp[^>]*>/);
-            expect(span, panel).not.toBeNull();
-            expect(span[0]).not.toContain('v-if');
-        }
-    });
-});

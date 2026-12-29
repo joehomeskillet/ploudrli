@@ -9,9 +9,6 @@ import { useRecorderOnly, useUI } from './modules/composables/ui.js';
 import { useUiTheme } from './modules/composables/ui-theme.js';
 import { useModals } from './modules/composables/modals.js';
 import { useReprocess } from './modules/composables/reprocess.js';
-import { useTranscription } from './modules/composables/transcription.js';
-import { useFindReplace } from './modules/composables/find-replace.js';
-import { useAsrEditor } from './modules/composables/asr-editor.js';
 import { useSpeakers } from './modules/composables/speakers.js';
 import { useSpeakerModal } from './modules/composables/speaker-modal.js';
 import { useTags } from './modules/composables/tags.js';
@@ -1468,18 +1465,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                 speakerModalVideoCollapsed.value = !speakerModalVideoCollapsed.value;
                 localStorage.setItem('speakerModalVideoCollapsed', String(speakerModalVideoCollapsed.value));
             };
-            const showTextEditorModal = ref(false);
-            const showAsrEditorModal = ref(false);
-            // Segment editor: the open editing session (model and pane API,
-            // not reactive: see modules/composables/asr-editor.js), whether
-            // it has unsaved changes, a counter of its changes for find and
-            // replace, and whether a save is under way.
-            const asrEditorSession = Vue.shallowRef(null);
-            const asrEditorDirty = ref(false);
-            const asrEditorRev = ref(0);
-            const asrEditorSaving = ref(false);
-            // The footer's checkbox: regenerate the summary after the save (off when the editor opens)
-            const asrEditorRegenerateSummary = ref(false);
             // Regenerate summary dialog (#584). prompt is the textarea; base is
             // the start-from entry it began as; resolvedPrompt is the viewer's
             // resolved prompt, which an unchanged owner run leaves to the server.
@@ -1490,9 +1475,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                 base: null, startFrom: [], startFromOpen: false, variablesOpen: false,
             });
             const editingRecording = ref(null);
-            const editingTranscriptionContent = ref('');
-            // Find and replace bar of the transcript editors (#440)
-            const findReplace = reactive({ open: false, find: '', replace: '', matchCase: false, wholeWord: false, current: -1 });
             const availableSpeakers = ref([]);
             const showEditParticipantsModal = ref(false);
             const editingParticipantsList = ref([]);
@@ -1661,7 +1643,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             const audioDuration = ref(0);
             const audioIsMuted = ref(false);
             const audioIsLoading = ref(false);
-            const asrEditorAudio = ref(null);
             const playbackRate = ref(1.0);
             const showSpeedMenu = ref(false);
             const playbackSpeeds = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0];
@@ -1776,7 +1757,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             // --- Virtual Scroll Container Refs ---
             const speakerModalTranscriptRef = ref(null);
             const mainTranscriptRef = ref(null);
-            const asrEditorSaveFlash = ref(false);  // Brief "Saved" indicator after Save (without close)
 
             // --- Computed properties needed by composables ---
             const isMobileScreen = computed(() => windowWidth.value < 1024);
@@ -2091,8 +2071,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                 // Modals
                 showEditModal, showDeleteModal, showEditTagsModal, selectedNewTagId, tagSearchFilter,
                 showReprocessModal, showResetModal, showSpeakerModal, speakerModalTab, speakerModalVideoCollapsed, toggleSpeakerModalVideo,
-                showTextEditorModal, showAsrEditorModal, asrEditorSession, asrEditorDirty, asrEditorRev, asrEditorSaving, asrEditorRegenerateSummary, showRegenerateSummaryModal, regenSummary, userSummaryPrompt, editingRecording, editingTranscriptionContent,
-                findReplace, availableSpeakers,
+                showRegenerateSummaryModal, regenSummary, userSummaryPrompt, editingRecording,
+                availableSpeakers,
                 showEditParticipantsModal, editingParticipantsList, editingParticipantSuggestions, allParticipants,
                 recordingToDelete, recordingToReset,
                 reprocessType, reprocessRecording, reprocessPromptVariables, isAutoIdentifying, asrReprocessOptions,
@@ -2126,7 +2106,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 
                 // Audio Player
-                playerVolume, audioIsPlaying, audioCurrentTime, audioDuration, audioIsMuted, audioIsLoading, asrEditorAudio,
+                playerVolume, audioIsPlaying, audioCurrentTime, audioDuration, audioIsMuted, audioIsLoading,
                 modalAudioCurrentTime, modalAudioDuration, modalAudioIsPlaying, modalPlaybackRate,
                 playbackRate, showSpeedMenu, playbackSpeeds, speedMenuPosition, showVolumeSlider,
                 videoFullscreen, fullscreenControlsVisible, fullscreenControlsTimer, videoCollapsed,
@@ -2146,7 +2126,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 reprocessingPolls,
 
                 // Virtual Scroll
-                speakerModalTranscriptRef, mainTranscriptRef, asrEditorSaveFlash
+                speakerModalTranscriptRef, mainTranscriptRef
             };
 
             // =========================================================================
@@ -3242,13 +3222,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             // end V8 Verwaltung views (v8-114)
             const uiComposable = useUI(state, utils, processedTranscription);
             const modalsComposable = useModals(state, utils);
-            const transcriptionComposable = useTranscription(state, utils);
-            const asrEditorComposable = useAsrEditor(state, utils, {
-                saveTranscriptionContent: transcriptionComposable.saveTranscriptionContent
-            });
-            // The transcript's Edit button opens the segment editor through utils.
-            utils.openAsrEditorModal = asrEditorComposable.openAsrEditorModal;
-            const findReplaceComposable = useFindReplace(state, utils);
             const pwaComposable = usePWA(state, utils);
             const notificationsComposable = useNotifications(state, utils);
             const tagsComposable = useTags({
@@ -5323,7 +5296,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 t, currentView, selectedRecording, recordings, visibleRecordingIds, selectedTab, isSidebarCollapsed,
                 showAdvancedFilters, selectionMode,
                 queuePopupShown, queuePanelOpen, videoFullscreen, hasRecordingStats, processedTranscription,
-                viewingTranslation, editingSummary, editingNotes, playbackRate, playbackSpeeds, canDeleteRecordings,
+                editingSummary, editingNotes, playbackRate, playbackSpeeds, canDeleteRecordings,
                 transcriptFind: transcriptViewComposable.transcriptFind,
                 menus: [isUserMenuOpen, showHeaderFolderMenu, showHeaderReprocessMenu, showHeaderMoreMenu, showSortOptions,
                     showDownloadMenu, showSummaryDownloadMenu, showSpeedMenu],
@@ -5342,7 +5315,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                 copyNotes: uiComposable.copyNotes,
                 toggleEditSummary: uiComposable.toggleEditSummary,
                 toggleEditNotes: uiComposable.toggleEditNotes,
-                openTranscriptionEditor: transcriptionComposable.openTranscriptionEditor,
                 toggleTranscriptionViewMode: uiComposable.toggleTranscriptionViewMode,
                 toggleQueuePanel,
                 closeTranscriptFind: transcriptViewComposable.closeTranscriptFind,
@@ -5481,11 +5453,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                 // Virtual scroll
                 speakerModalTranscriptRef,
                 mainTranscriptRef,
-                asrEditorSaveFlash,
-                asrEditorSession,
-                asrEditorDirty,
-                asrEditorSaving,
-                asrEditorRegenerateSummary,
                 transcriptView: transcriptViewComposable.transcriptView,
                 transcriptFind: transcriptViewComposable.transcriptFind,
                 transcriptFindLabel: transcriptViewComposable.transcriptFindLabel,
@@ -5512,9 +5479,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                 ...notificationsComposable,
                 ...modalsComposable,
                 ...reprocessComposable,
-                ...transcriptionComposable,
-                ...asrEditorComposable,
-                ...findReplaceComposable,
                 ...speakersComposable,
                 ...speakerModalComposable,
                 ...tagsComposable,

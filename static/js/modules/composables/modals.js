@@ -10,7 +10,6 @@ export function useModals(state, utils) {
     const {
         showEditModal, showDeleteModal, showEditTagsModal,
         showReprocessModal, showResetModal,
-        showTextEditorModal, showAsrEditorModal,
         showAddSpeakerModal, showEditTextModal,
         showColorSchemeModal,
         showSystemAudioHelpModal, editingRecording, recordingToDelete, recordingToReset,
