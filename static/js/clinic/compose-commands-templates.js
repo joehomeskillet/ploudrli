@@ -27,7 +27,6 @@ import { createVoiceCommandsComponent } from './voice-commands-ui.js';
 import { createTextBlocksComponent } from './text-blocks-ui.js';
 import { templatesComponent } from './templates-ui.js';
 
-export const COMMANDS_TEMPLATES_VERSION = 1;
 
 export const KINDS = Object.freeze([
     Object.freeze({ id: 'commands', label: 'Befehle', path: '/resources/commands' }),

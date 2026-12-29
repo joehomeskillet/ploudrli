@@ -36,7 +36,6 @@ import { formatTime, groupByDay, statusTone, zurichToday } from './recordings-ui
 
 export { statusTone };
 
-export const COMPOSE_WORKLIST_VERSION = 1;
 
 /** Page-specific additions to the shared V8 styles for the worklist and dictation detail. */
 export const HOSTED_CSS = [

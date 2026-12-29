@@ -171,5 +171,3 @@ def plan_cleanup(
         held=tuple(held),
         invalid=tuple(invalid),
     )
-
-

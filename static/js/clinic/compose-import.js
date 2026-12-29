@@ -26,7 +26,6 @@ import { ImportSourceRouting } from './import-source-routing.js';
 
 import { formatMoment } from './compose-archive.js';
 
-export const COMPOSE_IMPORT_VERSION = 1;
 
 /** Byte count as "182 KB" / "18.4 MB"; anything that is not a number is shown as received. */
 export function formatSize(value) {

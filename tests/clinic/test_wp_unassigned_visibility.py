@@ -1,5 +1,6 @@
 """Synthetic clarification scopes through the real import services."""
 
+from dataclasses import replace
 from datetime import timedelta
 
 import pytest
@@ -9,6 +10,7 @@ from src.clinic import import_centre as ic, import_visibility as visibility, pol
 from src.clinic.agent_channel import AgentChannelError
 from src.clinic.identity import ClinicAccountPolicy
 from src.clinic.models import ClinicDictation
+from src.clinic.voice_consent import grant_consent
 from src.database import db
 from src.models.audit import AuditEvent
 
@@ -61,6 +63,30 @@ def test_delivery_inventory_and_counts_use_the_same_scopes(env, scene):
         assert all("storage_key" not in row for row in deliveries["items"])
     assert _list_unassigned(visibility.ClarificationPolicy(), actor_user_id=admin) == empty
     assert visibility.list_inventory(policy, env["policy"], actor_user_id=author, agent_id=env["agent_id"]) == empty
+
+
+def test_suggestions_use_only_authorized_consented_candidates(scene):
+    policy, admin, lead, author, ids, _ = scene
+    grant_consent(actor_user_id=author, user_id=author, statement_text="Synthetic consent")
+    grant_consent(actor_user_id=admin, user_id=admin, statement_text="Synthetic consent")
+    visited = []
+
+    def evidence(delivery_id):
+        visited.append(delivery_id)
+        return [1, 0], [(admin, [1, 0]), (lead, [1, 0]), (author, [0.8, 0.6])], 5.0
+
+    for actor, delivery in ((author, ids[0]), (lead, ids[1])):
+        with pytest.raises(AgentChannelError, match="not_found"):
+            visibility.author_suggestions(policy, actor_user_id=actor, delivery_id=delivery, load_evidence=evidence)
+    assert visited == []
+    target_check = policy.may_target
+    policy = replace(policy, may_target=lambda actor, scope, uid, intent: uid == lead
+                     or target_check(actor, scope, uid, intent))
+    result = visibility.author_suggestions(policy, actor_user_id=lead, delivery_id=ids[0], load_evidence=evidence)
+    assert visited == [ids[0]]
+    assert result["suggestions"] == [{"user_id": author, "score": 0.8}]
+    assert result["top_score"] == 0.8 and result["gap"] is None
+    assert result["requires_confirmation"] is True
 
 
 def test_assignment_checks_both_scopes_and_audits_only_a_committed_claim(env, scene, monkeypatch):

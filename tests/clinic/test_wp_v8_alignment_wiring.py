@@ -120,22 +120,9 @@ with app.app_context():
 
     # A synthetic aligned source for the parent revision, so the carry-over has valid words to keep.
     parent = db.session.get(ClinicTranscriptRevision, ids["asr"])
-    parent_tokens = at.tokens_for(dic, parent)
-    seed_key = al._operation_key(
-        dic.id, audio.id, parent.id, parent_tokens.document_hash,
-        parent_tokens.tokenization_version, "asr", "stub-engine", "m1", 4000,
-    )
-    seed = al.ClinicAlignmentRevision(
-        dictation_id=dic.id, audio_revision_id=audio.id,
-        transcript_revision_id=parent.id, document_hash=parent_tokens.document_hash,
-        tokenization_version=parent_tokens.tokenization_version, state=al.STATE_PENDING,
-        source_kind="asr", engine="stub-engine", model_revision="m1",
-        audio_duration_ms=4000, items=[], quality=al._zero_quality(),
-        operation_key=seed_key, operation_state="pending", created_at=al._utcnow(),
-    )
-    db.session.add(seed)
-    db.session.flush()
-    words = [(n, t) for n in parent_tokens.document["nodes"] for t in n["tokens"] if t["kind"] == "word"]
+    seed = al.create_pending(dic, audio, parent, source_kind="asr", engine="stub-engine",
+                             model_revision="m1", audio_duration_ms=4000)
+    words = [(n, t) for n in at.tokens_for(dic, parent).document["nodes"] for t in n["tokens"] if t["kind"] == "word"]
     al.complete(seed, [{"word_id": t["token_id"], "text_node_id": n["text_node_id"],
                         "token_index": n["tokens"].index(t), "displayed_text": t["text"], "state": "valid",
                         "start_ms": i * 400, "end_ms": i * 400 + 300, "reason_code": None}
@@ -241,19 +228,8 @@ def test_save_reports_stale_when_an_alignment_row_exists(legacy_api):
     dictation = db.session.get(ClinicDictation, ids["dictation"])
     asr = db.session.get(ClinicTranscriptRevision, ids["asr"])
     audio = current_audio_revision(dictation)
-    tokens = at.tokens_for(dictation, asr)
-    key = al._operation_key(
-        dictation.id, audio.id, asr.id, tokens.document_hash,
-        tokens.tokenization_version, "asr", "stub", "m1", 10000,
-    )
-    db.session.add(al.ClinicAlignmentRevision(
-        dictation_id=dictation.id, audio_revision_id=audio.id,
-        transcript_revision_id=asr.id, document_hash=tokens.document_hash,
-        tokenization_version=tokens.tokenization_version, state=al.STATE_PENDING,
-        source_kind="asr", engine="stub", model_revision="m1",
-        audio_duration_ms=10000, items=[], quality=al._zero_quality(),
-        operation_key=key, operation_state="pending", created_at=al._utcnow(),
-    ))
+    al.create_pending(dictation, audio, asr, source_kind="asr", engine="stub", model_revision="m1",
+                      audio_duration_ms=10000)
     db.session.commit()
     resp = save(client, headers, ids, "Anamnese Husten seit zwei Tagen.", if_match=None)
     assert resp.status_code == 200, resp.json

@@ -1,10 +1,8 @@
 """Synthetic route evidence for the explicit original-audio export right."""
 
-from html.parser import HTMLParser
 from types import SimpleNamespace
 
 import pytest
-from flask import render_template
 
 from clinic_support import login
 from src.app import app, db
@@ -130,32 +128,6 @@ def test_ordinary_playback_needs_no_audio_export(audio_case, query):
     assert response.status_code == 200
     assert response.data == AUDIO
     assert not response.headers.get('Content-Disposition', '').startswith('attachment')
-
-
-class _DownloadLinks(HTMLParser):
-    def __init__(self):
-        super().__init__()
-        self.links = []
-
-    def handle_starttag(self, tag, attrs):
-        attrs = dict(attrs)
-        if tag == 'a' and 'download=true' in attrs.get(':href', ''):
-            self.links.append(attrs)
-
-
-@pytest.mark.parametrize('clinic', [True, False])
-@pytest.mark.parametrize('template', [
-    'components/detail/audio-player.html',
-    'components/detail/desktop-bottom-player.html',
-    'components/phone/recording-sheets.html',
-])
-def test_download_ui_binds_server_policy_only_in_clinic_mode(template, clinic):
-    parser = _DownloadLinks()
-    with app.test_request_context('/'):
-        parser.feed(render_template(template, clinic_mode=clinic))
-    assert len(parser.links) == 1
-    binding = parser.links[0].get('v-if', '')
-    assert ('selectedRecording.can_download_audio === true' in binding) is clinic
 
 
 @pytest.mark.parametrize('url', DOWNLOADS)

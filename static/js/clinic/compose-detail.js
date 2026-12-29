@@ -42,7 +42,6 @@ import { createHistoryComponent, isHistoryShortcut } from './history-ui.js';
 import { createLeaseController, createLeaseStatusComponent } from './lease-ui.js';
 import { createContextBinding, CONTEXT_BIND_TEMPLATE } from './context-bind-ui.js';
 
-export const COMPOSE_DETAIL_VERSION = 1;
 
 export const TEXT = Object.freeze({
     title: 'Diktatdetails',

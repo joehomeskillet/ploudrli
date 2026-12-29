@@ -54,7 +54,6 @@ import { createWorkflowActions } from './workflow-actions-ui.js';
 import { showToast } from '../modules/utils/toast.js';
 import { confirmDialog } from '../modules/utils/dialogs.js';
 
-export const COMPOSE_CORRECTION_VERSION = 1;
 
 const CLINIC_OPEN_MODES = Object.freeze(['author_case', 'player', 'correction', 'details', 'private']);
 const SESSION_FORMATS = Object.freeze([
@@ -116,7 +115,7 @@ function typistOpenMode(payload, mode) {
     return 'correction';
 }
 
-/** The upstream player (modules/composables/audioPlayer.js) defines no skip step, so the view uses 3 s. */
+/** Default seek step for the correction view, in seconds. */
 export const STEP_SECONDS = 3;
 
 /** V8 editor contract (UI8-004): skip and rewind step in seconds. Used when the controller runs with contract 'v8'. */

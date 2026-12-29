@@ -61,7 +61,6 @@ function microphoneChoices(microphone) {
 }
 
 export { receiptDictationId };
-export const COMPOSE_RECORDING_VERSION = 1;
 
 const TOUCH = 'min-height: 2.75rem; min-block-size: max(2.75rem, 48px)';
 const FIELD_TOUCH = `${TOUCH}; border-color: var(--ui-text-muted)`;

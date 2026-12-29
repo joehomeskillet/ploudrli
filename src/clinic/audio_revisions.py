@@ -293,6 +293,15 @@ def apply_operation_to_edl(edl: EditDecisionList, op: ClinicAudioEditOperation |
     raise AudioRevisionError(f"unknown operation type {op_type}")
 
 
+def render_edl(original: ClinicOriginal | str, operations: Sequence[ClinicAudioEditOperation | dict], original_duration_ms: int, dictation_id: str | None = None) -> EditDecisionList:
+    orig_id = original.id if isinstance(original, ClinicOriginal) else str(original)
+    d_id = dictation_id or (original.dictation_id if isinstance(original, ClinicOriginal) else "standalone")
+    edl = make_initial_edl(d_id, orig_id, original_duration_ms)
+    for op in operations:
+        edl = apply_operation_to_edl(edl, op)
+    return edl
+
+
 # --- Service API -----------------------------------------------------------
 
 
@@ -425,6 +434,18 @@ def undo(dictation: ClinicDictation) -> ClinicAudioRevision:
 
 def redo(dictation: ClinicDictation) -> ClinicAudioRevision:
     return _step_undo_redo(dictation, is_undo=False)
+
+
+def can_undo(dictation: ClinicDictation) -> bool:
+    _check_entity(dictation, ClinicDictation, "dictation")
+    s = db.session.query(ClinicAudioSessionState).filter_by(dictation_id=dictation.id).first()
+    return bool(s and json.loads(s.undo_stack_json))
+
+
+def can_redo(dictation: ClinicDictation) -> bool:
+    _check_entity(dictation, ClinicDictation, "dictation")
+    s = db.session.query(ClinicAudioSessionState).filter_by(dictation_id=dictation.id).first()
+    return bool(s and json.loads(s.redo_stack_json))
 
 
 def undo_depth(dictation: ClinicDictation) -> int:

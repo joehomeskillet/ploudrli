@@ -106,11 +106,7 @@ html.dark {
 }
 .ph-ib:active { background: var(--ph-surface-3); }
 .ph-ib:disabled { opacity: 0.45; cursor: not-allowed; }
-.ph-ib:focus-visible, .ph-tbtn:focus-visible, .ph-row:focus-visible, .ph-fc:focus-visible,
-.ph-tabs button:focus-visible, .ph-seg button:focus-visible, .ph-details__line:focus-visible,
-.ph-mp__open:focus-visible, .ph-fab:focus-visible, .ph-quick button:focus-visible,
-.ph-ps__speeds button:focus-visible, .ph-ps__skip:focus-visible, .ph-ps__play:focus-visible,
-.ph-chip:focus-visible, .ph-ps__scrub:focus-visible {
+.ph-ib:focus-visible, .ph-tbtn:focus-visible, .ph-row:focus-visible, .ph-fc:focus-visible, .ph-tabs button:focus-visible, .ph-seg button:focus-visible, .ph-details__line:focus-visible, .ph-mp__open:focus-visible, .ph-quick button:focus-visible, .ph-ps__speeds button:focus-visible, .ph-ps__skip:focus-visible, .ph-ps__play:focus-visible, .ph-chip:focus-visible, .ph-ps__scrub:focus-visible {
     outline: 2px solid var(--border-focus, var(--ph-link));
     outline-offset: 2px;
 }
@@ -274,16 +270,11 @@ button.ph-chip::after { content: ""; position: absolute; inset: -10px -2px; }
 /* ---- 5. Panes -------------------------------------------------------------- */
 
 .ph-pane { color: var(--ph-text); }
-.ph-pane--fill { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .ph-pane__body { padding: 4px max(16px, var(--ph-safe-r)) 28px max(16px, var(--ph-safe-l)); }
 .ph-pane__body--transcript { padding: 10px max(12px, var(--ph-safe-r)) 28px max(12px, var(--ph-safe-l)); }
 .ph-pane .prose-flush { font-family: var(--ph-font-read); }
 /* Copy, Download and Edit above a text */
-.ph-acts { display: flex; flex-wrap: wrap; align-items: center; margin: 0 -10px 2px; }
 /* Speaker stats, at the end of the summary's row */
-.ph-acts__end { display: inline-flex; align-items: center; margin-inline-start: auto; }
-.ph-acts__end .ph-ib { color: var(--ph-link); }
-.ph-pane .markdown-editor-container { min-height: 0; }
 
 /* ---- 5b. Empty states ------------------------------------------------------
  * One layout for the empty Summary, Transcript, Notes and assistant tabs
@@ -356,7 +347,6 @@ html body .ph-scroll .ph-pane--transcript .speaker-legend { top: var(--ph-tbar-h
 
 .ph-player { position: relative; background: var(--ph-surface); color: var(--ph-text); border-top: 1px solid var(--ph-divider); }
 .ph-player__note { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px max(16px, var(--ph-safe-r)) 6px max(16px, var(--ph-safe-l)); font-size: 13px; color: var(--ph-text-3); }
-.ph-player .mobile-player-video { margin: 8px 12px 6px; width: calc(100% - 24px); }
 .ph-mp { position: relative; display: flex; align-items: center; height: 52px; padding: 0 max(var(--ui-space-1), var(--ph-safe-r)) 0 max(var(--ui-space-1), var(--ph-safe-l)); }
 /* The thin progress line, on the strip's top edge */
 .ph-mp__track { position: absolute; left: 0; right: 0; top: -1px; height: 3px; background: var(--ph-surface-3); }

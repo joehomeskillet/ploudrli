@@ -56,11 +56,11 @@ Entschiedene Abweichungen (nicht neu fragen): F7 / OSD-Q-13 (kein Dokumentimport
 
 **Nutzen:** Schreibkräfte korrigieren schneller (Anker, Tempo, Pedalmodi).
 
-**Server:** `correction.py`, `correction_modes.py`, `alignment.py`, `alignment_tokens.py`, `playback_gain.py`, `routes_correction.py`, `routes_alignment.py`, `unicode_anchor_map.py`, `recognition_marks.py`.
+**Server:** `correction.py`, `correction_modes.py`, `alignment.py`, `alignment_tokens.py`, `playback_tempo.py`, `playback_gain.py`, `routes_correction.py`, `routes_alignment.py`, `unicode_anchor_map.py`, `recognition_marks.py`.
 
 **UI:** `compose-correction.js` (sehr gross), `correction-editor-ui.js`, `correction-alignment-ui.js`, `correction-modes-ui.js`, `correction-waveform-ui.js`, `correction-audio-panel.js`, `playback-tempo-ui.js`, `playback-gain-ui.js`, `pedal-ui.js`, `pedal-webhid.js`, `alignment-binding.js`, `key-bindings-ui.js`.
 
-**Tests:** `test_correction.py`, `test_correction_modes.py`, `test_cor_backstep_browser.py`, `test_cor_tempo_browser.py`, `test_cor_waveform_controls_browser.py`, `test_cor_named_indices_browser.py`, `test_playback_gain.py`, `test_wp_v8_alignment_*.py`, `test_sdict_audio_anchors.py`.
+**Tests:** `test_correction.py`, `test_correction_modes.py`, `test_cor_backstep_browser.py`, `test_cor_tempo_browser.py`, `test_cor_waveform_controls_browser.py`, `test_cor_named_indices_browser.py`, `test_playback_tempo.py`, `test_playback_gain.py`, `test_wp_v8_alignment_*.py`, `test_sdict_audio_anchors.py`.
 
 **Partial / Lücken:**
 - **PAR-COR-001:** Dokumentladen vom Datenträger entfällt (F7, OSD-Q-13). Offen: frei positionierbarer Player + Vorlagenwahl ohne Dateiimport; Gap nennt P-127/SA-04.
@@ -74,7 +74,7 @@ Entschiedene Abweichungen (nicht neu fragen): F7 / OSD-Q-13 (kein Dokumentimport
 |---|---|---|---|---|---|---|---|---|
 | **NS-17a** | COR-001 Webumfang: Player + Benutzer-/Poolvorlage; Dokumentimport bleibt aus (OSD-Q-13) | `correction.py` oder `routes_correction.py`, `correction-editor-ui.js` / Vorlagenwahl | Schreibkraft öffnet Vorlage; kein Datei-Upload-Dialog für DOCX; Player frei im Schreibplatz | BT-COR-001 (Webteil); Scope-Hinweis in Evidenz | P05 | – | M | `compose-correction.js` meiden; Editor-UI bevorzugen |
 | **NS-17b** | Wortzahl-Rücksprung nur bei belegten Wortankern (Rest PAR-COR-005) | `correction_modes.py`, `correction-modes-ui.js` | Modi stop/continue; Wort-Backstep nur mit Anker, sonst Zeit | BT-COR-005; `test_cor_backstep_browser.py` erweitern | Ankerdaten (Alignment) | – | M | `correction-modes-ui.js` |
-| **NS-17c** | Tempo 0,5×–2× und Normaltempo; Tastaturvor-/rück (PAR-COR-004 Abnahme) | `playback-tempo-ui.js` | Tempo an Audiozeit; Rechtsklick Normal; Belegdatei | BT-COR-004; `test_cor_tempo_browser.py` | – | – | S | – |
+| **NS-17c** | Tempo 0,5×–2× und Normaltempo; Tastaturvor-/rück (PAR-COR-004 Abnahme) | `playback_tempo.py`, `playback-tempo-ui.js` | Tempo an Audiozeit; Rechtsklick Normal; Belegdatei | BT-COR-004; `test_cor_tempo_browser.py` | – | – | S | – |
 | **NS-17d** | Wellenform skalieren/ausblenden und Erkennungsmarken (PAR-COR-003) | `correction-waveform-ui.js`, `recognition_marks.py` | Marken Herkunft sichtbar; Skalierung ohne Audioänderung | BT-COR-003; `test_cor_waveform_controls_browser.py` | – | – | S–M | – |
 | **NS-17e** | Ankerstabilität bei Tippen/Verschieben (PAR-COR-002) Regression | `alignment_tokens.py`, `correction-alignment-ui.js` | Anker folgen Edit; getippter Text ohne Fake-Audio | BT-COR-002; Alignment-Tests | – | – | M | `correction-alignment-ui.js` |
 | **NS-17f** | Pedal-/WebHID-Modi: synthetisch ok, physisches Pedal Labor (PAR-COR-004/005 Laborteil) | `pedal-ui.js`, `pedal-webhid.js`, Laborprotokoll | Synthetische Events grün; physisch in NS-05 | BT-COR-004/005 Labor | NS-05 (Gerätelabor) | Pedal-Hardware | S (Code) / M (Labor) | – |
@@ -114,7 +114,7 @@ Entschiedene Abweichungen (nicht neu fragen): F7 / OSD-Q-13 (kein Dokumentimport
 
 ### 5.1 Ist-Stand Live (P06)
 
-**Server:** `live_session.py`, `live_drafts.py`, `live_phrases.py`, `live_commit.py`, `live_asr_adapter.py`, `live_asr_transport.py`, `routes_live.py`, `routes_live_drafts.py`, `routes_live_stream.py`, `local_tts.py`, `local_tts_engine.py`.
+**Server:** `live_session.py`, `live_drafts.py`, `live_phrases.py`, `live_commit.py`, `live_asr_adapter.py`, `live_asr_transport.py`, `live_reconnect.py`, `routes_live.py`, `routes_live_drafts.py`, `routes_live_stream.py`, `local_tts.py`, `local_tts_engine.py`.
 
 **UI:** `compose-live.js`, `live-session-ui.js`, `live-capture-ui.js`, `live-drafts-ui.js`, `live-binding-ui.js`, `live-float-ui.js`, `live-handoff-ui.js`, `live-transfer-ui.js`, `read-aloud-ui.js`.
 

@@ -20,7 +20,6 @@ import { TOKEN_CONTRACT_VERSION, surfaceFor } from './tokens.js';
 import { ARCHIVE_STATUS, collectOptions, optionList } from './recordings-ui.js';
 import { createWorkflowActions } from './workflow-actions-ui.js';
 
-export const COMPOSE_ARCHIVE_VERSION = 1;
 export const PAGE_SIZE = 50;
 
 /** Workflow state the archive filter selects (workflow.TO_ARCHIVE). */

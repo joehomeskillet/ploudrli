@@ -52,9 +52,10 @@ from src.clinic.audio_revisions import (
     apply_insert_to_edl,
     apply_overwrite,
     apply_overwrite_to_edl,
-    apply_operation_to_edl,
     apply_trim,
     apply_trim_to_edl,
+    can_redo,
+    can_undo,
     compute_edl_hash,
     create_segment,
     current_audio_revision,
@@ -67,6 +68,7 @@ from src.clinic.audio_revisions import (
     reconstruct_edl_from_operations,
     redo,
     redo_depth,
+    render_edl,
     restore_revision,
     undo,
     undo_depth,
@@ -222,15 +224,8 @@ def test_pure_edl_render_determinism():
         {"op_type": OP_OVERWRITE, "position_ms": 1000, "duration_ms": 2000, "source_id": "seg2", "source_type": SOURCE_SEGMENT},
         {"op_type": OP_TRIM, "position_ms": 9000, "duration_ms": 0},
     ]
-
-    def _render():
-        edl = make_initial_edl("d1", "orig1", 10000)
-        for op in ops:
-            edl = apply_operation_to_edl(edl, op)
-        return edl
-
-    r1 = _render()
-    r2 = _render()
+    r1 = render_edl("orig1", ops, 10000, dictation_id="d1")
+    r2 = render_edl("orig1", ops, 10000, dictation_id="d1")
     assert r1.content_hash == r2.content_hash
     assert r1.total_duration_ms == r2.total_duration_ms
     assert r1.entries == r2.entries
@@ -345,6 +340,8 @@ def test_undo_redo_over_16_steps(clinic_db):
 
     assert undo_depth(dictation) == 20
     assert redo_depth(dictation) == 0
+    assert can_undo(dictation) is True
+    assert can_redo(dictation) is False
 
     # Undo all 20 steps one by one and verify exact EDL match at every step
     for step in range(20, 0, -1):
@@ -356,6 +353,8 @@ def test_undo_redo_over_16_steps(clinic_db):
         assert curr_edl.content_hash == expected_edl.content_hash
         assert curr_edl.total_duration_ms == expected_edl.total_duration_ms
 
+    assert can_undo(dictation) is False
+    assert can_redo(dictation) is True
     assert undo_depth(dictation) == 0
     assert redo_depth(dictation) == 20
 
@@ -371,8 +370,8 @@ def test_undo_redo_over_16_steps(clinic_db):
         curr_edl = get_revision_edl(dictation, curr)
         assert curr_edl.content_hash == expected_edl.content_hash
 
-    assert undo_depth(dictation) == 20
-    assert redo_depth(dictation) == 0
+    assert can_undo(dictation) is True
+    assert can_redo(dictation) is False
 
     with pytest.raises(AudioUndoRedoError):
         redo(dictation)
@@ -390,11 +389,13 @@ def test_branching_invalidates_redo_stack(clinic_db):
     # Undo back to Edit1
     u = undo(dictation)
     assert u.id == rev1.id
+    assert can_redo(dictation) is True
     assert redo_depth(dictation) == 1
 
     # Apply new edit from Edit1: branch!
     rev3 = apply_cut(dictation, 1000, 3000, name="BranchCut")
     assert rev3.parent_revision_id == rev1.id
+    assert can_redo(dictation) is False
     assert redo_depth(dictation) == 0
 
 
@@ -506,8 +507,6 @@ def test_real_sqlite_db_in_tmp_path(tmp_path):
 
         # Pure EDL render test against real SQLite path
         ops = [{"op_type": OP_CUT, "position_ms": 1000, "duration_ms": 500}]
-        edl = make_initial_edl("d_tmp", "orig_file", 5000)
-        for op in ops:
-            edl = apply_operation_to_edl(edl, op)
+        edl = render_edl("orig_file", ops, 5000, dictation_id="d_tmp")
         assert edl.total_duration_ms == 4500
         assert len(edl.entries) == 2

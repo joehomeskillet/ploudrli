@@ -24,6 +24,7 @@ from datetime import timezone
 from sqlalchemy import CheckConstraint, ForeignKeyConstraint, UniqueConstraint, event, inspect
 
 from src.clinic import alignment_tokens as _tokens
+from src.clinic.audio_revisions import get_revision_edl
 from src.clinic.models import (
     ClinicDictation,
     ClinicTranscriptRevision,
@@ -182,6 +183,41 @@ def _operation_key(dictation_id, audio_revision_id, transcript_revision_id, docu
         ensure_ascii=False, separators=(",", ":"),
     )
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def create_pending(dictation, audio_revision, transcript_revision, *, source_kind, engine,
+                   model_revision, audio_duration_ms=None) -> ClinicAlignmentRevision:
+    """New pending row, or the existing row with the same operation key."""
+    if source_kind not in SOURCE_KINDS:
+        raise AlignmentError("source_kind must be one of " + ", ".join(SOURCE_KINDS))
+    if not engine or not model_revision:
+        raise AlignmentError("engine and model_revision are required")
+    if audio_revision.dictation_id != dictation.id or transcript_revision.dictation_id != dictation.id:
+        raise AlignmentError("revision belongs to another dictation")
+    if audio_duration_ms is None:
+        audio_duration_ms = get_revision_edl(dictation, audio_revision).total_duration_ms
+    if type(audio_duration_ms) is not int or audio_duration_ms <= 0:
+        raise AlignmentError("audio_duration_ms must be a positive integer")
+    tokens = _tokens.tokens_for(dictation, transcript_revision)
+    key = _operation_key(
+        dictation.id, audio_revision.id, transcript_revision.id, tokens.document_hash,
+        tokens.tokenization_version, source_kind, engine, model_revision, audio_duration_ms,
+    )
+    existing = db.session.query(ClinicAlignmentRevision).filter_by(
+        dictation_id=dictation.id, operation_key=key).first()
+    if existing is not None:
+        return existing
+    row = ClinicAlignmentRevision(
+        dictation_id=dictation.id, audio_revision_id=audio_revision.id,
+        transcript_revision_id=transcript_revision.id, document_hash=tokens.document_hash,
+        tokenization_version=tokens.tokenization_version, state=STATE_PENDING,
+        source_kind=source_kind, engine=engine, model_revision=model_revision,
+        audio_duration_ms=audio_duration_ms, items=[], quality=_zero_quality(),
+        operation_key=key, operation_state="pending", created_at=_utcnow(),
+    )
+    db.session.add(row)
+    db.session.flush()
+    return row
 
 
 def _word_tokens(document: dict) -> list:

@@ -37,7 +37,6 @@ import { surfaceFor } from './tokens.js';
 import { V8_PAGE } from './compose-import.js';
 import { ClipboardCopy, createClipboardCopy } from './clipboard-ui.js';
 
-export const COMPOSE_OUTPUT_VERSION = 1;
 
 export const TEXT = Object.freeze({
     title: 'Ausgabe',

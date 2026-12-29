@@ -54,28 +54,10 @@ def _scene(body=BODY):
     return user, dictation, audio, rev1
 
 
-def _seed_pending(dictation, audio, revision, duration=DURATION):
-    tokens = at.tokens_for(dictation, revision)
-    key = al._operation_key(
-        dictation.id, audio.id, revision.id, tokens.document_hash,
-        tokens.tokenization_version, "asr", "stub-engine", "m1", duration,
-    )
-    row = al.ClinicAlignmentRevision(
-        dictation_id=dictation.id, audio_revision_id=audio.id,
-        transcript_revision_id=revision.id, document_hash=tokens.document_hash,
-        tokenization_version=tokens.tokenization_version, state=al.STATE_PENDING,
-        source_kind="asr", engine="stub-engine", model_revision="m1",
-        audio_duration_ms=duration, items=[], quality=al._zero_quality(),
-        operation_key=key, operation_state="pending", created_at=al._utcnow(),
-    )
-    db.session.add(row)
-    db.session.flush()
-    return row
-
-
 def _seed(dictation, audio, revision, duration=DURATION):
     """A completed ASR alignment: word n spans n*200 .. n*200+100 ms."""
-    row = _seed_pending(dictation, audio, revision, duration=duration)
+    row = al.create_pending(dictation, audio, revision, source_kind="asr", engine="stub-engine",
+                            model_revision="m1", audio_duration_ms=duration)
     document = at.tokens_for(dictation, revision).document
     items = []
     for node in document["nodes"]:

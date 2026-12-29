@@ -20,4 +20,3 @@ describe('hasSpeakerLabels', () => {
         expect(hasSpeakerLabels(undefined)).toBe(false);
     });
 });
-

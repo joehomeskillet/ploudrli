@@ -10,8 +10,6 @@
  * Nothing here estimates.
  */
 
-export const QUEUE_GROUPS = ['active', 'waiting', 'failed', 'done'];
-
 const ACTIVE = ['uploading', 'transcribing', 'summarizing', 'translating'];
 const WAITING = ['queued', 'ready'];
 const FAILED = ['failed', 'upload_failed'];

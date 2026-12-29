@@ -50,7 +50,6 @@ import { createAcceptancePolicyEditor } from './acceptance-policy-ui.js';
 import { ACTIONS, createWorkflowActions } from './workflow-actions-ui.js';
 import { createContextBinding } from './context-bind-ui.js';
 
-export const COMPOSE_REVIEW_VERSION = 1;
 
 // clinic-v8.css states heading, button and form-control styles with zero-specificity element selectors; the Tailwind
 // base layer, loaded after it, resets those. These strings restate them where this page needs them.

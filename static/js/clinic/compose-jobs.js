@@ -22,7 +22,6 @@ import { dataStandText } from './admin-shell.js';
 
 export { TRAY_AUTOSTART_PARITY };
 
-export const COMPOSE_JOBS_VERSION = 1;
 export const FILTER_ALL = 'all';
 
 // The label does not change while loading (the loading text lives in the status line), so the width stays stable.

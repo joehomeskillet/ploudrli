@@ -31,11 +31,6 @@
       "raw-font-size": 31,
       "raw-radius": 4
     },
-    "static/css/loading.css": {
-      "raw-hex": 6,
-      "raw-spacing": 2,
-      "raw-color-fn": 2
-    },
     "static/css/phone.css": {
       "raw-color-fn": 11,
       "raw-font-size": 13,

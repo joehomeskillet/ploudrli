@@ -78,32 +78,9 @@ def _scene(body="Die Unterlagen sind bereit."):
 
 
 def _pending(dictation, audio, transcript, **kw):
-    """Seed a pending alignment row for store tests (replaces removed create_pending)."""
-    source_kind = kw.get("source_kind", "asr")
-    engine = kw.get("engine", "stub-engine")
-    model_revision = kw.get("model_revision", "m1")
-    audio_duration_ms = kw.get("audio_duration_ms", DURATION)
-    tokens = at.tokens_for(dictation, transcript)
-    key = al._operation_key(
-        dictation.id, audio.id, transcript.id, tokens.document_hash,
-        tokens.tokenization_version, source_kind, engine, model_revision, audio_duration_ms,
-    )
-    existing = db.session.query(al.ClinicAlignmentRevision).filter_by(
-        dictation_id=dictation.id, operation_key=key).first()
-    if existing is not None:
-        return existing
-    row = al.ClinicAlignmentRevision(
-        dictation_id=dictation.id, audio_revision_id=audio.id,
-        transcript_revision_id=transcript.id, document_hash=tokens.document_hash,
-        tokenization_version=tokens.tokenization_version, state=al.STATE_PENDING,
-        source_kind=source_kind, engine=engine, model_revision=model_revision,
-        audio_duration_ms=audio_duration_ms, items=[], quality=al._zero_quality(),
-        operation_key=key, operation_state="pending", created_at=al._utcnow(),
-    )
-    db.session.add(row)
-    db.session.flush()
-    return row
-
+    args = dict(source_kind="asr", engine="stub-engine", model_revision="m1", audio_duration_ms=DURATION)
+    args.update(kw)
+    return al.create_pending(dictation, audio, transcript, **args)
 
 
 def _word_items(row):
@@ -287,10 +264,21 @@ def test_terminal_to_stale_and_pending_to_stale(clinic_db):
     db.session.rollback()
 
 
+def test_same_operation_key_returns_same_row(clinic_db):
+    dictation, audio, transcript = _scene()
+    first = _pending(dictation, audio, transcript)
+    assert _pending(dictation, audio, transcript) is first
+    assert _pending(dictation, audio, transcript, engine="other-engine") is not first
+    assert first.items == [] and first.state == "pending"
+    assert first.quality == {"valid_words": 0, "unaligned_words": 0, "stale_words": 0, "coverage": 0, "warnings": []}
+
+
 def test_audio_revision_of_another_dictation_is_rejected_by_fk(clinic_db):
     dictation, audio, transcript = _scene()
     _other, foreign_audio, _t = _scene()
     row = _pending(dictation, audio, transcript)
+    with pytest.raises(al.AlignmentError):
+        _pending(dictation, foreign_audio, transcript)
     db.session.add(al.ClinicAlignmentRevision(
         dictation_id=dictation.id, audio_revision_id=foreign_audio.id,
         transcript_revision_id=transcript.id, document_hash=row.document_hash,
@@ -301,6 +289,12 @@ def test_audio_revision_of_another_dictation_is_rejected_by_fk(clinic_db):
     with pytest.raises(IntegrityError):
         db.session.flush()
     db.session.rollback()
+
+
+def test_demo_source_is_rejected(clinic_db):
+    dictation, audio, transcript = _scene()
+    with pytest.raises(al.AlignmentError):
+        _pending(dictation, audio, transcript, source_kind="demo")
 
 
 def test_enums_and_keys_come_from_the_schema(clinic_db):

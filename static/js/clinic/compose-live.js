@@ -40,7 +40,6 @@ import { FOCUS_INDICATOR, surfaceFor } from './tokens.js';
 import { createLiveSessionController, liveActions } from './live-session-ui.js';
 import { ReadAloud } from './read-aloud-ui.js';
 
-export const COMPOSE_LIVE_VERSION = 1;
 
 export const PHASES = Object.freeze([
     'idle', 'recovering', 'starting', 'live', 'paused', 'reconnecting', 'stopping', 'stopped', 'read_only', 'stale', 'error',

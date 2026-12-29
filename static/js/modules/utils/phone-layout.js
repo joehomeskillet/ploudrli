@@ -4,9 +4,6 @@
  * in composables/phone-layout.js.
  */
 
-/** Below this width the app shows the phone layout (isMobile in composables/ui.js). */
-export const PHONE_MAX_WIDTH = 767;
-
 const valid = (date) => date instanceof Date && !isNaN(date.getTime());
 
 /** Whether two dates fall on the same day of the viewer's calendar. */
@@ -70,15 +67,6 @@ export function skipTarget(current, delta, duration) {
     const to = from + delta;
     const end = isFinite(duration) && duration > 0 ? duration : Infinity;
     return Math.max(0, Math.min(to, end));
-}
-
-/**
- * The height of the composer for the height of its text: one line at
- * least, and no more than `max` (about five lines), after which it scrolls.
- */
-export function composerHeight(scrollHeight, { min = 44, max = 124 } = {}) {
-    const height = isFinite(scrollHeight) ? Math.ceil(scrollHeight) : min;
-    return Math.max(min, Math.min(height, max));
 }
 
 /**
