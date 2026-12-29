@@ -350,6 +350,20 @@ def _postgres_separate_owner(server, tmp_path):
     assert result['refusals'][:3] == ['42501'] * 3
     again = _child('start', uri, tmp_path)
     assert again['protection'] == 'locked' and again['errors'] == [], again['errors']
+    assert server.query(database, "SELECT count(*) FROM pg_trigger WHERE tgenabled = 'O' AND tgname IN ("
+                        "'clinic_audio_invalidation_event_immutable', 'clinic_release_supersession_append_only', "
+                        "'clinic_vocabulary_review_decision_append_only')", app_role) == 3
+
+    # A wrongly owned clinic table must raise the existing migration error while audit stays locked.
+    server.query(database, f'ALTER TABLE clinic_audio_invalidation_event OWNER TO {owner}')
+    try:
+        denied = _child('start', uri, tmp_path)
+        assert denied['protection'] == 'locked'
+        assert any("Migration section 'clinic integrity' failed" in error and
+                   'must be owner of relation clinic_audio_invalidation_event' in error
+                   for error in denied['errors']), denied['errors']
+    finally:
+        server.query(database, f'ALTER TABLE clinic_audio_invalidation_event OWNER TO {app_role}')
 
     for statement in (
             'ALTER TABLE audit_event DISABLE TRIGGER USER',

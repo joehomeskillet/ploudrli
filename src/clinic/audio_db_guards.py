@@ -66,6 +66,9 @@ def install_audio_db_guards(engine) -> None:
     if engine.name not in ("sqlite", "postgresql"):
         return
     with engine.begin() as conn:
+        if engine.name == "sqlite" and not conn.connection.driver_connection.in_transaction:
+            # Keep replacement of existing triggers atomic under SQLite's legacy driver.
+            conn.exec_driver_sql("BEGIN IMMEDIATE")
         present = _present_tables(conn, engine.name)
         if engine.name == "postgresql":
             conn.execute(

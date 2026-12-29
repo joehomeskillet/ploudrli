@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from sqlalchemy import text
 
-from src.clinic.recording_type import purge_guard_sql
+from src.clinic.recording_type import PRIVATE_PURGE_GUARDED_CHILDREN, purge_guard_sql
 
 # Table -> human reason used in the trigger message.
 APPEND_ONLY_TABLES: dict[str, str] = {
@@ -42,6 +42,15 @@ def pg_trigger_name(table: str) -> str:
     return table + "_append_only"
 
 
+def _dictation_id_sql(table: str, dialect: str) -> str:
+    parent_link = PRIVATE_PURGE_GUARDED_CHILDREN.get(table)
+    if parent_link is None:
+        return "OLD.dictation_id"
+    key, parent = parent_link
+    reference = f"OLD.{key}" if dialect == "sqlite" else f"(to_jsonb(OLD)->>'{key}')"
+    return f"(SELECT dictation_id FROM {parent} WHERE {parent}.id = {reference})"
+
+
 def install_append_only_guards(engine) -> None:
     """Reject UPDATE and DELETE on every append-only clinic table.
 
@@ -51,6 +60,9 @@ def install_append_only_guards(engine) -> None:
     if engine.name not in ("sqlite", "postgresql"):
         return
     with engine.begin() as conn:
+        if engine.name == "sqlite" and not conn.connection.driver_connection.in_transaction:
+            # SQLite's legacy driver otherwise commits each DDL statement separately.
+            conn.exec_driver_sql("BEGIN IMMEDIATE")
         present = {
             row[0]
             for row in conn.execute(
@@ -62,13 +74,21 @@ def install_append_only_guards(engine) -> None:
             )
         }
         if engine.name == "postgresql":
-            deletion_exception = purge_guard_sql("postgresql", "(to_jsonb(OLD)->>'dictation_id')")
+            deletion_exception = purge_guard_sql("postgresql", "owner_dictation_id")
+            parent_lookups = "".join(
+                f"IF TG_TABLE_NAME = '{table}' THEN "
+                f"owner_dictation_id := {_dictation_id_sql(table, 'postgresql')}; END IF; "
+                for table in PRIVATE_PURGE_GUARDED_CHILDREN
+            )
             conn.execute(
                 text(
                     "CREATE OR REPLACE FUNCTION " + _PG_FUNCTION + "() "
                     "RETURNS trigger LANGUAGE plpgsql AS $$ "
+                    "DECLARE owner_dictation_id text; "
                     "BEGIN "
                     "IF TG_OP = 'DELETE' AND TG_ARGV[1] = 'true' THEN "
+                    "owner_dictation_id := to_jsonb(OLD)->>'dictation_id'; "
+                    f"{parent_lookups}"
                     f"IF {deletion_exception} THEN RETURN OLD; END IF; END IF; "
                     "RAISE EXCEPTION '% is append-only', TG_ARGV[0] "
                     "USING ERRCODE = 'check_violation'; "
@@ -78,12 +98,17 @@ def install_append_only_guards(engine) -> None:
         for table, label in APPEND_ONLY_TABLES.items():
             if table not in present:
                 continue
-            private_content = table in _PRIVATE_CONTENT_TABLES and "clinic_dictation" in present
+            _, parent = PRIVATE_PURGE_GUARDED_CHILDREN.get(table, (None, None))
+            private_content = "clinic_dictation" in present and (
+                table in _PRIVATE_CONTENT_TABLES or parent in present
+            )
             if engine.name == "sqlite":
                 for name, event in zip(trigger_names(table), ("UPDATE", "DELETE")):
                     condition = ""
                     if event == "DELETE" and private_content:
-                        condition = " WHEN NOT " + purge_guard_sql("sqlite", "OLD.dictation_id")
+                        condition = " WHEN NOT " + purge_guard_sql(
+                            "sqlite", _dictation_id_sql(table, "sqlite")
+                        )
                     conn.execute(text("DROP TRIGGER IF EXISTS " + name))
                     conn.execute(
                         text(

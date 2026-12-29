@@ -11,7 +11,7 @@ from sqlalchemy.sql.ddl import sort_tables
 from src.clinic import startup, web_ingest, workflow
 from src.clinic.audio_revisions import ClinicAudioSegment
 from src.clinic.models import ClinicDictation, ClinicOriginal
-from src.clinic.recording_type import PRIVATE_TYPES
+from src.clinic.recording_type import PRIVATE_PURGE_GUARDED_CHILDREN, PRIVATE_TYPES
 from src.database import db
 from src.models import ProcessingJob, Recording
 from src.services import audit
@@ -126,7 +126,7 @@ def _delete_content(row):
         'clinic_context_grant_use': ('revision_id', 'clinic_context_revision'),
         'clinic_rich_text_snapshot': ('revision_id', 'clinic_transcript_revision'),
         'clinic_delivery': ('release_id', 'clinic_release'),
-        'clinic_release_supersession': ('release_id', 'clinic_release'),
+        **PRIVATE_PURGE_GUARDED_CHILDREN,
     }
     owned = [table for table in tables.values() if table.name.startswith('clinic_')
              and ('dictation_id' in table.c or table.name in indirect)]
