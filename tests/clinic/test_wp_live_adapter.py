@@ -57,7 +57,7 @@ class TestValidateLiveAsrUrl:
 
     def test_accepts_speaches_realtime(self):
         assert validate_live_asr_url(
-            'http://speaches:8000/v1/audio/transcriptions'
+            'http://speaches:8000/v1/realtime'
         ) is True
 
     def test_accepts_speaches_with_realtime(self):
@@ -65,7 +65,7 @@ class TestValidateLiveAsrUrl:
 
     def test_accepts_speaches_with_transcribe(self):
         assert validate_live_asr_url(
-            'http://speaches:8000/v1/audio/transcriptions'
+            'http://speaches:8000/v1/audio/transcribe'
         ) is True
 
     def test_accepts_local_live_asr(self):
@@ -399,17 +399,10 @@ class TestUnsupportedRealtimeCapability:
     """Tests that unsupported realtime capability returns CAPABILITY_UNAVAILABLE."""
 
     def test_returns_unavailable_when_endpoint_missing(self, monkeypatch):
-        monkeypatch.setenv('CLINIC_MODE', '1')
         monkeypatch.delenv('CLINIC_LIVE_ASR_BASE_URL', raising=False)
-        monkeypatch.delenv('CLINIC_LIVE_ASR_API_KEY', raising=False)
-        try:
-            adapter = LiveAsrAdapter({
-                'base_url': '',
-                'api_key': 'key',
-            })
-            assert adapter._base_url == ''
-        except Exception:
-            pass  # Expected to fail or create with empty URL
+        with pytest.raises(ConfigurationError, match='must be a local/private URL'):
+            LiveAsrAdapter({'base_url': ''})
+        assert get_capability_status()['live_asr'] == 'CAPABILITY_UNAVAILABLE'
 
 
 class TestPartialFinalEventsOnly:

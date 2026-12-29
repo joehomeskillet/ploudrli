@@ -768,9 +768,10 @@ def test_analyze_chunk_ffprobe_error():
 # log_processing_statistics / get_performance_recommendations
 # ---------------------------------------------------------------------------
 
-def test_log_processing_statistics_empty():
-    # No exception, no output assertions; just exercise the early-return path.
-    AudioChunkingService().log_processing_statistics([])
+def test_log_processing_statistics_empty(caplog):
+    with caplog.at_level("DEBUG", logger=ac.logger.name):
+        AudioChunkingService().log_processing_statistics([])
+    assert not [record for record in caplog.records if record.name == ac.logger.name]
 
 
 def test_log_processing_statistics_with_outliers():

@@ -177,11 +177,11 @@ class TestPlanChanges:
             plan_changes(current, requested, allowed_actions={"priority"})
         assert exc.value.code == "invalid_deadline"
 
-    def test_deadline_time_valid(self):
-        current = {"deadline_date": date(2026, 12, 31), "deadline_time": None}
-        requested = {"deadline_time": time(17, 30)}
+    def test_deadline_time_with_date_in_same_request_succeeds(self):
+        current = {"deadline_date": None, "deadline_time": None}
+        requested = {"deadline_date": date(2026, 12, 31), "deadline_time": time(17, 30)}
         plan = plan_changes(current, requested, allowed_actions={"priority"})
-        assert plan.changes[0].new == time(17, 30)
+        assert {change.field: change.new for change in plan.changes} == requested
 
     def test_deadline_time_none_clears(self):
         current = {"deadline_date": date(2026, 12, 31), "deadline_time": time(17, 30)}
