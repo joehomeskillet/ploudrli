@@ -10,6 +10,7 @@ suite touches no real storage and shells out to nothing.
 SHARED-DB: every assertion is scoped to the user/recordings the test created.
 """
 
+import json
 import os
 import sys
 import uuid
@@ -19,7 +20,7 @@ from unittest.mock import patch, MagicMock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
-from src.models import User, Recording, Tag, RecordingTag
+from src.models import ProcessingJob, User, Recording, Tag, RecordingTag
 
 app.config["WTF_CSRF_ENABLED"] = False
 
@@ -408,6 +409,80 @@ def test_try_kickoff_merge_other_users_source_falls_through():
         with _endpoint_mocks():
             # create_merge_recording raises MergeError (not owned) -> falls through
             assert _try_kickoff_merge(clip, me.id, metadata) is False
+
+
+@contextmanager
+def _stitched_clip(tmp_path):
+    """A finished stitch whose job is still open, as after a crash of its worker."""
+    from src.models import RecordingSession
+    user = _mk_user()
+    existing = _mk_recording(user, title="Existing")
+    audio = tmp_path / "clip.webm"
+    audio.write_bytes(b"audio")
+    clip = _mk_recording(user, title="Clip", status="PENDING", audio_path=str(audio))
+    session = RecordingSession(user_id=user.id, status="finalized", finalized_recording_id=clip.id)
+    db.session.add(session)
+    db.session.flush()
+    intent = {"order": [existing.id, "__self__"], "remove_original_audio": True}
+    job = ProcessingJob(user_id=user.id, recording_id=clip.id, job_type="stitch", status="processing",
+                        params=json.dumps({"session_id": session.id, "followup_metadata": {"merge_intent": intent}}))
+    db.session.add(job)
+    db.session.commit()
+    user_id = user.id
+    try:
+        with patch("src.services.recording_merge.get_storage_service", return_value=_FakeStorage()), \
+             patch("src.services.job_queue.CONVERT_WORKERS", 1):
+            yield user, clip, job, {"session_id": session.id}
+    finally:
+        # Real queue rows: a later module must not claim them.
+        db.session.rollback()
+        ProcessingJob.query.filter_by(user_id=user_id).delete()
+        RecordingSession.query.filter_by(user_id=user_id).delete()
+        db.session.commit()
+
+
+def _merge_state(user):
+    db.session.expire_all()
+    return (Recording.query.filter_by(user_id=user.id, processing_source="merge").count(),
+            ProcessingJob.query.filter_by(user_id=user.id, job_type="merge").count())
+
+
+def test_a_repeated_stitch_does_not_queue_a_second_merge(tmp_path):
+    """The worker died after it queued the merge and before the stitch job ended."""
+    from src.services.job_queue import job_queue
+    with app.app_context(), _stitched_clip(tmp_path) as (user, clip, job, params):
+        job_queue._run_stitch(job, clip, params)
+        assert _merge_state(user) == (1, 1)
+
+        job_queue._run_stitch(job, clip, params)
+        assert _merge_state(user) == (1, 1)
+
+        # The merge finished before the lease ran out and removed the clip's audio.
+        os.remove(clip.audio_path)
+        job_queue._run_stitch(job, clip, params)
+        assert _merge_state(user) == (1, 1)
+        assert clip.status != "FAILED"
+        assert ProcessingJob.query.filter_by(recording_id=clip.id).count() == 1  # the stitch itself
+
+
+def test_a_merge_that_cannot_be_queued_leaves_nothing_behind(tmp_path):
+    """Merged recording, its job and the mark on the stitch are stored together or not at all."""
+    from src.services.job_queue import job_queue
+    real_enqueue = job_queue.enqueue
+
+    def no_merge(*args, **kwargs):
+        if kwargs["job_type"] == "merge":
+            raise RuntimeError("job insert failed")
+        return real_enqueue(*args, **kwargs)
+
+    with app.app_context(), _stitched_clip(tmp_path) as (user, clip, job, params):
+        before = job.params
+        with patch.object(job_queue, "enqueue", side_effect=no_merge):
+            job_queue._run_stitch(job, clip, params)
+        assert _merge_state(user) == (0, 0)
+        assert job.params == before
+        # The clip is transcribed on its own instead.
+        assert ProcessingJob.query.filter_by(recording_id=clip.id, job_type="convert").count() == 1
 
 
 # --------------------------------------------------------------------------- #

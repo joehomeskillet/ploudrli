@@ -211,15 +211,26 @@ def release_parts_media(parts, storage):
     db.session.commit()
 
 
+def _lock_parts(query):
+    """Lock the parts ``query`` matches until the next commit; returns their number.
+
+    A no-op UPDATE, because SQLite has no row locks. PostgreSQL checks the
+    filter again after waiting for another request, so a part that request
+    claimed or replaced no longer matches.
+    """
+    return query.update({'created_at': UploadJoinPart.created_at}, synchronize_session=False)
+
+
 def discard_group(user_id, group, storage=None):
     """Remove a group's unjoined parts, for a join the dialog gave up. Commits."""
     if storage is None:
         from src.services.storage import get_storage_service
         storage = get_storage_service()
-    parts = (UploadJoinPart.query
-             .filter_by(user_id=user_id, group_id=group)
-             .filter(UploadJoinPart.claimed_at.is_(None))
-             .all())
+    unclaimed = (UploadJoinPart.query
+                 .filter_by(user_id=user_id, group_id=group)
+                 .filter(UploadJoinPart.claimed_at.is_(None)))
+    _lock_parts(unclaimed)
+    parts = unclaimed.populate_existing().all()
     for p in parts:
         _delete_media(storage, p)
         db.session.delete(p)
@@ -238,7 +249,12 @@ def cleanup_stale_parts(max_age_hours=PART_TTL_HOURS, storage=None):
         storage = get_storage_service()
     cutoff = datetime.utcnow() - timedelta(hours=max_age_hours)
     removed = 0
-    for p in UploadJoinPart.query.filter(UploadJoinPart.created_at < cutoff).all():
+    stale = UploadJoinPart.query.filter(UploadJoinPart.created_at < cutoff)
+    for (part_id,) in stale.with_entities(UploadJoinPart.id).all():
+        db.session.commit()  # releases the part before this one
+        if not _lock_parts(stale.filter(UploadJoinPart.id == part_id)):
+            continue  # uploaded again or removed since the list was read
+        p = db.session.get(UploadJoinPart, part_id, populate_existing=True)
         if p.claimed_at is not None and p.audio_path:
             rec = db.session.get(Recording, p.recording_id) if p.recording_id else None
             if rec is not None and not rec.audio_path:

@@ -303,7 +303,7 @@ def _finalize_session_into_stitch(session, *, user_id, title, notes=None,
 
 
 def _replay_finalize_response(session):
-    """Idempotent response for finalize on an already-finalizing session.
+    """Idempotent response for finalize on a finalizing or finalized session.
 
     Duplicate finalize calls (a double-clicked Upload button, a network
     retry) return the recording created by the first call instead of
@@ -539,6 +539,13 @@ def upload_chunk(session_id, chunk_index):
 def _check_recording_manifest(session, metadata):
     saved = ChunkManifest.from_metadata(json.loads(session.finalize_metadata or '{}'))
     submitted = ChunkManifest.from_metadata(metadata)
+    if session.status == 'finalized':
+        # The stitch removed the chunks and the saved manifest. Count and size are
+        # still on the row: a client that holds more audio must not get a receipt.
+        if submitted is not None and (submitted.total_chunks, submitted.total_bytes) != (
+                session.chunk_count, session.bytes_received):
+            raise ChunkError('incomplete')
+        return
     if saved is None and submitted is None:
         # Older clients can recover recordings whose earlier chunks are only on the server.
         return
@@ -580,7 +587,8 @@ def finalize_session(session_id):
 
     Returns ``{recording_id, status}`` immediately. The actual stitch
     happens off-request via the job queue; clients can poll
-    ``GET /api/v1/recordings/{id}/status`` to follow progress.
+    ``GET /api/v1/recordings/{id}/status`` to follow progress. A repeated
+    call, also after the stitch is done, returns the same recording.
     """
     session = db.session.get(RecordingSession, session_id, with_for_update=True)
     err = _ensure_owned(session)
@@ -592,7 +600,7 @@ def finalize_session(session_id):
             **api_error('session_is_sliced_upload'),
         }), 409
 
-    if session.status not in ('recording', 'finalizing'):
+    if session.status not in ('recording', 'finalizing', 'finalized'):
         return jsonify({
             **api_error('session_cannot_finalize', status=session.status),
         }), 409
@@ -608,7 +616,7 @@ def finalize_session(session_id):
         return error
 
     # Idempotent replay: return the same recording after checking the manifest.
-    if session.status == 'finalizing':
+    if session.status != 'recording':
         return _replay_finalize_response(session)
 
     if session.chunk_count <= 0 and 'total_chunks' not in metadata:
