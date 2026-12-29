@@ -35,7 +35,6 @@ OUTPUT_GUARDED_TABLES: dict[str, str] = {
 # Tables that must stay writable because their status moves forward.
 MUTABLE_TABLES: tuple[str, ...] = (ClinicDelivery.__tablename__,)
 
-
 def install_output_db_guards(engine: Engine) -> None:
     """Reject UPDATE and DELETE on receipts, releases and their history.
 
