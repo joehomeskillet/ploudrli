@@ -41,7 +41,8 @@
   --md-typeset-a-color: var(--md-accent-fg-color);
 }
 
-.md-typeset h1 {
+.md-typeset h1,
+.md-typeset h2 {
   color: var(--md-default-fg-color);
   font-weight: 600;
 }
