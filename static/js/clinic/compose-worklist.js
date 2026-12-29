@@ -164,6 +164,8 @@ export const TEXT = Object.freeze({
     title: 'Arbeitsliste',
     refresh: 'Aktualisieren',
     retry: 'Erneut versuchen',
+    releaseFailed: 'Die Bearbeitung konnte nicht freigegeben werden:',
+    releaseRetry: 'Erneut freigeben',
     loading: 'Wird geladen …',
     loadFailed: 'Laden fehlgeschlagen',
     empty: 'Keine Diktate vorhanden.',
@@ -533,6 +535,7 @@ export function createWorklistViewController(options) {
     let pendingDetail;
     let detailKey = null; // `${id}|${revision}|${etag}` of the loaded detail
     let lease = null; // { ctrl, unsubscribe, inspected }
+    const stuckLeases = shallowRef([]); // { id, label, ctrl, busy }: releases the server did not confirm
     let loadedRevision = client.dictationChanges;
 
     // --- list modules -------------------------------------------------------
@@ -837,7 +840,10 @@ export function createWorklistViewController(options) {
 
     function openLease(id) {
         let inspected;
-        const ctrl = createLeaseController({
+        // An unreleased lease of this dictation comes back with its own «Erneut freigeben».
+        const stuck = stuckLeases.value.find((entry) => entry.id === id && !entry.busy);
+        if (stuck) dropStuck(id);
+        const ctrl = stuck?.ctrl || createLeaseController({
             client: {
                 ...detailClient,
                 request(path, options) {
@@ -858,12 +864,37 @@ export function createWorklistViewController(options) {
     function closeLease() {
         if (!lease) return;
         const { ctrl, unsubscribe } = lease;
+        const id = detailId;
+        const label = workflow.state.dictationLabel || 'Diktat ' + formatDictationReference(id);
         lease = null;
         unsubscribe();
-        const done = ctrl.release(); // stops writes and the heartbeat first, then tells the server
-        ctrl.dispose();
-        Promise.resolve(done).catch(() => {});
         leaseState.value = null;
+        // release() stops writes and the heartbeat first, then tells the server.
+        ctrl.release({ confirm: true }).catch(() => null).then(() => {
+            if (disposed || !ctrl.getState().releaseUnconfirmed) { ctrl.dispose(); return; }
+            stuckLeases.value = [...stuckLeases.value, { id, label, ctrl, busy: false }];
+            if (detailId !== id || !lease) return;
+            // The row was selected again meanwhile: an unused new controller gives way to the unreleased one.
+            if (lease.ctrl.getState().status !== 'idle') { dropStuck(id); ctrl.dispose(); return; }
+            lease.unsubscribe();
+            lease.ctrl.dispose();
+            openLease(id);
+        });
+    }
+
+    function dropStuck(id) {
+        stuckLeases.value = stuckLeases.value.filter((entry) => entry.id !== id);
+    }
+
+    async function retryRelease(id) {
+        const entry = stuckLeases.value.find((item) => item.id === id);
+        if (!entry || entry.busy) return;
+        const mark = (busy) => { stuckLeases.value = stuckLeases.value.map((item) => (item.id === id ? { ...item, busy } : item)); };
+        mark(true);
+        await entry.ctrl.release({ confirm: true }).catch(() => null);
+        if (entry.ctrl.getState().releaseUnconfirmed) { mark(false); return; }
+        entry.ctrl.dispose();
+        dropStuck(id);
     }
 
     function syncDetail() {
@@ -889,7 +920,7 @@ export function createWorklistViewController(options) {
 
     const leaseRun = {
         acquire: () => (lease ? lease.ctrl.acquire() : null),
-        release: () => (lease ? lease.ctrl.release() : null),
+        release: () => (lease ? lease.ctrl.release({ confirm: true }) : null),
         takeOver: () => (lease ? lease.ctrl.takeOver() : null),
         discard: () => (lease ? lease.ctrl.resolveConflict('discard') : null),
         reapply: () => (lease ? lease.ctrl.resolveConflict('reapply') : null),
@@ -959,6 +990,8 @@ export function createWorklistViewController(options) {
         if (disposed) return;
         disposed = true;
         closeLease();
+        for (const entry of stuckLeases.value) entry.ctrl.dispose();
+        stuckLeases.value = [];
         workflow.cancel();
         refresh.logout();
         view.assignmentNotice = '';
@@ -978,7 +1011,7 @@ export function createWorklistViewController(options) {
     };
 
     return {
-        vue: V, view, panels, selectedId, previewId, selectedRow: worklist.selectedRow, leaseState, leaseRun,
+        vue: V, view, panels, selectedId, previewId, selectedRow: worklist.selectedRow, leaseState, leaseRun, stuckLeases, retryRelease,
         metadataAllowed, assignmentVersion, metadataDone, hasMetadataLease: () => lease?.ctrl.canWrite() === true,
         worklist, refresh, filters, layout, workflow, detailClient, displayed, columns, headerAttrs,
         // The fixed due-date column steps aside when the layout already shows deadline_at.
@@ -1306,6 +1339,10 @@ export const WorklistView = {
     </div>
     <p v-if="c.view.metadataNotice && !c.previewId.value" role="status">{{ c.view.metadataNotice }}</p>
     <p v-if="c.view.openNotice" class="note" role="alert" data-testid="open-error">{{ c.view.openNotice }}</p>
+    <div v-for="s in c.stuckLeases.value" :key="s.id" class="note burgundy cl-load-error" data-testid="release-failed">
+      <span role="alert">{{ c.text.releaseFailed }} {{ s.label }}</span>
+      <button type="button" class="btn cl-load-action" :disabled="s.busy" @click="c.retryRelease(s.id)">{{ c.text.releaseRetry }}</button>
+    </div>
     <section :aria-label="c.text.title">
       <WorklistFiltersPanel v-if="!exactTarget" :controller="c.filters" :auto-load="!returnContext">
         <template #status>

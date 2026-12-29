@@ -309,6 +309,11 @@ export function createWorkflowActions(options) {
         } finally {
             state.busy = false;
         }
+        // A newer load() owns the state now: this answer must not write into it.
+        if (mine !== generation) {
+            if (res.outcome === 'ok') pending = null;
+            return null;
+        }
         if (res.outcome === 'ok') {
             pending = null;
             state.lastResult = { action: id, data: res.data };
@@ -342,6 +347,8 @@ export function createWorkflowActions(options) {
     }
 
     function confirmText(id) {
+        // The closed dialog stays in the DOM and renders with id null.
+        if (!Object.hasOwn(ACTIONS, id ?? '')) return '';
         const base = translate('clinic.workflow.confirm.' + id, CONFIRM_TEXT[id] || '');
         if (id === 'request_delete' && state.dictationLabel) {
             return 'Für «' + state.dictationLabel + '» wird ein Löschantrag erfasst. Es wird nichts physisch gelöscht und der Archivstatus bleibt unverändert.';
@@ -350,6 +357,7 @@ export function createWorkflowActions(options) {
     }
 
     function confirmButtonLabel(id) {
+        if (!Object.hasOwn(ACTIONS, id ?? '')) return '';
         return translate('clinic.workflow.confirm_button.' + id, CONFIRM_BUTTON[id] || 'Bestätigen');
     }
 

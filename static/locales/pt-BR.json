@@ -2352,5 +2352,60 @@
     "videoSkip": "Voltar ou avançar 10 segundos",
     "videoVolume": "Aumentar ou diminuir o volume",
     "videoLeave": "Sair da tela cheia"
+  },
+  "clinic": {
+    "vocabulary": {
+      "title": "Entradas de vocabulário",
+      "scope": "Escopo atual",
+      "scopeUser": "Pessoal",
+      "ownList": "Minha lista",
+      "scopePool": "Grupo de autores",
+      "pool": "Escolher grupo de autores",
+      "search": "Pesquisar",
+      "query": "Termo de pesquisa",
+      "mode": "Modo de pesquisa",
+      "contains": "Contém",
+      "prefix": "Começa com",
+      "suffix": "Termina com",
+      "exact": "Correspondência exata",
+      "active": "Ativo",
+      "suppressed": "Oculto",
+      "asrSuppressionDetail": "O reconhecimento de fala ainda pode reconhecer palavras ocultas.",
+      "all": "Todos",
+      "unknown": "Desconhecido",
+      "loading": "Carregando vocabulário …",
+      "filter": "Status",
+      "written": "Grafia",
+      "spoken": "Falado",
+      "suppress": "Ocultar",
+      "reactivate": "Mostrar novamente",
+      "addSelection": "Adicionar texto selecionado",
+      "propose": "Propor para o grupo de autores",
+      "proposeSuppression": "Propor ocultar",
+      "proposed": "Proposta enviada para análise.",
+      "entryWriteDenied": "Você não pode editar esta lista de palavras.",
+      "noSelection": "Nenhum texto válido selecionado.",
+      "import": "Importar lista de palavras",
+      "importLabel": "Lista de palavras (texto)",
+      "export": "Exportar lista de palavras",
+      "exportEffective": "Exportar palavras ativas",
+      "exported": "Lista de palavras exportada",
+      "empty": "Nenhuma entrada",
+      "reload": "Atualizar",
+      "retry": "Tentar novamente",
+      "stale": "A entrada foi alterada. Recarregue a lista."
+    },
+    "workflow": {
+      "action": {
+        "release": "Liberação final"
+      },
+      "group": {
+        "correction": "Correção",
+        "acceptance": "Aceitação",
+        "release": "Liberação",
+        "archive": "Arquivo",
+        "delete_request": "Pedido de exclusão"
+      }
+    }
   }
 }

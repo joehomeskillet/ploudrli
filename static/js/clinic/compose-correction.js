@@ -53,6 +53,7 @@ import { FinishOptions } from './finish-options-ui.js';
 import { createWorkflowActions } from './workflow-actions-ui.js';
 import { showToast } from '../modules/utils/toast.js';
 import { confirmDialog } from '../modules/utils/dialogs.js';
+import { isTypingTarget } from '../modules/utils/keyboard-shortcuts.js';
 
 
 const CLINIC_OPEN_MODES = Object.freeze(['author_case', 'player', 'correction', 'details', 'private']);
@@ -258,6 +259,9 @@ const PLAIN_VUE = Object.freeze({
 });
 
 const isNode = (n) => n !== null && typeof n === 'object';
+/** A field that is not the dictation (its textareas sit outside dialogs); sliders, checkboxes and buttons keep the shortcuts. */
+const isOtherField = (el) => isTypingTarget(el) && !/^(?:range|checkbox|radio|button|file)$/.test(el.type || '')
+    && (el.tagName !== 'TEXTAREA' || Boolean(el.closest?.('dialog')));
 
 /**
  * Client handed to every child. The editor clears the client context when it is
@@ -2065,7 +2069,9 @@ export const CorrectionBody = {
         const onSectionKeydown = (event) => {
             if (event.defaultPrevented || !event.currentTarget.ownerDocument.hasFocus()) return;
             if (event.isComposing || event.keyCode === 229 || entryModal.entryDialog.value?.contains(event.target)) return;
-            if (props.active && !event.target?.closest?.('dialog[open]')) {
+            // Search, replace and dialog fields keep their keys; only F-keys still reach the dictation from there.
+            const otherField = isOtherField(event.target) && !/^F\d+$/.test(event.key);
+            if (props.active && !otherField && !event.target?.closest?.('dialog[open]')) {
                 const finish = finishCommand();
                 if (finish && dispatchBinding(event, event.currentTarget, keyBindings.bindings, { finish })) {
                     event.stopPropagation();
@@ -2140,6 +2146,7 @@ export const CorrectionBody = {
                     if (previous) actions.previous_marker = () => marks.goTo(previous.id);
                 }
             }
+            if (otherField) return;
             if (dispatchBinding(event, event.currentTarget, keyBindings.bindings, actions)) event.stopPropagation();
         };
         const onTextKeydown = (event) => {
@@ -2704,7 +2711,7 @@ export const CorrectionBody = {
                     :aria-expanded="String(shortcutsOpen)" data-tool="shortcuts" @click="shortcutsOpen = !shortcutsOpen; closeChoice(undefined, true)"><ClinicUiIcon name="keyboard" /></button></span>
             <span class="tool-wrap" v-tip="{ label: TEXT.save, keys: 'Strg/Cmd+S' }"><button type="button" class="icon-button save-button" :class="{ 'has-changes': dirty }" :style="FOCUS"
                     :aria-label="dirty ? TEXT.saveDirty : TEXT.save"
-                    :disabled="saveState === 'saving' || saveState === 'saved' || Boolean(fileAction)" data-testid="save" @click="c.save()"><ClinicUiIcon name="save" /><span class="tool-caption">{{ TEXT.save }}</span></button></span>
+                    :disabled="saveState === 'saving' || saveState === 'saved' || saveState === 'conflict' || Boolean(fileAction)" :aria-describedby="saveState === 'conflict' ? 'ccv-conflict-hint' : null" data-testid="save" @click="c.save()"><ClinicUiIcon name="save" /><span class="tool-caption">{{ TEXT.save }}</span></button></span>
           </div>
         </div>
 
@@ -2863,7 +2870,7 @@ export const CorrectionBody = {
         </span>
       </div>
       <div v-if="saveState === 'conflict'" class="editor-workflow" role="group" :aria-label="TEXT.conflictChoice" data-testid="conflict-choice">
-        <p class="hint">{{ TEXT.conflictChoice }}</p>
+        <p id="ccv-conflict-hint" class="hint">{{ TEXT.conflictChoice }}</p>
         <div class="actions">
           <button type="button" class="small" :style="FOCUS" data-testid="keep-mine" @click="c.keepMine()">{{ TEXT.keepMine }}</button>
           <button type="button" class="small" :style="FOCUS" data-testid="take-server" @click="c.takeServer()">{{ TEXT.takeServer }}</button>
