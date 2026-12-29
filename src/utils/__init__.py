@@ -38,7 +38,6 @@ from .error_formatting import (
     is_transcription_error,
     format_error_for_user,
     format_error_for_storage,
-    parse_stored_error
 )
 
 __all__ = [
@@ -64,5 +63,4 @@ __all__ = [
     'is_transcription_error',
     'format_error_for_user',
     'format_error_for_storage',
-    'parse_stored_error',
 ]
