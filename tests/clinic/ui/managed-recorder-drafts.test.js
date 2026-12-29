@@ -3,21 +3,25 @@ import { createManagedRecorderDrafts } from '../../../static/js/clinic/managed-r
 import { createClinicRecorder } from '../../../static/js/clinic/recorder-phases-ui.js';
 
 // Smallest IndexedDB, lock and FileReader stand-ins the managed draft store touches.
-function stubBrowser() {
+function stubBrowser({ failDraftWrites = false, failDraftDeletes = false } = {}) {
     const rows = new Map();
-    const store = (done) => {
+    const store = (done, abort) => {
         const op = (result) => { queueMicrotask(done); return { result }; };
+        const failed = () => { queueMicrotask(abort); return {}; };
         return {
             get: (key) => op(rows.get(key)),
-            put: (value, key) => op(rows.set(key, value) && key),
+            put: (value, key) => failDraftWrites ? failed() : op(rows.set(key, value) && key),
             add: (value, key) => op(rows.set(key, value) && key),
-            delete: (key) => op(rows.delete(key)),
+            delete: (key) => failDraftDeletes ? failed() : op(rows.delete(key)),
             getAllKeys: ({ low, high }) => op([...rows.keys()].filter((key) => key >= low && key <= high)),
         };
     };
     const db = {
         transaction() {
-            const transaction = { objectStore: () => store(() => transaction.oncomplete()) };
+            const transaction = {
+                error: new DOMException('IndexedDB operation failed', 'UnknownError'),
+                objectStore: () => store(() => transaction.oncomplete(), () => transaction.onabort()),
+            };
             return transaction;
         },
         close() {},
@@ -42,9 +46,14 @@ function stubBrowser() {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('managed recorder drafts after a confirmed upload retry', () => {
-    it.each([['a stored copy', 100000, 1, 0], ['a copy over quota', 10, 0, 1]])(
-        'clears %s without reporting a loss', async (_name, quota, stored, unsaved) => {
-            stubBrowser();
+    it.each([
+        ['a stored copy', 100000, 1, 0, {}],
+        ['a copy over quota', 10, 0, 1, {}],
+        ['a RAM copy when IndexedDB rejects both writing and deleting', 100000, 0, 1,
+            { failDraftWrites: true, failDraftDeletes: true }],
+    ])(
+        'clears %s without reporting a loss', async (_name, quota, stored, unsaved, browser) => {
+            stubBrowser(browser);
             const client = { request: async () => ({ outcome: 'ok', grantExpiresAt: Math.floor(Date.now() / 1000) + 600,
                 data: { available: true, version: 1, account_version: 'av1', browser_id: 'b1',
                     quota_bytes: quota, key_policy: 'encrypted_user_unlock' } }) };

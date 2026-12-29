@@ -112,13 +112,13 @@ export async function createManagedRecorderDrafts({ client, userId, vue, onLogge
         },
         async removeTake(binding) {
             const key = `${prefix}${binding.dictationId}/${binding.sequence}`;
-            await storage.remove(key);
             const unsaved = offline.forget?.(key) ?? 0;
             // Update the panel only: a fresh grant check here could lock the store on a network blip.
             const { state } = controller;
-            state.drafts = state.drafts.filter((draft) => draft.key !== key);
             state.unsaved = unsaved;
             if (!unsaved && state.notice === TEXT.unsaved) Object.assign(state, { notice: TEXT.unlocked, noticeKind: 'success' });
+            await storage.remove(key);
+            state.drafts = state.drafts.filter((draft) => draft.key !== key);
         },
         dispose() {
             controller.dispose();

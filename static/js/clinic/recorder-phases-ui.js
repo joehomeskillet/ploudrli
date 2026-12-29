@@ -155,24 +155,30 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
     let recovered = null;
     let merged = null;
 
-    function startRecording({ voxEnabled = false } = {}) {
-        takeVoxEnabled = voxEnabled;
-        gatedTake = null;
-        merged = null;
-        const continuing = recovered !== null;
+    async function startRecording({ voxEnabled = false } = {}) {
         const disclaimer = audio.showRecordingDisclaimerModal;
         const text = audio.recordingDisclaimer;
-        if (continuing && disclaimer && text) {
+        let started;
+        if (recovered !== null && disclaimer && text) {
             const shown = disclaimer.value;
             const notice = text.value;
             disclaimer.value = false;
             text.value = '';
-            const started = audio.startRecording();
-            text.value = notice;
-            if (shown) disclaimer.value = true;
-            return started;
+            try {
+                started = audio.startRecording();
+            } finally {
+                text.value = notice;
+                if (shown) disclaimer.value = true;
+            }
+        } else {
+            started = audio.startRecording();
         }
-        return audio.startRecording();
+        const result = await started;
+        if (result === false) return false;
+        takeVoxEnabled = voxEnabled;
+        gatedTake = null;
+        merged = null;
+        return result;
     }
 
     async function stopRecording() {

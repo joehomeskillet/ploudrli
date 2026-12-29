@@ -72,6 +72,77 @@ def recorder_retry_base(tmp_path):
         yield base
 
 
+def test_recovery_discard_conflict_preserves_local_audio(browser, app_base):
+    context = browser.new_context(storage_state=support.login(browser, app_base, support.ROLES['author']))
+    try:
+        page = context.new_page()
+        support._open_shell_view(page, app_base, '#/aufnahmen')
+        db_module = '/static/js/modules/db/recording-persistence.js'
+        remembered = 'speakr.serverRecordingSession'
+        page.evaluate('''async ([modulePath, key]) => {
+            const db = await import(modulePath);
+            await db.startRecordingSession({ mode: 'microphone', mimeType: 'audio/webm' });
+            await db.saveChunk(new Blob(['synthetic local audio']), 0);
+            localStorage.setItem(key, JSON.stringify({ session_id: 'resumed', mime_type: 'audio/webm' }));
+        }''', [db_module, remembered])
+
+        def handle_session(route):
+            if route.request.method == 'DELETE':
+                route.fulfill(status=409, json={'code': 'session_finalizing', 'error': 'Die Sitzung wird abgeschlossen'})
+            else:
+                route.fulfill(json={'status': 'recording', 'chunk_count': 1, 'bytes_received': 21})
+
+        session = app_base + '/upload/session/resumed'
+        page.route(session, handle_session)
+        page.reload()
+        expect(page.get_by_role('heading', name='Aufnahme wiederherstellen')).to_be_visible()
+        # Enable the stock IndexedDB cleanup for this synthetic scenario only.
+        page.locator('#app').evaluate("app => app.dataset.clinicPersistentAudio = 'True'")
+        with page.expect_response(session) as rejected:
+            page.get_by_role('button', name='Verwerfen', exact=True).click()
+        assert rejected.value.status == 409
+        expect(page.get_by_role('heading', name='Aufnahme wiederherstellen')).to_be_hidden()
+        assert page.evaluate('''async (path) => {
+            const take = await (await import(path)).recoverRecording();
+            return take && await take.chunks[0].text();
+        }''', db_module) == 'synthetic local audio'
+        expect(page.get_by_text('Die Aufnahme wird bereits gespeichert.', exact=True)).to_be_visible()
+        expect(page.get_by_text('Aufnahme verworfen', exact=True)).to_have_count(0)
+        assert page.evaluate('(key) => JSON.parse(localStorage.getItem(key)).session_id', remembered) == 'resumed'
+    finally:
+        context.close()
+
+
+def test_recovery_can_retry_same_finalize_when_reload_cannot_read_status(browser, app_base):
+    context = browser.new_context(storage_state=support.login(browser, app_base, support.ROLES['author']))
+    try:
+        page = context.new_page()
+        page.add_init_script('''localStorage.setItem('speakr.serverRecordingSession',
+            JSON.stringify({ session_id: 'resumed', mime_type: 'audio/webm' }));''')
+        session = app_base + '/upload/session/resumed'
+        page.route(session, lambda route: route.abort())
+        posts = []
+
+        def finalize(route):
+            posts.append(route.request.post_data_json)
+            if len(posts) == 1:
+                route.abort()
+            else:
+                route.fulfill(status=202, json={'recording_id': 42, 'status': 'finalized'})
+
+        page.route(session + '/finalize', finalize)
+        support._open_shell_view(page, app_base, '#/aufnahmen')
+        expect(page.get_by_role('heading', name='Aufnahme wiederherstellen')).to_be_visible(timeout=5000)
+        with page.expect_response(session + '/finalize') as confirmed:
+            page.get_by_role('button', name='Verarbeitung abschliessen').click()
+        assert confirmed.value.json()['recording_id'] == 42
+        assert posts == [{}, {}]
+        expect(page.get_by_role('heading', name='Aufnahme wiederherstellen')).to_be_hidden()
+        assert page.evaluate("localStorage.getItem('speakr.serverRecordingSession')") is None
+    finally:
+        context.close()
+
+
 @pytest.mark.parametrize("size", support.VIEWPORTS)
 @pytest.mark.parametrize("theme", support.THEMES)
 def test_recorder_can_retry_and_opens_no_upload_modal(browser, recorder_retry_base, size, theme):
