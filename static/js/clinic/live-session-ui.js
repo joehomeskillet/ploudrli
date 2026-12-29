@@ -13,8 +13,6 @@
 
 import { surfaceFor } from './tokens.js';
 
-export const PHRASE_STATES = Object.freeze(['partial', 'final_unsaved', 'server_saved', 'stale']);
-
 const LIVE = '/api/clinic/v1/live';
 
 const VIEW = Object.freeze({

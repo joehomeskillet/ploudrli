@@ -12,7 +12,6 @@
 
 import { surfaceFor } from './tokens.js';
 
-export const OPERATIONS = Object.freeze(['insert', 'overwrite', 'cut', 'trim']);
 export const MIN_UNDO_DEPTH = 16;
 const DEFAULT_SAMPLE_RATE = 16000;
 

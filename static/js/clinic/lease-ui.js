@@ -11,8 +11,6 @@
 import { surfaceFor } from './tokens.js';
 import { confirmDialog } from '../modules/utils/dialogs.js';
 
-export const LEASE_STATUSES = Object.freeze(['idle', 'acquiring', 'held', 'releasing', 'foreign', 'lost', 'error']);
-
 const MESSAGES = Object.freeze({
     idle: 'Nicht zur Bearbeitung geöffnet.',
     acquiring: 'Bearbeitung wird angefordert …',

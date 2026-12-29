@@ -479,11 +479,6 @@ export function createRecordingsMemory() {
 }
 const defaultMemory = createRecordingsMemory();
 
-const plainRef = (init) => {
-    let value = init;
-    return { get value() { return value; }, set value(next) { value = next; } };
-};
-
 /**
  * Controller behind the recordings view. `vue` is optional; without it plain
  * holders are used (unit tests).
