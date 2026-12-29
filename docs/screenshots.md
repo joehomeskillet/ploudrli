@@ -1,31 +1,37 @@
-# A dictation in three views
+# Ploudrli in pictures
 
 [Deutsch](de/screenshots.md)
 
-The screenshots use a synthetic recording of a team meeting. Follow the same recording identifier between views when comparing permissions or workflow states. The running interface shown here uses German labels.
+All pictures show invented people and dictations from a test environment. The interface is in German.
 
-## Correction workspace
+## Recordings
 
-![Desktop correction workspace with play, seek, audio time and editable text](images/clinic/editor.png)
+![The "Aufnahmen" list with title, recording type, secretariat, status and duration](images/clinic/readme/aufnahmen.png)
 
-Play or pause above the transcript. Use the two five-second controls to revisit a phrase, then save a correction. The assignment line identifies the pool and current edit holder.
+Authors find their recordings here, grouped by day. The symbol below the title names the recording type. The secretariat cannot see recordings marked "Nur für mich" (only for me). Click a row to open it.
+
+## New recording
+
+![The "Neue Aufnahme" page with four recording types and the choice of automatic transcription](images/clinic/readme/neu-desktop.png)
+
+Choose the recording type, then **Aufnahme starten** (start recording). The line above the button names the secretariat that receives a report after saving.
 
 ## Worklist
 
-![Dark worklist with pool, workflow status, transcription state and duration](images/clinic/worklist.png)
+![Dark worklist with status, secretariat and duration](images/clinic/worklist.png)
 
-The workflow badge and the recognition status answer different questions. A recording can have a complete transcript and still be waiting for a person to review it.
+The typing service works through this list. The picture shows the dark appearance; switch between light and dark in the account menu.
 
-## Recordings on a phone
+## Correction workspace
 
-![Phone recording list with pool filter, recording identifier and work status](images/clinic/mobile-recordings.png)
+![Correction workspace with playback bar, toolbar and editable text](images/clinic/editor.png)
 
-Open a recording by its title. If a row is missing, reset the pool and date filters and check the account’s scope. See [first dictation](getting-started.md) to reproduce these views.
+**Übernehmen und bearbeiten** (take over and edit) locks the dictation for others. Then listen, correct and save. Playback jumps with **Zurück 5 s** and **Vor 5 s**.
 
-## Playback and correction in motion
+## On the phone
 
-[Watch word highlighting during playback (GIF)](images/clinic/wiedergabe-mit-wortmarkierung.gif). Follow the selected word and the audio position as playback advances.
+![Ploudrli recording page on a smartphone](images/clinic/readme/phone-neu.png){ width="320" }
 
-[Watch a text correction (GIF)](images/clinic/text-korrigieren.gif). Compare the word with the audio and save the changed revision. The desktop still above shows the controls without animation.
+The phone is a recorder: record, save, done. Reading and correcting are available on a computer.
 
-Original reference for upstream Speakr: [archived upstream page](https://github.com/murtaza-nasir/speakr/blob/039a19b1f1c7f0ddaeac0a49b806845626f48a6c/docs/screenshots.md).
+Try the views yourself with a [first dictation](getting-started.md).

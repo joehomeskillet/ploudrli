@@ -64,7 +64,7 @@ Under «Neue Aufnahme» (new recording), Ploudrli first asks «Was möchten Sie 
 - **On a phone.** Phones only record; the other pages show the hint «Diese Seite ist nur am Computer verfügbar.» (this page is available on a computer only). After saving, a large check mark with «Aufnahme gespeichert» (recording saved) appears, and the recorder is ready for the next recording. A report goes automatically to the author's default secretariat. If no default secretariat is set, the report stays a draft and nothing is sent.
 - **In the lists**, each recording shows its recording type.
 
-<img src="docs/images/clinic/readme/phone-saved.png" alt="Phone after saving: large check mark with «Aufnahme gespeichert» (recording saved) and «Weitere Aufnahme starten» (start another recording)" width="300">
+<img src="docs/images/clinic/readme/phone-saved.png" alt="Phone after saving: large check mark with «Aufnahme gespeichert» (recording saved) and «Weitere Aufnahme vorbereiten» (prepare another recording)" width="300">
 
 *After saving on a phone. All data shown is synthetic.*
 

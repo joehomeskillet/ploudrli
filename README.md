@@ -64,7 +64,7 @@ Unter «Neue Aufnahme» fragt Ploudrli zuerst: «Was möchten Sie aufnehmen?»
 - **Auf dem Smartphone.** Smartphones nehmen nur auf; die übrigen Seiten zeigen den Hinweis «Diese Seite ist nur am Computer verfügbar.» Nach dem Speichern erscheint ein grosses Häkchen mit «Aufnahme gespeichert», und das Aufnahmegerät ist für die nächste Aufnahme bereit. Ein Bericht geht automatisch an das Standard-Sekretariat der diktierenden Person. Ist kein Standard-Sekretariat hinterlegt, bleibt der Bericht ein Entwurf, und nichts wird gesendet.
 - **In den Listen** ist die Aufnahmeart bei jeder Aufnahme angezeigt.
 
-<img src="docs/images/clinic/readme/phone-saved.png" alt="Smartphone nach dem Speichern: grosses Häkchen mit «Aufnahme gespeichert» und «Weitere Aufnahme starten»" width="300">
+<img src="docs/images/clinic/readme/phone-saved.png" alt="Smartphone nach dem Speichern: grosses Häkchen mit «Aufnahme gespeichert» und «Weitere Aufnahme vorbereiten»" width="300">
 
 *Nach dem Speichern auf dem Smartphone. Alle gezeigten Daten sind synthetisch.*
 
