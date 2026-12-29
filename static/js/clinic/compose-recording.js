@@ -2309,7 +2309,7 @@ export const RECORDING_TEMPLATE = `
       <p v-if="m.handmic.message" role="status" aria-live="polite" data-testid="handmic-status" style="margin: 0">{{ m.handmic.message }}</p>
     </div>
     <div v-if="m.canSaveRecording" style="margin-top: var(--ui-space-3)">
-      <button type="button" class="button" style="${TOUCH}; width: 100%" data-testid="rec-save-draft" :disabled="m.starting" @click="c.saveRecording()">
+      <button type="button" class="button w-full !min-h-12" data-testid="rec-save-draft" :disabled="m.starting" @click="c.saveRecording()">
         {{ m.phase === 'review' ? c.text.upload : c.text.retrySave }}
       </button>
     </div>

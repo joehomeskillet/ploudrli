@@ -413,8 +413,6 @@ export function createConsentComponent(Vue, client, props = {}) {
 
 // Class bundles for the V8 look. The app's utility reset (preflight) wins over the element rules of clinic-v8.css, so headings
 // get their sizes here; the buttons of the unowned preferences child are skinned from outside.
-const HEADINGS = '[&_h1]:font-sans [&_h1]:text-[length:var(--ui-font-h1)] [&_h1]:font-semibold [&_h1]:leading-[1.2] [&_h1]:tracking-[-0.8px] [&_h1]:mb-[9px] [&_h1]:text-[color:var(--v8-text)] '
-    + '[&_h2]:text-[16px] [&_h2]:font-semibold [&_h2]:leading-[1.35] [&_h2]:tracking-[-0.2px] [&_h2]:mb-[14px] [&_h2]:text-[color:var(--v8-text)] [&_button]:px-[13px]';
 const DANGER = 'danger [.dark_&]:!text-[color:var(--v8-text)] [.dark_&]:!border-[color:var(--burgundy)] [[data-theme=dark]_&]:!text-[color:var(--v8-text)] [[data-theme=dark]_&]:!border-[color:var(--burgundy)]';
 const NOTE_BURGUNDY = 'note burgundy [.dark_&]:!text-[color:var(--v8-text)] [[data-theme=dark]_&]:!text-[color:var(--v8-text)]';
 const NOTE_WARNING = 'note warning [.dark_&]:!bg-[var(--v8-s2)] [.dark_&]:!border-[color:var(--line)] [.dark_&]:!text-[color:var(--v8-text)] '
@@ -914,7 +912,7 @@ function useSummaryTemplates(Vue, client) {
 }
 
 export const SETTINGS_TEMPLATE = `
-<div class="clinic-settings-view v8-page ${HEADINGS} [&_button]:!min-h-12 [&_select]:!min-h-12 [&_select]:max-w-full">
+<div class="clinic-settings-view v8-page [&_button]:!min-h-12 [&_select]:!min-h-12 [&_select]:max-w-full">
   <nav class="breadcrumb" aria-label="Brotkrumennavigation">
     <a href="#/aufnahmen">Ploudrli</a><i data-clinic-icon="breadcrumb" aria-hidden="true"></i><span>{{ labels.eyebrow }}</span><i data-clinic-icon="breadcrumb" aria-hidden="true"></i><span aria-current="page">{{ labels.title }}</span>
   </nav>
