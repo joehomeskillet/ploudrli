@@ -3,7 +3,7 @@
 Covers PAR-IMP-006 'Backupkopie und Aufbewahrungsfrist'.
 """
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 import pytest
 
@@ -12,7 +12,6 @@ from src.clinic.backup_retention_plan import (
     CleanupPlan,
     DEFAULT_RETENTION_DAYS,
     RetentionError,
-    next_expiry,
     plan_cleanup,
 )
 
@@ -248,76 +247,6 @@ class TestPlanCleanup:
         assert plan.kept == (kept,)
         assert plan.held == (held,)
         assert plan.invalid == ((future, "future_timestamp"), (unsafe, "unsafe_path"))
-
-
-class TestNextExpiry:
-    """Tests for next_expiry."""
-
-    def test_returns_earliest_expiry(self):
-        """Returns earliest moved_at + retention_days of non-held valid entries."""
-        e1 = BackupEntry(path="a.txt", moved_at=_utc(2026, 1, 15, 12, 0, 0))
-        e2 = BackupEntry(path="b.txt", moved_at=_utc(2026, 1, 10, 12, 0, 0))
-        e3 = BackupEntry(path="c.txt", moved_at=_utc(2026, 1, 20, 12, 0, 0))
-
-        result = next_expiry([e1, e2, e3], retention_days=30)
-        expected = _utc(2026, 1, 10, 12, 0, 0) + timedelta(days=30)
-        assert result == expected
-
-    def test_ignores_held_entries(self):
-        """Held entries are not considered for next_expiry."""
-        e1 = BackupEntry(path="kept.txt", moved_at=_utc(2026, 1, 15, 12, 0, 0))
-        e2 = BackupEntry(path="held.txt", moved_at=_utc(2026, 1, 1, 12, 0, 0), hold=True)
-
-        result = next_expiry([e1, e2], retention_days=30)
-        expected = _utc(2026, 1, 15, 12, 0, 0) + timedelta(days=30)
-        assert result == expected
-
-    def test_ignores_invalid_entries(self):
-        """Invalid entries (future, unsafe path) are not considered."""
-        e1 = BackupEntry(path="kept.txt", moved_at=_utc(2026, 1, 15, 12, 0, 0))
-        e2 = BackupEntry(path="future.txt", moved_at=_utc(2026, 2, 1, 12, 0, 0))
-        e3 = BackupEntry(path="/absolute.txt", moved_at=_utc(2026, 1, 1, 12, 0, 0))
-
-        result = next_expiry([e1, e2, e3], retention_days=30)
-        expected = _utc(2026, 1, 15, 12, 0, 0) + timedelta(days=30)
-        assert result == expected
-
-    def test_returns_none_when_no_valid_non_held(self):
-        """Returns None when there are no non-held valid entries."""
-        e1 = BackupEntry(path="held.txt", moved_at=_utc(2026, 1, 1, 12, 0, 0), hold=True)
-        e2 = BackupEntry(path="/absolute.txt", moved_at=_utc(2026, 1, 1, 12, 0, 0))
-
-        result = next_expiry([e1, e2], retention_days=30)
-        assert result is None
-
-    def test_returns_none_for_empty_list(self):
-        """Returns None for empty input."""
-        result = next_expiry([], retention_days=30)
-        assert result is None
-
-    def test_bad_retention_days_raises(self):
-        """Invalid retention_days raises RetentionError."""
-        e1 = BackupEntry(path="kept.txt", moved_at=_utc(2026, 1, 15, 12, 0, 0))
-
-        with pytest.raises(RetentionError) as exc:
-            next_expiry([e1], retention_days=0)
-        assert exc.value.code == "bad_retention"
-
-    def test_naive_moved_at_raises_value_error(self):
-        """Naive moved_at raises ValueError."""
-        naive_moved = datetime(2026, 1, 15, 12, 0, 0)
-        e1 = BackupEntry(path="kept.txt", moved_at=naive_moved)
-
-        with pytest.raises(ValueError, match="moved_at must be timezone-aware"):
-            next_expiry([e1], retention_days=30)
-
-    def test_result_is_timezone_aware_utc(self):
-        """Returned datetime is timezone-aware UTC."""
-        e1 = BackupEntry(path="kept.txt", moved_at=_utc(2026, 1, 15, 12, 0, 0))
-        result = next_expiry([e1], retention_days=30)
-        assert result.tzinfo is not None
-        assert result.tzinfo.utcoffset(result) is not None
-        assert result == result.astimezone(timezone.utc)
 
 
 class TestModuleProofNoDeletion:

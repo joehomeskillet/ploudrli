@@ -373,20 +373,6 @@ def get_invalidation_events(
     return query.order_by(ClinicAudioInvalidationEvent.created_at.asc(), ClinicAudioInvalidationEvent.id.asc()).all()
 
 
-def is_link_invalidated(link_id: str, audio_revision_id: str | None = None) -> bool:
-    query = db.session.query(ClinicAudioInvalidationEvent).filter_by(target_type=TARGET_LINK, target_id=link_id)
-    if audio_revision_id is not None:
-        query = query.filter_by(audio_revision_id=audio_revision_id)
-    return query.first() is not None
-
-
-def get_invalidated_link_ids(dictation_id: str, audio_revision_id: str | None = None) -> set[str]:
-    query = db.session.query(ClinicAudioInvalidationEvent.target_id).filter_by(dictation_id=dictation_id, target_type=TARGET_LINK)
-    if audio_revision_id is not None:
-        query = query.filter_by(audio_revision_id=audio_revision_id)
-    return {row[0] for row in query.all()}
-
-
 def get_compatible_links(
     dictation: ClinicDictation,
     revision: ClinicTranscriptRevision,
