@@ -175,3 +175,60 @@ def test_bad_input_and_dirty_tree_write_nothing(repo, tmp_path):
     dirty = _tool(repo, _manifest(tmp_path, ("T-001", ["test_green"], None)))
     assert dirty.returncode == 2 and "not clean" in dirty.stderr
     assert acceptance_path.read_bytes() == before
+
+
+ORIGINAL_ID = "BT-ADM-001"
+
+
+def test_resolve_lab_gap_forces_referenzlabor_for_original_bt():
+    tool = runpy.run_path(str(TOOL))
+    original = {"id": ORIGINAL_ID, "original_oracle_not_replaced": True}
+    baseline = {"id": "T-001"}
+    assert tool["resolve_lab_gap"](original, {"lab_gap": None}, False) == "Referenzlabor"
+    assert tool["resolve_lab_gap"](original, {"lab_gap": "Pedal fehlt."}, False) == "Pedal fehlt."
+    assert tool["resolve_lab_gap"](original, {"lab_gap": None}, True) is None
+    assert tool["resolve_lab_gap"](baseline, {"lab_gap": None}, False) is None
+
+
+def test_original_bt_stays_not_run_without_reference_lab(repo, tmp_path):
+    done = _tool(repo, _manifest(tmp_path, (ORIGINAL_ID, ["test_green"], None)))
+    assert done.returncode == 0, done.stdout + done.stderr
+    rows = {t["id"]: t for t in _read(repo / "clinic-spec" / "tests" / "acceptance.json")["tests"]}
+    assert rows[ORIGINAL_ID]["status"] == "not_run"
+    evidence = _read(repo / "clinic-spec" / rows[ORIGINAL_ID]["evidence"][-1])
+    assert evidence["status"] == "not_run"
+    assert evidence["lab_gap"] == "Referenzlabor"
+    assert "Referenzlabor" in evidence["actual"]
+    assert evidence.get("reference_lab_run") is not True
+
+
+def test_original_bt_passes_only_with_reference_lab_protocol(repo, tmp_path):
+    protocol = repo / "lab-protocol-synthetic.md"
+    protocol.write_text("# Synthetic Referenzlabor\n", encoding="utf-8")
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+         "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null",
+         "add", "lab-protocol-synthetic.md"],
+        cwd=repo, check=True)
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+         "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null",
+         "commit", "-qm", "protocol"],
+        cwd=repo, check=True)
+
+    missing = _tool(repo, _manifest(tmp_path, (ORIGINAL_ID, ["test_green"], None)),
+                    "--reference-lab-run", str(tmp_path / "missing-protocol.md"))
+    assert missing.returncode == 2
+    assert "Reference-lab protocol file not found" in missing.stderr
+
+    done = _tool(repo, _manifest(tmp_path, (ORIGINAL_ID, ["test_green"], None)),
+                 "--reference-lab-run", str(protocol))
+    assert done.returncode == 0, done.stdout + done.stderr
+    rows = {t["id"]: t for t in _read(repo / "clinic-spec" / "tests" / "acceptance.json")["tests"]}
+    assert rows[ORIGINAL_ID]["status"] == "passed"
+    evidence = _read(repo / "clinic-spec" / rows[ORIGINAL_ID]["evidence"][-1])
+    assert evidence["status"] == "passed"
+    assert evidence["reference_lab_run"] is True
+    assert evidence["reference_lab_protocol"] == "lab-protocol-synthetic.md"
+    assert evidence["reference_lab_protocol_sha256"]
+    assert evidence["lab_gap"] is None

@@ -1,6 +1,6 @@
 # Ist-Analyse – Ploudrli Administration
 
-**Stand:** 4. Dezember 2026 · **Repository:** `joehomeskillet/ploudrli`  
+**Stand:** 6. Dezember 2026 · **Repository:** `joehomeskillet/ploudrli`  
 **Geprüfte Basis:** `f943a2a85269fc877cda3d261aa0aa392f357a33` auf `dev`.  
 **Methode:** bereitgestellte Screenshots und read-only gelesene Primärquellen. Keine Produktivdaten, keine realen Rechteänderungen, keine ausgeführten Anwendungstests.
 
@@ -16,9 +16,9 @@ Die Bilder zeigen nicht bloss unterschiedliche Abstände. Sie zeigen wechselnde 
 
 Die passende Verbesserung ist ein gemeinsamer Seitenaufbau mit klaren Speicher- und Aktionsgrenzen. Zusätzliche Karten, Schlagschatten oder gerahmte Navigation würden das Strukturproblem nicht lösen. Diese Bewertung ist eine begründete Gestaltungsanalyse der Bilder, keine gemessene Nutzerstudie. [S1, S2]
 
-## 2. Vollständige Zuordnung der 21 Hauptziele
+## 2. Vollständige Zuordnung der 22 Hauptziele
 
-Die folgende Tabelle beschreibt den Zielentwurf. Die Routen sind der belegte Bestand, die Gruppen und Blueprint-Zuordnung die neue Vorgabe. Die Detailinhalte und Unteransichten werden zusätzlich in `ADMIN_PAGE_CONTENT.json` dokumentiert.
+Die folgende Tabelle beschreibt den Zielentwurf. Die Routen und IDs folgen dem Register (`ADMIN_REGISTRY.json`, 22 Seiten inkl. `devices`). Die Gruppen und Blueprint-Zuordnung sind die Vorgabe. Die Detailinhalte und Unteransichten stehen zusätzlich in `ADMIN_PAGE_CONTENT.json`.
 
 | Bestehende ID | Zielbeschriftung | Bestehende Route | Neuer Bereich | Blueprint |
 |---|---|---|---|---|
@@ -39,12 +39,13 @@ Die folgende Tabelle beschreibt den Zielentwurf. Die Routen sind der belegte Bes
 | `models` | Modellwahl | `/admin#/system/modelle` | System & Verarbeitung | ABP-02 |
 | `preferences` | Vorgaben | `/admin#/vorgaben` | System & Verarbeitung | ABP-02 |
 | `import` | Import | `/admin#/import` | Integrationen | ABP-04 |
+| `devices` | Diktiergeräte | `/admin#/diktiergeraete` | Integrationen | ABP-01 |
 | `services` | Andere Dienste | `/admin#/system/andere-dienste` | Integrationen | ABP-04 |
 | `stats` | Systemstatistik | `/admin#/system/statistik` | Protokolle & Auswertungen | ABP-06 |
 | `activity` | Diktatverlauf | `/admin#/diktatverlauf` | Protokolle & Auswertungen | ABP-06 |
 | `audit` | Systemprotokoll | `/admin#/system/audit` | Protokolle & Auswertungen | ABP-06 |
 
-Die Navigation hat heute zwei technische Quellen: 15 Klinik-Komponenten und sechs Systemseiten. Die neue Shell muss beide Mount-Wege abdecken. `#/aktivitaet` bleibt Alias für `#/diktatverlauf`; bekannte Weiterleitungen von `/#/verwaltung/…` sowie Queryparameter, Reload und Browserhistorie bleiben erhalten. [S2]
+Die Navigation hat heute zwei technische Quellen: Klinik-Komponenten und Systemseiten; Register, Shell und Router nennen dieselben 22 IDs. Die neue Shell muss beide Mount-Wege abdecken. `#/aktivitaet` bleibt Alias für `#/diktatverlauf`; bekannte Weiterleitungen von `/#/verwaltung/…` sowie Queryparameter, Reload und Browserhistorie bleiben erhalten. [S2]
 
 ## 3. Fachliche Unterschiede, die beim Aufräumen erhalten bleiben
 
@@ -76,6 +77,10 @@ Die Adminseite mountet zentrale Vorgaben: Presets und zentrale Arbeitsplatzsperr
 
 Die Daten im Systemprotokoll sind lesend. «Hinweis schliessen» speichert jedoch separat die installationsweite Einstellung `audit_log_notice_dismissed`. Diktatverlauf/Statistik besitzt bearbeitbare Erhebungsvorgaben: aktiviert und Aufbewahrungsdauer je Art. Systemstatistik enthält ausser Kennzahlen auch «Stimmprofile prüfen» und «Referenz neu setzen». Letzteres ersetzt die bisherige Referenz und benötigt eine konkrete Bestätigung; es darf nicht als gewöhnlicher Refresh gestaltet werden. Diese unterschiedlichen Speicher- und Aktionsgrenzen bleiben erhalten. Nicht erhobene Werte bleiben «Nicht erhoben» statt 0. [S2, S8, S11]
 
+### Diktiergeräte
+
+Die Seite «Diktiergeräte» (`devices`, Route `/admin#/diktiergeraete`) liegt unter Integrationen neben dem Import. Sie verwaltet Bezeichnung, Personen-Zuordnung und Gerätevorgabe je getrennt nach Rückfrage. Kein Geräteauftrag und keine Übertragung starten aus dieser Oberfläche. Lesen und Ändern folgen dem Serverentscheid von `/api/admin/clinic/devices`; `read_only` blendet Aktionen aus. [S2, S11]
+
 ### Andere Dienste
 
 Die Seite umfasst OpenCloud und die Identitätsintegration mit Keycloak/AD-Zuordnungen. Konfiguration, Verbindungszustand und wirksame Zuordnung sind getrennte Informationen. Bestehende Revisionsprüfungen und Konfliktantworten bleiben erhalten; ein unbekannter Status wird weder als verbunden noch als deaktiviert dargestellt. [S11]
@@ -104,4 +109,4 @@ Alle GitHub-Verweise sind auf den geprüften Commit gepinnt. `SOURCE_SNAPSHOT/SO
 - **S8 – Vorgaben, Dienste und Erhebung:** [preferences-ui.js](https://github.com/joehomeskillet/ploudrli/blob/f943a2a85269fc877cda3d261aa0aa392f357a33/static/js/clinic/preferences-ui.js), [admin-other-services.js](https://github.com/joehomeskillet/ploudrli/blob/f943a2a85269fc877cda3d261aa0aa392f357a33/static/js/clinic/admin-other-services.js), [compose-activity.js](https://github.com/joehomeskillet/ploudrli/blob/f943a2a85269fc877cda3d261aa0aa392f357a33/static/js/clinic/compose-activity.js).
 - **S9 – Rechte-/Routenverträge:** [route_policy.py](https://github.com/joehomeskillet/ploudrli/blob/f943a2a85269fc877cda3d261aa0aa392f357a33/src/clinic/route_policy.py), [route_policy_admin.py](https://github.com/joehomeskillet/ploudrli/blob/f943a2a85269fc877cda3d261aa0aa392f357a33/src/clinic/route_policy_admin.py).
 - **S10 – bestehende Arbeits-/Designregeln:** [AGENTS.md](https://github.com/joehomeskillet/ploudrli/blob/f943a2a85269fc877cda3d261aa0aa392f357a33/AGENTS.md), [Design-Manifest](https://github.com/joehomeskillet/ploudrli/blob/f943a2a85269fc877cda3d261aa0aa392f357a33/docs/design/DESIGN_MANIFEST.md).
-- **S11 – ergänztes vollständiges Seiteninventar:** `ADMIN_PAGE_CONTENT.json` enthält für alle 21 Hauptseiten die präzisen Quellpfade und Stellen. Systemstatistik, Einzeleinstellungen und installationsweite Protokollhinweise stammen aus [templates/admin.html](https://github.com/joehomeskillet/ploudrli/blob/f943a2a85269fc877cda3d261aa0aa392f357a33/templates/admin.html); Identitätsintegration aus [admin-keycloak.js](https://github.com/joehomeskillet/ploudrli/blob/f943a2a85269fc877cda3d261aa0aa392f357a33/static/js/clinic/admin-keycloak.js); Modellstatus aus [admin-task-models.js](https://github.com/joehomeskillet/ploudrli/blob/f943a2a85269fc877cda3d261aa0aa392f357a33/static/js/clinic/admin-task-models.js); erlaubte Metadatenfelder aus [presets.py](https://github.com/joehomeskillet/ploudrli/blob/f943a2a85269fc877cda3d261aa0aa392f357a33/src/clinic/presets.py).
+- **S11 – ergänztes vollständiges Seiteninventar:** `ADMIN_REGISTRY.json` und `ADMIN_PAGE_CONTENT.json` enthalten für alle 22 Hauptseiten (inkl. `devices` / Diktiergeräte) die präzisen Quellpfade und Stellen. Systemstatistik, Einzeleinstellungen und installationsweite Protokollhinweise stammen aus [templates/admin.html](https://github.com/joehomeskillet/ploudrli/blob/f943a2a85269fc877cda3d261aa0aa392f357a33/templates/admin.html); Identitätsintegration aus [admin-keycloak.js](https://github.com/joehomeskillet/ploudrli/blob/f943a2a85269fc877cda3d261aa0aa392f357a33/static/js/clinic/admin-keycloak.js); Modellstatus aus [admin-task-models.js](https://github.com/joehomeskillet/ploudrli/blob/f943a2a85269fc877cda3d261aa0aa392f357a33/static/js/clinic/admin-task-models.js); erlaubte Metadatenfelder aus [presets.py](https://github.com/joehomeskillet/ploudrli/blob/f943a2a85269fc877cda3d261aa0aa392f357a33/src/clinic/presets.py); Diktiergeräte aus `compose-devices.js` / `compose-devices-model.js`.

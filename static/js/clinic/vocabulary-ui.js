@@ -61,7 +61,7 @@ const LABELS = {
     'clinic.vocabulary.exportEffective': 'Aktive Wörter exportieren',
     'clinic.vocabulary.exported': 'Exportierte Wortliste',
     'clinic.vocabulary.empty': 'Keine Einträge',
-    'clinic.vocabulary.reload': 'Aktuellen Stand laden',
+    'clinic.vocabulary.reload': 'Aktualisieren',
     'clinic.vocabulary.retry': 'Erneut versuchen',
     'clinic.vocabulary.stale': 'Der Eintrag hat sich geändert. Laden Sie die Liste neu.',
 };
@@ -645,8 +645,8 @@ export const VOCABULARY_TEMPLATE = `
   </dialog>
   <p id="voc-asr-suppression" class="note">{{ label('clinic.vocabulary.asrSuppressionDetail') }}</p>
   <div class="actions">
-    <!-- N-04: in the administration the current state is only reloaded after a conflict or a failed request. -->
-    <button type="button" class="small" v-if="!adminLayout || state.status === 'stale' || state.status === 'error'"
+    <!-- Admin: quiet refresh lives in the page header («Aktualisieren»); load errors use AdminListState («Erneut laden»). -->
+    <button type="button" class="small" v-if="!adminLayout || state.status === 'stale'"
       @click="store.reload()">{{ label('clinic.vocabulary.reload') }}</button>
     <button type="button" class="small" v-if="state.failedWrite?.command" :disabled="!canPropose || state.proposalBusy" @click="submitProposal(true)">{{ label('clinic.vocabulary.retry') }}</button>
     <button type="button" class="small" v-else-if="state.failedWrite" :disabled="importBusy" @click="runImport(() => store.retry())">{{ label('clinic.vocabulary.retry') }}</button>

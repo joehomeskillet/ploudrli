@@ -119,19 +119,38 @@ describe('commands and templates view', () => {
         await vi.waitFor(() => expect(view.state.message).toBe(TEXT.empty.templates));
     });
 
-    it('reports a failed load as an error with retry and loads nothing for blocks', async () => {
+    it('reports a failed load as an error with retry', async () => {
         const Vue = fakeVue();
         const client = fakeClient(() => ({ outcome: 'network', status: 503, message: 'x' }));
         const view = CommandsTemplatesView.setup({ client, currentUser: { id: 7 }, vue: Vue });
         await Vue.hooks.mounted[0]();
         expect(view.state.status).toBe('error');
         expect(view.state.message).toBe(TEXT.failed);
-        client.request.mockClear();
-        view.choose('blocks');
-        await vi.waitFor(() => expect(view.state.status).toBe('unavailable'));
-        expect(view.state.message).toBe(TEXT.blocksOpen);
-        expect(client.request).not.toHaveBeenCalled();
         expect(view.showChild.value).toBe(false);
+    });
+
+    it('loads text blocks from the server resource and opens the create dialog', async () => {
+        const BLOCK = { id: 'b1', title: 'Schlussformel', scope: 'personal', revision: 1 };
+        const Vue = fakeVue();
+        const client = fakeClient((path) => (
+            path === '/resources/text-blocks' ? okRes([BLOCK]) : okRes([])
+        ));
+        const view = CommandsTemplatesView.setup({ client, currentUser: { id: 7 }, vue: Vue });
+        view.choose('blocks');
+        await vi.waitFor(() => expect(view.state.status).toBe('ready'));
+        expect(client.request).toHaveBeenCalledWith('/resources/text-blocks');
+        expect(view.state.blocks).toEqual([BLOCK]);
+        expect(view.blocks.value).toEqual([BLOCK]);
+        expect(view.components.blocks.name).toBe('ClinicTextBlocksUi');
+        expect(view.showChild.value).toBe(true);
+        expect(COMMANDS_TEMPLATES_TEMPLATE).toContain('data-testid="block-catalog"');
+        expect(COMMANDS_TEMPLATES_TEMPLATE).toMatch(/class="btn btn--primary"[^>]*>Baustein anlegen/);
+        expect(TEXT.empty.blocks).toBe('Noch keine Textbausteine vorhanden.');
+        expect(TEXT.blocksOpen).toBeUndefined();
+        view.openBlockEditor();
+        expect(view.blockOpen.value).toBe(true);
+        view.cancelBlock();
+        expect(view.blockOpen.value).toBe(false);
     });
 
     it('requests nothing without a current user', async () => {
@@ -172,9 +191,9 @@ describe('commands and templates view', () => {
     it('reuses the existing modules, copies no logic and touches no browser storage', () => {
         const src = source();
         expect(src).toContain("from './voice-commands-ui.js'");
+        expect(src).toContain("from './text-blocks-ui.js'");
         expect(src).toContain("from './templates-ui.js'");
         expect(src).toContain("from './admin-list.js'");
-        expect(COMMANDS_TEMPLATES_TEMPLATE).toContain('class="note warning"');
         expect(src).not.toMatch(/localStorage|sessionStorage|indexedDB|document\.cookie/);
         expect(src).not.toMatch(/function (validateMarker|previewMacro|validateDefinition|expandPlaceholders)/);
         expect(src).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);

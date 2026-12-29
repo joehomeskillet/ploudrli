@@ -489,7 +489,10 @@ def test_import_inventory_badges_and_visual_matrix(browser, tmp_path, monkeypatc
                     expect(page.get_by_test_id("inventory-empty")).to_be_visible()
                     empty = page.get_by_test_id("source-routing-empty")
                     expect(empty).to_be_visible()
-                    expect(empty).to_have_text("Keine Geräte oder Ordner eingerichtet.")
+                    expect(empty).to_have_text(re.compile(
+                        r"Keine Geräte oder Ordner eingerichtet\.\s*"
+                        r"Mit «Ordner hinzufügen» richten Sie den ersten Eingangsordner ein\."
+                    ))
                     expect(page.get_by_test_id("add-dropfolder")).to_be_visible()
                     _capture_inventory(page, output, f"import-{size}-{theme}-empty")
 

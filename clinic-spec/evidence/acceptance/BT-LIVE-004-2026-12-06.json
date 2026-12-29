@@ -1,0 +1,321 @@
+{
+  "run_id": "ACC-BT-LIVE-004-20261206T175527Z",
+  "test_id": "BT-LIVE-004",
+  "requirement_ids": [
+    "PAR-LIVE-004"
+  ],
+  "status": "not_run",
+  "reference_or_target": "local running target (pytest)",
+  "git_commit": "c09ce281fbf1e752119a555525253a82fd95e9c0",
+  "build_hash": {
+    "git_tree": "c85f8396586de083d7e9338bccb97bc5e5645f84",
+    "stylesheet_sha256": "16d4c338d911820726c01d653fc822fef52deb38383a7695ecbd2fef8ce5b5e2"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "database": "isolated SQLite",
+    "device_firmware_model": "Not recorded; automated run, no lab evidence."
+  },
+  "actor_role": "synthetic test accounts, automated pytest run",
+  "policy_revision": "clinic-spec/CLAUDE.md and tests/acceptance.json from the recorded git_commit",
+  "fixture_sha256": {
+    "tests/clinic/test_audit_live_draft_picker_browser.py": "b866956cb6f99b5b9539383dbf3019b02d57991d4351d70a4830bab61f6c4c28",
+    "tests/clinic/test_draft_registry.py": "f079bad6e2ea2aa3d8b4cab8d8a8cbdf343beb9019d2c26291f33ba373e710c9",
+    "tests/clinic/test_wp_live_drafts.py": "5778185c706ae93cf720c2b96048bd03c95bbb949fb09d5b1390dcac6f88372c"
+  },
+  "expected": [
+    "Audio und Text bleiben dem richtigen Entwurf zugeordnet.",
+    "Abbrechen erhält den Entwurf; Speichern persistiert; Verwerfen löscht nur die bestätigte Auswahl."
+  ],
+  "actual": "Softwareteil bestanden, Laborlücke: Originalorakel nicht ersetzt (specified_not_observed); Referenzlabor offen.",
+  "lab_gap": "Originalorakel nicht ersetzt (specified_not_observed); Referenzlabor offen.",
+  "command": "venv/bin/python -m pytest tests/clinic/test_wp_live_drafts.py tests/clinic/test_draft_registry.py tests/clinic/test_audit_live_draft_picker_browser.py -p no:cacheprovider -q --junitxml=junit.xml",
+  "exit_code": 0,
+  "observations": {
+    "summary": "55 passed in 15.84s",
+    "testcases": [
+      {
+        "test": "tests.clinic.test_wp_live_drafts::test_bt_live_004_texts_and_audio_stay_on_their_draft",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_live_drafts::test_switch_cannot_append_the_old_phrase_to_the_new_draft",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_live_drafts::test_unauthorized_caller_leaves_the_draft_unchanged",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_wp_live_drafts::test_stale_version_and_retries",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_create_starts_at_version_one_with_empty_text",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_create_keeps_the_given_text",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_save_returns_next_version_with_new_text_and_timestamp",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_cross_tab_conflict_reports_current_state_and_keeps_the_text",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_list_orders_newest_update_first",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_list_only_shows_own_drafts",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_two_tabs_hold_different_active_drafts_and_unknown_tab_is_none",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_active_selection_is_scoped_per_owner",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_discard_without_confirm_changes_nothing",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_confirmed_discard_leaves_readable_tombstone_and_clears_active",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_save_to_discarded_draft_raises_discarded",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_set_active_to_discarded_draft_raises_discarded",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_discarding_twice_raises_discarded",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_foreign_owner_draft_id_raises_not_found_for_every_entry_point",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_unknown_draft_id_for_the_right_owner_is_not_found",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_owner_id_must_be_a_positive_int[0]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_owner_id_must_be_a_positive_int[-1]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_owner_id_must_be_a_positive_int[True]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_owner_id_must_be_a_positive_int[False]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_owner_id_must_be_a_positive_int[7]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_owner_id_must_be_a_positive_int[None]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_owner_id_must_be_a_positive_int[7.0]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_invalid_title_raises_invalid_title[]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_invalid_title_raises_invalid_title[   ]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_invalid_title_raises_invalid_title[\\t]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_invalid_title_raises_invalid_title[title3]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_invalid_title_raises_invalid_title[Zeile\\nZwei]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_title_of_exactly_200_chars_is_accepted",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_title_is_nfc_normalised",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_text_over_the_limit_raises_too_large",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_text_of_exactly_the_limit_is_accepted",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_text_must_be_a_str[None]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_text_must_be_a_str[42]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_text_must_be_a_str[text2]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_text_is_nfc_normalised_and_newlines_are_unified",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_invalid_tab_id_raises_invalid_tab_id[]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_invalid_tab_id_raises_invalid_tab_id[   ]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_invalid_tab_id_raises_invalid_tab_id[None]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_invalid_tab_id_raises_invalid_tab_id[3]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_base_version_must_be_an_int[True]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_base_version_must_be_an_int[1]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_base_version_must_be_an_int[1.0]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_base_version_must_be_an_int[None]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_confirm_must_be_a_bool",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_naive_or_invalid_now_raises_value_error_not_draft_error[bad_now0]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_naive_or_invalid_now_raises_value_error_not_draft_error[2026-11-18]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_naive_or_invalid_now_raises_value_error_not_draft_error[None]",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_save_with_naive_now_raises_value_error",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_id_factory_is_used_and_duplicate_ids_are_rejected",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_draft_registry::test_save_does_not_require_or_change_the_active_selection",
+        "outcome": "passed",
+        "message": ""
+      },
+      {
+        "test": "tests.clinic.test_audit_live_draft_picker_browser::test_named_live_drafts_survive_reload_and_keep_originals",
+        "outcome": "passed",
+        "message": ""
+      }
+    ]
+  },
+  "artifacts": {
+    "runtime_log_sha256": "b323384ed6753315769a8841172b02b85ef90798da1340b8ce9b7445b8e6491d",
+    "junit_sha256": "333588e2224a7724e6bb1083532e7c8cc3e58a3b2984066eebbd753e086232f3"
+  },
+  "started_utc": "2026-12-06T17:55:27.349515+00:00",
+  "finished_utc": "2026-12-06T17:55:47.323691+00:00",
+  "scope": "BT-LIVE-004 only, as far as the listed pytest nodes exercise it."
+}

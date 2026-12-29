@@ -6,7 +6,8 @@
  * the editing surfaces are the existing modules:
  *   - Befehle:   createVoiceCommandsComponent (voice-commands-ui.js)
  *   - Vorlagen:  templatesComponent (templates-ui.js; versions, marker, preview)
- *   - Bausteine: no server resource exists yet, the kind shows the open part.
+ *   - Bausteine: createTextBlocksComponent (text-blocks-ui.js); list from
+ *                /resources/text-blocks (personal/pool/global, insert in editor)
  * Requests go through the injected api-client.js client, colours through
  * tokens.js. Nothing is written to browser storage. Foreign resources are never
  * loaded: without a current user nothing is requested, a 401/403 answer shows
@@ -23,13 +24,14 @@
 
 import { adminListComponents, useAdminFormDialog, useAdminListSearch } from './admin-list.js';
 import { createVoiceCommandsComponent } from './voice-commands-ui.js';
+import { createTextBlocksComponent } from './text-blocks-ui.js';
 import { templatesComponent } from './templates-ui.js';
 
 export const COMMANDS_TEMPLATES_VERSION = 1;
 
 export const KINDS = Object.freeze([
     Object.freeze({ id: 'commands', label: 'Befehle', path: '/resources/commands' }),
-    Object.freeze({ id: 'blocks', label: 'Bausteine', path: null }),
+    Object.freeze({ id: 'blocks', label: 'Bausteine', path: '/resources/text-blocks' }),
     Object.freeze({ id: 'templates', label: 'Vorlagen', path: '/templates' }),
 ]);
 
@@ -44,9 +46,9 @@ export const TEXT = Object.freeze({
     failed: 'Dieser Bereich konnte nicht geladen werden.',
     empty: Object.freeze({
         commands: 'Noch keine Sprachbefehle vorhanden.',
+        blocks: 'Noch keine Textbausteine vorhanden.',
         templates: 'Keine Vorlagen vorhanden.',
     }),
-    blocksOpen: 'Textbausteine sind noch nicht verfügbar.',
 });
 
 /** Documented hook for the shared correction-editor toolbar (UI-ED-18). */
@@ -69,10 +71,16 @@ export function createCommandsTemplatesController(deps) {
     const client = deps.client;
     const state = (deps.makeState || ((o) => o))({
         kind: KINDS[0].id, userId: null, epoch: 0, denied: true, status: 'idle', message: '',
-        commands: [], selectedId: null,
+        commands: [], blocks: [], selectedId: null,
     });
     let disposed = false;
     let loadVersion = 0;
+
+    function clearLists() {
+        state.commands = [];
+        state.blocks = [];
+        state.selectedId = null;
+    }
 
     function setUser(user) {
         if (disposed) return;
@@ -82,8 +90,7 @@ export function createCommandsTemplatesController(deps) {
         state.denied = id === null;
         state.kind = KINDS[0].id;
         state.status = 'idle';
-        state.commands = [];
-        state.selectedId = null;
+        clearLists();
         state.message = '';
         state.epoch += 1;
         client.switchContext({ accountId: id, dictationId: null });
@@ -94,11 +101,6 @@ export function createCommandsTemplatesController(deps) {
         const kind = kindOf(state.kind);
         const epoch = state.epoch;
         const version = ++loadVersion;
-        if (!kind.path) {
-            state.status = 'unavailable';
-            state.message = TEXT.blocksOpen;
-            return { outcome: 'unavailable' };
-        }
         state.status = 'loading';
         state.message = TEXT.loading;
         const res = await client.request(kind.path);
@@ -106,14 +108,13 @@ export function createCommandsTemplatesController(deps) {
         if (res.outcome === 'ok') {
             const items = (res.data && res.data.items) || [];
             state.commands = kind.id === 'commands' ? items : [];
-            if (!state.commands.some((item) => item.id === state.selectedId)) state.selectedId = null;
+            state.blocks = kind.id === 'blocks' ? items : [];
+            const selectedPool = kind.id === 'commands' ? state.commands : state.blocks;
+            if (!selectedPool.some((item) => item.id === state.selectedId)) state.selectedId = null;
             state.status = items.length ? 'ready' : 'empty';
             state.message = items.length ? '' : TEXT.empty[kind.id];
         } else {
-            if (res.outcome === 'permission') {
-                state.commands = [];
-                state.selectedId = null;
-            }
+            if (res.outcome === 'permission') clearLists();
             state.status = res.outcome === 'permission' ? 'forbidden' : 'error';
             state.message = state.status === 'forbidden' ? TEXT.forbidden : TEXT.failed;
         }
@@ -124,8 +125,7 @@ export function createCommandsTemplatesController(deps) {
         if (disposed || state.denied || !kindOf(id)) return false;
         state.kind = id;
         state.status = 'idle';
-        state.commands = [];
-        state.selectedId = null;
+        clearLists();
         state.message = '';
         state.epoch += 1;
         return true;
@@ -171,6 +171,7 @@ export const COMMANDS_TEMPLATES_TEMPLATE = `
         ${TEXT.reload}
       </button>
       <button v-if="showChild && state.kind === 'commands'" type="button" class="btn btn--primary" aria-haspopup="dialog" aria-controls="cct-command-editor" @click="openCommandEditor">Befehl anlegen</button>
+      <button v-if="showChild && state.kind === 'blocks'" type="button" class="btn btn--primary" aria-haspopup="dialog" aria-controls="cct-block-editor" @click="openBlockEditor">Baustein anlegen</button>
       <button v-if="showChild && state.kind === 'templates' && child?.form.ready" type="button" class="btn btn--primary" aria-haspopup="dialog" @click="child.openUpload()">Vorlage hochladen</button>
     </template>
   </admin-page-header>
@@ -187,7 +188,6 @@ export const COMMANDS_TEMPLATES_TEMPLATE = `
         :state="state.status === 'forbidden' ? 'denied' : 'error'" :text="state.message" data-testid="state-message">
         <button type="button" class="btn btn--ghost" v-if="state.status === 'error'" data-testid="retry" @click="reload">${TEXT.retry}</button>
       </admin-list-state>
-      <p v-else-if="state.status === 'unavailable'" role="status" data-testid="state-message" class="note warning">{{ state.message }}</p>
       <section v-if="showChild && state.kind === 'commands'" class="command-catalog cadm-card cadm-card--zones" aria-labelledby="cct-overview">
         <header class="cadm-card__head">
           <h2 id="cct-overview" class="cadm-card__title">Gespeicherte Befehle</h2>
@@ -219,6 +219,33 @@ export const COMMANDS_TEMPLATES_TEMPLATE = `
         </div>
         <footer v-if="state.commands.length" class="cadm-card__foot"><p role="status" class="hint">{{ commands.length }} von {{ state.commands.length }} Befehlen</p></footer>
       </section>
+      <section v-if="showChild && state.kind === 'blocks'" class="block-catalog cadm-card cadm-card--zones" aria-labelledby="cct-blocks" data-testid="block-catalog">
+        <header class="cadm-card__head">
+          <h2 id="cct-blocks" class="cadm-card__title">Gespeicherte Textbausteine</h2>
+          <div class="cadm-list-filters">
+            <label for="cct-block-search" class="field search">Bausteine suchen<input id="cct-block-search" type="search" v-model="query"></label>
+            <button v-if="query && blocks.length" type="button" class="btn btn--ghost" @click="query = ''">Filter zurücksetzen</button>
+          </div>
+        </header>
+        <div class="cadm-card__body cadm-card__body--flush">
+          <admin-list-state v-if="!state.blocks.length" state="empty" icon="empty" title="Noch keine Textbausteine" :text="state.message"></admin-list-state>
+          <admin-list-state v-else-if="!blocks.length" state="no-results" icon="no-match" title="Keine Treffer" text="Keine Bausteine für diese Suche.">
+            <button type="button" class="btn btn--ghost" @click="query = ''">Filter zurücksetzen</button>
+          </admin-list-state>
+          <div v-else class="table-wrap">
+            <table class="cadm-list-table" aria-labelledby="cct-blocks">
+              <thead><tr><th scope="col">Titel</th><th scope="col">Geltung</th></tr></thead>
+              <tbody>
+                <tr v-for="item in blocks" :key="item.id">
+                  <th scope="row">{{ item.title }}</th>
+                  <td>{{ scopeLabel(item.scope) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <footer v-if="state.blocks.length" class="cadm-card__foot"><p role="status" class="hint">{{ blocks.length }} von {{ state.blocks.length }} Bausteinen</p></footer>
+      </section>
       <dialog id="cct-command-editor" ref="commandDialog" class="clinic-dialog clinic-dialog--wide command-editor" aria-labelledby="cct-command-title" @cancel.prevent="cancelCommand()">
         <header class="clinic-dialog__head"><div class="clinic-dialog__titles"><h2 id="cct-command-title" class="clinic-dialog__title">Befehl anlegen</h2></div></header>
         <div class="clinic-dialog__body">
@@ -226,6 +253,15 @@ export const COMMANDS_TEMPLATES_TEMPLATE = `
         </div>
         <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
           <button type="button" class="button" @click="cancelCommand()">Abbrechen</button>
+        </div></footer>
+      </dialog>
+      <dialog id="cct-block-editor" ref="blockDialog" class="clinic-dialog clinic-dialog--wide block-editor" aria-labelledby="cct-block-title" @cancel.prevent="cancelBlock()">
+        <header class="clinic-dialog__head"><div class="clinic-dialog__titles"><h2 id="cct-block-title" class="clinic-dialog__title">Baustein anlegen</h2></div></header>
+        <div class="clinic-dialog__body">
+          <component v-if="blockOpen && visited.blocks" :is="components.blocks" :client="client" @saved="onBlockSaved"></component>
+        </div>
+        <footer class="clinic-dialog__foot"><div class="clinic-dialog__actions">
+          <button type="button" class="button" @click="cancelBlock()">Abbrechen</button>
         </div></footer>
       </dialog>
       <div v-if="visited.templates" v-show="showChild && state.kind === 'templates'" class="panel cadm-list-panel" data-bare>
@@ -254,13 +290,16 @@ export const CommandsTemplatesView = {
         });
         const components = {
             commands: Vue.markRaw(createVoiceCommandsComponent(Vue)),
+            blocks: Vue.markRaw(createTextBlocksComponent(Vue)),
             templates: Vue.markRaw(templatesComponent(Vue, { client: props.client, listQuery: '?scope=management' })),
         };
-        const visited = Vue.reactive({ commands: false, templates: false });
+        const visited = Vue.reactive({ commands: false, blocks: false, templates: false });
         const commandOpen = Vue.ref(false);
+        const blockOpen = Vue.ref(false);
         const child = Vue.ref(null);
         const { query, matches } = useAdminListSearch(Vue);
         const commands = Vue.computed(() => ctrl.state.commands.filter((item) => matches(item.trigger_phrase, item.description)));
+        const blocks = Vue.computed(() => ctrl.state.blocks.filter((item) => matches(item.title, item.scope)));
         const showChild = Vue.computed(() => !ctrl.state.denied && (ctrl.state.status === 'ready' || ctrl.state.status === 'empty'));
         const scope = Vue.computed(() => ctrl.scope());
         Vue.watch(showChild, (ready) => {
@@ -268,13 +307,21 @@ export const CommandsTemplatesView = {
             else if (ctrl.state.status === 'forbidden') visited[ctrl.state.kind] = false;
         });
         const { dialog: commandDialog, cancel: cancelCommand } = useAdminFormDialog(Vue, () => commandOpen.value, () => { commandOpen.value = false; });
+        const { dialog: blockDialog, cancel: cancelBlock } = useAdminFormDialog(Vue, () => blockOpen.value, () => { blockOpen.value = false; });
         function openCommandEditor() { commandOpen.value = true; }
+        function openBlockEditor() { blockOpen.value = true; }
         function onCommandSaved() {
             commandOpen.value = false;
             return reload();
         }
+        function onBlockSaved() {
+            blockOpen.value = false;
+            return reload();
+        }
         const actionLabels = { app_command: 'Programm bedienen', insert_text: 'Text einfügen', macro: 'Aktionsfolge' };
         const actionLabel = (type) => actionLabels[type] || 'Weitere Aktion';
+        const scopeLabels = { personal: 'Persönlich', pool: 'Autorenpool', global: 'Global' };
+        const scopeLabel = (value) => scopeLabels[value] || value || '—';
         async function reload() {
             const result = await ctrl.load();
             if (result.outcome === 'ok' && ctrl.state.kind === 'templates') await child.value?.reload();
@@ -283,6 +330,7 @@ export const CommandsTemplatesView = {
         const choose = (id) => { if (ctrl.select(id)) ctrl.load(); };
         Vue.watch(() => userIdOf(props.currentUser), () => {
             visited.commands = false;
+            visited.blocks = false;
             visited.templates = false;
             query.value = '';
             ctrl.setUser(props.currentUser);
@@ -299,9 +347,10 @@ export const CommandsTemplatesView = {
             if (tab) tab.focus();
         }
         return {
-            state: ctrl.state, kinds: KINDS, choose, reload, onKey, actionLabel, showChild,
-            commands, query, visited, components, commandOpen, commandDialog, cancelCommand, child, scope,
-            openCommandEditor, onCommandSaved,
+            state: ctrl.state, kinds: KINDS, choose, reload, onKey, actionLabel, scopeLabel, showChild,
+            commands, blocks, query, visited, components, commandOpen, commandDialog, cancelCommand,
+            blockOpen, blockDialog, cancelBlock, child, scope,
+            openCommandEditor, onCommandSaved, openBlockEditor, onBlockSaved,
         };
     },
 };
