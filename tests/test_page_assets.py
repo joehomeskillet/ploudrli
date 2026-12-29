@@ -116,18 +116,13 @@ def test_compiled_stylesheet_has_the_template_classes():
         assert cls in css, cls
 
 
-def test_the_transcription_error_card_takes_its_colours_from_the_notice_level():
-    """One level (danger) for every cause of an error; no colour per error
-    type. A transcription canceled in the processing queue is no error: where
-    the stored card is read it gets the level info, the only other level."""
-    card = open(os.path.join(ROOT, "templates", "components", "detail", "_transcription-error.html"),
-                encoding="utf-8").read()
-    assert """:class="'notice--' + (processedTranscription.error.level || 'danger')\"""" in card
-    assert "error.type" not in card
+def test_canceled_transcription_is_info_not_a_coloured_error():
+    """A transcription canceled in the processing queue is no error: the
+    stored outcome gets level info. Speakr's `_transcription-error.html`
+    card is gone (Ballast 2); notice level tokens remain in primitives."""
     app = open(os.path.join(ROOT, "static", "js", "app.modular.js"), encoding="utf-8").read()
     assert re.findall(r"\blevel: '(\w+)'", app) == ["info"]
     assert "if (data.y === 'canceled')" in app
-    assert not re.search(r"(bg|text|border)-(red|amber|orange|yellow|blue|purple|pink|indigo|gray)-[0-9]", card)
     css = open(os.path.join(ROOT, "static", "css", "primitives.css"), encoding="utf-8").read()
     for level in ("danger", "warn", "info", "success"):
         assert f".notice--{level}" in css
