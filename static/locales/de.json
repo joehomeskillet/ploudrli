@@ -2352,5 +2352,60 @@
     "videoSkip": "10 Sekunden zurück oder vor",
     "videoVolume": "Lauter oder leiser",
     "videoLeave": "Vollbild verlassen"
+  },
+  "clinic": {
+    "vocabulary": {
+      "title": "Wortschatzeinträge",
+      "scope": "Aktueller Bereich",
+      "scopeUser": "Persönlich",
+      "ownList": "Eigene Liste",
+      "scopePool": "Autorenpool",
+      "pool": "Autorenpool wählen",
+      "search": "Suchen",
+      "query": "Suchbegriff",
+      "mode": "Suchmodus",
+      "contains": "Enthält",
+      "prefix": "Beginnt mit",
+      "suffix": "Endet mit",
+      "exact": "Genau gleich",
+      "active": "Aktiv",
+      "suppressed": "Ausgeblendet",
+      "asrSuppressionDetail": "Die Spracherkennung kann ausgeblendete Wörter weiterhin erkennen.",
+      "all": "Alle",
+      "unknown": "Unbekannt",
+      "loading": "Wortschatz wird geladen …",
+      "filter": "Status",
+      "written": "Schreibweise",
+      "spoken": "Gesprochen",
+      "suppress": "Ausblenden",
+      "reactivate": "Wieder anzeigen",
+      "addSelection": "Markierten Text hinzufügen",
+      "propose": "Für den Autorenpool vorschlagen",
+      "proposeSuppression": "Zum Ausblenden vorschlagen",
+      "proposed": "Vorschlag zur Prüfung eingereicht.",
+      "entryWriteDenied": "Sie dürfen diese Wortliste nicht bearbeiten.",
+      "noSelection": "Kein gültiger Text markiert.",
+      "import": "Wortliste importieren",
+      "importLabel": "Wortliste (Text)",
+      "export": "Wortliste exportieren",
+      "exportEffective": "Aktive Wörter exportieren",
+      "exported": "Exportierte Wortliste",
+      "empty": "Keine Einträge",
+      "reload": "Aktualisieren",
+      "retry": "Erneut versuchen",
+      "stale": "Der Eintrag hat sich geändert. Laden Sie die Liste neu."
+    },
+    "workflow": {
+      "action": {
+        "release": "Endgültig freigeben"
+      },
+      "group": {
+        "correction": "Korrektur",
+        "acceptance": "Abnahme",
+        "release": "Freigabe",
+        "archive": "Archiv",
+        "delete_request": "Löschantrag"
+      }
+    }
   }
 }

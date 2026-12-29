@@ -2352,5 +2352,60 @@
     "videoSkip": "Back or forward 10 seconds",
     "videoVolume": "Volume up or down",
     "videoLeave": "Leave full screen"
+  },
+  "clinic": {
+    "vocabulary": {
+      "title": "Vocabulary entries",
+      "scope": "Current scope",
+      "scopeUser": "Personal",
+      "ownList": "My list",
+      "scopePool": "Author pool",
+      "pool": "Choose author pool",
+      "search": "Search",
+      "query": "Search term",
+      "mode": "Search mode",
+      "contains": "Contains",
+      "prefix": "Starts with",
+      "suffix": "Ends with",
+      "exact": "Exact match",
+      "active": "Active",
+      "suppressed": "Hidden",
+      "asrSuppressionDetail": "Speech recognition may still recognise hidden words.",
+      "all": "All",
+      "unknown": "Unknown",
+      "loading": "Loading vocabulary …",
+      "filter": "Status",
+      "written": "Spelling",
+      "spoken": "Spoken",
+      "suppress": "Hide",
+      "reactivate": "Show again",
+      "addSelection": "Add selected text",
+      "propose": "Propose for the author pool",
+      "proposeSuppression": "Propose hiding",
+      "proposed": "Proposal submitted for review.",
+      "entryWriteDenied": "You may not edit this word list.",
+      "noSelection": "No valid text selected.",
+      "import": "Import word list",
+      "importLabel": "Word list (text)",
+      "export": "Export word list",
+      "exportEffective": "Export active words",
+      "exported": "Exported word list",
+      "empty": "No entries",
+      "reload": "Refresh",
+      "retry": "Try again",
+      "stale": "The entry has changed. Reload the list."
+    },
+    "workflow": {
+      "action": {
+        "release": "Final release"
+      },
+      "group": {
+        "correction": "Correction",
+        "acceptance": "Acceptance",
+        "release": "Release",
+        "archive": "Archive",
+        "delete_request": "Deletion request"
+      }
+    }
   }
 }

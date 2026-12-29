@@ -49,6 +49,8 @@ import { dispatchBinding, useKeyBindings } from './key-bindings-ui.js';
 import { createAcceptancePolicyEditor } from './acceptance-policy-ui.js';
 import { ACTIONS, createWorkflowActions } from './workflow-actions-ui.js';
 import { createContextBinding } from './context-bind-ui.js';
+// Shared with the correction view: a dictation switch waits until a pending lease release is answered.
+import { scopedClient } from './compose-correction.js';
 
 
 // clinic-v8.css states heading, button and form-control styles with zero-specificity element selectors; the Tailwind
@@ -131,6 +133,8 @@ export const TEXT = Object.freeze({
     keys: 'Die Wiedergabe und der Prüftext sind per Tastatur erreichbar.',
 });
 
+export { scopedClient };
+
 /** P07 button labels; the workflow module keeps its own wording for the worklist. */
 export const ACTION_LABELS = Object.freeze({
     accept: 'Freigeben',
@@ -158,18 +162,6 @@ const PLAIN_VUE = Object.freeze({ ref: plainRef, shallowRef: plainRef, computed:
 const isNode = (n) => n !== null && typeof n === 'object';
 const str = (v) => (v === undefined || v === null || v === '' ? null : String(v));
 const fail = (code, message) => ({ ok: false, code, message });
-
-/** Client handed to children. A plain unmount must not clear the context of the next dictation. */
-export function scopedClient(client) {
-    if (!client || typeof client.request !== 'function') throw new Error('client is required');
-    return {
-        request: (path, options) => client.request(path, options),
-        command: (body, options) => client.command(body, options),
-        switchContext(next) {
-            if (next && next.dictationId !== null && next.dictationId !== undefined) client.switchContext(next);
-        },
-    };
-}
 
 /** Maps the review state response to the shape createWorkflowActions().load expects. */
 export function toWorkflowRow(dictationId, data) {

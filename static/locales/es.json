@@ -2352,5 +2352,60 @@
     "videoSkip": "Retroceder o avanzar 10 segundos",
     "videoVolume": "Subir o bajar el volumen",
     "videoLeave": "Salir de la pantalla completa"
+  },
+  "clinic": {
+    "vocabulary": {
+      "title": "Entradas de vocabulario",
+      "scope": "Ámbito actual",
+      "scopeUser": "Personal",
+      "ownList": "Mi lista",
+      "scopePool": "Grupo de autores",
+      "pool": "Elegir grupo de autores",
+      "search": "Buscar",
+      "query": "Término de búsqueda",
+      "mode": "Modo de búsqueda",
+      "contains": "Contiene",
+      "prefix": "Empieza por",
+      "suffix": "Termina en",
+      "exact": "Coincidencia exacta",
+      "active": "Activo",
+      "suppressed": "Oculto",
+      "asrSuppressionDetail": "El reconocimiento de voz puede seguir reconociendo las palabras ocultas.",
+      "all": "Todos",
+      "unknown": "Desconocido",
+      "loading": "Cargando vocabulario …",
+      "filter": "Estado",
+      "written": "Grafía",
+      "spoken": "Pronunciado",
+      "suppress": "Ocultar",
+      "reactivate": "Mostrar de nuevo",
+      "addSelection": "Añadir texto seleccionado",
+      "propose": "Proponer para el grupo de autores",
+      "proposeSuppression": "Proponer ocultar",
+      "proposed": "Propuesta enviada para revisión.",
+      "entryWriteDenied": "No puede editar esta lista de palabras.",
+      "noSelection": "No hay texto válido seleccionado.",
+      "import": "Importar lista de palabras",
+      "importLabel": "Lista de palabras (texto)",
+      "export": "Exportar lista de palabras",
+      "exportEffective": "Exportar palabras activas",
+      "exported": "Lista de palabras exportada",
+      "empty": "No hay entradas",
+      "reload": "Actualizar",
+      "retry": "Reintentar",
+      "stale": "La entrada ha cambiado. Vuelva a cargar la lista."
+    },
+    "workflow": {
+      "action": {
+        "release": "Aprobación final"
+      },
+      "group": {
+        "correction": "Corrección",
+        "acceptance": "Aceptación",
+        "release": "Aprobación",
+        "archive": "Archivo",
+        "delete_request": "Solicitud de eliminación"
+      }
+    }
   }
 }
