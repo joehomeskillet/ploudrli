@@ -21,7 +21,7 @@ import { useBulkSelection } from './modules/composables/bulk-selection.js';
 import { useBulkOperations } from './modules/composables/bulk-operations.js';
 import { useFolders } from './modules/composables/folders.js';
 import { usePhoneLayout } from './modules/composables/phone-layout.js';
-import { useAppShortcuts } from './modules/composables/shortcuts.js';
+import { canOpenClinicNewRecording, useAppShortcuts } from './modules/composables/shortcuts.js';
 
 // Import utilities
 import { placeToasts, showToast } from './modules/utils/toast.js';
@@ -3221,6 +3221,27 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
             // end V8 Verwaltung views (v8-114)
             const uiComposable = useUI(state, utils, processedTranscription);
+            const canStartClinicNewRecording = () => {
+                if (!clinicWorklist) return false;
+                return canOpenClinicNewRecording({
+                    currentView: currentView.value,
+                    role: clinicWorklist.user?.role,
+                    recorderOnly: recorderOnly.value,
+                    caseView: Boolean(appRootElement?.dataset?.clinicCaseView),
+                    recorderTake: clinicRecorderTake.value,
+                    recorderBusy: clinicRecorderBusy.value,
+                    interrupted: clinicInterrupted.value,
+                    recoveryBusy: clinicRecoveryBusy.value,
+                });
+            };
+            const openClinicNewRecording = () => {
+                if (!canStartClinicNewRecording()) return;
+                if (recorderOnly.value) {
+                    openRecorderOnly();
+                    return;
+                }
+                goClinicView('clinic-recording');
+            };
             const modalsComposable = useModals(state, utils);
             const pwaComposable = usePWA(state, utils);
             const notificationsComposable = useNotifications(state, utils);
@@ -4814,7 +4835,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                     const params = new URLSearchParams(window.location.search);
                     if (params.get('upload') === '1') {
                         wantUploadDeepLink = true;
-                        uploadDeepLinkPending.value = true;
                         params.delete('upload');
                         const qs = params.toString();
                         const newUrl = window.location.pathname + (qs ? '?' + qs : '') + window.location.hash;
@@ -4940,7 +4960,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 }
                 if (wantUploadDeepLink) {
                     await nextTick();
-                    uiComposable.switchToUploadView();
+                    openClinicNewRecording();
                 } else if (!clinicMode && deepLinkRecordingId) { // v8-148: upstream detail is absent.
                     // Honour the /recordings/<id> deep link now that data is loaded.
                     await recordingsComposable.selectRecordingById(deepLinkRecordingId);
@@ -5305,7 +5325,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                 toggleInbox: recordingsComposable.toggleInbox,
                 toggleArchive: recordingsComposable.toggleArchive,
                 confirmDelete: modalsComposable.confirmDelete,
-                switchToUploadView: uiComposable.switchToUploadView,
+                canStartNewRecording: canStartClinicNewRecording,
+                switchToUploadView: openClinicNewRecording,
                 toggleSidebar: uiComposable.toggleSidebar,
                 toggleAudioPlayback: uiComposable.toggleAudioPlayback,
                 skipAudio: phoneLayoutComposable.skipAudio,

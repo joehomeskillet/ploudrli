@@ -130,6 +130,36 @@ with httpx.Client(transport=httpx.MockTransport(speaches)) as upstream:
                 assert (stored.id, stored.body) == (head_id, "Erst Testwort dann Ende.")
                 assert ClinicTranscriptRevision.query.filter_by(dictation_id=dictation_id).count() == 2
 
+            # Locked dictation: fresh owner session without unlock grant gets no audio and no text.
+            state_resp = client.get(f"/api/clinic/v1/dictations/{dictation_id}/protection")
+            assert state_resp.status_code == 200
+            protect_resp = client.put(
+                f"/api/clinic/v1/dictations/{dictation_id}/protection",
+                headers=headers,
+                json={"version": state_resp.json["version"], "secret": "geheim12"},
+            )
+            assert protect_resp.status_code == 200 and protect_resp.json["protected"] is True
+
+            locked_client, locked_headers = login(owner_id)
+            speech.clear()
+            locked = locked_client.post(SPEAK, headers=locked_headers, json=body)
+            assert locked.status_code == 403 and locked.json and locked.json["code"] == "POLICY_DENIED"
+            assert b"RIFF" not in locked.data and "Testwort" not in locked.get_data(as_text=True)
+            locked_rev = locked_client.post(SPEAK, headers=locked_headers, json=revision_body)
+            assert locked_rev.status_code == 403 and locked_rev.json and locked_rev.json["code"] == "POLICY_DENIED"
+            assert speech == []
+
+            unlock_resp = locked_client.post(
+                f"/api/clinic/v1/dictations/{dictation_id}/unlock",
+                headers=locked_headers,
+                json={"secret": "geheim12"},
+            )
+            assert unlock_resp.status_code == 200 and unlock_resp.json["unlocked"] is True
+            unlocked = locked_client.post(SPEAK, headers=locked_headers, json=body)
+            assert unlocked.status_code == 200 and unlocked.data == wav
+            assert speech == [{"model": MODEL, "input": "Testwort", "voice": "de_DE",
+                               "response_format": "wav"}]
+
             VOICES.pop()  # Leave a non-German voice installed.
             status = client.get(STATUS)
             speech.clear()

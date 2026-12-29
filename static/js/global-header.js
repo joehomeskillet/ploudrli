@@ -44,6 +44,19 @@ function waitForTranslations(timeoutMs) {
     return Promise.race([i18n.ready, new Promise(resolve => setTimeout(resolve, timeoutMs))]);
 }
 
+export function switchToNewRecording({ doc = document, win = window } = {}) {
+    const button = doc?.querySelector?.('[data-testid="nav-clinic-new"]');
+    if (!button || button.hidden || button.disabled || button.getAttribute?.('aria-disabled') === 'true') {
+        return false;
+    }
+    const style = win?.getComputedStyle ? win.getComputedStyle(button) : null;
+    if (style && (style.display === 'none' || style.visibility === 'hidden')) {
+        return false;
+    }
+    win.location.href = button.getAttribute?.('href') || '/#/neu';
+    return true;
+}
+
 async function mountGlobalHeader() {
     const el = document.getElementById('global-header');
     if (!el || el.dataset.mounted) return;
@@ -105,7 +118,7 @@ async function mountGlobalHeader() {
                 isDarkMode,
                 toggleDarkMode,
                 openShortcutsHelp,
-                switchToUploadView: () => openInMainApp('upload=1'),
+                switchToUploadView: () => switchToNewRecording(),
                 openColorSchemeModal: () => openInMainApp('open=appearance'),
                 // Installing the PWA is offered from the main app only.
                 showInstallButton: false,
@@ -131,8 +144,10 @@ async function mountGlobalHeader() {
     }
 }
 
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', mountGlobalHeader);
-} else {
-    mountGlobalHeader();
+if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', mountGlobalHeader);
+    } else {
+        mountGlobalHeader();
+    }
 }

@@ -42,13 +42,29 @@ export function spaceIsFree(doc, event) {
     return !target || target === doc.body || target === doc.documentElement || target === doc;
 }
 
+/** Matches the permission and availability rules of the "Neue Aufnahme" button. */
+export function canOpenClinicNewRecording({
+    currentView = null, role = 'author', recorderOnly = false, caseView = false,
+    recorderTake = false, recorderBusy = false, interrupted = false, recoveryBusy = false,
+} = {}) {
+    if (currentView === 'clinic-recording') return false;
+    if (recorderOnly) {
+        return currentView === 'clinic-recorder-home' && !caseView
+            && !recorderTake && !recorderBusy && !interrupted && !recoveryBusy;
+    }
+    if (currentView === 'clinic-worklist') {
+        return role !== 'typist';
+    }
+    return true;
+}
+
 export function useAppShortcuts(ctx) {
     const { ref, watch, nextTick } = Vue;
     const {
         t, currentView, selectedRecording, recordings, visibleRecordingIds, selectedTab, isSidebarCollapsed,
         showAdvancedFilters, selectionMode, queuePopupShown, queuePanelOpen, videoFullscreen,
         hasRecordingStats, processedTranscription, editingSummary, editingNotes, transcriptFind,
-        playbackRate, playbackSpeeds, canDeleteRecordings, menus,
+        playbackRate, playbackSpeeds, canDeleteRecordings, canStartNewRecording, menus,
         selectRecording, toggleHighlight, toggleInbox, toggleArchive, confirmDelete, switchToUploadView,
         toggleSidebar, toggleAudioPlayback, skipAudio, setPlaybackRate, copyTranscription, copySummary, copyNotes,
         toggleEditSummary, toggleEditNotes, toggleTranscriptionViewMode,
@@ -158,7 +174,9 @@ export function useAppShortcuts(ctx) {
     registry.add(globalBindings({ openHelp: openShortcutsHelp, home: showList }));
     registry.add([
         { keys: ['/'], scope: 'global', group: 'general', label: 'shortcuts.search', run: focusSearch },
-        { keys: ['n'], scope: 'global', group: 'general', label: 'shortcuts.newRecording', run: () => switchToUploadView() },
+        { keys: ['n'], scope: 'global', group: 'general', label: 'shortcuts.newRecording',
+            when: () => (typeof canStartNewRecording === 'function' ? !!canStartNewRecording() : true),
+            run: () => switchToUploadView() },
         { keys: ['q'], scope: 'global', group: 'general', label: 'shortcuts.toggleQueue',
             when: () => !!queuePopupShown.value, run: () => toggleQueuePanel() },
 

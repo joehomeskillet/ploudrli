@@ -320,7 +320,8 @@ class TestSectionIsolation:
         con.close()
         return db_path
 
-    def test_later_sections_still_run_after_a_failure(self, old_db, monkeypatch):
+    def test_later_sections_still_run_after_a_failure(self, old_db, monkeypatch, caplog):
+        import logging
         import src.init_db as init_db
 
         real_add = init_db.add_column_if_not_exists
@@ -333,8 +334,9 @@ class TestSectionIsolation:
         monkeypatch.setattr(init_db, "add_column_if_not_exists", poisoned)
 
         app = _fixture_app(old_db)
-        with app.app_context():
-            initialize_database(app)
+        with caplog.at_level(logging.ERROR):
+            with app.app_context():
+                initialize_database(app)
 
         con = sqlite3.connect(old_db)
         user_cols = [r[1] for r in con.execute('PRAGMA table_info("user")')]
@@ -357,6 +359,11 @@ class TestSectionIsolation:
         # The failure is recorded, named, and loud.
         assert "recording, tag, speaker and processing columns" in app.config["MIGRATION_FAILED"]
         assert "poisoned migration" in app.config["MIGRATION_FAILED"]
+        # Ploudrli issue tracker + patient data warning (no upstream Speakr issue link).
+        error_log = "\n".join(rec.getMessage() for rec in caplog.records if rec.levelno >= logging.ERROR)
+        assert "https://github.com/joehomeskillet/ploudrli/issues" in error_log
+        assert "murtaza-nasir/speakr/issues" not in error_log
+        assert "patientendaten" in error_log.lower() or "patient data" in error_log.lower()
 
     def test_a_failure_mid_session_does_not_poison_later_sections(self, old_db, monkeypatch):
         """A section failing with pending ORM writes must not damage the rest.
