@@ -28,10 +28,10 @@ export const ZONE = 'Europe/Zurich';
 
 // clinic-v8.css states heading, button and form-control styles with zero-specificity element selectors; the Tailwind
 // base layer, loaded after it, resets those. These strings restate them where this page needs them.
-const H1 = 'font-size: clamp(26px, 4vw, 30px); line-height: 1.2; font-weight: 700; letter-spacing: -.8px; margin: 0 0 9px';
-const H2 = 'font-size: 16px; line-height: 1.35; font-weight: 700; letter-spacing: -.2px; margin: 0 0 14px';
+const H1 = 'font-size: var(--ui-font-h1); line-height: 1.2; font-weight: var(--ui-weight-heading); letter-spacing: -.8px; margin: 0 0 9px';
+const H2 = 'font-size: 16px; line-height: 1.35; font-weight: var(--ui-weight-heading); letter-spacing: -.2px; margin: 0 0 14px';
 const FIELD = 'display: grid; gap: 6px; margin: 0 0 16px; min-width: 0';
-const LABEL = 'font-size: 12px; font-weight: 650';
+const LABEL = 'font-size: var(--ui-font-meta); font-weight: var(--ui-weight-semibold)';
 const TARGET = 'min-height: 48px; min-width: 48px';
 const INPUT = 'width: 100%; min-width: 0; max-width: 100%; min-height: 48px !important; padding: 10px 11px; border: 1px solid var(--v8-text-2); border-radius: 7px; background-color: var(--surface); color: var(--v8-text); font: inherit';
 
@@ -479,7 +479,7 @@ export const ArchiveView = {
       <div style="${FIELD}; flex: 1 1 150px; margin: 0"><label style="${LABEL}" for="cav-pool">{{ c.text.pool }}</label><select style="${INPUT}" id="cav-pool" v-model="c.filters.poolId" data-testid="filter-pool"><option value="">Alle Sekretariate</option><option v-for="o in c.choices.pools" :key="o.value" :value="o.value">{{ o.label }}</option></select></div>
       <p id="cav-month-hint" class="hint">Ohne Monat sehen Sie alle Monate. Die Auswahl stammt aus den geladenen Archivaufnahmen.</p>
       <div class="actions text-sm">
-        <button type="submit" class="button" style="background: var(--ink); border-color: var(--ink); color: var(--v8-on-ink)">{{ c.text.apply }}</button>
+        <button type="submit" class="button accent">{{ c.text.apply }}</button>
         <button type="button" class="button" @click="c.resetFilters()">{{ c.text.reset }}</button>
       </div>
     </form>

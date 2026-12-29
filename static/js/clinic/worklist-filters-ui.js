@@ -484,7 +484,7 @@ export const WorklistFiltersPanel = {
       </select>
     </label>
     <div class="record-filter-field">
-      <button type="button" class="record-select" data-testid="filter-toggle" aria-controls="wf-editor"
+      <button type="button" class="record-select record-more-filters-btn" data-testid="filter-toggle" aria-controls="wf-editor"
               :aria-expanded="open ? 'true' : 'false'" @click="toggleEditor">
         <i data-clinic-icon="filter" aria-hidden="true"></i> {{ labels.filter }}
         <span v-if="activeCount" class="num-circle" data-testid="filter-count"><span class="cl-sr-only">{{ labels.activeCount }}: </span>{{ activeCount }}</span>

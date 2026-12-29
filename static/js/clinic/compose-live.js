@@ -47,8 +47,8 @@ export const PHASES = Object.freeze([
 
 // clinic-v8.css states heading, button and form-control styles with zero-specificity element selectors; the Tailwind
 // base layer, loaded after it, resets those. These strings restate them where this page needs them.
-const H1 = 'font-size: clamp(26px, 4vw, 30px); line-height: 1.2; font-weight: 700; letter-spacing: -.8px; margin: 0 0 9px';
-const H2 = 'font-size: 16px; line-height: 1.35; font-weight: 700; letter-spacing: -.2px; margin: 0 0 14px';
+const H1 = 'font-size: var(--ui-font-h1); line-height: 1.2; font-weight: var(--ui-weight-heading); letter-spacing: -.8px; margin: 0 0 9px';
+const H2 = 'font-size: 16px; line-height: 1.35; font-weight: var(--ui-weight-heading); letter-spacing: -.2px; margin: 0 0 14px';
 
 export const TEXT = Object.freeze({
     title: 'Live-Diktat',

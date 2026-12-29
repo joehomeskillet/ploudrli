@@ -67,7 +67,7 @@ body {
 
 .clinic-error__figure {
   font-size: clamp(4.5rem, 18vw, 7rem);
-  font-weight: 750;
+  font-weight: var(--ui-weight-heading);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.045em;
   line-height: 0.95;
@@ -132,7 +132,7 @@ body {
   border-radius: var(--ui-radius-sm);
   background: var(--error-action);
   color: var(--error-on-action);
-  font-weight: 650;
+  font-weight: var(--ui-weight-semibold);
   text-align: center;
   text-decoration: none;
 }

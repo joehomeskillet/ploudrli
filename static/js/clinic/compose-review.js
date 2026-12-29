@@ -53,11 +53,10 @@ import { createContextBinding } from './context-bind-ui.js';
 
 // clinic-v8.css states heading, button and form-control styles with zero-specificity element selectors; the Tailwind
 // base layer, loaded after it, resets those. These strings restate them where this page needs them.
-const H1 = 'font-size: clamp(26px, 4vw, 30px); line-height: 1.2; font-weight: 700; letter-spacing: -.8px; margin: 0 0 9px';
-const H2 = 'font-size: 16px; line-height: 1.35; font-weight: 700; letter-spacing: -.2px; margin: 0 0 14px';
-const H3 = 'font-size: 14px; line-height: 1.35; font-weight: 700; margin: 0 0 10px';
+const H2 = 'font-size: 16px; line-height: 1.35; font-weight: var(--ui-weight-heading); letter-spacing: -.2px; margin: 0 0 14px';
+const H3 = 'font-size: 14px; line-height: 1.35; font-weight: var(--ui-weight-heading); margin: 0 0 10px';
 const FIELD = 'display: grid; gap: 6px; margin: 0 0 16px; min-width: 0';
-const LABEL = 'font-size: 12px; font-weight: 650';
+const LABEL = 'font-size: var(--ui-font-meta); font-weight: var(--ui-weight-semibold)';
 const TEXTAREA = 'width: 100%; min-height: 100px; padding: 10px 11px; border: 1px solid var(--line); border-radius: 7px; background-color: var(--surface); color: var(--v8-text); font: inherit; line-height: 1.65';
 
 export const TEXT = Object.freeze({
@@ -752,7 +751,7 @@ const ReviewBody = {
          @keydown.capture="onViewKeydown">
   <nav class="breadcrumb" aria-label="Pfad"><span>Ploudrli</span><i data-clinic-icon="breadcrumb" aria-hidden="true"></i><span>Arbeitsliste</span></nav>
   <div class="pagehead">
-    <h1 id="crv-title" style="${H1}">{{ TEXT.title }}</h1>
+    <h1 id="crv-title">{{ TEXT.title }}</h1>
     <div class="head-actions">
       <button type="button" class="button" :style="FOCUS" data-testid="correct" @click="c.correct()">{{ TEXT.correct }}</button>
       <button type="button" class="button quiet" :style="FOCUS" data-testid="close" @click="c.close()">{{ TEXT.close }}</button>

@@ -1434,8 +1434,11 @@ const LOCAL_CSS = `
 .v8-ui .editor-page :is(.subline,.document-id,.document-context dt,.word-sync-info,.font-size,.template-meta,.editor-status){color:var(--v8-text-2)}
 .v8-ui .editor-page .correction-vocabulary{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ui-space-2);padding:var(--ui-space-2) var(--ui-space-3);color:var(--v8-text)}
 .v8-ui .editor-page .correction-vocabulary .button{min-height:var(--ui-touch-min)}
-.v8-ui .editor-page :is(.context-tools,.player-controls,.word-sync-controls) .icon-button:not(:hover):not([aria-pressed=true]):not([aria-expanded=true]){background:var(--surface);border-color:var(--line)}
-.v8-ui .editor-page :is(.context-tools,.player-controls,.word-sync-controls) .icon-button:is(:hover,[aria-expanded=true]):not([aria-pressed=true]){background:var(--v8-s2);border-color:var(--line)}
+.v8-ui .editor-page :is(.context-tools,.player-controls,.word-sync-controls) .icon-button:not([aria-pressed=true],[aria-expanded=true]){background:var(--surface);border-color:var(--line)}
+.v8-ui .editor-page :is(.context-tools,.player-controls,.word-sync-controls) .icon-button:is(:active,[aria-expanded=true]):not(:disabled,[aria-pressed=true]){background:var(--v8-s2);border-color:var(--line)}
+@media (hover:hover){
+.v8-ui .editor-page :is(.context-tools,.player-controls,.word-sync-controls) .icon-button:hover:not(:disabled,[aria-pressed=true]){background:var(--v8-s1)}
+}
 .v8-ui .editor-page .context-tools{flex-wrap:wrap;justify-content:flex-end;gap:var(--ui-space-2)}
 .v8-ui .editor-page .context-tools .icon-button{width:auto;padding-inline:var(--ui-space-3);gap:var(--ui-space-2);font-size:var(--ui-font-control);font-weight:var(--ui-weight-semibold);color:var(--v8-text);white-space:nowrap}
 .v8-ui .editor-page .compact-player select{appearance:auto}
@@ -1459,19 +1462,16 @@ const LOCAL_CSS = `
 .v8-ui .editor-page .document-passage{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;text-align:start;color:var(--v8-text);border-color:var(--line)}
 .v8-ui .editor-page .alignment-panel .panel-header{flex-wrap:wrap}
 .v8-ui .editor-page .alignment-panel .panel-header>button{white-space:nowrap}
-.v8-ui #ccv-title:focus-visible{outline:2px solid var(--v8-text);outline-offset:2px}
+.v8-ui #ccv-title:focus-visible{outline:var(--ui-focus-width) solid var(--v8-text);outline-offset:var(--ui-focus-offset)}
 .v8-ui .editor-page .review-hits button:focus-visible{outline:2px solid var(--brand-accent);outline-offset:2px}
 .v8-ui .editor-page .review-hits button[aria-disabled=true]{cursor:default}
 .v8-ui .editor-page .editor-status{flex-wrap:wrap}
 .v8-ui .editor-page .session-files{padding-inline:var(--ui-space-4);margin-bottom:var(--ui-space-2)}
-.v8-ui .editor-page .session-files summary{display:flex;align-items:center;gap:var(--ui-space-2);cursor:pointer;font-weight:600}
-.v8-ui .editor-page .session-files summary::before{content:'▸'}
-.v8-ui .editor-page .session-files[open] summary::before{content:'▾'}
 .v8-ui .editor-page .session-file-actions{display:flex;flex-wrap:wrap;gap:var(--ui-space-2);margin-block:var(--ui-space-2)}
 .v8-ui .editor-page .session-files :is(summary,button){min-height:var(--ui-touch-min)}
 .v8-ui .editor-page .session-files button{max-width:100%;padding:var(--ui-space-2) var(--ui-space-3);white-space:normal;text-align:start}
 .v8-ui .editor-page .session-files .template-meta{margin:0 0 var(--ui-space-2)}
-.v8-ui .editor-page .session-files :is(summary,button):focus-visible{outline:var(--focus-outline);outline-offset:var(--focus-offset)}
+.v8-ui .editor-page .session-files :is(summary,button):focus-visible{outline:var(--ui-focus-width) solid var(--border-focus);outline-offset:var(--ui-focus-offset)}
 .v8-ui .editor-page .editor-status>[role=status]{flex:1 1 220px;min-width:0}
 .v8-ui .editor-page .editor-status-right{flex-wrap:wrap;white-space:normal;min-width:0}
 .v8-ui .editor-page .editor-workspace[data-dirty=true] .editor-status>[role=status]{color:var(--v8-text);font-weight:650}
@@ -1493,8 +1493,8 @@ const LOCAL_CSS = `
 .v8-ui .editor-page .context-drawer:not([data-open]){transform:translateX(calc(100% + var(--ui-space-10)));pointer-events:none;box-shadow:none}
 .v8-ui .editor-page .context-drawer .dialoghead{display:flex;align-items:center;justify-content:space-between;gap:var(--ui-space-3)}
 .v8-ui .editor-page .context-drawer :is(h2,h3){text-wrap:balance}
-.v8-ui .editor-page .context-drawer h2{font-size:var(--ui-font-body);font-weight:700;letter-spacing:-.2px;color:var(--v8-text);margin:0}
-.v8-ui .editor-page .context-drawer h3{font-size:13px;font-weight:700;color:var(--v8-text);margin:0 0 6px}
+.v8-ui .editor-page .context-drawer h2{font-size:var(--ui-font-body);font-weight:var(--ui-weight-heading);letter-spacing:-.2px;color:var(--v8-text);margin:0}
+.v8-ui .editor-page .context-drawer h3{font-size:var(--ui-font-meta);font-weight:var(--ui-weight-heading);color:var(--v8-text);margin:0 0 6px}
 .v8-ui .editor-page .context-drawer .panel-header h2{font-size:var(--ui-font-control)}
 .v8-ui .editor-page .context-drawer .hint{font-size:11px;color:var(--v8-text-2)}
 .v8-ui .editor-page .context-drawer .keyvalues{margin:0}
@@ -1513,27 +1513,32 @@ const LOCAL_CSS = `
 @media (pointer:coarse){.v8-ui .editor-page .correction-unit label,.v8-ui .editor-page .correction-backstep input{min-height:var(--ui-touch-min)}}
 .v8-ui .editor-page .correction-backstep{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ui-space-2) var(--ui-space-3);margin-block:14px 0}
 .v8-ui .editor-page .correction-backstep input{width:7ch;min-height:var(--ui-control-min);padding:6px var(--ui-space-2);border:1px solid var(--v8-input-line);border-radius:7px;color:var(--v8-text);background:var(--surface)}
-.v8-ui .editor-page :is(.panel-header h2,.clinic-correction-waveform h3){font-size:var(--ui-font-control);font-weight:700;letter-spacing:-.1px;color:var(--v8-text)}
+.v8-ui .editor-page :is(.panel-header h2,.clinic-correction-waveform h3){font-size:var(--ui-font-control);font-weight:var(--ui-weight-heading);letter-spacing:-.1px;color:var(--v8-text)}
 .v8-ui .editor-page .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player{display:flex;align-items:center;flex-wrap:wrap;gap:var(--ui-space-4);box-sizing:border-box;max-width:100%;min-width:0;margin:0 0 var(--ui-space-6);padding:var(--ui-space-3) var(--ui-space-4);background:var(--ui-surface);color:var(--ui-text);border:var(--ui-border-width) solid var(--ui-border);border-radius:var(--ui-radius-md)}
 .v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player .player-controls{order:1;gap:var(--ui-space-2)}
-.v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player .player-controls .icon-button:not(:hover):not([aria-pressed=true]):not([aria-expanded=true]){background:var(--ui-hover);border:var(--ui-border-width) solid var(--ui-border);color:var(--ui-text)}
 .v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player .icon-button{width:auto;height:auto;min-width:var(--ui-control-min);min-height:var(--ui-control-min);padding:var(--ui-space-1) var(--ui-space-2);border-radius:var(--ui-radius-sm)}
 .v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player .icon-button:not([aria-pressed=true]){border:var(--ui-border-width) solid var(--ui-border);background:var(--ui-hover);color:var(--ui-text)}
-.v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player .icon-button:hover:not(:disabled):not([aria-pressed=true]){border-color:var(--ui-input-border-strong);background:var(--ui-hover)}
+@media (hover:hover){
+.v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player .icon-button:hover:not(:disabled,[aria-pressed=true]){border-color:var(--ui-input-border-strong);background:var(--ui-hover)}
+}
 .v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player .player-divider{display:none}
 .v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player .time{order:2;font-size:var(--ui-font-control-scalable);color:var(--ui-text);white-space:nowrap;font-variant-numeric:tabular-nums}
 .v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player input[type=range]{order:3;flex:1 1 var(--ui-space-8);min-width:var(--ui-space-8);max-width:100%;height:var(--ui-control-min);margin:0;accent-color:var(--ui-text-muted);background:transparent}
 .v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player .tempo-speed{order:4;display:inline-flex;align-items:center;flex-wrap:wrap;gap:var(--ui-space-2);max-width:100%}
 .v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player .tempo-caption{color:var(--ui-text);font-size:var(--ui-font-control-scalable)}
 .v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player select{border:var(--ui-border-width) solid var(--ui-border);border-radius:var(--ui-radius-sm);background:var(--ui-surface);color:var(--ui-text);font-size:var(--ui-font-control-scalable);font-variant-numeric:tabular-nums;min-height:var(--ui-control-min);min-width:var(--ui-control-min);padding:var(--ui-space-2)}
-.v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player select:hover:not(:disabled){background:var(--ui-hover);border-color:var(--ui-input-border-strong)}
+@media (hover:hover){.v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player select:hover:not(:disabled){background:var(--ui-hover);border-color:var(--ui-input-border-strong)}}
 .v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player .schreibplatz-player-kind{order:5;font-size:var(--ui-font-control-scalable);color:var(--ui-text-muted);white-space:nowrap}
 .v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player .word-sync-controls{order:6}
 .v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player :is(button,select,input):focus-visible{outline:var(--ui-focus-width) solid var(--ui-focus);outline-offset:var(--ui-focus-offset)}
+.v8-ui .editor-page .player-dock:not([data-player-moved]) .schreibplatz-player{border-width:var(--ui-border-width) 0;border-radius:0;margin-bottom:0}
 .v8-ui .editor-page .player-dock[data-player-moved] .schreibplatz-player{position:relative;z-index:30;width:min(100%,640px);transform:translate(var(--player-x, 0px),var(--player-y, 0px));box-shadow:var(--ui-shadow)}
 .v8-ui .editor-page .player-dock:not([data-player-moved]) .player-reset{display:none}
-@media (max-width:900px){.v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player .schreibplatz-player-kind{display:none}}
+@media (max-width:1100px){
+.v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player .schreibplatz-player-kind{display:none}
+.v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player .word-sync-controls{border:0;padding:0;margin:0}
+}
 @media (max-width:760px){.v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player{gap:var(--ui-space-2);padding:var(--ui-space-3)}.v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player input[type=range]{flex-basis:100%;min-width:var(--ui-space-12)}}
 @media (pointer:coarse){.v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player :is(button,select){min-width:var(--ui-touch-min);min-height:var(--ui-touch-min)}.v8-ui :is(.editor-page, .clinic-correction) .schreibplatz-player input[type=range]{min-height:var(--ui-touch-min)}}
 .v8-ui .editor-page .player-placement{display:flex;gap:var(--ui-v8-space-2);align-items:center;flex:none}
@@ -2467,7 +2472,7 @@ export const CorrectionBody = {
   <div class="pagehead">
     <div>
       <div class="hline">
-        <h1 id="ccv-title" style="font-weight: 700; letter-spacing: -.8px; color: var(--v8-text)">{{ openMode === 'player' ? TEXT.playerPage : TEXT.page }}</h1>
+        <h1 id="ccv-title">{{ openMode === 'player' ? TEXT.playerPage : TEXT.page }}</h1>
         <FinishOptions v-if="finishWorkflow.state.allowed.includes('release')" :inert="Boolean(fileAction)" :active="active"
                        ref="finishOptions" :workflow="finishWorkflow" :client="c.client" :vue="vue"
                        :disabled="!ready || !lease.writable || dirty || loading || !!error" @finished="c.close(false)" />
@@ -2512,7 +2517,7 @@ export const CorrectionBody = {
     <div class="editor-heading">
       <div class="document-title">
         <ClinicUiIcon name="document" />
-        <h2 style="font-weight: 700; color: var(--v8-text)">{{ TEXT.dictation }}</h2>
+        <h2>{{ TEXT.dictation }}</h2>
         <details v-if="!authorView && (currentUser?.role === 'admin' || currentUser?.is_admin === true)" class="document-id">
           <summary :title="dictationId"><span aria-hidden="true">{{ formatDictationReference(dictationId) }}</span><span class="sr-only">Vollständige Diktatkennung {{ dictationId }}</span></summary>
           <span class="document-id-full">{{ dictationId }}</span>
@@ -2590,7 +2595,7 @@ export const CorrectionBody = {
 
     <template v-if="ready">
       <details class="session-files" data-testid="session-files">
-        <summary class="button !min-h-12" :style="FOCUS">Diktatdateien</summary>
+        <summary class="button !min-h-12">Diktatdateien</summary>
         <div class="session-file-actions" role="group" aria-label="Diktatdateien speichern oder öffnen">
           <button v-for="format in SESSION_FORMATS" :key="format.id" type="button" class="button" :style="FOCUS"
                   :disabled="loading || Boolean(fileAction) || asrSkipBusy || saveState === 'saving'" :data-session-format="format.id"
