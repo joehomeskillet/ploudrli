@@ -46,10 +46,11 @@
 .v8-ui :where(:is(.v8-page,.v8-chrome) :is(button,a,summary)){-webkit-tap-highlight-color:transparent}
 .v8-ui :where(:is(.v8-page,.v8-chrome) button){cursor:pointer}
 .v8-ui :where(:is(.v8-page,.v8-chrome) button:disabled){cursor:default;opacity:.5}
-.v8-ui :where(:is(.v8-page,.v8-chrome) button),.v8-ui .button{border:1px solid var(--line);border-radius:var(--ui-radius-sm);background-color:var(--surface);padding:calc(var(--ui-space-2) + var(--ui-border-width)) calc(var(--ui-space-3) + var(--ui-border-width));font-weight:var(--ui-weight-semibold);color:var(--v8-text);text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:var(--ui-v8-space-6);min-height:var(--v8-action-min,44px);transition:background-color var(--t-fast),color var(--t-fast),border-color var(--t-fast)}
+.v8-ui :where(:is(.v8-page,.v8-chrome) button),.v8-ui .button{border:1px solid var(--line);border-radius:var(--ui-radius-sm);background-color:var(--surface);padding:calc(var(--ui-space-2) + var(--ui-border-width)) calc(var(--ui-space-3) + var(--ui-border-width));font-weight:var(--ui-weight-semibold);color:var(--v8-text);text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:var(--ui-v8-space-6);min-height:var(--v8-action-min,44px)}
 .v8-ui .primary{background:var(--ink);border-color:var(--ink);color:var(--v8-on-ink)}
 .v8-ui .accent{background:var(--burgundy);border-color:var(--burgundy);color:var(--ui-on-accent)}
 @media (hover:hover){
+.v8-ui .button:hover,.v8-ui :where(:is(.v8-page,.v8-chrome) button:hover){transition:background-color var(--t-fast),color var(--t-fast),border-color var(--t-fast)}
 .v8-ui .button:hover:not(:disabled,.primary,.accent,.quiet),
 .v8-ui :where(:is(.v8-page,.v8-chrome) button:hover:not(:disabled,.primary,.accent,.quiet)){background-color:var(--v8-s1)}
 .v8-ui .primary:hover:not(:disabled){background-color:var(--v8-accent-hover);border-color:var(--v8-accent-hover);color:var(--ui-on-accent)}
@@ -916,7 +917,6 @@
   padding: 0;
 }
 .v8-ui .dictation-chrome [id=clinic-dictation-worklist] > a { inline-size: auto; margin-inline-start: auto; }
-.v8-ui .dictation-chrome:has([id=clinic-dictation-worklist] > a) .record-tabs { flex-basis: 100%; }
 .v8-ui .dictation-chrome .record-tabs button {
   flex: none;
   white-space: nowrap;

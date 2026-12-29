@@ -5,7 +5,7 @@
 
 import { folderMarkColor } from '../utils/colors.js';
 
-const { computed, ref } = Vue;
+const { computed } = Vue;
 
 // Guarded: the module can run before i18n.js has loaded.
 const t = (key, params) => (window.i18n ? window.i18n.t(key, params) : key);
@@ -50,12 +50,6 @@ export function useFolders({
     // select still shows where a subfolder sits (#585).
     const folderOptionLabel = (folder) => (window.SpeakrFolderTree
         ? window.SpeakrFolderTree.pathLabel(folder) : (folder?.name || ''));
-
-    // Left indent for a subfolder in a list; none at the top level, so a
-    // list without subfolders keeps its exact layout. Put it on the row's
-    // leading icon or dot, not on the row: a full-width row with a margin
-    // overflows, which pushes its count or check mark out of line.
-    const folderIndentStyle = (folder) => (folder?.depth ? { marginLeft: (folder.depth * 16) + 'px' } : null);
 
     // The "Include subfolders" option only shows when the folder filter is
     // on a folder that has subfolders.
@@ -198,7 +192,6 @@ export function useFolders({
         getFolderName,
         getAvailableFoldersForRecording,
         folderOptionLabel,
-        folderIndentStyle,
         selectedFolderHasChildren,
         assignFolderToRecording,
         removeRecordingFromFolder,

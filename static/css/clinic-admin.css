@@ -1262,7 +1262,7 @@ dialog.clinic-dialog .cadm-editor { padding: 0; background: transparent; border:
 }
 .v8-ui .vocabulary-ui .voc-filters .field { min-width: 0; margin: 0; }
 .v8-ui .vocabulary-ui .voc-filters :is(input, select) { width: 100%; max-width: none; }
-.v8-ui .vocabulary-ui .voc-filters > button[type=submit] { min-height: var(--v8-action-min,var(--ui-control-min)); }
+.v8-ui .vocabulary-ui :is(.voc-filters,.cadm-list-filters) :is(input, select, button, summary) { min-height: var(--ui-touch-min); }
 .v8-ui .vocabulary-ui :is(.voc-filters,.cadm-list-filters) #voc-pool { border-color: var(--v8-muted); }
 .v8-ui .vocabulary-ui .voc-filters .voc-search-field select { border-color: var(--v8-text-2); }
 .v8-ui .vocabulary-ui .cadm-list-state[data-list-state="read-only"] { padding-inline: 0; }

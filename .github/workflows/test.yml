@@ -48,8 +48,8 @@ jobs:
           python-version: '3.11'
           cache: pip
 
-      - name: Install ffmpeg (needed by stitch / ffprobe tests)
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Install ffmpeg (stitch / ffprobe tests) and Noto Sans (reference font of the layout tests)
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-core
 
       - name: Install dependencies
         run: pip install --require-hashes --no-deps -r requirements.lock -r requirements-dev.lock
@@ -119,8 +119,8 @@ jobs:
           python-version: '3.11'
           cache: pip
 
-      - name: Install ffmpeg (needed by stitch / ffprobe tests)
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Install ffmpeg (stitch / ffprobe tests) and Noto Sans (reference font of the layout tests)
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-core
 
       - name: Install dependencies
         run: pip install --require-hashes --no-deps -r requirements.lock -r requirements-dev.lock
