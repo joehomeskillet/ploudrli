@@ -22,6 +22,9 @@ from unittest.mock import MagicMock, patch
 import pytest
 from flask import g
 from flask.testing import FlaskClient
+from sqlalchemy import create_engine, event, text
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import Session
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -368,6 +371,88 @@ def test_cleanup_removes_stale_parts_but_waits_for_a_pending_merge(ctx):
     assert sorted(storage.deleted) == ["local://a", "local://x"]
 
 
+@contextmanager
+def _after_the_parts_are_read(action):
+    """Run ``action`` on another connection right after the first SELECT on the parts."""
+    other = create_engine(db.engine.url, connect_args={"timeout": 0} if db.engine.name == "sqlite" else {})
+    state = {"done": None}
+
+    def hook(conn, cursor, statement, *_):
+        if state["done"] is None and statement.startswith("SELECT") and "FROM upload_join_part" in statement:
+            state["done"] = False
+            with Session(other) as store:
+                if db.engine.name == "postgresql":
+                    store.execute(text("SET lock_timeout = '200ms'"))
+                try:
+                    action(store)
+                    store.commit()
+                    state["done"] = True
+                except OperationalError:
+                    pass  # the parts are locked: the other request comes too late
+
+    event.listen(db.engine, "after_cursor_execute", hook)
+    try:
+        yield state
+    finally:
+        event.remove(db.engine, "after_cursor_execute", hook)
+        other.dispose()
+
+
+def _stored_group(user, created_at):
+    group = _group()
+    db.session.add_all([
+        UploadJoinPart(user_id=user.id, group_id=group, part_index=i, part_count=2,
+                       audio_path=f"local://{group}-{i}", created_at=created_at) for i in range(2)])
+    db.session.commit()
+    return group
+
+
+@pytest.mark.parametrize("change", ["claimed", "uploaded again"])
+def test_cleanup_keeps_parts_that_changed_after_it_read_them(ctx, change):
+    """The last upload commits its merge, or a part arrives again, while the sweep runs."""
+    user = _user()
+    group = _stored_group(user, datetime.utcnow() - timedelta(hours=30))
+    user_id = user.id
+
+    def last_upload(store):
+        parts = store.query(UploadJoinPart).filter_by(group_id=group)
+        if change == "uploaded again":
+            parts.update({"created_at": datetime.utcnow()})
+            return
+        rec = Recording(user_id=user_id, title="j", status="QUEUED", original_filename="j.m4a")
+        store.add(rec)
+        store.flush()
+        store.add(ProcessingJob(user_id=user_id, recording_id=rec.id, job_type="merge", status="queued"))
+        parts.update({"claimed_at": datetime.utcnow(), "recording_id": rec.id})
+
+    storage = _FakeStorage(ctx)
+    with _after_the_parts_are_read(last_upload) as state:
+        uj.cleanup_stale_parts(storage=storage)
+
+    assert state["done"] is True
+    assert [path for path in storage.deleted if group in path] == []
+    db.session.expire_all()
+    assert UploadJoinPart.query.filter_by(group_id=group).count() == 2
+
+
+def test_discard_and_the_last_upload_do_not_both_win(ctx):
+    """Either the group is joined and keeps its audio, or it is discarded and cannot be claimed."""
+    user = _user()
+    group = _stored_group(user, datetime.utcnow())
+
+    def claim(store):
+        store.query(UploadJoinPart).filter_by(group_id=group, claimed_at=None).update(
+            {"claimed_at": datetime.utcnow()})
+
+    storage = _FakeStorage(ctx)
+    with _after_the_parts_are_read(claim) as state:
+        uj.discard_group(user.id, group, storage=storage)
+
+    db.session.expire_all()
+    left = UploadJoinPart.query.filter_by(group_id=group).count()
+    assert (state["done"], left, len(storage.deleted)) in [(True, 2, 0), (False, 0, 2)]
+
+
 # ------------------------------------------------------------ the merge job
 
 class _MergeStorage(_FakeStorage):
@@ -421,6 +506,38 @@ def test_merge_job_joins_parts_and_queues_one_transcription(ctx):
     assert sorted(storage.deleted) == ["local://p0", "local://p1"]
     assert enqueue.call_args.kwargs["job_type"] == "transcribe"
     assert enqueue.call_args.kwargs["params"] == {"language": "fr"}
+
+
+def test_merge_job_retry_only_queues_the_missing_transcription(ctx):
+    """The queue failed after the joined audio was stored and the parts were removed."""
+    from src.services import recording_merge
+    user = _user()
+    rec, _, params = _claimed_group(user)
+
+    def _fake_concat(inputs, output):
+        with open(output, "wb") as f:
+            f.write(b"\x00" * 1024)
+
+    with patch("src.services.recording_merge.get_storage_service", return_value=_MergeStorage(ctx)), \
+         patch("src.services.recording_merge._concat_audio", side_effect=_fake_concat) as concat, \
+         patch("src.services.recording_merge.job_queue.enqueue", side_effect=[RuntimeError("queue down"), 1]) as enqueue:
+        with pytest.raises(RuntimeError):
+            recording_merge.run_merge_job(rec, params)
+        audio_path = rec.audio_path
+        assert audio_path
+
+        recording_merge.run_merge_job(rec, params)
+        assert enqueue.call_count == 2
+        assert enqueue.call_args.kwargs["job_type"] == "transcribe"
+        assert enqueue.call_args.kwargs["params"] == {"language": "fr"}
+
+        # The worker died after it queued the transcription: no second one.
+        db.session.add(ProcessingJob(user_id=user.id, recording_id=rec.id, job_type="transcribe", status="completed"))
+        db.session.commit()
+        recording_merge.run_merge_job(rec, params)
+        assert enqueue.call_count == 2
+        assert concat.call_count == 1
+        assert rec.audio_path == audio_path
 
 
 def test_merge_job_refuses_parts_of_another_recording(ctx):

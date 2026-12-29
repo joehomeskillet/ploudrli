@@ -470,6 +470,56 @@ def test_finalize_checks_manifest_on_disk_and_on_replay(monkeypatch, tmp_path):
         db.session.commit()
 
 
+def test_finalize_replays_the_recording_of_a_finished_session(monkeypatch, tmp_path):
+    """A client that lost the answer repeats finalize after the stitch is done.
+
+    The chunks and the saved manifest are gone by then. The answer names the same
+    recording, no second one is created, and abort stays refused. A manifest that
+    declares more audio than the server received is still refused, so the browser
+    keeps its copy.
+    """
+    with app.app_context():
+        monkeypatch.setitem(app.config, "UPLOAD_FOLDER", str(tmp_path))
+        user = _setup_user("sess_replay")
+        client = app.test_client()
+        _login(client, user)
+        sid = client.post("/upload/session", json={"mime_type": "audio/webm"}).json["session_id"]
+        url = f"/upload/session/{sid}"
+        audio = b"\x1a\x45\xdf\xa3audio"
+        assert client.post(f"{url}/chunks/1", data=audio).status_code == 204
+        manifest = {"total_chunks": 1, "total_bytes": len(audio), "sha256": hashlib.sha256(audio).hexdigest()}
+
+        with patch("src.services.job_queue.job_queue.enqueue", return_value=1) as enqueue:
+            first = client.post(f"{url}/finalize", json=manifest)
+            assert first.status_code == 202, first.json
+
+            # What stitch_recording_session leaves behind.
+            row = db.session.get(RecordingSession, sid)
+            row.status = "finalized"
+            row.finalize_metadata = None
+            db.session.get(Recording, first.json["recording_id"]).status = "PENDING"
+            db.session.commit()
+            shutil.rmtree(tmp_path / "_sessions" / sid)
+            enqueue.reset_mock()
+
+            for body in (manifest, {}):
+                replay = client.post(f"{url}/finalize", json=body)
+                assert replay.status_code == 202, replay.json
+                assert replay.json.keys() == first.json.keys()
+                assert replay.json["recording_id"] == first.json["recording_id"]
+            longer = client.post(f"{url}/finalize", json={**manifest, "total_chunks": 2})
+            assert longer.status_code == 409 and "recording_id" not in longer.json, longer.json
+            assert client.delete(url).status_code == 409
+            enqueue.assert_not_called()
+
+        assert Recording.query.filter_by(user_id=user.id).count() == 1
+
+        db.session.delete(db.session.get(RecordingSession, sid))
+        db.session.delete(db.session.get(Recording, first.json["recording_id"]))
+        db.session.delete(user)
+        db.session.commit()
+
+
 def test_abort_removes_session_dir():
     upload_folder = _make_tmp_upload_folder()
     with app.app_context():
