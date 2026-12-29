@@ -85,6 +85,7 @@
 :where(.v8-ui) :where(.v8-page *,.v8-chrome *).grid.equal{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 :where(.v8-ui) :where(.v8-page *,.v8-chrome *).grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
 .v8-ui .stack{display:grid;gap:20px}
+.v8-ui :where(strong,b){font-weight:var(--ui-weight-semibold)}
 .v8-ui .panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:22px;min-width:0}
 .v8-ui .panel-header{display:flex;align-items:center;justify-content:space-between;gap:var(--ui-space-3);margin-bottom:var(--ui-space-4)}
 .v8-ui .panel-header h2{margin:0}
@@ -1284,7 +1285,7 @@
 .v8-ui.v8-ui [data-testid=clinic-private-recording] header>div{align-items:center}
 /* Every other disclosure toggle carries the secondary button look: border and surface, no accent fill. */
 .v8-ui.v8-ui :is(.v8-page,.cadm) details:not(.recorder-settings,.clinic-dictation-summary)>summary:not(.cadm-nav__summary,.primary,.accent,.btn--primary){padding-inline:var(--ui-space-3);border:var(--ui-border-width) solid var(--v8-input-line);border-radius:var(--ui-radius-sm);background-color:var(--surface);font-weight:var(--ui-weight-semibold)}
-.v8-ui.v8-ui .clinic-dictation-summary>summary.button{margin:0;border:0;width:100%;border-radius:inherit;background-color:var(--canvas)}
+.v8-ui.v8-ui .clinic-dictation-summary>summary.button{margin:0;border:0;width:100%;border-radius:calc(var(--radius) - var(--ui-border-width));background-color:var(--canvas)}
 .v8-ui.v8-ui .clinic-dictation-summary[open]>summary.button{border-end-start-radius:0;border-end-end-radius:0}
 .v8-ui .clinic-dictation-summary[open] .clinic-summary-body{padding-block-start:var(--ui-space-2)}
 @media (hover:hover){

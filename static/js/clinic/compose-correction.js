@@ -1466,7 +1466,7 @@ const LOCAL_CSS = `
 .v8-ui .editor-page .review-hits button:focus-visible{outline:2px solid var(--brand-accent);outline-offset:2px}
 .v8-ui .editor-page .review-hits button[aria-disabled=true]{cursor:default}
 .v8-ui .editor-page .editor-status{flex-wrap:wrap}
-.v8-ui .editor-page .session-files{padding-inline:var(--ui-space-4);margin-bottom:var(--ui-space-2)}
+.v8-ui .editor-page .session-files{padding:var(--ui-space-2) var(--ui-space-4)}
 .v8-ui .editor-page .session-file-actions{display:flex;flex-wrap:wrap;gap:var(--ui-space-2);margin-block:var(--ui-space-2)}
 .v8-ui .editor-page .session-files :is(summary,button){min-height:var(--ui-touch-min)}
 .v8-ui .editor-page .session-files button{max-width:100%;padding:var(--ui-space-2) var(--ui-space-3);white-space:normal;text-align:start}

@@ -3,6 +3,7 @@
    Loaded once by templates/admin.html. Controls use the primitives .btn, .field, .pill-status, .banner and .empty. */
 
 .cadm {
+    --fs-label: var(--ui-font-meta);
     display: flex;
     flex-direction: column;
     gap: var(--sp-5);
@@ -1307,7 +1308,7 @@ dialog.clinic-dialog .cadm-editor { padding: 0; background: transparent; border:
     padding: var(--sp-4);
 }
 .v8-ui .voc-editor-body > * { min-width: 0; display: grid; align-content: start; gap: var(--sp-2); }
-.v8-ui .voc-editor-body :is(label, h4) { margin: 0; font-size: var(--fs-label); font-weight: 650; }
+.v8-ui .voc-editor-body :is(label, h4) { margin: 0; font-size: var(--fs-label); font-weight: var(--ui-weight-semibold); }
 .v8-ui .voc-editor-body select { appearance: auto; }
 .v8-ui .voc-editor-body p { margin: 0; }
 .v8-ui .voc-editor-body small { color: var(--v8-text-2); }
