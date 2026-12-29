@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-    advancedFilterCount, composerHeight, detailDates, formatCompactDate, phoneListShown, sameCalendarDay, skipTarget, speakerAt,
+    advancedFilterCount, detailDates, formatCompactDate, phoneListShown, sameCalendarDay, skipTarget, speakerAt,
 } from './phone-layout.js';
 
 const now = new Date(2026, 10, 15, 12, 0);
@@ -77,17 +77,6 @@ describe('the player strip', () => {
         expect(skipTarget(95, 15, 100)).toBe(100);
         expect(skipTarget(NaN, 15, 100)).toBe(15);
         expect(skipTarget(30, 15, 0)).toBe(45);
-    });
-});
-
-describe('the composer', () => {
-    it('is one line high and grows to about five lines', () => {
-        expect(composerHeight(20)).toBe(44);
-        expect(composerHeight(64)).toBe(64);
-        expect(composerHeight(64.2)).toBe(65);
-        expect(composerHeight(400)).toBe(124);
-        expect(composerHeight(NaN)).toBe(44);
-        expect(composerHeight(90, { min: 40, max: 80 })).toBe(80);
     });
 });
 

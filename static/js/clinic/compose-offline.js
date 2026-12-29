@@ -29,7 +29,6 @@ import { createOfflineCrypto } from './offline-crypto-ui.js';
 import { NAMESPACE, createOfflineStore } from './offline-store-ui.js';
 import { confirmDialog } from '../modules/utils/dialogs.js';
 
-export const COMPOSE_OFFLINE_VERSION = 1;
 export const MANAGED_PROFILE = 'managed_web_offline';
 
 export const PROFILE_LABELS = Object.freeze({

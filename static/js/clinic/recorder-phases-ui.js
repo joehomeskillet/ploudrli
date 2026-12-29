@@ -149,30 +149,36 @@ export function formatRecordingDuration(seconds) {
 export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = () => null, recordingFormats = []) {
     let samples;
     const takes = new WeakMap();
-    const retained = new WeakMap();
+    const retained = new WeakSet();
     let takeVoxEnabled = false;
     let gatedTake = null;
     let recovered = null;
     let merged = null;
 
-    function startRecording({ voxEnabled = false } = {}) {
-        takeVoxEnabled = voxEnabled;
-        gatedTake = null;
-        merged = null;
-        const continuing = recovered !== null;
+    async function startRecording({ voxEnabled = false } = {}) {
         const disclaimer = audio.showRecordingDisclaimerModal;
         const text = audio.recordingDisclaimer;
-        if (continuing && disclaimer && text) {
+        let started;
+        if (recovered !== null && disclaimer && text) {
             const shown = disclaimer.value;
             const notice = text.value;
             disclaimer.value = false;
             text.value = '';
-            const started = audio.startRecording();
-            text.value = notice;
-            if (shown) disclaimer.value = true;
-            return started;
+            try {
+                started = audio.startRecording();
+            } finally {
+                text.value = notice;
+                if (shown) disclaimer.value = true;
+            }
+        } else {
+            started = audio.startRecording();
         }
-        return audio.startRecording();
+        const result = await started;
+        if (result === false) return false;
+        takeVoxEnabled = voxEnabled;
+        gatedTake = null;
+        merged = null;
+        return result;
     }
 
     async function stopRecording() {
@@ -298,7 +304,6 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
             if (take.useSpeechRecognition !== undefined) metadata.useSpeechRecognition = take.useSpeechRecognition;
             // The managed draft format only supports the report flow.
             const drafts = !take.recordingType || take.recordingType === 'bericht' ? offlineDrafts() : null;
-            let binding = retained.get(chunks);
             let receipt;
             try {
                 receipt = await uploadFile(file, take.title, metadata);
@@ -306,16 +311,17 @@ export function createClinicRecorder(audio, state, uploadFile, offlineDrafts = (
             } catch (error) {
                 if (drafts && (globalThis.navigator?.onLine === false || error instanceof TypeError)) {
                     try {
-                        binding ||= { dictationId: take.id, sequence: 0 };
-                        if (await drafts.saveTake(binding, file, take.title, take.useSpeechRecognition)) retained.set(chunks, binding);
+                        // Remembered even when storing fails: the store then holds the take in memory.
+                        take.binding ||= { dictationId: take.id, sequence: 0 };
+                        if (await drafts.saveTake(take.binding, file, take.title, take.useSpeechRecognition)) retained.add(chunks);
                     } catch (e) { /* the original upload failure still owns the retry state */ }
                 }
                 if (retained.has(chunks)) throw new Error('offline_retained');
                 throw error;
             }
-            if (binding && drafts) {
+            if (take.binding && drafts) {
                 try {
-                    await drafts.removeTake(binding);
+                    await drafts.removeTake(take.binding);
                 } catch (e) { /* a local cleanup failure cannot invalidate a server receipt */ }
             }
             if (recovery?.onSaved) {
@@ -461,6 +467,7 @@ export function createRecorderPhases(options) {
             return { ok: true };
         } finally {
             capturePending = false;
+            set({});
         }
     }
 
@@ -542,6 +549,8 @@ export function createRecorderPhases(options) {
     async function send(uploadOptions) {
         const blocked = guard(['review', 'failed']);
         if (blocked) return blocked;
+        // A send now would outdate the opening microphone and discard the take.
+        if (capturePending) return denied('capture_pending');
         if (!automaticTitle && !state.title.trim()) return denied('missing_title');
         const mine = ++generation;
         media?.pause?.();
@@ -615,7 +624,7 @@ export function createRecorderPhases(options) {
                 row('beginning', LABELS.beginning, !!media),
                 row('end', LABELS.end, Number.isFinite(media?.duration)),
             ] : []),
-            row('send', p === 'failed' ? LABELS.retry : LABELS.send, (p === 'review' || p === 'failed') && hasTitle),
+            row('send', p === 'failed' ? LABELS.retry : LABELS.send, !capturePending && (p === 'review' || p === 'failed') && hasTitle),
             row('cancel', LABELS.cancel, p !== 'sending' && p !== 'sent'),
         ];
     }

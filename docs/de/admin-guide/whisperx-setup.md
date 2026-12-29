@@ -2,7 +2,7 @@
 
 [English](../../admin-guide/whisperx-setup.md)
 
-Der Klinik-Fork nutzt lokale Spracherkennungsdienste. Cloud-ASR-Konnektoren und ein Cloud-Fallback werden nicht angeboten. Betreiben Sie die Klinikanwendung mit `CLINIC_MODE=1`; die hier beschriebenen Prüfungen lokaler Adressen hängen vom Klinikmodus ab.
+Der Klinik-Fork nutzt ausschliesslich lokale Spracherkennungsdienste. Cloud-ASR-Konnektoren und ein Cloud-Fallback werden nicht angeboten; das Klinikverhalten gilt immer ohne Modusschalter.
 
 Registriert sind `openai_whisper` für einen lokalen OpenAI-kompatiblen Dienst wie Speaches, `asr_endpoint` für einen selbst betriebenen `/asr`-Dienst und `clinic_stub` für synthetische Tests. `TRANSCRIPTION_CONNECTOR` wählt einen ausdrücklich aus. Andernfalls wählt `ASR_BASE_URL` den `asr_endpoint`; ohne diese Variable gilt `openai_whisper`. Das ältere `USE_ASR_ENDPOINT=true` wählt ebenfalls `asr_endpoint`, mit einer Ablösewarnung.
 
@@ -11,7 +11,6 @@ Registriert sind `openai_whisper` für einen lokalen OpenAI-kompatiblen Dienst w
 Verwenden Sie einen lokal betriebenen OpenAI-kompatiblen Endpunkt. Beispiel:
 
 ```bash
-CLINIC_MODE=1
 TRANSCRIPTION_CONNECTOR=openai_whisper
 TRANSCRIPTION_BASE_URL=http://speaches:8000/v1
 TRANSCRIPTION_API_KEY=not-needed-for-local
@@ -35,7 +34,7 @@ CLINIC_GPU_ASR_TIMEOUT=300
 
 `CLINIC_GPU_ASR_API_KEY` fällt auf den CPU-Schlüssel, danach auf `local` zurück. Für jede Anfrage beziehungsweise jeden Audioteil gilt:
 
-1. Speakr prüft `/healthz` an der Wurzel des GPU-Dienstes mit einem Timeout von 5 Sekunden.
+1. Ploudrli prüft `/healthz` an der Wurzel des GPU-Dienstes mit einem Timeout von 5 Sekunden.
 2. Ein gesundes Ziel erhält einen GPU-Versuch ohne SDK-Wiederholung.
 3. Ein fehlerhafter oder unerreichbarer Health-Endpunkt, ein GPU-Verbindungsfehler, Timeout oder HTTP 5xx löst einen CPU-Versuch aus.
 4. Ein CPU-Fehler beendet diesen Versuch. Andere GPU-Fehler, einschliesslich HTTP 4xx wie `model_not_found`, lösen keinen CPU-Fallback aus.
@@ -44,7 +43,7 @@ Die Auftragswarteschlange kann einen vorübergehend fehlgeschlagenen Auftrag ern
 
 Der mitgelieferte optionale Dienst liegt unter `deployment/gpu-asr-service`. Sein Compose-Ausschnitt stellt Port 8000 bereit, reicht `/dev/dri` durch und wählt `GPU.0`. Er ist nicht das Standard-ASR-Deployment. Sein `/healthz` nennt das geladene Modell; der Fallback kann diese Kennung verwenden, wenn kein ausdrückliches GPU-Modell gesetzt ist. Der mitgelieferte Dienst akzeptiert seine bereitgestellte Modellkennung und `whisper-1`.
 
-Unter **Verwaltung → System → Modellwahl** setzen Sie **GPU-Modell** und **CPU-Modell**. Diese Bedienelemente sind in diesem Stand vorhanden. Eine gültige gespeicherte GPU-Vorgabe hat Vorrang vor `CLINIC_GPU_ASR_MODEL` und der vom Dienst gemeldeten Kennung. Die Auswahl einer Kennung lädt kein anderes Modell im Dienst. [Modellkonfiguration](model-configuration.md) beschreibt Katalogprüfungen, inaktive Dienste und gespeicherte Vorgaben.
+Unter **Administration → System & Verarbeitung → Modellwahl** (`/admin#/system/modelle`) setzen Sie **GPU-Modell** und **CPU-Modell**. Diese Bedienelemente sind in diesem Stand vorhanden. Eine gültige gespeicherte GPU-Vorgabe hat Vorrang vor `CLINIC_GPU_ASR_MODEL` und der vom Dienst gemeldeten Kennung. Die Auswahl einer Kennung lädt kein anderes Modell im Dienst. [Modellkonfiguration](model-configuration.md) beschreibt Katalogprüfungen, inaktive Dienste und gespeicherte Vorgaben.
 
 ## Timeouts und Wiederholungen
 
@@ -65,7 +64,7 @@ Betriebsadressen, Schlüssel und Konnektorkonfiguration werden beim Erstellen de
 
 `asr_endpoint` nutzt `ASR_BASE_URL` und optional `ASR_API_KEY`. **Der Konnektor erzwingt keine Lokalität von `ASR_BASE_URL`.** Verwenden Sie ausschliesslich einen freigegebenen lokalen Dienst; die fehlende Prüfung erlaubt kein Cloud-ASR.
 
-- Mit `ASR_ASYNC_JOBS=true` (Standard) oder der entsprechenden Systemeinstellung `asr_async_jobs` kann ein Dienst, der die Jobs-API meldet, einen asynchronen Auftrag erhalten, dessen Status Speakr abfragt. Sonst nutzt der Konnektor synchrones `/asr`.
+- Mit `ASR_ASYNC_JOBS=true` (Standard) oder der entsprechenden Systemeinstellung `asr_async_jobs` kann ein Dienst, der die Jobs-API meldet, einen asynchronen Auftrag erhalten, dessen Status Ploudrli abfragt. Sonst nutzt der Konnektor synchrones `/asr`.
 - `ASR_ENABLE_CHUNKING` ist standardmässig `false`; `ASR_MAX_DURATION_SECONDS` beträgt standardmässig `7200` für das anwendungsseitige Chunking dieses Konnektors.
 - `ASR_DIARIZE` ist standardmässig `true`; setzen Sie es auf `false`, wenn keine Diarisierung gewünscht ist. Das Feld `asr.diarization` im Klinikvertrag steuert diesen Konnektor nicht.
 - Im Klinikmodus werden Stimm-Embeddings von diarisierten Sprechern nicht als Upstream-Sprecherprofile aufbewahrt. Sprecheridentifikation gehört nicht zum Standard-Klinikworkflow.
@@ -80,14 +79,14 @@ Hotwords, Wortschatz und Profileinstellungen sind Decoderhinweise, kein Akustikt
 
 **Erneut transkribieren** im **Schreibplatz** benötigt das Bearbeitungsrecht und die aktuelle Bearbeitungslease. Das Ergebnis wird gegen seine Quellrevisionen geprüft; spätere menschliche Korrekturen dürfen nicht durch ein veraltetes ASR-Ergebnis ersetzt werden. Siehe [Benutzerablauf](../user-guide/recording.md).
 
-Der separate lokale Sprecherdienst ist optional für das eigene Stimmprofil mit Einwilligung. Er wird über `CLINIC_SPEAKER_SERVICE_URL` konfiguriert; der Client prüft diese URL nicht auf Lokalität, daher muss der Betrieb sie lokal halten. Sein Diarisierungshelfer ist nicht an die Verarbeitung angebunden. [Datenschutz](privacy.md) beschreibt Einwilligung und Widerruf. Auch der Live-ASR-Adapter ist nicht mit der ausgelieferten Live-Seite verbunden; siehe [Aufnahmesitzungen](recording-sessions.md).
+Der separate lokale Sprecherdienst ist optional für das eigene Stimmprofil mit Einwilligung. Er wird über `CLINIC_SPEAKER_SERVICE_URL` konfiguriert; der Client prüft diese URL nicht auf Lokalität, daher muss der Betrieb sie lokal halten. Sein Diarisierungshelfer ist nicht an die Verarbeitung angebunden. [Datenschutz](privacy.md) beschreibt Einwilligung und Widerruf. Live-Diktate nutzen den WebSocket-Stream (`clinic-live-v1`) über den konfigurierten Live-ASR-Adapter; siehe [Aufnahmesitzungen](recording-sessions.md).
 
 ## Betrieb prüfen und Fehler eingrenzen
 
 1. Laden Sie eine kurze neutrale Sprachprobe hoch und warten Sie auf das Verarbeitungsergebnis.
 2. Hören Sie das Audio ab und vergleichen Sie das Transkript. Prüfen Sie Wortzeiten bei Bedarf gesondert.
 3. Prüfen Sie bei konfiguriertem GPU-Fallback `/healthz` und Anwendungslogzeilen mit dem Anfang `ASR fallback:`. Halten Sie das CPU-Ziel funktionsfähig.
-4. Prüfen Sie unter **Verwaltung → Betrieb → Verarbeitung** fehlgeschlagene oder festhängende Aufträge. Eine aktive Standortadministration kann fehlgeschlagene Aufträge wiederholen; ein grüner Auftragsstatus belegt keine Erkennungsqualität.
+4. Prüfen Sie unter **Administration → System & Verarbeitung → Verarbeitung** fehlgeschlagene oder festhängende Aufträge. Eine aktive Standortadministration kann fehlgeschlagene Aufträge wiederholen; ein grüner Auftragsstatus belegt keine Erkennungsqualität.
 
 | Symptom | Prüfen |
 |---|---|

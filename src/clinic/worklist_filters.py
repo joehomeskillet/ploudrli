@@ -141,48 +141,37 @@ class WorklistFilterStore:
             return self._saved(user_id, holder["id"])
 
     def rename(self, user_id: int, filter_id: str, name: str, *, expected_version: int) -> SavedFilter:
-        with self._lock:
-            self._open(user_id)
-            self._expect(user_id, filter_id, expected_version)
-
-            def change() -> None:
-                self._store.rename(user_id, filter_id, name)
-                self._versions[(user_id, filter_id)] = expected_version + 1
-
-            self._mutate(change)
-            return self._saved(user_id, filter_id)
+        return self.update(user_id, filter_id, name=name, expected_version=expected_version)
 
     def replace(
         self, user_id: int, filter_id: str, spec: Mapping, *, expected_version: int
     ) -> SavedFilter:
         """Replace the spec. A wrong version or a failed write leaves the old spec."""
+        return self.update(user_id, filter_id, spec=spec, expected_version=expected_version)
+
+    def update(
+        self, user_id: int, filter_id: str, *, expected_version: int,
+        name: str | None = None, spec: Mapping | None = None,
+    ) -> SavedFilter:
+        """Change name and/or spec in one write; each changed field counts one version."""
         with self._lock:
             self._open(user_id)
             self._expect(user_id, filter_id, expected_version)
-            validated = validate_filter(spec)
-            payload = json.loads(self._dump())
-            matched = False
-            for item in payload["filters"]:
-                if item["user_id"] == user_id and item["id"] == filter_id:
-                    item["spec"] = validated
-                    item["version"] = expected_version + 1
-                    matched = True
-            if not matched:
-                raise FilterError("not_found", "filter not found")
-            text = _encode(payload)
-            loaded = _materialise(text)
-            if self._durable():
-                # The database write diffs the in-memory state, so swap first.
-                previous = _materialise(self._dump())
-                self._swap(*loaded)
-                try:
-                    self._publish(text)
-                except Exception:
-                    self._swap(*previous)
-                    raise
-            else:
-                self._publish(text)
-                self._swap(*loaded)
+            validated = None if spec is None else validate_filter(spec)
+            version = expected_version + (name is not None) + (spec is not None)
+
+            def change() -> None:
+                if name is not None:
+                    self._store.rename(user_id, filter_id, name)
+                self._versions[(user_id, filter_id)] = version
+                if validated is not None:
+                    payload = json.loads(self._dump())
+                    for item in payload["filters"]:
+                        if item["user_id"] == user_id and item["id"] == filter_id:
+                            item["spec"] = validated
+                    self._swap(*_materialise(_encode(payload)))
+
+            self._mutate(change)
             return self._saved(user_id, filter_id)
 
     def delete(self, user_id: int, filter_id: str, *, expected_version: int) -> None:

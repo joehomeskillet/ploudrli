@@ -12,6 +12,6 @@ Der Klinikarbeitsplatz bietet helle und dunkle Flächen, Desktop-Arbeitslisten u
 
 ## Ein Thema pflegen oder hinzufügen
 
-Die [Themenregistrierung](https://github.com/joehomeskillet/speakr/blob/main/src/config/ui_themes.py) verwaltet Kennungen, Verfügbarkeit und benannte Markup-Bereiche. Gemeinsame Komponenten liefern die Standarddarstellung. Ein Thema kann einzelne Bereiche ersetzen. Eine unbekannte oder zurückgezogene gespeicherte Kennung fällt auf das Standardthema zurück. Verwenden Sie die Projekttokens und erhalten Sie Beschriftungen, Tastaturbedienung und Kontrast. Führen Sie `python -m pytest tests/test_ui_themes.py tests/test_ui_theme_slots.py` aus und prüfen Sie die [Klinikansichten](../screenshots.md) auf Telefon und Desktop.
+Die [Themenregistrierung](https://github.com/joehomeskillet/ploudrli/blob/main/src/config/ui_themes.py) verwaltet Kennungen, Verfügbarkeit und benannte Markup-Bereiche. Gemeinsame Komponenten liefern die Standarddarstellung. Ein Thema kann einzelne Bereiche ersetzen. Eine unbekannte oder zurückgezogene gespeicherte Kennung fällt auf das Standardthema zurück. Verwenden Sie die Projekttokens und erhalten Sie Beschriftungen, Tastaturbedienung und Kontrast. Führen Sie `python -m pytest tests/test_ui_themes.py tests/test_ui_theme_slots.py` aus und prüfen Sie die [Klinikansichten](../screenshots.md) auf Telefon und Desktop.
 
 Originalreferenz zu Upstream-Speakr: [archivierte Upstream-Seite](https://github.com/murtaza-nasir/speakr/blob/039a19b1f1c7f0ddaeac0a49b806845626f48a6c/docs/advanced/ui-themes.md).

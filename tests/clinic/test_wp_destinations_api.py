@@ -2,8 +2,8 @@
 
 Synthetic data only. The catalog is a server file of approved aliases. A client
 path is refused. Collision and write failures stay distinct, and no response
-claims the file was saved on the workstation. BT-EXP-006 and WB-014 stay not_run:
-this file does not drive a browser picker.
+claims the file was saved on the workstation. BT-EXP-006 stays not_run
+(original oracle / reference lab); WB-014 is covered by the ACC browser suite.
 """
 
 import json

@@ -42,16 +42,32 @@ export function spaceIsFree(doc, event) {
     return !target || target === doc.body || target === doc.documentElement || target === doc;
 }
 
+/** Matches the permission and availability rules of the "Neue Aufnahme" button. */
+export function canOpenClinicNewRecording({
+    currentView = null, role = 'author', recorderOnly = false, caseView = false,
+    recorderTake = false, recorderBusy = false, interrupted = false, recoveryBusy = false,
+} = {}) {
+    if (currentView === 'clinic-recording') return false;
+    if (recorderOnly) {
+        return currentView === 'clinic-recorder-home' && !caseView
+            && !recorderTake && !recorderBusy && !interrupted && !recoveryBusy;
+    }
+    if (currentView === 'clinic-worklist') {
+        return role !== 'typist';
+    }
+    return true;
+}
+
 export function useAppShortcuts(ctx) {
     const { ref, watch, nextTick } = Vue;
     const {
         t, currentView, selectedRecording, recordings, visibleRecordingIds, selectedTab, isSidebarCollapsed,
         showAdvancedFilters, selectionMode, queuePopupShown, queuePanelOpen, videoFullscreen,
-        hasRecordingStats, processedTranscription, viewingTranslation, editingSummary, editingNotes, transcriptFind,
-        playbackRate, playbackSpeeds, canDeleteRecordings, menus,
+        hasRecordingStats, processedTranscription, editingSummary, editingNotes, transcriptFind,
+        playbackRate, playbackSpeeds, canDeleteRecordings, canStartNewRecording, menus,
         selectRecording, toggleHighlight, toggleInbox, toggleArchive, confirmDelete, switchToUploadView,
         toggleSidebar, toggleAudioPlayback, skipAudio, setPlaybackRate, copyTranscription, copySummary, copyNotes,
-        toggleEditSummary, toggleEditNotes, openTranscriptionEditor, toggleTranscriptionViewMode,
+        toggleEditSummary, toggleEditNotes, toggleTranscriptionViewMode,
         toggleQueuePanel, closeTranscriptFind,
     } = ctx;
 
@@ -116,10 +132,6 @@ export function useAppShortcuts(ctx) {
 
     const hasPlayer = () => { const r = open(); return !!r && !r.audio_deleted_at; };
     const canPlay = () => hasPlayer() && open().audio_ready !== false;
-    const transcriptShown = () => {
-        const r = open();
-        return !!r && !!(viewingTranslation.value ? r.transcription_translation : r.transcription);
-    };
     const copyTab = () => {
         const r = open();
         if (!r) return null;
@@ -162,7 +174,9 @@ export function useAppShortcuts(ctx) {
     registry.add(globalBindings({ openHelp: openShortcutsHelp, home: showList }));
     registry.add([
         { keys: ['/'], scope: 'global', group: 'general', label: 'shortcuts.search', run: focusSearch },
-        { keys: ['n'], scope: 'global', group: 'general', label: 'shortcuts.newRecording', run: () => switchToUploadView() },
+        { keys: ['n'], scope: 'global', group: 'general', label: 'shortcuts.newRecording',
+            when: () => (typeof canStartNewRecording === 'function' ? !!canStartNewRecording() : true),
+            run: () => switchToUploadView() },
         { keys: ['q'], scope: 'global', group: 'general', label: 'shortcuts.toggleQueue',
             when: () => !!queuePopupShown.value, run: () => toggleQueuePanel() },
 
@@ -192,8 +206,6 @@ export function useAppShortcuts(ctx) {
             when: () => !!processedTranscription.value.hasDialogue, run: () => toggleTranscriptionViewMode() },
         { keys: ['c'], scope: 'recording', group: 'recording', label: 'shortcuts.copyTranscript', run: () => copyTranscription() },
         { keys: ['C'], scope: 'recording', group: 'recording', label: 'shortcuts.copyTab', when: () => !!copyTab(), run: () => copyTab()() },
-        { keys: ['e'], scope: 'recording', group: 'recording', label: 'shortcuts.editTranscript',
-            when: transcriptShown, run: () => openTranscriptionEditor() },
         { keys: ['E'], scope: 'recording', group: 'recording', label: 'shortcuts.editTab', when: () => !!editTab(), run: () => editTab()() },
         { keys: ['Ctrl+F'], scope: 'recording', group: 'recording', label: 'shortcuts.findInTranscript' },
 
@@ -210,10 +222,6 @@ export function useAppShortcuts(ctx) {
         { keys: ['>'], scope: 'recording', group: 'player', label: 'shortcuts.speed', when: hasPlayer,
             run: () => setPlaybackRate(steppedSpeed(playbackSpeeds, playbackRate.value, 1)) },
 
-        // Handled by the segment editor (asr-editor/pane.js, composables/asr-editor.js, find-replace.js)
-        { keys: ['?'], scope: 'editor', group: 'editor', label: 'shortcuts.editorHelp' },
-        { keys: ['Ctrl+S'], scope: 'editor', group: 'editor', label: 'shortcuts.editorSave' },
-        { keys: ['Ctrl+F'], scope: 'editor', group: 'editor', label: 'shortcuts.editorFind' },
         // Handled by the full-screen video player (composables/ui.js)
         { keys: ['Space', 'k'], scope: 'video', group: 'video', label: 'shortcuts.playPause' },
         { keys: ['ArrowLeft', 'ArrowRight'], scope: 'video', group: 'video', label: 'shortcuts.videoSkip' },

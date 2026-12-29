@@ -835,7 +835,9 @@
     "rateLimitExceeded": "Limite de débit atteinte",
     "rateLimitExceededGuidance": "Patientez quelques minutes, puis essayez de retraiter.",
     "rateLimitExceededMessage": "Trop de requêtes ont été envoyées au service de transcription.",
-    "recordingFinalizeFallback": "Impossible d'assembler les parties de l'enregistrement. Envoi en un seul fichier.",
+    "recordingFinalizeFallback": "La session d’origine est introuvable. Seul l’audio présent sur cet appareil sera envoyé.",
+    "recordingSaveUnconfirmed": "L’enregistrement n’a pas encore été confirmé. Veuillez réessayer.",
+    "recordingDiscardUnconfirmed": "La suppression n’a pas encore été confirmée. Veuillez réessayer.",
     "recordingNotResumable": "Cet enregistrement ne peut plus être repris.",
     "reprocessSummaryFailed": "Impossible de lancer le retraitement du résumé (HTTP {{status}}).",
     "reprocessTranscriptionFailed": "Impossible de lancer le retraitement de la transcription (HTTP {{status}}).",
@@ -1219,6 +1221,7 @@
     "notesUpdated": "Notes mises à jour",
     "recordingDeleted": "Enregistrement supprimé",
     "recordingDiscarded": "Enregistrement supprimé",
+    "recordingAlreadySaving": "L’enregistrement est déjà en cours de sauvegarde.",
     "recordingRecovered": "Enregistrement récupéré",
     "saveParticipantsFailed": "Échec de l’enregistrement : {{error}}",
     "summaryCopied": "Résumé copié",
@@ -2352,5 +2355,60 @@
     "videoSkip": "Reculer ou avancer de 10 secondes",
     "videoVolume": "Augmenter ou baisser le volume",
     "videoLeave": "Quitter le plein écran"
+  },
+  "clinic": {
+    "vocabulary": {
+      "title": "Entrées de vocabulaire",
+      "scope": "Portée actuelle",
+      "scopeUser": "Personnel",
+      "ownList": "Ma liste",
+      "scopePool": "Groupe d’auteurs",
+      "pool": "Choisir le groupe d’auteurs",
+      "search": "Rechercher",
+      "query": "Terme recherché",
+      "mode": "Mode de recherche",
+      "contains": "Contient",
+      "prefix": "Commence par",
+      "suffix": "Se termine par",
+      "exact": "Correspondance exacte",
+      "active": "Actif",
+      "suppressed": "Masqué",
+      "asrSuppressionDetail": "La reconnaissance vocale peut encore reconnaître les mots masqués.",
+      "all": "Tous",
+      "unknown": "Inconnu",
+      "loading": "Chargement du vocabulaire …",
+      "filter": "Statut",
+      "written": "Orthographe",
+      "spoken": "Prononcé",
+      "suppress": "Masquer",
+      "reactivate": "Afficher à nouveau",
+      "addSelection": "Ajouter le texte sélectionné",
+      "propose": "Proposer pour le groupe d’auteurs",
+      "proposeSuppression": "Proposer de masquer",
+      "proposed": "Proposition envoyée pour examen.",
+      "entryWriteDenied": "Vous ne pouvez pas modifier cette liste de mots.",
+      "noSelection": "Aucun texte valide sélectionné.",
+      "import": "Importer une liste de mots",
+      "importLabel": "Liste de mots (texte)",
+      "export": "Exporter la liste de mots",
+      "exportEffective": "Exporter les mots actifs",
+      "exported": "Liste de mots exportée",
+      "empty": "Aucune entrée",
+      "reload": "Actualiser",
+      "retry": "Réessayer",
+      "stale": "L’entrée a changé. Rechargez la liste."
+    },
+    "workflow": {
+      "action": {
+        "release": "Validation définitive"
+      },
+      "group": {
+        "correction": "Correction",
+        "acceptance": "Acceptation",
+        "release": "Validation",
+        "archive": "Archives",
+        "delete_request": "Demande de suppression"
+      }
+    }
   }
 }

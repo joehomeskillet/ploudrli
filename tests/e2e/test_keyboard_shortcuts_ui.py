@@ -6,8 +6,7 @@ checks that a focused account field keeps the keys as text, that Enter activates
 the focused preferences control, and that the saved shortcut setting turns the
 keys off and on again. ``test_the_phone_layout_has_no_shortcuts`` checks that at
 phone width (390x844) ``/account`` is desktop-only with no account menu offered
-and ``?`` does nothing. The organizer-shell list, player and sidebar cases are in
-tests/e2e/historical/keyboard_shortcuts_ui.py.reference and are not collected.
+and ``?`` does nothing.
 
 It runs only with SPEAKR_BROWSER_SMOKE=1 against a running Ploudrli at
 SPEAKR_BASE_URL. With SPEAKR_E2E_SHOTS set, screenshots are saved in that directory.

@@ -376,13 +376,3 @@ export function createVoiceConsentController(deps) {
         },
     };
 }
-
-/** Vue composable: reactive snapshot of the controller view (needs window.Vue). */
-export function useVoiceConsent(deps) {
-    const controller = createVoiceConsentController(deps);
-    const Vue = typeof window !== 'undefined' ? window.Vue : null;
-    if (!Vue) return { controller, view: null };
-    const view = Vue.shallowRef(controller.view());
-    controller.subscribe(() => { view.value = controller.view(); });
-    return { controller, view };
-}

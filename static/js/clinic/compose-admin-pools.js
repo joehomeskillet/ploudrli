@@ -34,7 +34,6 @@ import { createPoolsStore } from './pools-ui.js';
 import { createAccountsAdmin } from './accounts-ui.js';
 import { surfaceFor } from './tokens.js';
 
-export const COMPOSE_ADMIN_POOLS_VERSION = 1;
 export const ADMIN_BASE = '/pool-admin';
 export const SEARCH_LIMIT = 8;
 const KIND = 'staff';

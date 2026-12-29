@@ -2,9 +2,9 @@
 
 [English](../../advanced/custom-connectors.md)
 
-Die [Konnektorschnittstelle](https://github.com/joehomeskillet/speakr/blob/main/src/services/transcription/base.py) überträgt Audio und liefert Text, Segmente und gegebenenfalls Zeitangaben. Wählen Sie den Konnektor passend zur API des Modelldienstes. Der Name `openai_whisper` bezeichnet hier ein Protokoll. Im Klinikbetrieb muss das Ziel lokal oder privat betrieben werden.
+Die [Konnektorschnittstelle](https://github.com/joehomeskillet/ploudrli/blob/main/src/services/transcription/base.py) überträgt Audio und liefert Text, Segmente und gegebenenfalls Zeitangaben. Wählen Sie den Konnektor passend zur API des Modelldienstes. Der Name `openai_whisper` bezeichnet hier ein Protokoll. Im Klinikbetrieb muss das Ziel lokal oder privat betrieben werden.
 
-| Server-API | Konfiguration in Speakr | Erstprüfung |
+| Server-API | Konfiguration in Ploudrli | Erstprüfung |
 |---|---|---|
 | Multipart `POST /asr` | `TRANSCRIPTION_CONNECTOR=asr_endpoint`, `ASR_BASE_URL` auf die private Dienstbasis setzen | Kurze WAV hochladen. Transkriptantwort und abgeschlossene Erkennung in der Arbeitsliste prüfen. |
 | Lokale OpenAI-kompatible Transkription | `TRANSCRIPTION_CONNECTOR=openai_whisper`, `TRANSCRIPTION_BASE_URL` auf die lokale API-Basis setzen (häufig mit `/v1`), `TRANSCRIPTION_MODEL` auf das angebotene Modell | Modellkennung prüfen, dieselbe WAV einreichen und Wörter sowie Dauer vergleichen. Erforderliche Dienstauthentisierung privat konfigurieren. |
@@ -12,7 +12,7 @@ Die [Konnektorschnittstelle](https://github.com/joehomeskillet/speakr/blob/main/
 
 ## Weiteren lokalen Konnektor implementieren
 
-Erweitern Sie `BaseTranscriptionConnector` im Konnektorpaket. Übersetzen Sie Anfrage und Antwort, liefern Sie ein `TranscriptionResponse` und melden Sie ausschliesslich tatsächlich gelieferte Eigenschaften. Registrieren Sie den Konnektor mit Konfigurationsprüfung in der [Registry](https://github.com/joehomeskillet/speakr/blob/main/src/services/transcription/registry.py). Prüfen Sie die Dienstadresse über die vorhandene Lokalitätsprüfung vor der Audioübertragung. Unterscheiden Sie wiederholbare Transportfehler, nicht unterstützte Funktionen und dauerhaft fehlerhafte Konfiguration.
+Erweitern Sie `BaseTranscriptionConnector` im Konnektorpaket. Übersetzen Sie Anfrage und Antwort, liefern Sie ein `TranscriptionResponse` und melden Sie ausschliesslich tatsächlich gelieferte Eigenschaften. Registrieren Sie den Konnektor mit Konfigurationsprüfung in der [Registry](https://github.com/joehomeskillet/ploudrli/blob/main/src/services/transcription/registry.py). Prüfen Sie die Dienstadresse über die vorhandene Lokalitätsprüfung vor der Audioübertragung. Unterscheiden Sie wiederholbare Transportfehler, nicht unterstützte Funktionen und dauerhaft fehlerhafte Konfiguration.
 
 Prüfen Sie mit synthetischem Ton Upload, erneute Erkennung und Wiederholung. Kontrollieren Sie fehlende Wörter, Zeiteinheiten, Sprache und Sprecherfelder anhand einer tatsächlichen Engineantwort. Führen Sie in der Testumgebung `python -m pytest tests/test_connector_architecture.py tests/clinic/test_gpu_connector_everywhere.py` aus. Zugangsdaten, Audiodaten und Transkripttexte gehören nicht ins Diagnoseprotokoll.
 

@@ -835,7 +835,9 @@
     "rateLimitExceeded": "Límite de velocidad superado",
     "rateLimitExceededGuidance": "Espere unos minutos y vuelva a reprocesar.",
     "rateLimitExceededMessage": "Se enviaron demasiadas solicitudes al servicio de transcripción.",
-    "recordingFinalizeFallback": "No se pudieron unir las partes de la grabación. Se subirá como un solo archivo.",
+    "recordingFinalizeFallback": "No se encuentra la sesión original. Solo se subirá el audio que está en este dispositivo.",
+    "recordingSaveUnconfirmed": "Aún no se ha confirmado el guardado. Inténtelo de nuevo.",
+    "recordingDiscardUnconfirmed": "Aún no se ha confirmado que se haya descartado la grabación. Inténtelo de nuevo.",
     "recordingNotResumable": "Esa grabación ya no se puede reanudar.",
     "reprocessSummaryFailed": "No se pudo iniciar el reprocesamiento del resumen (HTTP {{status}}).",
     "reprocessTranscriptionFailed": "No se pudo iniciar el reprocesamiento de la transcripción (HTTP {{status}}).",
@@ -1219,6 +1221,7 @@
     "notesUpdated": "Notas actualizadas",
     "recordingDeleted": "Grabación eliminada",
     "recordingDiscarded": "Grabación descartada",
+    "recordingAlreadySaving": "La grabación ya se está guardando.",
     "recordingRecovered": "Grabación recuperada",
     "saveParticipantsFailed": "Error al guardar: {{error}}",
     "summaryCopied": "Resumen copiado",
@@ -2352,5 +2355,60 @@
     "videoSkip": "Retroceder o avanzar 10 segundos",
     "videoVolume": "Subir o bajar el volumen",
     "videoLeave": "Salir de la pantalla completa"
+  },
+  "clinic": {
+    "vocabulary": {
+      "title": "Entradas de vocabulario",
+      "scope": "Ámbito actual",
+      "scopeUser": "Personal",
+      "ownList": "Mi lista",
+      "scopePool": "Grupo de autores",
+      "pool": "Elegir grupo de autores",
+      "search": "Buscar",
+      "query": "Término de búsqueda",
+      "mode": "Modo de búsqueda",
+      "contains": "Contiene",
+      "prefix": "Empieza por",
+      "suffix": "Termina en",
+      "exact": "Coincidencia exacta",
+      "active": "Activo",
+      "suppressed": "Oculto",
+      "asrSuppressionDetail": "El reconocimiento de voz puede seguir reconociendo las palabras ocultas.",
+      "all": "Todos",
+      "unknown": "Desconocido",
+      "loading": "Cargando vocabulario …",
+      "filter": "Estado",
+      "written": "Grafía",
+      "spoken": "Pronunciado",
+      "suppress": "Ocultar",
+      "reactivate": "Mostrar de nuevo",
+      "addSelection": "Añadir texto seleccionado",
+      "propose": "Proponer para el grupo de autores",
+      "proposeSuppression": "Proponer ocultar",
+      "proposed": "Propuesta enviada para revisión.",
+      "entryWriteDenied": "No puede editar esta lista de palabras.",
+      "noSelection": "No hay texto válido seleccionado.",
+      "import": "Importar lista de palabras",
+      "importLabel": "Lista de palabras (texto)",
+      "export": "Exportar lista de palabras",
+      "exportEffective": "Exportar palabras activas",
+      "exported": "Lista de palabras exportada",
+      "empty": "No hay entradas",
+      "reload": "Actualizar",
+      "retry": "Reintentar",
+      "stale": "La entrada ha cambiado. Vuelva a cargar la lista."
+    },
+    "workflow": {
+      "action": {
+        "release": "Aprobación final"
+      },
+      "group": {
+        "correction": "Corrección",
+        "acceptance": "Aceptación",
+        "release": "Aprobación",
+        "archive": "Archivo",
+        "delete_request": "Solicitud de eliminación"
+      }
+    }
   }
 }

@@ -23,6 +23,9 @@ import src.clinic.models  # noqa: F401
 # Imports every clinic model module so create_all() builds all clinic tables.
 import src.clinic.registry
 import src.clinic.append_only_guards
+import src.clinic.audio_db_guards
+import src.clinic.output_db_guards
+import src.clinic.correction_db_guards
 import src.clinic.startup
 from src.utils import (
     add_column_if_not_exists,
@@ -328,6 +331,9 @@ def _run_migrations(app, engine):
         src.clinic.registry.create_clinic_tables(engine)
         src.clinic.models.install_clinic_guards(engine)
         src.clinic.append_only_guards.install_append_only_guards(engine)
+        src.clinic.audio_db_guards.install_audio_db_guards(engine)
+        src.clinic.output_db_guards.install_output_db_guards(engine)
+        src.clinic.correction_db_guards.install_correction_db_guards(engine)
 
     with _migration_section(app, failures, "audit protection"):
         src.clinic.startup.protect_audit_log(app, engine)
@@ -1372,8 +1378,9 @@ def _run_migrations(app, engine):
         app.logger.error("Sections after a failed one were still applied, but the schema "
                          "may be partly upgraded.")
         app.logger.error("The application will keep starting, but expect errors until this is fixed.")
-        app.logger.error("Please report this with the tracebacks above: "
-                         "https://github.com/murtaza-nasir/speakr/issues")
+        app.logger.error("Please report this with the tracebacks above "
+                         "(do not include patient data / keine Patientendaten im Ticket): "
+                         "https://github.com/joehomeskillet/ploudrli/issues")
         app.logger.error("=" * 72)
         app.config['MIGRATION_FAILED'] = "; ".join(
             f"{name}: {error}" for name, error in failures)

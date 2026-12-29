@@ -34,7 +34,6 @@ from src.clinic.audio_invalidation import (
     get_compatible_links,
     get_invalidation_events,
     is_interval_compatible,
-    is_link_invalidated,
     is_position_compatible,
 )
 from src.clinic.audio_revisions import (
@@ -452,7 +451,8 @@ def test_manual_links_also_evaluated_and_invalidated(inv_scene):
     )
     db.session.commit()
     assert man_link.id in res.invalidated_link_ids
-    assert is_link_invalidated(man_link.id, res.new_revision.id)
+    events = get_invalidation_events(s.dictation.id, res.new_revision.id)
+    assert any(e.target_type == "LINK" and e.target_id == man_link.id for e in events)
 
 
 def test_invalidation_events_are_append_only(inv_scene):

@@ -68,6 +68,22 @@ const controllerFor = (client, extra = {}) => createDetailViewController({
 });
 
 describe('compose-detail contract', () => {
+    it('shows the original audio action only with the server permission', async () => {
+        expect(source).toMatch(/<button v-if="c\.canDownloadOriginal\(\)"[^>]*data-testid="download-original"/);
+        for (const allowed of [false, true]) {
+            const client = fakeClient({
+                'GET /dictations/d1/detail': ok(detail({ can_download_original: allowed })),
+            });
+            const c = controllerFor(client);
+            await c.load();
+            expect(c.canDownloadOriginal()).toBe(allowed);
+            if (!allowed) {
+                await c.downloadOriginal();
+                expect(client.calls.some(({ path }) => path.endsWith('/audio/original'))).toBe(false);
+            }
+        }
+    });
+
     it('exports the view and registers it as clinic-detail-view', () => {
         const app = { component: vi.fn() };
         registerDetailView(app);

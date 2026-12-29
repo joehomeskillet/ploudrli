@@ -25,6 +25,8 @@ import uuid
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
+from sqlalchemy.orm import sessionmaker
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
@@ -245,6 +247,62 @@ def test_a_failed_finalize_upload_reclaims_the_slices_it_cannot_use():
         assert db.session.get(RecordingSession, session_id).upload_filename is None
         assert not os.path.isdir(os.path.join(upload_folder, "_sessions", session_id))
 
+        _cleanup(user)
+    shutil.rmtree(upload_folder, ignore_errors=True)
+
+
+def test_abort_keeps_the_slices_when_finalize_already_claimed():
+    """Abort reads the status, then finalize claims the upload, then abort writes.
+
+    The abort must lose that race: its update only applies while the session
+    is still recording, and it deletes the slices only after that update commits.
+    """
+    from src.api import recording_sessions as sessions
+
+    upload_folder = _tmp_upload_folder()
+    with app.app_context():
+        app.config["UPLOAD_FOLDER"] = upload_folder
+        user = _mk_user("slice_race")
+        client = app.test_client()
+        _login(client, user)
+        session_id = _open_session(client)["session_id"]
+        _send_slices(client, session_id, _payload(SLICE_BYTES))
+        session_dir = os.path.join(upload_folder, "_sessions", session_id)
+        real = sessions._ensure_owned
+
+        def claimed_meanwhile(session):
+            result = real(session)
+            if session is not None and session.id == session_id and session.status == "recording":
+                previous = db.session().expire_on_commit
+                db.session().expire_on_commit = False
+                try:
+                    db.session.commit()
+                    other = sessionmaker(bind=db.engine)()
+                    try:
+                        other.query(RecordingSession).filter_by(id=session.id).update(
+                            {"status": "finalizing", "last_seen_at": datetime.utcnow()},
+                            synchronize_session=False,
+                        )
+                        other.commit()
+                    finally:
+                        other.close()
+                finally:
+                    db.session().expire_on_commit = previous
+            return result
+
+        with patch.object(sessions, "_ensure_owned", side_effect=claimed_meanwhile):
+            response = client.delete(f"/upload/session/{session_id}")
+
+        db.session.rollback()
+        db.session.expire_all()
+        row = db.session.get(RecordingSession, session_id)
+        assert response.status_code == 409, response.data
+        assert row.status == "finalizing"
+        assert row.upload_filename
+        assert os.path.isdir(session_dir)
+
+        row.status = "aborted"
+        db.session.commit()
         _cleanup(user)
     shutil.rmtree(upload_folder, ignore_errors=True)
 

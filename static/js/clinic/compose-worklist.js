@@ -36,7 +36,6 @@ import { formatTime, groupByDay, statusTone, zurichToday } from './recordings-ui
 
 export { statusTone };
 
-export const COMPOSE_WORKLIST_VERSION = 1;
 
 /** Page-specific additions to the shared V8 styles for the worklist and dictation detail. */
 export const HOSTED_CSS = [
@@ -123,8 +122,8 @@ export const HOSTED_CSS = [
     '  .v8-ui .clinic-worklist-view .worktable th:not(.check){width:auto;white-space:normal}',
     '  .v8-ui .clinic-worklist-view .worktable th.titlecol{width:auto;min-width:19rem}',
     '  .v8-ui .clinic-worklist-view .table-container .worktable .statuscol{min-width:7rem}',
-    '  .v8-ui .clinic-worklist-view .worktable th.cl-scoped-metadata{min-width:0}',
-    '  .v8-ui .clinic-worklist-view .worktable :is(th.dictatorcol,th.poolcol){white-space:nowrap}',
+    '  .v8-ui .clinic-worklist-view .worktable th.cl-scoped-metadata{min-width:7ch;hyphens:auto;overflow-wrap:anywhere}',
+    '  .v8-ui .clinic-worklist-view .worktable th.poolcol{white-space:nowrap}',
     '  .v8-ui .clinic-worklist-view .worktable .titlecell:not(:has(.cl-id-disclosure[open])){grid-template-columns:auto minmax(0,1fr) max-content}',
     '  .v8-ui .clinic-worklist-view .worktable .titlecell:not(:has(.cl-id-disclosure[open])) .cl-row-actions{grid-column:auto;display:grid;gap:var(--sp-1);justify-items:start;align-self:start}',
     '  .v8-ui .clinic-worklist-view .worktable:has(th.sourcecol) .titlecell{grid-template-columns:minmax(0,1fr)}',
@@ -135,7 +134,8 @@ export const HOSTED_CSS = [
     '  .v8-ui .clinic-worklist-view .worktable td[data-label]{white-space:normal}',
     '  .v8-ui .clinic-worklist-view .worktable :is(td[data-label="Übernommen von"],td[data-label="Zugewiesen an"]){overflow-wrap:normal}',
     '  .v8-ui .clinic-worklist-view .worktable td[data-label="Zuständig"]{min-width:11ch;overflow-wrap:anywhere}',
-    '  .v8-ui .clinic-worklist-view .worktable :is(td[data-label="Diktiert von"],td[data-label="Dauer"],td[data-label="Erstellt"],td[data-label="Fällig bis"]){white-space:nowrap;overflow-wrap:normal}',
+    '  .v8-ui .clinic-worklist-view .worktable td[data-label="Diktiert von"] .entity-name{white-space:nowrap}',
+    '  .v8-ui .clinic-worklist-view .worktable :is(td[data-label="Dauer"],td[data-label="Erstellt"],td[data-label="Fällig bis"]){white-space:nowrap;overflow-wrap:normal}',
     '}',
     '.v8-ui .clinic-metadata-dialog{background:var(--surface)}',
     '.v8-ui .clinic-metadata-dialog .field{min-width:0}',
@@ -165,6 +165,8 @@ export const TEXT = Object.freeze({
     title: 'Arbeitsliste',
     refresh: 'Aktualisieren',
     retry: 'Erneut versuchen',
+    releaseFailed: 'Die Bearbeitung konnte nicht freigegeben werden:',
+    releaseRetry: 'Erneut freigeben',
     loading: 'Wird geladen …',
     loadFailed: 'Laden fehlgeschlagen',
     empty: 'Keine Diktate vorhanden.',
@@ -534,6 +536,7 @@ export function createWorklistViewController(options) {
     let pendingDetail;
     let detailKey = null; // `${id}|${revision}|${etag}` of the loaded detail
     let lease = null; // { ctrl, unsubscribe, inspected }
+    const stuckLeases = shallowRef([]); // { id, label, ctrl, busy }: releases the server did not confirm
     let loadedRevision = client.dictationChanges;
 
     // --- list modules -------------------------------------------------------
@@ -838,7 +841,10 @@ export function createWorklistViewController(options) {
 
     function openLease(id) {
         let inspected;
-        const ctrl = createLeaseController({
+        // An unreleased lease of this dictation comes back with its own «Erneut freigeben».
+        const stuck = stuckLeases.value.find((entry) => entry.id === id && !entry.busy);
+        if (stuck) dropStuck(id);
+        const ctrl = stuck?.ctrl || createLeaseController({
             client: {
                 ...detailClient,
                 request(path, options) {
@@ -859,12 +865,37 @@ export function createWorklistViewController(options) {
     function closeLease() {
         if (!lease) return;
         const { ctrl, unsubscribe } = lease;
+        const id = detailId;
+        const label = workflow.state.dictationLabel || 'Diktat ' + formatDictationReference(id);
         lease = null;
         unsubscribe();
-        const done = ctrl.release(); // stops writes and the heartbeat first, then tells the server
-        ctrl.dispose();
-        Promise.resolve(done).catch(() => {});
         leaseState.value = null;
+        // release() stops writes and the heartbeat first, then tells the server.
+        ctrl.release({ confirm: true }).catch(() => null).then(() => {
+            if (disposed || !ctrl.getState().releaseUnconfirmed) { ctrl.dispose(); return; }
+            stuckLeases.value = [...stuckLeases.value, { id, label, ctrl, busy: false }];
+            if (detailId !== id || !lease) return;
+            // The row was selected again meanwhile: an unused new controller gives way to the unreleased one.
+            if (lease.ctrl.getState().status !== 'idle') { dropStuck(id); ctrl.dispose(); return; }
+            lease.unsubscribe();
+            lease.ctrl.dispose();
+            openLease(id);
+        });
+    }
+
+    function dropStuck(id) {
+        stuckLeases.value = stuckLeases.value.filter((entry) => entry.id !== id);
+    }
+
+    async function retryRelease(id) {
+        const entry = stuckLeases.value.find((item) => item.id === id);
+        if (!entry || entry.busy) return;
+        const mark = (busy) => { stuckLeases.value = stuckLeases.value.map((item) => (item.id === id ? { ...item, busy } : item)); };
+        mark(true);
+        await entry.ctrl.release({ confirm: true }).catch(() => null);
+        if (entry.ctrl.getState().releaseUnconfirmed) { mark(false); return; }
+        entry.ctrl.dispose();
+        dropStuck(id);
     }
 
     function syncDetail() {
@@ -890,7 +921,7 @@ export function createWorklistViewController(options) {
 
     const leaseRun = {
         acquire: () => (lease ? lease.ctrl.acquire() : null),
-        release: () => (lease ? lease.ctrl.release() : null),
+        release: () => (lease ? lease.ctrl.release({ confirm: true }) : null),
         takeOver: () => (lease ? lease.ctrl.takeOver() : null),
         discard: () => (lease ? lease.ctrl.resolveConflict('discard') : null),
         reapply: () => (lease ? lease.ctrl.resolveConflict('reapply') : null),
@@ -960,6 +991,8 @@ export function createWorklistViewController(options) {
         if (disposed) return;
         disposed = true;
         closeLease();
+        for (const entry of stuckLeases.value) entry.ctrl.dispose();
+        stuckLeases.value = [];
         workflow.cancel();
         refresh.logout();
         view.assignmentNotice = '';
@@ -979,7 +1012,7 @@ export function createWorklistViewController(options) {
     };
 
     return {
-        vue: V, view, panels, selectedId, previewId, selectedRow: worklist.selectedRow, leaseState, leaseRun,
+        vue: V, view, panels, selectedId, previewId, selectedRow: worklist.selectedRow, leaseState, leaseRun, stuckLeases, retryRelease,
         metadataAllowed, assignmentVersion, metadataDone, hasMetadataLease: () => lease?.ctrl.canWrite() === true,
         worklist, refresh, filters, layout, workflow, detailClient, displayed, columns, headerAttrs,
         // The fixed due-date column steps aside when the layout already shows deadline_at.
@@ -1307,6 +1340,10 @@ export const WorklistView = {
     </div>
     <p v-if="c.view.metadataNotice && !c.previewId.value" role="status">{{ c.view.metadataNotice }}</p>
     <p v-if="c.view.openNotice" class="note" role="alert" data-testid="open-error">{{ c.view.openNotice }}</p>
+    <div v-for="s in c.stuckLeases.value" :key="s.id" class="note burgundy cl-load-error" data-testid="release-failed">
+      <span role="alert">{{ c.text.releaseFailed }} {{ s.label }}</span>
+      <button type="button" class="btn cl-load-action" :disabled="s.busy" @click="c.retryRelease(s.id)">{{ c.text.releaseRetry }}</button>
+    </div>
     <section :aria-label="c.text.title">
       <WorklistFiltersPanel v-if="!exactTarget" :controller="c.filters" :auto-load="!returnContext">
         <template #status>

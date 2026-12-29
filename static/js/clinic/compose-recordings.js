@@ -16,7 +16,6 @@ import {
     recordingTypePresentation,
 } from './recordings-ui.js';
 
-export const COMPOSE_RECORDINGS_VERSION = 1;
 export { RECORDINGS_PAGE_SIZE, createRecordingsController, createRecordingsMemory };
 
 /** Use the same title in the row and its accessible name. */

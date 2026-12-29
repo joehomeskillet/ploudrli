@@ -12,7 +12,6 @@ import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
 from threading import Barrier
 from time import time
 from urllib.parse import parse_qs, urlsplit
@@ -49,10 +48,6 @@ OID = "aaaaaaaa-0000-0000-0000-000000000001"
 OTHER_OID = "aaaaaaaa-0000-0000-0000-000000000002"
 ACCESS = "synthetic-access-token-t084"
 SECRET = "client-secret-value-9f3a"
-CHROMIUM = Path(
-    "/root/.cache/ms-playwright/chromium_headless_shell-1248/"
-    "chrome-headless-shell-linux64/chrome-headless-shell"
-)
 STORAGE_JS = """async () => {
   const dump = (store) => { const out = {}; for (let i = 0; i < store.length; i += 1)
     out[store.key(i)] = store.getItem(store.key(i)); return out; };
@@ -516,12 +511,11 @@ def test_t084_loopback_login_reaches_only_the_idp_and_stores_no_token(password_h
     grab = _Grab()
     logging.getLogger("src.clinic").addHandler(grab)
     from playwright.sync_api import sync_playwright
-    executable = os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE") or (str(CHROMIUM) if CHROMIUM.is_file() else None)
     try:
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(
                 args=["--no-sandbox", "--disable-dev-shm-usage"],
-                **({"executable_path": executable} if executable else {}),
+                executable_path=os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE") or None,
             )
             page = browser.new_page()
             page.set_default_timeout(15000)

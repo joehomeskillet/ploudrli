@@ -6,7 +6,7 @@ The clinic build supplies German defaults for summaries and recording titles. Th
 
 ## What the clinic defaults ask for
 
-The defaults live in `src/clinic/prompts.py`. A database created in clinic mode is seeded with them. An unset admin prompt, or one still equal to the upstream default, resolves to the clinic prompt when clinic mode is on. A different saved admin prompt is preserved.
+The defaults live in `src/clinic/prompts.py`. A newly created database is seeded with them. An unset admin prompt, or one still equal to the upstream default, resolves automatically to the clinic prompt. A different saved admin prompt is preserved.
 
 The summary prompt asks for a structured German summary of a medical dictation from an addiction clinic. It uses these headings, in this order:
 
@@ -29,7 +29,7 @@ The title prompt is:
 - Nur das Hauptthema nennen (z. B. Aufnahme, Verlauf, Entzug, Austritt)
 ```
 
-The output-language instruction defaults to German in clinic mode unless the user's account specifies another output language. A generated title and a summary remain separate from the clinical transcript; neither is permission to rewrite it.
+Under **Administration → Sprache & Vorlagen → Diktatvorlagen** (`/admin#/system/diktatvorlagen`), administrators also manage the per-recording-type document template (Markdown), summary template and optional letterhead as well as the global summary instruction.
 
 ## Saved prompts and precedence
 

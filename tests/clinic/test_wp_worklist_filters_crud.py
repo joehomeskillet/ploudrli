@@ -77,6 +77,40 @@ def test_create_update_delete_round_trip(app_store):
         assert client.get(f"{FILTERS}/{body['id']}").status_code == 404
 
 
+def test_failed_combined_update_changes_nothing(app_store):
+    app, _ = app_store
+
+    def refuse_new_spec(text):
+        if 'done' in text:
+            raise OSError('synthetic write failure')
+
+    store = WorklistFilterStore(writer=refuse_new_spec)
+    app = Flask(__name__)
+    app.config.update(TESTING=True, SECRET_KEY='synthetic-filters-crud')
+    login_manager = LoginManager(app)
+    app.register_blueprint(create_blueprint(lambda _actor: [], store, LayoutStore()))
+
+    class Actor(UserMixin):
+        def __init__(self, uid):
+            self.id = int(uid)
+
+    login_manager.user_loader(Actor)
+
+    @app.get('/synthetic-login/<int:uid>')
+    def browser(uid):
+        login_user(Actor(uid))
+        return {'csrf': generate_csrf()}
+
+    saved = store.create(7, 'Offen', SPEC)
+    done = {'all': [{'field': 'status', 'op': 'eq', 'value': 'done'}], 'any': []}
+    with app.test_client() as client:
+        headers = login(client)
+        response = client.put(f'{FILTERS}/{saved.id}', json={'name': 'Neu', 'spec': done},
+                              headers=dict(headers, **{'If-Match': '1'}))
+    assert response.status_code == 503
+    assert store.get(7, saved.id) == saved
+
+
 def test_stale_version_409_returns_authoritative_version(app_store):
     app, store = app_store
     saved = store.create(7, 'Offen', SPEC)

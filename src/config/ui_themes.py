@@ -48,9 +48,9 @@ NEW_USER_AUDIO_PLAYER_POSITION = 'top'
 # retired with the stock organizer shell (SA-18): the sidebar, header and
 # detail view that placed them are gone, along with their default partials
 # and theme overrides.
+# transcript-turn / transcript-turn-mobile retired with the Speakr detail view
+# (Ballast 2): those panels were never included by clinic pages.
 SLOTS = (
-    'transcript-turn',        # one speaker turn of the simple transcript (desktop)
-    'transcript-turn-mobile',  # one speaker turn of the simple transcript (phones)
     'status-area',             # the processing queue over the main page: float panel and phone sheet
 )
 

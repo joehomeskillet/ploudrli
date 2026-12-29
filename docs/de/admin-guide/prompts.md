@@ -6,7 +6,7 @@ Der Klinik-Build liefert deutsche Standardprompts für Zusammenfassungen und Auf
 
 ## Was die Klinikstandards verlangen
 
-Die Standards liegen in `src/clinic/prompts.py`. Eine im Klinikmodus angelegte Datenbank wird damit initialisiert. Ein ungesetzter Admin-Prompt oder einer, der noch dem Upstream-Standard entspricht, wird bei eingeschaltetem Klinikmodus zum Klinik-Prompt aufgelöst. Ein anderer gespeicherter Admin-Prompt bleibt erhalten.
+Die Standards liegen in `src/clinic/prompts.py`. Eine neu angelegte Datenbank wird damit initialisiert. Ein ungesetzter Admin-Prompt oder einer, der noch dem Upstream-Standard entspricht, wird automatisch zum Klinik-Prompt aufgelöst. Ein anderer gespeicherter Admin-Prompt bleibt erhalten.
 
 Der Zusammenfassungsprompt verlangt eine strukturierte deutsche Zusammenfassung eines ärztlichen Diktats aus einer Suchtklinik. Er verwendet diese Überschriften in dieser Reihenfolge:
 
@@ -29,7 +29,7 @@ Der Titelprompt lautet:
 - Nur das Hauptthema nennen (z. B. Aufnahme, Verlauf, Entzug, Austritt)
 ```
 
-Die Anweisung zur Ausgabesprache verwendet im Klinikmodus standardmässig Deutsch, sofern das Benutzerkonto keine andere Ausgabesprache festlegt. Ein generierter Titel und eine Zusammenfassung bleiben vom klinischen Transkript getrennt; keiner von beiden erlaubt dessen Umschreibung.
+Unter **Administration → Sprache & Vorlagen → Diktatvorlagen** (`/admin#/system/diktatvorlagen`) pflegt die Administration zudem je Aufnahmeart die Dokumentvorlage (Markdown), die Zusammenfassungsvorlage und optional den Briefkopf sowie die globale Anweisung für Zusammenfassungen.
 
 ## Gespeicherte Prompts und Vorrang
 

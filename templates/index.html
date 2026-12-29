@@ -299,7 +299,7 @@
                         <clinic-resources-view v-if="currentView === 'clinic-resources'" :client="clinicClient" :current-user="clinicUser"></clinic-resources-view>
                     </keep-alive>
                 </div>
-                {% macro dictation_chrome(back_id, close, show_tabs='true') -%}
+                {% macro dictation_chrome(back_id, close, show_tabs='true', worklist_target=false) -%}
                 <div class="dictation-chrome v8-chrome"{% if back_id == 'clinic-dictation-back' %} id="clinic-dictation-chrome"{% endif %}>
                     <button type="button" class="button" data-testid="{{ back_id }}" @click="{{ close }}()">
                         <i data-clinic-icon="back" aria-hidden="true"></i>
@@ -310,6 +310,7 @@
                                 :class="{ active: currentView === link.view }" :aria-current="currentView === link.view ? 'page' : null"
                                 @click="openClinicDictationView(link.view)" v-text="link.label"></button>
                     </nav>
+                    {% if worklist_target %}<span id="clinic-dictation-worklist"></span>{% endif %}
                 </div>
                 {%- endmacro %}
                 <div v-if="currentView === 'clinic-editor-route-error'" data-clinic-shell-view
@@ -361,10 +362,10 @@
                                         :origin="clinicOrigin" :return-to-editor="clinicDetailsOverEditor" :before-lease-action="leaveEditorForDetailsAction"
                                         @back="closeClinicDictationView" @open-editor="openClinicEditorFromView">
                         <template #chrome="{ showTabs }">
-                            {{ dictation_chrome('clinic-dictation-back', 'closeClinicDictationView', 'showTabs') }}
+                            {{ dictation_chrome('clinic-dictation-back', 'closeClinicDictationView', 'showTabs', true) }}
                         </template>
                         <template #recording-worklist>
-                            <teleport v-if="clinicRecordingWorklist?.available" to="#clinic-dictation-chrome">
+                            <teleport v-if="clinicRecordingWorklist?.available" to="#clinic-dictation-worklist">
                                 <a href="#/arbeitsliste" class="button !min-h-12 whitespace-nowrap"
                                    data-testid="clinic-dictation-worklist-link" @click="locateClinicWorklist"
                                    @vue:mounted="restoreClinicLookupFocus">In Arbeitsliste anzeigen</a>
@@ -481,14 +482,17 @@
         a:where(.v8-admin-page *){color:var(--v8-text);text-underline-offset:3px}
         button:where(.v8-admin-page *),input:where(.v8-admin-page *),select:where(.v8-admin-page *),textarea:where(.v8-admin-page *){font:inherit}
         .v8-ui :is(.v8-admin-page,.clinic-asr-profiles-view) :is(button,a,input,select,textarea,summary,[tabindex="0"]):focus-visible{
-            outline:3px solid var(--brand-accent);outline-offset:2px;box-shadow:none
+            outline:var(--ui-focus-width) solid var(--brand-accent);outline-offset:var(--ui-focus-offset);box-shadow:none
         }
         button:where(.v8-admin-page *),a:where(.v8-admin-page *),summary:where(.v8-admin-page *){-webkit-tap-highlight-color:transparent}
         button:where(.v8-admin-page *){cursor:pointer}
-        button:where(.v8-admin-page *){border:1px solid var(--line);border-radius:8px;background-color:var(--surface);padding:9px 13px;font-weight:600;color:var(--v8-text);text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px}
-        button:hover:not(:disabled):where(.v8-admin-page *){background:var(--v8-s1);border-color:var(--v8-text-2)}
+        button:where(.v8-admin-page *){border:1px solid var(--line);border-radius:8px;background-color:var(--surface);padding:9px 13px;font-weight:600;color:var(--v8-text);text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:var(--v8-action-min,var(--ui-control-min))}
+        @media (hover:hover){
+            button:hover:not(:disabled,.primary,.accent,.btn--primary,.btn--danger):where(.v8-admin-page *){background-color:var(--v8-s1)}
+        }
+        button:active:not(:disabled,.primary,.accent,.btn--primary,.btn--danger):where(.v8-admin-page *){background-color:var(--v8-s2)}
         :is(.v8-admin-page,.clinic-asr-profiles-view) :is(h1,h2){text-wrap:balance}
-        h1:where(.v8-admin-page *){font-size:30px;line-height:1.2;font-weight:700;letter-spacing:-.8px;margin:0 0 9px}
+        h1:where(.v8-admin-page *){font-size:var(--ui-font-h1);line-height:1.2;font-weight:var(--ui-weight-heading);letter-spacing:-.8px;margin:0 0 9px}
         h2:where(.v8-admin-page *){font-size:16px;line-height:1.35;margin:0 0 14px;letter-spacing:-.2px}
         h3:where(.v8-admin-page *){font-size:14px;margin:0 0 10px}
         p:where(.v8-admin-page *){margin:0 0 12px}
@@ -496,24 +500,24 @@
         .grid.equal:where(.v8-admin-page *){grid-template-columns:1fr 1fr}
         .grid.three:where(.v8-admin-page *){grid-template-columns:repeat(3,minmax(0,1fr))}
         .field:where(.v8-admin-page *){display:grid;gap:6px;margin:0 0 16px}
-        .field label:where(.v8-admin-page *),.field>span:where(.v8-admin-page *){font-weight:650;font-size:12px}
-        .field small:where(.v8-admin-page *){font-size:11px;color:var(--v8-muted)}
+        .field label:where(.v8-admin-page *),.field>span:where(.v8-admin-page *){font-weight:var(--ui-weight-semibold);font-size:var(--ui-font-meta)}
+        .field small:where(.v8-admin-page *){font-size:var(--ui-font-meta);color:var(--v8-muted)}
         .v8-ui :is(.v8-admin-page,.clinic-asr-profiles-view){--v8-input-line:color-mix(in srgb,var(--v8-text-2) 75%,var(--surface))}
         .v8-ui :is(.v8-admin-page,.clinic-asr-profiles-view) :is(input:not(:where([type=checkbox],[type=radio],[type=range])),select,textarea){
             width:100%;padding:10px 11px;border:1px solid var(--v8-input-line);
-            border-radius:7px;color:var(--v8-text);background-color:var(--surface);min-height:40px
+            border-radius:var(--ui-radius-sm);color:var(--v8-text);background-color:var(--surface);min-height:var(--v8-action-min,var(--ui-control-min))
         }
         .v8-ui :is(.v8-admin-page,.clinic-asr-profiles-view) :is(input,textarea)::placeholder{color:var(--v8-muted);opacity:1}
         .v8-ui :is(.v8-admin-page,.clinic-asr-profiles-view) textarea{resize:vertical;min-height:100px;line-height:1.65}
         .filterbar .field:where(.v8-admin-page *){margin:0;flex:0 1 175px}
         .filterbar .field.search:where(.v8-admin-page *){flex:1 1 240px}
-        table:where(.v8-admin-page *){width:100%;border-collapse:collapse;text-align:left;font-size:12px;white-space:nowrap}
+        table:where(.v8-admin-page *){width:100%;border-collapse:collapse;text-align:left;font-size:var(--ui-font-meta);white-space:nowrap}
         thead:where(.v8-admin-page *){background:var(--v8-s1)}
-        th:where(:not([scope=row])):where(.v8-admin-page *){font-size:12px;font-weight:650;color:var(--v8-text-2);padding:12px 14px;border-bottom:1px solid var(--line)}
+        th:where(:not([scope=row])):where(.v8-admin-page *){font-size:var(--ui-font-meta);font-weight:var(--ui-weight-semibold);color:var(--v8-text-2);padding:12px 14px;border-bottom:1px solid var(--line)}
         td:where(.v8-admin-page *){padding:13px 14px;border-bottom:1px solid var(--v8-line-2);vertical-align:middle}
         tbody tr:last-child td:where(.v8-admin-page *){border-bottom:0}
-        tbody tr:hover:where(.v8-admin-page *){background:var(--surface)}
-        td strong:where(.v8-admin-page *){display:block;color:var(--v8-text);font-weight:650}
+        @media (hover:hover){tbody tr:hover:where(.v8-admin-page *){background:var(--surface)}}
+        td strong:where(.v8-admin-page *){display:block;color:var(--v8-text);font-weight:var(--ui-weight-semibold)}
         td small:where(.v8-admin-page *){display:block;font-size:var(--ui-label-min);color:var(--v8-muted);margin-top:3px}
         .tabs:where(.v8-admin-page *){--burgundy:var(--brand-accent);display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:18px;overflow:auto}
         .tabs button:where(.v8-admin-page *){white-space:nowrap;border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;padding:10px 14px;font-weight:600;color:var(--v8-text-2)}
@@ -522,38 +526,41 @@
 
         /* Overrides inside an admin page: the shell rules above (primary, icon-button, field) are written for other views. */
         .v8-ui .v8-admin-page .field:is(div,label){appearance:auto;width:auto;min-height:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;font-size:inherit;margin:0 0 16px}
-        .v8-ui .v8-admin-page .filterbar .field{margin:0}
+        .v8-ui .v8-admin-page :is(.filterbar,.cadm-list-filters) .field{margin:0}
         .v8-ui .asr-source[aria-checked=true]:not(:disabled),
         .v8-ui .clinic-resources-view .asr-profile-save:not(:disabled),
         .v8-ui :is(.v8-admin-page,.clinic-asr-profiles-view) :is(.primary,.btn--primary){
             background-color:var(--ink);border-color:var(--ink);color:var(--v8-on-ink,var(--cream))
         }
-        .v8-ui .clinic-resources-view .asr-profile-save:hover:not(:disabled),
-        .v8-ui :is(.v8-admin-page,.clinic-asr-profiles-view) :is(.primary,.btn--primary):hover:not(:disabled){
-            background-color:color-mix(in srgb,var(--brand2) 90%,var(--v8-on-ink,var(--cream)));
-            border-color:color-mix(in srgb,var(--brand2) 90%,var(--v8-on-ink,var(--cream)))
+        @media (hover:hover){
+            .v8-ui .clinic-resources-view .asr-profile-save:hover:not(:disabled),
+            .v8-ui :is(.v8-admin-page,.clinic-asr-profiles-view) :is(.primary,.btn--primary):hover:not(:disabled){
+                background-color:var(--brand2);border-color:var(--brand2)
+            }
+        }
+        .v8-ui .clinic-resources-view .asr-profile-save:active:not(:disabled),
+        .v8-ui :is(.v8-admin-page,.clinic-asr-profiles-view) :is(.primary,.btn--primary):active:not(:disabled){
+            background-color:var(--brand2);border-color:var(--brand2)
         }
         .v8-ui .v8-admin-page .small{padding:5px 9px;min-height:30px;font-size:12px}
         .v8-ui .v8-admin-page .danger{color:var(--text-danger-strong)}
         .v8-ui .v8-admin-page .icon-button{width:38px;height:38px;min-height:38px;padding:0;border-color:transparent;background:transparent;border-radius:7px;color:var(--v8-text-2)}
-        .v8-ui .v8-admin-page .icon-button:hover:not(:disabled){background:var(--v8-s2);border-color:var(--line);color:var(--v8-text)}
-        .v8-ui .v8-admin-page .filterbar .icon-button{width:40px;height:40px}
-        .v8-ui .v8-admin-page .filterbar :is(input,select){min-height:40px!important}
-        .v8-ui .clinic-resources-view :is(.asr-source,.asr-profile-save):disabled,
+        @media (hover:hover){.v8-ui .v8-admin-page .icon-button:hover:not(:disabled){background:var(--v8-s1);color:var(--v8-text)}}
+        .v8-ui .v8-admin-page .filterbar .icon-button{width:var(--v8-action-min,var(--ui-control-min));height:var(--v8-action-min,var(--ui-control-min))}
+                .v8-ui .clinic-resources-view :is(.asr-source,.asr-profile-save):disabled,
         .v8-ui .cadm :is(.v8-admin-page,.clinic-asr-profiles-view) :is(button,input,select,textarea):disabled{
             background-color:var(--v8-s2);border-color:var(--line);color:var(--v8-text-2);cursor:not-allowed;opacity:1
         }
         .v8-ui .v8-admin-page .subline{margin:0}
         .v8-ui .v8-admin-page .pagehead h1{margin:0 0 9px}
-        .v8-ui .v8-admin-page .panel h2,.v8-ui .v8-admin-page .panel h3{font-weight:700}
-        .v8-ui .v8-admin-page h1{font-weight:700}
+        .v8-ui .v8-admin-page .panel h2,.v8-ui .v8-admin-page .panel h3{font-weight:var(--ui-weight-heading)}
         .v8-ui .v8-admin-page .empty{display:block;min-height:0;border:1px dashed var(--line);padding:28px;text-align:center;font-size:13px;color:var(--v8-muted);border-radius:8px;margin:0 0 12px}
-        .v8-ui .v8-admin-page .stat strong{font-weight:650}
+        .v8-ui .v8-admin-page .stat strong{font-weight:var(--ui-weight-semibold)}
         .v8-ui .v8-admin-page .stats,.v8-ui .v8-admin-page .grid{margin-bottom:20px}
         .v8-ui .v8-admin-page .grid > .panel{margin:0}
         .v8-ui .v8-admin-page .note p{margin:6px 0 0}
         .v8-ui .v8-admin-page .table-wrap table{margin:0}
-        .v8-ui .v8-admin-page th[scope=row] strong{display:block;color:var(--v8-text);font-weight:650}
+        .v8-ui .v8-admin-page th[scope=row] strong{display:block;color:var(--v8-text);font-weight:var(--ui-weight-semibold)}
         .v8-ui .v8-admin-page th[scope=row] small{display:block;font-size:var(--ui-label-min);font-weight:400;color:var(--v8-muted);margin-top:3px}
         .v8-ui .v8-admin-page th[scope=row]{font-weight:inherit;padding:13px 14px;border-bottom:1px solid var(--v8-line-2);text-align:left}
         .v8-ui .v8-admin-page tbody tr:last-child th[scope=row]{border-bottom:0}
@@ -567,8 +574,7 @@
         .v8-ui .v8-admin-page .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
         .v8-ui .v8-admin-page label{display:block}
         .v8-ui .v8-admin-page input[type=search]{-webkit-appearance:none;appearance:none}
-        .v8-ui .v8-admin-page input,.v8-ui .v8-admin-page select,.v8-ui .v8-admin-page textarea{font-size:13px}
-        .v8-ui .v8-admin-page .filterbar input,.v8-ui .v8-admin-page .filterbar select{font-size:12px}
+        .v8-ui .v8-admin-page :is(input,select,textarea){font-size:var(--ui-font-control)}
         .v8-ui .v8-admin-page .tag{font-size:11px}
         .v8-ui [data-clinic-shell-view] :is(h1,h2,h3)[tabindex="-1"]:focus{outline:none}
         /* accounts-ui.js panel inside an admin page: no inner box, table with the card border, compact row buttons. */
@@ -591,7 +597,7 @@
         .v8-ui .v8-admin-page .pools-ui li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--v8-line-2);font-size:12px;list-style:none}
         .v8-ui .v8-admin-page .pools-ui li button{min-height:28px;padding:3px 9px;font-size:12px}
         .v8-ui .v8-admin-page .pools-ui form{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-        .v8-ui .v8-admin-page .pools-ui form label{flex:1 1 100%;font-weight:650;font-size:12px}
+        .v8-ui .v8-admin-page .pools-ui form label{flex:1 1 100%;font-weight:var(--ui-weight-semibold);font-size:var(--ui-font-meta)}
         .v8-ui .v8-admin-page .pools-ui form input{flex:1 1 120px;width:auto}
         .v8-ui .v8-admin-page :is(.pools-ui [role=alertdialog], [role=alertdialog].warning){border:1px solid var(--text-warn-strong);background:var(--bg-warn-light);color:var(--v8-text)}
         .v8-ui .v8-admin-page .pools-ui [role=alertdialog]{border-radius:8px;padding:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}

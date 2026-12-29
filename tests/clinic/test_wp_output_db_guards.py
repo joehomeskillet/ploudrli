@@ -2,13 +2,14 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
 from src.app import app, db
+from src.clinic import private_recording_trash, vocabulary
 from src.clinic.append_only_guards import APPEND_ONLY_TABLES, pg_trigger_name, trigger_names
 from src.clinic.kis import LOOKUP_ABSENT, LOOKUP_CONFIRMED
 from src.clinic.models import (
@@ -45,6 +46,7 @@ from src.clinic.release import (
     transfer_work_state,
 )
 from src.clinic.revisions import add_human_revision
+from src.init_db import initialize_database
 from src.models import Recording, User
 
 ALLOWED = {"allowed": True, "role": "physician", "rule": "release"}
@@ -67,7 +69,7 @@ class _OtherEngine:
 
 @pytest.fixture
 def guards(clinic_isolation):
-    """Install after the shared purge, and drop before the next purge."""
+    """Install after the shared purge. Isolation drops triggers when it clears rows."""
     del clinic_isolation
     with app.app_context():
         install_output_db_guards(db.engine)
@@ -75,7 +77,7 @@ def guards(clinic_isolation):
     with app.app_context():
         db.session.rollback()
         db.session.remove()
-        remove_output_db_guards(db.engine)
+        install_output_db_guards(db.engine)
 
 
 def _scene():
@@ -226,3 +228,42 @@ def test_delivery_and_attempt_status_advance_through_their_state_machine(guards)
         with pytest.raises(OutputAttemptError, match="unresolved claim"):
             record_output_result(retry, claim, LOOKUP_CONFIRMED)
         assert record_output_result(retry, retry, LOOKUP_CONFIRMED).status == SUCCEEDED
+
+
+def test_private_purge_removes_guarded_children_after_product_startup():
+    with app.app_context():
+        initialize_database(app)
+        actor, other, dictation, audio, revision, context = _scene()
+        dictation.configured_recording_type = "notiz"
+        release = create_release(
+            dictation, audio, revision, context, revision.normalised_text_hash, actor.id,
+            ALLOWED, T0, document_type="report", release_type="clinical",
+        )
+        transfer_work_state(dictation, actor.id, other.id, T0)
+        record_output(dictation, revision, actor.id, CHANNEL_CLIPBOARD, "browser")
+        db.session.add(ClinicReleaseSupersession(
+            release_id=release.id, reason="context_changed", superseded_at=T1,
+        ))
+        item = vocabulary.submit_review_item(
+            user_id=actor.id, written_form="synthetisch", dictation_id=dictation.id,
+        )
+        vocabulary.reject_item(item.id, actor.id)
+        dictation_id = dictation.id
+        dictation.private_purge_at = private_recording_trash.utcnow() + timedelta(days=1)
+        db.session.commit()
+
+        for table in ("clinic_release_supersession", "clinic_vocabulary_review_decision"):
+            assert _rows(table)
+            with pytest.raises(DBAPIError, match="append-only"):
+                db.session.execute(text("DELETE FROM " + table))
+            db.session.rollback()
+        assert private_recording_trash.purge_expired() == 0
+
+        db.session.get(ClinicDictation, dictation_id).private_purge_at = (
+            private_recording_trash.utcnow() - timedelta(minutes=1)
+        )
+        db.session.commit()
+        assert private_recording_trash.purge_expired() == 1
+        assert db.session.get(ClinicDictation, dictation_id) is None
+        for table in (*_ASSIGNMENT, "clinic_audio_revision", "clinic_vocabulary_review_decision"):
+            assert not _rows(table)

@@ -67,13 +67,13 @@
 .login-wrap .pagehead { margin: 0 0 var(--ui-space-8-scalable); }
 .login-wrap h1 {
     margin: 0;
-    font: 700 clamp(2.125rem, 3.5vw, 3rem)/1.08 var(--font-sans, system-ui);
+    font: var(--ui-weight-heading) clamp(2.125rem, 3.5vw, 3rem)/1.08 var(--font-sans, system-ui);
     letter-spacing: -.04em;
     overflow-wrap: anywhere;
 }
 .login-wrap .login-intro { margin: -1rem 0 1.75rem; color: var(--ui-text-muted); line-height: 1.55; }
 .login-field { display: grid; gap: .375rem; margin-block: 0 1.15rem; }
-.login-field label { font-size: .9375rem; font-weight: 650; }
+.login-field label { font-size: var(--ui-font-control-scalable); font-weight: var(--ui-weight-semibold); }
 .v8-ui .login-shell .login-field .login-input {
     width: 100%;
     min-height: 3rem;
@@ -95,7 +95,7 @@
     width: 100%;
     min-height: 3rem;
     font-size: var(--ui-font-body-scalable);
-    font-weight: 650;
+    font-weight: var(--ui-weight-semibold);
 }
 .v8-ui .login-shell .login-wrap .login-submit { background: var(--brand-accent); color: var(--ui-on-accent); border-color: var(--brand-accent); }
 .v8-ui .login-shell .login-wrap .login-submit:hover { background: var(--v8-accent-hover); }

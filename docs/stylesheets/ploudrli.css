@@ -41,6 +41,12 @@
   --md-typeset-a-color: var(--md-accent-fg-color);
 }
 
+.md-typeset h1,
+.md-typeset h2 {
+  color: var(--md-default-fg-color);
+  font-weight: 600;
+}
+
 .md-typeset a:focus-visible {
   outline: 2px solid var(--md-accent-fg-color);
   outline-offset: 2px;

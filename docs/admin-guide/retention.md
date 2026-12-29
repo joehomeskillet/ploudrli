@@ -8,7 +8,7 @@ Two different mechanisms remain: the daily retention sweep for ordinary recordin
 
 ## Automatic archival settings
 
-Open **Verwaltung → System → Systemeinstellungen** as a site administrator. The old setting names remain for compatibility.
+Open **Administration → System & Verarbeitung → Systemeinstellungen** as a site administrator. The old setting names remain for compatibility.
 
 | Setting | Environment variable | Default and effect |
 |---|---|---|
@@ -50,7 +50,7 @@ The action is intended for completed work, but the server accepts a transition f
 
 The archive book preserves references to the original, audio, text, context and active release, with a version and idempotent result. It does not remove these objects. The workflow transition is distinct from recording retention: an exempt anchor normally does not acquire a retention timestamp, and the workflow archive entry itself is not a `recording.archived` audit event.
 
-Open **Verwaltung & Seiten → Diktat und Ausgabe → Archiv** (`/#/archiv`) to inspect the result. This read-only view lists visible dictations in **Zu archivieren**. It offers date, author and staff-pool filters, but no restore, reopen or delete control. Where no retention state is supplied, **Aufbewahrung nicht angegeben** means the retention information is absent; it does not mean that the dictation will be deleted.
+Open **Diktat und Ausgabe → Archiv** (`/#/archiv`) from the profile menu to inspect the result. This read-only view lists visible dictations in **Zu archivieren**. It offers date, author and staff-pool filters, but no restore, reopen or delete control. Where no retention state is supplied, **Aufbewahrung nicht angegeben** means the retention information is absent; it does not mean that the dictation will be deleted.
 
 ## Archive evidence and restoration
 

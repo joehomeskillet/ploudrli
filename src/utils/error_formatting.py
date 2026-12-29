@@ -7,7 +7,7 @@ actionable guidance. Works for both known error patterns and unknown errors.
 
 import re
 import json
-from typing import Dict, Optional, Tuple
+from typing import Dict
 
 # Prefixes of stored transcription text that is a failure, not content. Shared
 # by the SQL "needs transcription" predicate and is_transcription_error, so the
@@ -428,30 +428,6 @@ def format_error_for_storage(error_text: str) -> str:
     except (TypeError, ValueError):
         # Fallback to plain text if JSON encoding fails
         return f"{formatted['title']}: {formatted['message']}"
-
-
-def parse_stored_error(stored_text: str) -> Optional[Dict]:
-    """
-    Parse a stored error message. Returns the formatted error dict if it's
-    a JSON-formatted error, or None if it's plain text.
-    """
-    if not stored_text or not stored_text.startswith('ERROR_JSON:'):
-        return None
-
-    try:
-        json_str = stored_text[11:]  # Remove 'ERROR_JSON:' prefix
-        data = json.loads(json_str)
-        return {
-            'title': data.get('t', 'Error'),
-            'message': data.get('m', 'An error occurred'),
-            'guidance': data.get('g', ''),
-            'icon': data.get('i', 'fa-exclamation-circle'),
-            'type': data.get('y', 'unknown'),
-            'is_known': data.get('k', False),
-            'technical': data.get('d', ''),
-        }
-    except (json.JSONDecodeError, KeyError, TypeError):
-        return None
 
 
 def is_transcription_error(transcription_text: str) -> bool:

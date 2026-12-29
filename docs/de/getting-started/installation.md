@@ -97,7 +97,7 @@ Lassen Sie `VIDEO_PASSTHROUGH_ASR=false` bei einem reinen Audiodienst gesetzt. B
 
 ## Diktatdateien importieren
 
-Diktatdateien von freigegebenen Geräten und Ordnern gelangen über den [Windows-Importagenten](../user-guide/companion-apps.md) zu Ploudrli. Er verwendet die je Quelle freigegebenen Ordner, Geräte und Dateimuster. Einen überwachten Ordner auf dem Server gibt es in Ploudrli nicht.
+Diktatdateien von freigegebenen Geräten und Ordnern gelangen über den [Windows-Importagenten](../admin-guide/devices.md) zu Ploudrli. Er verwendet die je Quelle freigegebenen Ordner, Geräte und Dateimuster. Einen überwachten Ordner auf dem Server gibt es in Ploudrli nicht.
 
 ## Wartung und Aktualisierung
 

@@ -349,6 +349,86 @@ def _apply_finalize_metadata(recording, metadata):
     return metadata
 
 
+_FOLLOWUP_METADATA_KEYS = (
+    'language',
+    'asr_language',
+    'min_speakers',
+    'max_speakers',
+    'hotwords',
+    'initial_prompt',
+    'transcription_model',
+    'tag_id',
+    'merge_intent',
+)
+
+
+def _stitched_audio_exists(audio_path: str | None) -> bool:
+    if not audio_path:
+        return False
+    if '://' not in audio_path and os.path.isfile(audio_path):
+        return True
+    try:
+        from src.services.storage import get_storage_service
+        return get_storage_service().exists(audio_path)
+    except Exception:
+        return False
+
+
+def _parse_json_dict(raw: str | None) -> dict:
+    if not raw:
+        return {}
+    try:
+        parsed = json.loads(raw)
+        return parsed if isinstance(parsed, dict) else {}
+    except (TypeError, ValueError):
+        return {}
+
+
+def _latest_stitch_job(recording_id: int):
+    from src.models import ProcessingJob
+
+    return (ProcessingJob.query
+            .filter_by(recording_id=recording_id, job_type='stitch')
+            .order_by(ProcessingJob.id.desc())
+            .first())
+
+
+def _persist_stitch_followup_metadata(recording_id: int, session_id: str, metadata: dict) -> None:
+    """Persist follow-up kickoff options on the stitch job in the same commit
+    that marks the session finalized and clears finalize_metadata."""
+    stitch_job = _latest_stitch_job(recording_id)
+    if stitch_job is None:
+        return
+    followup = {
+        key: metadata[key]
+        for key in _FOLLOWUP_METADATA_KEYS
+        if metadata.get(key) is not None
+    }
+    existing = _parse_json_dict(stitch_job.params)
+    existing.setdefault('session_id', session_id)
+    existing['followup_metadata'] = followup
+    stitch_job.params = json.dumps(existing)
+
+
+def _merge_queued(stitch_job) -> bool:
+    """True when an attempt of this stitch job already queued its merge."""
+    return stitch_job is not None and bool(_parse_json_dict(stitch_job.params).get('merge_queued'))
+
+
+def _load_stitch_followup_metadata(recording_id: int, session: RecordingSession) -> dict:
+    followup = {}
+    stitch_job = _latest_stitch_job(recording_id)
+    if stitch_job is not None:
+        saved = _parse_json_dict(stitch_job.params).get('followup_metadata')
+        if isinstance(saved, dict):
+            followup.update(saved)
+    raw = _parse_json_dict(session.finalize_metadata)
+    for key in _FOLLOWUP_METADATA_KEYS:
+        if key in raw and key not in followup:
+            followup[key] = raw[key]
+    return followup
+
+
 def stitch_recording_session(session_id: str) -> Tuple[int, str, dict]:
     """Stitch a session's chunks into a final media file.
 
@@ -367,6 +447,18 @@ def stitch_recording_session(session_id: str) -> Tuple[int, str, dict]:
     recording = db.session.get(Recording, session.finalized_recording_id)
     if not recording:
         raise StitchError(f'recording {session.finalized_recording_id} not found')
+
+    # If the stitch already committed the audio and finalized the session,
+    # a retry (for example after a failed follow-up enqueue) reuses that
+    # output instead of looking for chunks that were already cleaned up. A
+    # merge that was already queued may have removed the clip's audio since.
+    if session.status == 'finalized':
+        if _merge_queued(_latest_stitch_job(recording.id)) or _stitched_audio_exists(recording.audio_path):
+            if recording.status in ('STITCHING', 'FAILED'):
+                recording.status = 'PENDING'
+                db.session.commit()
+            return recording.id, recording.audio_path, _load_stitch_followup_metadata(recording.id, session)
+        raise StitchError(f'session {session_id} has no stitched audio on disk')
 
     from flask import current_app
     upload_folder = current_app.config.get('UPLOAD_FOLDER') or '/data/uploads'
@@ -466,12 +558,13 @@ def stitch_recording_session(session_id: str) -> Tuple[int, str, dict]:
     # Attach the tags picked in the review pane and resolve tag/folder
     # ASR-option defaults into the metadata (same precedence as upload_file).
     metadata = _apply_finalize_metadata(recording, metadata)
+    _persist_stitch_followup_metadata(recording.id, session_id, metadata)
 
     session.status = 'finalized'
     session.finalized_at = datetime.utcnow()
     session.last_seen_at = datetime.utcnow()
-    # The title and notes are on the recording now, and the rest was parsed
-    # into `metadata` above: nothing reads the stored copy again.
+    # The title and notes are on the recording now, and the follow-up ASR
+    # options are saved on the stitch job: nothing reads the stored copy again.
     session.finalize_metadata = None
     db.session.commit()
 
@@ -493,9 +586,9 @@ def _try_kickoff_merge(recording, user_id, metadata) -> bool:
     recording (this clip + the chosen existing recordings, in the chosen order)
     and enqueue the merge job, skipping this clip's standalone transcription.
 
-    Returns True when a merge was enqueued, False to fall through to the normal
-    transcribe. Any failure returns False so the clip is transcribed normally
-    rather than left in limbo.
+    Returns True when a merge was enqueued, by this or an earlier attempt of the
+    stitch job, False to fall through to the normal transcribe. Any failure
+    returns False so the clip is transcribed normally rather than left in limbo.
     """
     intent = (metadata or {}).get('merge_intent')
     if not isinstance(intent, dict):
@@ -507,7 +600,7 @@ def _try_kickoff_merge(recording, user_id, metadata) -> bool:
 
     from flask import current_app
     from src.database import db
-    from src.models import User
+    from src.models import ProcessingJob, User
     from src.services.recording_merge import create_merge_recording, MergeError, _UNSET
 
     try:
@@ -546,6 +639,19 @@ def _try_kickoff_merge(recording, user_id, metadata) -> bool:
         else:
             notes_source_id = _UNSET
 
+        # Mark the stitch job. create_merge_recording commits the mark with the
+        # merged recording and its job, so a repeated stitch finds all or none.
+        stitch_job = _latest_stitch_job(recording.id)
+        if _merge_queued(stitch_job):
+            return True
+        if stitch_job is not None:
+            marked = ProcessingJob.query.filter_by(id=stitch_job.id, params=stitch_job.params).update(
+                {'params': json.dumps({**_parse_json_dict(stitch_job.params), 'merge_queued': True})},
+                synchronize_session=False)
+            if not marked:
+                db.session.rollback()  # another attempt marked it first
+                return True
+
         # Trusted path: the clip's audio was just produced by the stitch, so it
         # is final even though the recording is not COMPLETED (require_settled
         # off). Ownership + audio-existence are still enforced.
@@ -560,11 +666,13 @@ def _try_kickoff_merge(recording, user_id, metadata) -> bool:
         )
         return True
     except MergeError as e:
+        db.session.rollback()
         current_app.logger.warning(
             f"Merge-from-recording for {recording.id} failed ({e}); transcribing normally instead."
         )
         return False
     except Exception as e:
+        db.session.rollback()
         current_app.logger.error(
             f"Unexpected error routing recording {recording.id} into a merge: {e}; transcribing normally."
         )
@@ -584,9 +692,19 @@ def kickoff_transcription_for_stitched(
     from src.services.job_queue import job_queue
     from src.services.transcription_defaults import resolve_transcription_params
     from src.database import db
-    from src.models import Recording
+    from src.models import ProcessingJob, Recording
+
+    existing_followup = ProcessingJob.query.filter(
+        ProcessingJob.recording_id == recording_id,
+        ProcessingJob.job_type.in_(('convert', 'transcribe')),
+        ProcessingJob.status != 'canceled',
+    ).first()
+    if existing_followup is not None:
+        return
 
     recording = db.session.get(Recording, recording_id)
+    if recording is None:
+        return
 
     # Merge-from-recording (issue #323): if the user chose to merge this clip
     # into existing recording(s) BEFORE finishing, route the freshly-stitched

@@ -4,14 +4,11 @@ const { createApp, ref, shallowRef, reactive, computed, onMounted, onUnmounted, 
 import { useRecordings } from './modules/composables/recordings.js';
 import { resolveInitialSort } from './modules/utils/sort-preference.js';
 import { useUpload } from './modules/composables/upload.js';
-import { clinicRecordingFormats, useAudio } from './modules/composables/audio.js';
+import { clinicRecordingFormats, finalizeServerRecording, useAudio } from './modules/composables/audio.js';
 import { useRecorderOnly, useUI } from './modules/composables/ui.js';
 import { useUiTheme } from './modules/composables/ui-theme.js';
 import { useModals } from './modules/composables/modals.js';
 import { useReprocess } from './modules/composables/reprocess.js';
-import { useTranscription } from './modules/composables/transcription.js';
-import { useFindReplace } from './modules/composables/find-replace.js';
-import { useAsrEditor } from './modules/composables/asr-editor.js';
 import { useSpeakers } from './modules/composables/speakers.js';
 import { useSpeakerModal } from './modules/composables/speaker-modal.js';
 import { useTags } from './modules/composables/tags.js';
@@ -24,7 +21,7 @@ import { useBulkSelection } from './modules/composables/bulk-selection.js';
 import { useBulkOperations } from './modules/composables/bulk-operations.js';
 import { useFolders } from './modules/composables/folders.js';
 import { usePhoneLayout } from './modules/composables/phone-layout.js';
-import { useAppShortcuts } from './modules/composables/shortcuts.js';
+import { canOpenClinicNewRecording, useAppShortcuts } from './modules/composables/shortcuts.js';
 
 // Import utilities
 import { placeToasts, showToast } from './modules/utils/toast.js';
@@ -1468,18 +1465,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                 speakerModalVideoCollapsed.value = !speakerModalVideoCollapsed.value;
                 localStorage.setItem('speakerModalVideoCollapsed', String(speakerModalVideoCollapsed.value));
             };
-            const showTextEditorModal = ref(false);
-            const showAsrEditorModal = ref(false);
-            // Segment editor: the open editing session (model and pane API,
-            // not reactive: see modules/composables/asr-editor.js), whether
-            // it has unsaved changes, a counter of its changes for find and
-            // replace, and whether a save is under way.
-            const asrEditorSession = Vue.shallowRef(null);
-            const asrEditorDirty = ref(false);
-            const asrEditorRev = ref(0);
-            const asrEditorSaving = ref(false);
-            // The footer's checkbox: regenerate the summary after the save (off when the editor opens)
-            const asrEditorRegenerateSummary = ref(false);
             // Regenerate summary dialog (#584). prompt is the textarea; base is
             // the start-from entry it began as; resolvedPrompt is the viewer's
             // resolved prompt, which an unchanged owner run leaves to the server.
@@ -1490,9 +1475,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                 base: null, startFrom: [], startFromOpen: false, variablesOpen: false,
             });
             const editingRecording = ref(null);
-            const editingTranscriptionContent = ref('');
-            // Find and replace bar of the transcript editors (#440)
-            const findReplace = reactive({ open: false, find: '', replace: '', matchCase: false, wholeWord: false, current: -1 });
             const availableSpeakers = ref([]);
             const showEditParticipantsModal = ref(false);
             const editingParticipantsList = ref([]);
@@ -1661,7 +1643,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             const audioDuration = ref(0);
             const audioIsMuted = ref(false);
             const audioIsLoading = ref(false);
-            const asrEditorAudio = ref(null);
             const playbackRate = ref(1.0);
             const showSpeedMenu = ref(false);
             const playbackSpeeds = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0];
@@ -1776,7 +1757,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             // --- Virtual Scroll Container Refs ---
             const speakerModalTranscriptRef = ref(null);
             const mainTranscriptRef = ref(null);
-            const asrEditorSaveFlash = ref(false);  // Brief "Saved" indicator after Save (without close)
 
             // --- Computed properties needed by composables ---
             const isMobileScreen = computed(() => windowWidth.value < 1024);
@@ -2091,8 +2071,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                 // Modals
                 showEditModal, showDeleteModal, showEditTagsModal, selectedNewTagId, tagSearchFilter,
                 showReprocessModal, showResetModal, showSpeakerModal, speakerModalTab, speakerModalVideoCollapsed, toggleSpeakerModalVideo,
-                showTextEditorModal, showAsrEditorModal, asrEditorSession, asrEditorDirty, asrEditorRev, asrEditorSaving, asrEditorRegenerateSummary, showRegenerateSummaryModal, regenSummary, userSummaryPrompt, editingRecording, editingTranscriptionContent,
-                findReplace, availableSpeakers,
+                showRegenerateSummaryModal, regenSummary, userSummaryPrompt, editingRecording,
+                availableSpeakers,
                 showEditParticipantsModal, editingParticipantsList, editingParticipantSuggestions, allParticipants,
                 recordingToDelete, recordingToReset,
                 reprocessType, reprocessRecording, reprocessPromptVariables, isAutoIdentifying, asrReprocessOptions,
@@ -2126,7 +2106,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 
                 // Audio Player
-                playerVolume, audioIsPlaying, audioCurrentTime, audioDuration, audioIsMuted, audioIsLoading, asrEditorAudio,
+                playerVolume, audioIsPlaying, audioCurrentTime, audioDuration, audioIsMuted, audioIsLoading,
                 modalAudioCurrentTime, modalAudioDuration, modalAudioIsPlaying, modalPlaybackRate,
                 playbackRate, showSpeedMenu, playbackSpeeds, speedMenuPosition, showVolumeSlider,
                 videoFullscreen, fullscreenControlsVisible, fullscreenControlsTimer, videoCollapsed,
@@ -2146,7 +2126,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 reprocessingPolls,
 
                 // Virtual Scroll
-                speakerModalTranscriptRef, mainTranscriptRef, asrEditorSaveFlash
+                speakerModalTranscriptRef, mainTranscriptRef
             };
 
             // =========================================================================
@@ -3241,14 +3221,28 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
             // end V8 Verwaltung views (v8-114)
             const uiComposable = useUI(state, utils, processedTranscription);
+            const canStartClinicNewRecording = () => {
+                if (!clinicWorklist) return false;
+                return canOpenClinicNewRecording({
+                    currentView: currentView.value,
+                    role: clinicWorklist.user?.role,
+                    recorderOnly: recorderOnly.value,
+                    caseView: Boolean(appRootElement?.dataset?.clinicCaseView),
+                    recorderTake: clinicRecorderTake.value,
+                    recorderBusy: clinicRecorderBusy.value,
+                    interrupted: clinicInterrupted.value,
+                    recoveryBusy: clinicRecoveryBusy.value,
+                });
+            };
+            const openClinicNewRecording = () => {
+                if (!canStartClinicNewRecording()) return;
+                if (recorderOnly.value) {
+                    openRecorderOnly();
+                    return;
+                }
+                goClinicView('clinic-recording');
+            };
             const modalsComposable = useModals(state, utils);
-            const transcriptionComposable = useTranscription(state, utils);
-            const asrEditorComposable = useAsrEditor(state, utils, {
-                saveTranscriptionContent: transcriptionComposable.saveTranscriptionContent
-            });
-            // The transcript's Edit button opens the segment editor through utils.
-            utils.openAsrEditorModal = asrEditorComposable.openAsrEditorModal;
-            const findReplaceComposable = useFindReplace(state, utils);
             const pwaComposable = usePWA(state, utils);
             const notificationsComposable = useNotifications(state, utils);
             const tagsComposable = useTags({
@@ -4780,42 +4774,41 @@ document.addEventListener('DOMContentLoaded', async () => {
                 //      (restore / discard). This is the fallback path used
                 //      when server chunking is off or the server was
                 //      unreachable.
-                // If a remembered server session exists but is no longer
-                // recoverable (already finalized / aborted / expired), we
-                // forget it AND clear the now-redundant local copy so the old
-                // double-prompt + duplicate-restore bug can't recur.
+                // An inconclusive status check still belongs to the same server
+                // session. Offer its recovery so a retry cannot fork the take.
                 try {
                     const ServerSessions = await import('./modules/db/server-recording-sessions.js');
                     const remembered = ServerSessions.getRememberedSession();
-                    let serverSession = null;
+                    let serverSession;
                     if (remembered && remembered.session_id) {
                         try { serverSession = await ServerSessions.getSessionStatus(remembered.session_id); }
-                        catch (_) { serverSession = null; }
+                        catch (_) { /* Keep the session available for a retry. */ }
                     }
 
-                    if (serverSession && serverSession.status === 'recording' && serverSession.chunk_count > 0) {
+                    const finalized = serverSession?.status === 'finalized' && serverSession.finalized_recording_id;
+                    if (remembered?.session_id && serverSession !== null && !finalized) {
                         // Pull any local metadata (mode/notes) just for display.
                         let localMeta = null;
-                        try { localMeta = await audioComposable.checkForRecoverableRecording(); } catch (_) { /* ignore */ }
+                        if (serverSession) {
+                            try { localMeta = await audioComposable.checkForRecoverableRecording(); } catch (_) { /* ignore */ }
+                        }
                         recoverableRecording.value = {
                             source: 'server',
                             sessionId: remembered.session_id,
                             mimeType: remembered.mime_type || (localMeta && localMeta.mimeType) || 'audio/webm',
-                            chunkCount: serverSession.chunk_count,
-                            totalSize: serverSession.bytes_received,
+                            chunkCount: serverSession?.chunk_count ?? 0,
+                            totalSize: serverSession?.bytes_received ?? 0,
                             duration: (localMeta && localMeta.duration) || null,
-                            startTime: serverSession.created_at,
+                            startTime: serverSession?.created_at || null,
                             mode: (localMeta && localMeta.mode) || null,
                             notes: (localMeta && localMeta.notes) || null,
                         };
                         showRecoveryModal.value = !recorderOnly.value;
                         console.log('[App] In-progress server recording detected, offering recovery');
-                    } else if (remembered && remembered.session_id) {
-                        // Remembered session is no longer recoverable → forget
-                        // the pointer and clear the redundant local copy.
+                    } else if (finalized) {
                         ServerSessions.forgetActiveSession();
                         try { await audioComposable.clearRecordingSession(); } catch (_) { /* ignore */ }
-                    } else {
+                    } else if (!remembered?.session_id) {
                         // No server session involved → legacy local recovery.
                         const recoverable = await audioComposable.checkForRecoverableRecording();
                         if (recoverable && recoverable.chunks && recoverable.chunks.length > 0) {
@@ -4841,7 +4834,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                     const params = new URLSearchParams(window.location.search);
                     if (params.get('upload') === '1') {
                         wantUploadDeepLink = true;
-                        uploadDeepLinkPending.value = true;
                         params.delete('upload');
                         const qs = params.toString();
                         const newUrl = window.location.pathname + (qs ? '?' + qs : '') + window.location.hash;
@@ -4967,7 +4959,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 }
                 if (wantUploadDeepLink) {
                     await nextTick();
-                    uiComposable.switchToUploadView();
+                    openClinicNewRecording();
                 } else if (!clinicMode && deepLinkRecordingId) { // v8-148: upstream detail is absent.
                     // Honour the /recordings/<id> deep link now that data is loaded.
                     await recordingsComposable.selectRecordingById(deepLinkRecordingId);
@@ -5168,15 +5160,13 @@ document.addEventListener('DOMContentLoaded', async () => {
             const finalizeRecoveredSession = async (source) => {
                 const fromRecorderOnly = source === true;
                 const rec = recoverableRecording.value;
-                showRecoveryModal.value = false;
-                if (!fromRecorderOnly) recoverableRecording.value = null;
-                if (!rec || !rec.sessionId) return;
-                if (fromRecorderOnly) clinicRecoveryBusy.value = true;
+                if (!rec?.sessionId || clinicRecoveryBusy.value) return;
+                clinicRecoveryBusy.value = true;
                 try {
-                    const ServerSessions = await import('./modules/db/server-recording-sessions.js');
-                    await ServerSessions.finalizeSession(rec.sessionId, {});
+                    await finalizeServerRecording(rec.sessionId);
+                    showRecoveryModal.value = false;
+                    recoverableRecording.value = null;
                     if (fromRecorderOnly) {
-                        recoverableRecording.value = null;
                         clinicRecoveryMessage.value = 'Aufnahme gespeichert.';
                     }
                     try { await audioComposable.clearRecordingSession(); } catch (_) { /* ignore */ }
@@ -5185,10 +5175,16 @@ document.addEventListener('DOMContentLoaded', async () => {
                     try { await utils.onServerRecordingQueued?.(); } catch (_) { /* non-fatal */ }
                 } catch (e) {
                     console.warn('[App] Could not finalize recovered server session:', e);
-                    if (fromRecorderOnly) clinicRecoveryMessage.value = 'Die Aufnahme konnte nicht gespeichert werden. Bitte erneut versuchen.';
-                    else setGlobalError(safeT('errors.recoverSessionFailed', { error: e.message }));
+                    if (e.status === 404 && e.code === 'session_not_found') {
+                        // A 404 also covers sessions owned by another account.
+                        showRecoveryModal.value = false;
+                        recoverableRecording.value = null;
+                    }
+                    const message = safeT('errors.recordingSaveUnconfirmed');
+                    if (fromRecorderOnly) clinicRecoveryMessage.value = message;
+                    else setGlobalError(message);
                 } finally {
-                    if (fromRecorderOnly) clinicRecoveryBusy.value = false;
+                    clinicRecoveryBusy.value = false;
                 }
             };
 
@@ -5200,24 +5196,18 @@ document.addEventListener('DOMContentLoaded', async () => {
             const resumeRecoveredSession = async (source) => {
                 const fromRecorderOnly = source === true;
                 const rec = recoverableRecording.value;
-                showRecoveryModal.value = false;
-                if (!fromRecorderOnly) recoverableRecording.value = null;
-                if (!rec || !rec.sessionId) return;
+                if (!rec?.sessionId || (clinicRecoveryBusy.value && !fromRecorderOnly)) return;
+                if (!fromRecorderOnly) clinicRecoveryBusy.value = true;
                 try {
                     const ServerSessions = await import('./modules/db/server-recording-sessions.js');
-                    let chunkCount = rec.chunkCount || 0;
-                    let priorBytes = rec.totalSize || 0;
-                    try {
-                        const status = await ServerSessions.getSessionStatus(rec.sessionId);
-                        if (!status || status.status !== 'recording') {
-                            if (fromRecorderOnly) recoverableRecording.value = null;
-                            else setGlobalError(safeT('errors.recordingNotResumable') || 'That recording can no longer be resumed.');
-                            ServerSessions.forgetActiveSession();
-                            return;
-                        }
-                        if (typeof status.chunk_count === 'number') chunkCount = status.chunk_count;
-                        if (typeof status.bytes_received === 'number') priorBytes = status.bytes_received;
-                    } catch (_) { /* fall back to the modal's count */ }
+                    const status = await ServerSessions.getSessionStatus(rec.sessionId);
+                    if (status?.status !== 'recording') {
+                        const saving = ['finalizing', 'finalized'].includes(status?.status);
+                        setGlobalError(safeT(saving ? 'messages.recordingAlreadySaving' : 'errors.recordingNotResumable'));
+                        return;
+                    }
+                    const chunkCount = status.chunk_count ?? rec.chunkCount;
+                    const priorBytes = status.bytes_received ?? rec.totalSize;
                     const mode = rec.mode || 'microphone';
                     const priorSeconds = rec.duration || (chunkCount * 5);
                     await audioComposable.startRecording(mode, {
@@ -5227,10 +5217,15 @@ document.addEventListener('DOMContentLoaded', async () => {
                         priorSeconds,
                         priorBytes,
                     });
-                    if (fromRecorderOnly && isRecording.value) recoverableRecording.value = null;
+                    if (isRecording.value) {
+                        showRecoveryModal.value = false;
+                        recoverableRecording.value = null;
+                    }
                 } catch (e) {
                     console.warn('[App] Could not resume server session:', e);
                     if (!fromRecorderOnly) setGlobalError(safeT('errors.resumeRecordingFailed', { error: e.message }));
+                } finally {
+                    if (!fromRecorderOnly) clinicRecoveryBusy.value = false;
                 }
             };
 
@@ -5275,14 +5270,15 @@ document.addEventListener('DOMContentLoaded', async () => {
                 clinicRecoveryBusy.value = true;
                 try {
                     await audioComposable.stopRecording();
+                    const hadAudio = Boolean(audioBlobURL.value);
                     const receipt = await audioComposable.uploadRecordedAudio();
-                    if (!receipt) throw new Error('send_unconfirmed');
+                    if (!receipt && (!hadAudio || audioBlobURL.value)) throw new Error('send_unconfirmed');
                     clinicServerRecovery.value = false;
                     clinicRecorderTake.value = false;
-                    clinicRecoveryMessage.value = 'Aufnahme gespeichert.';
+                    clinicRecoveryMessage.value = receipt ? 'Aufnahme gespeichert.' : safeT('errors.recordingFinalizeFallback');
                     recorderOnlyHome();
                 } catch {
-                    clinicRecoveryMessage.value = 'Die Aufnahme konnte nicht gespeichert werden. Bitte erneut versuchen.';
+                    clinicRecoveryMessage.value = safeT('errors.recordingSaveUnconfirmed');
                 } finally {
                     clinicRecoveryBusy.value = false;
                 }
@@ -5292,15 +5288,30 @@ document.addEventListener('DOMContentLoaded', async () => {
             // chunks now) and clear the local copy.
             const discardRecoveredSession = async () => {
                 const rec = recoverableRecording.value;
-                showRecoveryModal.value = false;
-                recoverableRecording.value = null;
-                if (!rec || !rec.sessionId) return;
+                if (!rec?.sessionId || clinicRecoveryBusy.value) return;
+                clinicRecoveryBusy.value = true;
                 try {
+                    const response = await fetch(`/upload/session/${encodeURIComponent(rec.sessionId)}`, {
+                        method: 'DELETE', credentials: 'same-origin', headers: { 'X-CSRFToken': csrfToken.value },
+                    });
+                    if (response.status === 409) {
+                        showRecoveryModal.value = false;
+                        showToast(safeT('messages.recordingAlreadySaving'), 'fa-info-circle');
+                        return;
+                    }
+                    if (response.status !== 204) throw new Error(`HTTP ${response.status}`);
                     const ServerSessions = await import('./modules/db/server-recording-sessions.js');
-                    await ServerSessions.abortSession(rec.sessionId);
-                } catch (_) { /* ignore */ }
-                try { await audioComposable.clearRecordingSession(); } catch (_) { /* ignore */ }
-                showToast(safeT('messages.recordingDiscarded'), 'info');
+                    ServerSessions.forgetActiveSession();
+                    await audioComposable.clearRecordingSession();
+                    showRecoveryModal.value = false;
+                    recoverableRecording.value = null;
+                    showToast(safeT('messages.recordingDiscarded'), 'info');
+                } catch (e) {
+                    console.warn('[App] Could not discard recovered server session:', e);
+                    setGlobalError(safeT('errors.recordingDiscardUnconfirmed'));
+                } finally {
+                    clinicRecoveryBusy.value = false;
+                }
             };
 
             const formatRecordingMode = (mode) => {
@@ -5323,7 +5334,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 t, currentView, selectedRecording, recordings, visibleRecordingIds, selectedTab, isSidebarCollapsed,
                 showAdvancedFilters, selectionMode,
                 queuePopupShown, queuePanelOpen, videoFullscreen, hasRecordingStats, processedTranscription,
-                viewingTranslation, editingSummary, editingNotes, playbackRate, playbackSpeeds, canDeleteRecordings,
+                editingSummary, editingNotes, playbackRate, playbackSpeeds, canDeleteRecordings,
                 transcriptFind: transcriptViewComposable.transcriptFind,
                 menus: [isUserMenuOpen, showHeaderFolderMenu, showHeaderReprocessMenu, showHeaderMoreMenu, showSortOptions,
                     showDownloadMenu, showSummaryDownloadMenu, showSpeedMenu],
@@ -5332,7 +5343,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                 toggleInbox: recordingsComposable.toggleInbox,
                 toggleArchive: recordingsComposable.toggleArchive,
                 confirmDelete: modalsComposable.confirmDelete,
-                switchToUploadView: uiComposable.switchToUploadView,
+                canStartNewRecording: canStartClinicNewRecording,
+                switchToUploadView: openClinicNewRecording,
                 toggleSidebar: uiComposable.toggleSidebar,
                 toggleAudioPlayback: uiComposable.toggleAudioPlayback,
                 skipAudio: phoneLayoutComposable.skipAudio,
@@ -5342,7 +5354,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                 copyNotes: uiComposable.copyNotes,
                 toggleEditSummary: uiComposable.toggleEditSummary,
                 toggleEditNotes: uiComposable.toggleEditNotes,
-                openTranscriptionEditor: transcriptionComposable.openTranscriptionEditor,
                 toggleTranscriptionViewMode: uiComposable.toggleTranscriptionViewMode,
                 toggleQueuePanel,
                 closeTranscriptFind: transcriptViewComposable.closeTranscriptFind,
@@ -5481,11 +5492,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                 // Virtual scroll
                 speakerModalTranscriptRef,
                 mainTranscriptRef,
-                asrEditorSaveFlash,
-                asrEditorSession,
-                asrEditorDirty,
-                asrEditorSaving,
-                asrEditorRegenerateSummary,
                 transcriptView: transcriptViewComposable.transcriptView,
                 transcriptFind: transcriptViewComposable.transcriptFind,
                 transcriptFindLabel: transcriptViewComposable.transcriptFindLabel,
@@ -5512,9 +5518,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                 ...notificationsComposable,
                 ...modalsComposable,
                 ...reprocessComposable,
-                ...transcriptionComposable,
-                ...asrEditorComposable,
-                ...findReplaceComposable,
                 ...speakersComposable,
                 ...speakerModalComposable,
                 ...tagsComposable,

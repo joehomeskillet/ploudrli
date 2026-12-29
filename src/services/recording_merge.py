@@ -39,7 +39,7 @@ from flask import current_app
 
 from src.database import db
 from src.services.recording_deletion import delete_recording_completely
-from src.models import Recording, RecordingTag
+from src.models import ProcessingJob, Recording, RecordingTag
 from src.services.job_queue import job_queue
 from src.services.storage.service import get_storage_service
 from src.utils.ffmpeg_utils import _run_ffmpeg_command, FFmpegError
@@ -173,8 +173,11 @@ def create_merge_recording(user, recording_ids, title=None, delete_originals=Fal
     worker for the merge-from-recording flow). Does NO ffmpeg — the heavy concat
     happens later in ``run_merge_job``. Returns the new (QUEUED) Recording.
 
+    The recording, its job and the caller's pending changes are committed
+    together. When the job cannot be queued, all of them are rolled back.
+
     Raises:
-        MergeError: on validation failure.
+        MergeError: on validation failure, or when the job cannot be queued.
     """
     storage = get_storage_service()
     recordings = _validate_sources(user, recording_ids, storage, require_settled=require_settled)
@@ -266,12 +269,11 @@ def create_merge_recording(user, recording_ids, title=None, delete_originals=Fal
             ))
             order += 1
 
-    db.session.commit()
-
+    rec_id = recording.id
     try:
         job_queue.enqueue(
             user_id=user.id,
-            recording_id=recording.id,
+            recording_id=rec_id,
             job_type='merge',
             params={
                 'source_ids': ordered_ids,
@@ -281,13 +283,13 @@ def create_merge_recording(user, recording_ids, title=None, delete_originals=Fal
                 'remove_original_audio': bool(remove_original_audio) and not delete_originals,
             },
             is_new_upload=True,
+            join_transaction=True,
         )
     except Exception as e:
-        current_app.logger.error(f"Merge enqueue failed for recording {recording.id}: {e}")
-        recording.status = 'FAILED'
-        recording.error_message = f"Processing failed: {e}"
-        db.session.commit()
+        db.session.rollback()
+        current_app.logger.error(f"Merge enqueue failed for recording {rec_id}: {e}")
         raise MergeError("Could not queue the merge for processing.")
+    db.session.commit()
 
     return recording
 
@@ -308,6 +310,12 @@ def run_merge_job(recording, params):
         raise MergeError("Merge job is missing its source recordings.")
 
     storage = get_storage_service()
+
+    # A retry after the merged audio was stored: the parts or originals may be
+    # gone already, and only the transcription can still be missing.
+    if recording.audio_path and storage.exists(recording.audio_path):
+        _queue_transcription(recording, params)
+        return
 
     # Re-fetch and re-validate sources at run time (they may have changed since
     # the request was made). Files joined at upload arrive as UploadJoinParts
@@ -408,6 +416,18 @@ def run_merge_job(recording, params):
             except Exception as e:
                 db.session.rollback()
                 current_app.logger.warning(f"Failed to remove the audio of source recording {rec.id} after merge: {e}")
+
+    _queue_transcription(recording, params)
+
+
+def _queue_transcription(recording, params):
+    """Queue the merged recording's transcription unless an earlier attempt did."""
+    if ProcessingJob.query.filter(
+        ProcessingJob.recording_id == recording.id,
+        ProcessingJob.job_type == 'transcribe',
+        ProcessingJob.status != 'canceled',
+    ).first() is not None:
+        return
 
     # Queue transcription with the SAME resolved params a normal upload gets, so
     # the merged file honors all of the owner's tag/folder/account preferences

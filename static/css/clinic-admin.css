@@ -3,6 +3,7 @@
    Loaded once by templates/admin.html. Controls use the primitives .btn, .field, .pill-status, .banner and .empty. */
 
 .cadm {
+    --fs-label: var(--ui-font-meta);
     display: flex;
     flex-direction: column;
     gap: var(--sp-5);
@@ -14,11 +15,6 @@
     font-size: var(--fs-title);
     font-weight: 600;
     line-height: var(--lh-tight);
-}
-.cadm-head__lead {
-    margin: var(--sp-1) 0 0;
-    font-size: var(--fs-body);
-    color: var(--text-muted);
 }
 .cadm-state {
     margin: 0;
@@ -242,11 +238,13 @@
 .cadm-savebar__actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .cadm-status-note { display: flex; width: fit-content; max-width: 100%; }
 
+.cadm .cadm-pagehead { align-items: flex-start; }
+.cadm .cadm-pagehead .head-actions { padding-top: 0; }
 .cadm .pagehead h1 {
     margin: 0 0 var(--sp-2);
     color: var(--text-primary);
-    font-size: var(--fs-title);
-    font-weight: 700;
+    font-size: var(--ui-font-h1);
+    font-weight: var(--ui-weight-heading);
     line-height: var(--lh-tight);
 }
 .cadm .panel > h2:first-child {
@@ -341,7 +339,8 @@
 .cadm-table tbody tr + tr { border-top: var(--border-hairline) solid var(--border-primary); }
 .cadm-table tbody tr:hover { background: var(--bg-tertiary); }
 .cadm-account-table tbody tr { scroll-margin-block: var(--ui-space-2); }
-.cadm-table tbody th { font-weight: 600; color: var(--text-primary); }
+.cadm-table tbody th { font-weight: var(--ui-weight-semibold); color: var(--text-primary); }
+.cadm th strong { font-weight: var(--ui-weight-semibold); }
 .cadm-table td { color: var(--text-secondary); overflow-wrap: break-word; }
 .cadm-table .cadm-col-actions { width: 1%; white-space: nowrap; text-align: right; }
 .cadm-actions { display: inline-flex; flex-wrap: nowrap; gap: var(--sp-1); }
@@ -416,13 +415,6 @@
     margin: 0;
 }
 .cadm-inline .cadm-field { flex: 0 1 14rem; }
-.cadm-hostbar {
-    padding: var(--sp-3) var(--sp-4);
-    margin-bottom: var(--sp-4);
-    background: var(--bg-secondary);
-    border: var(--border-hairline) solid var(--border-primary);
-    border-radius: var(--radius-md);
-}
 .cadm-code {
     display: flex;
     flex-wrap: wrap;
@@ -662,7 +654,6 @@
 }
 /* Diktatvorlagen: Editor als eine Karte; Felder darin ohne zweiten Rahmen. */
 .cadm .clinic-recording-templates .cadm-card .field { margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
-.cadm .clinic-recording-templates .cadm-card .rt-parts { margin: 0; }
 .cadm .clinic-recording-templates .cadm-card__head > .hint { margin: 0; }
 
 /* Systemeinstellungen: eine Zeile je Schlüssel; der Stift öffnet den Editor für genau diesen Schlüssel (ABP-02). */
@@ -717,7 +708,7 @@
     border-radius: var(--radius-lg);
 }
 .cadm-metric__label { margin: 0 0 var(--sp-1); font-size: var(--fs-meta); font-weight: 600; color: var(--text-muted); }
-.cadm-metric__value { margin: 0; font-size: var(--fs-title); font-weight: 700; line-height: var(--lh-tight); color: var(--text-primary); overflow-wrap: anywhere; }
+.cadm-metric__value { margin: 0; font-size: var(--fs-title); font-weight: var(--ui-weight-heading); line-height: var(--lh-tight); color: var(--text-primary); overflow-wrap: anywhere; }
 .cadm-metric__note { margin: var(--sp-1) 0 0; font-size: var(--fs-meta); color: var(--text-muted); }
 /* Kompakter Symbolknopf in einer Zeile: sichtbarer Rahmen, mindestens 44 px, auf Touch 48 px. */
 .cadm .cadm-icon-btn, .cadm-icon-btn { min-width: var(--ui-control-min); min-height: var(--ui-control-min); padding-inline: var(--sp-2); flex: 0 0 auto; }
@@ -725,7 +716,6 @@
 .cadm-row__main { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
 .cadm-row__main > :is(h3, p) { margin: 0; }
 .cadm-row__full { flex: 1 1 100%; min-width: 0; }
-.cadm-table td.cadm-cell-wrap { overflow-wrap: anywhere; white-space: normal; }
 .cadm-dialog {
     display: flex;
     flex-wrap: wrap;
@@ -1270,12 +1260,12 @@ dialog.clinic-dialog .cadm-editor { padding: 0; background: transparent; border:
 .v8-ui .vocabulary-ui .voc-filters-can-add {
     grid-template-columns: minmax(0, 1.2fr) auto minmax(0, 1.25fr) repeat(2, minmax(0, 1fr)) minmax(0, 2fr) auto;
 }
-.v8-ui .vocabulary-ui .voc-filters .field { min-width: 0; }
+.v8-ui .vocabulary-ui .voc-filters .field { min-width: 0; margin: 0; }
 .v8-ui .vocabulary-ui .voc-filters :is(input, select) { width: 100%; max-width: none; }
-.v8-ui .voc-filters .voc-search-field select {
-    min-height: 48px !important;
-    border-color: var(--v8-text-2);
-}
+.v8-ui .vocabulary-ui :is(.voc-filters,.cadm-list-filters) :is(input, select, button, summary) { min-height: var(--ui-touch-min); }
+.v8-ui .vocabulary-ui :is(.voc-filters,.cadm-list-filters) #voc-pool { border-color: var(--v8-muted); }
+.v8-ui .vocabulary-ui .voc-filters .voc-search-field select { border-color: var(--v8-text-2); }
+.v8-ui .vocabulary-ui .cadm-list-state[data-list-state="read-only"] { padding-inline: 0; }
 .v8-ui .vocabulary-ui .voc-pool-feedback { grid-column: 1 / -1; font-size: var(--fs-label); }
 .cadm .clinic-vocabulary-view .voc-result-count { margin: 0; color: var(--v8-text-2); font-size: var(--fs-label); }
 .cadm .clinic-vocabulary-view .voc-feedback.voc-quiet,
@@ -1311,21 +1301,6 @@ dialog.clinic-dialog .cadm-editor { padding: 0; background: transparent; border:
     padding-inline-start: var(--sp-5);
     list-style: disc;
 }
-.v8-ui .voc-editor {
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--surface);
-}
-.v8-ui .voc-editor-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--sp-3);
-    padding: var(--sp-4);
-    border-bottom: 1px solid var(--line);
-}
-.v8-ui .voc-editor-head h3 { margin: 0; font-size: var(--fs-subhead); font-weight: 650; }
 .v8-ui .voc-editor-body {
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
@@ -1333,18 +1308,11 @@ dialog.clinic-dialog .cadm-editor { padding: 0; background: transparent; border:
     padding: var(--sp-4);
 }
 .v8-ui .voc-editor-body > * { min-width: 0; display: grid; align-content: start; gap: var(--sp-2); }
-.v8-ui .voc-editor-body :is(label, h4) { margin: 0; font-size: var(--fs-label); font-weight: 650; }
+.v8-ui .voc-editor-body :is(label, h4) { margin: 0; font-size: var(--fs-label); font-weight: var(--ui-weight-semibold); }
 .v8-ui .voc-editor-body select { appearance: auto; }
 .v8-ui .voc-editor-body p { margin: 0; }
 .v8-ui .voc-editor-body small { color: var(--v8-text-2); }
-.v8-ui .vocabulary-ui .voc-editor .voc-editor-body textarea {
-    box-sizing: border-box;
-    width: 100%;
-    max-width: none;
-    resize: vertical;
-}
 .v8-ui .voc-editor-body button { justify-self: start; }
-.v8-ui .voc-editor .actions { margin: 0; gap: var(--sp-2); }
 .v8-ui .voc-proposal-empty { min-height: 0; padding: var(--sp-4); }
 
 .dark .cadm .note.burgundy, [data-theme="dark"] .cadm .note.burgundy {
@@ -1447,17 +1415,6 @@ dialog.clinic-dialog .cadm-editor { padding: 0; background: transparent; border:
 }
 .cadm .rt-type .hint { display: block; font-size: var(--fs-meta); font-weight: 400; }
 .cadm .rt-type-pick { display: none; }
-.cadm .rt-parts { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-3) 0; }
-.cadm .rt-part {
-    min-height: var(--v8-action-min, 44px);
-    padding: var(--sp-2) var(--sp-3);
-    border: var(--border-hairline) solid var(--border-primary);
-    border-radius: var(--radius-md);
-    background: transparent;
-    color: var(--text-primary);
-    font: inherit;
-}
-.cadm .rt-part[aria-selected="true"] { border-color: var(--text-primary); font-weight: 600; }
 .cadm .acc-host :is(button, .btn) { min-height: var(--v8-action-min, 44px); }
 @media (max-width: 40rem) {
     .cadm .rt-types { display: none; }

@@ -22,7 +22,7 @@ from flask import current_app
 from sqlalchemy.exc import OperationalError
 
 from src.database import db
-from src.models import Recording, RecordingTag
+from src.models import ProcessingJob, Recording, RecordingTag
 from src.models.upload_join import UploadJoinPart
 from src.utils.log_filters import loggable_error, loggable_locator
 
@@ -174,21 +174,22 @@ def create_joined_recording(owner, parts, *, title=None, notes=None, folder=None
         db.session.add(RecordingTag(recording_id=recording.id, tag_id=tag.id, order=order, added_at=now))
     for p in parts:
         p.recording_id = recording.id
-    db.session.commit()
 
+    rec_id = recording.id
     try:
         job_queue.enqueue(
             user_id=owner.id,
-            recording_id=recording.id,
+            recording_id=rec_id,
             job_type='merge',
             params={'part_ids': [p.id for p in parts], 'transcribe_params': transcribe_params},
             is_new_upload=True,
+            join_transaction=True,
         )
     except Exception as e:
-        current_app.logger.error(f"Join enqueue failed for recording {recording.id}: {e}")
-        recording.status = 'FAILED'
-        recording.error_message = f"Processing failed: {e}"
-        db.session.commit()
+        db.session.rollback()
+        current_app.logger.error(f"Join enqueue failed for recording {rec_id}: {e}")
+        raise
+    db.session.commit()
     return recording
 
 
@@ -210,15 +211,26 @@ def release_parts_media(parts, storage):
     db.session.commit()
 
 
+def _lock_parts(query):
+    """Lock the parts ``query`` matches until the next commit; returns their number.
+
+    A no-op UPDATE, because SQLite has no row locks. PostgreSQL checks the
+    filter again after waiting for another request, so a part that request
+    claimed or replaced no longer matches.
+    """
+    return query.update({'created_at': UploadJoinPart.created_at}, synchronize_session=False)
+
+
 def discard_group(user_id, group, storage=None):
     """Remove a group's unjoined parts, for a join the dialog gave up. Commits."""
     if storage is None:
         from src.services.storage import get_storage_service
         storage = get_storage_service()
-    parts = (UploadJoinPart.query
-             .filter_by(user_id=user_id, group_id=group)
-             .filter(UploadJoinPart.claimed_at.is_(None))
-             .all())
+    unclaimed = (UploadJoinPart.query
+                 .filter_by(user_id=user_id, group_id=group)
+                 .filter(UploadJoinPart.claimed_at.is_(None)))
+    _lock_parts(unclaimed)
+    parts = unclaimed.populate_existing().all()
     for p in parts:
         _delete_media(storage, p)
         db.session.delete(p)
@@ -237,11 +249,26 @@ def cleanup_stale_parts(max_age_hours=PART_TTL_HOURS, storage=None):
         storage = get_storage_service()
     cutoff = datetime.utcnow() - timedelta(hours=max_age_hours)
     removed = 0
-    for p in UploadJoinPart.query.filter(UploadJoinPart.created_at < cutoff).all():
+    stale = UploadJoinPart.query.filter(UploadJoinPart.created_at < cutoff)
+    for (part_id,) in stale.with_entities(UploadJoinPart.id).all():
+        db.session.commit()  # releases the part before this one
+        if not _lock_parts(stale.filter(UploadJoinPart.id == part_id)):
+            continue  # uploaded again or removed since the list was read
+        p = db.session.get(UploadJoinPart, part_id, populate_existing=True)
         if p.claimed_at is not None and p.audio_path:
             rec = db.session.get(Recording, p.recording_id) if p.recording_id else None
-            if rec is not None and rec.status == 'QUEUED' and not rec.audio_path:
-                continue  # still waiting for its merge
+            if rec is not None and not rec.audio_path:
+                active_merge = ProcessingJob.query.filter(
+                    ProcessingJob.recording_id == rec.id,
+                    ProcessingJob.job_type == 'merge',
+                    ProcessingJob.status.in_(('queued', 'processing')),
+                ).first()
+                if active_merge is not None:
+                    continue  # merge is queued or running
+                if rec.status == 'QUEUED' and not ProcessingJob.query.filter_by(
+                    recording_id=rec.id, job_type='merge'
+                ).first():
+                    continue  # waiting without a merge job row (unit fixture)
         if not _delete_media(storage, p):
             continue
         db.session.delete(p)

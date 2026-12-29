@@ -5,11 +5,11 @@
 The existing database-backed `ProcessingJob` and `FairJobQueue` handle transcription, summaries, indexing and conversion. Opening an audio player is independent of these workers. A dictation’s workflow state, a processing job’s status, and an external delivery acknowledgement are three different records.
 
 1. Open **Verarbeitung** for the permitted recording or job overview. Record the job type and status. A queued transcription has not produced a transcript yet. A completed transcription can still be waiting for a human correction.
-2. For a delayed job, check the local model’s readiness and whether the canonical app has its background workers. A web-only replica serves requests; a process started with `SPEAKR_SKIP_BACKGROUND_TASKS=true` for a maintenance command does not run the queue.
+2. For a delayed job, check the local model’s readiness and whether the canonical app has its background workers. A web-only replica serves requests; a process started with `PLOUDRLI_SKIP_BACKGROUND_TASKS=true` (or legacy `SPEAKR_SKIP_BACKGROUND_TASKS=true`) for a maintenance command does not run the queue.
 3. For a failed job, verify service reachability, the model name and the current input revision. Use the allowed retry action on the existing job when offered. Refresh the overview and confirm a terminal result on that dictation.
 4. If delivery to an external system is ambiguous, reconcile the receipt with that system first. An unknown result cannot establish that delivery failed. For text changes, keep the corrected human revision while reviewing the resulting recognition version.
 
-Separate worker limits apply to transcription, summary, indexing and conversion. Measure waiting time and runtime by job type before increasing concurrency. More workers competing for the same GPU or disk may lengthen jobs. Use the [queue implementation](https://github.com/joehomeskillet/speakr/blob/main/src/services/job_queue.py) for the exact mapping and supported environment variables.
+Separate worker limits apply to transcription, summary, indexing and conversion. Measure waiting time and runtime by job type before increasing concurrency. More workers competing for the same GPU or disk may lengthen jobs. Use the [queue implementation](https://github.com/joehomeskillet/ploudrli/blob/main/src/services/job_queue.py) for the exact mapping and supported environment variables.
 
 ## Worker limits
 

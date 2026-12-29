@@ -350,18 +350,19 @@ def test_deleting_the_recording_keeps_the_voiceprint(ctx):
 
 
 def test_calibration_needs_data_and_lands_between_the_scores(ctx):
-    user = _user()
-    assert vp.calibrated_threshold(None) is None or True  # other tests' data may exist
-    people = [person() for _ in range(6)]
-    for i, p in enumerate(people):
-        _speaker(user, f"P{i}")
-        for _ in range(3):
-            _named(user, f"P{i}", near(p, 0.1))
-    db.session.commit()
-    vp._calibration_cache.clear()
-    cal = vp.calibrated_threshold(None)
-    assert cal is not None and 0.45 <= cal <= 0.85
-    assert vp.suggestion_threshold(None) == pytest.approx(cal - 0.10)
+    with patch.object(db.session, "commit", db.session.flush):
+        space = VoiceEmbeddingSpace(dimension=DIM)
+        db.session.add(space)
+        db.session.flush()
+        assert vp.calibrated_threshold(space.id) is None
+        user = _user()
+        people = [person() for _ in range(6)]
+        for i, p in enumerate(people):
+            for _ in range(3):
+                _named(user, f"P{i}", near(p, 0.1), space=space.id)
+        cal = vp.calibrated_threshold(space.id)
+        assert cal is not None and 0.45 <= cal <= 0.85
+        assert vp.suggestion_threshold(space.id) == pytest.approx(cal - 0.10)
 
 
 # ------------------------------------------------------------- stage 2
@@ -419,22 +420,22 @@ def test_disabled_check_means_no_space_and_matching_as_before(ctx):
 
 
 def test_existing_reference_becomes_the_legacy_space(ctx):
-    _fresh_spaces()
     from src.services import voice_embedding_check as check
-    before = {s.id for s in VoiceEmbeddingSpace.query.all()}
-    VoiceEmbeddingSpace.query.delete()
-    db.session.commit()
     ref = [float(x) for x in person()]
-    with patch.dict(os.environ, {"DISABLE_VOICE_EMBEDDING_CHECK": "false"}):
+    with patch.object(db.session, "commit", db.session.flush), \
+         patch.dict(os.environ, {"DISABLE_VOICE_EMBEDDING_CHECK": "false"}):
+        _fresh_spaces()
+        VoiceEmbeddingSpace.query.delete()
         check._initialize_spaces(vp, {"embedding": ref, "backend_fingerprint": "abc"})
         (space,) = VoiceEmbeddingSpace.query.all()
-        assert vp.legacy_space_id() == space.id and vp.current_space_id() == space.id
-        # Idempotent: a second start adds nothing.
-        check._initialize_spaces(vp, {"embedding": ref, "backend_fingerprint": "abc"})
-        assert VoiceEmbeddingSpace.query.count() == 1
-    VoiceEmbeddingSpace.query.delete()
-    db.session.commit()
-    assert not before or True
+        space_id = space.id
+        assert space.backend_fingerprint == "abc"
+        assert vp.legacy_space_id() == space_id and vp.current_space_id() == space_id
+        # A second start must leave the existing space and its metadata intact.
+        check._initialize_spaces(vp, {"embedding": ref, "backend_fingerprint": "def"})
+        (after_restart,) = VoiceEmbeddingSpace.query.all()
+        assert after_restart.id == space_id and after_restart.backend_fingerprint == "abc"
+        assert vp.legacy_space_id() == space_id and vp.current_space_id() == space_id
 
 
 # ------------------------------------------------------------ endpoints

@@ -508,7 +508,7 @@ export const VOCABULARY_TEMPLATE = `
   <form :class="adminLayout ? 'cadm-list-filters' : ['filterbar voc-filters', { 'voc-filters-can-add': entryCanWrite }]" @submit.prevent="store.search()">
     <div class="field voc-list" style="border:0;padding:0;box-shadow:none;background:none">
       <label for="voc-pool">Wortliste</label>
-      <select id="voc-pool" class="select" style="min-height: 48px !important" :style="listStyle" :value="state.scope.poolId || ''"
+      <select id="voc-pool" class="select" :value="state.scope.poolId || ''"
         :disabled="importBusy || poolStatus === 'loading' || state.proposalBusy || !!entryDraft || !!deleteDraft.length"
         @change="selectList($event.target.value)">
         <option value="">{{ label('clinic.vocabulary.scopeUser') }}</option>
@@ -726,7 +726,6 @@ export function createVocabularyComponent(Vue, client, currentUserId = () => nul
             });
             const control = surfaceFor('normal');
             const controlStyle = { backgroundColor: control.background, color: control.color, borderColor: control.border };
-            const listStyle = { ...controlStyle, borderColor: 'var(--v8-muted)' };
             const activeFilters = Vue.computed(() => Object.keys(DEFAULT_QUERY).filter(
                 (key) => state.appliedQuery[key] !== DEFAULT_QUERY[key],
             ).map((key) => {
@@ -916,7 +915,7 @@ export function createVocabularyComponent(Vue, client, currentUserId = () => nul
             });
             return {
                 adminLayout, canAdd, listRoot, selectedText, activeFilters, resetQuery,
-                state, store, label, enumLabel: vocabularyEnumLabel, surfaceStyle, controlStyle, listStyle, pools, poolStatus, selectedPoolName, selectList, loadPools, addSelected,
+                state, store, label, enumLabel: vocabularyEnumLabel, surfaceStyle, controlStyle, pools, poolStatus, selectedPoolName, selectList, loadPools, addSelected,
                 proposalDraft, canPropose, submitProposal,
                 importDraft, importFile, fileInput, encoding, duplicateRule, importBusy, importError, importErrorStyle, exportBusy, canImport, importReport,
                 pickFile, runImport, doImport, downloadList,

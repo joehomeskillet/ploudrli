@@ -1,4 +1,4 @@
-import { createOfflineViewController, MANAGED_PROFILE } from './compose-offline.js';
+import { createOfflineViewController, MANAGED_PROFILE, TEXT } from './compose-offline.js';
 import { createOfflineCrypto } from './offline-crypto-ui.js';
 import { NAMESPACE } from './offline-store-ui.js';
 
@@ -60,9 +60,10 @@ export async function createManagedRecorderDrafts({ client, userId, vue, onLogge
     const who = { userId: String(userId), profile: MANAGED_PROFILE };
     const prefix = `${NAMESPACE}/${who.userId}/${who.profile}/`;
     const wrapKey = (ref) => `wrapped/${ref.accountVersion}/${ref.browserId}/${ref.version}`;
+    const offline = { ...storage, put: (key, value) => storage.put(key, value, () => crypto.unlocked) };
     const controller = createOfflineViewController({
         who, crypto, vue,
-        storage: { ...storage, put: (key, value) => storage.put(key, value, () => crypto.unlocked) },
+        storage: offline,
         async onWrapped(wrapped) {
             try {
                 await storage.put(wrapKey(wrapped), wrapped, () => crypto.unlocked);
@@ -109,7 +110,16 @@ export async function createManagedRecorderDrafts({ client, userId, vue, onLogge
                 return result.saved;
             });
         },
-        removeTake: (binding) => storage.remove(`${prefix}${binding.dictationId}/${binding.sequence}`),
+        async removeTake(binding) {
+            const key = `${prefix}${binding.dictationId}/${binding.sequence}`;
+            const unsaved = offline.forget?.(key) ?? 0;
+            // Update the panel only: a fresh grant check here could lock the store on a network blip.
+            const { state } = controller;
+            state.unsaved = unsaved;
+            if (!unsaved && state.notice === TEXT.unsaved) Object.assign(state, { notice: TEXT.unlocked, noticeKind: 'success' });
+            await storage.remove(key);
+            state.drafts = state.drafts.filter((draft) => draft.key !== key);
+        },
         dispose() {
             controller.dispose();
             void storage.close().catch(() => {});

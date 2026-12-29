@@ -34,7 +34,7 @@
  {
   "id": "PAR-ADM-004",
   "title": "Zugriff nach Autor oder Autorenpool mit Ausnahmen",
-  "status": "implemented",
+  "status": "partial",
   "evidence": [
    "tests/clinic/test_s01_policy.py::test_author_scope_grant_reaches_only_the_listed_authors",
    "tests/clinic/test_s01_policy.py::test_author_pool_grant_needs_the_recordings_pool",
@@ -42,18 +42,18 @@
    "tests/clinic/test_pools.py::test_pool_grant_is_limited_to_that_pool_and_those_actions",
    "tests/clinic/test_pools.py::test_deny_beats_every_grant"
   ],
-  "note": "Zugriff nach Autor oder Pool mit Deny-Ausnahmen auf Policy-Ebene getestet. Admin-UI zur Pflege fehlt."
+  "note": "Policy-Tests belegen Zugriff nach Autor oder Autorenpool und Vorrang von Deny-Ausnahmen. Eine vollständige Admin- oder Original-BT-Abnahme ist offen."
  },
  {
   "id": "PAR-ADM-005",
   "title": "Aktionen unabhängig voneinander berechtigen",
-  "status": "implemented",
+  "status": "partial",
   "evidence": [
    "tests/clinic/test_s01_policy.py::test_sensitive_actions_on_own_recording_need_a_grant",
    "tests/clinic/test_s01_policy.py::test_own_scope_grant_adds_an_action_on_own_recordings_only",
    "tests/clinic/test_s01_policy.py::test_pool_grant_without_actions_confers_nothing"
   ],
-  "note": "Aktionen einzeln berechtigbar (Policy-Ebene). Admin-UI fehlt."
+  "note": "Policy-Tests belegen getrennte Berechtigungen für Aktionen. Eine vollständige Admin- oder Original-BT-Abnahme ist offen."
  },
  {
   "id": "PAR-ADM-006",
@@ -195,10 +195,13 @@
   "title": "Audio-Geräte und Aufnahme-/Wiedergabepegel",
   "status": "partial",
   "evidence": [
+   "static/js/modules/composables/audio.js",
+   "static/js/clinic/playback-gain-ui.js",
+   "tests/clinic/test_playback_gain.py",
    "src/clinic/level_meter.py",
    "tests/clinic/test_level_meter.py"
   ],
-  "note": "Pegelanzeige-Berechnung als Service getestet; Recorder-UI-Anbindung fehlt. Routen-/UI-Wiring fehlt (Wiring-Welle)."
+  "note": "Recorder-Visualisierung und Wiedergabeverstärkung sind im Browser implementiert. Python-Pegeltests sind ergänzende Service-Evidenz. Vollständige Gerätewahl, Pegelabnahme und Original-BT bleiben offen."
  },
  {
   "id": "PAR-REC-006",
@@ -297,25 +300,26 @@
   "title": "Geräte erkennen und Diktate auflisten",
   "status": "partial",
   "evidence": [
-   "apps/windows-import/src/Speakr.Clinic.ImportAgent/SourceWalker.cs",
+   "src/clinic/device_inventory_view.py",
    "src/clinic/agent_channel.py",
-   "tests/clinic/test_agent_channel.py::test_inventory_grants_no_rights_and_creates_no_intent"
+   "static/js/clinic/compose-import.js",
+   "tests/clinic/test_bt_imp_001_geraeteliste.py",
+   "tests/clinic/test_wp_v8_import_routes.py"
   ],
-  "note": "Inventar-Kanal serverseitig getestet; echte Philips-Geräte nicht (Hardware-Tests not_run)."
+  "note": "Web-Geräteliste mit Status, device_count, Treiber fehlt vs. nicht gefunden, Wiederanschluss ohne Duplikate, Inventardateien und Typfilter (NS-19n). BT-IMP-001 bleibt not_run mit lab_gap (Philips-Labor)."
  },
  {
   "id": "PAR-IMP-002",
   "title": "Autor aus Geräte-ID oder Aufnahme-Autor auflösen",
   "status": "partial",
   "evidence": [
-   "src/clinic/ingest.py",
-   "tests/clinic/test_ingest.py::test_missing_author_keeps_the_file_until_an_author_is_known",
-   "src/clinic/import_centre.py",
-   "tests/clinic/test_import_centre.py",
    "src/clinic/author_resolution.py",
+   "src/clinic/import_centre.py",
+   "tests/clinic/test_bt_imp_002_autoraufloesung.py",
+   "tests/clinic/test_wp_import_author_wire.py",
    "tests/clinic/test_author_resolution.py"
   ],
-  "note": "Autor-Auflösung aus Geräte-ID/Aufnahme-Autor als Service getestet; zusammen mit Import-Zentrale (Intent-Match, Nachlieferung). Verdrahtung in den Agent-Kanal fehlt. Owner-Entscheid W13 (2026-11-18): Unzugewiesene Diktate sind für Admins und Pool-Leads der Schreibkraftpools sichtbar; diese können ein Diktat jedem (auch fremden) Autor zuweisen, audit-logged; normale Schreibkräfte sehen nur ihnen zugewiesene Diktate."
+  "note": "Geräte-ID und Header-Alias auflösen; unbekannt bleibt UNASSIGNED ohne Desktoplogin-Fallback; manuelle Klärung vor Übergabe (NS-19o). BT-IMP-002 bleibt not_run mit lab_gap. Owner W13: Klärliste für Admins und Pool-Leads."
  },
  {
   "id": "PAR-IMP-003",
@@ -447,14 +451,14 @@
  {
   "id": "PAR-WF-007",
   "title": "Exklusive Bearbeitung und Freigabe",
-  "status": "implemented",
+  "status": "partial",
   "evidence": [
    "src/clinic/lease.py",
    "tests/clinic/test_review_lease.py::test_acquire_heartbeat_expiry_and_takeover",
    "tests/clinic/test_review_lease.py::test_double_acquire_by_two_users_yields_one_holder",
    "tests/clinic/test_review_lease.py::test_foreign_holder_is_rejected"
   ],
-  "note": "Exklusive Bearbeitung per Lease inkl. Ablauf/Übernahme getestet. UI-Anbindung offen."
+  "note": "Lease-Tests belegen exklusive Bearbeitung, Ablauf und Übernahme auf Service-Ebene. Die kombinierte Abnahme von UI, Bearbeitung und Freigabe ist offen."
  },
  {
   "id": "PAR-WF-008",
@@ -549,10 +553,12 @@
   "title": "Tempo und Spulen",
   "status": "partial",
   "evidence": [
+   "static/js/clinic/playback-tempo-ui.js",
+   "tests/clinic/test_cor_tempo_browser.py",
    "src/clinic/playback_tempo.py",
    "tests/clinic/test_playback_tempo.py"
   ],
-  "note": "Tempo-/Spul-Logik als Service getestet; Player-Anbindung fehlt. Routen-/UI-Wiring fehlt (Wiring-Welle)."
+  "note": "Tempo und Spulen sind im Browser implementiert. Der historische Softwarelauf umfasst Browser- und Python-Tests. Physisches Pedal, hörbare Marken im Referenzvergleich und vollständige Original-BT-Abnahme bleiben offen."
  },
  {
   "id": "PAR-COR-005",
@@ -905,7 +911,7 @@
  {
   "id": "PAR-OPS-009",
   "title": "Original und Arbeitskopie getrennt aufbewahren",
-  "status": "implemented",
+  "status": "partial",
   "evidence": [
    "src/clinic/models.py",
    "tests/clinic/test_clinic_models.py::test_original_cannot_be_updated_in_place",
@@ -918,7 +924,7 @@
    "tests/clinic/test_par_ops_009_original_copy.py::test_par_ops_009_ingest_receipt_survives_conflicting_replay",
    "tests/clinic/test_par_ops_009_original_copy.py::test_par_ops_009_revision_does_not_change_any_original_column"
   ],
-  "note": "Unveränderliches Original, getrennte Arbeitskopie/Decoder getestet. Kein Nachweis für Philips-Echtgeräte. P-001: Die ergänzten benannten Testknoten bestanden im gezielten Softwarelauf (19 passed in 3.14s; Worktree par-p-001, .wp/REPORT.md). Kein BT-/Referenzvergleich und kein neuer Hardware- oder Engine-Nachweis. Die ergänzten Tests prüfen Bulk-/SQL-Schutz, beschädigtes und wiederholtes Decodieren, Replay-Konflikte und getrennte Revisionen mit synthetischen Daten. BT-OPS-009 bleibt not_run; kein SecureDS-Nachweis."
+  "note": "Softwaretests belegen unveränderliche Originale und getrennte Arbeitskopien. P-001: 19 passed in 3.14s im Worktree par-p-001 (.wp/REPORT.md). Der Beleg deckt Bulk-/SQL-Schutz, beschädigtes und wiederholtes Decodieren, Replay-Konflikte und getrennte Revisionen mit synthetischen Daten ab. BT-OPS-009 bleibt not_run; Philips-Echtgeräte, SecureDS und Referenzvergleich bleiben offen."
  },
  {
   "id": "PAR-OPS-010",

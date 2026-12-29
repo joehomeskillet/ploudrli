@@ -28,14 +28,16 @@ import subprocess
 import sys
 import tempfile
 import uuid
+from datetime import datetime
 from pathlib import Path
 
 import pytest
+from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src.app import app, db
-from src.models import User, Recording, RecordingSession
+from src.models import User, Recording, RecordingSession, ProcessingJob
 from src.services import recording_stitch
 from src.services.recording_stitch import (
     stitch_recording_session,
@@ -637,6 +639,94 @@ def test_stitch_raises_when_no_chunks_on_disk():
 
         db.session.delete(session)
         db.session.delete(recording)
+        db.session.delete(user)
+        db.session.commit()
+    shutil.rmtree(upload_folder, ignore_errors=True)
+
+
+def test_stitch_retry_uses_the_finished_audio_when_follow_up_did_not_start():
+    """The stitch job's retry must not look for chunks the first attempt removed.
+
+    The first follow-up start fails after the audio is stored. The retry uses
+    that file and creates exactly one follow-up job, with the language the
+    session carried.
+    """
+    from src.services.job_queue import job_queue
+    from src.services.recording_stitch import kickoff_transcription_for_stitched
+
+    upload_folder = tempfile.mkdtemp(prefix="speakr-stitch-retry-")
+    with app.app_context():
+        app.config["UPLOAD_FOLDER"] = upload_folder
+        user = _make_user()
+        recording, session, sess_dir = _plant_session(upload_folder, user, "audio/webm", chunk_count=1)
+        session.finalize_metadata = json.dumps({"language": "de"})
+        db.session.commit()
+        with open(os.path.join(sess_dir, "chunk-000001.bin"), "wb") as handle:
+            handle.write(b"chunk")
+        job = ProcessingJob(
+            user_id=user.id, recording_id=recording.id, job_type="stitch",
+            status="processing", params=json.dumps({"session_id": session.id}),
+            started_at=datetime.utcnow(),
+        )
+        db.session.add(job)
+        db.session.commit()
+        job_id, recording_id, session_id = job.id, recording.id, session.id
+
+        started = {"count": 0}
+        real_kickoff = kickoff_transcription_for_stitched
+
+        def fail_once(*args, **kwargs):
+            started["count"] += 1
+            if started["count"] == 1:
+                raise RuntimeError("follow-up did not start")
+            return real_kickoff(*args, **kwargs)
+
+        def write_audio(_chunks, output_path, _mime):
+            with open(output_path, "wb") as handle:
+                handle.write(b"audio-bytes")
+
+        with patch("src.services.recording_stitch._assemble_session_audio", side_effect=write_audio), \
+                patch("src.utils.ffprobe.get_codec_info", return_value={"duration": 2.0, "has_video": False}), \
+                patch("src.services.upload_conversion.stored_audio_mime", return_value="audio/webm"), \
+                patch("src.services.job_queue.CONVERT_WORKERS", 1), \
+                patch("src.services.recording_stitch.kickoff_transcription_for_stitched", side_effect=fail_once):
+            with pytest.raises(RuntimeError, match="follow-up did not start"):
+                job_queue._run_stitch(job, recording, {"session_id": session_id})
+            db.session.rollback()
+            db.session.expire_all()
+            saved = db.session.get(Recording, recording_id)
+            audio_path = saved.audio_path
+            assert audio_path and os.path.isfile(audio_path)
+            assert open(audio_path, "rb").read() == b"audio-bytes"
+            assert not os.path.isdir(sess_dir)
+
+            second_error = None
+            try:
+                job_queue._run_stitch(
+                    db.session.get(ProcessingJob, job_id),
+                    saved,
+                    {"session_id": session_id},
+                )
+            except Exception as exc:
+                second_error = exc
+
+        assert second_error is None, second_error
+        db.session.expire_all()
+        saved = db.session.get(Recording, recording_id)
+        assert saved.audio_path == audio_path
+        assert saved.status != "FAILED"
+        follow = ProcessingJob.query.filter(
+            ProcessingJob.recording_id == recording_id,
+            ProcessingJob.job_type != "stitch",
+        ).all()
+        assert len(follow) == 1
+        params = json.loads(follow[0].params)
+        body = params.get("transcribe", params)
+        assert body.get("language") == "de"
+
+        os.remove(audio_path)
+        db.session.delete(db.session.get(RecordingSession, session_id))
+        db.session.delete(saved)
         db.session.delete(user)
         db.session.commit()
     shutil.rmtree(upload_folder, ignore_errors=True)

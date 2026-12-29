@@ -13,15 +13,15 @@ Ploudrli is a self-hosted web application for clinical dictation.
 
 [Deutsch](README.md) · **English**
 
-**Ploudrli 1.0.0-preview (as of November 30, 2026).** This is the first Ploudrli version of its own. It builds on [Speakr](https://github.com/murtaza-nasir/speakr) v0.11.1 (the original project) and contains only the clinic workflow.
+**Ploudrli 1.0.0-preview (as of December 29, 2026).** This is the current development state of Ploudrli. It builds on [Speakr](https://github.com/murtaza-nasir/speakr) v0.11.1 (the original project) and contains only the clinic workflow.
 
-Ploudrli is being developed as a web-based replacement for dns.comfort, with a focus on the dns.comfort.pro workflow ([manufacturer](https://www.sonic-labs.net/produkte/dns-comfort-pro)). It is not a product of that manufacturer. Authors dictate in the browser, speech recognition runs on your own infrastructure, and typists play back and correct the text. Review and approval also take place only in the web client, without a native dictation client.
+Ploudrli is being developed as a web-based replacement for dns.comfort, with a focus on the dns.comfort.pro workflow ([manufacturer](https://www.sonic-labs.net/produkte/dns-comfort-pro)). It is not a product of that manufacturer. Authors dictate in the browser, speech recognition runs on your own infrastructure, and typists play back and correct the text. Review, document editing and approval also take place only in the web client, without a native dictation client.
 
 The project is for clinics and development teams who want to evaluate or extend a dictation and transcription workflow in the browser without sending audio to cloud speech recognition. The interface is in German (Swiss spelling).
 
-**User manual:** [English](https://joehomeskillet.github.io/ploudrli/) · [Deutsch](https://joehomeskillet.github.io/ploudrli/de/)
+**User manual:** [English](https://joehomeskillet.github.io/ploudrli/) · [Deutsch](https://joehomeskillet.github.io/ploudrli/de/) · [Release notes 2026-12-29](https://joehomeskillet.github.io/ploudrli/release-notes/2026-12-29/)
 
-**Windows file import (x64) · unsigned preview:** [Download the EXE](https://github.com/joehomeskillet/ploudrli/releases/download/windows-import-v0.11.1-preview.1/Speakr-Import-win-x64-preview.exe) · [Verify SHA-256 and set the server address](https://joehomeskillet.github.io/ploudrli/user-guide/companion-apps/#windows-import-agent)
+**Windows file import (x64) · unsigned preview:** [Download the EXE](https://github.com/joehomeskillet/ploudrli/releases/download/windows-import-v0.11.1-preview.1/Speakr-Import-win-x64-preview.exe) · [Verify SHA-256 and set the server address](https://joehomeskillet.github.io/ploudrli/admin-guide/devices/#windows-import-agent)
 
 <details>
 <summary>Set up the Windows import agent</summary>
@@ -59,22 +59,22 @@ Under «Neue Aufnahme» (new recording), Ploudrli first asks «Was möchten Sie 
 | «Patientengespräch» (patient conversation) | Inform the patient before recording and obtain their consent. | Private, never sent. |
 | «Persönliche Notizen» (personal notes) | Your own thoughts. No patient data. | Private, never sent. |
 
-- **Automatic transcription.** For every recording type, «Automatisch in Text umwandeln?» (convert to text automatically?) is set to «Ja» (yes) by default. You can choose «Nein» (no) before you start. Speech recognition runs only on the clinic's own server.
-- **On a desktop computer.** After saving, the transcript opens. A report opens in the transcription workspace with «Ans Sekretariat senden» (send to the secretariat). Private recordings (meeting, patient conversation, personal notes) open read-only with «Text herunterladen» (download text).
+- **Automatic transcription.** For every recording type, «Automatisch in Text umwandeln?» (convert to text automatically?) is set to «Ja» (yes) by default. You can choose «Nein» (no) before starting. Speech recognition runs only on the clinic's own server; loading spinners and status hints show background processing.
+- **On a desktop computer.** After saving, the transcript opens. A report opens in the transcription workspace with «Ans Sekretariat senden» (send to the secretariat). Private recordings (meeting, patient conversation, personal notes) open read-only with «Text herunterladen» and the document card.
 - **On a phone.** Phones only record; the other pages show the hint «Diese Seite ist nur am Computer verfügbar.» (this page is available on a computer only). After saving, a large check mark with «Aufnahme gespeichert» (recording saved) appears, and the recorder is ready for the next recording. A report goes automatically to the author's default secretariat. If no default secretariat is set, the report stays a draft and nothing is sent.
 - **In the lists**, each recording shows its recording type.
 
-<img src="docs/images/clinic/readme/phone-saved.png" alt="Phone after saving: large check mark with «Aufnahme gespeichert» (recording saved) and «Weitere Aufnahme starten» (start another recording)" width="300">
+<img src="docs/images/clinic/readme/phone-saved.png" alt="Phone after saving: large check mark with «Aufnahme gespeichert» (recording saved) and «Weitere Aufnahme vorbereiten» (prepare another recording)" width="300">
 
 *After saving on a phone. All data shown is synthetic.*
 
 ## Interface
 
-- A white header with the Ploudrli logo.
-- The lists «Aufnahmen» (own recordings) and «Arbeitsliste» (worklist of the transcription team).
-- The transcription workspace with player and correction editor.
-- Administration in four groups: «Personen» (people), «Diktate» (dictations), «Betrieb» (operations), «Auswertungen» (reports).
-- In the profile menu, «Administration» is the only administration entry.
+- A white header with the Ploudrli logo, «Neue Aufnahme» button and profile menu.
+- The lists «Aufnahmen» (own recordings) and «Arbeitsliste» (transcription team worklist; clicking a row opens read-only first, claimed via «Übernehmen und bearbeiten»).
+- The transcription workspace with player, correction editor (supports fullscreen), document card with fullscreen Markdown editor and live preview.
+- Unified administration in six groups (22 areas): Personen & Zugriff, Diktat & Workflow, Sprache & Vorlagen, System & Verarbeitung, Integrationen (including Diktiergeräte), Protokolle & Auswertungen, with direct page search («Seite suchen»).
+- In the profile menu: «Einstellungen», «Verbindungsstatus / Entwürfe», «Konto», «Ressourcen», «Administration» (or «Team verwalten»), and under «Diktat und Ausgabe» the links «Live-Diktat», «Archiv» and «Dateien und Geräteimport».
 
 <img src="docs/images/clinic/readme/aufnahmen.png" alt="Recordings list with an icon for each recording type" width="100%">
 
@@ -82,18 +82,19 @@ Under «Neue Aufnahme» (new recording), Ploudrli first asks «Was möchten Sie 
 
 ## Features
 
-Ploudrli contains only the clinic workflow; there is no second operating mode. Not included: share links, calendar events, incognito mode, self-registration, password reset by email, cloud speech recognition providers, mail of any kind (no SMTP, no notification mail, no EML download; notifications are in-app only), Windows single sign-on (no IWA, Negotiate or Kerberos), PDF or image attachments, document import, and Citrix/RDP/ICA. Sign-in is the normal web sign-in with local accounts.
+Ploudrli contains only the clinic workflow; there is no second operating mode (`CLINIC_MODE` is no longer read). Not included: share links, folders, open groups, tags, account transcript templates, mobile companion apps, recording chat, Inquire assistant, calendar events, incognito mode, self-registration, password reset by email, cloud speech recognition providers, mail of any kind (no SMTP, no notification mail, no EML download; notifications are in-app only), Windows single sign-on (no IWA, Negotiate or Kerberos), PDF or image attachments, document import, and Citrix/RDP/ICA. Sign-in is the normal web sign-in with local accounts (plus one-time-code activation on `/login`).
 
-### Recording in the browser
+### Recording in the browser, multi-file upload and live dictation
 
-- Under «Neue Aufnahme» (new recording), record in the browser or, on a desktop computer, upload an audio file. The section [Recording types](#recording-types) describes the recording types.
+- Under «Neue Aufnahme», record in the browser or, on a desktop computer, upload a single audio file or select **Dateien auswählen** («Mehrere Audiodateien») to upload up to 50 audio files (`.wav`, `.mp3`, `.m4a`, `.ogg`, `.opus`, `.flac`, `.dss`, `.ds2`, `.amr`) in one batch. Documents and images are rejected.
 - DSS and DS2 dictation files are accepted only with a matching file signature. The original stays unchanged; for recognition, a pinned [dss-codec](https://github.com/hirparak/dss-codec) decodes the file.
+- **Live dictation** (`/#/live`): Streams microphone audio over WebSocket (`clinic-live-v1`) to the local live-ASR adapter and returns text **sentence by sentence with delay** (typically 15 to 30 seconds per sentence, with spinner and wait notice). A floating control window is available on supported desktop browsers.
 
 ### Local speech recognition
 
 - The application expects an OpenAI-compatible speech recognition service, for example Speaches. That service is not part of this repository.
-- Configure only local or private recognition services. Ploudrli checks the configured address of the OpenAI-compatible connector. For other connectors, operators must restrict which network destinations the service can reach.
-- Recorded files are transcribed in the background through the existing processing queue. When `TRANSCRIPTION_WORD_TIMESTAMPS=1` is set and the service returns word timings, the transcription workspace highlights the spoken word during playback.
+- Configure only local or private recognition services. Ploudrli checks the configured address of the OpenAI-compatible connector. For other connectors, operators must restrict reachable network destinations.
+- Recorded files are transcribed in the background through the existing processing queue; loading spinners and status badges show progress. When `TRANSCRIPTION_WORD_TIMESTAMPS=1` is set and the service returns word timings, the workspace highlights the spoken word during playback. Depending on the ASR wait policy, **Manuell schreiben** lets users start typing manually during long waits.
 - Optional: [`deployment/gpu-asr-service`](deployment/gpu-asr-service) is an OpenAI-compatible Whisper service on OpenVINO for Intel Arc GPUs. It is not the default.
 
 ### Worklist and assignment
@@ -102,99 +103,75 @@ Ploudrli contains only the clinic workflow; there is no second operating mode. N
 
 *Worklist of the transcription team. All data shown is synthetic.*
 
-- The «Arbeitsliste» (worklist) groups dictations by typist pool and author. It shows counters for «Offen» (open), «In Bearbeitung» (in progress) and «Abgeschlossen» (completed), and supports filtering, sorting and keyboard navigation. Priorities range from «Bei Gelegenheit» (when convenient) to «Dringend» (urgent).
-- A dictation can be assigned to a named person. The assignment control appears only when the server returns a list of candidates.
-- Editing requires an exclusive, time-limited lock. Saves from an outdated editing state are rejected. Work can be handed back to the transcription team.
+- The «Arbeitsliste» (worklist) groups dictations by typist pool and author. Clicking a row opens read-only first; only **Übernehmen und bearbeiten** or **Diktat übernehmen und schreiben** claims the editing lease.
+- It shows counters for «Offen» (open), «In Bearbeitung» (in progress) and «Abgeschlossen» (completed), and supports filtering, sorting and keyboard navigation. Priorities range from «Bei Gelegenheit» to «Dringend».
+- A dictation can be assigned to a named person (candidate list from server). Editing requires an exclusive, time-limited lock; work can be handed back to the transcription team.
 - Author pools and typist pools are separate.
 
-### Transcription workspace: playback, correction, version history
-
+### Transcription workspace and document editor: playback, correction, fullscreen Markdown
 
 - Playback at 0.5× to 2× speed, volume leveling for playback only (the original stays unchanged) and word highlighting with follow-along.
 - Foot pedals in keyboard mode: the function or media keys a pedal sends can be mapped to playback actions (play/pause, play while held, rewind, skip forward). WebHID is not used.
-- Correction editor with undo and redo, find and replace, font size, full screen and keyboard help. Without recognized text, you can type manually.
-- Saving requires holding the current lock; the links between text and audio are preserved.
+- Correction editor with undo and redo, find and replace, font size, **fullscreen** (`Ctrl/Cmd+Shift+F`), **Textbausteine** (text blocks), keyboard help (`F1`) and **Wort merken**. Without recognised text, you can type manually.
+- **Fullscreen document editing (Markdown editor):** On the **Word-Dokument** card, **Dokument bearbeiten** opens a fullscreen dialog with a Markdown toolbar (headings, bold, italic, strikethrough, lists, checklists, quote, divider, undo/redo) and parallel **Vorschau** (preview).
 - Non-destructive audio editing (insert, overwrite, cut, trim) with at least 16 undo steps.
-- Transcript revisions are only appended, never overwritten. A later recognition result is stored as a side revision and never replaces a human correction. «Verlauf» (history) shows the order of changes.
+- Transcript revisions are only appended, never overwritten; «Verlauf» (history) shows the order of changes.
 
-### Review, approval, archive
+### Review, approval, export and archive
 
-- «Prüfen und Freigeben» (review and approve) shows the reviewed text, audio and context revision. An approval binds exactly that version. If anything changes afterwards, the version must be approved again.
-- Approval requires its own grant. Approval, finalization and archiving are separate steps.
-- The «Archiv» (archive) lists completed dictations.
-- For the state of document output, see [Replacement status](#replacement-status).
+- «Prüfen und Freigeben» (review and approve) shows the reviewed text, audio and context revision. An approval binds exactly that version.
+- **Export:** On the document card, **Word (.docx)**, **OneNote (.mht)**, **Markdown (.md)** and **OpenCloud** are available. Under **Ausgabe** for released dictations, **Textdatei (TXT)**, **Word-Dokument (DOCX)**, **Rich-Text-Dokument (RTF)**, **OpenDocument-Text (ODT)**, **OneNote (.mht)** and **Zwischenablage** (clipboard) are supported; DOCX and ODT support stored templates and choosing **Mit Formatierung** or **Nur Text**. There is no KIS delivery box.
+- The «Archiv» (`/#/archiv`) lists completed dictations.
 
 ### Roles, access scopes and administration
 
-<img src="docs/images/clinic/readme/admin.png" alt="Administration with the four groups people, dictations, operations and reports" width="100%">
+<img src="docs/images/clinic/readme/admin.png" alt="Administration with the six groups Personen & Zugriff, Diktat & Workflow, Sprache & Vorlagen, System & Verarbeitung, Integrationen and Protokolle & Auswertungen" width="100%">
 
-*Administration with the groups people, dictations, operations and reports. All data shown is synthetic.*
+*Administration. All data shown is synthetic.*
 
 - Access is decided centrally. By default, authors can view, play and edit only their own dictations.
 - Every other action needs an explicit grant with a scope: own dictations, specific authors, an author pool or all dictations. Explicit denials always take precedence.
 - Only administrators can change grants; identity administrators and all other accounts cannot. Every change is audited. Routes without an entry in the route policy are denied.
-- Administration pages appear only after the API confirms the permission.
+- Unified administration presents 22 areas in 6 groups (including **Diktatvorlagen** and **Diktiergeräte**), verifies permissions against the API and saves each section independently.
 
 ### Optional
 
-- **Windows file import** ([Download the EXE](https://github.com/joehomeskillet/ploudrli/releases/download/windows-import-v0.11.1-preview.1/Speakr-Import-win-x64-preview.exe) · [`apps/windows-import`](apps/windows-import/README.md)): a .NET 10 agent uploads dictation files from explicitly approved folders or removable drives, unchanged, over HTTPS with a client certificate (mTLS). It does not record, play back, edit text or program devices. An author hint from the DS2 file header grants no permissions.
-- **AI summary:** Open a dictation and expand «KI-Zusammenfassung». With editing permission, you can request a summary of the current saved text. When automatic summaries are enabled, this runs once after the first successful recognition of a new dictation. The job checks the permission, text revision and local text model. After a correction, you can request a new summary.
-- **Model selection:** Site administrators can view and change the effective local model IDs for CPU recognition, GPU recognition and summaries under «Modellwahl». New jobs use the saved settings. Changing the summary model leaves the title and chat defaults intact.
+- **Windows file import** ([Download the EXE](https://github.com/joehomeskillet/ploudrli/releases/download/windows-import-v0.11.1-preview.1/Speakr-Import-win-x64-preview.exe) · [`apps/windows-import`](apps/windows-import/README.md)): a .NET 10 agent uploads dictation files from explicitly approved folders or removable drives, unchanged, over HTTPS with a client certificate (mTLS). The accompanying device service (`Ploudrli.DeviceService`) currently runs with its simulator only. An author hint from the DS2 file header grants no permissions.
+- **Device management** (`/admin#/diktiergeraete`): Lists reported devices, edits labels, assigns devices by person name (granting no dictation permissions), saves desired profiles (author list, standby; no PIN, encryption always off) and compares firmware status. Saving does not push directly from the browser.
+- **AI summary:** Open a dictation and expand «KI-Zusammenfassung» (typically 1 to 3 minutes). With editing permission, you can request a local summary of the current saved text.
+- **Model selection:** Site administrators view and change effective local model IDs for CPU recognition, GPU recognition and summaries under «Modellwahl» (`/admin#/system/modelle`).
 
 ## Replacement status
 
-The [project specification](clinic-spec/CLAUDE.md) covers 101 mandatory functions. The original register classifies 56 for the web client, identifies dependencies to verify for 32, and records specific conflicts with the web architecture for 13. All remain in scope. The original register records no direct comparison against dns.comfort for any of the 101 functions. The results below come from tests of Ploudrli with synthetic dictations.
+The [project specification](clinic-spec/CLAUDE.md) covers 101 mandatory functions. The original register classifies 56 for the web client, identifies dependencies to verify for 32, and records specific conflicts with the web architecture for 13. All remain in scope. This project does not claim 1:1 equivalence with dns.comfort while web-boundary gaps, lab acceptances and complete reference comparisons remain open.
 
-Further clinic, identity and boundary requirements also apply. No mandatory function has been dropped; the 13 conflicting sub-clauses remain open. This project does not claim 1:1 equivalence with dns.comfort while web-boundary gaps and complete reference comparisons remain open. The related registers are linked under [Evidence and registers](#evidence-and-registers).
+### Verified (with synthetic flows)
 
-### Verified
-
-Verified in a test environment with synthetic user flows:
-
-- recording and uploading in the web client, and background transcription of recorded files
-- local speech recognition, verified on individual synthetic recordings with word timings
-- the recordings list and the worklist
-- playback and typing in the transcription workspace
-- assignment through typist pools and handing work back to the transcription team
-- review and approval
-- archive
+- recording, multi-file audio web import (up to 50 files) and background transcription with loading indicators
+- live dictation over WebSocket with sentence-by-sentence wait notice and floating control window
+- local speech recognition with word timings, recordings list and worklist (read-only first)
+- playback, fullscreen transcript editor, text blocks and fullscreen Markdown document editor with live preview
+- assignment through typist pools, review, approval and archive
+- export to TXT, RTF, DOCX and ODT (with template selection), OneNote (.mht), Markdown and OpenCloud
+- unified administration (22 areas in 6 groups)
 
 ### Partially implemented
 
-- **Windows file import:** tested with a simulated drive; the DS2 author is read from the original file. Acceptance testing with physical devices is missing.
-- **Document output in the review and approval path:** the export currently returns status, file name and hash. Downloading the finished file is still missing.
-- **Templates:** Administration shows saved DOCX and ODT templates with their version and insertion marker. Users can select a template version in the transcription workspace. Inserting its text or exporting into a chosen template remains open.
+- **Windows file import & device management:** Import tested with a simulated drive; device service runs with simulator only (`SYNTH-07`); web workstation binding is missing; acceptance testing with physical devices is pending.
 
-### Open
+### Open lab and software gaps
 
-Missing features:
-
-- continuous live dictation from the browser microphone with live interim results (not yet wired end to end)
-- voice-activated recording start (VOX) in the browser
-- reopening an exported audio-and-text package as an editable session
-- offline recovery in the normal web client
-- read-aloud through synthetic speech output (TTS)
-- writing the device author from the web to Philips devices (open web-boundary gap, not implemented)
-
-Real-world acceptance testing:
-
-- device detection and file import on physical Philips LFH9600 and LFH9620 recorders
-- a real foot pedal
-- a partner hospital information system (KIS); the integration is read-only (the KIS opens Ploudrli with a case ID as URL context, nothing is delivered or written back to the KIS), and the KIS check currently uses a simulator
-- production sign-in services
-
-Behavior gaps:
-
-- desktop dictation into other applications and SpeechLock
-- inserting text into documents already open in Word or Writer
-- global keyboard shortcuts and a system tray icon
-- verified acoustic-profile training from corrections
+- **Philips dictation devices:** Physical acceptance on LFH9600, LFH9620 and SpeechMike plus Philips SDK access remain open (`WG-IMP-009`, `WG-IMP-010`).
+- **KIS:** Read-only URL context (`?fall=`) tested against a simulator only; nothing is delivered or written back to the KIS.
+- **Microsoft Entra ID:** Adapter prepared and disabled (`enabled: false`), without real tenant acceptance (test AD uses Keycloak/LDAPS).
+- **On-site hardware & mobile:** Real foot pedal acceptance and physical iPhone acceptance remain open.
+- **Open software/web paths:** Voice-activated start (VOX) in real environments, managed offline browser recovery, end-to-end verification of local TTS and acoustic training, inserting into already open Word or Writer windows (`WG-EXP-004`, `WG-EXP-005`), global shortcuts (`WG-OPS-003`), system tray process (`WG-OPS-004`) and direct dictation into foreign Windows applications (`WG-LIVE-002`, `WG-LIVE-006`, `WG-LIVE-007`).
 
 ## Evidence and registers
 
 The public project registers describe the requirements, how they map to the code and which tests are planned. They are not test logs, and they are in German. Their status fields (`not_started`, `not_run`) come from the specification dated November 17, 2026; they are not current test evidence. [Replacement status](#replacement-status) summarizes the state described here.
 
-Ploudrli has its own [GitHub CI checks](.github/workflows/test.yml), including Python tests on SQLite and PostgreSQL and browser checks. The existing [Forgejo configuration](.forgejo/workflows/test.yml) is separate. Workflow files describe checks but do not prove a successful run. Even passing synthetic tests replace neither physical device acceptance nor the complete comparison with dns.comfort.
+Ploudrli has its own [GitHub CI checks](.github/workflows/test.yml), including Python tests on SQLite and PostgreSQL and browser checks. The existing [Forgejo configuration](.forgejo/workflows/test.yml) is separate. Workflow files describe checks but do not prove a successful run.
 
 - [All 101 mandatory functions](clinic-spec/docs/20_Alle_101_Pflichtfunktionen.md): target behavior of each mandatory function (PAR)
 - [PAR parity matrix](clinic-spec/planning/parity-matrix.csv) (also as [JSON](clinic-spec/planning/parity-matrix.json)): maps each mandatory function to modules, reuse and tests

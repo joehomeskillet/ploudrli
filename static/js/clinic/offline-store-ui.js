@@ -37,6 +37,9 @@ export function createOfflineStore({ crypto, storage, who } = {}) {
     const bind = (b) => ({ ...b, userId: who.userId, profile: who.profile });
     const size = (key, rec) => key.length + JSON.stringify(rec).length;
 
+    // A deliberate removal by the owner of the adapter is neither a browser eviction nor unsaved.
+    if (storage) storage.forget = (key) => { pending.delete(key); saved.delete(key); return pending.size; };
+
     async function purge() {
         if (!storage) return;
         try {

@@ -540,6 +540,12 @@ it('keeps the recording type fixed when appending to a saved draft', async () =>
 });
 
 describe('recording view controller', () => {
+    it('locks both save buttons while the microphone is opening', () => {
+        const source = readFileSync(new URL('../../../static/js/clinic/compose-recording.js', import.meta.url), 'utf8');
+        expect(source).toContain('data-testid="rec-send" :disabled="!m.authorized || m.starting"');
+        expect(source).toContain('data-testid="rec-save-draft" :disabled="m.starting"');
+    });
+
     it('saves a recovered report as a report without starting capture again', async () => {
         const rec = recorder(async () => ({ dictation_id: 'recovered' }));
         rec.restoreRecoveredFile = vi.fn();

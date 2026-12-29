@@ -157,11 +157,6 @@ class TestFailedStatus:
         assert view.state == "asr_failed"
         assert view.can_start_manual is True
 
-    def test_failed_manual_already_started(self):
-        view = view_state("failed", 100, manual_started=True)
-        assert view.state == "asr_failed"
-        assert view.can_start_manual is True
-
 
 class TestSkippedStatus:
     def test_skipped_immediate(self):

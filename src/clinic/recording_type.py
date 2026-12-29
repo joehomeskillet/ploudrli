@@ -10,6 +10,12 @@ SPEAKER_RANGES = {
 PRIVATE_TYPES = tuple(kind for kind in SPEAKER_RANGES if kind != REPORT)
 PRIVATE_WEB_SOURCE = 'clinic_private_upload'
 
+# Guarded children linked to a dictation through a parent row.
+PRIVATE_PURGE_GUARDED_CHILDREN = {
+    'clinic_release_supersession': ('release_id', 'clinic_release'),
+    'clinic_vocabulary_review_decision': ('review_item_id', 'clinic_vocabulary_review_item'),
+}
+
 
 def purge_guard_sql(dialect: str, dictation_id: str) -> str:
     """Trigger predicate for the only permitted deletion of immutable private content."""

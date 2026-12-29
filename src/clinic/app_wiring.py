@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import json
 import tempfile
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -83,6 +85,10 @@ class ClinicDictationProtection(db.Model):
     version = db.Column(db.Integer, nullable=False, default=1, server_default='1')
 
 
+# Protection rows a list loaded in one batch; only ``get`` reads it, writes go to the database.
+_preloaded_rows: ContextVar[dict | None] = ContextVar('clinic_preloaded_protection', default=None)
+
+
 class DurableProtectionStore:
     """ProtectionStore over the database; ACL decisions come from the two injected callables."""
 
@@ -95,10 +101,29 @@ class DurableProtectionStore:
     def can_manage(self, user_id, dictation_id):
         return self._manage(user_id, dictation_id)
 
+    @contextmanager
+    def preload(self, dictation_ids):
+        """Serve ``get`` for these existing dictations from one read per 500 inside the block."""
+        ids = list(dictation_ids)
+        rows = dict.fromkeys(ids)
+        for start in range(0, len(ids), 500):
+            query = db.session.query(ClinicDictationProtection).filter(
+                ClinicDictationProtection.dictation_id.in_(ids[start:start + 500]))
+            rows.update({row.dictation_id: row for row in query.populate_existing()})
+        token = _preloaded_rows.set(rows)
+        try:
+            yield
+        finally:
+            _preloaded_rows.reset(token)
+
     def get(self, dictation_id):
-        if not self._exists(dictation_id):
+        cached = _preloaded_rows.get()
+        if cached is not None and dictation_id in cached:
+            row = cached[dictation_id]
+        elif not self._exists(dictation_id):
             return None
-        row = db.session.get(ClinicDictationProtection, dictation_id, populate_existing=True)
+        else:
+            row = db.session.get(ClinicDictationProtection, dictation_id, populate_existing=True)
         if row is None:
             return None, 1
         record = None if row.record_json is None else dictation_lock.record_from_json(row.record_json)

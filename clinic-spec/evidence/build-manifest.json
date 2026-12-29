@@ -18,8 +18,8 @@
     },
     {
       "path": "PROGRESS.md",
-      "bytes": 51742,
-      "sha256": "891534b3355984c7ad3d43049cf1ce68ea39a253bc78a4a1c1a1c48fba55f221"
+      "bytes": 52784,
+      "sha256": "5636fcb5e60252b04eccda46514d96b74924bdc20b60d486ed9fb53f2a59f99e"
     },
     {
       "path": "README.md",
@@ -275,6 +275,21 @@
       "path": "evidence/acceptance/BT-EXP-005-2026-12-06.json",
       "bytes": 15505,
       "sha256": "1393ce931ebc74924a381ea6dc8baaf5f9b769793717f06af6f7a0cfed888854"
+    },
+    {
+      "path": "evidence/acceptance/BT-EXP-006-2026-12-06.json",
+      "bytes": 21354,
+      "sha256": "a80f29ddce8bb3ce06acda301005a8e86e24a194cb2bb6d4bfdfa9c18f607098"
+    },
+    {
+      "path": "evidence/acceptance/BT-IMP-001-2026-12-06.json",
+      "bytes": 4160,
+      "sha256": "10f808cb8ed09c69b51c708cb13b2bfaa432b9b955d8e7ee1cf5e8ca784bd037"
+    },
+    {
+      "path": "evidence/acceptance/BT-IMP-002-2026-12-06.json",
+      "bytes": 11035,
+      "sha256": "ea907a0e2eeb98efbc9d14f00ffd3f4fa52feb012baf7bcffeea11f7ec5e395d"
     },
     {
       "path": "evidence/acceptance/BT-IMP-003-2026-12-06.json",
@@ -2483,8 +2498,8 @@
     },
     {
       "path": "planning/parity-matrix.json",
-      "bytes": 237670,
-      "sha256": "4183d7733b1e4210b6302b53fd05444d3dbdd75f8ea6bc18dbac2a7c9c18328d"
+      "bytes": 238272,
+      "sha256": "92f981f7333fc4c7dc51bc7de6e520c122e17305a9d902e9ad59cc2955ee0fd5"
     },
     {
       "path": "planning/personas/klinik-services/buchhaltung.agent.json",
@@ -2838,8 +2853,8 @@
     },
     {
       "path": "tests/acceptance.json",
-      "bytes": 288036,
-      "sha256": "c3f86e5366d8f95882fd19cc43332dddce8479cb50552337e07b74e1fc5791a2"
+      "bytes": 288228,
+      "sha256": "d3ac78219fc5b9aad3f73d4169adfff21d5b6bb225da4cb14d9f43a612a7fdaa"
     },
     {
       "path": "tests/dns-behavior-tests.original.json",

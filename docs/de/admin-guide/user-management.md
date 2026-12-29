@@ -2,7 +2,7 @@
 
 [English](../../admin-guide/user-management.md)
 
-Bei aktiviertem `CLINIC_MODE` öffnen Sie **Verwaltung → Konten und Pools → Benutzer und Rollen** (`/admin#/benutzer`). Diese Seite ersetzt die ursprüngliche Benutzerverwaltung. Sie verbindet **Konten**, die schreibgeschützten **Poolbezüge** und **Fachrechte**. Die folgenden Bezeichnungen entsprechen der Klinikoberfläche.
+Öffnen Sie als berechtigte Administration **Administration → Personen & Zugriff → Benutzer** (`/admin#/benutzer`). Diese Seite ersetzt die ursprüngliche Benutzerverwaltung. Sie verbindet **Konten**, die schreibgeschützten **Zuordnung zu Sekretariaten** und **Fachrechte** (sowie Statistikfreigaben). Die folgenden Bezeichnungen entsprechen der Klinikoberfläche.
 
 ## Rollen und Zugriff
 
@@ -34,11 +34,11 @@ Der Code definiert ausserdem Konsolenbefehle unter `flask clinic-identity`, regi
 ## Konten und Einmalcodes
 
 1. Wählen Sie **Konto anlegen**. Geben Sie eindeutigen Benutzernamen, E-Mail-Adresse und optional Anzeigenamen ein. Das Konto beginnt mit **Aktivierung ausstehend**, **Nur lokal**, ohne Passwort und ohne Administrationsrolle.
-2. Wählen Sie **Einmalcode ausstellen**. Ein ausstehendes Konto erhält einen Aktivierungscode; ein aktives lokales Konto erhält einen Code zum Zurücksetzen des Passworts.
-3. Übermitteln Sie den Code über den freigegebenen vertraulichen Kanal des Standorts. Er wird einmal angezeigt, läuft nach 30 Minuten ab und ist einmal verwendbar. Der Server speichert seinen Hash. Ein neuer Code macht ältere offene Codes ungültig.
-4. Die kontoinhabende Person löst den Code ein, setzt und bestätigt ein Passwort und meldet sich danach normal an. Prüfen Sie, dass das Konto nun **Aktiv** anzeigt.
+2. Wählen Sie in der Kontenliste **Neues Passwort** und bestätigen Sie die Rückfrage mit **Einmalcode ausstellen**. Ein ausstehendes Konto erhält einen Aktivierungscode; ein aktives lokales Konto erhält einen Code zum Zurücksetzen des Passworts.
+3. Übermitteln Sie den Code über den freigegebenen vertraulichen Kanal des Standorts. Er wird einmal angezeigt (**Code ausblenden** schliesst die Anzeige), läuft nach 30 Minuten ab und ist einmal verwendbar. Der Server speichert seinen Hash. Ein neuer Code macht ältere offene Codes ungültig.
+4. Die kontoinhabende Person wählt auf `/login` **Konto aktivieren** (`?activate=1`), gibt den Einmalcode ein, setzt ein Passwort (mindestens 15 Zeichen) und meldet sich danach normal an. Prüfen Sie, dass das Konto nun **Aktiv** anzeigt.
 
-**Aktuelle Oberflächenlücke:** Die Anmeldeseite hat kein Formular zum Einlösen von Codes. Der abgemeldete, CSRF-geschützte Endpunkt `POST /login` akzeptiert `purpose` (`activate_local` oder `reset_local`), `code`, `new_password` und `confirmation`. Bei Erfolg antwortet er mit `204`; der Browser bleibt abgemeldet. Verwenden Sie das freigegebene Aktivierungsverfahren des Standorts; das Anlegen allein macht das Konto nicht nutzbar.
+Der CSRF-geschützte Endpunkt `POST /login` unterstützt sowohl die Aktivierung über die Anmeldeseite (`activate_local`) als auch `reset_local` (Code-Einlösung im abgemeldeten Zustand). Verwenden Sie das freigegebene Aktivierungsverfahren des Standorts; das Anlegen allein macht das Konto nicht nutzbar.
 
 Das Ausstellen eines Rücksetzcodes beendet bestehende Sitzungen und verhindert bis zum Einlösen die Anmeldung mit dem alten Passwort. Stellen Sie vor dem Ausstellen sicher, dass die kontoinhabende Person das Aktivierungsverfahren abschliessen kann. Deaktivierte Konten und Konten ohne lokale Anmelderichtlinie können keinen lokalen Code erhalten.
 
@@ -54,7 +54,7 @@ Administratoren setzen keine Passwörter anderer Personen. Benutzer können ihr 
 
 ## Bearbeiten, deaktivieren und Limits
 
-Suchen oder filtern Sie die Kontenliste und wählen Sie **Bearbeiten**. Der Editor zeigt Profilfelder, Limits, **Zuletzt aktiv**, Verbrauch, Anmelderichtlinie und Administrationskennzeichen. **Übernehmen** speichert und lässt den Editor offen; **Speichern und schliessen** speichert und schliesst ihn. **Systemaktivität dieses Kontos** öffnet das auf dieses Konto gefilterte System-Auditprotokoll.
+Suchen oder filtern Sie die Kontenliste und wählen Sie **Bearbeiten**. Der Editor zeigt Profilfelder, Limits, **Zuletzt aktiv**, Verbrauch, Anmelderichtlinie und Administrationskennzeichen. **Übernehmen ohne Schliessen** speichert und lässt den Editor offen; **Speichern und schliessen** speichert und schliesst ihn. **Systemaktivität dieses Kontos** öffnet das auf dieses Konto gefilterte **Systemprotokoll** (`/admin#/system/audit?konto=<id>`).
 
 Das Entfernen der **Administrationsrolle** entfernt auch **Identitätsadministration**. Änderungen an einem der Kennzeichen beenden die Sitzungen des Zielkontos. Die letzte aktive, lokal nutzbare Identitätsadministration ist vor Deaktivierung, Rollenentzug und Wechsel zu ausschliesslicher Entra-Anmeldung geschützt.
 
@@ -85,7 +85,7 @@ Der Rumpf muss genau diese beiden Schlüssel enthalten. Die Übernahme erfordert
 
 ## Poolbezüge und Fachrechte
 
-**Poolbezüge** zeigt die Autoren- und Schreibkräfte-Pools des gewählten Kontos; Mitgliedschaften werden auf den Poolseiten bearbeitet. Unter **Fachrechte** wählen Sie Benutzer, **Geltungsbereich** (**Eigene Diktate**, einen Autoren-**Pool** oder **Alle Diktate**), **Wirkung** (**Erlauben** oder **Verweigern**) und ausdrückliche Aktionen, dann speichern Sie. **Entziehen** widerruft einen Eintrag. Bei veraltetem Stand laden Sie neu.
+**Zuordnung zu Sekretariaten** zeigt die Autoren- und Schreibkräfte-Pools des gewählten Kontos; Mitgliedschaften werden auf den Poolseiten bearbeitet. Unter **Fachrechte** wählen Sie Benutzer (Auswahl nach Namen), **Geltungsbereich** (**Eigene Diktate**, einen Autoren-**Pool** oder **Alle Diktate**), **Wirkung** (**Erlauben** oder **Verweigern**) und ausdrückliche Aktionen, dann speichern Sie. **Entziehen** widerruft einen Eintrag. Bei veraltetem Stand laden Sie neu.
 
 Autoren können ihre eigenen Diktate ansehen, abspielen und bearbeiten, sofern keine passende Verweigerung gilt. Andere Aktionen benötigen ausdrückliche Rechte, darunter Dokumentexport, endgültige Freigabe, Archivierung und **Originalaudio exportieren** (`audio_export`). Originalaudioexport ist vom Textexport getrennt und nicht im administrativen Abspielzugriff enthalten. Poolmitgliedschaft oder Zuweisung allein erteilt keine Bearbeitung. Lesen Sie [Pools und Berechtigungen](group-management.md), bevor Sie zusätzliche Geltungsbereiche freigeben.
 

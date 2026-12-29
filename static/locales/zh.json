@@ -835,7 +835,9 @@
     "rateLimitExceeded": "已超过速率限制",
     "rateLimitExceededGuidance": "等待几分钟后再尝试重新处理。",
     "rateLimitExceededMessage": "向转录服务发送的请求过多。",
-    "recordingFinalizeFallback": "无法拼接录音的各个部分，改为作为单个文件上传。",
+    "recordingFinalizeFallback": "找不到原录音会话。仅上传此设备上的音频。",
+    "recordingSaveUnconfirmed": "尚未确认保存。请重试。",
+    "recordingDiscardUnconfirmed": "尚未确认丢弃。请重试。",
     "recordingNotResumable": "该录音无法再继续。",
     "reprocessSummaryFailed": "无法开始重新处理摘要（HTTP {{status}}）。",
     "reprocessTranscriptionFailed": "无法开始重新处理转录（HTTP {{status}}）。",
@@ -1219,6 +1221,7 @@
     "notesUpdated": "笔记已更新",
     "recordingDeleted": "录音已删除",
     "recordingDiscarded": "录音已丢弃",
+    "recordingAlreadySaving": "录音已在保存中。",
     "recordingRecovered": "录音已恢复",
     "saveParticipantsFailed": "保存失败：{{error}}",
     "summaryCopied": "摘要已复制",
@@ -2352,5 +2355,60 @@
     "videoSkip": "后退或前进 10 秒",
     "videoVolume": "调高或调低音量",
     "videoLeave": "退出全屏"
+  },
+  "clinic": {
+    "vocabulary": {
+      "title": "词汇条目",
+      "scope": "当前范围",
+      "scopeUser": "个人",
+      "ownList": "我的列表",
+      "scopePool": "作者组",
+      "pool": "选择作者组",
+      "search": "搜索",
+      "query": "搜索词",
+      "mode": "搜索方式",
+      "contains": "包含",
+      "prefix": "开头为",
+      "suffix": "结尾为",
+      "exact": "完全匹配",
+      "active": "启用",
+      "suppressed": "已隐藏",
+      "asrSuppressionDetail": "语音识别仍可能识别已隐藏的词语。",
+      "all": "全部",
+      "unknown": "未知",
+      "loading": "正在加载词汇 …",
+      "filter": "状态",
+      "written": "写法",
+      "spoken": "读音",
+      "suppress": "隐藏",
+      "reactivate": "重新显示",
+      "addSelection": "添加所选文本",
+      "propose": "向作者组提议",
+      "proposeSuppression": "提议隐藏",
+      "proposed": "提议已提交审核。",
+      "entryWriteDenied": "您无权编辑此词表。",
+      "noSelection": "未选择有效文本。",
+      "import": "导入词表",
+      "importLabel": "词表（文本）",
+      "export": "导出词表",
+      "exportEffective": "导出启用的词语",
+      "exported": "已导出的词表",
+      "empty": "没有条目",
+      "reload": "刷新",
+      "retry": "重试",
+      "stale": "条目已更改。请重新加载列表。"
+    },
+    "workflow": {
+      "action": {
+        "release": "最终批准"
+      },
+      "group": {
+        "correction": "校对",
+        "acceptance": "验收",
+        "release": "批准",
+        "archive": "归档",
+        "delete_request": "删除申请"
+      }
+    }
   }
 }

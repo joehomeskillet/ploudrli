@@ -61,7 +61,6 @@ function microphoneChoices(microphone) {
 }
 
 export { receiptDictationId };
-export const COMPOSE_RECORDING_VERSION = 1;
 
 const TOUCH = 'min-height: 2.75rem; min-block-size: max(2.75rem, 48px)';
 const FIELD_TOUCH = `${TOUCH}; border-color: var(--ui-text-muted)`;
@@ -227,7 +226,6 @@ const REPORT = 'bericht';
 const validType = (type) => RECORDING_TYPES.some(({ id }) => id === type);
 
 export const MODES = Object.freeze(['record', 'file']);
-export const FILE_PHASES = Object.freeze(['idle', 'selected', 'sending', 'sent', 'failed']);
 
 const AUDIO_EXTENSION = /\.(wav|mp3|m4a|aac|ogg|oga|opus|flac|webm|wma|ds2|dss)$/i;
 
@@ -1993,7 +1991,7 @@ const RECORDER_REVIEW = `
     </div>
     <div class="recorder-review-bar">
       <button v-if="!m.created && ['failed', 'review'].includes(m.capturePhase)" type="button" class="button recorder-primary"
-              data-testid="rec-send" :disabled="!m.authorized" :aria-keyshortcuts="shortcuts.send" @click="c.sendRecording()">{{ m.capturePhase === 'failed' ? 'Erneut speichern' : 'Aufnahme speichern' }}</button>
+              data-testid="rec-send" :disabled="!m.authorized || m.starting" :aria-keyshortcuts="shortcuts.send" @click="c.sendRecording()">{{ m.capturePhase === 'failed' ? 'Erneut speichern' : 'Aufnahme speichern' }}</button>
       <button v-else-if="m.mobileSendDefault" type="button" class="button recorder-primary" data-testid="confirm-send"
               :aria-keyshortcuts="shortcuts.send" @click="sendReviewed">Ans Sekretariat senden</button>
     </div>
@@ -2311,7 +2309,7 @@ export const RECORDING_TEMPLATE = `
       <p v-if="m.handmic.message" role="status" aria-live="polite" data-testid="handmic-status" style="margin: 0">{{ m.handmic.message }}</p>
     </div>
     <div v-if="m.canSaveRecording" style="margin-top: var(--ui-space-3)">
-      <button type="button" class="button" style="${TOUCH}; width: 100%" data-testid="rec-save-draft" @click="c.saveRecording()">
+      <button type="button" class="button w-full !min-h-12" data-testid="rec-save-draft" :disabled="m.starting" @click="c.saveRecording()">
         {{ m.phase === 'review' ? c.text.upload : c.text.retrySave }}
       </button>
     </div>

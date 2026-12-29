@@ -53,10 +53,10 @@ describe('worklist list visuals', () => {
         const css = readFileSync('static/css/clinic-lists.css', 'utf8');
         const list = css.match(/\.v8-ui\.v8-ui \.clinic-list-page :is\(button\.record-list-link[\s\S]*?\n\}/);
         expect(list).not.toBeNull();
-        expect(list[0]).toContain('border: 1px solid var(--line)');
+        expect(list[0]).toContain('border: var(--ui-border-width) solid var(--v8-input-line)');
         expect(list[0]).toContain('background: var(--surface)');
-        expect(list[0]).toContain('border-radius: 8px');
-        expect(list[0]).toContain('padding: 0 12px');
+        expect(list[0]).toContain('border-radius: var(--ui-radius-sm)');
+        expect(list[0]).toContain('padding: 0 var(--ui-space-3)');
         expect(list[0]).toContain('text-decoration: none');
         expect(list[0]).toContain('min-height: var(--ui-touch-min)');
         expect(list[0]).not.toContain('underline');

@@ -11,7 +11,7 @@ from sqlalchemy.sql.ddl import sort_tables
 from src.clinic import startup, web_ingest, workflow
 from src.clinic.audio_revisions import ClinicAudioSegment
 from src.clinic.models import ClinicDictation, ClinicOriginal
-from src.clinic.recording_type import PRIVATE_TYPES
+from src.clinic.recording_type import PRIVATE_PURGE_GUARDED_CHILDREN, PRIVATE_TYPES
 from src.database import db
 from src.models import ProcessingJob, Recording
 from src.services import audit
@@ -106,6 +106,17 @@ def _recordings(row, originals):
         .order_by(Recording.id).all())
 
 
+# Content tied to a dictation only through a parent row. A table missing here
+# would survive the purge (SQLite) or block it (PostgreSQL).
+INDIRECT_CHILDREN = {
+    'clinic_bundle_document': ('text_revision_id', 'clinic_transcript_revision'),
+    'clinic_context_grant_use': ('revision_id', 'clinic_context_revision'),
+    'clinic_rich_text_snapshot': ('revision_id', 'clinic_transcript_revision'),
+    'clinic_delivery': ('release_id', 'clinic_release'),
+    **PRIVATE_PURGE_GUARDED_CHILDREN,
+}
+
+
 def _delete_content(row):
     originals = ClinicOriginal.query.filter_by(dictation_id=row.id).all()
     recordings = _recordings(row, originals)
@@ -122,17 +133,11 @@ def _delete_content(row):
     # Revision graphs use non-cascading FKs. Delete children before parents,
     # including rows tied to the dictation through a revision or a release.
     tables = db.metadata.tables
-    indirect = {
-        'clinic_context_grant_use': ('revision_id', 'clinic_context_revision'),
-        'clinic_rich_text_snapshot': ('revision_id', 'clinic_transcript_revision'),
-        'clinic_delivery': ('release_id', 'clinic_release'),
-        'clinic_release_supersession': ('release_id', 'clinic_release'),
-    }
     owned = [table for table in tables.values() if table.name.startswith('clinic_')
-             and ('dictation_id' in table.c or table.name in indirect)]
+             and ('dictation_id' in table.c or table.name in INDIRECT_CHILDREN)]
     for table in reversed(sort_tables(owned)):
-        if table.name in indirect:
-            key, parent_name = indirect[table.name]
+        if table.name in INDIRECT_CHILDREN:
+            key, parent_name = INDIRECT_CHILDREN[table.name]
             parent = tables[parent_name]
             condition = table.c[key].in_(select(parent.c.id).where(parent.c.dictation_id == row.id))
         else:

@@ -49,16 +49,16 @@ import { dispatchBinding, useKeyBindings } from './key-bindings-ui.js';
 import { createAcceptancePolicyEditor } from './acceptance-policy-ui.js';
 import { ACTIONS, createWorkflowActions } from './workflow-actions-ui.js';
 import { createContextBinding } from './context-bind-ui.js';
+// Shared with the correction view: a dictation switch waits until a pending lease release is answered.
+import { scopedClient } from './compose-correction.js';
 
-export const COMPOSE_REVIEW_VERSION = 1;
 
 // clinic-v8.css states heading, button and form-control styles with zero-specificity element selectors; the Tailwind
 // base layer, loaded after it, resets those. These strings restate them where this page needs them.
-const H1 = 'font-size: clamp(26px, 4vw, 30px); line-height: 1.2; font-weight: 700; letter-spacing: -.8px; margin: 0 0 9px';
-const H2 = 'font-size: 16px; line-height: 1.35; font-weight: 700; letter-spacing: -.2px; margin: 0 0 14px';
-const H3 = 'font-size: 14px; line-height: 1.35; font-weight: 700; margin: 0 0 10px';
+const H2 = 'font-size: 16px; line-height: 1.35; font-weight: var(--ui-weight-heading); letter-spacing: -.2px; margin: 0 0 14px';
+const H3 = 'font-size: 14px; line-height: 1.35; font-weight: var(--ui-weight-heading); margin: 0 0 10px';
 const FIELD = 'display: grid; gap: 6px; margin: 0 0 16px; min-width: 0';
-const LABEL = 'font-size: 12px; font-weight: 650';
+const LABEL = 'font-size: var(--ui-font-meta); font-weight: var(--ui-weight-semibold)';
 const TEXTAREA = 'width: 100%; min-height: 100px; padding: 10px 11px; border: 1px solid var(--line); border-radius: 7px; background-color: var(--surface); color: var(--v8-text); font: inherit; line-height: 1.65';
 
 export const TEXT = Object.freeze({
@@ -132,6 +132,8 @@ export const TEXT = Object.freeze({
     keys: 'Die Wiedergabe und der Prüftext sind per Tastatur erreichbar.',
 });
 
+export { scopedClient };
+
 /** P07 button labels; the workflow module keeps its own wording for the worklist. */
 export const ACTION_LABELS = Object.freeze({
     accept: 'Freigeben',
@@ -159,18 +161,6 @@ const PLAIN_VUE = Object.freeze({ ref: plainRef, shallowRef: plainRef, computed:
 const isNode = (n) => n !== null && typeof n === 'object';
 const str = (v) => (v === undefined || v === null || v === '' ? null : String(v));
 const fail = (code, message) => ({ ok: false, code, message });
-
-/** Client handed to children. A plain unmount must not clear the context of the next dictation. */
-export function scopedClient(client) {
-    if (!client || typeof client.request !== 'function') throw new Error('client is required');
-    return {
-        request: (path, options) => client.request(path, options),
-        command: (body, options) => client.command(body, options),
-        switchContext(next) {
-            if (next && next.dictationId !== null && next.dictationId !== undefined) client.switchContext(next);
-        },
-    };
-}
 
 /** Maps the review state response to the shape createWorkflowActions().load expects. */
 export function toWorkflowRow(dictationId, data) {
@@ -753,7 +743,7 @@ const ReviewBody = {
          @keydown.capture="onViewKeydown">
   <nav class="breadcrumb" aria-label="Pfad"><span>Ploudrli</span><i data-clinic-icon="breadcrumb" aria-hidden="true"></i><span>Arbeitsliste</span></nav>
   <div class="pagehead">
-    <h1 id="crv-title" style="${H1}">{{ TEXT.title }}</h1>
+    <h1 id="crv-title">{{ TEXT.title }}</h1>
     <div class="head-actions">
       <button type="button" class="button" :style="FOCUS" data-testid="correct" @click="c.correct()">{{ TEXT.correct }}</button>
       <button type="button" class="button quiet" :style="FOCUS" data-testid="close" @click="c.close()">{{ TEXT.close }}</button>

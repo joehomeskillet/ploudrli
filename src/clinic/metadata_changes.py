@@ -107,10 +107,8 @@ def plan_changes(
 
     # Check deadline_time requires deadline_date (in request or current)
     if "deadline_time" in validated and validated["deadline_time"] is not None:
-        has_date = ("deadline_date" in validated and validated["deadline_date"] is not None) or (
-            "deadline_date" in current and current["deadline_date"] is not None
-        )
-        if not has_date:
+        # A requested date, including an explicit clear, replaces the current one.
+        if validated.get("deadline_date", current.get("deadline_date")) is None:
             raise ChangeError("deadline_date_required", field="deadline_time")
 
     # Second pass: build changes, skipping no-ops (type-strict equality)

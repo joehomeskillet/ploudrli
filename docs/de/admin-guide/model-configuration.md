@@ -2,7 +2,7 @@
 
 [English](../../admin-guide/model-configuration.md)
 
-Ploudrli bietet **Verwaltung → Betrieb → Weitere Einstellungen → Modellwahl** für GPU-Transkription, CPU-Transkription und das Textmodell der Diktatzusammenfassung. Diese Bedienung und die revisionsgebundene **KI-Zusammenfassung** sind integriert, keine separate Vorschau. Der Betrieb konfiguriert Dienstadressen und Zugangsdaten; aktive Standortadministratoren wählen Modellkennungen in der Anwendung.
+Ploudrli bietet **Administration → System & Verarbeitung → Modellwahl** (`/admin#/system/modelle`) für GPU-Transkription, CPU-Transkription und das Textmodell der Diktatzusammenfassung. Diese Bedienung und die revisionsgebundene **KI-Zusammenfassung** sind integriert, keine separate Vorschau. Der Betrieb konfiguriert Dienstadressen und Zugangsdaten; aktive Standortadministratoren wählen Modellkennungen in der Anwendung.
 
 Cloud-ASR-Konnektoren und Cloud-Fallback bietet Ploudrli nicht an. Der OpenAI-kompatible Konnektor bleibt für lokale Dienste wie Speaches erhalten, nicht als Anleitung zur Nutzung eines Cloud-Dienstes.
 

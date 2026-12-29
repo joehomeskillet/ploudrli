@@ -104,9 +104,7 @@ markdown_extensions:
   - pymdownx.keys
   - pymdownx.mark
   - pymdownx.smartsymbols
-  - pymdownx.snippets:
-      auto_append:
-        - includes/abbreviations.md
+  - pymdownx.snippets
   - pymdownx.superfences:
       custom_fences:
         - name: mermaid
@@ -134,9 +132,12 @@ extra_javascript:
 exclude_docs: |
   README.md
   DOCUMENTATION_VERIFICATION_CHECKLIST.md
-  ci-cd-setup.md
-  testing/connector-testing-checklist.md
   .github-deploy.yml
+  design/
+  devices/
+  recorder/
+  testing/
+  admin-guide/asr-benchmark.md
 
 nav:
   - English:
@@ -151,13 +152,8 @@ nav:
       - user-guide/index.md
       - First Steps: user-guide/first-steps.md
       - Recording Audio: user-guide/recording.md
-      - Understanding Transcripts: user-guide/transcripts.md
-      - Transcript Templates: user-guide/transcript-templates.md
-      - Sharing Recordings: user-guide/sharing.md
-      - Folders: user-guide/folders.md
-      - Groups: user-guide/groups.md
+      - Listening, Correcting and Export: user-guide/transcripts.md
       - Progressive Web App: user-guide/pwa.md
-      - Companion Apps: user-guide/companion-apps.md
       - Account Settings: user-guide/settings.md
       - Keyboard Shortcuts: user-guide/keyboard-shortcuts.md
       - API Reference: user-guide/api-reference.md
@@ -165,14 +161,15 @@ nav:
     - Admin Guide:
       - admin-guide/index.md
       - User Management: admin-guide/user-management.md
-      - Group Management: admin-guide/group-management.md
+      - Pools and Permissions: admin-guide/group-management.md
+      - Devices and Windows Import: admin-guide/devices.md
       - System Statistics: admin-guide/statistics.md
       - System Settings: admin-guide/system-settings.md
       - Default Prompts: admin-guide/prompts.md
       - Model Configuration: admin-guide/model-configuration.md
       - Recording Sessions: admin-guide/recording-sessions.md
       - SSO Setup: admin-guide/sso-setup.md
-      - WhisperX Setup: admin-guide/whisperx-setup.md
+      - Local Speech Recognition: admin-guide/whisperx-setup.md
       - Retention: admin-guide/retention.md
       - Privacy and Regulated Data: admin-guide/privacy.md
       - Audit Log: admin-guide/audit-log.md
@@ -184,6 +181,9 @@ nav:
       - Job Queue System: advanced/job-queue-system.md
       - UI Themes: advanced/ui-themes.md
 
+    - Release Notes:
+      - "2026-12-29": release-notes/2026-12-29.md
+      - "2026-12-05": release-notes/2026-12-05.md
     - Troubleshooting: troubleshooting.md
     - FAQ: faq.md
     - Roadmap: roadmap.md
@@ -200,13 +200,8 @@ nav:
       - de/user-guide/index.md
       - Erste Schritte: de/user-guide/first-steps.md
       - Audio aufnehmen: de/user-guide/recording.md
-      - Transkripte verstehen: de/user-guide/transcripts.md
-      - Transkriptvorlagen: de/user-guide/transcript-templates.md
-      - Aufnahmen teilen: de/user-guide/sharing.md
-      - Ordner: de/user-guide/folders.md
-      - Gruppen: de/user-guide/groups.md
+      - Abhören, korrigieren und exportieren: de/user-guide/transcripts.md
       - Progressive Web App: de/user-guide/pwa.md
-      - Begleitanwendungen: de/user-guide/companion-apps.md
       - Kontoeinstellungen: de/user-guide/settings.md
       - Tastenkürzel: de/user-guide/keyboard-shortcuts.md
       - API-Referenz: de/user-guide/api-reference.md
@@ -214,14 +209,15 @@ nav:
     - Administrationshandbuch:
       - de/admin-guide/index.md
       - Benutzerverwaltung: de/admin-guide/user-management.md
-      - Gruppenverwaltung: de/admin-guide/group-management.md
+      - Pools und Fachrechte: de/admin-guide/group-management.md
+      - Diktiergeräte und Windows-Import: de/admin-guide/devices.md
       - Systemstatistiken: de/admin-guide/statistics.md
       - Systemeinstellungen: de/admin-guide/system-settings.md
       - Standardprompts: de/admin-guide/prompts.md
       - Modellwahl: de/admin-guide/model-configuration.md
       - Aufnahmesitzungen: de/admin-guide/recording-sessions.md
-      - Single Sign-on: de/admin-guide/sso-setup.md
-      - WhisperX einrichten: de/admin-guide/whisperx-setup.md
+      - Anmeldung und Identitätsanbieter: de/admin-guide/sso-setup.md
+      - Lokale Spracherkennung: de/admin-guide/whisperx-setup.md
       - Aufbewahrung: de/admin-guide/retention.md
       - Datenschutz und regulierte Daten: de/admin-guide/privacy.md
       - Auditprotokoll: de/admin-guide/audit-log.md
@@ -233,6 +229,9 @@ nav:
       - Auftragswarteschlange: de/advanced/job-queue-system.md
       - Darstellung: de/advanced/ui-themes.md
 
+    - Release-Notizen:
+      - "2026-12-29": de/release-notes/2026-12-29.md
+      - "2026-12-05": de/release-notes/2026-12-05.md
     - Fehlerbehebung: de/troubleshooting.md
     - Häufige Fragen: de/faq.md
     - Roadmap: de/roadmap.md

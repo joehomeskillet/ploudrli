@@ -2087,6 +2087,8 @@
         .acc-host { max-width: 60rem; display: flex; flex-direction: column; gap: var(--sp-5); }
         .acc-lead { margin: 0; }
         .acc-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+        .acc-form:has(> label[for="acc-dictation"]) { align-items: flex-end; }
+        .acc-form label[for="acc-dictation"] { flex-basis: 100%; font-size: var(--ui-font-control); text-transform: none; letter-spacing: normal; }
         .acc-form--inline { margin-top: var(--sp-3); }
         .acc-id { flex: 1 1 18rem; min-width: 0; font-family: var(--font-mono, ui-monospace, monospace); }
         .acc-num { width: 8rem; }
@@ -2106,7 +2108,7 @@
         .acc-note[data-kind="warn"] { color: var(--tint-warn-fg, var(--text-primary)); }
         .acc-note[data-kind="error"] { color: var(--text-danger); }
         .acc-decisions-title { margin: 0; }
-        .acc-host input:focus-visible, .acc-host button:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; }
+        .acc-host input:focus-visible, .acc-host button:focus-visible { outline: var(--ui-focus-width) solid var(--border-focus); outline-offset: var(--ui-focus-offset); }
         /* Keep the tab rows from widening the panel: a wide row let a tab click scroll the whole page container sideways. */
         [data-testid="clinic-admin"] { max-width: 100%; min-width: 0; overflow-x: clip; }
         [data-testid="clinic-admin"] .tabs { max-width: 100%; overflow-x: auto; }

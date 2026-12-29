@@ -1,6 +1,6 @@
 """Approved destination aliases and collision policy.
 
-BT-EXP-006 and WB-014 stay not_run. This file does not compare a reference
+BT-EXP-006 stays not_run (original oracle). This file does not compare a reference
 workstation and does not drive a browser picker. It checks the server-side
 slice: alias rights, contained names, visible collisions and write failures.
 A receipt never claims the file was stored on the client.

@@ -84,13 +84,6 @@
 }
 
 /* Top bar, while the recording list is collapsed */
-.queue-ind--pill {
-    width: auto;
-    max-width: 280px;
-    height: 34px;
-    border-radius: var(--radius-pill, 999px);
-    box-shadow: none;
-}
 /* The status bar of the Desk theme */
 .queue-ind--status {
     width: auto;
@@ -140,7 +133,6 @@
     line-height: 1.4;
     animation: queue-in 0.2s ease both;
 }
-.queue-panel--dock { box-shadow: var(--pop-shadow-up); }
 .queue-panel--float { box-shadow: var(--pop-shadow); }
 @keyframes queue-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
@@ -331,7 +323,6 @@
 
 @media (max-width: 767px) {
     /* The strip: at the foot of the list and above the player strip */
-    .queue-ind--strip { height: 44px; font-size: var(--ui-font-control); box-shadow: var(--shadow-md); }
 
     /* The sheet */
     .queue-sheet { padding: 0 10px 8px; font-size: 14px; line-height: 1.4; }

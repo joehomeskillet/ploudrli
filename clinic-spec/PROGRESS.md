@@ -1,5 +1,11 @@
 # Fortschritt V4
 
+## CI-Korrektur vom 29. Dezember 2026
+
+Die Speicherbestätigung und die Arbeitslistentabelle bleiben mit breiteren Systemschriften im verfügbaren Platz. Die Browserprüfungen für Abmeldung verwenden eigene Sitzungen. Der Entra-Loopback-Test verwendet die Browserauflösung von Playwright. Die ASR-Tests stellen ihren globalen Connector wieder her, damit nachfolgende Uploadtests Remux und Kompression prüfen können.
+
+Die gemeldeten Fehler wurden lokal vor der Korrektur nachgestellt. Die gezielten Prüfungen liefen danach grün, einschliesslich der Uploadfälle auf PostgreSQL 16. Der Lauf auf GitHub Actions steht aus.
+
 ## Batch 3 – Browserabnahme und Auditkatalog
 
 Die Prüfung T-055 wartet nach der Abmeldung auf das Anmeldedokument und danach auf die Browserbereinigung. Eine verzögert ausgelieferte Anmeldeseite reproduzierte den bisherigen Testfehler. Der [Auditkatalog](../docs/admin-guide/audit-log.md#clinic-events) dokumentiert angenommene Aufnahmen älterer Webrecorder ohne Prüfangaben.
@@ -283,6 +289,9 @@ Die Klinik-API liefert bestätigte Phrasen seitenweise mit separatem Cursor, geb
 
 ## NS-19a – Phrase-Recovery-UI (PAR-LIVE-003 Rest)
 Die Live-Ansicht lädt nach Neustart bestätigte Phrasen und Originalaudio über die bestehende Resume-API. Ein benannter Entwurf ohne Sprecherbindung lädt weiterhin erst nach der Bindung; das Lesen ohne Bindung bleibt offen, weil es bestehende Bindungs-Browsertests bricht. Nach dem Speichern einer Phrase steht die Wiedergabe-URL sofort bereit. Der Browser-Test `test_audit_live_recovery_browser.py` und die Vitest-Fälle prüfen dies mit synthetischen Daten; ein verweigertes `audio_url: null` bleibt ohne Wiedergabe. Staging und der unveränderte BT-LIVE-003 bleiben ausstehend.
+
+## NS-19k – Dateiname, Kollision, Workflowablage (PAR-EXP-006)
+Platzhalter `%A`/`%T` positionsgetreu, sanitiserte Manualnamen, Kollisionsregeln und Workflow-Serveralias in pytest/Chromium belegt; Browser-Download quittiert kein Speichern auf dem Datenträger. Softwarebeleg `evidence/acceptance/BT-EXP-006-2026-12-06.json`; Original-BT und Referenzlabor bleiben `not_run`. WB-014 (Picker-Kollision) ist `passed`.
 
 ## Ursprünglicher Paketstand
 ## Tatsächlich erledigt in dieser Lieferung

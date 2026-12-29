@@ -413,8 +413,6 @@ export function createConsentComponent(Vue, client, props = {}) {
 
 // Class bundles for the V8 look. The app's utility reset (preflight) wins over the element rules of clinic-v8.css, so headings
 // get their sizes here; the buttons of the unowned preferences child are skinned from outside.
-const HEADINGS = '[&_h1]:font-sans [&_h1]:text-[30px] [&_h1]:font-bold [&_h1]:leading-[1.2] [&_h1]:tracking-[-0.8px] [&_h1]:mb-[9px] [&_h1]:text-[color:var(--v8-text)] '
-    + '[&_h2]:text-[16px] [&_h2]:font-bold [&_h2]:leading-[1.35] [&_h2]:tracking-[-0.2px] [&_h2]:mb-[14px] [&_h2]:text-[color:var(--v8-text)] [&_button]:px-[13px]';
 const DANGER = 'danger [.dark_&]:!text-[color:var(--v8-text)] [.dark_&]:!border-[color:var(--burgundy)] [[data-theme=dark]_&]:!text-[color:var(--v8-text)] [[data-theme=dark]_&]:!border-[color:var(--burgundy)]';
 const NOTE_BURGUNDY = 'note burgundy [.dark_&]:!text-[color:var(--v8-text)] [[data-theme=dark]_&]:!text-[color:var(--v8-text)]';
 const NOTE_WARNING = 'note warning [.dark_&]:!bg-[var(--v8-s2)] [.dark_&]:!border-[color:var(--line)] [.dark_&]:!text-[color:var(--v8-text)] '
@@ -423,7 +421,7 @@ const PRIMARY = 'primary !bg-[var(--ink)] !border-[color:var(--ink)] !text-[13px
 const CHILD_BUTTONS = '[&_.btn]:!min-h-12 [&_.btn]:rounded-lg [&_.btn]:border [&_.btn]:border-[color:var(--line)] [&_.btn]:bg-[var(--surface)] [&_.btn]:px-[13px] [&_.btn]:text-[13px] [&_.btn]:font-semibold [&_.btn]:text-[color:var(--v8-text)] [&_.btn:disabled]:opacity-50 '
     // A dialog's main action (.accent) keeps the dialog colour.
     + '[&_button[type=submit]:not(.accent)]:!bg-[var(--ink)] [&_button[type=submit]:not(.accent)]:!border-[color:var(--ink)] [&_button[type=submit]:not(.accent)]:!text-[color:var(--v8-on-ink,var(--ui-surface))]';
-const CHOICES = '[&_legend]:mb-2 [&_legend]:text-[12px] [&_legend]:font-bold [&_fieldset]:m-0 [&_fieldset]:mb-4 [&_fieldset]:min-w-0 [&_fieldset]:border-0 [&_fieldset]:p-0 '
+const CHOICES = '[&_legend]:mb-2 [&_legend]:text-sm [&_legend]:font-semibold [&_fieldset]:m-0 [&_fieldset]:mb-4 [&_fieldset]:min-w-0 [&_fieldset]:border-0 [&_fieldset]:p-0 '
     + '[&_label.block]:flex [&_label.block]:items-center [&_label.block]:gap-2 [&_label.block]:text-[13px] [&_label.block]:font-medium';
 
 const PEDAL_TEMPLATE = `
@@ -474,17 +472,17 @@ const PEDAL_TEMPLATE = `
     </table>
   </div>
   <div class="grid sm:grid-cols-3 gap-3 mt-4 [&_input]:min-w-0">
-    <div class="flex flex-col gap-1.5 mb-4 [&_label]:text-xs [&_label]:font-bold">
+    <div class="flex flex-col gap-1.5 mb-4 [&_label]:text-sm [&_label]:font-semibold">
       <label for="clinic-settings-pedal-rewind">{{ labels.rewindSeconds }}</label>
       <input id="clinic-settings-pedal-rewind" class="!min-h-12" type="number" min="0" max="60" step="1" :value="settings.rewindSeconds"
              data-testid="clinic-settings-pedal-rewind" @change="setSeconds('rewindSeconds', $event.target.value, $event.target)">
     </div>
-    <div class="flex flex-col gap-1.5 mb-4 [&_label]:text-xs [&_label]:font-bold">
+    <div class="flex flex-col gap-1.5 mb-4 [&_label]:text-sm [&_label]:font-semibold">
       <label for="clinic-settings-pedal-skip">{{ labels.skipSeconds }}</label>
       <input id="clinic-settings-pedal-skip" class="!min-h-12" type="number" min="0" max="60" step="1" :value="settings.skipSeconds"
              data-testid="clinic-settings-pedal-skip" @change="setSeconds('skipSeconds', $event.target.value, $event.target)">
     </div>
-    <div class="flex flex-col gap-1.5 mb-4 [&_label]:text-xs [&_label]:font-bold">
+    <div class="flex flex-col gap-1.5 mb-4 [&_label]:text-sm [&_label]:font-semibold">
       <label for="clinic-settings-pedal-autorewind">{{ labels.autoRewindSeconds }}</label>
       <input id="clinic-settings-pedal-autorewind" class="!min-h-12" type="number" min="0" max="60" step="1" :value="settings.autoRewindSeconds"
              data-testid="clinic-settings-pedal-autorewind" @change="setSeconds('autoRewindSeconds', $event.target.value, $event.target)">
@@ -914,7 +912,7 @@ function useSummaryTemplates(Vue, client) {
 }
 
 export const SETTINGS_TEMPLATE = `
-<div class="clinic-settings-view v8-page ${HEADINGS} [&_button]:!min-h-12 [&_select]:!min-h-12 [&_select]:max-w-full">
+<div class="clinic-settings-view v8-page [&_button]:!min-h-12 [&_select]:!min-h-12 [&_select]:max-w-full">
   <nav class="breadcrumb" aria-label="Brotkrumennavigation">
     <a href="#/aufnahmen">Ploudrli</a><i data-clinic-icon="breadcrumb" aria-hidden="true"></i><span>{{ labels.eyebrow }}</span><i data-clinic-icon="breadcrumb" aria-hidden="true"></i><span aria-current="page">{{ labels.title }}</span>
   </nav>
@@ -1008,7 +1006,7 @@ export const SETTINGS_TEMPLATE = `
         </dialog>
       </section>
     </div>
-    <button type="button" class="mt-3" data-testid="settings-toggle-display" aria-controls="clinic-settings-display"
+    <button type="button" data-testid="settings-toggle-display" aria-controls="clinic-settings-display"
             :aria-expanded="open === 'display'" @click="toggle('display')">Schreibplatz-Darstellung</button>
     <dialog id="clinic-settings-display" class="clinic-dialog clinic-dialog--wide" aria-labelledby="clinic-settings-display-title" @close="onSettingsClose('display')">
       <header class="clinic-dialog__head">

@@ -1630,7 +1630,8 @@
         "P-114 [Ledger: merged] d2f4c9402: clinic(P-114): report approved removable device presence and driver state",
         "P-150 [Ledger: merged] c7fc75cbe, a48ea6c5b: clinic(P-150): expose scoped import device observations",
         "P-156 [Ledger: merged] 6feb92c4e: clinic(P-156): show import device reports and manage stations",
-        "P-223 [Ledger: merged] 1c1dd512e: clinic(P-223): document pending Philips import lab evidence"
+        "P-223 [Ledger: merged] 1c1dd512e: clinic(P-223): document pending Philips import lab evidence",
+        "NS-19n [local] 508be329b: test(clinic): NS-19n/o Geräteliste und Autorauflösung Softwarebeleg; BT-IMP-001 evidence with lab_gap"
       ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
@@ -1685,7 +1686,8 @@
         "P-181 [Ledger: merged] aa612d66b: clinic(P-181): send optional inventory provenance hints",
         "P-193 [Ledger: merged] 3331cf1bf: clinic(P-193): resolve import authors from verified DSS headers",
         "P-194 [Ledger: merged] 00bf65e6f: clinic(P-194): add optional voice hints to import clarification",
-        "P-223 [Ledger: merged] 1c1dd512e: clinic(P-223): document pending Philips import lab evidence"
+        "P-223 [Ledger: merged] 1c1dd512e: clinic(P-223): document pending Philips import lab evidence",
+        "NS-19o [local] 508be329b: test(clinic): NS-19n/o Geräteliste und Autorauflösung Softwarebeleg; BT-IMP-002 evidence with lab_gap"
       ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,
@@ -4340,7 +4342,8 @@
       "target_evidence": [
         "P-018 [Ledger: merged] 46e0c0b16: clinic(P-018): partition clinic route catalogs with parity checks",
         "P-092 [Ledger: merged] febc5c27c: clinic(P-092): wire export filenames and server alias placement",
-        "P-126 [Ledger: merged] 8f2c2895a: clinic(P-126): add named downloads and approved output destinations"
+        "P-126 [Ledger: merged] 8f2c2895a: clinic(P-126): add named downloads and approved output destinations",
+        "NS-19k: tests/clinic/test_output.py + test_wp_output_destinations.py + test_wp_destinations_api.py + test_acc_09_export_integrity.py (Platzhalter, Kollision, Workflowablage, Download ≠ Datenträger; evidence/acceptance/BT-EXP-006-2026-12-06.json, Status not_run wegen lab_gap/Originalorakel; WB-014 passed)"
       ],
       "parity_result": "not_run",
       "automatic_waiver_allowed": false,

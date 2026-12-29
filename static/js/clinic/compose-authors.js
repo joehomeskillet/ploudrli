@@ -314,9 +314,9 @@ export const AUTHORS_TEMPLATE = `
 <section class="clinic-authors-view v8-page v8-admin-page cadm-list" data-admin-blueprint="ABP-01" data-testid="clinic-authors-view" aria-labelledby="authors-title">
   <admin-page-header :title="labels.title" title-id="authors-title">
     <template #actions>
+      <button type="button" class="btn btn--ghost" :disabled="state.status === 'loading'" @click="controller.load()"><i data-clinic-icon="reload" aria-hidden="true"></i> {{ labels.reload }}</button>
       <button v-if="state.status === 'ready'" type="button" class="btn btn--primary"
         aria-haspopup="dialog" aria-controls="authors-create" @click="openCreate()">{{ labels.createAction }}</button>
-      <button type="button" class="btn btn--ghost" :disabled="state.status === 'loading'" @click="controller.load()"><i data-clinic-icon="reload" aria-hidden="true"></i> {{ labels.reload }}</button>
     </template>
   </admin-page-header>
   <p v-if="state.status === 'loading'" role="status" aria-live="polite" class="hint">{{ labels.loading }}</p>

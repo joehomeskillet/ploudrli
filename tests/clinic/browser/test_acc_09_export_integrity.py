@@ -1,4 +1,4 @@
-"""Export integrity acceptance in one file (T-021, X4-015, X4-016, WB-013, WB-014, WB-016).
+"""Export integrity acceptance in one file (T-021, X4-015, X4-016, WB-013, WB-014, WB-016, BT-EXP-006 Web).
 
 Synthetic dictations, a throwaway Flask process, Chromium and the real SQLite
 file. KIS, Office, Philips, pedals and phones are not mocked.
@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sqlite3
 import uuid
 import zipfile
@@ -586,3 +587,103 @@ def test_wb_014_browser_picker_cancel_collision_and_permission_invent_no_local_s
     calls = page.evaluate("window.__pickerCalls")
     assert [mode for mode, _ in calls] == [*messages, "success"]
     assert all(name.endswith(".docx") for _, name in calls)
+
+
+def test_bt_exp_006_web_filename_collision_workflow_and_download_not_local_save(author_page, acc09):
+    """BT-EXP-006 Web / PAR-EXP-006: placeholders, collision, workflow place; download is not a disk save; BT stays not_run."""
+    page, base = author_page, acc09["base"]
+    alias = Path(acc09["alias"])
+    page.evaluate("window.showSaveFilePicker = undefined")
+    output = _open_output(page, base, RELEASED_ID)
+    destination = output.get_by_label("Wohin soll die Datei?")
+    expect(destination.locator("option", has_text="Workflow-Ablage")).to_have_count(1)
+    expect(output.get_by_text("Datei benennen", exact=True)).to_be_visible()
+    expect(output.get_by_text("Wenn der Name schon vergeben ist", exact=True)).to_have_count(0)
+    destination.select_option(label="Workflow-Ablage")
+    expect(output.get_by_text("Wenn der Name schon vergeben ist", exact=True)).to_be_visible()
+    output.get_by_label("Datei benennen").select_option(label="Muster verwenden")
+    output.get_by_label("Dateiname ohne Endung").fill("%T - %A")
+    expect(output.get_by_text("%A steht für den Autor, %T für den Titel.", exact=True)).to_be_visible()
+    row = output.locator("[data-target=txt]")
+    with page.expect_response(lambda r: r.url.endswith("/exports") and r.request.method == "POST") as placed:
+        row.get_by_role("button", name="Ablegen").click()
+    assert placed.value.status == 201, placed.value.text()[:500]
+    job = placed.value.json()
+    assert job["status"] == "ready" and job["format"] == "txt"
+    assert job.get("local_save_proven") is not True
+    destination_info = job["destination"]
+    assert destination_info["outcome"] == "created"
+    assert destination_info["local_save_proven"] is False
+    assert destination_info["filename"] == "Freigabe ACC09 - author-v860.txt"
+    assert (alias / destination_info["filename"]).is_file()
+    expect(row.get_by_role("status")).to_contain_text("Abgelegt: Freigabe ACC09 - author-v860.txt")
+    expect(row.get_by_role("status")).to_contain_text("Workflow-Ablage")
+
+    collision = page.request.post(
+        f"{base}/api/clinic/v1/dictations/{RELEASED_ID}/exports",
+        headers=_headers(page, base, _key()),
+        data=json.dumps({
+            "revision_id": acc09["transcript"], "format": "txt",
+            "filename_pattern": "%T - %A", "destination_alias": "workflow",
+            "collision_policy": "fail",
+        }),
+    )
+    assert collision.status == 409, collision.text()[:500]
+    body = collision.json()
+    assert body["code"] == "NAME_COLLISION"
+    assert body["destination"]["outcome"] == "collision"
+    assert body["local_save_proven"] is False
+    assert list(alias.iterdir()) == [alias / destination_info["filename"]]
+
+    hostile = page.request.post(
+        f"{base}/api/clinic/v1/dictations/{RELEASED_ID}/exports",
+        headers=_headers(page, base, _key()),
+        data=json.dumps({
+            "revision_id": acc09["transcript"], "format": "txt",
+            "manual_name": "Ärzt:Bericht*", "destination_alias": "workflow",
+            "collision_policy": "fail",
+        }),
+    )
+    assert hostile.status == 201, hostile.text()[:500]
+    sanitized = hostile.json()["destination"]["filename"]
+    assert sanitized == "Ärzt_Bericht_.txt"
+    assert ":" not in sanitized and "*" not in sanitized
+    assert (alias / sanitized).is_file()
+    assert hostile.json()["local_save_proven"] is False
+
+    traversal = page.request.post(
+        f"{base}/api/clinic/v1/dictations/{RELEASED_ID}/exports",
+        headers=_headers(page, base, _key()),
+        data=json.dumps({
+            "revision_id": acc09["transcript"], "format": "txt",
+            "manual_name": "Ärzt/Bericht", "destination_alias": "workflow",
+            "collision_policy": "fail",
+        }),
+    )
+    assert traversal.status == 409, traversal.text()[:500]
+    assert traversal.json()["code"] == "DESTINATION_REJECTED"
+    assert traversal.json()["reason"] == "traversal_rejected"
+    assert traversal.json().get("local_save_proven") is not True
+
+    catalog = page.request.get(f"{base}/api/clinic/v1/dictations/{RELEASED_ID}/output-destinations")
+    assert catalog.ok and catalog.json()["local_save_proven"] is False
+    assert str(alias) not in catalog.text()
+
+    destination.select_option(label="Browser-Download")
+    with page.expect_response(lambda r: r.url.endswith("/exports") and r.request.method == "POST") as exported:
+        row.get_by_role("button", name="Ausgabe starten").click()
+    assert exported.value.status == 201, exported.value.text()[:500]
+    download_job = exported.value.json()
+    assert download_job.get("local_save_proven") is not True
+    expect(output.get_by_text(DOWNLOAD_HINT, exact=True)).to_be_visible()
+    with page.expect_download() as downloaded:
+        row.get_by_role("link", name="Herunterladen").click()
+    expect(row.get_by_role("status")).to_have_text(
+        "Download gestartet — der Browser bestätigt das Speichern nicht")
+    expect(row.get_by_role("status")).not_to_have_text("Auf dem Gerät gespeichert")
+    expect(row.get_by_role("status")).not_to_have_text(re.compile(r"Datenträger", re.I))
+    assert Path(downloaded.value.path()).read_bytes()
+    catalog_tests = _spec("tests/acceptance.json")
+    bench = next(item for item in catalog_tests["tests"] if item["id"] == "BT-EXP-006")
+    assert bench["status"] == "not_run"
+    assert bench.get("original_oracle_not_replaced") is True

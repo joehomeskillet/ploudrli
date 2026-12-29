@@ -16,7 +16,6 @@ import {
     useWorklist,
 } from './worklist-ui.js';
 
-export const WORKLIST_REFRESH_UI_VERSION = 1;
 
 const CHANGES_URL = '/api/v1/recordings/changes';
 const MAX_PRIME_PAGES = 200;

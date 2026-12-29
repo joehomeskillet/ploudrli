@@ -2,7 +2,7 @@
 
 [Deutsch](../de/admin-guide/model-configuration.md)
 
-Ploudrli offers **Verwaltung → Betrieb → Weitere Einstellungen → Modellwahl** for GPU transcription, CPU transcription and the dictation summary text model. These controls and revision-bound **KI-Zusammenfassung** are integrated features, not a separate preview. Deployment operators configure service addresses and credentials; active site administrators select model identifiers in the application.
+Ploudrli offers **Administration → System & Verarbeitung → Modellwahl** (`/admin#/system/modelle`) for GPU transcription, CPU transcription and the dictation summary text model. These controls and revision-bound **KI-Zusammenfassung** are integrated features, not a separate preview. Deployment operators configure service addresses and credentials; active site administrators select model identifiers in the application.
 
 Cloud ASR connectors and cloud fallback are not offered by Ploudrli. The OpenAI-compatible connector is retained for local services such as Speaches, not as an instruction to use a cloud service.
 
