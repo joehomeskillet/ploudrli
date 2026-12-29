@@ -4,7 +4,7 @@ const { createApp, ref, shallowRef, reactive, computed, onMounted, onUnmounted, 
 import { useRecordings } from './modules/composables/recordings.js';
 import { resolveInitialSort } from './modules/utils/sort-preference.js';
 import { useUpload } from './modules/composables/upload.js';
-import { clinicRecordingFormats, useAudio } from './modules/composables/audio.js';
+import { clinicRecordingFormats, finalizeServerRecording, useAudio } from './modules/composables/audio.js';
 import { useRecorderOnly, useUI } from './modules/composables/ui.js';
 import { useUiTheme } from './modules/composables/ui-theme.js';
 import { useModals } from './modules/composables/modals.js';
@@ -4774,42 +4774,41 @@ document.addEventListener('DOMContentLoaded', async () => {
                 //      (restore / discard). This is the fallback path used
                 //      when server chunking is off or the server was
                 //      unreachable.
-                // If a remembered server session exists but is no longer
-                // recoverable (already finalized / aborted / expired), we
-                // forget it AND clear the now-redundant local copy so the old
-                // double-prompt + duplicate-restore bug can't recur.
+                // An inconclusive status check still belongs to the same server
+                // session. Offer its recovery so a retry cannot fork the take.
                 try {
                     const ServerSessions = await import('./modules/db/server-recording-sessions.js');
                     const remembered = ServerSessions.getRememberedSession();
-                    let serverSession = null;
+                    let serverSession;
                     if (remembered && remembered.session_id) {
                         try { serverSession = await ServerSessions.getSessionStatus(remembered.session_id); }
-                        catch (_) { serverSession = null; }
+                        catch (_) { /* Keep the session available for a retry. */ }
                     }
 
-                    if (serverSession && serverSession.status === 'recording' && serverSession.chunk_count > 0) {
+                    const finalized = serverSession?.status === 'finalized' && serverSession.finalized_recording_id;
+                    if (remembered?.session_id && serverSession !== null && !finalized) {
                         // Pull any local metadata (mode/notes) just for display.
                         let localMeta = null;
-                        try { localMeta = await audioComposable.checkForRecoverableRecording(); } catch (_) { /* ignore */ }
+                        if (serverSession) {
+                            try { localMeta = await audioComposable.checkForRecoverableRecording(); } catch (_) { /* ignore */ }
+                        }
                         recoverableRecording.value = {
                             source: 'server',
                             sessionId: remembered.session_id,
                             mimeType: remembered.mime_type || (localMeta && localMeta.mimeType) || 'audio/webm',
-                            chunkCount: serverSession.chunk_count,
-                            totalSize: serverSession.bytes_received,
+                            chunkCount: serverSession?.chunk_count ?? 0,
+                            totalSize: serverSession?.bytes_received ?? 0,
                             duration: (localMeta && localMeta.duration) || null,
-                            startTime: serverSession.created_at,
+                            startTime: serverSession?.created_at || null,
                             mode: (localMeta && localMeta.mode) || null,
                             notes: (localMeta && localMeta.notes) || null,
                         };
                         showRecoveryModal.value = !recorderOnly.value;
                         console.log('[App] In-progress server recording detected, offering recovery');
-                    } else if (remembered && remembered.session_id) {
-                        // Remembered session is no longer recoverable → forget
-                        // the pointer and clear the redundant local copy.
+                    } else if (finalized) {
                         ServerSessions.forgetActiveSession();
                         try { await audioComposable.clearRecordingSession(); } catch (_) { /* ignore */ }
-                    } else {
+                    } else if (!remembered?.session_id) {
                         // No server session involved → legacy local recovery.
                         const recoverable = await audioComposable.checkForRecoverableRecording();
                         if (recoverable && recoverable.chunks && recoverable.chunks.length > 0) {
@@ -5161,15 +5160,13 @@ document.addEventListener('DOMContentLoaded', async () => {
             const finalizeRecoveredSession = async (source) => {
                 const fromRecorderOnly = source === true;
                 const rec = recoverableRecording.value;
-                showRecoveryModal.value = false;
-                if (!fromRecorderOnly) recoverableRecording.value = null;
-                if (!rec || !rec.sessionId) return;
-                if (fromRecorderOnly) clinicRecoveryBusy.value = true;
+                if (!rec?.sessionId || clinicRecoveryBusy.value) return;
+                clinicRecoveryBusy.value = true;
                 try {
-                    const ServerSessions = await import('./modules/db/server-recording-sessions.js');
-                    await ServerSessions.finalizeSession(rec.sessionId, {});
+                    await finalizeServerRecording(rec.sessionId);
+                    showRecoveryModal.value = false;
+                    recoverableRecording.value = null;
                     if (fromRecorderOnly) {
-                        recoverableRecording.value = null;
                         clinicRecoveryMessage.value = 'Aufnahme gespeichert.';
                     }
                     try { await audioComposable.clearRecordingSession(); } catch (_) { /* ignore */ }
@@ -5178,10 +5175,16 @@ document.addEventListener('DOMContentLoaded', async () => {
                     try { await utils.onServerRecordingQueued?.(); } catch (_) { /* non-fatal */ }
                 } catch (e) {
                     console.warn('[App] Could not finalize recovered server session:', e);
-                    if (fromRecorderOnly) clinicRecoveryMessage.value = 'Die Aufnahme konnte nicht gespeichert werden. Bitte erneut versuchen.';
-                    else setGlobalError(safeT('errors.recoverSessionFailed', { error: e.message }));
+                    if (e.status === 404 && e.code === 'session_not_found') {
+                        // A 404 also covers sessions owned by another account.
+                        showRecoveryModal.value = false;
+                        recoverableRecording.value = null;
+                    }
+                    const message = safeT('errors.recordingSaveUnconfirmed');
+                    if (fromRecorderOnly) clinicRecoveryMessage.value = message;
+                    else setGlobalError(message);
                 } finally {
-                    if (fromRecorderOnly) clinicRecoveryBusy.value = false;
+                    clinicRecoveryBusy.value = false;
                 }
             };
 
@@ -5193,24 +5196,18 @@ document.addEventListener('DOMContentLoaded', async () => {
             const resumeRecoveredSession = async (source) => {
                 const fromRecorderOnly = source === true;
                 const rec = recoverableRecording.value;
-                showRecoveryModal.value = false;
-                if (!fromRecorderOnly) recoverableRecording.value = null;
-                if (!rec || !rec.sessionId) return;
+                if (!rec?.sessionId || (clinicRecoveryBusy.value && !fromRecorderOnly)) return;
+                if (!fromRecorderOnly) clinicRecoveryBusy.value = true;
                 try {
                     const ServerSessions = await import('./modules/db/server-recording-sessions.js');
-                    let chunkCount = rec.chunkCount || 0;
-                    let priorBytes = rec.totalSize || 0;
-                    try {
-                        const status = await ServerSessions.getSessionStatus(rec.sessionId);
-                        if (!status || status.status !== 'recording') {
-                            if (fromRecorderOnly) recoverableRecording.value = null;
-                            else setGlobalError(safeT('errors.recordingNotResumable') || 'That recording can no longer be resumed.');
-                            ServerSessions.forgetActiveSession();
-                            return;
-                        }
-                        if (typeof status.chunk_count === 'number') chunkCount = status.chunk_count;
-                        if (typeof status.bytes_received === 'number') priorBytes = status.bytes_received;
-                    } catch (_) { /* fall back to the modal's count */ }
+                    const status = await ServerSessions.getSessionStatus(rec.sessionId);
+                    if (status?.status !== 'recording') {
+                        const saving = ['finalizing', 'finalized'].includes(status?.status);
+                        setGlobalError(safeT(saving ? 'messages.recordingAlreadySaving' : 'errors.recordingNotResumable'));
+                        return;
+                    }
+                    const chunkCount = status.chunk_count ?? rec.chunkCount;
+                    const priorBytes = status.bytes_received ?? rec.totalSize;
                     const mode = rec.mode || 'microphone';
                     const priorSeconds = rec.duration || (chunkCount * 5);
                     await audioComposable.startRecording(mode, {
@@ -5220,10 +5217,15 @@ document.addEventListener('DOMContentLoaded', async () => {
                         priorSeconds,
                         priorBytes,
                     });
-                    if (fromRecorderOnly && isRecording.value) recoverableRecording.value = null;
+                    if (isRecording.value) {
+                        showRecoveryModal.value = false;
+                        recoverableRecording.value = null;
+                    }
                 } catch (e) {
                     console.warn('[App] Could not resume server session:', e);
                     if (!fromRecorderOnly) setGlobalError(safeT('errors.resumeRecordingFailed', { error: e.message }));
+                } finally {
+                    if (!fromRecorderOnly) clinicRecoveryBusy.value = false;
                 }
             };
 
@@ -5268,14 +5270,15 @@ document.addEventListener('DOMContentLoaded', async () => {
                 clinicRecoveryBusy.value = true;
                 try {
                     await audioComposable.stopRecording();
+                    const hadAudio = Boolean(audioBlobURL.value);
                     const receipt = await audioComposable.uploadRecordedAudio();
-                    if (!receipt) throw new Error('send_unconfirmed');
+                    if (!receipt && (!hadAudio || audioBlobURL.value)) throw new Error('send_unconfirmed');
                     clinicServerRecovery.value = false;
                     clinicRecorderTake.value = false;
-                    clinicRecoveryMessage.value = 'Aufnahme gespeichert.';
+                    clinicRecoveryMessage.value = receipt ? 'Aufnahme gespeichert.' : safeT('errors.recordingFinalizeFallback');
                     recorderOnlyHome();
                 } catch {
-                    clinicRecoveryMessage.value = 'Die Aufnahme konnte nicht gespeichert werden. Bitte erneut versuchen.';
+                    clinicRecoveryMessage.value = safeT('errors.recordingSaveUnconfirmed');
                 } finally {
                     clinicRecoveryBusy.value = false;
                 }
@@ -5285,15 +5288,30 @@ document.addEventListener('DOMContentLoaded', async () => {
             // chunks now) and clear the local copy.
             const discardRecoveredSession = async () => {
                 const rec = recoverableRecording.value;
-                showRecoveryModal.value = false;
-                recoverableRecording.value = null;
-                if (!rec || !rec.sessionId) return;
+                if (!rec?.sessionId || clinicRecoveryBusy.value) return;
+                clinicRecoveryBusy.value = true;
                 try {
+                    const response = await fetch(`/upload/session/${encodeURIComponent(rec.sessionId)}`, {
+                        method: 'DELETE', credentials: 'same-origin', headers: { 'X-CSRFToken': csrfToken.value },
+                    });
+                    if (response.status === 409) {
+                        showRecoveryModal.value = false;
+                        showToast(safeT('messages.recordingAlreadySaving'), 'fa-info-circle');
+                        return;
+                    }
+                    if (response.status !== 204) throw new Error(`HTTP ${response.status}`);
                     const ServerSessions = await import('./modules/db/server-recording-sessions.js');
-                    await ServerSessions.abortSession(rec.sessionId);
-                } catch (_) { /* ignore */ }
-                try { await audioComposable.clearRecordingSession(); } catch (_) { /* ignore */ }
-                showToast(safeT('messages.recordingDiscarded'), 'info');
+                    ServerSessions.forgetActiveSession();
+                    await audioComposable.clearRecordingSession();
+                    showRecoveryModal.value = false;
+                    recoverableRecording.value = null;
+                    showToast(safeT('messages.recordingDiscarded'), 'info');
+                } catch (e) {
+                    console.warn('[App] Could not discard recovered server session:', e);
+                    setGlobalError(safeT('errors.recordingDiscardUnconfirmed'));
+                } finally {
+                    clinicRecoveryBusy.value = false;
+                }
             };
 
             const formatRecordingMode = (mode) => {

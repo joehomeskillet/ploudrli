@@ -6,6 +6,7 @@
 import * as RawRecordingDB from '../db/recording-persistence.js';
 import { gateRecordingDB } from '../../clinic/persistence-gate.js';
 import * as ServerSessions from '../db/server-recording-sessions.js';
+import { getCsrfTokenFromMeta } from '../csrf.js';
 import { mediaActivity } from '../utils/media-activity.js';
 import {
     findExternalAudioInputCandidates,
@@ -60,6 +61,33 @@ export function clinicRecordingFormats() {
         // iOS Safari may report the codec-qualified MP4 types as unsupported but records plain audio/mp4
         { mimeType: [mp4Aac, 'audio/mp4;codecs=opus', 'audio/mp4'].find(supports) || mp4Aac, extension: 'm4a', label: 'M4A' },
     ].filter(({ mimeType }) => supports(mimeType));
+}
+
+export async function finalizeServerRecording(sessionId, metadata = {}) {
+    const url = `/upload/session/${encodeURIComponent(sessionId)}/finalize`;
+    const body = JSON.stringify(metadata);
+    async function post() {
+        const response = await fetch(url, {
+            method: 'POST', credentials: 'same-origin', body,
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfTokenFromMeta() || '' },
+        });
+        const result = await response.json().catch(() => null);
+        // The response body can be lost even if the 202 headers arrived.
+        if (response.status === 202 && result?.recording_id) return result;
+        throw Object.assign(new Error(result?.error || `HTTP ${response.status}`), {
+            status: response.status, code: result?.code,
+        });
+    }
+
+    let result;
+    try {
+        result = await post();
+    } catch (error) {
+        if (error.status >= 400 && error.status < 500 && error.code) throw error;
+        result = await post();
+    }
+    ServerSessions.forgetActiveSession();
+    return result;
 }
 
 export function useAudio(state, utils) {
@@ -684,21 +712,6 @@ export function useAudio(state, utils) {
                 if (!formats.some(format => format.mimeType === clinicMime)) clinicMime = formats[0]?.mimeType;
                 if (!clinicMime) throw new Error('Dieses Aufnahmeformat wird nicht unterstützt.');
             }
-            recordingMode.value = mode;
-            recordingVideoActive.value = false;
-            if (isPaused) isPaused.value = false;
-            audioChunks.value = [];
-            // On resume, continue the on-screen timer and size estimate from
-            // where the prior segment left off so both reflect the WHOLE
-            // recording, not just the new segment.
-            recordingTime.value = (resumeContext && resumeContext.priorSeconds) || 0;
-            serverResumePriorBytes = (resumeContext && resumeContext.priorBytes) || 0;
-            estimatedFileSize.value = serverResumePriorBytes;
-            fileSizeWarningShown.value = false;
-
-            // Initialize IndexedDB session
-            currentChunkIndex = 0;
-
             let stream;
             let combinedStream;
             // Opt-in tab/window/screen video capture (#303): only meaningful
@@ -1028,19 +1041,11 @@ export function useAudio(state, utils) {
                 stream = new MediaStream(stream.getAudioTracks());
                 mimeType = _pickRecorderMime(false);
             }
-            currentRecordingMimeType = mimeType;
-
             const recorderOptions = { mimeType };
             if (capturedVideoTrack) {
                 recorderOptions.videoBitsPerSecond = _videoBitsPerSecond();
             }
             const recorder = new MediaRecorder(stream, recorderOptions);
-
-            // Live preview of the captured surface in the recording view.
-            if (capturedVideoTrack) {
-                recordingVideoActive.value = true;
-                _attachVideoPreview(new MediaStream([capturedVideoTrack]));
-            }
 
             // Start IndexedDB recording session - convert Vue reactive objects to plain objects.
             // Clinic microphone takes are kept in memory until submitted.
@@ -1157,11 +1162,24 @@ export function useAudio(state, utils) {
                 });
             };
 
-            mediaRecorder.value = recorder;
             const appEl = document.getElementById('app');
             // Timeslice is configurable (RECORDING_CHUNK_SECONDS, default 5s):
             // smaller = finer crash recovery, larger = less server load.
             recorder.start(_recordingChunkMs());
+            // Keep the restored take playable and saveable until capture starts.
+            mediaRecorder.value = recorder;
+            recordingMode.value = mode;
+            currentRecordingMimeType = mimeType;
+            recordingVideoActive.value = Boolean(capturedVideoTrack);
+            if (capturedVideoTrack) _attachVideoPreview(new MediaStream([capturedVideoTrack]));
+            if (isPaused) isPaused.value = false;
+            audioChunks.value = [];
+            currentChunkIndex = 0;
+            // On resume, the timer and size still include the prior segment.
+            recordingTime.value = resumeContext?.priorSeconds || 0;
+            serverResumePriorBytes = resumeContext?.priorBytes || 0;
+            estimatedFileSize.value = serverResumePriorBytes;
+            fileSizeWarningShown.value = false;
             clinicElapsedMs = recordingTime.value * 1000;
             clinicActiveSince = performance.now();
             userStopRequested = false;
@@ -1393,9 +1411,9 @@ export function useAudio(state, utils) {
         // was streamed chunk-by-chunk to the server, drain the uploader and
         // call finalize. The backend stitches the chunks via ffmpeg concat
         // demux into the final audio file, then enqueues a transcribe job.
-        // The legacy in-memory single-shot path below stays as fallback for
-        // recordings that were captured before this feature was enabled.
+        // Upload local audio only after the API confirms the session is gone.
         if (serverSessionId && serverSessionUploader) {
+            let result;
             try {
                 await serverSessionUploader.drain();
                 // No title here on purpose: the in-app recorder has no title
@@ -1417,7 +1435,18 @@ export function useAudio(state, utils) {
                 if (mergeIntent) {
                     metadata.merge_intent = mergeIntent;
                 }
-                const result = await ServerSessions.finalizeSession(serverSessionId, metadata);
+                result = await finalizeServerRecording(serverSessionId, metadata);
+            } catch (e) {
+                console.warn('[Recording] Server finalize was not confirmed:', e);
+                if (e.status !== 404 || e.code !== 'session_not_found' || !audioChunks.value.some(chunk => chunk.size > 0)) {
+                    setGlobalError(utils.t?.('errors.recordingSaveUnconfirmed') || 'Das Speichern ist noch nicht bestätigt. Bitte erneut versuchen.');
+                    return;
+                }
+                ServerSessions.forgetActiveSession();
+                _resetServerSessionState();
+                setGlobalError(utils.t?.('errors.recordingFinalizeFallback') || 'Nur der auf diesem Gerät vorhandene Teil wird hochgeladen.');
+            }
+            if (result) {
                 showToast?.((utils.t && utils.t('toasts.recordingFinalized')) || 'Aufnahme hochgeladen', 'fa-cloud-upload-alt');
 
                 // Tear down local state the same way the legacy path does.
@@ -1449,10 +1478,6 @@ export function useAudio(state, utils) {
                 showUploadModal.value = false;
                 try { await utils.onServerRecordingQueued?.(); } catch (_) { /* non-fatal */ }
                 return result;
-            } catch (e) {
-                console.error('[Recording] finalize failed; falling back to single-shot upload:', e);
-                setGlobalError((utils.t && utils.t('errors.recordingFinalizeFallback')) || 'Die Teile der Aufnahme konnten nicht zusammengeführt werden. Sie wird als eine Datei hochgeladen.');
-                // Fall through to the legacy upload path below.
             }
         }
 
