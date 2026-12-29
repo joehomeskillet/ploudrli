@@ -237,11 +237,13 @@
 .cadm-savebar__actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .cadm-status-note { display: flex; width: fit-content; max-width: 100%; }
 
+.cadm .cadm-pagehead { align-items: flex-start; }
+.cadm .cadm-pagehead .head-actions { padding-top: 0; }
 .cadm .pagehead h1 {
     margin: 0 0 var(--sp-2);
     color: var(--text-primary);
-    font-size: var(--fs-title);
-    font-weight: 700;
+    font-size: var(--ui-font-h1);
+    font-weight: var(--ui-weight-heading);
     line-height: var(--lh-tight);
 }
 .cadm .panel > h2:first-child {
@@ -336,7 +338,8 @@
 .cadm-table tbody tr + tr { border-top: var(--border-hairline) solid var(--border-primary); }
 .cadm-table tbody tr:hover { background: var(--bg-tertiary); }
 .cadm-account-table tbody tr { scroll-margin-block: var(--ui-space-2); }
-.cadm-table tbody th { font-weight: 600; color: var(--text-primary); }
+.cadm-table tbody th { font-weight: var(--ui-weight-semibold); color: var(--text-primary); }
+.cadm th strong { font-weight: var(--ui-weight-semibold); }
 .cadm-table td { color: var(--text-secondary); overflow-wrap: break-word; }
 .cadm-table .cadm-col-actions { width: 1%; white-space: nowrap; text-align: right; }
 .cadm-actions { display: inline-flex; flex-wrap: nowrap; gap: var(--sp-1); }
@@ -704,7 +707,7 @@
     border-radius: var(--radius-lg);
 }
 .cadm-metric__label { margin: 0 0 var(--sp-1); font-size: var(--fs-meta); font-weight: 600; color: var(--text-muted); }
-.cadm-metric__value { margin: 0; font-size: var(--fs-title); font-weight: 700; line-height: var(--lh-tight); color: var(--text-primary); overflow-wrap: anywhere; }
+.cadm-metric__value { margin: 0; font-size: var(--fs-title); font-weight: var(--ui-weight-heading); line-height: var(--lh-tight); color: var(--text-primary); overflow-wrap: anywhere; }
 .cadm-metric__note { margin: var(--sp-1) 0 0; font-size: var(--fs-meta); color: var(--text-muted); }
 /* Kompakter Symbolknopf in einer Zeile: sichtbarer Rahmen, mindestens 44 px, auf Touch 48 px. */
 .cadm .cadm-icon-btn, .cadm-icon-btn { min-width: var(--ui-control-min); min-height: var(--ui-control-min); padding-inline: var(--sp-2); flex: 0 0 auto; }
@@ -1256,12 +1259,12 @@ dialog.clinic-dialog .cadm-editor { padding: 0; background: transparent; border:
 .v8-ui .vocabulary-ui .voc-filters-can-add {
     grid-template-columns: minmax(0, 1.2fr) auto minmax(0, 1.25fr) repeat(2, minmax(0, 1fr)) minmax(0, 2fr) auto;
 }
-.v8-ui .vocabulary-ui .voc-filters .field { min-width: 0; }
+.v8-ui .vocabulary-ui .voc-filters .field { min-width: 0; margin: 0; }
 .v8-ui .vocabulary-ui .voc-filters :is(input, select) { width: 100%; max-width: none; }
-.v8-ui .voc-filters .voc-search-field select {
-    min-height: 48px !important;
-    border-color: var(--v8-text-2);
-}
+.v8-ui .vocabulary-ui .voc-filters > button[type=submit] { min-height: var(--v8-action-min,var(--ui-control-min)); }
+.v8-ui .vocabulary-ui :is(.voc-filters,.cadm-list-filters) #voc-pool { border-color: var(--v8-muted); }
+.v8-ui .vocabulary-ui .voc-filters .voc-search-field select { border-color: var(--v8-text-2); }
+.v8-ui .vocabulary-ui .cadm-list-state[data-list-state="read-only"] { padding-inline: 0; }
 .v8-ui .vocabulary-ui .voc-pool-feedback { grid-column: 1 / -1; font-size: var(--fs-label); }
 .cadm .clinic-vocabulary-view .voc-result-count { margin: 0; color: var(--v8-text-2); font-size: var(--fs-label); }
 .cadm .clinic-vocabulary-view .voc-feedback.voc-quiet,

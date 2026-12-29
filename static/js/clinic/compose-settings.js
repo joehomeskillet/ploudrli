@@ -1008,7 +1008,7 @@ export const SETTINGS_TEMPLATE = `
         </dialog>
       </section>
     </div>
-    <button type="button" class="mt-3" data-testid="settings-toggle-display" aria-controls="clinic-settings-display"
+    <button type="button" data-testid="settings-toggle-display" aria-controls="clinic-settings-display"
             :aria-expanded="open === 'display'" @click="toggle('display')">Schreibplatz-Darstellung</button>
     <dialog id="clinic-settings-display" class="clinic-dialog clinic-dialog--wide" aria-labelledby="clinic-settings-display-title" @close="onSettingsClose('display')">
       <header class="clinic-dialog__head">

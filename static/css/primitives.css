@@ -277,8 +277,14 @@ html.dark {
     white-space: nowrap;
 }
 
+@media (hover: hover) {
 .tab:hover:not(:disabled):not([aria-disabled="true"]),
 .tabs > .tab:hover:not(:disabled):not([aria-disabled="true"]) {
+    color: var(--text-primary);
+    border-bottom-color: var(--border-secondary, var(--border-primary));
+}
+}
+.tab:active:not(:disabled,[aria-disabled="true"]) {
     color: var(--text-primary);
     border-bottom-color: var(--border-secondary, var(--border-primary));
 }
@@ -422,9 +428,11 @@ html.dark {
     transition: color var(--t-fast) ease, transform var(--t-fast) ease;
     pointer-events: auto;
 }
+@media (hover: hover) {
 .tabs-scroller__nav:hover {
     color: var(--text-accent);
     transform: scale(1.12);
+}
 }
 .tabs-scroller__nav.is-visible { display: inline-flex; }
 
@@ -468,9 +476,11 @@ html.dark {
     white-space: nowrap;
 }
 
+@media (hover: hover) {
 .toggle:hover {
     color: var(--text-secondary, var(--text-primary));
     background: var(--bg-tertiary);
+}
 }
 
 .toggle.is-on {
@@ -479,9 +489,11 @@ html.dark {
     border-color: var(--text-accent);
 }
 
+@media (hover: hover) {
 .toggle.is-on:hover {
     /* a filter, not opacity: opacity blends the label into the page and drops its contrast */
     filter: brightness(0.94);
+}
 }
 
 
@@ -527,13 +539,10 @@ html.dark {
 }
 
 .btn--primary {
+    --button-state-background: var(--v8-accent-hover, var(--bg-button-hover));
     background: var(--burgundy, var(--brand-accent, var(--bg-button)));
     color: var(--ui-on-accent, var(--text-button));
     border-color: var(--burgundy, var(--brand-accent, var(--bg-button)));
-}
-.btn--primary:hover:not(:disabled) {
-    background: var(--v8-accent-hover, color-mix(in srgb, var(--burgundy, var(--brand-accent, var(--bg-button))) 90%, var(--ui-on-accent, var(--text-button))));
-    border-color: var(--v8-accent-hover, color-mix(in srgb, var(--burgundy, var(--brand-accent, var(--bg-button))) 90%, var(--ui-on-accent, var(--text-button))));
 }
 
 .btn--ghost {
@@ -541,29 +550,30 @@ html.dark {
     color: var(--text-secondary, var(--text-primary));
     border-color: var(--border-primary);
 }
-.btn--ghost:hover:not(:disabled) {
-    background: var(--bg-tertiary);
-    color: var(--text-primary);
-}
 
 .btn--quiet {
     background: var(--bg-secondary);
     color: var(--text-muted);
     border-color: var(--border-primary);
 }
-.btn--quiet:hover:not(:disabled) {
-    background: var(--bg-tertiary);
-    color: var(--text-primary);
-}
 
 .btn--danger {
+    --button-state-background: var(--bg-danger-hover);
     background: var(--bg-danger);
     color: #fff;
     border-color: var(--bg-danger);
 }
-.btn--danger:hover:not(:disabled) {
-    background: var(--bg-danger-hover);
-    border-color: var(--bg-danger-hover);
+.btn:is(.btn--ghost,.btn--quiet),
+.btn--icon:not(.btn--primary,.btn--danger) {
+    --button-state-background: var(--ui-hover);
+}
+@media (hover: hover) {
+    .btn:where(.btn--primary,.btn--danger,.btn--ghost,.btn--quiet,.btn--icon):hover:not(:disabled,.is-disabled,[aria-disabled="true"]) {
+        background-color: var(--button-state-background);
+    }
+}
+.btn:where(.btn--primary,.btn--danger,.btn--ghost,.btn--quiet,.btn--icon):active:not(:disabled,.is-disabled,[aria-disabled="true"]) {
+    background-color: var(--button-state-background);
 }
 
 .btn--sm {
@@ -906,7 +916,9 @@ html.dark select.field {
 .notice__actions .btn { white-space: nowrap; }
 .notice__details { margin-top: var(--sp-3); font-size: var(--fs-meta); }
 .notice__details > summary { width: max-content; cursor: pointer; color: var(--text-muted); }
+@media (hover: hover) {
 .notice__details > summary:hover { color: var(--text-secondary); }
+}
 .notice__details-body { position: relative; margin-top: var(--sp-2); }
 .notice__details pre {
     margin: 0;
@@ -1072,9 +1084,11 @@ html.dark .modal-overlay {
     cursor: pointer;
     transition: background var(--t-fast) ease, color var(--t-fast) ease, border-color var(--t-fast) ease;
 }
+@media (hover: hover) {
 .modal-close:hover {
     background: var(--bg-tertiary);
     color: var(--text-primary);
+}
 }
 
 .modal-body {
@@ -1339,9 +1353,13 @@ dialog.clinic-dialog .button {
     overflow-wrap: anywhere;
     cursor: pointer;
 }
+@media (hover: hover) {
 dialog.clinic-dialog .button:hover:not(:disabled) { background: var(--ui-hover); color: var(--ui-text); }
+}
 dialog.clinic-dialog .button.accent { background: var(--brand-accent); border-color: var(--brand-accent); color: var(--ui-on-accent); }
+@media (hover: hover) {
 dialog.clinic-dialog .button.accent:hover:not(:disabled) { background: var(--v8-accent-hover, var(--brand-accent)); color: var(--ui-on-accent); }
+}
 dialog.clinic-dialog .button:disabled { cursor: default; opacity: .5; }
 dialog.clinic-dialog .button[hidden] { display: none; }
 /* A destructive choice beside the main action: boxed, in the danger colour. */
@@ -1612,6 +1630,7 @@ dialog.clinic-dialog :is(button, a, input, select, textarea, summary):is(:focus-
 button:focus-visible,
 a:focus-visible,
 [role="button"]:focus-visible,
+summary:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
@@ -1619,9 +1638,9 @@ textarea:focus-visible {
     outline-offset: var(--ui-focus-offset, 3px);
 }
 
-/* Reduced motion: the view toggles change colour at once, not over a fade */
+/* Keep state changes immediate when reduced motion is requested. */
 @media (prefers-reduced-motion: reduce) {
-    .toggle { transition: none; }
+    :is(.btn,.tab,.toggle,.clinic-dialog .button) { transition: none; }
 }
 
 /* Scroll panes made keyboard-focusable (tabindex="0" role="region"): the ring
@@ -1689,8 +1708,10 @@ textarea:focus-visible {
     font-size: var(--fs-meta);
     white-space: nowrap;
 }
+@media (hover: hover) {
 .page-header__back:hover {
     color: var(--text-accent);
+}
 }
 
 /* What's new dialog (modals/whats-new-modal.html) */
@@ -1882,9 +1903,11 @@ input[type="checkbox"].checkbox {
     transition: all 0.15s ease;
     flex-shrink: 0;
 }
+@media (hover: hover) {
 input[type="checkbox"].checkbox:hover {
     border-color: var(--text-accent);
     background-color: var(--bg-secondary);
+}
 }
 input[type="checkbox"].checkbox:focus {
     outline: var(--ui-focus-width, 3px) solid var(--border-focus);
@@ -2059,7 +2082,9 @@ select option:hover {
     border: var(--border-hairline) solid var(--border-secondary); border-radius: var(--radius-lg);
     transition: border-color var(--t-fast), box-shadow var(--t-fast);
 }
+@media (hover: hover) {
 .ui-theme-card:hover { border-color: var(--border-accent); }
+}
 .ui-theme-card:focus-visible { outline: var(--ui-focus-width, 3px) solid var(--border-focus); outline-offset: var(--ui-focus-offset, 3px); }
 .ui-theme-card[aria-pressed="true"] { border-color: var(--bg-button); box-shadow: 0 0 0 1px var(--bg-button); }
 .ui-theme-card__preview { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; background: var(--bg-tertiary); }

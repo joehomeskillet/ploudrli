@@ -51,7 +51,13 @@ describe('V8 work pages: prototype structure', () => {
                 expect(template).toMatch(/<label for="crv-microphone">Mikrofon<\/label>\s*<select id="crv-microphone"/);
             } else {
                 expect(template).not.toMatch(/class="field[ "]/);
-                expect(template).toMatch(/<h1 id="[a-z-]+" style="font-size: clamp\(26px, 4vw, 30px\)/);
+                if (name === 'review') {
+                    expect(template).toContain('<h1 id="crv-title">');
+                    const css = fs.readFileSync('static/css/clinic-v8.css', 'utf8');
+                    expect(css).toMatch(/h1\s*\{\s*font-size:\s*var\(--ui-font-h1\)/);
+                } else {
+                    expect(template).toMatch(/<h1 id="[a-z-]+" style="font-size: var\(--ui-font-h1\)/);
+                }
             }
             expect(template).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
         });
