@@ -43,7 +43,8 @@ def test_recording_serialization_respects_lock_without_mode_switch(clinic_off, w
 
         locked = rec.to_dict(viewer_user=viewer)
         assert all(locked[key] is None for key in ('transcription', 'transcription_translation', 'summary', 'notes'))
-        assert locked['notes_html'] == locked['summary_html'] == ''
+        assert 'notes_html' not in locked
+        assert 'summary_html' not in locked
         assert locked['audio_available'] is locked['can_download_audio'] is False
 
         protection.is_unlocked = lambda *_: True

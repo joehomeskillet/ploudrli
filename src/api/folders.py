@@ -501,7 +501,7 @@ def assign_recording_folder(recording_id):
         db.session.commit()
         current_app.logger.info(f"Recording {recording_id} removed from folder by user {current_user.id}")
 
-    return jsonify(recording.to_dict(include_html=False, viewer_user=current_user))
+    return jsonify(recording.to_dict(viewer_user=current_user))
 
 
 @folders_bp.route('/api/recordings/bulk/folder', methods=['POST'])

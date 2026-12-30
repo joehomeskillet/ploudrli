@@ -1,13 +1,4 @@
-"""Summaries and notes are Markdown: they are stored as written and cleaned
-only when converted to HTML (#439).
-
-The HTML cleaner used to run on the Markdown when it was saved from the web
-editor, which turned "> quote" into "&gt; quote" and "a -> b" into
-"a -&gt; b". Saving through API v1 or the summarizer never cleaned it. Every
-place that shows a summary or notes as HTML uses md_to_html, which cleans the
-HTML it produces, so a tag in the stored text is never rendered.
-"""
-import re
+"""Summaries and notes are stored as written, preserving Markdown syntax (#439)."""
 import secrets
 
 import pytest
@@ -18,7 +9,6 @@ from src.models import Recording, User
 app.config["WTF_CSRF_ENABLED"] = False
 
 MARKDOWN = "> quoted line\n\n- a -> b\n- x < y\n"
-HOSTILE = "Summary <details open ontoggle=alert(1)></details> <iframe srcdoc=x></iframe>"
 
 
 @pytest.fixture
@@ -65,25 +55,3 @@ def test_api_stores_markdown_as_written(world):
     resp = _web(world["user"]).put(f"/api/v1/recordings/{world['rec']}/summary", json={"summary": MARKDOWN})
     assert resp.status_code == 200
     assert _stored(world["rec"])[0] == MARKDOWN
-
-
-def test_blockquote_survives_to_the_html(world):
-    _web(world["user"]).post("/save", json={"id": world["rec"], "summary": MARKDOWN})
-    with app.app_context():
-        html = db.session.get(Recording, world["rec"]).to_dict()["summary_html"]
-    assert "<blockquote" in html and "&amp;gt;" not in html
-
-
-@pytest.mark.parametrize("path", ["web", "api"])
-def test_a_stored_tag_is_never_rendered(world, path):
-    if path == "web":
-        _web(world["user"]).post("/save", json={"id": world["rec"], "summary": HOSTILE, "notes": HOSTILE})
-    else:
-        _web(world["user"]).put(f"/api/v1/recordings/{world['rec']}/summary", json={"summary": HOSTILE})
-        _web(world["user"]).patch(f"/api/v1/recordings/{world['rec']}", json={"notes": HOSTILE})
-    with app.app_context():
-        data = db.session.get(Recording, world["rec"]).to_dict()
-    for field in ("summary_html", "notes_html"):
-        assert data[field], field
-        for bad in ("<details", "ontoggle", "<iframe", "srcdoc"):
-            assert bad not in data[field], (field, bad)

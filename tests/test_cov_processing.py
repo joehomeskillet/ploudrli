@@ -517,7 +517,7 @@ def test_transcribe_with_connector_persists_resolved_hints():
         assert out.resolved_hotwords == "acme, kpi"
         assert out.resolved_initial_prompt == "This is a board meeting."
         # And they surface through serialization for the UI.
-        d = out.to_dict(include_html=False, viewer_user=user)
+        d = out.to_dict(viewer_user=user)
         assert d["resolved_hotwords"] == "acme, kpi"
         assert d["resolved_initial_prompt"] == "This is a board meeting."
 

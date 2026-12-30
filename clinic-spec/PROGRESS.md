@@ -1,5 +1,9 @@
 # Fortschritt V4
 
+## Bereinigung der Laufzeitabhängigkeiten vom 30. Dezember 2026
+
+Die Aufnahme-API liefert Notizen und Zusammenfassungen als gespeicherten Markdown-Text. Die ungenutzten HTML-Felder und ihre Konvertierung wurden entfernt. `bleach` und `markdown` entfallen aus `requirements.txt`. Die vorhandenen Lockdateien müssen für den CI-Abhängigkeitsaudit neu erzeugt werden.
+
 ## CI-Korrektur vom 29. Dezember 2026
 
 Die Speicherbestätigung und die Arbeitslistentabelle bleiben mit breiteren Systemschriften im verfügbaren Platz. Die Browserprüfungen für Abmeldung verwenden eigene Sitzungen. Der Entra-Loopback-Test verwendet die Browserauflösung von Playwright. Die ASR-Tests stellen ihren globalen Connector wieder her, damit nachfolgende Uploadtests Remux und Kompression prüfen können.

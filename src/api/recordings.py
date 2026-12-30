@@ -1403,10 +1403,7 @@ def save_metadata():
             if recording.user_id != current_user.id and not has_recording_access(
                     recording, current_user, require_edit=True):
                 return jsonify(api_error('recording_edit_denied')), 403
-            # Stored as written: notes and summaries are Markdown, and the
-            # HTML cleaner would turn "> quote" into "&gt; quote". They are
-            # cleaned when converted to HTML (md_to_html), the only form ever
-            # shown as HTML.
+            # Keep Markdown as written, including blockquote markers.
             recording.notes = data['notes']
 
         # Determine if any fields requiring edit permission are being updated
@@ -1907,7 +1904,7 @@ def get_recording_detail(recording_id):
             return jsonify(api_error('recording_not_found')), 404
 
         # Return full detail with HTML conversion
-        rec_dict = recording.to_dict(include_html=True, viewer_user=current_user)
+        rec_dict = recording.to_dict(viewer_user=current_user)
 
         is_owner = recording.user_id == current_user.id
         rec_dict['is_owner'] = is_owner

@@ -10,7 +10,6 @@ from datetime import datetime
 from sqlalchemy import func
 from sqlalchemy.orm import query_expression, validates
 from src.database import db
-from src.utils import md_to_html
 
 logger = logging.getLogger(__name__)
 
@@ -434,12 +433,11 @@ class Recording(db.Model):
             return {'total_copies': entry['total_copies'], 'copies': copies}
         return self.get_duplicate_info()
 
-    def to_dict(self, include_html=True, viewer_user=None, duplicate_info_map=None, batch=None):
+    def to_dict(self, viewer_user=None, duplicate_info_map=None, batch=None):
         """
-        Full dict with optional HTML conversion for notes/summary.
+        Full dict with notes and summary as stored.
 
         Args:
-            include_html: Whether to include HTML-rendered markdown fields
             viewer_user: User viewing the recording (for tag visibility filtering)
             batch: optional RecordingListBatch built for viewer_user over the
                 list: duplicates, visible tags, tag/folder counts
@@ -503,7 +501,7 @@ class Recording(db.Model):
 
         if viewer_user is not None and not recording_content_unlocked(viewer_user.id, self.id):
             data.update(transcription=None, transcription_translation=None, summary=None, notes=None,
-                        notes_html='', summary_html='', audio_available=False, can_download_audio=False)
+                        audio_available=False, can_download_audio=False)
             return data
         data['can_download_audio'] = bool(
             viewer_user is not None and policy.decide(
@@ -511,14 +509,6 @@ class Recording(db.Model):
                 policy.build_facts(self.id, self.user_id),
             ).allowed
         )
-
-        # Only compute expensive HTML conversions when explicitly requested
-        if include_html:
-            data['notes_html'] = md_to_html(user_notes) if user_notes else ""
-            data['summary_html'] = md_to_html(self.summary) if self.summary else ""
-        else:
-            data['notes_html'] = ""
-            data['summary_html'] = ""
 
         return data
 
