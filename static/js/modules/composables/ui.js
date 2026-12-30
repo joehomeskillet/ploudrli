@@ -442,15 +442,6 @@ export function useUI(state, utils, processedTranscription) {
 
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || t('messages.saveMetadataFailed'));
-
-            // Update the recording with returned HTML
-            if (data.recording) {
-                if (field === 'notes' && data.recording.notes_html) {
-                    selectedRecording.value.notes_html = data.recording.notes_html;
-                } else if (field === 'summary' && data.recording.summary_html) {
-                    selectedRecording.value.summary_html = data.recording.summary_html;
-                }
-            }
         } catch (error) {
             showToast(t('messages.failedToSave', { error: error.message }), 'fa-exclamation-circle', 3000, 'error');
         }
@@ -601,12 +592,7 @@ export function useUI(state, utils, processedTranscription) {
                     body: JSON.stringify(payload)
                 });
                 const data = await response.json();
-                if (response.ok && data.recording) {
-                    // Update the HTML rendered versions if they exist
-                    if (data.recording.summary_html) {
-                        selectedRecording.value.summary_html = data.recording.summary_html;
-                    }
-                } else {
+                if (!response.ok || !data.recording) {
                     console.error('Failed to auto-save summary');
                 }
             } catch (error) {
@@ -684,12 +670,7 @@ export function useUI(state, utils, processedTranscription) {
                     body: JSON.stringify(payload)
                 });
                 const data = await response.json();
-                if (response.ok && data.recording) {
-                    // Update the HTML rendered versions if they exist
-                    if (data.recording.notes_html) {
-                        selectedRecording.value.notes_html = data.recording.notes_html;
-                    }
-                } else {
+                if (!response.ok || !data.recording) {
                     console.error('Failed to auto-save notes');
                 }
             } catch (error) {

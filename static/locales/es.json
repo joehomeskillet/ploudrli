@@ -682,6 +682,10 @@
     },
     "title": "Esquema de color"
   },
+  "clinicLive": {
+    "unconfirmedAudio": "No se ha confirmado que se haya guardado la última frase. Si falta después de volver a conectarse, díctela de nuevo.",
+    "missingAudio": "La última frase no se guardó por completo. Vuelva a dictar la parte que falta."
+  },
   "common": {
     "cancel": "Cancelar",
     "changesSaved": "Cambios guardados",

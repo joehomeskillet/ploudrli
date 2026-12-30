@@ -38,7 +38,6 @@ import httpx
 import re
 import subprocess
 import mimetypes
-import bleach
 
 # Add common audio MIME type mappings that might be missing
 from src.utils.mime import SPEAKR_MEDIA_TYPES
@@ -386,8 +385,7 @@ from src.models import (
 # Import utility functions from extracted modules
 from src.utils import (
     auto_close_json, safe_json_loads, preprocess_json_escapes, extract_json_object,
-    md_to_html, sanitize_html, password_check,
-    add_column_if_not_exists, is_safe_url
+    password_check, add_column_if_not_exists, is_safe_url
 )
 
 # Import service layer functions

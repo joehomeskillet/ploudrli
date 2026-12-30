@@ -682,6 +682,10 @@
     },
     "title": "配色方案"
   },
+  "clinicLive": {
+    "unconfirmedAudio": "尚未确认最后一句已保存。如果重新连接后找不到这句话，请重新口述。",
+    "missingAudio": "最后一句未完整保存。请重新口述缺失的部分。"
+  },
   "common": {
     "cancel": "取消",
     "changesSaved": "更改已保存",

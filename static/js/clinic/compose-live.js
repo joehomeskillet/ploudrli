@@ -103,6 +103,15 @@ const NOTES = Object.freeze({
     recognitionUnavailable: 'Die Spracherkennung ist momentan nicht verfügbar. Bitte versuchen Sie es später erneut.',
 });
 
+function captureNote(key, fallback) {
+    const message = globalThis.i18n?.t(`clinicLive.${key}`);
+    return message && message !== `clinicLive.${key}` ? message : fallback;
+}
+const unconfirmedAudio = () => captureNote('unconfirmedAudio',
+    'Der letzte Satz ist noch nicht als gespeichert bestätigt. Falls er nach dem Verbinden fehlt, diktieren Sie ihn erneut.');
+const missingAudio = () => captureNote('missingAudio',
+    'Der letzte Satz wurde nicht vollständig gespeichert. Bitte diktieren Sie die fehlende Stelle erneut.');
+
 /** Semantische Symbole für die bestehenden Aufnahmeknöpfe. */
 const LIVE_ICON_KEYS = Object.freeze({
     start: RECORDER_ICON_KEYS.start,
@@ -162,6 +171,8 @@ export function createLiveViewController(options) {
     const fence = () => clientId ? { client_id: clientId, generation: session.getState().generation } : {};
     const commandOptions = () => ({ idempotencyKey: newKey(), liveClientId: clientId });
     let capture;
+    let interruptedAudio;
+    let audioWarning = '';
     let busy = false;
     let pendingNote = '';
     let captureFailureNote = '';
@@ -216,7 +227,7 @@ export function createLiveViewController(options) {
             || ['starting', 'recovering', 'stopping', 'reconnecting'].includes(phase);
         return {
             phase,
-            announcement,
+            announcement: audioWarning || announcement,
             note: pendingNote || note || wait,
             waitLabel: wait,
             recognitionPending,
@@ -253,7 +264,7 @@ export function createLiveViewController(options) {
         recognitionPending = 0;
         draftSession?.ended(s.sessionId);
         const saved = s.phrases.filter((p) => p.state === 'server_saved').length;
-        setPhase('stopped', saved > 0 ? TEXT.allSaved : '');
+        setPhase('stopped', saved > 0 && !audioWarning ? TEXT.allSaved : '');
         if (!disposed && !switchingUser) opts.onStopConfirmed?.({ dictationId, sessionId: s.sessionId });
     }
 
@@ -339,13 +350,18 @@ export function createLiveViewController(options) {
         if (!disposed && phase === 'paused') setPhase('paused', message);
     }
 
-    function captureFailed(code) {
+    function captureFailed(code, audio) {
         closeCapture();
         if (disposed) return;
         if (code === 'POLICY_DENIED' || code === 'FORBIDDEN' || code === 'UNAUTHORIZED') {
+            if (audio) audioWarning = unconfirmedAudio();
             holder = null;
             session.holderLost();
             setPhase('stale', NOTES.denied);
+        } else if (audio) {
+            interruptedAudio = audio;
+            audioWarning = unconfirmedAudio();
+            setPhase('reconnecting', NOTES.checkSaved);
         } else if (code === 'CAPABILITY_UNAVAILABLE' || code === 'microphone') {
             const message = code === 'microphone' ? microphoneNote() : NOTES.recognitionUnavailable;
             if (busy) captureFailureNote = message;
@@ -355,20 +371,29 @@ export function createLiveViewController(options) {
         }
     }
 
+    function newCapture(replay, onReplayDiscarded) {
+        return captureModule.createLiveCapture({
+            position: session.getState, clientId, replay, onReplayDiscarded,
+            onPartial: session.setPartial, onFailure: captureFailed,
+            onSaved(...saved) {
+                // The hint to repeat a lost sentence stays until something new is safely stored.
+                if (!replay) audioWarning = '';
+                return session.acceptSaved(...saved);
+            },
+            canWrite: canWriteOuter,
+            renew: async () => (await transition('continue')).data?.state === 'RECORDING',
+            onPendingChange: (n) => {
+                if (disposed) return;
+                recognitionPending = n;
+                emit();
+            },
+        });
+    }
+
     async function prepareCapture() {
         if (!captureModule) return true;
         try {
-            capture = captureModule.createLiveCapture({
-                position: session.getState, clientId,
-                onPartial: session.setPartial, onSaved: session.acceptSaved, onFailure: captureFailed,
-                canWrite: canWriteOuter,
-                renew: async () => (await transition('continue')).data?.state === 'RECORDING',
-                onPendingChange: (n) => {
-                    if (disposed) return;
-                    recognitionPending = n;
-                    emit();
-                },
-            });
+            capture = newCapture();
             return await capture.prepare();
         } catch (error) {
             closeCapture();
@@ -397,6 +422,58 @@ export function createLiveViewController(options) {
         capture = null;
         recognitionPending = 0;
         return ok && !disposed;
+    }
+
+    async function pauseAfterDrain() {
+        if (!await drainCapture()) return;
+        const res = await transition('pause');
+        if (disposed) return;
+        if (res.outcome === 'ok' && res.data?.state === 'PAUSED') {
+            session.applyServerState(res.data);
+            setPhase('paused');
+        } else failed(res, 'reconnecting');
+    }
+
+    async function replayInterruptedAudio() {
+        const s = session.getState();
+        const replay = interruptedAudio;
+        if (!replay || disposed || s.recovery === 'failed') return;
+        const sequence = replay.checkpoint + 1;
+        // A lost reply may hide a committed turn. The socket uses this deterministic event id.
+        if (replay.audio?.finishing && s.phrases.some((p) => p.state === 'server_saved'
+                && p.sessionId === replay.sessionId && p.sequence === sequence && p.generation === replay.generation
+                && p.eventId === `asr:${replay.generation}:${sequence}`)) {
+            replay.audio = null;
+            replay.checkpoint = sequence;
+        }
+        if (!replay.audio && !replay.queuedSpeech) {
+            interruptedAudio = null;
+            audioWarning = replay.truncated ? missingAudio() : '';
+            return;
+        }
+        if (phase !== 'paused' || s.sessionId !== replay.sessionId || s.generation !== replay.generation
+                || s.checkpoint !== replay.checkpoint || !canWriteOuter()) {
+            interruptedAudio = null;
+            audioWarning = s.recovery === 'denied' ? unconfirmedAudio() : missingAudio();
+            return;
+        }
+        const res = await transition('continue');
+        if (disposed) return;
+        if (res.outcome === 'conflict' || res.outcome === 'permission') {
+            interruptedAudio = null;
+            failed(res, 'reconnecting');
+            return;
+        }
+        if (res.outcome !== 'ok' || res.data?.state !== 'RECORDING' || res.data.session_id !== replay.sessionId
+                || res.data.generation !== replay.generation || res.data.sequence !== replay.checkpoint) {
+            setPhase('reconnecting', NOTES.checkSaved);
+            return;
+        }
+        session.applyServerState(res.data);
+        interruptedAudio = null;
+        audioWarning = replay.truncated ? missingAudio() : '';
+        capture = newCapture(replay, () => { audioWarning = missingAudio(); });
+        await pauseAfterDrain();
     }
 
     async function exclusive(action, message = '') {
@@ -452,6 +529,8 @@ export function createLiveViewController(options) {
     function dispose(forSwitch = false) {
         if (disposed) return;
         disposed = true;
+        interruptedAudio = null;
+        audioWarning = '';
         closeCapture();
         if (holder) releaseHolder(holder);
         holder = null;
@@ -488,6 +567,7 @@ export function createLiveViewController(options) {
             if (phase !== 'idle' && phase !== 'stopped' && phase !== 'error') return state();
             if (captureModule) return exclusive(async () => {
                 if (!canWriteOuter()) return setPhase('error', NOTES.denied);
+                audioWarning = '';
                 session.reset();
                 holder = null;
                 setPhase('starting');
@@ -524,15 +604,7 @@ export function createLiveViewController(options) {
 
         async pause() {
             if (phase !== 'live') return state();
-            if (captureModule) return exclusive(async () => {
-                if (!await drainCapture()) return;
-                const res = await transition('pause');
-                if (disposed) return;
-                if (res.outcome === 'ok' && res.data?.state === 'PAUSED') {
-                    session.applyServerState(res.data);
-                    setPhase('paused');
-                } else failed(res, 'reconnecting');
-            }, 'Aufnahme angehalten. Der letzte Satz wird gespeichert.');
+            if (captureModule) return exclusive(pauseAfterDrain, 'Aufnahme angehalten. Der letzte Satz wird gespeichert.');
             const id = session.getState().sessionId;
             session.setPartial(null); // a partial is never durable and is dropped
             const res = await client.request(LIVE + '/sessions/' + encodeURIComponent(id) + '/pause', {
@@ -627,9 +699,11 @@ export function createLiveViewController(options) {
             if (draftSession && (!draftSession.position || draftSession.uncertain || phase === 'stale')) return state();
             if (disposed || recovering || !['reconnecting', 'stale', 'live', 'paused'].includes(phase)) return state();
             if (captureModule) return exclusive(async () => {
+                capture?.interrupt?.();
                 closeCapture();
                 setPhase('reconnecting');
                 await adoptSession();
+                await replayInterruptedAudio();
             }, 'Der gespeicherte Stand wird geprüft.');
             setPhase('reconnecting');
             await adoptSession();
@@ -645,7 +719,11 @@ export function createLiveViewController(options) {
 
         /** The transport lost its connection. */
         markDisconnected() {
-            if (captureModule) { if (capture) captureFailed('network'); return; }
+            if (captureModule) {
+                if (capture?.interrupt) capture.interrupt();
+                else if (capture) captureFailed('network');
+                return;
+            }
             if (phase === 'live' || phase === 'paused') setPhase('reconnecting', NOTES.retry);
         },
 

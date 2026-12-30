@@ -1,4 +1,4 @@
-"""NS-02: the real live component shows the wait state, the saved confirmation and the empty state.
+"""The real live component shows waiting, saved, empty and interrupted capture states.
 
 The page mounts the real LiveView from static/js/clinic/compose-live.js with the real capture module
 (live-capture-ui.js). Only the transport is replaced: a synthetic microphone, a synthetic WebSocket
@@ -47,6 +47,9 @@ def _html() -> str:
                         "    if (path.startsWith('/resources/vocabulary/reviews?')) "
                         "return { outcome: 'ok', data: { items: [], revision: 1 } };\n"
                         "    if (path.endsWith('/resume'))", 1)
+    html = html.replace("    if (path.endsWith('/resume')) return",
+                        "    if (path.endsWith('/resume') && window.failResume) return { outcome: 'network' };\n"
+                        "    if (path.endsWith('/resume')) return")
     return html.replace('<meta charset="utf-8">', '<meta charset="utf-8"><title>Live-Diktat</title>')
 
 
@@ -58,9 +61,14 @@ def test_live_view_shows_waiting_saved_and_empty_state() -> None:
     vue_body = (vue if vue.is_file() else audit.VUE_FALLBACK).read_text(encoding='utf-8')
     position = {'session_id': 's1', 'generation': 1}
     held: list = []
+    sockets: list = []
+    captures: list[bytearray] = []
 
     def stream(ws):
         phase = {'begun': False, 'partial': False}
+        pcm = bytearray()
+        sockets.append(ws)
+        captures.append(pcm)
 
         def receive(message):
             if not phase['begun']:
@@ -72,6 +80,7 @@ def test_live_view_shows_waiting_saved_and_empty_state() -> None:
                 ws.send(json.dumps({**event, 'status': 'ready', 'sample_rate': 24000,
                                     'max_frame_bytes': 4800, 'max_audio_seconds': 30}))
             elif isinstance(message, bytes):
+                pcm.extend(message)
                 if any(message) and not phase['partial']:
                     phase['partial'] = True
                     ws.send(json.dumps({**event, 'status': 'partial', 'text': f'Synthetischer Zwischentext {sequence}'}))
@@ -143,6 +152,37 @@ def test_live_view_shows_waiting_saved_and_empty_state() -> None:
             expect(view).to_have_attribute('data-phase', 'idle')
             expect(page.get_by_test_id('live-phrase-count')).to_have_text('Noch kein Satz gespeichert')
             expect(page.get_by_text('0 Sätze')).to_have_count(0)
+
+            page.set_viewport_size({'width': 390, 'height': 844})
+            audit._theme(page, 'dark')
+            view.get_by_role('button', name='Starten').click()
+            expect(view).to_have_attribute('data-phase', 'live')
+            page.evaluate('window.inputs.at(-1).gain.gain.value = 0.2')
+            expect(view.get_by_text('Synthetischer Zwischentext 1')).to_be_visible()
+            sockets[-1].close(code=1011)
+            expect(view).to_have_attribute('data-phase', 'reconnecting')
+            received = bytes(captures[-1])
+            socket_count = len(sockets)
+            assert received
+
+            reconnect = view.get_by_role('button', name='Verbindung wiederherstellen')
+            page.evaluate('window.failResume = true')
+            reconnect.click()
+            expect(reconnect).to_be_enabled()
+            expect(status).to_contain_text('diktieren Sie ihn erneut')
+            expect(status).to_have_attribute('role', 'status')
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
+
+            page.evaluate('window.failResume = false')
+            reconnect.click()
+            expect(status).to_have_text('1 Satz wird noch erkannt …')
+            assert len(sockets) == socket_count + 1
+            assert bytes(captures[-1]).startswith(received)
+            page.evaluate('window.seq = 1')
+            release(3)
+            expect(view).to_have_attribute('data-phase', 'paused')
+            expect(view.get_by_text('Synthetischer Testsatz 1')).to_be_visible()
+            assert page.evaluate('window.inputs.length') == 1
             assert not errors, errors
             browser.close()
     finally:

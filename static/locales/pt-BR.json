@@ -682,6 +682,10 @@
     },
     "title": "Esquema de cores"
   },
+  "clinicLive": {
+    "unconfirmedAudio": "Ainda não foi confirmado que a última frase foi salva. Se ela estiver faltando após a reconexão, dite-a novamente.",
+    "missingAudio": "A última frase não foi salva por completo. Dite novamente a parte que falta."
+  },
   "common": {
     "cancel": "Cancelar",
     "changesSaved": "Alterações salvas",

@@ -682,6 +682,10 @@
     },
     "title": "Farbschema"
   },
+  "clinicLive": {
+    "unconfirmedAudio": "Der letzte Satz ist noch nicht als gespeichert bestätigt. Falls er nach dem Verbinden fehlt, diktieren Sie ihn erneut.",
+    "missingAudio": "Der letzte Satz wurde nicht vollständig gespeichert. Bitte diktieren Sie die fehlende Stelle erneut."
+  },
   "common": {
     "cancel": "Abbrechen",
     "changesSaved": "Änderungen gespeichert",

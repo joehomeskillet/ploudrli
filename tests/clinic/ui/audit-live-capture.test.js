@@ -47,11 +47,11 @@ function harness() {
     const onStopConfirmed = vi.fn();
     const request = vi.fn(async (path) => ok(position(path.endsWith('/continue') ? 'RECORDING' : 'PAUSED', sequence)));
     const c = createLiveViewController({ client: { request, command }, dictationId: 'd1', captureModule, onStopConfirmed, newKey: () => `key-${++key}` });
-    const ready = async (index, extra = {}) => {
+    const ready = async (index, extra = {}, nextSequence = index + 1) => {
         await vi.waitFor(() => expect(sockets[index]).toBeDefined());
         const socket = sockets[index];
         socket.onopen();
-        socket.receive(event('ready', index + 1, { sample_rate: 24000, max_frame_bytes: 4800, max_audio_seconds: 30, ...extra }));
+        socket.receive(event('ready', nextSequence, { sample_rate: 24000, max_frame_bytes: 4800, max_audio_seconds: 30, ...extra }));
         return socket;
     };
     return {
@@ -223,6 +223,114 @@ describe('browser live capture', () => {
             phrases: [{ text: 'Gesicherter Text', state: 'server_saved' }] } });
         expect(h.track.stop).toHaveBeenCalledOnce();
         expect(h.microphone).toHaveBeenCalledOnce();
+        h.c.dispose();
+    });
+
+    it.each(['socket close', 'offline', 'server error'])('replays the unfinished turn and unsent frames after %s', async (failure) => {
+        const h = harness();
+        const start = h.c.start();
+        const first = await h.ready(0);
+        await start;
+        const audio = Array.from({ length: 30 }, (_, index) => new Uint8Array(960).fill(index + 1).buffer);
+        const messages = (socket) => socket.send.mock.calls.map(([value]) => typeof value === 'string' ? value : new Uint8Array(value)[0]);
+        for (const pcm of audio.slice(0, 25)) h.frame(0.1, pcm);
+        first.bufferedAmount = 96000;
+        for (const pcm of audio.slice(25)) h.frame(0.1, pcm);
+        expect(messages(first).slice(1)).toEqual(audio.slice(0, 25).map((pcm) => new Uint8Array(pcm)[0]));
+        if (failure === 'offline') h.c.markDisconnected();
+        else if (failure === 'server error') first.receive(event('error', 1, { code: 'DEPENDENCY_UNAVAILABLE' }));
+        else first.onclose();
+
+        const reconnect = h.c.reconnect();
+        const replay = await h.ready(1, {}, 1);
+        expect(messages(replay)).toEqual([
+            first.send.mock.calls[0][0], ...audio.map((pcm) => new Uint8Array(pcm)[0]), 'finish',
+        ]);
+        h.save(replay, 1);
+        expect(await reconnect).toMatchObject({ phase: 'paused', session: { checkpoint: 1,
+            phrases: [{ text: 'Testsatz 1', state: 'server_saved' }] } });
+        expect(h.microphone).toHaveBeenCalledOnce();
+        h.c.dispose();
+    });
+
+    it('asks the speaker to repeat the missing sentence when reconnect still fails', async () => {
+        const h = harness();
+        const start = h.c.start();
+        const socket = await h.ready(0);
+        await start;
+        for (let i = 0; i < 25; i += 1) h.frame(0.1);
+        socket.onerror();
+        h.request.mockResolvedValueOnce({ outcome: 'network' });
+
+        expect(await h.c.reconnect()).toMatchObject({ phase: 'reconnecting', announcement: expect.stringMatching(/diktieren Sie ihn erneut/) });
+        expect(h.sockets).toHaveLength(1);
+        h.c.dispose();
+    });
+
+    it.each([false, true])('adopts a lost receipt before replaying queued speech (queued: %s)', async (queued) => {
+        const h = harness();
+        const start = h.c.start();
+        const first = await h.ready(0);
+        await start;
+        for (let i = 0; i < 25; i += 1) h.frame(0.1);
+        for (let i = 0; i < 33; i += 1) h.frame(0);
+        expect(first.send.mock.lastCall[0]).toBe('finish');
+        const nextPcm = new Uint8Array(960).fill(9).buffer;
+        if (queued) for (let i = 0; i < 25; i += 1) h.frame(0.1, nextPcm);
+        first.onclose();
+        h.request.mockResolvedValueOnce(ok({ ...position('PAUSED', 1), events: [
+            event('server_saved', 1, { text: 'Bereits gespeichert', event_id: 'asr:1:1', phrase_id: 'p1' }),
+        ] }));
+        const reconnect = h.c.reconnect();
+        if (queued) {
+            h.request.mockResolvedValueOnce(ok(position('RECORDING', 1)));
+            const replay = await h.ready(1);
+            expect(JSON.parse(replay.send.mock.calls[0][0]).after_sequence).toBe(1);
+            expect(replay.send.mock.calls.slice(1, -1)).toHaveLength(25);
+            expect(replay.send.mock.calls.slice(1, -1).every(([pcm]) => pcm === nextPcm)).toBe(true);
+            expect(replay.send.mock.lastCall[0]).toBe('finish');
+            h.save(replay, 2);
+        }
+        const state = await reconnect;
+        expect(state.phase).toBe('paused');
+        expect(state.session.phrases.map(({ sequence }) => sequence)).toEqual(queued ? [1, 2] : [1]);
+        expect(h.sockets).toHaveLength(queued ? 2 : 1);
+        expect(h.microphone).toHaveBeenCalledOnce();
+        h.c.dispose();
+    });
+
+    it('does not replay speech under a different holder generation', async () => {
+        const h = harness();
+        const start = h.c.start();
+        const first = await h.ready(0);
+        await start;
+        for (let i = 0; i < 25; i += 1) h.frame(0.1);
+        first.onclose();
+        h.request.mockResolvedValueOnce(ok({ ...position('PAUSED'), generation: 2 }));
+
+        expect(await h.c.reconnect()).toMatchObject({ phase: 'paused', announcement: expect.stringMatching(/fehlende Stelle erneut/) });
+        expect(h.sockets).toHaveLength(1);
+        h.c.dispose();
+    });
+
+    it('keeps the hint about a lost sentence after resuming until a new sentence is saved', async () => {
+        const h = harness();
+        const start = h.c.start();
+        const first = await h.ready(0);
+        await start;
+        for (let i = 0; i < 25; i += 1) h.frame(0.1);
+        first.onclose();
+        h.request.mockImplementation(async (path) => ok({ ...position(path.endsWith('/continue') ? 'RECORDING' : 'PAUSED'), generation: 2 }));
+        await h.c.reconnect();
+        const resume = h.c.continueRecording();
+        const second = await h.ready(1, { generation: 2 }, 1);
+        await resume;
+
+        expect(h.c.getState()).toMatchObject({ phase: 'live', announcement: expect.stringMatching(/fehlende Stelle erneut/) });
+        for (let i = 0; i < 25; i += 1) h.frame(0.1);
+        for (let i = 0; i < 33; i += 1) h.frame(0);
+        second.receive(event('server_saved', 1, { generation: 2, text: 'Nachdiktiert', event_id: 'asr:2:1', phrase_id: 'p1' }));
+        expect(h.c.getState().announcement).toBe('Live-Diktat läuft.');
         h.c.dispose();
     });
 

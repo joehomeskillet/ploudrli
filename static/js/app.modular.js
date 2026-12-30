@@ -4471,19 +4471,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                 return window.renderMarkdownSafe(customBanner.value);
             });
 
-            // Summary and notes of the open recording. The server's sanitized
-            // HTML is used when present; without it (a summary saved in this
-            // tab) the markdown is rendered here and
-            // sanitized. The raw text is never used as HTML (#439).
-            const renderedField = (field) => {
-                const rec = selectedRecording.value;
-                if (!rec) return '';
-                if (rec[field + '_html']) return rec[field + '_html'];
-                return rec[field] ? window.renderMarkdownSafe(rec[field]) : '';
-            };
-            const summaryHtml = computed(() => renderedField('summary'));
-            const notesHtml = computed(() => renderedField('notes'));
-
             // Duplicates modal
             const openDuplicatesModal = (duplicateInfo) => {
                 duplicatesModalData.value = duplicateInfo;
@@ -5370,8 +5357,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                 ...state,
 
                 // Computed
-                summaryHtml,
-                notesHtml,
                 isMobileScreen,
                 isMobileDevice,
                 processedTranscription,
