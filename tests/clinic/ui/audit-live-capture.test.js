@@ -313,6 +313,27 @@ describe('browser live capture', () => {
         h.c.dispose();
     });
 
+    it('keeps the hint about a lost sentence after resuming until a new sentence is saved', async () => {
+        const h = harness();
+        const start = h.c.start();
+        const first = await h.ready(0);
+        await start;
+        for (let i = 0; i < 25; i += 1) h.frame(0.1);
+        first.onclose();
+        h.request.mockImplementation(async (path) => ok({ ...position(path.endsWith('/continue') ? 'RECORDING' : 'PAUSED'), generation: 2 }));
+        await h.c.reconnect();
+        const resume = h.c.continueRecording();
+        const second = await h.ready(1, { generation: 2 }, 1);
+        await resume;
+
+        expect(h.c.getState()).toMatchObject({ phase: 'live', announcement: expect.stringMatching(/fehlende Stelle erneut/) });
+        for (let i = 0; i < 25; i += 1) h.frame(0.1);
+        for (let i = 0; i < 33; i += 1) h.frame(0);
+        second.receive(event('server_saved', 1, { generation: 2, text: 'Nachdiktiert', event_id: 'asr:2:1', phrase_id: 'p1' }));
+        expect(h.c.getState().announcement).toBe('Live-Diktat läuft.');
+        h.c.dispose();
+    });
+
     it('stops on holder loss without accepting late events', async () => {
         const h = harness();
         const start = h.c.start();

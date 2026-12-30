@@ -374,7 +374,12 @@ export function createLiveViewController(options) {
     function newCapture(replay, onReplayDiscarded) {
         return captureModule.createLiveCapture({
             position: session.getState, clientId, replay, onReplayDiscarded,
-            onPartial: session.setPartial, onSaved: session.acceptSaved, onFailure: captureFailed,
+            onPartial: session.setPartial, onFailure: captureFailed,
+            onSaved(...saved) {
+                // The hint to repeat a lost sentence stays until something new is safely stored.
+                if (!replay) audioWarning = '';
+                return session.acceptSaved(...saved);
+            },
             canWrite: canWriteOuter,
             renew: async () => (await transition('continue')).data?.state === 'RECORDING',
             onPendingChange: (n) => {
@@ -407,10 +412,7 @@ export function createLiveViewController(options) {
             return;
         }
         session.applyServerState(res.data);
-        if (await prepared.start() && !disposed && capture === prepared) {
-            audioWarning = '';
-            setPhase('live');
-        }
+        if (await prepared.start() && !disposed && capture === prepared) setPhase('live');
     }
 
     async function drainCapture() {
