@@ -682,6 +682,10 @@
     },
     "title": "Color scheme"
   },
+  "clinicLive": {
+    "unconfirmedAudio": "The last sentence has not been confirmed as saved. If it is missing after reconnecting, dictate it again.",
+    "missingAudio": "The last sentence was not saved in full. Please dictate the missing part again."
+  },
   "common": {
     "cancel": "Cancel",
     "changesSaved": "Changes saved",

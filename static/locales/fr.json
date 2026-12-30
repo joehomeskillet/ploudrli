@@ -682,6 +682,10 @@
     },
     "title": "Schéma de couleurs"
   },
+  "clinicLive": {
+    "unconfirmedAudio": "L’enregistrement de la dernière phrase n’a pas été confirmé. Si elle manque après la reconnexion, dictez-la de nouveau.",
+    "missingAudio": "La dernière phrase n’a pas été enregistrée en entier. Dictez de nouveau la partie manquante."
+  },
   "common": {
     "cancel": "Annuler",
     "changesSaved": "Modifications enregistrées",
